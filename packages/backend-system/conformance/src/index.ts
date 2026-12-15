@@ -53,6 +53,7 @@ import { CORE_MANIFEST } from '@we/entities/manifest';
 import { type LivePage as Page, type LiveQuery, RECORD_TYPE_KEY, type Snapshot } from '@we/query';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { type CompletionCase, describeCompletionVectors } from './completionVectors';
 import { type ConsensusCase, describeConsensusVectors } from './consensusVectors';
 import { describeEmptyValues, EMPTY_VALUE_CASES, type EmptyValueCase } from './emptyValues';
 import { describeJsonValues, JSON_VALUE_CASES, type JsonValueCase } from './jsonValues';
@@ -336,7 +337,8 @@ export type ConformanceCase =
   | TemplateQueryCase
   | OperationConformanceCase
   | QueryVectorCase
-  | ConsensusCase;
+  | ConsensusCase
+  | CompletionCase;
 
 /** A case of the query vectors, by its id in `vectors/query/query.json`. */
 export type QueryVectorCase = `query.${string}`;
@@ -1744,4 +1746,5 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
   describeOperations(name, harness, timeout);
   describeQueryVectors(name, harness, timeout, settle);
   describeConsensusVectors(name, harness, timeout);
+  describeCompletionVectors(name, harness, timeout);
 }

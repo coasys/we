@@ -33,7 +33,8 @@ against it or abstaining on it ([Voting against](#voting-against)).
 6. The ask is recorded. If the record already stands at `to`, the outcome is `moved` with no moves.
 7. If `to`'s approvals requirement holds over the votes recorded for this move — its `count` of
    distinct people, counted only where its `from` names them, or its
-   [rule](definition.md#consensus-rules) — the record moves: the outcome is `moved`, and the move is
+   [rule](definition.md#consensus-rules) — the record moves, after completing its run where `to` calls
+   an operation ([Completing a run](#completing-a-run)): the outcome is `moved`, and the move is
    recorded with the people whose asks made it and the evidence that met the requirements.
 8. Otherwise the outcome is `waiting`, with who has asked so far.
 
@@ -44,12 +45,13 @@ A move with no requirements happens on the first ask.
 Asking is judged by the dataset's [policy](../policy/README.md) like any write, as a flow action
 ([Policy: actions](../policy/format.md#actions)):
 
-| The ask                                                                           | Is judged as   |
-| --------------------------------------------------------------------------------- | -------------- |
-| putting a record into the workflow, by `start` or by a first move                 | `F.start`      |
-| asking for a move into `to` that nobody else has asked for out of where it stands | `F.to.propose` |
-| asking for a move into `to` that somebody else has asked for already              | `F.to.vote`    |
-| voting against a move into `to`, or abstaining on it                              | `F.to.vote`    |
+| The ask                                                                           | Is judged as                           |
+| --------------------------------------------------------------------------------- | -------------------------------------- |
+| putting a record into the workflow, by `start` or by a first move                 | `F.start`                              |
+| asking for a move into `to` that nobody else has asked for out of where it stands | `F.to.propose`                         |
+| asking for a move into `to` that somebody else has asked for already              | `F.to.vote`                            |
+| voting against a move into `to`, or abstaining on it                              | `F.to.vote`                            |
+| the ask that agrees a move into a final state calling an operation                | `F.complete`, as well as the ask's own |
 
 The record a flow action is on is the record being moved: `author` and a `record` condition read it.
 Asking again for a move you alone have asked for is `propose` again.
@@ -83,6 +85,34 @@ that has not derived it): a reader then falls back to what the record itself say
 
 > **Open for the shared version.** Refusals an engine that derives state from replicated votes also
 > has: an ask out of a state the record has since left, a record the workflow does not hold. Such an engine's typed refusals name them.
+
+## Completing a run
+
+A move into a final state that calls an operation ([Definition: completion](definition.md#completion))
+**completes** the record's run. When an ask agrees such a move (step 7 above):
+
+1. Completing is judged by the dataset's policy as `F.complete`, for the person whose ask agreed it.
+   If it is refused, the move does not happen; the ask stays recorded, and the outcome is `waiting`
+   with `held: { "by": "policy", "refusal" }`.
+2. The operation runs as that person, with its args read from the record and the receipt, under the
+   dataset's policy, reading only within the closed list
+   ([Operations: run as a workflow's completion](../operations/execution.md#run-as-a-workflows-completion)).
+   If it fails, nothing it wrote lands and the move does not happen; the ask stays recorded, and the
+   outcome is `waiting` with `held: { "by": "operation", "error": { "class", "code", "message" } }`.
+3. Otherwise the operation's writes and the move land together: the outcome is `moved`, carrying
+   `completed: { "call", "result" }`, what the operation returned.
+
+**One act, all or nothing.** The move and the operation's writes are one: a reader never sees the
+record in the final state without the writes, nor the writes without the move. An engine that cannot
+hold a move back until its writes have landed does not declare the completion level, and refuses a
+definition calling an operation.
+
+**Anybody it allows completes it.** A held move waits for an ask that can complete it: another
+person's, which agrees it as well, or the same person's again once whatever held it has changed. Who
+completes a run is whoever's ask agreed it, not whoever asked first; that person's writes are judged
+as theirs. A second completion of the same move would make the records the first made, under the same
+ids (the invocation id derives from the workflow, the record and the move), and is refused rather than
+made twice.
 
 ## Voting against
 
@@ -146,4 +176,5 @@ engine asks); [`spacePolicy.ts`](../../../packages/app-shell/src/shared/spacePol
 (`createFlowCheck`, which WE's host registers).
 Pinned by: `workflows.move-and-watch`, `workflows.enter-where-it-stands`,
 `workflows.waiting-and-withdraw`, `workflows.remove-refused-with-records`, `workflows.asks-judged`,
-`workflows.vote-against` and the `workflows.consensus.*` vectors in the backend conformance suite.
+`workflows.vote-against`, the `workflows.consensus.*` and `workflows.completion.*` vectors in the backend
+conformance suite.

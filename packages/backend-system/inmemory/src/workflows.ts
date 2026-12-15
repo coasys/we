@@ -9,12 +9,21 @@
  * move that happened stays happened, and two moves agreed at once cannot both be: the first to be
  * agreed is the move ({@link WorkflowCapabilities.contention} `first`).
  *
+ * A final state that calls an operation (`onComplete`) completes the run as part of the move: the
+ * person whose ask made the move is judged for `<workflow>.complete`, then the operation runs as them,
+ * through the same write path as any operation of theirs, reading only the record and what its
+ * relations reach. The move is recorded only once the operation's writes have landed, and a refusal or
+ * a failure leaves the move waiting with the ask recorded — so the move and its writes land together or
+ * not at all. The operation's invocation id is derived from the workflow, the record and the move, so a
+ * second completion of the same move is refused by the ids it would make rather than made twice.
+ *
  * What it does not do: eligibility and evidence are judged against the records as they are at the
  * moment of the ask, and evidence is a list of ids rather than a seal over their content. Both are
  * what a central backend would do too.
  */
 import type {
   AgentQuery,
+  CompletionHeld,
   ConsensusRule,
   DatasetHandle,
   EvidenceRequirement,
@@ -30,6 +39,7 @@ import type {
 } from '@we/backend-shared';
 import {
   allowedMoves,
+  completionOf,
   consensusHolds,
   consensusOf,
   evidenceFor,
@@ -41,7 +51,14 @@ import {
   validateWorkflowDefinition,
   whosOf,
 } from '@we/backend-shared';
-import { checkFlowAction, getEntityForDataset } from '@we/entities';
+import {
+  checkFlowAction,
+  completionProblems,
+  getEntityForDataset,
+  getOperation,
+  isOperationError,
+  runOperation,
+} from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 
 interface Vote {
@@ -80,7 +97,7 @@ type Row = Record<string, unknown> & { id?: string };
 type Finder = { findAll(dataset: unknown, query?: Record<string, unknown>): Promise<Row[]> };
 
 export const IN_MEMORY_WORKFLOW_CAPABILITIES: WorkflowCapabilities = {
-  requirements: ['approvals', 'evidence', 'consensus'],
+  requirements: ['approvals', 'evidence', 'consensus', 'completion'],
   enforcement: 'server',
   sealedEvidence: false,
   contention: 'first',
@@ -292,6 +309,11 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
     // eslint-disable-next-line @typescript-eslint/require-await -- Kept async so anything thrown on the way (a handle that is not an object, an unknown workflow, no agent, a listener) reaches the caller as a rejection, as the port promises.
     async install(dataset, definition) {
       const problems = validateWorkflowDefinition(definition, IN_MEMORY_WORKFLOW_CAPABILITIES);
+      for (const state of definition.states) {
+        const completion = completionOf(state);
+        if (completion && typeof completion.call === 'string')
+          problems.push(...completionProblems(completion, getOperation).map((p) => `"${state.name}": ${p}`));
+      }
       if (problems.length) throw new Error(`workflows: ${problems.join(' ')}`);
       const store = storeFor(dataset);
       store.workflows.set(definition.name, structuredClone(definition));
@@ -397,10 +419,18 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
 
       const rule = consensusOf(target);
       const { holds, counted } = await judge(dataset, rule, ask, record);
-      if (!holds) {
+      const waiting = (held?: CompletionHeld): MoveResult => {
         notify(store);
-        return { outcome: 'waiting', state: item.state, to, approved, approvers: ask.approvers.map((v) => v.did) };
-      }
+        return {
+          outcome: 'waiting',
+          state: item.state,
+          to,
+          approved,
+          approvers: ask.approvers.map((v) => v.did),
+          ...(held ? { held } : {}),
+        };
+      };
+      if (!holds) return waiting();
       const move: Move = {
         from: item.state,
         to,
@@ -410,11 +440,68 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
         evidence: evidence.evidence,
         ...(ask.note ? { note: ask.note } : {}),
       };
+      let completed: { call: string; result: unknown } | undefined;
+      const completion = completionOf(target);
+      if (completion) {
+        // Completing the run is the asker's own act, judged before the operation writes anything.
+        try {
+          await checkFlowAction({ dataset, workflow, verb: 'complete', to, id: record, entities: definition.entities });
+        } catch (error) {
+          if (!isPolicyRefusal(error)) throw error;
+          return waiting({ by: 'policy', refusal: error.refusal });
+        }
+        const entity = await entityOf(dataset, definition, record);
+        if (!entity) throw new Error(`workflows: no record ${record} to complete`);
+        const at = new Date().toISOString();
+        const receipt = {
+          workflow,
+          record,
+          from: move.from,
+          to,
+          by: did,
+          approvers: move.approvers,
+          evidence: move.evidence,
+          at,
+          ...(move.note ? { note: move.note } : {}),
+        };
+        try {
+          const result = await runOperation(completion.call, undefined, {
+            dataset,
+            invoker: did,
+            invokedAt: at,
+            invocationId: `${workflow}/${record}/${item.history.length}`,
+            completion: { record, entity, args: completion.args ?? {}, receipt },
+          });
+          completed = { call: completion.call, result };
+        } catch (error) {
+          if (!isOperationError(error)) throw error;
+          // Another ask completed the move while this one's ran: its writes are the move's, and this
+          // run's were refused by the ids they would have made.
+          if (item.state !== move.from) {
+            notify(store);
+            return { outcome: 'moved', state: item.state, moves: [] };
+          }
+          return waiting({
+            by: 'operation',
+            error: {
+              class: error.class,
+              code: error.code,
+              message: error.message,
+              ...(error.refusal ? { refusal: error.refusal } : {}),
+            },
+          });
+        }
+        // Another ask completed the move while this one's operation ran: it stands where that one put it.
+        if (item.state !== move.from) {
+          notify(store);
+          return { outcome: 'moved', state: item.state, moves: [] };
+        }
+      }
       item.history.push(move);
       item.state = to;
       item.asks.clear();
       notify(store);
-      return { outcome: 'moved', state: to, moves: [move] };
+      return { outcome: 'moved', state: to, moves: [move], ...(completed ? { completed } : {}) };
     },
 
     async vote(dataset, workflow, record, to, value): Promise<MoveResult> {

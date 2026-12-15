@@ -44,17 +44,54 @@
 
 ## States
 
-| Key        | Value                                                                                                                                                       |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`     | REQUIRED. Unique in the workflow: letters, digits, `-` and `_`, not starting with `_`.                                                                      |
-| `requires` | What entering this state requires: a list of [requirements](#requirements), all of which must hold. Absent or `[]`: one ask from anybody moves a record in. |
-| `hint`     | One sentence on what being in this state means, for a reader reasoning about the record.                                                                    |
+| Key          | Value                                                                                                                                                       |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`       | REQUIRED. Unique in the workflow: letters, digits, `-` and `_`, not starting with `_`.                                                                      |
+| `requires`   | What entering this state requires: a list of [requirements](#requirements), all of which must hold. Absent or `[]`: one ask from anybody moves a record in. |
+| `hint`       | One sentence on what being in this state means, for a reader reasoning about the record.                                                                    |
+| `onComplete` | For a final state only: the operation a record entering it calls ([Completion](#completion)).                                                               |
 
 A state no transition leaves is **final**.
 
 **A requirement belongs to the state being entered**, whichever transition leads there. A way out of
 a state that one person may take, where entering the usual next state needs agreement, is a state of
 its own (Withdrawn), not a transition around the requirement.
+
+## Completion
+
+_Level: completion._ A final state may name a declared [operation](../operations/README.md) that a
+record entering it calls: `{ "call": "<namespace>.<name>", "args"?: { … } }`. Entering the state
+**completes** the record's run, and the operation is what completing it writes:
+
+```json
+{
+  "name": "adopted",
+  "requires": [{ "kind": "approvals", "rule": { "majority": true, "of": { "role": "member" } } }],
+  "onComplete": {
+    "call": "decisions.adopt",
+    "args": { "proposal": { "$": "this.id" }, "adoptedAt": { "$": "receipt.at" } }
+  }
+}
+```
+
+| Key    | Value                                                                                                                            |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `call` | REQUIRED. The operation, by its qualified name.                                                                                  |
+| `args` | Its params, by name: values in the operation format, whose expressions read `this` and `receipt` and nothing else. Absent: `{}`. |
+
+- **`this`** is the record that completed, as it stands when the operation runs: its fields, its
+  relations as ids, `id` and `author`.
+- **`receipt`** is the move that completed it: `workflow`, `record`, `from`, `to`, `by` (the person
+  whose ask made the move), `approvers`, `evidence`, `at` (when, as RFC 3339 text) and `note`.
+
+The operation runs as `by`, under the dataset's policy like any write of theirs, and reads only
+within the **closed list**: the record, the records its relations reach, and what the run makes
+([Operations: the closed list](../operations/execution.md#the-closed-list)). How a move into the
+state goes, and what happens when completing it is refused or the operation fails, is in
+[Moves: completing a run](moves.md#completing-a-run).
+
+Only a final state completes. A record can leave any other state, so a state it may enter many times
+would run the operation each time, and a reader could not say from the state whether it had.
 
 ## Transitions
 
@@ -169,7 +206,12 @@ An engine MUST refuse to install a definition, changing nothing, when:
   0, a `max` below its `min`, or a `via` naming nothing;
 - a transition names a state the workflow does not have, goes from a state to itself, or appears
   twice;
-- a requirement is of a kind the engine does not [enforce](README.md#what-an-engine-declares).
+- a requirement is of a kind the engine does not [enforce](README.md#what-an-engine-declares);
+- a state has an `onComplete` and a transition leaves it, its `call` is not an operation's qualified
+  name, or its `args` are not an object; or the engine does not declare the completion level;
+- the operation an `onComplete` calls is not registered, its args read a name other than `this` and
+  `receipt`, or it, or an operation it calls, has a `find` that is neither scoped nor names its
+  records by id ([Operations: the closed list](../operations/execution.md#the-closed-list)).
 
 Installing a definition **replaces** the workflow's previous one, never merges with it: a rule left
 over from an earlier version beside the new one is not a stricter rule, it is two rules. Installing
@@ -180,7 +222,7 @@ an unchanged definition changes nothing.
 Implemented by: [`workflows.ts`](../../../packages/backend-system/shared/src/workflows.ts)
 (`WorkflowDefinition`, `Requirement`, `validateWorkflowDefinition`);
 [`consensus.ts`](../../../packages/backend-system/shared/src/consensus.ts) (`consensusHolds`, the one test of a rule every engine and `canAt()` share).
-Pinned by: `workflows.definition-round-trip`, `workflows.evidence`, `workflows.revoked-holder` in the backend conformance suite, and the consensus
+Pinned by: `workflows.definition-round-trip`, `workflows.evidence`, `workflows.revoked-holder` in the backend conformance suite, the completion vectors ([`completion.json`](../../../packages/backend-system/conformance/vectors/workflows/completion.json), `workflows.completion.*`: a completion calling an operation, reading through relations, a read off the closed list refused when it runs and when installed, an operation that fails, a completion the policy refuses), and the consensus
 vectors ([`consensus.json`](../../../packages/backend-system/conformance/vectors/workflows/consensus.json):
 ties, nobody holding a role, a revoked holder, a changed mind), which the suite replays against every
 engine declaring the consensus level (`workflows.consensus.*`).

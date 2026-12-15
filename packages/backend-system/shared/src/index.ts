@@ -279,6 +279,7 @@ export {
   allowedMoves,
   approvalsFor,
   asksForMore,
+  completionOf,
   consensusOf,
   evidenceFor,
   needsConsensus,
@@ -294,6 +295,9 @@ export {
 } from './workflows';
 export type {
   ApprovalsRequirement,
+  CompletionCall,
+  CompletionHeld,
+  CompletionReceipt,
   WorkflowCapabilities,
   WorkflowDefinition,
   EvidenceRequirement,

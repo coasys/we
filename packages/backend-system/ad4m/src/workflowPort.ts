@@ -98,6 +98,12 @@ const proxy = (dataset: DatasetHandle) => dataset as PerspectiveProxy;
 /** Where a flow's URIs live: `${namespace}${name}Flow`, which the SDK reads a name back out of. */
 export const FLOW_NAMESPACE = 'we://flow/';
 
+/**
+ * No `consensus` (see {@link REJECTED_BY}), and no `completion`: the engine moves a run on whichever
+ * replica derives it, as votes arrive, so no one ask is the one that completes a move, and nothing can
+ * hold the move back until a completion's writes have landed. A definition whose final state calls an
+ * operation is refused on install.
+ */
 export const AD4M_WORKFLOW_CAPABILITIES: WorkflowCapabilities = {
   requirements: ['approvals', 'evidence'],
   enforcement: 'peers',

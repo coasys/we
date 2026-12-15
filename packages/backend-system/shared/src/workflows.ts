@@ -41,6 +41,7 @@
  */
 import { type ConsensusRule, isPlainCount, ruleProblems, type Who, whosOf } from './consensus';
 import type { DatasetHandle } from './dataSource';
+import type { OperationValue } from './manifest';
 import type { Refusal } from './policy';
 
 // ─── Definitions ───────────────────────────────────────────────────────────────
@@ -173,9 +174,47 @@ export type Requirement = ApprovalsRequirement | EvidenceRequirement;
 
 /**
  * The levels of requirement there are — what {@link WorkflowCapabilities.requirements} lists: the kinds
- * of requirement, and `consensus`, for an approvals rule beyond a count and for votes against a move.
+ * of requirement; `consensus`, for an approvals rule beyond a count and for votes against a move; and
+ * `completion`, for a final state that calls an operation when a record enters it.
  */
-export type RequirementKind = Requirement['kind'] | 'consensus';
+export type RequirementKind = Requirement['kind'] | 'consensus' | 'completion';
+
+/**
+ * What a record entering a final state does: a declared operation, called with `args`. Each arg is a
+ * value in the operation format — a literal, or an expression (`{ $: 'this.title' }`) over two names:
+ * `this`, the record that completed as it stands (its fields, its relations as ids, `id`, `author`),
+ * and `receipt`, the move that completed it ({@link CompletionReceipt}).
+ *
+ * The operation runs as whoever's ask completed the move, under the space's policy like any of their
+ * writes, and reads only within the closed list: the record, what its relations reach, and what the run
+ * makes. Its writes and the move are one: an operation that fails leaves the move waiting.
+ */
+export interface CompletionCall {
+  /** The operation, `<namespace>.<name>`. */
+  call: string;
+  /** Its params, by name. Absent: none. */
+  args?: Record<string, OperationValue>;
+}
+
+/** The move a completion is for, as its args read it (`receipt`). */
+export interface CompletionReceipt {
+  workflow: string;
+  /** The record's id. */
+  record: string;
+  /** The state it left and the final state it entered. */
+  from: string;
+  to: string;
+  /** Who completed it: the person whose ask made the move. */
+  by: string;
+  /** Whose asks made the move. */
+  approvers: string[];
+  /** The ids of the records that met the state's evidence requirements. */
+  evidence: string[];
+  /** When it completed, as RFC 3339 text. */
+  at: string;
+  /** What the first asker said about the move, or absent. */
+  note?: string;
+}
 
 export interface WorkflowState {
   /** Unique within the workflow; letters, digits, `-` and `_`, not starting with `_`. */
@@ -187,6 +226,11 @@ export interface WorkflowState {
   requires?: Requirement[];
   /** One sentence on what being in this state means, for a model reasoning about the record. */
   hint?: string;
+  /**
+   * For a final state only: the operation a record entering it calls, with its writes landing as the
+   * move does. The `completion` level.
+   */
+  onComplete?: CompletionCall;
 }
 
 export interface WorkflowTransition {
@@ -288,15 +332,39 @@ export interface Move {
   note?: string;
 }
 
+/**
+ * Why a move that was agreed did not happen: entering a final state calls an operation
+ * ({@link CompletionCall}), and either the policy did not let the person whose ask agreed it complete
+ * the run (`policy`, the `<workflow>.complete` action), or the operation failed (`operation`). The ask
+ * is recorded; the move waits for an ask that can complete it.
+ */
+export type CompletionHeld =
+  | { by: 'policy'; refusal: Refusal }
+  | {
+      by: 'operation';
+      /** The operation's error: its class (`static`, `precondition`), its code and its message. */
+      error: { class: string; code: string; message: string; refusal?: Refusal };
+    };
+
 /** What one move call came to. */
 export type MoveResult =
-  /** The record moved — or was already where it was asked to go, in which case `moves` is empty. */
-  | { outcome: 'moved'; state: string; moves: Move[] }
+  /**
+   * The record moved — or was already where it was asked to go, in which case `moves` is empty. A move
+   * into a final state that calls an operation carries what the operation returned (`completed`).
+   */
+  | { outcome: 'moved'; state: string; moves: Move[]; completed?: { call: string; result: unknown } }
   /**
    * Recorded and short of what the state requires. `approved` is false when the caller had already
-   * asked.
+   * asked. `held` when what the state requires holds but completing it did not.
    */
-  | { outcome: 'waiting'; state: string | null; to: string; approved: boolean; approvers: string[] }
+  | {
+      outcome: 'waiting';
+      state: string | null;
+      to: string;
+      approved: boolean;
+      approvers: string[];
+      held?: CompletionHeld;
+    }
   /**
    * Nothing written. `not-allowed`: no move from where the record stands to there. `unmet`: the
    * state's evidence requirements do not hold yet.
@@ -422,6 +490,8 @@ export interface WorkflowPort {
 // ─── Checking a definition ─────────────────────────────────────────────────────
 
 const STATE_NAME = /^[A-Za-z0-9-][A-Za-z0-9_-]*$/;
+/** `<namespace>.<name>`, as an operation is called. */
+const OPERATION_NAME = /^[a-z][a-z0-9-]*\.[A-Za-z_][A-Za-z0-9_]*$/;
 const WORKFLOW_NAME = /^[A-Za-z0-9]+$/;
 
 /**
@@ -449,6 +519,19 @@ export function validateWorkflowDefinition(
     const requires = state.requires ?? [];
     if (requires.filter((r) => r.kind === 'approvals').length > 1) {
       problems.push(`"${state.name}" asks for approvals twice; one rule says how many and from whom.`);
+    }
+    if (state.onComplete !== undefined) {
+      const { call, args } = state.onComplete as Partial<CompletionCall>;
+      if (typeof call !== 'string' || !OPERATION_NAME.test(call))
+        problems.push(`"${state.name}" calls "${String(call)}" on completion, which is not an operation's name.`);
+      if (args !== undefined && (typeof args !== 'object' || args === null || Array.isArray(args)))
+        problems.push(`"${state.name}" passes its completion something other than params by name.`);
+      if (!isFinalState(definition, state.name))
+        problems.push(
+          `"${state.name}" calls an operation on completion, and a move leaves it: only a final state completes.`,
+        );
+      if (capabilities && !capabilities.requirements.includes('completion'))
+        problems.push(`"${state.name}" calls an operation on completion, which this backend cannot do.`);
     }
     for (const requirement of requires) {
       if (capabilities && !capabilities.requirements.includes(requirement.kind)) {
@@ -579,6 +662,11 @@ export function needsConsensus(state: WorkflowState | undefined): boolean {
 export function unwiredSlotOf(state: WorkflowState | undefined): string | undefined {
   for (const who of whosOf(consensusOf(state))) if (typeof who === 'object' && 'slot' in who) return who.slot;
   return undefined;
+}
+
+/** The operation entering a state calls, for a final state that calls one. */
+export function completionOf(state: WorkflowState | undefined): CompletionCall | undefined {
+  return state?.onComplete;
 }
 
 /** The evidence entering a state takes. */

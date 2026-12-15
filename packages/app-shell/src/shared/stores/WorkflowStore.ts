@@ -217,9 +217,11 @@ export interface WorkflowStore {
    */
   /**
    * Ask for a move, ending as an outcome: done once the record has moved (or already stood there),
-   * pending while the ask waits for agreement (`approvals`), for the engine to answer (`unconfirmed`)
-   * or for one of two agreed moves to be withdrawn (`stalled`), refused when nothing was written
-   * (`not-allowed`, `unmet`). The detail is `outcome`, as the engine said it.
+   * pending while the ask waits for agreement (`approvals`), for the engine to answer (`unconfirmed`),
+   * for one of two agreed moves to be withdrawn (`stalled`), or for an ask that can complete it
+   * (`held`: agreed, and the final state's operation was refused to this person or failed — the detail's
+   * `message` says which), refused when nothing was written (`not-allowed`, `unmet`). The detail is
+   * `outcome`, as the engine said it.
    */
   move: (workflow: string, record: string, to: string, note?: string) => Promise<ActionOutcome>;
   /**
@@ -783,6 +785,9 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       outcome = readMoveResult(result);
       // Refused by the space's rules: said where it was judged, and its sentence ends the action.
       if (result.outcome === 'refused' && 'refusal' in result) refusedBy = describeRefusal(result.refusal);
+      // Agreed, and completing it did not land: why, in the policy's words or the operation's.
+      if (result.outcome === 'waiting' && result.held)
+        refusedBy = result.held.by === 'policy' ? describeRefusal(result.held.refusal) : result.held.error.message;
     } catch (error) {
       console.error('WorkflowStore: could not ask for that move', error);
       toasts.error('Could not ask for that move');
@@ -795,7 +800,9 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     else if (outcome === 'unwired') toasts.error(why ?? 'Not yet — nobody in this space is wired to agree to that');
     else if (outcome === 'stalled') toasts.error('Stuck between two agreed moves — one of them has to be withdrawn');
     else if (outcome === 'slow') toasts.info('Still being counted — it will move when it has');
-    return asOutcome(outcome, why ?? refusedBy);
+    else if (outcome === 'held')
+      toasts.error(`Agreed, but it could not be completed${refusedBy ? `: ${refusedBy}` : ''}`);
+    return asOutcome(outcome, outcome === 'held' ? refusedBy : (why ?? refusedBy));
   }
 
   async function vote(
@@ -955,6 +962,9 @@ function asOutcome(outcome: MoveOutcome, message?: string): ActionOutcome {
       return pending('approvals', { outcome });
     case 'slow':
       return pending('unconfirmed', { outcome });
+    case 'held':
+      // Agreed, and the run could not be completed by this ask: somebody else's may.
+      return pending('held', { outcome, ...(message ? { message } : {}) });
     case 'stalled':
       return pending('stalled', { outcome });
     default:

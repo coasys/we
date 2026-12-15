@@ -1,0 +1,167 @@
+{
+  "about": "A final state that calls a declared operation when a record enters it. Each case: the operations registered under the namespace below, the records made first (by key), a two-state workflow from open into done whose done state needs the approvals given and calls onComplete, the asks in order (each as its agent; deny names agents the policy does not let complete a run), and what the engine answers each ask and what the records' titles are after. Every ask is into done. Written by hand; replayed against every engine declaring the completion level.",
+  "namespace": "completion-vectors",
+  "operations": {
+    "stamp": {
+      "description": "Sign the record with who completed it.",
+      "params": { "task": { "type": "string", "required": true }, "by": { "type": "string", "required": true } },
+      "steps": [{ "update": { "entity": "TaskBlock", "id": { "$": "task" }, "fields": { "title": { "$": "by" } } } }],
+      "returns": { "$": "by" }
+    },
+    "stampMentioned": {
+      "description": "Mark every task the record mentions: records its relations reach.",
+      "params": { "task": { "type": "string", "required": true } },
+      "steps": [
+        {
+          "find": {
+            "as": "mentioned",
+            "entity": "TaskBlock",
+            "scope": { "anchor": "TaskBlock", "via": "mentions", "anchorId": { "$": "task" } }
+          }
+        },
+        {
+          "forEach": {
+            "in": { "$": "mentioned" },
+            "as": "m",
+            "steps": [
+              { "update": { "entity": "TaskBlock", "id": { "$": "m.id" }, "fields": { "title": "mentioned" } } }
+            ]
+          }
+        }
+      ]
+    },
+    "stampById": {
+      "description": "Mark a task named by id, which the closed list may or may not reach.",
+      "params": { "other": { "type": "string", "required": true } },
+      "steps": [
+        { "find": { "as": "found", "entity": "TaskBlock", "where": { "id": { "$": "other" } }, "one": true } },
+        { "update": { "entity": "TaskBlock", "id": { "$": "found.id" }, "fields": { "title": "reached" } } }
+      ]
+    },
+    "stampEverything": {
+      "description": "Mark every task in the dataset: a read beyond the closed list.",
+      "steps": [
+        { "find": { "as": "all", "entity": "TaskBlock" } },
+        {
+          "forEach": {
+            "in": { "$": "all" },
+            "as": "t",
+            "steps": [
+              { "update": { "entity": "TaskBlock", "id": { "$": "t.id" }, "fields": { "title": "everything" } } }
+            ]
+          }
+        }
+      ]
+    },
+    "notYet": {
+      "description": "Refuse, as a check that fails.",
+      "errors": { "notYet": "Not yet." },
+      "params": { "task": { "type": "string", "required": true } },
+      "steps": [
+        { "update": { "entity": "TaskBlock", "id": { "$": "task" }, "fields": { "title": "half-written" } } },
+        { "check": { "condition": false, "error": "notYet" } }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "calls-an-operation",
+      "about": "the move into done calls the operation as the person whose ask made it, with args read from the record and the receipt",
+      "records": [{ "key": "task", "title": "Ship it" }],
+      "onComplete": {
+        "call": "completion-vectors.stamp",
+        "args": { "task": { "$": "this.id" }, "by": { "$": "receipt.by" } }
+      },
+      "count": 2,
+      "asks": [
+        { "by": "did:example:ann", "outcome": "waiting" },
+        { "by": "did:example:bob", "outcome": "moved", "completed": "did:example:bob" }
+      ],
+      "titles": { "task": "did:example:bob" }
+    },
+    {
+      "id": "reads-through-relations",
+      "about": "the operation reaches the records the completed record's relations hold",
+      "records": [
+        { "key": "other", "title": "Untouched" },
+        { "key": "task", "title": "Ship it", "mentions": ["other"] }
+      ],
+      "onComplete": { "call": "completion-vectors.stampMentioned", "args": { "task": { "$": "this.id" } } },
+      "count": 1,
+      "asks": [{ "by": "did:example:ann", "outcome": "moved" }],
+      "titles": { "task": "Ship it", "other": "mentioned" }
+    },
+    {
+      "id": "by-id-through-a-relation",
+      "about": "a find by id is within the closed list when the record's relations hold that id",
+      "records": [
+        { "key": "other", "title": "Untouched" },
+        { "key": "task", "title": "Ship it", "mentions": ["other"] }
+      ],
+      "onComplete": { "call": "completion-vectors.stampById", "args": { "other": { "$": "this.mentions[0]" } } },
+      "count": 1,
+      "asks": [{ "by": "did:example:ann", "outcome": "moved" }],
+      "titles": { "other": "reached" }
+    },
+    {
+      "id": "closed-read-refused",
+      "about": "a find by id of a record the closed list does not reach fails closedRead: nothing is written and the move waits",
+      "records": [
+        { "key": "stranger", "title": "Untouched" },
+        { "key": "task", "title": "Ship it" }
+      ],
+      "onComplete": { "call": "completion-vectors.stampById", "args": { "other": "@stranger" } },
+      "count": 1,
+      "asks": [
+        {
+          "by": "did:example:ann",
+          "outcome": "waiting",
+          "held": { "by": "operation", "error": { "class": "static", "code": "closedRead" } }
+        }
+      ],
+      "titles": { "stranger": "Untouched", "task": "Ship it" },
+      "state": "open"
+    },
+    {
+      "id": "closed-read-at-install",
+      "about": "an operation that finds every record of a type cannot be a completion: the definition is refused when installed",
+      "records": [{ "key": "task", "title": "Ship it" }],
+      "onComplete": { "call": "completion-vectors.stampEverything" },
+      "count": 1,
+      "refusedAtInstall": true,
+      "asks": []
+    },
+    {
+      "id": "operation-fails",
+      "about": "an operation that fails writes nothing, and the move waits with the ask recorded",
+      "records": [{ "key": "task", "title": "Ship it" }],
+      "onComplete": { "call": "completion-vectors.notYet", "args": { "task": { "$": "this.id" } } },
+      "count": 1,
+      "asks": [
+        {
+          "by": "did:example:ann",
+          "outcome": "waiting",
+          "held": { "by": "operation", "error": { "class": "precondition", "code": "notYet" } }
+        }
+      ],
+      "titles": { "task": "Ship it" },
+      "state": "open"
+    },
+    {
+      "id": "complete-refused",
+      "about": "the policy does not let the person whose ask agrees the move complete the run: the move waits, and the next ask by somebody it lets complete it moves the record",
+      "records": [{ "key": "task", "title": "Ship it" }],
+      "onComplete": {
+        "call": "completion-vectors.stamp",
+        "args": { "task": { "$": "this.id" }, "by": { "$": "receipt.by" } }
+      },
+      "count": 1,
+      "deny": ["did:example:ann"],
+      "asks": [
+        { "by": "did:example:ann", "outcome": "waiting", "held": { "by": "policy" } },
+        { "by": "did:example:bob", "outcome": "moved", "completed": "did:example:bob" }
+      ],
+      "titles": { "task": "did:example:bob" }
+    }
+  ]
+}

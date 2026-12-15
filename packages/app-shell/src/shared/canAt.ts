@@ -28,6 +28,7 @@ import {
   allowedBy,
   allowedMoves,
   approvalsFor,
+  completionOf,
   consensusHolds,
   consensusOf,
   type ConsensusRule,
@@ -413,16 +414,62 @@ function flowCandidates(facts: CanFacts, workflow: CanWorkflow) {
     if (workflow.startable) return [judgeFlow(facts, name, 'start', undefined, workflow)];
     // Entered by its first move: every move out of where the record would enter.
     const at = workflow.entersAt ?? definition.states[0]?.name ?? null;
-    return [...new Set(allowedMoves(definition, at))].map((to) => judgeFlow(facts, name, 'propose', to, workflow));
+    const firsts = [...new Set(allowedMoves(definition, at))].map((to) => ({
+      to,
+      judged: judgeFlow(facts, name, 'propose', to, workflow),
+    }));
+    return [...firsts.map(({ judged }) => judged), ...completions(facts, workflow, firsts)];
   }
   const moves = [...new Set(allowedMoves(definition, item.state))].filter((to) => to !== item.state);
+  const asks = moves.map((to) => ({ to, judged: judgeFlow(facts, name, askVerb(facts, item, to), to, workflow) }));
   return [
-    ...moves.map((to) => judgeFlow(facts, name, askVerb(facts, item, to), to, workflow)),
+    ...asks.map(({ judged }) => judged),
+    ...completions(facts, workflow, asks),
     // A move somebody has asked for can be voted against, as a vote.
     ...moves
       .filter((to) => item.waiting.some((w) => w.to === to && w.approvers.length))
       .map((to) => judgeReject(facts, workflow, to)),
   ];
+}
+
+/**
+ * An ask the viewer may make into a final state that calls an operation completes the run when it
+ * agrees the move: completing is judged on its own, and a refusal leaves the move waiting.
+ */
+function completions(
+  facts: CanFacts,
+  workflow: CanWorkflow,
+  asks: { to: string; judged: { open?: CanEntry } }[],
+): { open?: CanEntry; closed?: CanEntry; pending?: CanEntry }[] {
+  const states = workflow.definition.states;
+  return asks
+    .filter(({ to, judged }) => judged.open && completionOf(states.find((s) => s.name === to)))
+    .map(({ to, judged }) => judgeComplete(facts, workflow, to, judged.open!));
+}
+
+/**
+ * Completing a run, for a move into a final state that calls an operation: the viewer's ask, once it
+ * agrees the move, is judged `<workflow>.complete` before the operation runs, and refused, the move
+ * waits. Open, it is sent as the ask it rides on. What the operation itself writes is judged when it
+ * runs, as the viewer, and is not listed here.
+ */
+function judgeComplete(
+  facts: CanFacts,
+  workflow: CanWorkflow,
+  to: string,
+  ask: CanEntry,
+): { open?: CanEntry; closed?: CanEntry; pending?: CanEntry } {
+  const name = workflow.definition.name;
+  const entry: CanEntry = {
+    name: flowActionOf(name, 'complete'),
+    kind: 'complete',
+    workflow: name,
+    to,
+    label: labelOf(workflow, to),
+  };
+  const refusal = refusalFrom(facts.view!, entry.name, facts.record, facts.personOf);
+  if (refusal) return { closed: closedBy(entry, refusal) };
+  return { open: { ...entry, ...(ask.send ? { send: ask.send } : {}) } };
 }
 
 /** A vote against a waiting move: judged by the policy as a vote on it, and sent as one. */

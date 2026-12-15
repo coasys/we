@@ -21,8 +21,15 @@ import {
   type WorkflowItem,
   type WorkflowPort,
 } from '@we/backend-shared';
-import { getEntity, isAppendOnlyEntity, registerEntityWriteCheck, registerFlowActionCheck } from '@we/entities';
-import { describe, expect, it } from 'vitest';
+import {
+  getEntity,
+  isAppendOnlyEntity,
+  registerEntityWriteCheck,
+  registerFlowActionCheck,
+  registerOperations,
+  unregisterOperations,
+} from '@we/entities';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { CanAnswer, CanEntry } from '../src/shared/canAt';
 import { createCanStanding } from '../src/shared/canStanding';
@@ -51,8 +58,9 @@ const STANDING: SpaceStanding = {
 };
 
 /**
- * Moves into `done` need two; into `archived`, a topic somewhere — and there is none; into `signed`,
- * whoever fills an app's `signer` slot, which this space has not wired.
+ * Moves into `done` need two, and complete the run by calling an operation that reads the task; into
+ * `archived`, a topic somewhere — and there is none; into `signed`, whoever fills an app's `signer`
+ * slot, which this space has not wired.
  */
 const REVIEW: WorkflowDefinition = {
   name: 'review',
@@ -60,7 +68,11 @@ const REVIEW: WorkflowDefinition = {
   states: [
     { name: 'draft' },
     { name: 'inReview' },
-    { name: 'done', requires: [{ kind: 'approvals', count: 2 }] },
+    {
+      name: 'done',
+      requires: [{ kind: 'approvals', count: 2 }],
+      onComplete: { call: 'can-agrees.finish', args: { task: { $: 'this.id' } } },
+    },
     { name: 'archived', requires: [{ kind: 'evidence', entity: 'Topic', min: 1 }] },
     { name: 'signed', requires: [{ kind: 'approvals', count: 1, from: { slot: 'signer' } }] },
   ],
@@ -107,6 +119,18 @@ const MODERATED: Policy = {
 };
 
 const POLICIES: Record<string, Policy> = { community: COMMUNITY_POLICY, moderated: MODERATED };
+
+/** What completing `done` calls: a read of the task, so only `<workflow>.complete` decides whether it lands. */
+beforeAll(() =>
+  registerOperations('can-agrees', {
+    finish: {
+      description: 'Read the task that completed.',
+      params: { task: { type: 'string', required: true } },
+      steps: [{ find: { as: 'task', entity: 'TaskBlock', where: { id: { $: 'task' } }, one: true } }],
+    },
+  }),
+);
+afterAll(() => unregisterOperations('can-agrees'));
 
 type Row = Record<string, unknown> & { id: string };
 type Model = {
@@ -235,11 +259,22 @@ async function answers(
 }
 
 /** Why a write was refused, or null when it went ahead. */
-async function refusalOf(work: () => Promise<unknown>): Promise<string | null> {
+async function refusalOf(work: () => Promise<unknown>, completing = false): Promise<string | null> {
   try {
     const result = await work();
     const moved = result as MoveResult | undefined;
     if (moved && typeof moved === 'object' && 'outcome' in moved && moved.outcome === 'refused') return moved.reason;
+    // Completing, sent as the ask that agrees the move: refused when the move waits held back. The ask
+    // itself was recorded, so as an ask it was accepted.
+    if (
+      completing &&
+      moved &&
+      typeof moved === 'object' &&
+      'outcome' in moved &&
+      moved.outcome === 'waiting' &&
+      moved.held
+    )
+      return moved.held.by === 'policy' ? moved.held.refusal.reason : moved.held.error.code;
     return null;
   } catch (error) {
     if (isPolicyRefusal(error)) return error.refusal.reason;
@@ -276,6 +311,9 @@ async function send(
       case 'propose':
       case 'vote':
         return await refusalOf(() => workflows.move(dataset, entry.workflow!, subject.id, entry.to!));
+      case 'complete':
+        // Completing rides on the ask that agrees the move.
+        return await refusalOf(() => workflows.move(dataset, entry.workflow!, subject.id, entry.to!), true);
       case 'reject':
         return await refusalOf(() => workflows.vote(dataset, entry.workflow!, subject.id, entry.to!, 'reject'));
       default:
@@ -333,7 +371,17 @@ describe('canAt agrees with the writes', () => {
   }
 
   it('reached every kind of action and every reason between them', () => {
-    expect([...seen.kinds].sort()).toEqual(['add', 'delete', 'edit', 'propose', 'reject', 'remove', 'start', 'vote']);
+    expect([...seen.kinds].sort()).toEqual([
+      'add',
+      'complete',
+      'delete',
+      'edit',
+      'propose',
+      'reject',
+      'remove',
+      'start',
+      'vote',
+    ]);
     expect([...seen.reasons].sort()).toEqual([
       'append-only',
       'condition',

@@ -25,7 +25,8 @@ votes they hold, both conform as long as they answer as this spec says.
 | [Query](../query/core.md#the-where-object) | The where-object, for the conditions of what a state requires.                                                                                                                                              |
 
 **Restricts:** of SCXML, flat states only (no nesting, no parallel states, no history states), no
-executable content, no events other than asking for a move.
+executable content but a final state's one call to a declared operation, no events other than asking
+for a move.
 
 **Adds:**
 
@@ -34,6 +35,7 @@ executable content, no events other than asking for a move.
 - **asking and agreeing as one act**: a move is asked for, and each further ask counts toward its
   approvals;
 - **the outcome of asking**, typed: moved, waiting, refused (and why), stalled, or pending;
+- **completion**: a final state may call a declared operation, whose writes land with the move into it;
 - **declared enforcement**: whether one authority keeps the rules or every replica does, whether a
   move's evidence is sealed, and what happens when two moves are agreed at once.
 
@@ -47,12 +49,13 @@ executable content, no events other than asking for a move.
 
 ## Levels
 
-| Level         | What it holds                                                                                                        | Requires  |
-| ------------- | -------------------------------------------------------------------------------------------------------------------- | --------- |
-| **core**      | Definitions, states and transitions; starting, moving, withdrawing, watching and history; moves with no requirement. | —         |
-| **approvals** | The `approvals` requirement.                                                                                         | core      |
-| **evidence**  | The `evidence` requirement, and a move's evidence recorded.                                                          | core      |
-| **consensus** | An approvals requirement's `rule` beyond a plain count, and votes against and abstentions counted by it.             | approvals |
+| Level          | What it holds                                                                                                        | Requires  |
+| -------------- | -------------------------------------------------------------------------------------------------------------------- | --------- |
+| **core**       | Definitions, states and transitions; starting, moving, withdrawing, watching and history; moves with no requirement. | —         |
+| **approvals**  | The `approvals` requirement.                                                                                         | core      |
+| **evidence**   | The `evidence` requirement, and a move's evidence recorded.                                                          | core      |
+| **consensus**  | An approvals requirement's `rule` beyond a plain count, and votes against and abstentions counted by it.             | approvals |
+| **completion** | A final state's `onComplete`: the operation a record entering it calls, as part of the move.                         | core      |
 
 An engine refuses to install a definition using a requirement whose level it does not implement.
 
@@ -104,6 +107,8 @@ nothing done to them.
 | **Vote**        | One person's last word on a waiting move: for it (an ask), against it, or abstaining.        |
 | **Move**        | A record going from one state to another, once what the state requires holds.                |
 | **Evidence**    | The records that met a state's evidence requirements when its move was asked for.            |
+| **Completion**  | A record entering a final state, and the operation that state calls, as one.                 |
+| **Receipt**     | The move that completed a run, as a completion's args read it.                               |
 
 ## Open for the shared version
 

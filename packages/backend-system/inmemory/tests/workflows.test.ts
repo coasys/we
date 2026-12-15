@@ -7,7 +7,13 @@
  */
 import type { DatasetHandle, WorkflowDefinition, WorkflowPort, WorkflowView } from '@we/backend-shared';
 import { itemFor, PolicyRefusal } from '@we/backend-shared';
-import { type FlowAction, getEntity, registerFlowActionCheck } from '@we/entities';
+import {
+  type FlowAction,
+  getEntity,
+  registerFlowActionCheck,
+  registerOperations,
+  unregisterOperations,
+} from '@we/entities';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createInMemoryBackendPorts } from '../src/lifecycle';
@@ -304,5 +310,39 @@ describe('in-memory workflows: the flow check', () => {
     asked.length = 0;
     expect(await move('doing')).toMatchObject({ outcome: 'moved', moves: [] });
     expect(asked).toEqual([]);
+  });
+});
+
+describe('in-memory workflows: completing a run', () => {
+  it('runs the operation once when two asks complete the same move at once', async () => {
+    registerOperations('wf-test', {
+      stamp: {
+        description: 'Leave a note that the task closed.',
+        steps: [{ create: { entity: 'TextBlock', fields: { text: 'closed' } } }],
+      },
+    });
+    try {
+      await workflows.install(dataset, {
+        name: 'Closing',
+        entities: ['TaskBlock'],
+        states: [{ name: 'open' }, { name: 'closed', onComplete: { call: 'wf-test.stamp' } }],
+        transitions: [{ from: 'open', to: 'closed' }],
+      });
+      // Both asks begin before either has finished: each finds the move agreed and completes it.
+      signedIn = ALICE;
+      const first = workflows.move(dataset, 'Closing', task, 'closed');
+      signedIn = BOB;
+      const second = workflows.move(dataset, 'Closing', task, 'closed');
+      signedIn = ALICE;
+      expect(await first).toMatchObject({ outcome: 'moved', state: 'closed', completed: { call: 'wf-test.stamp' } });
+      expect(await second).toMatchObject({ outcome: 'moved', state: 'closed' });
+      const notes = await (
+        getEntity('TextBlock') as unknown as { findAll(d: unknown): Promise<{ text?: string }[]> }
+      ).findAll(dataset);
+      expect(notes.filter((n) => n.text === 'closed')).toHaveLength(1);
+      expect(await workflows.history(dataset, 'Closing', task)).toHaveLength(1);
+    } finally {
+      unregisterOperations('wf-test');
+    }
   });
 });
