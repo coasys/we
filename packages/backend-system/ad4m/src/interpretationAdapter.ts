@@ -796,8 +796,36 @@ function linkedRequest<T extends InterpretationRequest>(request: T): ByPredicate
  * here, once, through `relationPredicates.ts`, and the implementation below — which writes links and
  * builds SPARQL — works in predicates throughout, as only this adapter may.
  */
-export function createAd4mInterpretationPort(selfId?: () => string | undefined): InterpretationPort {
-  const inner = createLinkedInterpretationPort(selfId);
+/**
+ * The id of the executor's default EMBEDDING model, or undefined when it has none (or cannot say).
+ * Handed in rather than looked up here because this port takes no client.
+ */
+export type EmbeddingModelResolver = () => Promise<string | undefined>;
+
+/**
+ * How close two records' identity text must be, as cosine similarity, for the executor to call a
+ * proposal a duplicate of an existing record. High on purpose: a wrong match silently drops a real
+ * proposal, while a missed one only leaves a duplicate somebody can dismiss.
+ */
+export const SEMANTIC_DEDUP_THRESHOLD = 0.92;
+
+/**
+ * The `dedupStrategyJson` for a model: the executor then drops a proposal that is a near-duplicate
+ * of an existing record of its class, and fills part of each pass's `existing` block with the
+ * records most similar to the transcript — so an older goal mentioned in the call is shown to the
+ * model. Without it the block is recent records only.
+ */
+export function semanticDedupStrategy(model: string): string {
+  return JSON.stringify({ kind: 'semantic', model, threshold: SEMANTIC_DEDUP_THRESHOLD });
+}
+
+let announcedNoEmbeddingModel = false;
+
+export function createAd4mInterpretationPort(
+  selfId?: () => string | undefined,
+  embeddingModel?: EmbeddingModelResolver,
+): InterpretationPort {
+  const inner = createLinkedInterpretationPort(selfId, embeddingModel);
   return {
     ...inner,
     interpret: (dataset, turns, request, ctl) => inner.interpret(dataset, turns, linkedRequest(request), ctl),
@@ -815,7 +843,7 @@ export function createAd4mInterpretationPort(selfId?: () => string | undefined):
   };
 }
 
-function createLinkedInterpretationPort(selfId?: () => string | undefined) {
+function createLinkedInterpretationPort(selfId?: () => string | undefined, embeddingModel?: EmbeddingModelResolver) {
   /*
     What each watch is hanging its results on, so the listener below can file the records a pass
     matched rather than created — the executor links only the ones it creates.
@@ -1491,6 +1519,25 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined) {
         Best-effort: a read that fails leaves `existing` empty and falls through to a plain
         registration, which is the pre-existing behaviour rather than a new failure mode.
       */
+      /*
+        Semantic retrieval and dedup, when the executor has an embedding model. Resolved on every
+        registration so a watch registered before a model was installed picks it up on the next one:
+        the field is a compared scalar, so a registration that adds it is rewritten in place.
+        Without a model the field is left off and the executor's string match applies, as before.
+      */
+      let embedding: string | undefined;
+      try {
+        embedding = await embeddingModel?.();
+      } catch (error) {
+        trace('interpretation', 'watch:embedding-model-unreadable', { error: String(error) });
+      }
+      if (!embedding && !announcedNoEmbeddingModel) {
+        announcedNoEmbeddingModel = true;
+        console.info(
+          '[interpretation] semantic retrieval is off: the executor has no default embedding model, so ' +
+            'each pass shows recent records only and duplicates are matched by normalized text.',
+        );
+      }
       const config = {
         processorId: request.watchId,
         sourceScopeQuery,
@@ -1501,6 +1548,7 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined) {
         batchMax: request.batchMax ?? WATCH_DEFAULTS.batchMax,
         maxWaitMs: WATCH_DEFAULTS.maxWaitMs,
         claimTtlMs: WATCH_DEFAULTS.claimTtlMs,
+        ...(embedding ? { dedupStrategyJson: semanticDedupStrategy(embedding) } : {}),
         /*
           Emit the LLM exchange, never persist it — and the two are one decision only because #903
           split them.
@@ -1667,6 +1715,7 @@ const PROCESSOR_SCALARS = {
   maxWaitMs: 'ad4m://max_wait_ms',
   claimTtlMs: 'ad4m://claim_ttl_ms',
   emitDebugEvents: 'ad4m://emit_debug_events',
+  dedupStrategyJson: 'ad4m://dedup_strategy',
 } as const;
 
 /** How the executor stores a processor's mint scopes: one link per scope, each the JSON of one. */
@@ -1740,12 +1789,15 @@ async function readProcessorConfig(perspective: PerspectiveProxy, watchId: strin
 function sameRegistration(
   existing: RegisteredProcessor,
   classes: readonly string[],
-  config: Record<keyof typeof PROCESSOR_SCALARS, unknown>,
+  config: Partial<Record<keyof typeof PROCESSOR_SCALARS, unknown>>,
   mintScopes: readonly string[],
 ): boolean {
   if (existing.classes.join(',') !== classes.join(',')) return false;
   if (existing.mintScopes.join('\n') !== mintScopes.join('\n')) return false;
   return (Object.keys(PROCESSOR_SCALARS) as (keyof typeof PROCESSOR_SCALARS)[]).every((field) => {
+    // A setting the registration leaves out (no embedding model, so no dedup strategy) cannot be
+    // cleared by registering — a scalar is only ever overwritten — so it is not a difference.
+    if (config[field] === undefined) return true;
     const held = existing.scalars.get(PROCESSOR_SCALARS[field]);
     return held?.size === 1 && held.has(String(config[field]));
   });

@@ -310,9 +310,16 @@ export function createAd4mBackendPorts(
     transcription: createAd4mTranscriptionPort(backendClient, options),
     languageModel: createAd4mLanguageModelPort(backendClient, options.connection),
     agents: createAd4mAgentPort(backendClient as Ad4mClient),
-    // Takes no client: interpretation is entirely a per-dataset operation, and every call already
-    // carries the dataset handle it needs.
-    interpretation: createAd4mInterpretationPort(ctx.selfId),
+    // Per-dataset: every call carries the dataset handle it needs. The one thing it asks the client
+    // for is the executor's default embedding model, so a watch can retrieve and dedupe by meaning.
+    interpretation: createAd4mInterpretationPort(ctx.selfId, async () => {
+      try {
+        return (await (backendClient as Ad4mClient).ai.getDefaultModel('EMBEDDING'))?.id;
+      } catch {
+        // A node without `ai` read access or without the method has no model to offer.
+        return undefined;
+      }
+    }),
     workflows: createAd4mWorkflowPort(ctx.selfId),
     references: createAd4mReferencePort(),
     // The key log and the device list, as the executor's identity module holds them, and changes to

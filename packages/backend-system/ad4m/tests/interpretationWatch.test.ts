@@ -14,7 +14,12 @@
  * watch wants is left alone; a different one is still replaced; a changed setting is rewritten in
  * place rather than by deleting; two concurrent calls for one watch make one registration.
  */
-import { createAd4mInterpretationPort, registerEntity, unregisterEntity } from '@we/backend-ad4m';
+import {
+  createAd4mInterpretationPort,
+  registerEntity,
+  SEMANTIC_DEDUP_THRESHOLD,
+  unregisterEntity,
+} from '@we/backend-ad4m';
 import { getEntity, getEntityTargetClass } from '@we/entities';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -43,6 +48,7 @@ const SCALARS: Record<string, string> = {
   maxWaitMs: 'ad4m://max_wait_ms',
   claimTtlMs: 'ad4m://claim_ttl_ms',
   emitDebugEvents: 'ad4m://emit_debug_events',
+  dedupStrategyJson: 'ad4m://dedup_strategy',
 };
 
 const literal = (value: unknown) => `literal:string:${encodeURIComponent(String(value))}`;
@@ -200,7 +206,9 @@ describe('a standing watch', () => {
     const port = await registeredOnce(p);
     // A second member registers the same watch: every class link now exists twice.
     const scalars = Object.fromEntries(
-      Object.keys(SCALARS).map((f) => [f, decodeURIComponent(p.scalar(f)!.slice(15))]),
+      Object.keys(SCALARS)
+        .filter((f) => p.scalar(f) !== undefined)
+        .map((f) => [f, decodeURIComponent(p.scalar(f)!.slice(15))]),
     );
     p.registerAs('did:peer', {
       ...scalars,
@@ -269,6 +277,96 @@ describe('a standing watch', () => {
     expect(p.calls.failedRemove).toBe(0);
     expect(p.calls.add - before.add).toBe(1);
     expect(p.classes()).toEqual([`literal:string:${targetOf('TaskBlock')}`]);
+  });
+});
+
+describe('semantic retrieval and dedup', () => {
+  const strategy = JSON.stringify({ kind: 'semantic', model: 'embed-1', threshold: SEMANTIC_DEDUP_THRESHOLD });
+  const all = ['TaskBlock', 'EventBlock', 'Relationship'];
+
+  it('hands the executor a semantic strategy for its default embedding model', async () => {
+    const p = perspective();
+    await createAd4mInterpretationPort(
+      () => 'did:me',
+      async () => 'embed-1',
+    ).watch!(p.handle, request(all) as never);
+
+    expect(p.configs[0].dedupStrategyJson).toBe(strategy);
+    expect(JSON.parse(p.configs[0].dedupStrategyJson as string)).toEqual({
+      kind: 'semantic',
+      model: 'embed-1',
+      threshold: 0.92,
+    });
+  });
+
+  it('leaves the field off when the executor has no embedding model, or cannot say', async () => {
+    const none = perspective();
+    await createAd4mInterpretationPort(
+      () => 'did:me',
+      async () => undefined,
+    ).watch!(none.handle, request(all) as never);
+    expect('dedupStrategyJson' in none.configs[0]).toBe(false);
+
+    const failing = perspective();
+    await createAd4mInterpretationPort(
+      () => 'did:me',
+      async () => {
+        throw new Error('no ai access');
+      },
+    ).watch!(failing.handle, request(all) as never);
+    expect('dedupStrategyJson' in failing.configs[0]).toBe(false);
+  });
+
+  it('rewrites a watch registered before a model existed, in place, and then leaves it alone', async () => {
+    const p = perspective();
+    await registeredOnce(p);
+    const port = createAd4mInterpretationPort(
+      () => 'did:me',
+      async () => 'embed-1',
+    );
+    const before = { ...p.calls };
+
+    await port.watch!(p.handle, request(all) as never);
+    expect(p.calls.removeProcessor - before.removeProcessor).toBe(0);
+    expect(p.calls.add - before.add).toBe(1);
+    expect(p.scalar('dedupStrategyJson')).toBe(literal(strategy));
+
+    const settled = { ...p.calls };
+    await port.watch!(p.handle, request(all) as never);
+    expect(p.calls.add - settled.add).toBe(0);
+  });
+
+  it('rewrites a watch whose embedding model changed', async () => {
+    const p = perspective();
+    await createAd4mInterpretationPort(
+      () => 'did:me',
+      async () => 'embed-1',
+    ).watch!(p.handle, request(all) as never);
+    const before = { ...p.calls };
+
+    await createAd4mInterpretationPort(
+      () => 'did:me',
+      async () => 'embed-2',
+    ).watch!(p.handle, request(all) as never);
+
+    expect(p.calls.add - before.add).toBe(1);
+    expect(p.scalar('dedupStrategyJson')).toBe(
+      literal(JSON.stringify({ kind: 'semantic', model: 'embed-2', threshold: SEMANTIC_DEDUP_THRESHOLD })),
+    );
+  });
+
+  it('carries the strategy through a re-registration that changes the classes', async () => {
+    const p = perspective();
+    const port = createAd4mInterpretationPort(
+      () => 'did:me',
+      async () => 'embed-1',
+    );
+    await port.watch!(p.handle, request(all) as never);
+
+    await port.watch!(p.handle, request(['TaskBlock']) as never);
+
+    expect(p.calls.removeProcessor).toBe(1);
+    expect(p.configs[1].dedupStrategyJson).toBe(strategy);
   });
 });
 
