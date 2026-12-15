@@ -258,7 +258,7 @@ export const archiveView: TemplateSchema & { id: string } = {
     icon: 'archive',
     role: 'view',
     segment: 'archive',
-    requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'view-state': '^0.2' } },
+    requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'view-state': '^0.3' } },
   },
   type: 'Column',
   props: { width: '100%' },

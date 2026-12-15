@@ -100,7 +100,7 @@ function pageHtml(cards) {
     pointer-events: auto;
   }
 </style>
-<button>Canvas</button>
+<we-tree><div role="tree" aria-label="Knowledge"><div role="treeitem">Coasys team</div></div></we-tree>
 <div class="we-graph"><div class="we-graph__nodes">${drawn}</div></div>`;
 }
 

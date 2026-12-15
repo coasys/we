@@ -758,8 +758,6 @@ export const contextData: ContextData = {
     {
       tagName: 'we-tree',
       className: 'Tree',
-      description:
-        "A tree — the space as a file browser, a folder list, an outline. The root of one, holding its items.\n\n## One root, items to any depth\n\nThe data a tree shows is usually fractal (a channel holds channels), and so is `we-tree-item`: an\nitem's children are more items, nested inside it. The widget is not: there is exactly one\n`we-tree`, because ARIA allows one `tree` per widget and the keyboard treats every visible row as a\nsingle list. Arrow-down from the last row of a sub-channel lands on its parent's next sibling, and\nTab enters and leaves the tree once. A `we-tree` per level would make every subtree its own tab stop\nand its own island of focus, and a screen reader would announce a dozen trees.\n\n## The keyboard\n\nRoving focus: one row is the tab stop, the arrows move it. Down and Up walk the visible rows in\norder; Right opens a closed row, or steps into an open one; Left closes an open row, or steps out to\nits parent; Home and End go to the ends; Enter and Space select. Typing a letter moves to the next\nrow whose label starts with it. This is the WAI-ARIA tree pattern, and it lives here, once, so no\ntemplate has to write it.\n\n## What it emits, and what it does not decide\n\n`select` — `{ value }` — when a row is chosen, by click or key. What choosing means (navigating,\nfiltering) is the template's business. Which row is selected is the template's too: pass\n`selected` and the matching item marks itself, so a selection driven by the address stays in step.",
       superclass: 'DesignSystemElement',
       ownProps: [
         { name: 'selected', type: 'string', optional: false, default: "''" },
@@ -776,8 +774,10 @@ export const contextData: ContextData = {
       superclass: 'DesignSystemElement',
       ownProps: [
         { name: 'value', type: 'string', optional: false, default: "''" },
+        { name: 'label', type: 'string', optional: false, default: "''" },
         { name: 'open', type: 'boolean', optional: false, default: 'false' },
         { name: 'expandable', type: 'boolean', optional: false, default: 'false' },
+        { name: 'heading', type: 'boolean', optional: false, default: 'false' },
         { name: 'selected', type: 'boolean', optional: false, default: 'false' },
         { name: 'tabStop', type: 'boolean', optional: false, default: 'false' },
         { name: 'level', type: 'number', optional: false, default: '0' },
@@ -1319,6 +1319,11 @@ export const contextData: ContextData = {
         {
           name: 'onEdgeCreate',
           type: '((payload: { source: GraphNode; target: GraphNode; sourceId: string; sourceType: string; targetId: string; targetType: string; sourceLabel: string; targetLabel: string; }) => void)',
+          optional: true,
+        },
+        {
+          name: 'onEdgeDrop',
+          type: '((payload: { x: number; y: number; sourceId: string; sourceType: string; sourceLabel: string; }) => void)',
           optional: true,
         },
         { name: 'onCanvasDoubleClick', type: '((payload: { x: number; y: number; }) => void)', optional: true },
@@ -1883,6 +1888,7 @@ export const contextData: ContextData = {
         { name: 'enabledModules', type: 'json', predicate: 'we://enabled_modules', required: false },
         { name: 'enabledViews', type: 'json', predicate: 'we://enabled_views', required: false },
         { name: 'slotViews', type: 'json', predicate: 'we://slot_views', required: false },
+        { name: 'placedViews', type: 'json', predicate: 'we://placed_views', required: false },
         { name: 'extractionTargets', type: 'json', predicate: 'we://extraction_targets', required: false },
         { name: 'autoInterpret', type: 'boolean', predicate: 'we://auto_interpret', required: false, default: 'true' },
         { name: 'threadMode', type: 'string', predicate: 'we://thread_mode', required: false, default: "'fractal'" },
@@ -1990,6 +1996,17 @@ export const contextData: ContextData = {
         { name: 'role', type: 'string', predicate: 'we://template_role', required: false },
       ],
       relations: [{ name: 'screenshots', kind: 'HasMany', predicate: 'we://screenshot', target: 'ImageBlock' }],
+    },
+    {
+      name: 'TemplateVersion',
+      className: 'TemplateVersion',
+      extends: 'Ad4mModel',
+      fields: [
+        { name: 'template', type: 'string', predicate: 'we://version_of_template', required: false },
+        { name: 'version', type: 'number', predicate: 'we://version_number', required: false, default: '1' },
+        { name: 'schema', type: 'string', predicate: 'we://version_schema', required: false, default: 'null' },
+      ],
+      relations: [],
     },
     {
       name: 'TextBlock',
@@ -2355,6 +2372,8 @@ export const contextData: ContextData = {
         'openTemplatePanel',
         'closeTemplatePanel',
         'openPanel',
+        'dragPanel',
+        'revealPanel',
         'closePanel',
         'scrollToId',
         'play',
@@ -2372,6 +2391,8 @@ export const contextData: ContextData = {
         openTemplatePanel: 'layoutStore',
         closeTemplatePanel: 'layoutStore',
         openPanel: 'layoutStore',
+        dragPanel: 'layoutStore',
+        revealPanel: 'layoutStore',
         closePanel: 'layoutStore',
         scrollToId: 'shellStore',
         clocks: 'clockStore',
@@ -2405,6 +2426,8 @@ export const contextData: ContextData = {
         'openTemplatePanel',
         'closeTemplatePanel',
         'openPanel',
+        'dragPanel',
+        'revealPanel',
         'closePanel',
         'scrollToId',
         'play',
@@ -2787,7 +2810,6 @@ export const contextData: ContextData = {
         'startFork',
         'startFresh',
         'startView',
-        'editView',
         'startThemeFork',
       ],
       destructive: ['deleteRecordType'],
@@ -4187,7 +4209,7 @@ export const contextData: ContextData = {
         exampleDetails: 'library',
         examples: 'library',
         exportSpace: 'library',
-        installed: 'library',
+        installed: 'appearance',
         installExample: 'library',
         installFromFile: 'library',
         installFromMarketplace: 'library',
@@ -4779,6 +4801,7 @@ export const contextData: ContextData = {
     'EditorThemePanel',
     'GrantedView',
     'HostPartBody',
+    'PageOutlet',
     'PanelLane',
     'PanelSlot',
     'PartFrame',
@@ -6750,6 +6773,18 @@ export const contextData: ContextData = {
       },
     },
     {
+      name: 'core.placeView',
+      description:
+        'Put a view in the space’s Space list at a position, or move it there if it is already listed — for every member. Without a position it goes last.',
+      params: {
+        space: { type: 'string', required: true, description: 'The space record’s id.' },
+        view: { type: 'string', required: true, description: 'The view’s row: `<slot id>|<view id>`.' },
+        index: { type: 'number', description: 'Its position among the other listed views, from 0.' },
+      },
+      returns: true,
+      effects: { entities: { Space: ['edit'] }, categories: {}, bulk: false, destructive: false },
+    },
+    {
       name: 'core.rankCards',
       description:
         'Write the ranks that order cards among their siblings in a tree read as arranged, all at once, so the tree never reads a half-written row.',
@@ -6789,6 +6824,16 @@ export const contextData: ContextData = {
         bulk: false,
         destructive: true,
       },
+    },
+    {
+      name: 'core.removePlacedView',
+      description: 'Take a view out of the space’s Space list, for every member. The view itself stays.',
+      params: {
+        space: { type: 'string', required: true, description: 'The space record’s id.' },
+        view: { type: 'string', required: true, description: 'The view’s row: `<slot id>|<view id>`.' },
+      },
+      returns: true,
+      effects: { entities: { Space: ['edit'] }, categories: {}, bulk: false, destructive: false },
     },
     {
       name: 'core.removeTaskStateEvidence',

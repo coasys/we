@@ -332,6 +332,7 @@ Space extends WeNode:
   - enabledModules: json [we://enabled_modules]
   - enabledViews: json [we://enabled_views]
   - slotViews: json [we://slot_views]
+  - placedViews: json [we://placed_views]
   - extractionTargets: json [we://extraction_targets]
   - autoInterpret: boolean = true [we://auto_interpret]
   - threadMode: string = 'fractal' [we://thread_mode]
@@ -408,6 +409,12 @@ Template extends WeNode:
   - role: string [we://template_role]
   Relations:
   - screenshots: HasMany → ImageBlock [we://screenshot]
+
+TemplateVersion extends Ad4mModel:
+  Fields:
+  - template: string [we://version_of_template]
+  - version: number = 1 [we://version_number]
+  - schema: string = null [we://version_schema]
 
 TextBlock extends WeNode:
   Fields:
@@ -694,6 +701,11 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: adds to CollectionBlock.children; creates a Placement; deletes duplicates of a Placement; edits a Placement (may write many records in one call)
 
+- ops.core.placeView — Put a view in the space’s Space list at a position, or move it there if it is already listed — for every member. Without a position it goes last.
+  Params: space: string (required) — The space record’s id.; view: string (required) — The view’s row: `<slot id>|<view id>`.; index: number — Its position among the other listed views, from 0.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
+
 - ops.core.rankCards — Write the ranks that order cards among their siblings in a tree read as arranged, all at once, so the tree never reads a half-written row.
   Params: ranks: list (required) — Each { placement, rank }: the placement the canvas draws for a card, and its new rank.
   Returns: nothing
@@ -708,6 +720,11 @@ An app installed at runtime brings its own, which this list does not show.
   Params: board: string (required) — The board.; column: string (required) — The column.
   Returns: nothing
   Writes: adds to CollectionBlock.arranges; adds to CollectionBlock.children; deletes a CollectionBlock; removes from CollectionBlock.arranges; removes from CollectionBlock.children (destructive)
+
+- ops.core.removePlacedView — Take a view out of the space’s Space list, for every member. The view itself stays.
+  Params: space: string (required) — The space record’s id.; view: string (required) — The view’s row: `<slot id>|<view id>`.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
 
 - ops.core.removeTaskStateEvidence — Take one requirement, by its position, out of what a state asks to be there first. Only whoever administers the space may.
   Params: slug: string (required) — The state’s slug.; index: number (required) — Its position in the list, from 0.
