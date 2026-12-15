@@ -47,7 +47,9 @@ export {
 } from './inverse';
 export { revertInverse, type RevertOptions, type RevertResult } from './revert';
 export {
+  COMPLETION_NAMES,
   epochMillis,
+  type RunCompletion,
   type OperationView,
   runOperation,
   type RunOperationOptions,
@@ -64,6 +66,7 @@ export {
 } from './speculate';
 export {
   callsOf,
+  completionProblems,
   type OperationIssue,
   splitName,
   validateOperations,

@@ -68,6 +68,7 @@ Each case:
 | `dataset`      | The records the dataset starts with: a list of `{ "entity", "id", "fields", "relations"? }`.                                                                                                                                                                                                                   |
 | `operation`    | The bare name of the operation to run; it runs as `conformance.<operation>`.                                                                                                                                                                                                                                   |
 | `args`         | The invocation's `args`.                                                                                                                                                                                                                                                                                       |
+| `completion`   | Optional. Run as a workflow's completion ([Execution](execution.md#run-as-a-workflows-completion)): `{ "record", "entity", "args"?, "receipt"? }`, the record that completed and its entity, the call's args (evaluated against `this` and `receipt`, and used in place of `args`) and the receipt.            |
 | `invoker`      | The invocation's `invoker`: `did:example:invoker`, or another name for a case about a record somebody else made ([below](#running-a-vector)).                                                                                                                                                                  |
 | `invokerDids`  | Optional. The invocation's `invokerDids` ([Who the invoker is](execution.md#who-the-invoker-is)), with `did:example:invoker` read as the runner's key like any other place the file names it. Absent: none is passed, and the run binds `[invoker]`.                                                           |
 | `invocationId` | The invocation's `invocationId`.                                                                                                                                                                                                                                                                               |
@@ -271,6 +272,16 @@ suite:
 | `revert-make-back`         | A make whose `unless` matches a record is not applied.                                        |
 | `revert-move`              | A move's inverse takes the target back to where it was.                                       |
 | `revert-relate-changed`    | A relation set whose members changed is not applied, and the link before it is not written.   |
+
+**Run as a workflow's completion**, each case a `completion` ([Run as a workflow's completion](execution.md#run-as-a-workflows-completion)):
+
+| Case                         | What it shows                                                                                 |
+| ---------------------------- | --------------------------------------------------------------------------------------------- |
+| `completion-args`            | The args are read from `this` and `receipt`, and the run writes as the completer.             |
+| `completion-reads-relations` | A find scoped under the record reaches what its relations hold.                               |
+| `completion-by-id-in-list`   | A find by an id the record's relations hold reaches it.                                       |
+| `completion-closed-read`     | A find by an id off the closed list fails as `closedRead` before it reads, and nothing lands. |
+| `completion-closed-write`    | A write to a record off the closed list fails as `closedRead`, and nothing lands.             |
 
 ### WE's core operations
 

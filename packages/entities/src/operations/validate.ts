@@ -581,3 +581,59 @@ function findCycle(
   };
   return visit(op);
 }
+
+/**
+ * What stops an operation running as a workflow's completion, as sentences — empty when nothing does.
+ * A completion reads only within its closed list (the record that completed, what its relations
+ * reach, what the run makes), so a `find` that is neither scoped under a record nor names its records
+ * by id would read the dataset at large, and is refused here, in the operation and in every operation
+ * it calls. A find that is scoped or names ids is judged again when it runs, against the records it
+ * actually names. An operation that is not registered, or calls one that is not, is refused too.
+ */
+export function completionProblems(
+  completion: { call: string; args?: Record<string, unknown> },
+  lookup: (qualified: string) => OperationDefinition | undefined,
+): string[] {
+  const name = completion.call;
+  const problems: string[] = [];
+  // The args read the record and the move, and nothing else a completion could be handed.
+  for (const { source, path } of expressionsIn(completion.args ?? {}, 'args')) {
+    let roots: string[];
+    try {
+      roots = [...referencedRoots(parseExpression(source))];
+    } catch (error) {
+      problems.push(`The completion's ${path} does not parse: ${(error as Error).message}`);
+      continue;
+    }
+    for (const root of roots)
+      if (root !== 'this' && root !== 'receipt')
+        problems.push(
+          `The completion's ${path} reads "${root}"; it reads only "this" (the record) and "receipt" (the move).`,
+        );
+  }
+  const seen = new Set<string>();
+  const visitOp = (qualified: string, path: string) => {
+    if (seen.has(qualified)) return;
+    seen.add(qualified);
+    const op = lookup(qualified);
+    if (!op) {
+      problems.push(`${path} calls "${qualified}", which is not a registered operation.`);
+      return;
+    }
+    const visit = (steps: OperationStep[], at: string) => {
+      for (const [index, step] of steps.entries()) {
+        const { verb, body } = stepParts(step);
+        const here = `${at}.${index}.${verb}`;
+        if (verb === 'find' && !body.scope && !(isPlainObject(body.where) && 'id' in body.where))
+          problems.push(
+            `${qualified} ${here} reads every ${String(body.entity)} record; a workflow's completion reads only the record it is on and what its relations reach.`,
+          );
+        if (verb === 'forEach') visit(body.steps as OperationStep[], `${here}.steps`);
+        if (verb === 'call') visitOp(body.operation as string, `${qualified} ${here}`);
+      }
+    };
+    visit(op.steps, 'steps');
+  };
+  visitOp(name, 'The completion');
+  return problems;
+}

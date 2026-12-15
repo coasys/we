@@ -459,6 +459,11 @@ SHOULD report each problem with a path to it (`operations.vote.steps.2.forEach.s
     entity, and `under.via` is a relation of `under.anchor`. `unanswered` is on a literal entity and
     names exactly its to-many relations, every one.
 
+An operation a workflow's final state calls on completion is checked once more, when the workflow is
+installed, for the [closed list](execution.md#the-closed-list): every `find` in it or in an operation
+it calls is scoped or names its records by `id`. An operation nobody calls on completion is not held
+to that.
+
 Checks 5 and 8 to 10 do not apply to the members of `{ "category": "any" }`, which nothing in view
 stands for, nor to a `relation` given as an expression: those are judged by the backend when the
 step runs. Entities declared outside the manifest that the operations may use (the host's own

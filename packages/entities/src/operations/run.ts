@@ -120,7 +120,31 @@ export interface RunOperationOptions {
    * committed, which is what an undo is guarded on.
    */
   inverse?: true;
+  /**
+   * Run as a workflow's completion: the record that completed, and its entity. The steps then read and
+   * write only within the closed list — that record, the records its relations hold, the records a
+   * find scoped under one of those reaches, and the records the run makes — and anything else fails
+   * with static `closedRead` before it is read. What a workflow's completion does is then a function of
+   * the record it is on and what the move carried, never of the rest of the dataset, so every member
+   * reading the move can say what it wrote. Absent, the steps read anything their invoker may.
+   */
+  completion?: RunCompletion;
 }
+
+/**
+ * A workflow's completion, as the runner runs it: the record, its entity, and the call's `args`, whose
+ * expressions read `this` (the record as it stands when the run begins) and `receipt` (the move).
+ * Given args, they replace the run's own.
+ */
+export interface RunCompletion {
+  record: string;
+  entity: string;
+  args?: Record<string, unknown>;
+  receipt?: Record<string, unknown>;
+}
+
+/** The names a completion's args may read. */
+export const COMPLETION_NAMES: readonly string[] = ['this', 'receipt'];
 
 /** What a run asked for its inverse answers. */
 export interface RunWithInverse {
@@ -199,6 +223,11 @@ interface Run {
   recorder?: InverseRecorder;
   /** A record was deleted that the inverse cannot make again. */
   destroyed?: boolean;
+  /**
+   * For a completion: every record the steps may reach — the record completed, what its relations hold,
+   * what a scoped find reached from those, and what the run made. Absent: no closed list.
+   */
+  closed?: Set<string>;
 }
 
 /** A where that can match nothing, because it compares with an absent value. */
@@ -263,7 +292,19 @@ export async function runOperation(
   try {
     const steps = async ({ batchId }: { batchId?: string }) => {
       run.batchId = batchId;
-      const result = await invoke(run, name, op, args ?? {}, [], name);
+      let given = args ?? {};
+      if (options.completion) {
+        const { reached, record } = await closedListOf(run, options.completion);
+        run.closed = reached;
+        if (options.completion.args) {
+          const scope = new Map<string, unknown>([
+            ['this', record],
+            ['receipt', options.completion.receipt ?? {}],
+          ]);
+          given = resolve(options.completion.args, scope, 'completion.args') as Record<string, unknown>;
+        }
+      }
+      const result = await invoke(run, name, op, given, [], name);
       await checkExpectations(run);
       return result;
     };
@@ -425,7 +466,7 @@ async function runStep(
       const parent =
         parentSpec && parentId !== undefined && parentId !== null
           ? {
-              id: idOf(parentId, `${step}.parent.id`),
+              id: reach(run, idOf(parentId, `${step}.parent.id`), `${step}.parent`),
               relation: parentSpec.relation,
               ...(parentSpec.entity ? { entity: parentSpec.entity } : {}),
             }
@@ -435,6 +476,7 @@ async function runStep(
       if (run.created.has(id))
         throw preconditionError('recordExists', `${entity} ${id} was made earlier in this operation`, step);
       run.created.set(id, step);
+      run.closed?.add(id);
       if (body.inverse) leafOnly(entity, step);
       if (run.recorder) {
         if (body.inverse) run.recorder.created(entity, id, fields, parent);
@@ -458,7 +500,7 @@ async function runStep(
 
     case 'update': {
       const entity = chosenEntity(run, body, scope, step);
-      const instance = (await instanceOf(run, entity, idOf(value('id'), `${step}.id`), step))!;
+      const instance = (await instanceOf(run, entity, reach(run, idOf(value('id'), `${step}.id`), step), step))!;
       const fields = body.fields === undefined ? {} : fieldsOf(value('fields'), step);
       // Clearing a field is writing '' on every backend: the contract never stores it.
       for (const field of (body.unset as string[] | undefined) ?? []) fields[field] = '';
@@ -475,7 +517,7 @@ async function runStep(
 
     case 'delete': {
       const entity = chosenEntity(run, body, scope, step);
-      const id = idOf(value('id'), `${step}.id`);
+      const id = reach(run, idOf(value('id'), `${step}.id`), step);
       // Deleting what is not there is the state asked for, as the contract's own delete has it.
       const instance = await instanceOf(run, entity, id, step, { optional: true });
       // A record made earlier in this operation is the invoker's; one read is theirs when it says so.
@@ -502,7 +544,7 @@ async function runStep(
       if (verb === 'unlink' && body.moveTo !== undefined) return move(run, body, scope, step);
       const entity = chosenEntity(run, body, scope, step);
       const Model = statics(run, entity, step);
-      const id = idOf(value('id'), `${step}.id`);
+      const id = reach(run, idOf(value('id'), `${step}.id`), step);
       const relation = relationOf(body, scope, step);
       const target = idOf(value('target'), `${step}.target`);
       const members = await membershipOf(run, Model, id, relation, step);
@@ -533,7 +575,7 @@ async function runStep(
     case 'setRelation': {
       const entity = chosenEntity(run, body, scope, step);
       const Model = statics(run, entity, step);
-      const id = idOf(value('id'), `${step}.id`);
+      const id = reach(run, idOf(value('id'), `${step}.id`), step);
       const relation = relationOf(body, scope, step);
       const given = idsOf(value('targets') ?? []);
       if (!given) throw staticError('notAList', `${step}.targets is not a list of records or ids`, step);
@@ -609,8 +651,12 @@ async function find(run: Run, body: Record<string, unknown>, scope: Map<string, 
   const entity = body.entity as string;
   const Model = statics(run, entity, step);
   const query = findQuery(body, scope, step);
+  if (query !== null) closedFind(run, entity, query, step);
   const rows = query === null ? [] : await Model.findAll(run.dataset, query);
-  for (const row of rows) if (!run.instances.has(row.id)) run.instances.set(row.id, row);
+  for (const row of rows) {
+    if (!run.instances.has(row.id)) run.instances.set(row.id, row);
+    run.closed?.add(row.id);
+  }
   const records = rows.map(snapshot);
   if (body.expect) run.expectations.push({ entity, query, ids: records.map((r) => r.id as string), step });
   if (!body.one) return records;
@@ -717,6 +763,74 @@ async function checkExpectations(run: Run): Promise<void> {
   }
 }
 
+// ── The closed list ───────────────────────────────────────────────────────────
+
+/**
+ * What a completion may reach before any step runs: the record that completed and every record its
+ * relations hold, as the entity declares them (its own and those of what it extends).
+ */
+async function closedListOf(run: Run, completion: RunCompletion): Promise<{ reached: Set<string>; record: Bound }> {
+  const step = 'completion';
+  const found = await statics(run, completion.entity, step).findOne(run.dataset, { where: { id: completion.record } });
+  if (!found) throw preconditionError('notFound', `No ${completion.entity} ${completion.record}`, step);
+  run.instances.set(found.id, found);
+  const reached = new Set([found.id]);
+  for (const relation of relationsOf(completion.entity)) for (const id of idsOf(found[relation]) ?? []) reached.add(id);
+  return { reached, record: snapshot(found) };
+}
+
+/** The relations an entity declares, its own and those of every entity it extends. */
+function relationsOf(entity: string): string[] {
+  const entities = registeredEntities();
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (let name: string | undefined = entity; name && !seen.has(name); name = entities[name]?.extends) {
+    seen.add(name);
+    out.push(...Object.keys(entities[name]?.relations ?? {}));
+  }
+  return out;
+}
+
+/**
+ * A find a completion may make: one scoped under a record it reaches (its relations, walked), or one
+ * naming by id only records it reaches. Anything else would read the dataset at large.
+ */
+function closedFind(run: Run, entity: string, query: Record<string, unknown>, step: string): void {
+  if (!run.closed) return;
+  const parent = query.parent as { id: string } | undefined;
+  if (parent && run.closed.has(parent.id)) return;
+  const ids = idsNamed((query.where as Record<string, unknown> | undefined)?.id);
+  if (!parent && ids && ids.every((id) => run.closed!.has(id))) return;
+  throw staticError(
+    'closedRead',
+    `${step} reads ${entity} records beyond the record the workflow completed and its relations`,
+    step,
+  );
+}
+
+/** The ids a where's `id` clause names — `x`, `[x, y]`, `{ eq: x }` — or null for any other clause. */
+function idsNamed(clause: unknown): string[] | null {
+  if (typeof clause === 'string') return [clause];
+  if (Array.isArray(clause)) return clause.every((id) => typeof id === 'string') ? clause : null;
+  if (isPlainObject(clause)) {
+    const keys = Object.keys(clause);
+    if (keys.length !== 1) return null;
+    if (keys[0] === 'eq') return idsNamed(clause.eq);
+  }
+  return null;
+}
+
+/** A record a write reaches, in a completion only when it is on the closed list. */
+function reach(run: Run, id: string, step: string): string {
+  if (run.closed && !run.closed.has(id))
+    throw staticError(
+      'closedRead',
+      `${step} writes ${id}, which is neither the record the workflow completed, one its relations reach, nor one this run made`,
+      step,
+    );
+  return id;
+}
+
 // ── Writes ────────────────────────────────────────────────────────────────────
 
 /**
@@ -734,9 +848,9 @@ async function move(run: Run, body: Record<string, unknown>, scope: Map<string, 
   const Model = statics(run, entity, step);
   const relation = relationOf(body, scope, step);
   const target = idOf(resolve(body.target, scope, `${step}.target`), `${step}.target`);
-  const to = idOf(resolve(body.moveTo, scope, `${step}.moveTo`), `${step}.moveTo`);
+  const to = reach(run, idOf(resolve(body.moveTo, scope, `${step}.moveTo`), `${step}.moveTo`), step);
   const given = resolve(body.id, scope, `${step}.id`);
-  const from = given === undefined || given === null ? undefined : idOf(given, `${step}.id`);
+  const from = given === undefined || given === null ? undefined : reach(run, idOf(given, `${step}.id`), step);
   if (from !== undefined && from !== to) {
     const members = await membershipOf(run, Model, from, relation, step);
     const present = members.includes(target);

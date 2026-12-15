@@ -171,6 +171,12 @@ export interface OperationCase {
   operation: string;
   args: Record<string, unknown>;
   /**
+   * Run as a workflow's completion: the record that completed and its entity, the call's args (read
+   * from `this` and `receipt`, in place of `args`) and the receipt. The steps then reach only the
+   * closed list.
+   */
+  completion?: VectorCompletion;
+  /**
    * Somebody other than the invoker the dataset was seeded by, for a case about what may be done to
    * another person's records. Such a case ends before anything is written: the runner's agent is the
    * only writer there is. One whose `invokerDids` names the file's invoker may write, since the
@@ -212,6 +218,14 @@ export interface OperationCase {
    */
   revert?: Inverse;
   observe: Observation[];
+}
+
+/** A run as a workflow's completion, as a vector states it. */
+export interface VectorCompletion {
+  record: string;
+  entity: string;
+  args?: Record<string, unknown>;
+  receipt?: Record<string, unknown>;
 }
 
 /** A property as a vector states it: only what changes what an operation reads or writes. */
@@ -257,6 +271,7 @@ export interface OperationVector {
   dataset: SeedRecord[];
   operation: string;
   args: Record<string, unknown>;
+  completion?: VectorCompletion;
   invoker: string;
   invokerDids?: string[];
   invocationId: string;
@@ -836,6 +851,34 @@ const OPERATIONS: Record<string, OperationDefinition> = {
     description: 'Deletes an item while it holds nothing in either of its relations.',
     params: { id: { type: 'string', required: true } },
     steps: [{ delete: { entity: 'Item', id: { $: 'id' }, unanswered: ['contents', 'cites'] } }],
+  },
+  stampAs: {
+    description: 'Titles an item with who completed it: run as a workflow’s completion.',
+    params: { item: { type: 'string', required: true }, by: { type: 'string', required: true } },
+    steps: [{ update: { entity: 'Item', id: { $: 'item' }, fields: { title: { $: 'by' } } } }],
+    returns: { $: 'by' },
+  },
+  stampContents: {
+    description: 'Titles every item an item holds: what a completion reaches through its relations.',
+    params: { item: { type: 'string', required: true } },
+    steps: [
+      { find: { as: 'held', entity: 'Item', scope: { anchor: 'Item', via: 'contents', anchorId: { $: 'item' } } } },
+      {
+        forEach: {
+          in: { $: 'held' },
+          as: 'h',
+          steps: [{ update: { entity: 'Item', id: { $: 'h.id' }, fields: { title: 'reached' } } }],
+        },
+      },
+    ],
+  },
+  stampById: {
+    description: 'Titles one item found by its id.',
+    params: { other: { type: 'string', required: true } },
+    steps: [
+      { find: { as: 'found', entity: 'Item', where: { id: { $: 'other' } }, one: true } },
+      { update: { entity: 'Item', id: { $: 'found.id' }, fields: { title: 'reached' } } },
+    ],
   },
   moveAcross: {
     description: 'Moves an item from one holder’s contents to another’s.',
@@ -2027,6 +2070,80 @@ const CASES: OperationCase[] = [
         },
       ],
     },
+    observe: [ITEMS],
+  },
+  {
+    id: 'completion-args',
+    note: 'run as a workflow’s completion, the args are read from the record (this) and the move (receipt), and the run writes as the completer',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Item', id: 'urn:example:task', fields: { kind: 'task', title: 'Ship it' } }],
+    operation: 'stampAs',
+    args: {},
+    completion: {
+      record: 'urn:example:task',
+      entity: 'Item',
+      args: { item: { $: 'this.id' }, by: { $: 'receipt.by' } },
+      receipt: {
+        workflow: 'review',
+        record: 'urn:example:task',
+        from: 'open',
+        to: 'done',
+        by: VECTOR_INVOKER,
+        approvers: [VECTOR_INVOKER],
+        evidence: [],
+        at: AT,
+      },
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000e0',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'completion-reads-relations',
+    note: 'a completion reaches the records its record’s relations hold, through a find scoped under it',
+    operations: OPERATIONS,
+    dataset: TREE,
+    operation: 'stampContents',
+    args: {},
+    completion: { record: 'urn:example:root', entity: 'Item', args: { item: { $: 'this.id' } } },
+    invocationId: '00000000-0000-4000-8000-0000000000e1',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'completion-closed-read',
+    note: 'a completion finding a record by an id its closed list does not hold fails as closedRead, before it reads, and nothing lands',
+    operations: OPERATIONS,
+    dataset: TREE,
+    operation: 'stampById',
+    args: {},
+    completion: { record: 'urn:example:b', entity: 'Item', args: { other: 'urn:example:a' } },
+    invocationId: '00000000-0000-4000-8000-0000000000e2',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'completion-by-id-in-list',
+    note: 'a completion finding a record its record holds, by id, reaches it',
+    operations: OPERATIONS,
+    dataset: TREE,
+    operation: 'stampById',
+    args: {},
+    completion: { record: 'urn:example:root', entity: 'Item', args: { other: { $: 'this.contents[1]' } } },
+    invocationId: '00000000-0000-4000-8000-0000000000e3',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'completion-closed-write',
+    note: 'a completion writing a record off its closed list fails as closedRead, and nothing lands',
+    operations: OPERATIONS,
+    dataset: TREE,
+    operation: 'stampAs',
+    args: {},
+    completion: { record: 'urn:example:b', entity: 'Item', args: { item: 'urn:example:a', by: 'nobody' } },
+    invocationId: '00000000-0000-4000-8000-0000000000e4',
+    invokedAt: AT,
     observe: [ITEMS],
   },
 ];
@@ -4006,6 +4123,7 @@ export async function runVector(
       ...(vector.version ? { version: vector.version } : {}),
       ...(vector.deniedChosen ? { admitChosen: (entity: string) => !vector.deniedChosen!.includes(entity) } : {}),
       ...(vector.inverse ? { inverse: true as const } : {}),
+      ...(vector.completion ? { completion: inbound(vector.completion) } : {}),
     });
     if (vector.inverse) {
       const run = result as { result: unknown; inverse: Inverse; destroyed: boolean };
@@ -4037,6 +4155,7 @@ export function vectorInput(c: OperationCase): VectorInput {
     dataset: c.dataset,
     operation: c.operation,
     args: c.args,
+    ...(c.completion ? { completion: c.completion } : {}),
     invoker: c.invoker ?? VECTOR_INVOKER,
     ...(c.invokerDids ? { invokerDids: c.invokerDids } : {}),
     invocationId: c.invocationId,

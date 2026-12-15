@@ -6706,6 +6706,718 @@
           }
         ]
       }
+    },
+    {
+      "id": "completion-args",
+      "note": "run as a workflow’s completion, the args are read from the record (this) and the move (receipt), and the run writes as the completer",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "stampAs": {
+            "description": "Titles an item with who completed it: run as a workflow’s completion.",
+            "params": {
+              "item": {
+                "type": "string",
+                "required": true
+              },
+              "by": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "update": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "item"
+                  },
+                  "fields": {
+                    "title": {
+                      "$": "by"
+                    }
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "by"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:task",
+          "fields": {
+            "kind": "task",
+            "title": "Ship it"
+          }
+        }
+      ],
+      "operation": "stampAs",
+      "args": {},
+      "completion": {
+        "record": "urn:example:task",
+        "entity": "Item",
+        "args": {
+          "item": {
+            "$": "this.id"
+          },
+          "by": {
+            "$": "receipt.by"
+          }
+        },
+        "receipt": {
+          "workflow": "review",
+          "record": "urn:example:task",
+          "from": "open",
+          "to": "done",
+          "by": "did:example:invoker",
+          "approvers": ["did:example:invoker"],
+          "evidence": [],
+          "at": "2026-11-24T00:00:00.000Z"
+        }
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000e0",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": "did:example:invoker"
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:task",
+            "kind": "task",
+            "title": "did:example:invoker"
+          }
+        ]
+      }
+    },
+    {
+      "id": "completion-reads-relations",
+      "note": "a completion reaches the records its record’s relations hold, through a find scoped under it",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "stampContents": {
+            "description": "Titles every item an item holds: what a completion reaches through its relations.",
+            "params": {
+              "item": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "held",
+                  "entity": "Item",
+                  "scope": {
+                    "anchor": "Item",
+                    "via": "contents",
+                    "anchorId": {
+                      "$": "item"
+                    }
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "held"
+                  },
+                  "as": "h",
+                  "steps": [
+                    {
+                      "update": {
+                        "entity": "Item",
+                        "id": {
+                          "$": "h.id"
+                        },
+                        "fields": {
+                          "title": "reached"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:a1x",
+          "fields": {
+            "kind": "folder",
+            "title": "a1x"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:a1",
+          "fields": {
+            "kind": "folder",
+            "title": "a1"
+          },
+          "relations": {
+            "contents": ["urn:example:a1x"]
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:a",
+          "fields": {
+            "kind": "folder",
+            "title": "a"
+          },
+          "relations": {
+            "contents": ["urn:example:a1"]
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:b",
+          "fields": {
+            "kind": "folder",
+            "title": "b"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:root",
+          "fields": {
+            "kind": "folder",
+            "title": "root"
+          },
+          "relations": {
+            "contents": ["urn:example:a", "urn:example:b"]
+          }
+        }
+      ],
+      "operation": "stampContents",
+      "args": {},
+      "completion": {
+        "record": "urn:example:root",
+        "entity": "Item",
+        "args": {
+          "item": {
+            "$": "this.id"
+          }
+        }
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000e1",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:a",
+            "kind": "folder",
+            "title": "reached",
+            "contents": ["urn:example:a1"]
+          },
+          {
+            "id": "urn:example:a1",
+            "kind": "folder",
+            "title": "a1",
+            "contents": ["urn:example:a1x"]
+          },
+          {
+            "id": "urn:example:a1x",
+            "kind": "folder",
+            "title": "a1x"
+          },
+          {
+            "id": "urn:example:b",
+            "kind": "folder",
+            "title": "reached"
+          },
+          {
+            "id": "urn:example:root",
+            "kind": "folder",
+            "title": "root",
+            "contents": ["urn:example:a", "urn:example:b"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "completion-closed-read",
+      "note": "a completion finding a record by an id its closed list does not hold fails as closedRead, before it reads, and nothing lands",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "stampById": {
+            "description": "Titles one item found by its id.",
+            "params": {
+              "other": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "found",
+                  "entity": "Item",
+                  "where": {
+                    "id": {
+                      "$": "other"
+                    }
+                  },
+                  "one": true
+                }
+              },
+              {
+                "update": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "found.id"
+                  },
+                  "fields": {
+                    "title": "reached"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:a1x",
+          "fields": {
+            "kind": "folder",
+            "title": "a1x"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:a1",
+          "fields": {
+            "kind": "folder",
+            "title": "a1"
+          },
+          "relations": {
+            "contents": ["urn:example:a1x"]
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:a",
+          "fields": {
+            "kind": "folder",
+            "title": "a"
+          },
+          "relations": {
+            "contents": ["urn:example:a1"]
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:b",
+          "fields": {
+            "kind": "folder",
+            "title": "b"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:root",
+          "fields": {
+            "kind": "folder",
+            "title": "root"
+          },
+          "relations": {
+            "contents": ["urn:example:a", "urn:example:b"]
+          }
+        }
+      ],
+      "operation": "stampById",
+      "args": {},
+      "completion": {
+        "record": "urn:example:b",
+        "entity": "Item",
+        "args": {
+          "other": "urn:example:a"
+        }
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000e2",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "static",
+          "code": "closedRead"
+        }
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:a",
+            "kind": "folder",
+            "title": "a",
+            "contents": ["urn:example:a1"]
+          },
+          {
+            "id": "urn:example:a1",
+            "kind": "folder",
+            "title": "a1",
+            "contents": ["urn:example:a1x"]
+          },
+          {
+            "id": "urn:example:a1x",
+            "kind": "folder",
+            "title": "a1x"
+          },
+          {
+            "id": "urn:example:b",
+            "kind": "folder",
+            "title": "b"
+          },
+          {
+            "id": "urn:example:root",
+            "kind": "folder",
+            "title": "root",
+            "contents": ["urn:example:a", "urn:example:b"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "completion-by-id-in-list",
+      "note": "a completion finding a record its record holds, by id, reaches it",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "stampById": {
+            "description": "Titles one item found by its id.",
+            "params": {
+              "other": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "found",
+                  "entity": "Item",
+                  "where": {
+                    "id": {
+                      "$": "other"
+                    }
+                  },
+                  "one": true
+                }
+              },
+              {
+                "update": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "found.id"
+                  },
+                  "fields": {
+                    "title": "reached"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:a1x",
+          "fields": {
+            "kind": "folder",
+            "title": "a1x"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:a1",
+          "fields": {
+            "kind": "folder",
+            "title": "a1"
+          },
+          "relations": {
+            "contents": ["urn:example:a1x"]
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:a",
+          "fields": {
+            "kind": "folder",
+            "title": "a"
+          },
+          "relations": {
+            "contents": ["urn:example:a1"]
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:b",
+          "fields": {
+            "kind": "folder",
+            "title": "b"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:root",
+          "fields": {
+            "kind": "folder",
+            "title": "root"
+          },
+          "relations": {
+            "contents": ["urn:example:a", "urn:example:b"]
+          }
+        }
+      ],
+      "operation": "stampById",
+      "args": {},
+      "completion": {
+        "record": "urn:example:root",
+        "entity": "Item",
+        "args": {
+          "other": {
+            "$": "this.contents[1]"
+          }
+        }
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000e3",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:a",
+            "kind": "folder",
+            "title": "a",
+            "contents": ["urn:example:a1"]
+          },
+          {
+            "id": "urn:example:a1",
+            "kind": "folder",
+            "title": "a1",
+            "contents": ["urn:example:a1x"]
+          },
+          {
+            "id": "urn:example:a1x",
+            "kind": "folder",
+            "title": "a1x"
+          },
+          {
+            "id": "urn:example:b",
+            "kind": "folder",
+            "title": "reached"
+          },
+          {
+            "id": "urn:example:root",
+            "kind": "folder",
+            "title": "root",
+            "contents": ["urn:example:a", "urn:example:b"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "completion-closed-write",
+      "note": "a completion writing a record off its closed list fails as closedRead, and nothing lands",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "stampAs": {
+            "description": "Titles an item with who completed it: run as a workflow’s completion.",
+            "params": {
+              "item": {
+                "type": "string",
+                "required": true
+              },
+              "by": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "update": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "item"
+                  },
+                  "fields": {
+                    "title": {
+                      "$": "by"
+                    }
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "by"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:a1x",
+          "fields": {
+            "kind": "folder",
+            "title": "a1x"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:a1",
+          "fields": {
+            "kind": "folder",
+            "title": "a1"
+          },
+          "relations": {
+            "contents": ["urn:example:a1x"]
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:a",
+          "fields": {
+            "kind": "folder",
+            "title": "a"
+          },
+          "relations": {
+            "contents": ["urn:example:a1"]
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:b",
+          "fields": {
+            "kind": "folder",
+            "title": "b"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:root",
+          "fields": {
+            "kind": "folder",
+            "title": "root"
+          },
+          "relations": {
+            "contents": ["urn:example:a", "urn:example:b"]
+          }
+        }
+      ],
+      "operation": "stampAs",
+      "args": {},
+      "completion": {
+        "record": "urn:example:b",
+        "entity": "Item",
+        "args": {
+          "item": "urn:example:a",
+          "by": "nobody"
+        }
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000e4",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "static",
+          "code": "closedRead"
+        }
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:a",
+            "kind": "folder",
+            "title": "a",
+            "contents": ["urn:example:a1"]
+          },
+          {
+            "id": "urn:example:a1",
+            "kind": "folder",
+            "title": "a1",
+            "contents": ["urn:example:a1x"]
+          },
+          {
+            "id": "urn:example:a1x",
+            "kind": "folder",
+            "title": "a1x"
+          },
+          {
+            "id": "urn:example:b",
+            "kind": "folder",
+            "title": "b"
+          },
+          {
+            "id": "urn:example:root",
+            "kind": "folder",
+            "title": "root",
+            "contents": ["urn:example:a", "urn:example:b"]
+          }
+        ]
+      }
     }
   ]
 }
