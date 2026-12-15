@@ -1363,7 +1363,9 @@ describe('the Coasys cartridge', () => {
       for another breakpoint). Knowledge is read from placements, so each would be a row: the same record
       twice in the same place.
     */
-    it('shows a card once in Knowledge however many placements it holds', () => {
+    /** Knowledge as drawn: each row's value, hint and dimness, nested, from the template itself, for this data. */
+    const knowledgeRows = (placements: unknown[], links: unknown[]) => {
+      type Row = { value: string; label: unknown; dim: boolean; hint?: unknown; rows: Row[] };
       const evaluate = (source: string, roots: Record<string, unknown>) =>
         evaluateExpression(parseExpression(source), {
           root: (name) => ({ bound: name in roots, value: roots[name] }),
@@ -1372,60 +1374,123 @@ describe('the Coasys cartridge', () => {
               .find((f) => f.name === name)
               ?.impl(args, { context: {}, stores: {} }),
         });
-      const card = (id: string) => ({ id, kind: 'task', title: id });
-      const placement = (id: string, node: string) => ({ id, node: card(node), nodeType: 'Task' });
       const local = {
-        knowledgePlacements: [
-          placement('p1', 'goal'),
-          placement('p2', 'goal'),
-          placement('p3', 'a'),
-          placement('p4', 'a'),
-        ],
-        // `a` is part of `goal`, said twice.
-        knowledgeLinks: [
-          { source: 'a', target: 'goal' },
-          { source: 'a', target: 'goal' },
-        ],
+        knowledgePlacements: placements,
+        knowledgeLinks: links,
+        closedRows: [],
       };
-      const items = (node: Node) => (node.props!.items as { $: string }).$;
-      const ids = (list: unknown) => (list as Array<{ node: { id: string } }>).map((p) => p.node.id);
-      const rootEach = look(sections()[0].tree.children![0], (n) => n.type === '$each' && n.props?.as === 'k0')!;
-      expect(ids(evaluate(items(rootEach), { local }))).toEqual(['goal']);
-      const underEach = look(rootEach, (n) => n.type === '$each' && n.props?.as === 'k1')!;
-      expect(ids(evaluate(items(underEach), { local, k0: local.knowledgePlacements[0] }))).toEqual(['a']);
+      const recordTypes = { displays: {} };
+      const text = (prop: unknown, scope: Record<string, unknown>) =>
+        prop && typeof prop === 'object' && '$' in prop ? evaluate((prop as { $: string }).$, scope) : prop;
+      const draw = (node: Node, scope: Record<string, unknown>): Row[] => {
+        if (node.type === '$each') {
+          const items = text(node.props!.items, scope) as unknown[];
+          return items.flatMap((item) =>
+            (node.children ?? []).flatMap((c) => draw(c, { ...scope, [node.props!.as as string]: item })),
+          );
+        }
+        if (node.type !== 'we-tree-item') return [];
+        const caption = (node.children![0].children as Node[]).find((c) => c.type === 'we-text')!;
+        return [
+          {
+            value: text(node.props!.value, scope) as string,
+            label: text(node.props!.label, scope),
+            dim: caption.props?.color === 'text-faint',
+            hint: node.props!.title,
+            rows: (node.children ?? []).slice(1).flatMap((c) => draw(c, scope)),
+          },
+        ];
+      };
+      const knowledge = look(sections()[0].tree.children![0], (n) => n.type === '$each' && n.props?.as === 'forest')!;
+      return draw(knowledge, { local, recordTypes, spaceSettings: {} });
+    };
+    /** A row and what is under it, as lines: indentation by depth, `~` for a dim reference. */
+    const outline = (rows: Array<{ label: unknown; dim: boolean; rows: unknown[] }>, depth = 0): string[] =>
+      rows.flatMap((r) => [
+        `${'  '.repeat(depth)}${r.dim ? '~' : ''}${r.label}`,
+        ...outline(r.rows as typeof rows, depth + 1),
+      ]);
+    const placed = (...ids: string[]) =>
+      ids.map((id) => ({ id: `p-${id}`, node: { id, kind: 'task', title: id }, nodeType: 'Task' }));
+    const connect = (id: string, source: string, target: string, at: number, relationshipTypeId = '') => ({
+      id,
+      source,
+      target,
+      relationshipTypeId,
+      createdAt: new Date(Date.UTC(2026, 0, at)).toISOString(),
+    });
+
+    it('shows a card once in Knowledge however many placements it holds', () => {
+      const doubled = [...placed('goal', 'a'), ...placed('goal', 'a')];
+      const rows = knowledgeRows(doubled, [connect('l1', 'a', 'goal', 1), connect('l2', 'a', 'goal', 2)]);
+      expect(outline(rows)).toEqual(['goal', '  a']);
     });
 
     /*
-      A card connected to two cards was a row under each, with one value, so choosing it lit both. The
-      tree gives each card one parent: the first card it is connected to.
+      One tree. The oldest link of a card is its place; its other links show as dim reference rows under
+      the other card, and pressing one goes to the card as its real row does.
     */
-    it('shows a card connected to several cards once, under the first of them', () => {
-      const evaluate = (source: string, roots: Record<string, unknown>) =>
-        evaluateExpression(parseExpression(source), {
-          root: (name) => ({ bound: name in roots, value: roots[name] }),
-          call: (name, args) =>
-            listFunctions()
-              .find((f) => f.name === name)
-              ?.impl(args, { context: {}, stores: {} }),
-        });
-      const placement = (id: string) => ({ id: `p-${id}`, node: { id, kind: 'task', title: id }, nodeType: 'Task' });
-      const local = {
-        knowledgePlacements: ['goal', 'other', 'a'].map(placement),
-        // `a` is part of `goal` and of `other`.
-        knowledgeLinks: [
-          { source: 'a', target: 'goal' },
-          { source: 'a', target: 'other' },
-        ],
-      };
-      const items = (node: Node) => (node.props!.items as { $: string }).$;
-      const ids = (list: unknown) => (list as Array<{ node: { id: string } }>).map((p) => p.node.id);
-      const rootEach = look(sections()[0].tree.children![0], (n) => n.type === '$each' && n.props?.as === 'k0')!;
-      expect(ids(evaluate(items(rootEach), { local }))).toEqual(['goal', 'other']);
-      const underEach = look(rootEach, (n) => n.type === '$each' && n.props?.as === 'k1')!;
-      const under = (parent: number) =>
-        ids(evaluate(items(underEach), { local, k0: local.knowledgePlacements[parent] }));
-      expect(under(0)).toEqual(['a']);
-      expect(under(1)).toEqual([]);
+    it('shows a card connected to several cards under the oldest link, and as a dim reference under the rest', () => {
+      const rows = knowledgeRows(placed('goal', 'other', 'a'), [
+        connect('l2', 'a', 'other', 2),
+        connect('l1', 'a', 'goal', 1),
+      ]);
+      expect(outline(rows)).toEqual(['goal', '  a', 'other', '  ~a']);
+      const reference = rows[1].rows[0];
+      expect(reference.value).toBe('item|Task|a|other');
+      expect(reference.hint).toBe('Also here. Its own place is elsewhere in the tree.');
+      expect(rows[0].rows[0].value).toBe('item|Task|a');
+      expect(rows[0].rows[0].dim).toBe(false);
+      // A press on the reference opens the card, with the same address a real row gives.
+      const page = evaluateExpression(parseExpression(ROW_PAGE), {
+        root: (name) => ({
+          bound: true,
+          value: name === 'event' ? { detail: { value: reference.value } } : { spacePath: '/space/s1' },
+        }),
+        call: (name, args) =>
+          listFunctions()
+            .find((f) => f.name === name)
+            ?.impl(args, { context: {}, stores: {} }),
+      });
+      expect(page).toEqual({ path: '/space/s1/canvas', query: { card: 'a', cardType: 'Task' } });
+    });
+
+    it('keeps a card where it is when a newer link is drawn, and moves it when its own link is deleted', () => {
+      const cards = placed('goal', 'other', 'third', 'a');
+      const first = connect('l1', 'a', 'goal', 1);
+      const second = connect('l2', 'a', 'other', 2);
+      const third = connect('l3', 'a', 'third', 3);
+      expect(outline(knowledgeRows(cards, [first, second]))).toEqual(['goal', '  a', 'other', '  ~a']);
+      expect(outline(knowledgeRows(cards, [first, second, third]))).toEqual([
+        'goal',
+        '  a',
+        'other',
+        '  ~a',
+        'third',
+        '  ~a',
+      ]);
+      expect(outline(knowledgeRows(cards, [second, third]))).toEqual(['other', '  a', 'third', '  ~a']);
+    });
+
+    it('hangs a chain below the nesting limit flat under its last nested row, dropping nothing', () => {
+      const ids = Array.from({ length: 12 }, (_, i) => `n${i}`);
+      const chain = ids.slice(1).map((id, i) => connect(`l${i}`, id, ids[i], i + 1));
+      const rows = knowledgeRows(placed(...ids), chain);
+      const lines = outline(rows);
+      expect(lines.map((l) => l.trim())).toEqual(ids);
+      // Nested while it can be, then one flat level.
+      expect(lines[lines.length - 1]).toBe(`${'  '.repeat(7)}n11`);
+      expect(lines[lines.length - 2]).toBe(`${'  '.repeat(7)}n10`);
+    });
+
+    it('leaves out a card with no plain link, a typed link, and a link that would loop', () => {
+      const rows = knowledgeRows(placed('goal', 'a', 'alone', 'typed', 'x', 'y'), [
+        connect('l1', 'a', 'goal', 1),
+        connect('l2', 'typed', 'goal', 2, 'blocks'),
+        connect('l3', 'x', 'y', 3),
+        connect('l4', 'y', 'x', 4),
+      ]);
+      expect(outline(rows)).toEqual(['goal', '  a', 'y', '  x', '    ~y']);
     });
 
     /*

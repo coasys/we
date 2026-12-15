@@ -141,8 +141,10 @@ const feedRow = treeRow({
   Knowledge: the space's shared second brain, as a tree. Its first row is the space itself — the same
   node as the centre of the canvas, so choosing either lights both. Under it, the cards on the space's
   canvas (its `Placement`s), each with a dot in its kind's colour. A connection drawn between two
-  cards (a `Relationship`, source → target) puts the source under the target: a line from a task to a
-  goal reads "this task is part of that goal". A card that points at no other card sits at the top.
+  cards (a `Relationship` with no type, source → target) puts the source under the target: a line from
+  a task to a goal reads "this task is part of that goal". It is one tree: `spanningForest` keeps the
+  oldest link of each card as its place, and its other links show as dim "also here" rows under the
+  other card. A typed connection never builds the tree. Cards with no such link do not show.
   Choosing a row goes
   to the canvas with that card chosen and open in the inspector. The tree is the canvas's minimap.
 */
@@ -164,7 +166,12 @@ const KNOWLEDGE_QUERIES = {
     subscribe: true,
     when: { $: SPACE_CANVAS },
   },
-  knowledgeLinks: { entity: 'Relationship', select: ['source', 'target'], limit: 1000, subscribe: true },
+  knowledgeLinks: {
+    entity: 'Relationship',
+    select: ['source', 'target', 'relationshipTypeId', 'createdAt'],
+    limit: 1000,
+    subscribe: true,
+  },
   // The canvases somebody made, a row each under the space's own.
   madeCanvases: MADE_CANVASES,
 };
@@ -183,56 +190,94 @@ const PLACED = [
   '.filter(p, indexOf(local.knowledgePlacements.map(q, q.node.id), p.node.id) == indexOf(local.knowledgePlacements, p))',
 ].join('');
 
-/** The cards on the canvas that `id` has a connection to, in the order the connections were read. */
-const POINTS_AT = (id: string) =>
-  `local.knowledgeLinks.filter(l, l.source == ${id} && l.target != ${id} && ${PLACED}.exists(q, q.node.id == l.target)).map(l, l.target)`;
+/**
+ * The one tree, decided once by `spanningForest` (see it for the rule): the placed cards, each with its
+ * own id as `id`, and the connections read for them. The rows below read `forest.roots`,
+ * `forest.children`, `forest.references` and `forest.descendants`, and `forest.cards` for a card's record.
+ */
+const FOREST = `spanningForest(${PLACED}.map(p, put(p, 'id', p.node.id)), local.knowledgeLinks)`;
 
-/** Truthy when `id` has a connection to another card on the canvas, so it sits under that card. */
-const POINTS_ON = (id: string) => `count(${POINTS_AT(id)}) > 0`;
+/** The placements for a list of card ids, in that order. */
+const CARDS = (ids: string) => `(${ids}).map(i, forest.cards[i])`;
+
+/** The card ids `forest.<part>` holds for a card; none for a card that has none. */
+const OF = (part: 'children' | 'references' | 'descendants', card: string) => `(forest.${part}[${card}.node.id] ?? [])`;
 
 /**
- * The cards that sit under `id`. A tree has one parent per row: a card connected to several cards sits
- * under the first of them only, else it is a row under each, the same value lit in several places. Its
- * other connections are lines on the canvas.
+ * How many levels of rows nest in the tree. A row's own children are nested rows, and a template is
+ * written to a fixed depth (a `$ref` cannot lead back to itself), so a branch deeper than this lists
+ * everything below its last nested row flat, in tree order, under that row. Nothing is dropped.
  */
-const UNDER = (id: string) => `${PLACED}.filter(c, ${POINTS_AT('c.node.id')}[0] == ${id})`;
-
-/** How deep the tree nests: a cycle of connections stops here. */
-const KNOWLEDGE_DEPTH = 5;
+const KNOWLEDGE_DEPTH = 6;
 
 /** A card's name: its title, else its name, else its text (a note's is `textContent`), else its kind's. */
 const cardLabel = (p: string) =>
   `${p}.node.title ? ${p}.node.title : ${p}.node.name ? ${p}.node.name : ${p}.node.text ? ${p}.node.text : ${p}.node.textContent ? ${p}.node.textContent : (recordTypes.displays[${p}.nodeType].label ?? ${p}.nodeType)`;
 
-/** One card's row, and the cards under it down to `KNOWLEDGE_DEPTH`. */
+const cardValue = (p: string) => `'item|' + ${p}.nodeType + '|' + ${p}.node.id`;
+
+/**
+ * A card that sits under `parent` by a link that did not make it a child there: its place is
+ * elsewhere in the tree. Drawn dim, with no caret, as a row of its own whose value ends in the parent,
+ * so it is never the row that lights. Pressing it goes to the card, as pressing its real row does.
+ */
+function referenceRows(parent: string, depth: number): SchemaNode {
+  const r = `r${depth}`;
+  return {
+    type: '$each',
+    props: { items: { $: CARDS(OF('references', parent)) }, as: r },
+    children: [
+      treeRow({
+        nested: true,
+        value: { $: `${cardValue(r)} + '|' + ${parent}.node.id` },
+        label: { $: cardLabel(r) },
+        icon: 'circle',
+        iconColor: { $: kindGlyph(`${r}.nodeType`) },
+        dim: true,
+        hint: 'Also here. Its own place is elsewhere in the tree.',
+      }),
+    ],
+  };
+}
+
+/**
+ * `items`' rows, and under each its children, then the cards that point at it as references, down to
+ * `KNOWLEDGE_DEPTH`. At the last level a card's children are everything below it, listed flat.
+ */
 function cardRows(items: string, depth: number): SchemaNode {
   const p = `k${depth}`;
-  const value = `'item|' + ${p}.nodeType + '|' + ${p}.node.id`;
-  const deeper = depth + 1 < KNOWLEDGE_DEPTH;
+  const flat = depth > KNOWLEDGE_DEPTH;
+  const last = depth === KNOWLEDGE_DEPTH;
+  const below = OF(last ? 'descendants' : 'children', p);
   return {
     type: '$each',
     props: { items: { $: items }, as: p },
     children: [
       treeRow({
         nested: true,
-        value: { $: value },
+        value: { $: cardValue(p) },
         label: { $: cardLabel(p) },
         icon: 'circle',
         iconColor: { $: kindGlyph(`${p}.nodeType`) },
-        ...(deeper
-          ? {
-              open: { $: `!((${value}) in local.closedRows)` },
-              onOpenChange: { $toggleLocalIn: 'closedRows', value: { $: value } },
-              expandable: { $: `${UNDER(`${p}.node.id`)}.length > 0` },
-              children: [cardRows(UNDER(`${p}.node.id`), depth + 1)],
-            }
-          : {}),
+        ...(flat
+          ? {}
+          : {
+              open: { $: `!((${cardValue(p)}) in local.closedRows)` },
+              onOpenChange: { $toggleLocalIn: 'closedRows', value: { $: cardValue(p) } },
+              expandable: { $: `${below}.length > 0 || ${OF('references', p)}.length > 0` },
+              children: [cardRows(CARDS(below), depth + 1), ...(last ? [] : [referenceRows(p, depth)])],
+            }),
       }),
     ],
   };
 }
 
-const knowledgeItems = cardRows(`${PLACED}.filter(p, !(${POINTS_ON('p.node.id')}))`, 0);
+/** The forest, bound once as `forest` for every row below. */
+const knowledgeItems: SchemaNode = {
+  type: '$each',
+  props: { items: { $: `[${FOREST}]` }, as: 'forest' },
+  children: [cardRows(CARDS('forest.roots'), 0)],
+};
 
 const knowledgeRoot = treeRow({
   value: KNOWLEDGE_ROOT,

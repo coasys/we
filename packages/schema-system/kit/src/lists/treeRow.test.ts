@@ -26,6 +26,16 @@ describe('a tree row', () => {
     expect(row({ value: 'r', label: 'Row' }).props).not.toHaveProperty('heading');
   });
 
+  it("draws a dim row's label faint and gives it the hint as its tip", () => {
+    const item = row({ value: 'r', label: 'Ref', icon: 'circle', dim: true, hint: 'Also here' });
+    expect(item.props?.title).toBe('Also here');
+    const text = item.children?.[0].children?.find((c) => c.type === 'we-text');
+    expect(text?.props?.color).toBe('text-faint');
+    const plain = row({ value: 'r', label: 'Row' });
+    expect(plain.props).not.toHaveProperty('title');
+    expect(plain.children?.[0].children?.find((c) => c.type === 'we-text')?.props).not.toHaveProperty('color');
+  });
+
   it('makes only its glyph and label the grab area of a sortable when told it is grabbed', () => {
     const grabbed = row({
       value: 'v',

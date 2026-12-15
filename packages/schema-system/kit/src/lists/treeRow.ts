@@ -25,6 +25,13 @@ export interface TreeRowOptions {
    * `$if` producing them. Present means the row has a caret.
    */
   children?: SchemaNode[];
+  /**
+   * A row that points at another row rather than being it: its glyph and label are drawn faint. Give
+   * it no children, so it has no caret.
+   */
+  dim?: boolean;
+  /** What a pointer resting on the row says, as the browser's own tip. */
+  hint?: SchemaProp;
   /** This row sits under another — it goes in its parent's `children` slot. */
   nested?: boolean;
   /** Whether the rows under it are showing. Held by the caller; see `onOpenChange`. */
@@ -93,6 +100,7 @@ export function treeRow(opts: TreeRowOptions): SchemaNode {
     props: {
       value: opts.value,
       ...(opts.heading ? { heading: true } : {}),
+      ...(opts.hint !== undefined ? { title: opts.hint } : {}),
       // What the row is called in words, for type-to-find and a page dragged out of it: a label that is
       // text or an expression, never a node.
       ...(typeof opts.label === 'string' || (opts.label && typeof opts.label === 'object' && '$' in opts.label)
@@ -116,6 +124,7 @@ export function treeRow(opts: TreeRowOptions): SchemaNode {
                 flex: '1',
                 minWidth: '0',
                 ...(opts.heading ? { variant: 'footnote', color: 'text-muted', fontWeight: 'medium' } : {}),
+                ...(opts.dim ? { color: 'text-faint' } : {}),
               },
               children: [opts.label],
             },
