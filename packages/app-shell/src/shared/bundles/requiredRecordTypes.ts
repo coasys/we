@@ -2,13 +2,14 @@
  * Whether a space can hold what an app's templates name by IRI — `meta.requires.recordTypes` — before the
  * app is set up in it.
  *
- * A template names a record type the app does not bring by the IRI it means. The space must hold a
- * type of that IRI under that name (a type's IRI ends with its name, so the name says which one), or
+ * A template lists every record type it names by the IRI it means: one the app brings, one of WE's
+ * own, or one the space must already have. The app satisfies the first, WE the second; for the rest
+ * the space must hold a type of that IRI under that name (a type's IRI ends with its name, so the name says which one), or
  * the app's sections would read a different kind of record under a familiar name, or nothing at all.
  * Each problem is said in a sentence, as every other set-up problem is.
  */
 import { classIri, type EntityManifest, shapeNamespace } from '@we/backend-shared';
-import type { BundleRecordType, TemplateSchema } from '@we/schema-shared';
+import type { TemplateSchema } from '@we/schema-shared';
 import { requiredNames } from '@we/schema-shared';
 
 /** Every `meta.requires.recordTypes` entry across an app's templates, name to IRI; the first wins on a disagreement. */
@@ -21,12 +22,8 @@ export function requiredRecordTypesOf(templates: readonly (TemplateSchema | unde
   return out;
 }
 
-/** The IRI a bundle's record type is installed under. */
-export function bundleTypeIri(bundleId: string, type: BundleRecordType): string {
-  return classIri(type.manifest, type.name, {
-    fallback: shapeNamespace(`we://shapes/bundle/${bundleId}/${type.name}`),
-  });
-}
+/** The IRI a bundle's record type is installed under: the schema system's, so the two cannot drift. */
+export { bundleTypeIri } from '@we/schema-shared';
 
 /** The IRI of a type a space already keeps, from its stored definition. */
 export function storedTypeIri(shape: {

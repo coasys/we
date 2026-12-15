@@ -19,8 +19,8 @@ import {
   Template,
   TemplateVersion,
 } from '@we/entities';
-import type { TemplateSchema } from '@we/schema-shared';
-import { ensureNodeIds } from '@we/schema-shared';
+import type { NameSources, TemplateSchema } from '@we/schema-shared';
+import { ensureNodeIds, withRequiredNames } from '@we/schema-shared';
 
 import { hostProvides } from '../../hostProvides';
 import { SPACE_TIER } from '../../registries/templateSurface';
@@ -92,9 +92,18 @@ export interface TemplateWritesDeps extends TemplateContext {
   app: Pick<TemplateApp, 'setAppTemplate' | 'deploymentAppId'>;
   /** Where a marketplace install waits for a person's answer: the host's install prompt. */
   prompts: Pick<HostPrompts, 'cell'>;
+  /**
+   * What the names a template may use mean here: WE's, the modules', the installed apps' operations and
+   * the space's own types. Every save, fork and export fills the template's `meta.requires` lists from
+   * its body with these (`withRequiredNames`), so nobody keeps them by hand.
+   */
+  names?: () => Partial<NameSources>;
 }
 
 export function createTemplateWrites(deps: TemplateWritesDeps) {
+  /** The template with every name it uses listed in `meta.requires`, where it writes one. */
+  const listed = <T extends TemplateSchema>(template: T): T =>
+    deps.names ? withRequiredNames(template, deps.names()) : template;
   const { reactivity, toasts, platform, routeStore, library, screen, app } = deps;
   const { untrack } = reactivity;
   const session = deps.sessionStore;
@@ -336,7 +345,10 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     const original = library.allTemplates().find((t) => t.id === templateId && !t._fromSpace);
     if (!original) return undefined;
     const { source: _source, _fromSpace: _space, _fromStranger: _stranger, ...rest } = original;
-    const copy = { ...deepClone(rest), id: `${templateId}-${platform.randomId().slice(0, 8)}` } as TemplateSchema;
+    const copy = listed({
+      ...deepClone(rest),
+      id: `${templateId}-${platform.randomId().slice(0, 8)}`,
+    });
     await writeTemplatesInto([copy], STARTER_ORIGIN, dataset);
     return copy.id;
   }
@@ -520,12 +532,12 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     }
 
     const templateId = reserveTemplateId(name.toLowerCase().replace(/\s+/g, '-'));
-    const schemaToSave: TemplateSchema = {
+    const schemaToSave: TemplateSchema = listed({
       ...deepClone(onScreen()),
       id: templateId,
       author: session.me()?.did,
       meta: { ...onScreen().meta, name },
-    };
+    });
 
     const schemaBlob = encodeTemplateFile(schemaToSave);
 
@@ -641,12 +653,12 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
       the two would never compare equal again — so the next change anybody made anywhere read as a
       change to this one.
     */
-    const schemaToSave: TemplateSchema = {
+    const schemaToSave: TemplateSchema = listed({
       ...(ensureNodeIds(deepClone(schema)) as TemplateSchema),
       id: templateId,
       author: session.me()?.did,
       meta: { ...schema.meta, name },
-    };
+    });
 
     const schemaBlob = encodeTemplateFile(schemaToSave);
 
@@ -753,7 +765,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
 
     const cloned = deepClone(template);
     delete cloned._fromSpace;
-    const schemaToSave: TemplateSchema = { ...cloned, author: session.me()?.did };
+    const schemaToSave: TemplateSchema = listed({ ...cloned, author: session.me()?.did });
     // Timestamped, so re-persisting a schema already saved (after an undo, say) is a new file
     // rather than one the content-addressed store refuses as a duplicate.
     const schemaBlob = encodeTemplateFile(schemaToSave, { savedAt: platform.now() });
@@ -842,7 +854,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
       name: schema.meta.name,
       slug: templateId,
       content: {
-        schema: asFileField(encodeTemplateFile({ ...deepClone(schema), id: templateId })),
+        schema: asFileField(encodeTemplateFile(listed({ ...deepClone(schema), id: templateId }))),
         role: roleOf(schema),
       },
     });
@@ -865,7 +877,9 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
       icon: options.icon ?? schema.meta?.icon ?? '',
       slug: (options.slug || localId).trim().toLowerCase().replace(/\s+/g, '-'),
       content: {
-        schema: asFileField(encodeTemplateFile({ ...deepClone(schema), id: localId, author: session.me()?.did })),
+        schema: asFileField(
+          encodeTemplateFile(listed({ ...deepClone(schema), id: localId, author: session.me()?.did })),
+        ),
         ...(options.themeId !== undefined ? { themeId: options.themeId } : {}),
       },
       screenshots: options.screenshots,

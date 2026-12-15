@@ -226,6 +226,28 @@ export const graphView: TemplateSchema = {
     role: 'view',
     segment: 'graph',
     requires: {
+      recordTypes: {
+        CollectionBlock: 'we://CollectionBlock',
+        Placement: 'we://Placement',
+        Relationship: 'we://Relationship',
+        RelationshipType: 'we://RelationshipType',
+        SignalType: 'we://SignalType',
+        SpaceLandmark: 'we://SpaceLandmark',
+        TypeStyle: 'we://TypeStyle',
+      },
+      operations: {
+        'core.clearPlacements': 'we://operations/clearPlacements',
+        'core.colorCanvasType': 'we://operations/colorCanvasType',
+        'core.createSignalType': 'we://operations/createSignalType',
+        'core.deletePost': 'we://operations/deletePost',
+        'core.deleteRecords': 'we://operations/deleteRecords',
+        'core.editRecord': 'we://operations/editRecord',
+        'core.placeCard': 'we://operations/placeCard',
+        'core.placeCards': 'we://operations/placeCards',
+        'core.styleCards': 'we://operations/styleCards',
+        'core.upsertSignal': 'we://operations/upsertSignal',
+        'core.withdrawSignal': 'we://operations/withdrawSignal',
+      },
       catalogs: { core: '^1' },
       contracts: {
         'view-state': '^0.3',

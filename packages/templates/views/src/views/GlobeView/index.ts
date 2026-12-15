@@ -24,6 +24,11 @@ export const globeView: TemplateSchema = {
     // Its button for a new space opens the host's dialog, where the host has one; and which listed
     // spaces the person has joined is the host's list of them, which only a host drawing app chrome has.
     requires: {
+      recordTypes: { EventBlock: 'we://EventBlock', SignalType: 'we://SignalType', Space: 'we://Space' },
+      operations: {
+        'core.upsertSignal': 'we://operations/upsertSignal',
+        'core.withdrawSignal': 'we://operations/withdrawSignal',
+      },
       catalogs: { core: '^1' },
       contracts: { navigation: '^0.5', 'view-state': '^0.3', identity: '^0.5', 'space-settings': '^0.6' },
       optionalContracts: { shell: '^0.7' },

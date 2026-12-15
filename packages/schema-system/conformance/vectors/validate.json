@@ -2609,8 +2609,8 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires"],
-          "message": "Unrecognized key: \"recordTypes\""
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -2649,6 +2649,10 @@
         {
           "at": ["meta", "requires", "catalogs"],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        },
+        {
+          "at": ["$queries", "q"],
+          "message": "Uses the record type \"Sighting\", which meta.requires.recordTypes does not list. A template lists every record type it uses, even one its bundle or WE provides: add \"Sighting\" with the IRI it means."
         }
       ]
     },
@@ -2684,8 +2688,12 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires"],
-          "message": "Unrecognized key: \"recordTypes\""
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        },
+        {
+          "at": ["meta", "requires", "recordTypes", "Sighting"],
+          "message": "Lists \"Sighting\" as https://birds.example/#Observation, but a space holds that type under the name \"Observation\": a type's IRI ends with its name. Use \"Observation\" in the body and here."
         }
       ]
     },
@@ -2760,6 +2768,401 @@
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
+    },
+    {
+      "id": "validate.requires.recordTypes.builtin-unlisted",
+      "note": "a built-in record type the template uses is listed like any other: unlisted, it is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "catalogs": ["core"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "TaskBlock"
+          }
+        }
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["$queries", "q"],
+          "message": "Uses the record type \"TaskBlock\", which meta.requires.recordTypes does not list. A template lists every record type it uses, even one its bundle or WE provides: add \"TaskBlock\": \"we://TaskBlock\"."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.recordTypes.builtin-listed",
+      "note": "a built-in record type listed at its own IRI is valid",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "catalogs": ["core"],
+            "recordTypes": {
+              "TaskBlock": "we://TaskBlock"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "TaskBlock"
+          }
+        }
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.requires.recordTypes.bundle-own-unlisted",
+      "note": "a record type the template's own bundle declares is listed too: the bundle satisfies the entry, it does not excuse it",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "catalogs": ["core"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "Sighting"
+          }
+        }
+      },
+      "bundle": {
+        "id": "birds",
+        "recordTypes": ["Sighting"]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["$queries", "q"],
+          "message": "Uses the record type \"Sighting\", which meta.requires.recordTypes does not list. A template lists every record type it uses, even one its bundle or WE provides: add \"Sighting\": \"we://bundle/birds/Sighting\"."
+        }
+      ],
+      "filled": {
+        "recordTypes": {
+          "Sighting": "we://bundle/birds/Sighting"
+        },
+        "workflows": {},
+        "operations": {}
+      }
+    },
+    {
+      "id": "validate.requires.recordTypes.bundle-own-listed",
+      "note": "the bundle's own record type listed at the bundle's IRI is valid",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "catalogs": ["core"],
+            "recordTypes": {
+              "Sighting": "we://bundle/birds/Sighting"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "Sighting"
+          }
+        }
+      },
+      "bundle": {
+        "id": "birds",
+        "recordTypes": ["Sighting"]
+      },
+      "valid": true,
+      "errors": [],
+      "filled": {
+        "recordTypes": {
+          "Sighting": "we://bundle/birds/Sighting"
+        },
+        "workflows": {},
+        "operations": {}
+      }
+    },
+    {
+      "id": "validate.requires.recordTypes.bundle-own-other-iri",
+      "note": "the bundle's own record type listed under another IRI would make the name mean two things: an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "catalogs": ["core"],
+            "recordTypes": {
+              "Sighting": "https://birds.example/#Sighting"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "Sighting"
+          }
+        }
+      },
+      "bundle": {
+        "id": "birds",
+        "recordTypes": ["Sighting"]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "recordTypes", "Sighting"],
+          "message": "\"Sighting\" is this bundle's own record type, we://bundle/birds/Sighting; listing it as https://birds.example/#Sighting would make the name mean two things. List it as we://bundle/birds/Sighting."
+        }
+      ],
+      "filled": {
+        "recordTypes": {
+          "Sighting": "https://birds.example/#Sighting"
+        },
+        "workflows": {},
+        "operations": {}
+      }
+    },
+    {
+      "id": "validate.requires.operations.unlisted",
+      "note": "an operation the template calls is listed, the bundle's own and the core catalog's alike",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "catalogs": ["core"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$invoke": "ops.birds.logSighting"
+              }
+            },
+            "children": ["Log"]
+          },
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$invoke": "ops.core.createRecord"
+              }
+            },
+            "children": ["New"]
+          }
+        ]
+      },
+      "bundle": {
+        "id": "birds",
+        "operations": ["logSighting"]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "onClick"],
+          "message": "Uses the operation \"birds.logSighting\", which meta.requires.operations does not list. A template lists every operation it uses, even one its bundle or WE provides: add \"birds.logSighting\": \"we://bundle/birds/operations/logSighting\"."
+        },
+        {
+          "at": ["children", 1, "props", "onClick"],
+          "message": "Uses the operation \"core.createRecord\", which meta.requires.operations does not list. A template lists every operation it uses, even one its bundle or WE provides: add \"core.createRecord\": \"we://operations/createRecord\"."
+        }
+      ],
+      "filled": {
+        "recordTypes": {},
+        "workflows": {},
+        "operations": {
+          "birds.logSighting": "we://bundle/birds/operations/logSighting",
+          "core.createRecord": "we://operations/createRecord"
+        }
+      }
+    },
+    {
+      "id": "validate.requires.operations.listed",
+      "note": "operations listed at their declarers' IRIs are valid",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "catalogs": ["core"],
+            "operations": {
+              "birds.logSighting": "we://bundle/birds/operations/logSighting",
+              "core.createRecord": "we://operations/createRecord"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$invoke": "ops.birds.logSighting"
+              }
+            },
+            "children": ["Log"]
+          },
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$invoke": "ops.core.createRecord"
+              }
+            },
+            "children": ["New"]
+          }
+        ]
+      },
+      "bundle": {
+        "id": "birds",
+        "operations": ["logSighting"]
+      },
+      "valid": true,
+      "errors": [],
+      "filled": {
+        "recordTypes": {},
+        "workflows": {},
+        "operations": {
+          "birds.logSighting": "we://bundle/birds/operations/logSighting",
+          "core.createRecord": "we://operations/createRecord"
+        }
+      }
+    },
+    {
+      "id": "validate.requires.workflows.unlisted",
+      "note": "a workflow the template names is listed, the bundle's own included",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": ["workflows"],
+            "catalogs": ["core"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$invoke": "workflows.start",
+                "args": ["review", "r1"]
+              }
+            },
+            "children": ["Start"]
+          }
+        ]
+      },
+      "bundle": {
+        "id": "birds",
+        "workflows": ["review"]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "onClick"],
+          "message": "Uses the workflow \"review\", which meta.requires.workflows does not list. A template lists every workflow it uses, even one its bundle or WE provides: add \"review\": \"we://bundle/birds/workflows/review\"."
+        }
+      ],
+      "filled": {
+        "recordTypes": {},
+        "workflows": {
+          "review": "we://bundle/birds/workflows/review"
+        },
+        "operations": {}
+      }
+    },
+    {
+      "id": "validate.requires.absent-names-unchecked",
+      "note": "a template that writes no requires is written for one host, and is not held to listing what it names",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "TaskBlock"
+          }
+        }
+      },
+      "valid": true,
+      "errors": []
     },
     {
       "id": "validate.module-function.clash",

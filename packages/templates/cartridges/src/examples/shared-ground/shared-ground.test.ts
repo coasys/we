@@ -5,14 +5,17 @@
 
 import {
   buildValidationContext,
+  bundleNameSources,
   contextData,
   readBundle,
   type TemplateSchema,
   validateSemantic,
+  withBundle,
   withEntities,
 } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
+import { toBundle } from '../../cartridge.ts';
 import { toExampleEntry } from '../index.ts';
 import { sharedGround } from './index.ts';
 
@@ -21,6 +24,10 @@ const context = withEntities(
   sharedGround.cartridge.shapes.map((shape) => shape.name),
 );
 
+// As the bundle carries them: every name they use listed, the bundle's own included.
+const bundle = toBundle(sharedGround.cartridge);
+const asCarried = withBundle(context, bundleNameSources(bundle));
+
 const errorsOf = (template: TemplateSchema) =>
   validateSemantic(template, context)
     .errors.filter((e) => e.severity === 'error')
@@ -28,8 +35,12 @@ const errorsOf = (template: TemplateSchema) =>
 
 describe('the Shared Ground example', () => {
   it('has valid templates once its Signature shape is known', () => {
-    const { spaceTemplate, views } = sharedGround.cartridge;
-    expect([spaceTemplate, ...views].flatMap(errorsOf)).toEqual([]);
+    const errors = (bundle.templates ?? []).flatMap((template) =>
+      validateSemantic(template, asCarried)
+        .errors.filter((e) => e.severity === 'error')
+        .map((e) => `${template.id}: ${e.path}: ${e.message}`),
+    );
+    expect(errors).toEqual([]);
   });
 
   it('has valid parts, each with a sample to draw', () => {

@@ -27,7 +27,6 @@
  */
 import type { ModelDefinition } from '@we/agent-tools';
 import {
-  CORE_RECORD_NAMESPACE,
   type DatasetHandle,
   type EntityManifest,
   ModuleSchemasRefused,
@@ -38,12 +37,12 @@ import {
   validateManifest,
 } from '@we/backend-shared';
 import { createJsonShapeStore, getRegisteredEntityNames, Shape } from '@we/entities';
-import { CORE_MANIFEST } from '@we/entities/manifest';
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { BundleRecordType } from '@we/schema-shared';
 
 import { generateShapeDraft as runShapeGeneration, type ShapeGenerationTransport } from '../ai/shapeGeneration';
+import { liveHostNames } from '../bundles/hostNames';
 import { bundleTypeIri, requiredRecordTypeProblems, storedTypeIri } from '../bundles/requiredRecordTypes';
 import { distinctSignal } from '../distinctSignal';
 import { hostSlot } from '../hostSlot';
@@ -1054,7 +1053,8 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       before anything is adopted, so a space that cannot hold the app is left exactly as it was.
     */
     const missing = requiredRecordTypeProblems(required, {
-      core: new Map(Object.keys(CORE_MANIFEST.entities).map((name) => [name, `${CORE_RECORD_NAMESPACE}${name}`])),
+      // What this host brings: WE's own types and its modules', each under its declarer's namespace.
+      core: new Map(Object.entries(liveHostNames(() => false).recordTypes)),
       space: new Map([...present.values()].map((shape) => [shape.name, storedTypeIri(shape)])),
       bundle: new Map(types.map((type) => [type.name, bundleTypeIri(bundleId, type)])),
     });

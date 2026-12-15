@@ -13,7 +13,7 @@ import { AGENT_DEFAULT, asFileField, encodeTemplateFile, FOLLOW_SPACE, Template,
 import type { ReactivityPort } from '@we/reactivity';
 import { createTestReactivity } from '@we/reactivity/testing';
 import { solidReactivity } from '@we/reactivity-solid';
-import type { TemplateSchema } from '@we/schema-shared';
+import type { NameSources, TemplateSchema } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { solidLiveTemplates } from '../src/frameworks/solid/stores/liveTemplate';
@@ -72,7 +72,9 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
   let hidden: string[];
   const disposers: (() => void)[] = [];
 
-  async function mount(options: { space?: boolean; settings?: Record<string, unknown> } = {}) {
+  async function mount(
+    options: { space?: boolean; settings?: Record<string, unknown>; names?: () => Partial<NameSources> } = {},
+  ) {
     const record = (fields: Record<string, unknown>) => ({
       ...fields,
       hiddenTemplates: [...hidden],
@@ -120,6 +122,7 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
           themes: { allThemes: () => [], setDefaultTheme: async () => true },
           appearance,
           prompts: createHostPrompts(reactivity),
+          ...(options.names ? { names: options.names } : {}),
         }));
         appearance.provideSpaceAppearance(appearanceOf(reactivity, () => [{ uuid: 'space' }]));
       }),
@@ -318,6 +321,18 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
     expect(fork.id).not.toBe(builtIn.id);
     expect(fork.meta.name).toBe(`${builtIn.meta.name} (yours)`);
     expect(store.currentTemplate.id).toBe(fork.id);
+  });
+
+  it('lists every name a saved template uses in its requires, from the body', async () => {
+    const { store } = await mount({ names: () => ({ recordTypes: { TaskBlock: 'we://TaskBlock' } }) });
+    const tasks = {
+      ...shell('tasks', 'Tasks'),
+      meta: { name: 'Tasks', description: '', icon: 'x', requires: { contracts: {} } },
+      $queries: { tasks: { entity: 'TaskBlock' } },
+    } as TemplateSchema;
+    expect(await store.saveTemplateAs(tasks, 'root', { activate: false })).toBe(true);
+    const saved = store.myTemplates().find((t) => t.meta.name.startsWith('Tasks'))!;
+    expect(saved.meta.requires?.recordTypes).toEqual({ TaskBlock: 'we://TaskBlock' });
   });
 
   it('opens a working copy of a section, edits it, and drops it', async () => {

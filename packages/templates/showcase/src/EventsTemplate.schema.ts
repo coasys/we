@@ -120,6 +120,8 @@ export const eventsTemplate: TemplateSchema = {
     // Retro's warmer primary hue suits an invitation better than the neutral default.
     themeId: 'retro',
     requires: {
+      recordTypes: { CollectionBlock: 'we://CollectionBlock', Involvement: 'we://Involvement' },
+      operations: { 'core.respond': 'we://operations/respond' },
       catalogs: { core: '^1' },
       contracts: { identity: '^0.5', 'space-settings': '^0.6', vocabulary: '^0.2' },
       functions: { involvements: '^0.1' },

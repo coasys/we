@@ -140,3 +140,29 @@ export function allFields(manifest: EntityManifest, typeName: string, opts: IriO
   }
   return names;
 }
+
+/**
+ * The namespace of whoever declares something WE installs: WE itself ({@link CORE_RECORD_NAMESPACE}),
+ * a module (`we://module/<id>/`, the enforced module subtree) or a bundle (`we://bundle/<id>/`). A
+ * record type is its declarer's namespace followed by its name (unless its manifest names another);
+ * an operation and a workflow are the same namespace followed by `operations/` or `workflows/` and the
+ * bare name, so neither can collide with a type, whose name is its IRI's last segment.
+ */
+export function moduleNamespace(moduleId: string): string {
+  return `we://module/${moduleId}/`;
+}
+
+/** The namespace of a bundle's types, operations and workflows. See {@link moduleNamespace}. */
+export function bundleNamespace(bundleId: string): string {
+  return `we://bundle/${bundleId}/`;
+}
+
+/** The IRI of an operation its declarer calls `name`: `we://operations/createRecord` for WE's `core.createRecord`. */
+export function operationIri(declarerNamespace: string, name: string): string {
+  return `${declarerNamespace}operations/${name}`;
+}
+
+/** The IRI of a workflow its declarer calls `name`: `we://bundle/library/workflows/loan`. */
+export function workflowIri(declarerNamespace: string, name: string): string {
+  return `${declarerNamespace}workflows/${name}`;
+}

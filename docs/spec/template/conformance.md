@@ -118,7 +118,7 @@ is still `anchored`.
 
 **render.** See [below](#render).
 
-**validate.** `{ id, note, document, modules?, baseline?, builtIn?, valid, errors }`. Judge `document` as a whole: a template (it
+**validate.** `{ id, note, document, modules?, baseline?, builtIn?, bundle?, valid, errors, filled? }`. Judge `document` as a whole: a template (it
 has `meta`) or, without `meta`, a node on its own. `errors` lists each error as `{ at, message }`,
 where `at` is the path from the document's root as a list of segments (keys as text, list positions
 as numbers) — the position in the document as [expanded](nodes.md#shared-shapes-defs-and-ref), so a
@@ -132,7 +132,11 @@ catalog is judged with, each lending the functions named. The `validate.weapp.*`
 contracts ([A host's own contracts](../host-contracts/README.md#a-hosts-own-contracts)), so a validator
 for another host skips them. A case with
 `builtIn: true` judges `document` as one of the deployment's own space or view templates, which must
-write `meta.requires.contracts`.
+write `meta.requires.contracts`. A case with `bundle`, `{ id, recordTypes?, workflows?, operations? }`,
+judges `document` as a template that bundle carries: it declares those names, at the bundle's IRIs
+([Names by IRI](catalogs.md#names-by-iri)). Such a case also records `filled`, the three lists of
+`meta.requires` a tool fills from the body, the bundle's names and the core catalog's; a tool that
+fills them SHOULD produce the same entries.
 
 **safety.** A host family: a renderer-only implementation MAY skip it. A render case (below) with `grants`, the [capability groups](safety.md#capability-grants)
 the template is granted, and `confirm`, the person's answer to every confirmation the host asks

@@ -44,6 +44,7 @@ import { syncBundleOperations } from '../bundles/bundleOperations';
 import { bundlePieces } from '../bundles/bundlePieces';
 import { type BundleGrant, grantOf, whatIsNew } from '../bundles/consent';
 import { bundleIdOf, type SpaceFacts, spaceToBundle } from '../bundles/exportSpace';
+import { liveHostNames } from '../bundles/hostNames';
 import {
   type InstalledAuthorship,
   installedEntry,
@@ -201,7 +202,7 @@ interface SetUpSource {
   name: string;
   views: string[];
   recordTypes: BundleRecordType[];
-  /** What its templates name by IRI and do not bring; the space must hold each. */
+  /** Every record type its templates list by IRI; the space must hold each the app does not bring. */
   requiredRecordTypes: Record<string, string>;
   /** The workflows its records move through, installed after the record types they are about. */
   workflows: WorkflowDefinition[];
@@ -594,6 +595,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
         record types, which every space's model list carries once adopted.
       */
       vocabulary: CORE_MANIFEST.entities,
+      names: liveHostNames((id) => moduleRegistry.has(id)),
     });
     if (judged.refusals.length) {
       console.warn(`The app “${bundle.name}” cannot be installed:`, judged.refusals);

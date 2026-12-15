@@ -19,6 +19,7 @@ import {
   useCountOf,
   validateSemantic,
   validateStructure,
+  withRequiredNames,
 } from '@we/schema-shared';
 
 import { applySchemaPatches, type SchemaPatch } from './schemaPatches';
@@ -367,6 +368,11 @@ export function createTemplateSession(options: TemplateSessionOptions): Template
       return batch;
     }
 
+    /*
+      Every name the template now uses, listed in its `meta.requires` at the IRI the host gives it: the
+      model edits the body, and the lists follow from it rather than being one more thing to patch.
+    */
+    accumulated = withRequiredNames(accumulated, validationContext.names ?? {});
     const verdict = judgeTemplate(accumulated, validationContext, baseline);
     if (verdict) {
       debug(`[editSession] ${verdict.refused} validation failed`, verdict.issues);

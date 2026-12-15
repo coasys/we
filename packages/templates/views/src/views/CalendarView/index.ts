@@ -546,7 +546,12 @@ export const calendarView: TemplateSchema = {
     icon: 'calendar',
     role: 'view',
     segment: 'calendar',
-    requires: { catalogs: { core: '^1' }, contracts: { identity: '^0.5' }, functions: { calendar: '^0.2' } },
+    requires: {
+      recordTypes: { EventBlock: 'we://EventBlock' },
+      catalogs: { core: '^1' },
+      contracts: { identity: '^0.5' },
+      functions: { calendar: '^0.2' },
+    },
   },
   type: 'Column',
   props: { width: '100%', ax: 'center', p: '500' },

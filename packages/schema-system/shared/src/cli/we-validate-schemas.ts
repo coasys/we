@@ -5,6 +5,7 @@ import { register } from 'node:module';
 import { relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { type Bundle, bundleNameSources } from '../bundle.js';
 import type { ContextData } from '../contextTypes.js';
 import { CONTRACT_NAMESPACES, weAppUses } from '../contracts/index.js';
 import { expandDefinitions } from '../definitions.js';
@@ -14,6 +15,7 @@ import {
   buildValidationContext,
   requiresIssues,
   validateSemantic,
+  withBundle,
   withOwnModule,
 } from '../semanticValidation.js';
 import type { SchemaNode } from '../types.js';
@@ -482,7 +484,7 @@ for (const bundleFile of bundleFiles) {
     );
     for (const { problem } of problems) console.log(`  ${red}✗${reset} ${problem}`);
   }
-  for (const template of bundle.templates ?? []) {
+  for (const template of bundle.templates ?? [])
     measure(
       {
         file: relPath,
@@ -491,19 +493,29 @@ for (const bundleFile of bundleFiles) {
       },
       template,
     );
-    /*
-      A space template or section a bundle carries is one of WE's own space templates when the bundle
-      is WE's: it must declare what it requires. Only what it declares is judged here; the rest is the
-      install's (see above).
-    */
+  /*
+    A space template or section a bundle carries is one of WE's own space templates when the bundle is
+    WE's: it must declare what it requires. Every piece is judged with the bundle's own names, which it
+    lists like any other, the bundle satisfying them. Only what it declares is judged here; the rest is
+    the install's (see above).
+  */
+  const own = withBundle(validationContext, bundleNameSources(bundle as Bundle));
+  const pieces: [string, unknown, boolean][] = [
+    ...(bundle.app ? [['app', bundle.app, false] as [string, unknown, boolean]] : []),
+    ...(bundle.base ? [['base', bundle.base, false] as [string, unknown, boolean]] : []),
+    ...(bundle.pages ?? []).map((page): [string, unknown, boolean] => [`pages/${page.id ?? '?'}`, page, false]),
+    ...(bundle.templates ?? []).map((t): [string, unknown, boolean] => [`templates/${t.id ?? '?'}`, t, true]),
+  ];
+  for (const [name, template, spaceTemplate] of pieces) {
     const tree = composed(template);
-    const judged = asBuiltIn(validationContext);
-    const issues = requiresIssues(tree, judged).filter((issue) => issue.severity === 'error');
+    const issues = requiresIssues(tree, spaceTemplate ? asBuiltIn(own) : own).filter(
+      (issue) => issue.severity === 'error',
+    );
     if (!issues.length) continue;
     bundleHasIssues = true;
     totalErrors += issues.length;
     console.log(
-      `\n${bold}${relPath}${reset} ${dim}(templates/${template.id ?? '?'})${reset} — ${red}${issues.length} error${issues.length > 1 ? 's' : ''}${reset}`,
+      `\n${bold}${relPath}${reset} ${dim}(${name})${reset} — ${red}${issues.length} error${issues.length > 1 ? 's' : ''}${reset}`,
     );
     for (const issue of issues)
       console.log(`  ${red}✗${reset} ${issue.path ? `${dim}${issue.path}${reset} ` : ''}${issue.message}`);
