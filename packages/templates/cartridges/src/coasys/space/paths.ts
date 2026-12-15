@@ -42,6 +42,14 @@ export const DNA_PARAM = 'dna';
 export const DNA_FOCUS = `navigation.params.${DNA_PARAM}`;
 
 /**
+ * The social DNA bundle the graph shows (`?bundle=<id>`; `space` is what no bundle brought). Absent, or
+ * `all`, the graph shows every bundle together, with the links between them.
+ */
+export const BUNDLE_PARAM = 'bundle';
+export const BUNDLE_ALL = 'all';
+export const BUNDLE_AT = `(navigation.params.${BUNDLE_PARAM} ?? '${BUNDLE_ALL}')`;
+
+/**
  * What an address from before a class was a model meant: its kind, as the class it named. A bookmark
  * keeps working — `signal|like` is `model|SignalType|like` — and `class|X` is `model|X`.
  */
@@ -79,10 +87,13 @@ export const showDna = (focus: string): SchemaProp => ({
   },
 });
 
-/** The Social DNA page, with `focus` in the address. */
-export const dnaPage = (focus: string): SchemaProp => ({
+/** The Social DNA page, with `focus` in the address, and the bundle `bundle` (an expression) shown where one is given. */
+export const dnaPage = (focus: string, bundle?: string): SchemaProp => ({
   $invoke: 'navigation.navigate',
-  args: [{ $: "navigation.spacePath + '/dna'" }, { $: `{ query: { ${DNA_PARAM}: ${focus} } }` }],
+  args: [
+    { $: "navigation.spacePath + '/dna'" },
+    { $: `{ query: { ${DNA_PARAM}: ${focus}${bundle ? `, ${BUNDLE_PARAM}: ${bundle}` : ''} } }` },
+  ],
 });
 
 /** The inspector's panel id, as the space declares it — see `template.ts`. */
@@ -195,8 +206,8 @@ export const SELECTED_EXPR = [
   // there (`placed|`), else its row under Views (`view|`) — the two never share a value.
   `[${SLOT_ON_SCREEN}].map(s, navigation.params['view-' + s] ? ((spaceSettings.currentSpace.placedViews ?? []).exists(p, p == s + '|' + navigation.params['view-' + s]) ? 'placed|' : 'view|') + s + '|' + navigation.params['view-' + s]`,
   // Social DNA in focus, on the canvas or its page: a class lights its row, with one of its records
-  // chosen as well. The whole map has no one row to light.
-  `: ${DNA_SHOWN} ? [${DNA_AT}].map(a, a == 'all' ? '' : startsWith(a, 'policy|') ? 'dnaprop|' + a : startsWith(a, 'model|') ? 'dna|model|' + split(a, '|')[1] : 'dnakind|' + a)[0]`,
+  // chosen as well. The graph of every flow and shape lights the bundle row it shows.
+  `: ${DNA_SHOWN} ? [${DNA_AT}].map(a, a == 'all' ? 'bundle|' + ${BUNDLE_AT} : startsWith(a, 'policy|') ? 'dnaprop|' + a : startsWith(a, 'model|') ? 'dna|model|' + split(a, '|')[1] : 'dnakind|' + a)[0]`,
   // On the canvas, the record chosen there lights its Knowledge row, else a made canvas its own row, else the space's.
   `: (${IN_CANVAS}) ? (navigation.params.card ? 'item|' + navigation.params.cardType + '|' + navigation.params.card : navigation.params.canvas && !(navigation.params.canvas in ['space', 'call']) ? 'canvas|' + navigation.params.canvas : 'knowledge|root')`,
   `: navigation.params.card && ${INSPECTED_DNA} ? 'dna|model|' + navigation.params.cardType`,
