@@ -58,6 +58,21 @@ describe('installing a space', () => {
     expect(r.calls.registerShapes[1]).toEqual(['TaskBlock']);
   });
 
+  it('says once that has_child is containment, as the Records spec reads it', async () => {
+    const r = fakeShapeRegistry();
+
+    await installSpaceSdna(r.proxy);
+    await refreshSpaceSdna(r.proxy);
+
+    expect(r.links.filter((l) => l.source === 'ad4m://has_child')).toEqual([
+      {
+        source: 'ad4m://has_child',
+        predicate: 'http://www.w3.org/2000/01/rdf-schema#subPropertyOf',
+        target: 'https://we.example/ns/records#part',
+      },
+    ]);
+  });
+
   it('makes no call for an empty module list', async () => {
     const r = fakeShapeRegistry();
 

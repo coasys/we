@@ -1119,3 +1119,35 @@ describe('the current dataset', () => {
     expect(messages(node, 'error').filter((m) => m.startsWith('currentDataset'))).toEqual([]);
   });
 });
+
+describe('$page', () => {
+  const template = (children: SchemaNode[]) =>
+    ({ meta: { name: 'T', description: 'd', icon: 'bug' }, type: 'Column', children }) as SchemaNode;
+  const inPanel = (page: SchemaNode) =>
+    ({
+      ...template([]),
+      meta: { name: 'T', description: 'd', icon: 'bug', panels: [{ id: 'page', node: page }] },
+    }) as SchemaNode;
+  const pageErrors = (node: SchemaNode) => messages(node, 'error').filter((m) => m.includes('$page'));
+
+  it('is accepted in a panel, with a path from the panel’s inputs or a string', () => {
+    expect(
+      pageErrors(
+        inPanel({ type: '$page', props: { path: { $: 'panel.inputs.path' }, query: { $: 'panel.inputs.query' } } }),
+      ),
+    ).toEqual([]);
+    expect(pageErrors(inPanel({ type: '$page', props: { path: '/space/abc/calls' } }))).toEqual([]);
+  });
+
+  it('needs a path, which would otherwise open at the template’s root', () => {
+    expect(pageErrors(inPanel({ type: '$page' }))).toEqual([expect.stringContaining('needs a "path"')]);
+    expect(pageErrors(inPanel({ type: '$page', props: { path: '' } }))).toEqual([
+      expect.stringContaining('needs a "path"'),
+    ]);
+  });
+
+  it('belongs in a panel: the template’s own flow draws its routes with $routes', () => {
+    const node = { ...template([]), children: [{ type: '$page', props: { path: '/x' } }] } as SchemaNode;
+    expect(pageErrors(node)).toEqual([expect.stringContaining('belongs in a panel')]);
+  });
+});

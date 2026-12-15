@@ -100,6 +100,17 @@
  * names that key's DIDs too. No caller does today. With nobody signed in, an invocation fails, and a
  * preview draws nothing.
  *
+ * ## Needing agreement
+ *
+ * An operation that declares `agreement` does not run when invoked. The args are prepared as for any
+ * call, then `invokeWithAgreement` (`@we/entities`) opens a run of the one-step workflow the operation
+ * is short for, with those args kept, through the composition's workflow port (`agreements`). Nothing
+ * is speculated or drawn, since nothing is written. The invocation answers a `pending` outcome
+ * (`approvals`, with the run's address, who has agreed and the rule still to hold) — or, when the
+ * invoker's own ask meets the agreement, the operation's result, as for any call. Others agree through
+ * the workflow actions on that run (`workflows.move`, `reject`, `abstain`), which `canAt()` lists on
+ * the record the operation is on. A preview of such an operation draws nothing.
+ *
  * ## Said when it fails
  *
  * With `notify`, a failure reaches the person once, as `operationFailureMessage` says it: an error
@@ -107,11 +118,14 @@
  * else in the caller's `failure` words. The error still reaches the caller, for a template's
  * `onError` or a store's own handling.
  */
+import { agreementWorkflowName, describeRefusal, type WorkflowPort } from '@we/backend-shared';
 import {
   createPredictions,
   createPreviewLayer,
   datasetKey,
   type Inverse,
+  invokeWithAgreement,
+  needsAgreement,
   onSpeculationMiss,
   type Predictions,
   type PreviewLayer,
@@ -123,8 +137,17 @@ import {
   speculateOperation,
   speculateRevert,
 } from '@we/entities';
+import { pending } from '@we/schema-shared';
 
 import { operationFailureMessage } from './operationFailure';
+
+/** Where an operation needing agreement opens its runs: the composition's workflow port, and who follows them. */
+export interface AgreementHost {
+  /** The workflow port of the dataset invoked in, or null where there is none. */
+  port(): WorkflowPort | null;
+  /** Told once a run has been opened in `workflow`, so what watches the space's workflows follows it. */
+  opened?(workflow: string): void;
+}
 
 export interface InvokeOptions {
   /** The dataset the operation reads and writes. */
@@ -293,6 +316,9 @@ export function createOperations(
   predictions: Predictions = createPredictions(),
   adapter: InvocationAdapter = {},
   self: () => OperationsSelf = () => NOBODY,
+  agreements: AgreementHost = { port: () => null },
+  /** The errors whose checks are passed over, asked at each run — see `RunOperationOptions.waive`. */
+  waived: () => readonly string[] = () => [],
 ): Operations {
   /** The tail of each queue, by dataset and key. */
   const queues = new Map<string, Promise<unknown>>();
@@ -328,6 +354,11 @@ export function createOperations(
     args: Record<string, unknown> | undefined,
     options: InvokeOptions,
   ): Promise<unknown> {
+    if (needsAgreement(name)) {
+      // Nothing would be written by the call, so a preview draws nothing.
+      if (options.preview) return undefined;
+      return agree(name, args, options);
+    }
     if (options.preview) return preview(name, args, options, options.preview);
     const { dataset, admitChosen, notify, failure } = options;
     const who = asWhom(options);
@@ -344,6 +375,7 @@ export function createOperations(
       invokerDids,
       invocationId: options.invocationId ?? crypto.randomUUID(),
       invokedAt: new Date().toISOString(),
+      waive: waived(),
       ...(admitChosen ? { admitChosen } : {}),
     };
     const recordUndo = options.recordUndo;
@@ -418,6 +450,55 @@ export function createOperations(
     }
   }
 
+  /** An operation needing agreement: its run opened, nothing written — see "Needing agreement". */
+  async function agree(name: string, args: Record<string, unknown> | undefined, options: InvokeOptions) {
+    const { dataset, notify, failure } = options;
+    const who = asWhom(options);
+    if (!who) throw new Error('Sign in to do this.');
+    const context: HostStepContext = { dataset, invoker: who.invoker };
+    const steps = registered.get(name) ?? [];
+    try {
+      const port = agreements.port();
+      if (!port) throw Object.assign(new Error('This space cannot ask its members to agree.'), { code: 'failed' });
+      const ready = await prepare(args, steps, { ...context, preview: false });
+      await options.before?.();
+      const answer = await invokeWithAgreement({ port, dataset, name, args: ready });
+      if (answer.status === 'refused') {
+        const message = answer.refusal ? describeRefusal(answer.refusal) : `Not now: ${answer.why}.`;
+        throw Object.assign(new Error(message), {
+          code: answer.why,
+          ...(answer.refusal ? { refusal: answer.refusal } : {}),
+        });
+      }
+      agreements.opened?.(agreementWorkflowName(name));
+      if (answer.status === 'pending') {
+        const { status: _status, why, ...detail } = answer;
+        return pending(why, detail);
+      }
+      try {
+        adapter.landed?.(args);
+      } catch (error) {
+        console.error(`${name}: the host's work after it landed failed`, error);
+      }
+      for (const step of steps) {
+        if (!step.landed) continue;
+        try {
+          await step.landed(ready, answer.value, context);
+        } catch (error) {
+          console.error(`${name}: the host's work after it landed failed`, error);
+        }
+      }
+      return answer.value;
+    } catch (error) {
+      const message = notify ? operationFailureMessage(error, failure) : null;
+      if (message) {
+        console.error(`${name} failed`, error);
+        notify!(message);
+      }
+      throw error;
+    }
+  }
+
   /** The args as the operation reads them: the adapter's preparation, then each host step's. */
   function prepare(
     args: Record<string, unknown> | undefined,
@@ -458,6 +539,7 @@ export function createOperations(
       invokerDids,
       invocationId: crypto.randomUUID(),
       invokedAt: new Date().toISOString(),
+      waive: waived(),
       ...(admitChosen ? { admitChosen } : {}),
     };
     try {

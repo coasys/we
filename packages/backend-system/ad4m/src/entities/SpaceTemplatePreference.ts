@@ -8,9 +8,9 @@ import { Flag, Model, Property } from '@coasys/ad4m';
 
 import { WeNode } from './WeNode';
 
-@Model({ name: 'SpaceTemplatePreference' })
+@Model({ name: 'SpaceTemplatePreference', namespace: 'we://' })
 export class SpaceTemplatePreference extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://space_template_preference' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://SpaceTemplatePreference' })
   flag: string = '';
 
   @Property({ through: 'we://space_url' })

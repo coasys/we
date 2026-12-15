@@ -10,11 +10,12 @@ import { WeNode } from './WeNode';
 
 @Model({
   name: 'LocationBlock',
+  namespace: 'we://',
   interpretationHint:
     'A place something happens — a city, a venue, an address, as it was said. Create one only to attach it to something else that needs a where; a place nobody is meeting at is not worth recording. Give the name as spoken and leave the coordinates alone: they are filled in later by geocoding, and a guessed one puts a pin in the wrong country.',
 })
 export class LocationBlock extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://location_block' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://LocationBlock' })
   flag: string = '';
 
   /**

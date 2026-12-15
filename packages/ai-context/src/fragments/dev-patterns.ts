@@ -465,7 +465,7 @@ Key packages with conventions files:
   roles pinned only where the parametric default is wrong. Several roles are *derived at apply time*
   — foregrounds, fills and interaction states all correct themselves — so pinning them is overruling
   a measurement, which is occasionally right and usually not.
-- \`packages/entities/CONVENTIONS.md\` — entity authoring: what makes one a block, predicates, @Flag, WeNode, the Entity.create() pattern
+- \`packages/entities/CONVENTIONS.md\` — entity authoring: what makes one a block, predicates, the type statement, WeNode, the Entity.create() pattern
 - \`packages/templates/kit/CONVENTIONS.md\` — fragment authoring: what belongs in the kit, extraction threshold, options-object API, body style
 `;
 
