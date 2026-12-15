@@ -1051,12 +1051,28 @@ export function GraphView(props: GraphViewProps) {
     here on mount would run every seed query a second time — the reason the revision effect below
     does the same.
   */
+  /*
+    The refresh the last refresh-key change set off, while it runs. A `reframeOn` change can arrive in
+    the same flush — `sizeBy` rides in `refreshOptions`, so asking for bigger cards is both — and a
+    contain asked for then has to wait for the rows it would frame: the refresh stamps each card's
+    new box, and framing before it lands centres the old sizes for the new ones to arrive behind.
+  */
+  let seedRefresh: Promise<void> | null = null;
   createEffect((previous: string | undefined) => {
     const next = seedKeys().refresh;
     if (previous === undefined || previous === next) return next;
     untrack(() => {
       engine.setSpec(currentSpec());
-      void engine.refresh();
+      const running = engine.refresh();
+      seedRefresh = running;
+      void running.then(
+        () => {
+          if (seedRefresh === running) seedRefresh = null;
+        },
+        () => {
+          if (seedRefresh === running) seedRefresh = null;
+        },
+      );
     });
     return next;
   });
@@ -1453,7 +1469,18 @@ export function GraphView(props: GraphViewProps) {
       const was = JSON.parse(previous) as { layout: { type?: string }; reframe: unknown };
       engine.setSpec(currentSpec());
       const fit = props.layout?.type !== was.layout?.type ? true : reframe !== was.reframe ? 'contain' : false;
-      engine.relayout({ fit, travel: layoutTravel() });
+      /*
+        A contain while the seeds are still re-reading waits for the rows it would frame — see
+        `seedRefresh`. The relayout the refresh itself runs on landing moves the cards; what is owed
+        here is only the camera, which contains rather than fits, so it does not zoom in on a small
+        graph either way.
+      */
+      const relayout = () => {
+        if (!disposed) engine.relayout({ fit, travel: layoutTravel() });
+      };
+      const pending = fit === 'contain' ? seedRefresh : null;
+      if (pending) void pending.then(relayout, relayout);
+      else relayout();
     }
     return next;
   });
@@ -1498,7 +1525,12 @@ export function GraphView(props: GraphViewProps) {
   */
   engine.setSelfTravel(layoutTravel());
 
-  onCleanup(() => engine.dispose());
+  // A contain deferred behind a refresh must not relayout a graph the component has let go of.
+  let disposed = false;
+  onCleanup(() => {
+    disposed = true;
+    engine.dispose();
+  });
 
   // ─── Reactive projections ────────────────────────────────────────────────────
 

@@ -530,6 +530,46 @@ describe('refreshing keeps the graph the user is looking at', () => {
     expect(runs).toBe(2);
   });
 
+  it('answers a folded-in refresh with the cycle it joined, once every pass has landed', async () => {
+    /*
+      What a deferred reframe waits on. A refresh that folds into a running one used to answer at
+      once — before the pass it set off had read anything — so a caller holding a relayout for "the
+      new sizes" ran it against the half-applied state. The running cycle's promise is the answer.
+    */
+    const seed = mutableSeed(['seed-0']);
+    const releases: (() => void)[] = [];
+    let calls = 0;
+    const held: SeedSource = {
+      id: 'test',
+      async seed(options, context, signal) {
+        calls += 1;
+        // The first load passes freely; each refresh pass waits to be released.
+        if (calls > 1) await new Promise<void>((resolve) => releases.push(resolve));
+        return seed.seed(options, context, signal);
+      },
+    };
+    const registry = new PluginRegistry({ seeds: [held], layouts });
+    const engine = engineWith({ seeds: { source: 'test' }, layout: { type: 'grid' } }, registry);
+    await engine.start();
+
+    const first = engine.refresh();
+    const folded = engine.refresh();
+    let landed = false;
+    void folded.then(() => {
+      landed = true;
+    });
+
+    // Release the first pass: the folded request runs one more — the cycle is still reading.
+    releases[0]!();
+    for (let i = 0; i < 100 && releases.length < 2; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(releases.length).toBe(2);
+    expect(landed).toBe(false);
+
+    releases[1]!();
+    await folded;
+    expect(landed).toBe(true);
+  });
+
   it('keeps every node on a refresh past half the budget', async () => {
     // The nodes a refresh hands back are mostly the ones already held, and those cost no room.
     const rows = Array.from({ length: 15 }, (_, i) => `seed-${i}`);
