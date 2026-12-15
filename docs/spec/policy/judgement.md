@@ -134,6 +134,48 @@ evaluator answers with it and a template never handles the policy document.
 - A template MAY pass `policy` to judge under a policy of its own, such as a draft of the rules
   shown before it is saved; that is the pure judgement this file defines, and the vectors pin it.
 
+### Every action on a record
+
+`canAt({ record, entity })` in the same catalog answers the question a view asks before it draws a
+record's buttons: everything the viewer could do to it, each **open** (`actions`) or **closed** with
+the reason (`closed`), and what cannot be judged yet (`pending`). `can` and `why` read one action of
+it (`canAt({ record, actions: [action] })`), so the three never disagree.
+
+The candidates come from the record and what the host has read of the space:
+
+| Candidate                            | When                                                                                                               | Judged as                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<Entity>.edit`, `<Entity>.delete`   | `entity` is given                                                                                                  | The write: append-only first, then the policy on the record as it stands, then what only an administrator changes and the states entered only by asking (below).                                                                                                                                                    |
+| `<Entity>.<relation>.add`, `.remove` | for each relation the kind declares                                                                                | The same.                                                                                                                                                                                                                                                                                                           |
+| `<workflow>.start`                   | the record is not going through a workflow that takes its kind and is started                                      | The policy.                                                                                                                                                                                                                                                                                                         |
+| `<workflow>.<to>.propose` or `.vote` | one per move out of where the record stands; for a workflow entered by its first move, out of where it would enter | The entry (`start`) for a record not in the workflow, then the ask by the policy — `vote` when somebody else (another key than this device's) has asked for that move, else `propose`, exactly as the engine names it — then whether the workflow has the move (`not-allowed`), then the step's evidence (`unmet`). |
+
+An open action carries `send`: the action a template invokes (`record.update`, `record.delete`,
+`workflows.start`, `workflows.move`), its first arguments, and `params`, what the caller adds. An
+edit's `fields` param says which fields it may change (`rules`, from the `when.change` of the
+permissions allowing it; empty for any) and which changes are refused whatever is sent (`refused`: a
+field only an administrator changes, as `not-permitted`; a state entered only by asking, as
+`needs-agreement`). An ask carries `counts` — whether the viewer's ask counts toward the move (from
+the step's `approvals.from`), how many counted asks it has and how many it needs — and `mine` once the
+viewer has asked.
+
+- **The same judgement as the write.** An action listed open MUST be accepted when sent, if nothing
+  changed in between, and one listed closed MUST be refused with the `why` given. `canAt` is advice;
+  the write is the check. WE's agreement test (`canAtAgrees.test.ts`) sends every listed action
+  against its in-memory backend and holds the two together.
+- **From what has been read.** The host judges from the record as the template's query returned it,
+  the policy in force and the runs it already watches, never a read per record, so `records` answers a
+  board of hundreds at once. What the evidence of a step or who counts toward it depends on is read
+  from rows the template passes (`related`, by kind); without them the move carries
+  `unchecked: ["evidence"]` and `counts.yes` is null, and the write judges it.
+- **Pending is not a refusal.** While the rules have not arrived every candidate is `pending` and the
+  status is `loading`; while the record's workflows have not been read the status is `loading` and
+  their moves are not listed yet.
+- **Live.** The answer is a read like any other: it changes when a vote lands, a role is granted or
+  revoked, the rules change or the record does.
+- Nothing about a declared operation is listed: an operation's params do not say which kind of record
+  each takes, so whether a record is one of its arguments is not known.
+
 ## Workflow asks
 
 Putting a record into a workflow and asking for a move are judged by the same judgement, as flow

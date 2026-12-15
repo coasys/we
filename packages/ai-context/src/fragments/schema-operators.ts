@@ -312,6 +312,11 @@ hide a control the viewer may not use, ask the host with can(); why() says why n
 Actions are "Entity.create", "Entity.edit", "Entity.delete" and "Entity.relation.add" / ".remove", and for a
 workflow "workflow.start", "workflow.state.propose" (asking first for a move into that state),
 "workflow.state.vote" (agreeing with somebody else's ask) and "workflow.complete".
+To draw every action a record has — its edit, delete and relation writes, and each move out of where it
+stands in every workflow, already named propose or vote for this viewer — ask canAt() once and draw
+from its lists: actions are open, each with send (what to invoke and its first args); closed carry why and
+message. One call takes a board's worth (records: cards gives one answer per card id):
+{ "$each": { "$": "canAt({ record: task, entity: 'TaskBlock' }).actions" }, "as": "a" }
 
 Expressions:
 { "$": "<expression>" }

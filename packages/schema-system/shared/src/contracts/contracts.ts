@@ -891,7 +891,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         shape:
           '{ loaded: boolean, preset: string | null, format: number, permissions: object[], frozen: boolean, me: string | null, roles: string[], sentences: string[] }',
         description:
-          'The space on screen’s policy, as the host reads it for the viewing person: what `can({ policy, action, record })` decides from. `preset` names the preset it is exactly, or is null for one the community wrote; `permissions` are its rules as the space holds them; `roles` the roles the viewing person holds here; `sentences` each rule in the host’s words. It decides what to offer only; every write is judged again when it is made.',
+          'The space on screen’s policy, as the host reads it for the viewing person: what `canAt({ record })` — every action on a record, open or closed with why — and `can({ policy, action, record })` decide from. `preset` names the preset it is exactly, or is null for one the community wrote; `permissions` are its rules as the space holds them; `roles` the roles the viewing person holds here; `sentences` each rule in the host’s words. It decides what to offer only; every write is judged again when it is made.',
         events: ['policy'],
         freshness: { own: 'landed', peers: 'live' },
         definedBy: 'policy/README.md',

@@ -173,8 +173,34 @@ through the record, which is an edit.) For the same reason, setting a relation's
   found through the dataset's shared address (`isSpaceSelf`), never by the record's `uuid`: that is
   the creator's id for the record, and it differs from a joiner's dataset id.
 - **Templates.** `spaceSettings.policy` is the policy in force, with each permission as a sentence.
-  `can({ action, record })` lets a template decide what to offer. It is a
-  convenience only: the write is judged again when it is made.
+  `canAt({ record, entity })` lists every action a record has — its writes, and each move out of
+  where it stands in every workflow — open, or closed with the reason, and `can({ action, record })`
+  and `why()` read one action of it. It is advice only: the write is judged again when it is made.
+
+## Asking what may be done
+
+`canAt` (`shared/canAt.ts`, exposed in `sources/can.ts`) adds no rule of its own. It asks the same
+functions the write path asks, in the same order: `checkEntityWrite`'s append-only rule, the policy
+through `refusalFrom` (the request built as the write check builds it), the agreement fields
+(`AGREEMENT_FIELDS`) and the task states' agreement (`taskStatusRefusal`), and for a workflow the
+order both engines judge an ask in — the entry as `<workflow>.start`, the ask as `propose` or `vote`
+(by this device's key, as the engines compare it), the move against the definition, then the step's
+evidence. `tests/canAtAgrees.test.ts` holds it to the writes: under several sets of rules and for
+people holding different roles, every listed action is sent to the in-memory backend with the host's
+checks registered, and an open one must be accepted and a closed one refused with the same reason.
+
+What it judges from is what the host already holds, lent to every function as
+`FunctionHost.standing` (`shared/canStanding.ts`): the declared kinds (relations, and append-only
+from the registered class), the workflows and their runs indexed by record once per change
+(`WorkflowStore.standing`), the task states' agreement (`SpaceStore.taskAgreement`) and the viewer's
+DIDs. So a board asking about every card reads nothing more from the backend, and the answer moves
+with the reads it is made of. What a step's evidence or approvals count is read from rows the
+template passes (`related`); the host holds none of those records itself (involvements are a
+template's live query), so without them the answer says what it could not tell.
+
+Not listed yet: completing a run (`<workflow>.complete`, there is no completion step yet), creates at
+a collection or at the space unless named (`actions: ['Post.create']`), and declared operations,
+whose params do not say which kind of record they take.
 
 ## Operations and the write check
 
