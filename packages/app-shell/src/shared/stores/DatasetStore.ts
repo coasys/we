@@ -15,7 +15,7 @@
  * which layers on top of this store and reacts to dataset changes via `onDatasetRemoved` and the
  * `currentDataset` signal.
  */
-import { datasetKey, type DatasetRef, type EntityManifestEntry, trace } from '@we/backend-shared';
+import { datasetKey, type DatasetRef, type EntityManifestEntry, isBackendUnsupported, trace } from '@we/backend-shared';
 import { AgentSettings, type DatasetProxy } from '@we/entities';
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
@@ -512,6 +512,8 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
     try {
       return (await lifecycle.list()).map(toApp);
     } catch (error) {
+      // Nothing can be opened here, which the boot screen says.
+      if (isBackendUnsupported(error)) throw error;
       console.error('DatasetStore: could not read the dataset list', error);
       return null;
     }
@@ -529,23 +531,26 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
     // and per-space choices, and the datasets a first run has to make, so the list published holds them.
     const made: AppDataset[] = [];
     const started = sessionsEnded;
+    // One failing leaves the others, unless the backend cannot be used at all: a first run, with no
+    // dataset to have asked in, learns it here.
+    const failed = (which: string) => (error: unknown) => {
+      if (isBackendUnsupported(error)) throw error;
+      console.error(`DatasetStore: ${which} dataset error`, error);
+    };
     await Promise.all([
-      initRootDataset(refs, made).catch((error) => console.error('DatasetStore: root dataset error', error)),
-      findPersonalDataset(refs, made).then(
-        (personal) => {
-          if (started !== sessionsEnded) return;
-          // Held, not awaited: the boot does not wait for it. `initPersonalDataset` catches its own errors.
-          const install = initPersonalDataset(personal, made.includes(personal));
-          setWhenPersonalDataset(install);
-        },
-        (error) => console.error('DatasetStore: personal dataset error', error),
-      ),
+      initRootDataset(refs, made).catch(failed('root')),
+      findPersonalDataset(refs, made).then((personal) => {
+        if (started !== sessionsEnded) return;
+        // Held, not awaited: the boot does not wait for it. `initPersonalDataset` catches its own errors.
+        const install = initPersonalDataset(personal, made.includes(personal));
+        setWhenPersonalDataset(install);
+      }, failed('personal')),
       (async () => {
         const existingTest = refs.find((d) => d.name === SYSTEM_DATASET_NAMES.test);
         const test = existingTest ?? toApp(await lifecycle.create(SYSTEM_DATASET_NAMES.test));
         if (!existingTest) made.push(test);
         setTestDataset(test);
-      })().catch((error) => console.error('DatasetStore: test dataset error', error)),
+      })().catch(failed('test')),
     ]);
     return [...refs, ...made];
   }
