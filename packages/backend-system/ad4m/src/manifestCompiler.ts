@@ -222,11 +222,13 @@ export function buildEntityFromEntry(
     }
   }
 
+  const iri = opts?.classIri;
+  const namespace = entry.namespace ?? (iri?.endsWith(entry.name) ? iri.slice(0, -entry.name.length) : undefined);
   Model({
     name: entry.name,
-    // Pinned where the declaration names it. Otherwise the SDK takes the scheme of the first field,
-    // which would be the type statement's `http://www.w3.org/…`.
-    ...(entry.namespace !== undefined ? { namespace: entry.namespace } : {}),
+    // Pinned where the declaration names it, else by the class IRI its records are typed with. Left to
+    // the SDK it is the scheme of the first field, which is the type statement's `http://www.w3.org/…`.
+    ...(namespace !== undefined ? { namespace } : {}),
     // An abstract entity compiles to AD4M's own abstract: it can never be created, and the
     // executor's model query matches its members by structure.
     ...(entry.abstract ? { abstract: true } : {}),

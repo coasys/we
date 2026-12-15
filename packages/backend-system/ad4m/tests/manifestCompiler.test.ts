@@ -590,3 +590,13 @@ describe('extends — the parent as a shape the child names', () => {
     expect(sighting.parentShapes).toContain(weNode.nodeShapeUri);
   });
 });
+
+describe('a class built from its entry alone', () => {
+  it('takes its namespace from the class IRI its records are typed with', () => {
+    const topic = buildEntityFromEntry(
+      { name: 'Topic', properties: [{ name: 'title', predicate: 'flux://title', type: 'string' }] } as never,
+      { classIri: 'flux://Topic' },
+    );
+    expect((topic as unknown as { getTargetClass(): string }).getTargetClass()).toBe('flux://Topic');
+  });
+});
