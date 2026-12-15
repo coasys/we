@@ -1,7 +1,12 @@
 {
-  "version": 1,
+  "$schema": "./static-checks.schema.json",
+  "family": "operations",
+  "version": "1.2.0",
+  "spec": { "name": "operations", "version": "1.5" },
+  "about": "Manifests to refuse: register each case’s operations, with entities and under namespace, as one manifest. Refuse every case whose refused is true and accept every other; paths are where the reference refuses it, which an implementation SHOULD report too.",
+  "compare": { "ignore": ["/paths"], "unordered": [] },
   "namespace": "conformance",
-  "protectedEntities": ["Policy", "Role", "RoleGrant", "RoleRevocation"],
+  "protectedEntities": ["Policy", "Role", "RoleGrant", "RoleRevocation", "Wiring"],
   "entities": {
     "Board": {
       "properties": {

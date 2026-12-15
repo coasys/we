@@ -45,9 +45,9 @@ import { Ad4mModel, Flag, Model, Property } from '@coasys/ad4m';
  * omits what was asked cannot answer the question people have about a run: not "did it run" but
  * "why did it decide *that*".
  */
-@Model({ name: 'ModelRun' })
+@Model({ name: 'ModelRun', namespace: 'we://' })
 export class ModelRun extends Ad4mModel {
-  @Flag({ through: 'we://flag', value: 'we://model_run' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://ModelRun' })
   flag: string = '';
 
   /** What the model was doing: `extraction`, `transcription`, `chat`, `agent`. */

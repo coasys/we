@@ -145,9 +145,9 @@ and operations:
 | `parts`             | The host parts (`$part` with a `host.*` id) an app template places and cannot work without.                                                                      |
 | `optionalParts`     | The host parts it places and does without where a host does not draw them.                                                                                       |
 | `catalogs`          | The element catalogs it draws from: `core`, and an extension's element prefix for any other custom element it mounts (`sl` for `sl-button`).                     |
-| `recordTypes`       | The record types it names that the space or another bundle provides: the name the body uses, to the type's IRI ([Names by IRI](#names-by-iri)).                  |
-| `workflows`         | The workflows it names that something else provides: name to IRI.                                                                                                |
-| `operations`        | The declared operations it calls that something else provides: path (`<namespace>.<name>`) to IRI.                                                               |
+| `recordTypes`       | Every record type it names, whoever provides it: the name the body uses, to the type's IRI ([Names by IRI](#names-by-iri)).                                      |
+| `workflows`         | Every workflow it names: name to IRI.                                                                                                                            |
+| `operations`        | Every declared operation it calls: path (`<namespace>.<name>`) to IRI.                                                                                           |
 
 `requires` holds these eleven keys only; any other is an error, since a host cannot tell an extension
 it may skip from one the template cannot work without. A module in both lists is required.
@@ -182,22 +182,52 @@ A template's body names record types, workflows and operations by short name, as
 models write them. What a name means is an IRI ([Records: IRIs](../records/rdf.md#iris)), so the same
 template means the same thing in every space it is installed in.
 
-- **WE's built-in record types** and **whatever the template's own bundle declares** resolve by name
-  with no entry: their manifests give them IRIs.
-- **Anything else** is listed in `recordTypes`, `workflows` or `operations`, name to IRI:
-  `"recordTypes": { "Sighting": "https://birds.example/#Sighting" }`. A record type's IRI ends with its
-  name, so a model entry's name MUST be its IRI's last segment, and an entry MUST NOT give one of the
-  built-in types another IRI.
+**Once `requires` is written, every name the body uses is listed**, in `recordTypes`, `workflows` or
+`operations`, name to IRI, wherever it comes from: the space, another bundle, the template's own
+bundle, or the host. The list is the only thing that travels with the template, so a view that leaves
+its bundle for another space or another app still says what it needs, and a host finds a name it
+cannot satisfy at install rather than when the view is drawn.
+
+- **Something else satisfies an entry; nothing exempts one.** The template's own bundle satisfies an
+  entry naming what it declares, at the IRI it gives it. A host satisfies an entry naming its own
+  built-ins: a template that lists one of WE's says, in the list, that it needs WE.
+- **Declarers' IRIs.** A record type is its namespace followed by its name. An operation and a
+  workflow are their declarer's namespace followed by `operations/` or `workflows/` and the bare name.
+  WE's namespace is `we://`, a module's `we://module/<id>/` and a bundle's `we://bundle/<id>/`:
+
+  | Name                  | Declared by        | IRI                                        |
+  | --------------------- | ------------------ | ------------------------------------------ |
+  | `TaskBlock`           | WE                 | `we://TaskBlock`                           |
+  | `Poll`                | the `polls` module | `we://module/polls/Poll`                   |
+  | `Sighting`            | the bundle `birds` | `we://bundle/birds/Sighting`               |
+  | `core.createRecord`   | WE                 | `we://operations/createRecord`             |
+  | `polls.vote`          | the `polls` module | `we://module/polls/operations/vote`        |
+  | `birds.logSighting`   | the bundle `birds` | `we://bundle/birds/operations/logSighting` |
+  | `review` (a workflow) | the bundle `birds` | `we://bundle/birds/workflows/review`       |
+
+  `"recordTypes": { "Sighting": "https://birds.example/#Sighting" }` names a type another vocabulary
+  declares. A record type's IRI ends with its name, so an entry's name MUST be its IRI's last segment.
+  An entry MUST NOT give one of the host's built-in types, or one the template's own bundle declares,
+  another IRI.
+
 - **A name computed at run time** (a query whose `entity` is an expression) is generic over the
   space's types, as an operation's `{ "category": "any" }` is, and needs no entry.
+- **Tools write the lists.** The body is where the names come from and the list is what a host
+  checks, so an editor, an assistant and anything that saves, forks or exports a template SHOULD fill
+  the three lists from the body, at the IRIs the names have where the template is written, rather than
+  leave them to the author.
 
-A validator MUST report as an error a record type the body names that resolves through none of these,
-and an entry that is not an absolute IRI. A host setting a bundle up in a space MUST refuse it, saying
-which type, where the space holds no type of a listed IRI under its name, or holds a different type
+A validator MUST report as an error each record type, workflow and operation the body uses that the
+matching list does not list, an entry that is not an absolute IRI, and an entry giving a host built-in
+or the bundle's own a different IRI. A host installing a bundle MUST refuse it, saying which and why,
+where a template uses a name it does not list, where an entry names what the bundle declares under a
+different IRI, and where an operation listed is declared by neither the bundle nor the host. A host
+setting a bundle up in a space MUST refuse it, saying which type, where the space holds no type of a
+listed IRI under its name and neither the bundle nor the host brings it, or holds a different type
 under that name. Two bundles whose types have the same IRI bring one type, whoever brought it first.
 
 **Absent, nothing is promised.** A template with no `requires` is written for one host (in WE, WE's
-own), may name whatever that host offers, and is checked as before.
+own), may name whatever that host offers, and is not held to listing what it names.
 
 **Written, it is a promise a host reads before drawing.** A validator MUST then report as an error:
 
@@ -266,14 +296,20 @@ Implemented by: [`types.ts`](../../../packages/schema-system/shared/src/types.ts
 [`requiresShape.ts`](../../../packages/schema-system/shared/src/requiresShape.ts) (`normalizeRequires`,
 `satisfies`, `requiresProblems`), [`hostProvides.ts`](../../../packages/app-shell/src/shared/hostProvides.ts),
 [`semanticValidation.ts`](../../../packages/schema-system/shared/src/semanticValidation.ts) (`checkRequires`,
-required modules), [`requires.ts`](../../../packages/schema-system/shared/src/contracts/requires.ts)
+required modules, `checkRequiredNames`, `hostNames`, `withBundle`),
+[`contracts/recordTypes.ts`](../../../packages/schema-system/shared/src/contracts/recordTypes.ts)
+(`recordTypesNamedBy`, `unlistedNames`, `withRequiredNames`), [`bundle.ts`](../../../packages/schema-system/shared/src/bundle.ts)
+(`bundleNameSources`), [`judgeBundle.ts`](../../../packages/app-shell/src/shared/bundles/judgeBundle.ts)
+(`namedThingProblems`, refusal at install), [`requires.ts`](../../../packages/schema-system/shared/src/contracts/requires.ts)
 (`catalogsNamedBy`, `elementCatalogsNamedBy`), [`catalogs/functions.ts`](../../../packages/schema-system/shared/src/catalogs/functions.ts)
 (`FUNCTION_CATALOGS`), [`templateAcceptance.ts`](../../../packages/app-shell/src/shared/templateAcceptance.ts)
 (refusal at install), [`we-validate-schemas.ts`](../../../packages/schema-system/shared/src/cli/we-validate-schemas.ts)
 (WE's own templates, which must declare), [`templateElements.ts`](../../../packages/schema-system/shared/src/templateElements.ts)
 (`isUndefinedWeElement`).
-Pinned by: validate vectors `validate.requires.*`, `validate.portable.*`, `validate.weapp.*` and
-`validate.builtin.*`;
+Pinned by: validate vectors `validate.requires.*` (the `bundle` cases record the filled lists as
+`filled`), `validate.portable.*`, `validate.weapp.*` and `validate.builtin.*`;
+[`recordTypes.test.ts`](../../../packages/schema-system/shared/src/contracts/recordTypes.test.ts);
+[`judgeBundle.test.ts`](../../../packages/app-shell/tests/judgeBundle.test.ts);
 [`semanticValidation.test.ts`](../../../packages/schema-system/shared/tests/semanticValidation.test.ts);
 [`requiresShape.test.ts`](../../../packages/schema-system/shared/src/requiresShape.test.ts);
 [`coreRequires.test.ts`](../../../packages/schema-system/shared/src/catalogs/coreRequires.test.ts) (element catalogs);

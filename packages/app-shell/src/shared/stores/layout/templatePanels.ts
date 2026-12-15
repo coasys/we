@@ -17,7 +17,11 @@ import type { PlatformPort } from '../../platform/port';
 import type { LayoutStore, TemplateSaver } from '../LayoutStore';
 import type { ShellStore } from '../ShellStore';
 import { type LayoutArrangement } from './arrangement';
+import { type LayoutDockDrag } from './dockDrag';
 import { type LayoutDocks } from './docks';
+
+/** How many frames a dragged-out panel is waited for to dock before the drag is given up. */
+const DRAG_BEGIN_FRAMES = 60;
 
 /** Module ids already reported, so a memo re-running does not repeat itself every frame. */
 const ambiguousSupply = new Set<string>();
@@ -56,7 +60,7 @@ function warnAmbiguousSupply(moduleId: string, count: number): void {
 export function createLayoutTemplatePanels(deps: {
   reactivity: ReactivityPort;
   /** The clock a panel's opening is stamped with. */
-  platform: Pick<PlatformPort, 'now'>;
+  platform: Pick<PlatformPort, 'now' | 'listen' | 'frame'>;
   views: Pick<ShellStore, 'activeView' | 'closeView'>;
   arrangement: Pick<
     LayoutArrangement,
@@ -75,6 +79,11 @@ export function createLayoutTemplatePanels(deps: {
   > & {
     members: Pick<LayoutDocks['members'], 'revealDock'>;
   };
+  /** The dock drag a panel taken out of a page is handed to. */
+  drag: {
+    members: Pick<LayoutStore, 'beginDockMove' | 'moveDock' | 'endDockMove'>;
+    pending: LayoutDockDrag['pending'];
+  };
 }) {
   const { reactivity } = deps;
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
@@ -91,6 +100,8 @@ export function createLayoutTemplatePanels(deps: {
   } = deps.arrangement;
   const { dockRegistryVersion, dockRequests, panelsHiddenByUser, placementOf, setPanelsHiddenByUser } = deps.docks;
   const { revealDock } = deps.docks.members;
+  const { beginDockMove, moveDock, endDockMove } = deps.drag.members;
+  const { pending } = deps.drag;
   /**
    * What "save this arrangement as a template" needs and this store cannot see: the schema on
    * screen, and a library to put a copy in. Injected, for the reason `moduleGate` is.
@@ -312,11 +323,51 @@ export function createLayoutTemplatePanels(deps: {
     }
   });
 
+  /** The dock an instance of `panel` opened with these inputs is: the same inputs are the same instance. */
+  const instanceIdOf = (panel: string, inputs: Record<string, unknown>, options: { key?: string }): string =>
+    instanceDockId(panel, options.key ?? instanceKeyOf(inputs));
+
+  /** Show an instance in front: its dock if it has one yet, else its panel raised from wherever panels are hidden. */
+  const bringForward = (id: string) => {
+    if (dockRequests().some((request) => request.id === id)) {
+      revealDock(id);
+    } else {
+      if (panelsHiddenByUser()) setPanelsHiddenByUser(false);
+      if (activeView()) closeView();
+      raise(id);
+    }
+  };
+
+  /** Whether a call may open an instance of `panel`, saying why in the console when it may not. */
+  const mayOpen = (panel: string, options: { viaTemplate?: boolean }): boolean => {
+    const declared = declaredPanels().find((entry) => entry.id === panel && entry.node && !entry.module);
+    if (!declared) {
+      console.warn(`[layoutStore] openPanel: "${panel}" is not a panel this interface supplies.`);
+      return false;
+    }
+    /*
+      The app's own panels are not the interface's to open. `chat-global`/`chat-space` arrive
+      merged under it, so the id resolves — and the instance would open a chat on the template's
+      inputs where `shell.openChat` is the way a template asks: pinned to a scope it may hold,
+      prefilled rather than sent. The bag marks a template's call `viaTemplate`; host code reaches
+      the same panel without it, which is why the mark and not the panel decides.
+    */
+    if (options.viaTemplate && isAppPanel(declared)) {
+      console.warn(
+        `[layoutStore] openPanel: "${panel}" is the app's own — a template opens a chat through shell.openChat.`,
+      );
+      return false;
+    }
+    return true;
+  };
+
   const members: Pick<
     LayoutStore,
     | 'provideTemplateSaver'
     | 'saveArrangementAsTemplate'
     | 'openPanel'
+    | 'revealPanel'
+    | 'dragPanel'
     | 'openTemplatePanel'
     | 'panelSupplied'
     | 'closeModulePanel'
@@ -359,25 +410,8 @@ export function createLayoutTemplatePanels(deps: {
       return saver.save({ ...schema, meta: { ...schema.meta, panels: arranged } });
     },
     openPanel: (panel, inputs = {}, options = {}) => {
-      const declared = declaredPanels().find((entry) => entry.id === panel && entry.node && !entry.module);
-      if (!declared) {
-        console.warn(`[layoutStore] openPanel: "${panel}" is not a panel this interface supplies.`);
-        return '';
-      }
-      /*
-        The app's own panels are not the interface's to open. `chat-global`/`chat-space` arrive
-        merged under it, so the id resolves — and the instance would open a chat on the template's
-        inputs where `shell.openChat` is the way a template asks: pinned to a scope it may hold,
-        prefilled rather than sent. The bag marks a template's call `viaTemplate`; host code reaches
-        the same panel without it, which is why the mark and not the panel decides.
-      */
-      if (options.viaTemplate && isAppPanel(declared)) {
-        console.warn(
-          `[layoutStore] openPanel: "${panel}" is the app's own — a template opens a chat through shell.openChat.`,
-        );
-        return '';
-      }
-      const id = instanceDockId(panel, options.key ?? instanceKeyOf(inputs));
+      if (!mayOpen(panel, options)) return '';
+      const id = instanceIdOf(panel, inputs, options);
       // Strictly after every instance already open, however quickly they were opened.
       const openedNow = (here: Record<string, PanelInstance>) =>
         Math.max(deps.platform.now(), ...Object.values(here).map((instance) => instance.opened + 1));
@@ -404,16 +438,114 @@ export function createLayoutTemplatePanels(deps: {
         or the hidden dock back up is nobody's click. `hasGesture`, not `claimGesture`: the
         ambient call must not spend the press another action in the same handler may need.
       */
-      const reveal = !options.viaTemplate || hasGesture();
-      if (!reveal) return id;
-      if (dockRequests().some((request) => request.id === id)) {
-        revealDock(id);
-      } else {
-        if (panelsHiddenByUser()) setPanelsHiddenByUser(false);
-        if (activeView()) closeView();
-        raise(id);
-      }
+      if (!options.viaTemplate || hasGesture()) bringForward(id);
       return id;
+    },
+
+    revealPanel: (panel, inputs = {}, options = {}) => {
+      // Brought forward as it is: its record is not written again, so a page in it keeps where it has gone.
+      const id = instanceIdOf(panel, inputs, options);
+      if (!instancesHere()[id]) return '';
+      // Only under a person's press when a template asks, as `openPanel` says.
+      if (!options.viaTemplate || hasGesture()) bringForward(id);
+      return id;
+    },
+
+    dragPanel: (panel, inputs = {}, pointer, options = {}) => {
+      /*
+        A drag is a person's: the pointer is theirs, and so is the press that is still down. Without one
+        there is nothing to follow, and an instance would be opened under nobody's hand.
+      */
+      if (!hasGesture()) {
+        console.warn('[layoutStore] dragPanel: a panel is dragged out by a press, and none is held.');
+        return Promise.resolve('');
+      }
+      const open = Boolean(instancesHere()[instanceIdOf(panel, inputs, options)]);
+      if (!open && !mayOpen(panel, options)) return Promise.resolve('');
+      const standIn = templatePanelDockId(panel);
+      return new Promise<string>((resolve) => {
+        let last = { x: pointer.x, y: pointer.y };
+        const stops: (() => void)[] = [];
+        const letGo = () => {
+          for (const stop of stops.splice(0)) stop();
+        };
+        const mine = (event: { pointerId?: number }) =>
+          pointer.pointerId === undefined || event.pointerId === pointer.pointerId;
+        const listen = (onMove: () => void, onUp: () => void, onCancel: () => void) =>
+          stops.push(
+            deps.platform.listen('pointermove', (event) => {
+              if (!mine(event)) return;
+              last = { x: event.clientX, y: event.clientY };
+              onMove();
+            }),
+            deps.platform.listen('pointerup', (event) => mine(event) && onUp()),
+            deps.platform.listen('pointercancel', (event) => mine(event) && onCancel()),
+          );
+
+        if (open) {
+          /*
+            One page in one place: an instance already open is moved, never opened a second time, and
+            its record is not written. Its dock exists, so the move begins at once.
+          */
+          const id = instanceIdOf(panel, inputs, options);
+          bringForward(id);
+          beginDockMove(id, pointer.x, pointer.y, false);
+          moveDock(id, last.x - pointer.x, last.y - pointer.y);
+          const finish = () => {
+            letGo();
+            endDockMove(id);
+            resolve(id);
+          };
+          listen(() => moveDock(id, last.x - pointer.x, last.y - pointer.y), finish, finish);
+          return;
+        }
+
+        /*
+          Nothing is opened while the pointer is held. The declared panel stands in for the instance to
+          show the guides and an outline (see `pending` in `dockDrag.ts`), and the instance is opened
+          only on release over a target, and put there. Released over nothing, or cancelled, nothing
+          changes.
+        */
+        if (!pending.begin(standIn, last, options.title)) {
+          console.warn(`[layoutStore] dragPanel: "${panel}" is not on screen, so it cannot be dragged.`);
+          resolve('');
+          return;
+        }
+        const drop = () => {
+          letGo();
+          const target = pending.end();
+          if (!target.insert && !target.snap) return resolve('');
+          const id = members.openPanel(panel, inputs, options);
+          if (!id) return resolve('');
+          /*
+            The instance's dock is registered by an effect that runs after it is opened, so it is put
+            on the frame it exists. Asked for too long without one (a panel with nowhere to dock), it
+            is given up and the instance stays as opened.
+          */
+          let frames = 0;
+          const land = () => {
+            if (dockRequests().some((request) => request.id === id)) {
+              pending.land(id, target);
+              return resolve(id);
+            }
+            if (++frames > DRAG_BEGIN_FRAMES) {
+              console.warn(`[layoutStore] dragPanel: "${id}" never docked, so it stays where it opened.`);
+              return resolve(id);
+            }
+            deps.platform.frame(land);
+          };
+          land();
+        };
+        listen(
+          () => pending.move(standIn, last, options.title),
+          drop,
+          () => {
+            letGo();
+            pending.end();
+            resolve('');
+          },
+        );
+      });
     },
 
     openTemplatePanel: (id) => {

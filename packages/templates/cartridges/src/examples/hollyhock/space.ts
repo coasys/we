@@ -319,7 +319,7 @@ export const hollyhockSpace: TemplateSchema & { id: string } = {
     icon: 'flower',
     requires: {
       catalogs: { core: '^1' },
-      contracts: { navigation: '^0.5', identity: '^0.5', presence: '^0.1', 'space-settings': '^0.5' },
+      contracts: { navigation: '^0.5', identity: '^0.5', presence: '^0.1', 'space-settings': '^0.6' },
     },
   },
   type: 'Column',

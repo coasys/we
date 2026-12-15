@@ -277,11 +277,13 @@ export interface RecordStore {
    * `at` omitted — the toolbar's "Card", which names no point — creates the card and no placement,
    * so it lands in the tray. That is the honest answer to "nobody said where", and the tray is where
    * it is recoverable from.
+   *
+   * Answers with the new card's id, so a caller can connect it; undefined when nothing was written.
    */
   createCardOnCanvas: (
     editorState: unknown,
     options: { canvas: string; at?: { x: number; y: number } },
-  ) => Promise<void>;
+  ) => Promise<string | undefined>;
 }
 
 export interface RecordStoreDeps {

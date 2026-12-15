@@ -116,9 +116,9 @@ export function manifestEntries(
     const nameProperty = namePropertyOf(entity);
     return {
       name,
-      // The graph marker, where the entity declares one. Empty is legitimate — a backend that keeps
-      // entities in their own container has no use for it.
-      targetClass: entity.flag ? entity.flag.value : '',
+      // The class IRI is a backend's to form (its namespace is the declaring author's, which a
+      // declaration alone does not say), so a declared entry names none.
+      targetClass: '',
       ...(entity.interpretationHint ? { interpretationHint: entity.interpretationHint } : {}),
       ...(nameProperty ? { nameProperty } : {}),
       properties: [

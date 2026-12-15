@@ -10,9 +10,9 @@ import { FILE_STORAGE_LANGUAGE } from '@we/entities';
 import { ImageBlock } from './ImageBlock';
 import { WeNode } from './WeNode';
 
-@Model({ name: 'Theme' })
+@Model({ name: 'Theme', namespace: 'we://' })
 export class Theme extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://theme' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://Theme' })
   flag: string = '';
 
   @Property({ through: 'we://name' })

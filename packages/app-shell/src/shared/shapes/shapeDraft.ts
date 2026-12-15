@@ -490,8 +490,6 @@ export function draftToManifest(draft: ShapeDraft, shapeUuid: string): DraftLowe
     extends: 'WeNode',
     properties,
     relations,
-    // The type marker is the class's own IRI, `<namespace><Name>`.
-    flag: { predicate: 'we://flag', value: `${prefix}${name}` },
     ...(draft.classHint.trim() ? { interpretationHint: draft.classHint.trim() } : {}),
     // `display.title` is the declared half of `namePropertyOf`, and the only key of `display` the
     // wizard authors: what a card *lists* is a surface's business, and a shape says nothing about

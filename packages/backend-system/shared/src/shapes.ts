@@ -14,6 +14,7 @@
  */
 import type { DatasetHandle } from './dataSource';
 import type { EntityManifest } from './manifest';
+import { bundleNamespace } from './recordIris';
 
 /** One model a space carries, as stored. */
 export interface StoredShape {
@@ -65,5 +66,5 @@ export interface ShapeStore {
 export function shapeNamespace(shapeId: string): string {
   const rest = shapeId.replace(/^we:\/\/shapes\//, '');
   const bundle = /^bundle\/([^/]+)\//.exec(rest);
-  return bundle ? `we://bundle/${bundle[1]}/` : `we://shape/${rest}/`;
+  return bundle ? bundleNamespace(bundle[1]) : `we://shape/${rest}/`;
 }

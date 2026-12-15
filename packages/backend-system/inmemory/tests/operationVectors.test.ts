@@ -7,8 +7,17 @@
  * operations, so a vector that leaned on either would still pass there. Here the backend is built
  * from nothing but the file's `entities`, and each vector's `calls` are the only operations the
  * `core` namespace holds while it runs, so a schema or a callee the file leaves out fails a case.
+ * Each case goes through the conformance package's runner, as `run(file, case)`, and is compared by
+ * the file's own rule.
  */
-import { isRetired, OPERATION_VECTOR_SUITES, readOperationVectors, runVector } from '@we/backend-conformance';
+import {
+  expectCaseMatches,
+  isRetired,
+  OPERATION_VECTOR_SUITES,
+  readOperationVectors,
+  runCase,
+  runVector,
+} from '@we/backend-conformance';
 import type { EntitySchema } from '@we/backend-shared';
 import { registerOperations } from '@we/entities';
 import { CORE_OPERATIONS } from '@we/entities/manifest';
@@ -42,8 +51,9 @@ for (const suite of OPERATION_VECTOR_SUITES) {
         );
         const dataset = (await ports.lifecycle.get('ds-vectors'))!.handle;
         registerOperations('core', {});
-        const produced = await runVector({ ports, dataset, agent: AGENT }, file, vector, { registerCalls: true });
-        expect(produced).toEqual({ outcome: vector.outcome, records: vector.records });
+        const run = (f: unknown, v: unknown) =>
+          runVector({ ports, dataset, agent: AGENT }, f as typeof file, v as typeof vector, { registerCalls: true });
+        expectCaseMatches(await runCase(file, vector, { run }), file.compare);
       });
     }
   });

@@ -135,9 +135,10 @@ express, and two of the built-ins (`channels`, `timeline`) exist to find out how
 ### Space templates
 
 A whole space interface as a JSON node tree: chrome, arrangement, route table. `meta.role` absent
-means a space template. Mark where views go with `{ path: '$views' }` rather than hardcoding routes, and
-read `navigation.viewNav` rather than writing a nav strip from a literal array — the two lists drift
-otherwise, and have.
+means a space template. Mark where the community's views go with `{ path: '$views' }` rather than hardcoding
+routes, and read `navigation.viewNav` rather than writing a nav strip from a literal array — the two lists
+drift otherwise, and have. Mark one place whose content can be swapped with a `$viewSlot`.
+[Which one do I use?](../architecture/views.md#which-one-do-i-use) compares them.
 
 - **Lives in** `packages/templates/showcase/src/` (or `templates/default/` for the built-in space experience)
 - **Conventions** [docs/architecture/views.md](../architecture/views.md) for the space template/view split; the schema reference (indexed in [AGENTS.md](../../AGENTS.md#reference-index)) for everything else
@@ -149,7 +150,11 @@ otherwise, and have.
 
 One swappable part of a space rather than the whole interface — `meta.role: 'view'`. The unit exists
 because for most communities the intent is "we want a different feed", not "we want a different
-application", and before views the smallest forkable thing was the entire shell.
+application", and before views the smallest forkable thing was the entire space template.
+
+A view for a slot, or a page for one record, says what it draws in `meta.draws` and reads it as `subject`.
+For a list that opens its records, see
+[A list, and a page for each record in it](../architecture/views.md#a-list-and-a-page-for-each-record-in-it).
 
 - **Lives in** `packages/templates/views/src/views/<Name>View/`
 - **Conventions** [docs/architecture/views.md](../architecture/views.md)
