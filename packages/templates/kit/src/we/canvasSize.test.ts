@@ -39,13 +39,13 @@ const sized = { sizeForm: 'card', sizeWidth: 270, sizeHeight: 203, sizeScale: 1.
 const dotted = { sizeForm: 'dot', sizeWidth: 24, sizeHeight: 24 };
 
 /** What the rules draw on a card, off the same expressions the canvas feeds `nodeStyle`. */
-const visualOf = (card: GraphNode, on: boolean) =>
+const visualOf = (card: GraphNode, on: boolean, treeMode = false) =>
   nodeVisual(
     card,
     // `shape: 'card'` first, as the canvas's own CARD_STYLE supplies — a width is only a card's.
     resolveStyle(card, [
       { style: { shape: 'card' } },
-      ...(run(SIZE_CARD_RULES, { local: { sizeByContents: on } }) as never[]),
+      ...(run(SIZE_CARD_RULES, { local: { sizeByContents: on, treeMode } }) as never[]),
     ]) as never,
     new Map(),
   );
@@ -89,6 +89,16 @@ describe('the card rules', () => {
   it('draws a card holding nothing as a dot whose caption waits for a pointer', () => {
     const visual = visualOf(node('a', dotted), true) as { shape: string; size?: number; labelMinZoom?: number };
     expect(visual).toMatchObject({ shape: 'circle', size: 12, labelMinZoom: 1000 });
+  });
+
+  it('keeps a card somebody sized on the freeform canvas, and still dots it in the tree', () => {
+    // Empty but resized: the stamp says leaf while the placement says a box somebody chose.
+    const card = node('a', { ...dotted, canvasWidth: 360, canvasHeight: 240 });
+    const free = visualOf(card, true) as { shape: string; labelMinZoom?: number };
+    expect(free.shape).toBe('card');
+    expect(free.labelMinZoom).toBeUndefined();
+    // In the tree a chosen size claims nothing — the leaf dots like any other.
+    expect(visualOf(card, true, true)).toMatchObject({ shape: 'circle', size: 12 });
   });
 
   it('draws a card holding something at the stamped step, content grown by the same step', () => {

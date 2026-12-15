@@ -567,7 +567,11 @@ export function treeArrange(canvas: SchemaProp): SchemaProp {
  * - **A card holding nothing is a different mark, not a smaller card.** The seed stamps `sizeForm:
  *   'dot'` on it, and it draws as a 24px circle whose caption waits for a pointer — `labelMinZoom`
  *   set past any reachable zoom keeps it off until a hover or selection asks — since a 24px *card* is
- *   a card nobody can read that still takes a card's room.
+ *   a card nobody can read that still takes a card's room. On the freeform canvas the mark is only
+ *   for a card nobody sized: a card given a width keeps its box, its shape and its resize handles —
+ *   a size a person chose is the narrower fact and wins, as it does over the stamped step below. The
+ *   tree dots it anyway, where a size picked for a wall claims a significance the rank does not
+ *   support — see `TREE_CARD_STYLE`.
  * - **A card holding something is drawn at the step its count earned**, the content grown by the
  *   same step (`sizeScale`), so a 2x card reads as a 2x card rather than a big box of small text.
  *
@@ -580,7 +584,9 @@ export function treeArrange(canvas: SchemaProp): SchemaProp {
 export const SIZE_CARD_RULES: SchemaProp = {
   $:
     `(${SIZE_BY_CONTENTS}) ? [` +
-    `{ when: { 'data.sizeForm': 'dot' }, style: { shape: 'circle', size: 12, labelMinZoom: 1000 } },` +
+    `{ when: (${TREE_ON}) ? { 'data.sizeForm': 'dot' } :` +
+    ` { 'data.sizeForm': 'dot', 'data.canvasWidth': { exists: false } },` +
+    ` style: { shape: 'circle', size: 12, labelMinZoom: 1000 } },` +
     `{ style: { width: { from: 'data.sizeWidth' }, height: { from: 'data.sizeHeight' },` +
     ` contentScale: { from: 'data.sizeScale' } } }] : []`,
 };
