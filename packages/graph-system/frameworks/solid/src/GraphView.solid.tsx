@@ -1460,7 +1460,12 @@ export function GraphView(props: GraphViewProps) {
     The one exception is the host's to name: `reframeOn` changing with the arrangement brings the graph
     back into view without zooming in — see its doc. Read in the same effect so the camera travels with
     the cards that are moving, rather than a frame later after they have landed off screen.
+
+    `layoutRequest` is which of those requests is newest. A contain deferred behind a seed refresh
+    only stands for as long as nothing newer has asked for the camera — once another request has
+    landed, running it recentres the graph over wherever the reader has looked since.
   */
+  let layoutRequest = 0;
   createEffect((previous: string | undefined) => {
     const layout = props.layout ?? {};
     const reframe = props.reframeOn ?? null;
@@ -1475,8 +1480,9 @@ export function GraphView(props: GraphViewProps) {
         here is only the camera, which contains rather than fits, so it does not zoom in on a small
         graph either way.
       */
+      const request = ++layoutRequest;
       const relayout = () => {
-        if (!disposed) engine.relayout({ fit, travel: layoutTravel() });
+        if (!disposed && request === layoutRequest) engine.relayout({ fit, travel: layoutTravel() });
       };
       const pending = fit === 'contain' ? seedRefresh : null;
       if (pending) void pending.then(relayout, relayout);
