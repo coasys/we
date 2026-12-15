@@ -3,7 +3,7 @@
  * newest one somebody was allowed to write, and the write check refuses what the rules do not allow.
  */
 import { evaluate, type Policy, PolicyRefusal, validatePolicy } from '@we/backend-shared';
-import type { EntityWrite } from '@we/entities';
+import type { EntityWrite, FlowAction } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -11,6 +11,7 @@ import {
   actorFacts,
   canFrom,
   COMMUNITY_POLICY,
+  createFlowCheck,
   createPolicyCheck,
   describePolicy,
   type GovernedSpace,
@@ -272,6 +273,62 @@ describe('the write check', () => {
 
   it('does not judge a write to anything that is not a space', async () => {
     await expect(setup('did:muted', null)(write({}))).resolves.toBeUndefined();
+  });
+});
+
+describe('the flow check', () => {
+  const reviewersOnly: Policy = {
+    ...COMMUNITY_POLICY,
+    permissions: [
+      ...COMMUNITY_POLICY.permissions,
+      { action: 'review.done.propose', by: [{ role: 'moderator' }] },
+      { action: 'review.done.vote', by: ['author'] },
+    ],
+  };
+  const setup = (me: string, space: GovernedSpace | null | Error = { ...standing, policy: reviewersOnly }) =>
+    createFlowCheck({
+      me: async () => me,
+      personOf: async (did) => did,
+      space: async () => {
+        if (space instanceof Error) throw space;
+        return space;
+      },
+    });
+  const action = (over: Partial<FlowAction>): FlowAction => ({
+    dataset: {},
+    workflow: 'review',
+    verb: 'start',
+    id: 't1',
+    entities: ['TaskBlock'],
+    ...over,
+  });
+
+  it('lets members put records in and ask, under the preset, without reading the record', async () => {
+    const record = vi.fn(() => Promise.resolve({ author: 'did:bob' }));
+    await expect(setup('did:ann')(action({ record }))).resolves.toBeUndefined();
+    await expect(setup('did:ann')(action({ verb: 'propose', to: 'doing', record }))).resolves.toBeUndefined();
+    expect(record).not.toHaveBeenCalled();
+    await expect(setup('did:muted')(action({ verb: 'propose', to: 'doing' }))).rejects.toMatchObject({
+      refusal: { reason: 'not-permitted', action: 'review.doing.propose' },
+    });
+  });
+
+  it('keeps a move named exactly to those it names, reading the record for its author', async () => {
+    await expect(setup('did:ann')(action({ verb: 'propose', to: 'done' }))).rejects.toBeInstanceOf(PolicyRefusal);
+    await expect(setup('did:mod')(action({ verb: 'propose', to: 'done' }))).resolves.toBeUndefined();
+    const record = vi.fn(() => Promise.resolve({ author: 'did:bob' }));
+    await expect(setup('did:ann')(action({ verb: 'vote', to: 'done', record }))).rejects.toMatchObject({
+      refusal: { reason: 'not-permitted', action: 'review.done.vote' },
+    });
+    await expect(setup('did:bob')(action({ verb: 'vote', to: 'done', record }))).resolves.toBeUndefined();
+    expect(record).toHaveBeenCalled();
+  });
+
+  it('judges nothing outside a space, and refuses everything while the rules cannot be read', async () => {
+    await expect(setup('did:muted', null)(action({}))).resolves.toBeUndefined();
+    await expect(setup('did:ann', new Error('offline'))(action({}))).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'review.start' },
+    });
   });
 });
 

@@ -39,7 +39,7 @@
 | `name`        | REQUIRED. The workflow's name within its dataset: letters and digits.                                                                                                                                          |
 | `entities`    | REQUIRED. The record types a record moved through it may be. `[]`: any record.                                                                                                                                 |
 | `states`      | REQUIRED. The [states](#states), in order, at least one. A record the workflow has not seen starts in the first, unless whoever moves it says where it already stands ([Moves](moves.md#entering-a-workflow)). |
-| `transitions` | REQUIRED. The [moves](#transitions) anybody may ask for. A set: its order means nothing.                                                                                                                       |
+| `transitions` | REQUIRED. The only [moves](#transitions) that may be asked for; who may ask is the policy's ([Moves](moves.md#who-may-ask)). A set: its order means nothing.                                                   |
 | `hint`        | One sentence on what the workflow is about.                                                                                                                                                                    |
 
 ## States

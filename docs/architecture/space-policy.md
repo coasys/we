@@ -23,10 +23,15 @@ A policy is a list of **permissions**, and nothing is allowed that no permission
 }
 ```
 
-- **Actions** come from the entities, with nothing declared by hand: `<Entity>.create`, `.edit` and
-  `.delete`, and `<Entity>.<relation>.add` and `.remove` for each relation.
-- **Wildcards** (`*.create`, `*.edit`, `*.delete`, `*.*.add`, `*.*.remove`, and `*` for all of them)
-  cover what the policy does not name. **An action named exactly is governed by the permissions naming
+- **Actions** come from the entities and the workflows, with nothing declared by hand:
+  `<Entity>.create`, `.edit` and `.delete`, and `<Entity>.<relation>.add` and `.remove` for each
+  relation; `<workflow>.start` (putting a record into it), `<workflow>.<state>.propose` (the first ask
+  for a move into that state), `<workflow>.<state>.vote` (a later ask agreeing with it) and
+  `<workflow>.complete`. Setting the space up for an app is `Bundle.install`, and taking one out
+  `Bundle.uninstall`.
+- **Wildcards** (`*.create`, `*.edit`, `*.delete`, `*.*.add`, `*.*.remove`, `*.start`, `*.*.propose`,
+  `*.*.vote`, `*.complete`, `<workflow>.*` for one workflow, and `*` for all of them) cover what the
+  policy does not name. **An action named exactly is governed by the permissions naming
   it alone**: once `TaskBlock.edit` appears, `*.edit` says nothing about tasks. This is scope, not
   precedence. Every permission still only ever allows.
 - **Actors** are `anyone`, `member`, `author` (whoever made the record acted on), or `{ role }` by its
@@ -41,8 +46,10 @@ rulebook stops being readable.
 ## The policy governs itself
 
 Changing the policy is the action `Policy.edit`, and handing out roles is `RoleGrant.create`. These
-are ordinary permissions, and **no wildcard reaches them, or anything else on `Policy`, `Role` or
-`RoleGrant`**. A line opening "everything" to members must not hand them the rules as well.
+are ordinary permissions, and **no wildcard reaches them, or anything else on `Policy`, `Role`,
+`RoleGrant` or `RoleRevocation`, or `Bundle.install` and `Bundle.uninstall`**. A line opening
+"everything" to members must not hand them the rules as well, and an app brings record types and
+workflows the rules then govern.
 
 `validatePolicy` refuses a policy nobody could ever edit again unless it says `frozen: true`, and
 `policyWarnings` points out a policy that keeps its own editing to a role more people may hand out.
@@ -121,6 +128,18 @@ through the record, which is an edit.) For the same reason, setting a relation's
   operation asks about (`EntityWrite.speculative`, the run that draws it before it lands, or a
   preview) is refused the same way but not shown, since the real run's write is, and a preview's was
   never pressed.
+- **Workflow asks.** A workflow's start and its moves are not record writes, so `@we/entities` holds a
+  second check beside the write check (`registerFlowActionCheck`), which each backend's workflows ask
+  (`checkFlowAction`) before writing anything for a start or an ask: `start`, then `propose` when
+  nobody else has asked for that move out of where the record stands, `vote` when somebody has. The
+  host's (`createFlowCheck`) judges it as `<workflow>.start`, `<workflow>.<to>.propose` or
+  `<workflow>.<to>.vote`, reading the record being moved only for a rule that needs its author or
+  fields. A refused start rejects with the `PolicyRefusal`; a refused ask ends as a refused move
+  carrying it, with nothing written; the refusal is shown in a toast where it is judged. Before this,
+  anybody could ask and only whose asks _counted_ was restricted (a state's `approvals.from`); that
+  still decides whose asks count. The conformance case `workflows.asks-judged` holds every backend to
+  asking. Completing a run (`<workflow>.complete`) is named but not yet a step of its own, so nothing
+  asks it.
 - **A task's agreement.** The same check holds one rule beside the policy: a write setting a task's
   state into a state that asks for agreement, past the space's workflow, is refused with the reason
   `needs-agreement` ("Moving this to Review needs agreement. Ask for the move instead."), and while the
@@ -206,10 +225,10 @@ out from what it writes, is for.
 
 ## Presets
 
-| Preset      | What it allows                                                                                                                                                                                                                                                                       |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `open`      | Everybody who has joined may do anything. Only admins change the policy or the roles. What a space with no policy reads as, so a space made before policies existed behaves as it did.                                                                                               |
-| `community` | Members make things, and authors edit and delete their own. Anybody may move a card between columns or place something on the canvas. Moderators and admins delete anything. The space's settings, its vocabulary and its landmarks are admins'. The `muted` role takes away making. |
+| Preset      | What it allows                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open`      | Everybody who has joined may do anything, workflow asks included. Only admins change the policy or the roles, or set the space up for apps. What a space with no policy reads as, so a space made before policies existed behaves as it did.                                                                                                                                                                |
+| `community` | Members make things, and authors edit and delete their own. Anybody may move a card between columns or place something on the canvas. Moderators and admins delete anything. Members put records into workflows and ask for and agree to moves. The space's settings, its vocabulary and its landmarks are admins', and so is setting the space up for apps. The `muted` role takes away making and asking. |
 
 A new space starts open: nothing is written unless its starter's `policy` names a preset, and then
 the creator writes it at the create press, after their admin grant and before the space is shared. A

@@ -37,7 +37,13 @@
  * take back their own ask.
  */
 import type { WorkflowCapabilities, WorkflowDefinition, WorkflowItem, WorkflowSummary } from '@we/backend-shared';
-import { nameFromProperties, namePropertyOf, validateWorkflowDefinition } from '@we/backend-shared';
+import {
+  describeRefusal,
+  isPolicyRefusal,
+  nameFromProperties,
+  namePropertyOf,
+  validateWorkflowDefinition,
+} from '@we/backend-shared';
 import { getEntityForDataset } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
@@ -708,8 +714,11 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       const { p, h } = writable(workflow);
       await p.start(h, workflow, recordId);
     } catch (error) {
-      console.error('WorkflowStore: could not start that workflow', error);
-      toasts.error('Could not start that workflow');
+      // A refusal by the space's rules was said where it was judged.
+      if (!isPolicyRefusal(error)) {
+        console.error('WorkflowStore: could not start that workflow', error);
+        toasts.error('Could not start that workflow');
+      }
       throw error;
     }
   }
@@ -720,9 +729,13 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     if (workflow === TASK_WORKFLOW)
       return asOutcome(await taskWorkflow.moveTask(recordId, { to, ...(note ? { note } : {}) }));
     let outcome: MoveOutcome;
+    let refusedBy: string | undefined;
     try {
       const { p, h } = writable(workflow);
-      outcome = readMoveResult(await p.move(h, workflow, recordId, to, note ? { note } : undefined));
+      const result = await p.move(h, workflow, recordId, to, note ? { note } : undefined);
+      outcome = readMoveResult(result);
+      // Refused by the space's rules: said where it was judged, and its sentence ends the action.
+      if (result.outcome === 'refused' && 'refusal' in result) refusedBy = describeRefusal(result.refusal);
     } catch (error) {
       console.error('WorkflowStore: could not ask for that move', error);
       toasts.error('Could not ask for that move');
@@ -734,7 +747,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     else if (outcome === 'not-allowed') toasts.error(why ?? 'It cannot move there from where it is');
     else if (outcome === 'stalled') toasts.error('Stuck between two agreed moves — one of them has to be withdrawn');
     else if (outcome === 'slow') toasts.info('Still being counted — it will move when it has');
-    return asOutcome(outcome, why ?? undefined);
+    return asOutcome(outcome, why ?? refusedBy);
   }
 
   async function withdraw(workflow: string, recordId: string): Promise<void> {
@@ -867,8 +880,8 @@ function asOutcome(outcome: MoveOutcome, message?: string): ActionOutcome {
       return pending('unconfirmed', { outcome });
     case 'stalled':
       return pending('stalled', { outcome });
-    case 'not-allowed':
-    case 'unmet':
+    default:
+      // `not-allowed`, `unmet`, or the space's rules' own reason for refusing the ask.
       return refused(outcome, message, { outcome });
   }
 }

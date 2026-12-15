@@ -71,7 +71,15 @@ import type {
   WorkflowState,
   WorkflowSummary,
 } from '@we/backend-shared';
-import { approvalsFor, evidenceFor, trace, tracing, validateWorkflowDefinition } from '@we/backend-shared';
+import {
+  approvalsFor,
+  evidenceFor,
+  isPolicyRefusal,
+  trace,
+  tracing,
+  validateWorkflowDefinition,
+} from '@we/backend-shared';
+import { checkFlowAction } from '@we/entities';
 
 import { type EngineProposal, ENTRY_STATE, itemOf, openMoves, type Run, runFor, stateOf, stepsOf } from './flowRuns';
 import { RDF_TYPE } from './iris';
@@ -640,14 +648,20 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
     return wanted && states.some((s) => s.name === wanted) ? wanted : states[0]?.name;
   };
 
-  /** The record's run, starting one when there is none. */
-  async function runOfSubject(perspective: PerspectiveProxy, flowName: string, subject: string): Promise<Run> {
-    const found = runFor(await timed('run:find', { subject }, () => readRuns(perspective, flowName, subject)), subject);
-    if (found) return found;
+  /** The record's run, or `undefined` when it has none. */
+  async function findRun(perspective: PerspectiveProxy, flowName: string, subject: string): Promise<Run | undefined> {
+    return runFor(await timed('run:find', { subject }, () => readRuns(perspective, flowName, subject)), subject);
+  }
+
+  /** Start a run for a record that has none. */
+  async function startRun(perspective: PerspectiveProxy, flowName: string, subject: string): Promise<Run> {
     const started = await timed('run:start', { subject }, () => FlowInstance.start(perspective, flowName, subject));
     poke(perspective);
     return runOf(started);
   }
+
+  /** The record types a flow takes, where a check looks for the record going through it. */
+  const entitiesOf = (flow: SHACLFlow) => flow.inputTypes.filter((t) => t !== 'any');
 
   /**
    * Place a run that stands at the entry — or has not been derived here, which may or may not be past
@@ -855,7 +869,12 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
       const perspective = proxy(dataset);
       try {
         const flow = await installed(perspective, flowName);
-        const run = await runOfSubject(perspective, flowName, record);
+        const found = await findRun(perspective, flowName, record);
+        if (!found) {
+          const entities = entitiesOf(flow);
+          await checkFlowAction({ dataset, workflow: flowName, verb: 'start', id: record, entities });
+        }
+        const run = found ?? (await startRun(perspective, flowName, record));
         const state = await place(perspective, flow, run, opts?.at);
         poke(perspective);
         return {
@@ -876,7 +895,28 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
       let state: string | null = null;
       try {
         const flow = await installed(perspective, flowName);
-        const run = await runOfSubject(perspective, flowName, record);
+        const found = await findRun(perspective, flowName, record);
+        /*
+          Judged before anything is written: the entry, for a record with no run, and the ask, unless
+          the record already stands where it is asked to go. An ask is a vote when somebody else has
+          asked for this move already, and a proposal when nobody has — which takes a read of the
+          run's waiting moves.
+        */
+        try {
+          const asked = { dataset, workflow: flowName, id: record, entities: entitiesOf(flow) };
+          if (!found) await checkFlowAction({ ...asked, verb: 'start' });
+          const standing = found ? stateOf(found) : (placeAt(flow, opts?.from) ?? null);
+          if (standing !== to) {
+            const me = selfId();
+            const others = found ? (await approversOn(perspective, found, standing, to)).some((a) => a !== me) : false;
+            await checkFlowAction({ ...asked, verb: others ? 'vote' : 'propose', to });
+          }
+        } catch (error) {
+          if (!isPolicyRefusal(error)) throw error;
+          const { refusal } = error;
+          return { outcome: 'refused', reason: refusal.reason, refusal, state: found ? stateOf(found) : null };
+        }
+        const run = found ?? (await startRun(perspective, flowName, record));
         state = await place(perspective, flow, run, opts?.from);
         if (state === to) {
           poke(perspective);

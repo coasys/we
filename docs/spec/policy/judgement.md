@@ -134,11 +134,19 @@ evaluator answers with it and a template never handles the policy document.
 - A template MAY pass `policy` to judge under a policy of its own, such as a draft of the rules
   shown before it is saved; that is the pure judgement this file defines, and the vectors pin it.
 
+## Workflow asks
+
+Putting a record into a workflow and asking for a move are judged by the same judgement, as flow
+actions, before the engine writes anything for them. A refused start rejects with the refusal, and a
+refused ask ends as a refused move carrying it ([Moves: who may ask](../workflows/moves.md#who-may-ask)).
+A dataset that is not governed judges neither, and rules that cannot be read refuse both as
+`unreadable`.
+
 ---
 
 Implemented by: [`policy.ts`](../../../packages/backend-system/shared/src/policy.ts) (`evaluate`,
 `Refusal`), [`spacePolicy.ts`](../../../packages/app-shell/src/shared/spacePolicy.ts)
-(`OPEN_POLICY`, `policyInForce`, `standingAt`, `actorFacts`, `createPolicyCheck`),
+(`OPEN_POLICY`, `policyInForce`, `standingAt`, `actorFacts`, `createPolicyCheck`, `createFlowCheck`),
 [`spaceRoles.ts`](../../../packages/app-shell/src/shared/spaceRoles.ts) (`administers`),
 [`can.ts`](../../../packages/app-shell/src/shared/sources/can.ts) (`can`, `why`).
 Pinned by: the [policy vectors](conformance.md);

@@ -15,7 +15,7 @@
  * `can(Policy.edit)`.
  */
 import type { Policy as PolicyDocument } from '@we/backend-shared';
-import type { EntityWriteCheck } from '@we/entities';
+import type { EntityWriteCheck, FlowActionCheck } from '@we/entities';
 import type { Accessor } from '@we/reactivity';
 
 import { oneAtATime } from '../oneAtATime';
@@ -92,6 +92,8 @@ export interface PolicyStoreDeps extends Omit<PolicyContext, 'weSpaceOnScreen'> 
 export interface PolicyStoreWithCheck {
   store: PolicyStore;
   policyCheck: EntityWriteCheck;
+  /** The check every backend's workflows ask before a start or an ask (`registerFlowActionCheck`). */
+  flowCheck: FlowActionCheck;
 }
 
 export function createPolicyStore(deps: PolicyStoreDeps): PolicyStoreWithCheck {
@@ -143,7 +145,7 @@ export function createPolicyStore(deps: PolicyStoreDeps): PolicyStoreWithCheck {
     setPolicyRule: (rule) => queue('policy', () => policy.setPolicyRule(rule)),
     removePolicyRule: (index) => queue('policy', () => policy.removePolicyRule(index)),
   };
-  return { store, policyCheck: governance.policyCheck };
+  return { store, policyCheck: governance.policyCheck, flowCheck: governance.flowCheck };
 }
 
 /** The space store's half of what the policy store answers, lent once it is built. */

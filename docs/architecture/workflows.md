@@ -18,7 +18,11 @@ backend enforces it:
   `evidence` (records of an entity that must exist, tied to the record `via` one of its relations by
   name, or by a field naming it).
 - **`move(workflow, record, to, { from, note })`** answers `moved`, `waiting`, `refused`
-  (`not-allowed` / `unmet`), `stalled` or `pending`. Asking and agreeing are the same call. `from` says
+  (`not-allowed` / `unmet`, or the space policy's own reason with its `refusal`), `stalled` or
+  `pending`. Asking and agreeing are the same call, and the policy judges it before anything is
+  written: `<workflow>.start` for a record entering, `<workflow>.<to>.propose` for a first ask and
+  `<workflow>.<to>.vote` for a later one by somebody else (see
+  [space-policy.md](./space-policy.md), "Workflow asks"). `from` says
   where a record the workflow has not seen already stands, so a record that predates the workflow keeps its
   place. The AD4M adapter reads a refusal from the typed `FlowRefusal` that the executor sends as the
   `data` of an `RpcError` with status 409 — never from the text of the message. It maps `not-reachable`,
@@ -107,8 +111,8 @@ which refuses anybody who does not administer the space. Its logic is in three f
 files beside the lanes kernel (`kernels/workflowLanes.ts`): `workflowDraft.ts` (every edit to a workflow
 being written, and the presets) and
 `workflowViews.ts` (steps, requirements and a record's walk, in words). Saving, deleting and archiving are
-for whoever administers the space; anybody may start a workflow on a record, ask for a move and take back
-their own ask. Archived workflows are listed on the space (`Space.archivedWorkflows`).
+for whoever administers the space; whoever the space's policy lets (every member, under the presets)
+may start a workflow on a record and ask for a move, and anybody may take back their own ask. Archived workflows are listed on the space (`Space.archivedWorkflows`).
 
 The task-state workflow is listed and shown read-only: it is written from the space's task states. A
 record moves through any workflow by `workflows.move(workflow, record, to, note?)`, which answers what

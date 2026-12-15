@@ -15,6 +15,7 @@ import {
   BUNDLE_UNINSTALL,
   describeRefusal,
   evaluate,
+  flowActionOf,
   needsRecord,
   type Permission,
   type Policy,
@@ -23,7 +24,7 @@ import {
   PolicyRefusal,
   readPolicy,
 } from '@we/backend-shared';
-import type { EntityWrite, EntityWriteCheck } from '@we/entities';
+import type { EntityWrite, EntityWriteCheck, FlowAction, FlowActionCheck } from '@we/entities';
 
 import {
   ADMIN_ROLE,
@@ -294,6 +295,34 @@ export function createPolicyCheck(deps: PolicyCheckDeps): EntityWriteCheck {
     // Whoever administers the space, by the one definition the operations and the UI also use.
     if (!administers(space.roles, person, space.creator) && (await changesAgreement(write)))
       throw new PolicyRefusal({ reason: 'not-permitted', action });
+  };
+}
+
+/**
+ * The flow check the host registers beside the write check: putting a record into a workflow, and
+ * asking for a move, judged by the space's policy as `<workflow>.start`, `<workflow>.<to>.propose`
+ * and `<workflow>.<to>.vote`. Read the same way as a write: a dataset that is not a space is not
+ * judged, and rules that cannot be read refuse as `unreadable`.
+ *
+ * The record a flow action is on is the record going through the workflow, read only when a rule
+ * judging the action needs its author or its fields.
+ */
+export function createFlowCheck(deps: PolicyCheckDeps): FlowActionCheck {
+  return async (flow: FlowAction) => {
+    const action = flowActionOf(flow.workflow, flow.verb, flow.to);
+    const space = await deps.space(flow.dataset).catch((error: unknown) => {
+      throw new PolicyRefusal({ reason: 'unreadable', action, ...(isSpaceArriving(error) ? { arriving: true } : {}) });
+    });
+    if (!space) return;
+    const person = await deps.me();
+    const request: ActionRequest = { action };
+    if (needsRecord(space.policy, action)) {
+      const record = (await flow.record?.()) ?? null;
+      request.author = record?.author ? await deps.personOf(record.author) : null;
+      request.before = record;
+    }
+    const refusal = evaluate(space.policy, request, actorFacts(space, person));
+    if (refusal) throw new PolicyRefusal(refusal);
   };
 }
 

@@ -348,7 +348,11 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     roles and its rules, and the policy half of the write check. The space store's rows are lent its
     admin answer (`administration`), since it is built first.
   */
-  const { store: policyStore, policyCheck } = createPolicyStore({
+  const {
+    store: policyStore,
+    policyCheck,
+    flowCheck,
+  } = createPolicyStore({
     reactivity,
     platform,
     toasts,
@@ -742,7 +746,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     },
     lends: {
       space: spaceLends,
-      policy: { policyCheck },
+      policy: { policyCheck, flowCheck },
       dataset: datasetLends,
       profile: profileLends,
       presence: presenceLends,

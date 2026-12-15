@@ -26,8 +26,14 @@ import type {
   WorkflowSummary,
   WorkflowView,
 } from '@we/backend-shared';
-import { allowedMoves, approvalsFor, evidenceFor, validateWorkflowDefinition } from '@we/backend-shared';
-import { getEntityForDataset } from '@we/entities';
+import {
+  allowedMoves,
+  approvalsFor,
+  evidenceFor,
+  isPolicyRefusal,
+  validateWorkflowDefinition,
+} from '@we/backend-shared';
+import { checkFlowAction, getEntityForDataset } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 
 interface Ask {
@@ -207,12 +213,16 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
     stalled: false,
   });
 
+  /** Where a record the workflow has not seen enters it: at `at` when that is one of its states, else the first. */
+  const entryOf = (definition: WorkflowDefinition, at?: string): string | undefined =>
+    at && definition.states.some((s) => s.name === at) ? at : definition.states[0]?.name;
+
   /** The record's item, entering it into the workflow first — at `at` when that is one of its states. */
   function enter(store: WorkflowStore, definition: WorkflowDefinition, record: string, at?: string): Item {
     const items = itemsOf(store, definition.name);
     const existing = items.get(record);
     if (existing) return existing;
-    const start = at && definition.states.some((s) => s.name === at) ? at : definition.states[0]?.name;
+    const start = entryOf(definition, at);
     if (!start) throw new Error(`workflows: workflow "${definition.name}" has no states`);
     const item: Item = { record, state: start, since: now(), asks: new Map(), history: [] };
     items.set(record, item);
@@ -257,11 +267,13 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
       notify(store);
     },
 
-    // eslint-disable-next-line @typescript-eslint/require-await -- Kept async so anything thrown on the way (a handle that is not an object, an unknown workflow, no agent, a listener) reaches the caller as a rejection, as the port promises.
     async start(dataset, workflow, record, opts) {
       const store = storeFor(dataset);
+      const definition = workflowOf(store, workflow);
       const before = itemsOf(store, workflow).has(record);
-      const item = enter(store, workflowOf(store, workflow), record, opts?.at);
+      if (!before)
+        await checkFlowAction({ dataset, workflow, verb: 'start', id: record, entities: definition.entities });
+      const item = enter(store, definition, record, opts?.at);
       if (!before) notify(store);
       return view(item);
     },
@@ -270,7 +282,24 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
       const store = storeFor(dataset);
       const did = me();
       const definition = workflowOf(store, workflow);
-      const fresh = !itemsOf(store, workflow).has(record);
+      const existing = itemsOf(store, workflow).get(record);
+      const fresh = !existing;
+      /*
+        Judged before anything is written: the entry, for a record the workflow has not seen, and the
+        ask, unless the record already stands where it is asked to go. An ask is a vote when somebody
+        else has asked for this move already, and a proposal when nobody has.
+      */
+      try {
+        const asked = { dataset, workflow, id: record, entities: definition.entities };
+        if (fresh) await checkFlowAction({ ...asked, verb: 'start' });
+        const standing = existing?.state ?? entryOf(definition, opts?.from);
+        const others = existing?.asks.get(to)?.approvers.some((v) => v.did !== did) ?? false;
+        if (standing !== to) await checkFlowAction({ ...asked, verb: others ? 'vote' : 'propose', to });
+      } catch (error) {
+        if (!isPolicyRefusal(error)) throw error;
+        const { refusal } = error;
+        return { outcome: 'refused', reason: refusal.reason, refusal, state: existing?.state ?? null };
+      }
       const item = enter(store, definition, record, opts?.from);
       if (item.state === to) {
         if (fresh) notify(store);

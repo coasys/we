@@ -6,9 +6,9 @@
  * two people agreeing on one move needs two identities sharing one dataset.
  */
 import type { DatasetHandle, WorkflowDefinition, WorkflowPort, WorkflowView } from '@we/backend-shared';
-import { itemFor } from '@we/backend-shared';
-import { getEntity } from '@we/entities';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { itemFor, PolicyRefusal } from '@we/backend-shared';
+import { type FlowAction, getEntity, registerFlowActionCheck } from '@we/entities';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createInMemoryBackendPorts } from '../src/lifecycle';
 
@@ -238,5 +238,71 @@ describe('in-memory workflows: watching', () => {
     await new Promise((r) => setTimeout(r, 0));
     stop();
     expect(itemFor(seen.at(-1), task)?.waiting).toMatchObject([{ to: 'done', approvers: [BOB] }]);
+  });
+});
+
+describe('in-memory workflows: the flow check', () => {
+  const asked: (Omit<FlowAction, 'record' | 'dataset'> & { author?: string })[] = [];
+  let refuse: (action: FlowAction) => boolean = () => false;
+  let release: () => void = () => {};
+
+  beforeEach(() => {
+    asked.length = 0;
+    refuse = () => false;
+    release = registerFlowActionCheck(async (action) => {
+      const { dataset: _dataset, record, ...rest } = action;
+      asked.push({ ...rest, ...(rest.verb === 'vote' ? { author: (await record?.())?.author } : {}) });
+      if (refuse(action))
+        throw new PolicyRefusal({ reason: 'not-permitted', action: `${action.workflow}.${action.verb}` });
+    });
+  });
+  afterEach(() => release());
+
+  it('asks before an entry, a first ask and an agreeing one, naming each as what it is', async () => {
+    await move('doing');
+    await move('done');
+    await as(BOB, () => move('done'));
+    expect(asked.map(({ verb, to }) => [verb, to ?? null])).toEqual([
+      ['start', null],
+      ['propose', 'doing'],
+      ['propose', 'done'],
+      ['vote', 'done'],
+    ]);
+    // The record a flow action is on is the record going through the workflow.
+    expect(asked.at(-1)).toMatchObject({ workflow: 'Tasks', id: task, entities: ['TaskBlock'], author: ALICE });
+  });
+
+  it('asks again as a proposal when the only ask waiting is the caller’s own', async () => {
+    await move('doing');
+    await move('done');
+    await move('done');
+    expect(asked.at(-1)).toMatchObject({ verb: 'propose', to: 'done' });
+  });
+
+  it('writes nothing for a refused ask, and answers with the refusal', async () => {
+    await move('doing');
+    refuse = (action) => action.verb === 'propose';
+    const result = await move('done');
+    expect(result).toEqual({
+      outcome: 'refused',
+      reason: 'not-permitted',
+      refusal: { reason: 'not-permitted', action: 'Tasks.propose' },
+      state: 'doing',
+    });
+    expect(itemFor(await latest(), task)).toMatchObject({ state: 'doing', waiting: [] });
+  });
+
+  it('refuses an entry before anything is written, from a start or a move', async () => {
+    refuse = (action) => action.verb === 'start';
+    await expect(workflows.start(dataset, 'Tasks', task)).rejects.toThrow(PolicyRefusal);
+    expect(await move('doing')).toMatchObject({ outcome: 'refused', reason: 'not-permitted', state: null });
+    expect(itemFor(await latest(), task)).toBeUndefined();
+  });
+
+  it('judges no ask for a record already where it is asked to go', async () => {
+    await move('doing');
+    asked.length = 0;
+    expect(await move('doing')).toMatchObject({ outcome: 'moved', moves: [] });
+    expect(asked).toEqual([]);
   });
 });

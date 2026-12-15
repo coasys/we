@@ -25,6 +25,14 @@
  * agreed", which columns a card may enter — is a reading of those facts, and lives in the helpers at the
  * bottom of this file, which any caller can replace without the contract changing.
  *
+ * ## Who may ask
+ *
+ * Putting a record into a workflow and asking for a move are judged by the space's policy, as flow
+ * actions (`review.start`, `review.done.propose`, `review.done.vote`): a backend asks the host's check
+ * (`checkFlowAction` in `@we/entities`) before it writes anything for either. A start the policy
+ * refuses rejects with the refusal; an ask ends as a refused move carrying it. Who *counts* toward a
+ * move is the workflow's own say ({@link ApprovalsRequirement.from}).
+ *
  * ## What a workflow does not do
  *
  * It does not stop a write. A record's other properties stay as writable as ever. How strongly a rule
@@ -32,6 +40,7 @@
  * {@link WorkflowCapabilities.enforcement}.
  */
 import type { DatasetHandle } from './dataSource';
+import type { Refusal } from './policy';
 
 // ─── Definitions ───────────────────────────────────────────────────────────────
 
@@ -222,6 +231,12 @@ export type MoveResult =
    * state's evidence requirements do not hold yet.
    */
   | { outcome: 'refused'; reason: 'not-allowed' | 'unmet'; state: string | null }
+  /**
+   * Nothing written: the space's policy does not let the caller ask for this move, or put the record
+   * into the workflow. `reason` is the policy's own (`not-permitted`, `condition`, `unreadable`, …),
+   * and `refusal` the whole of it.
+   */
+  | { outcome: 'refused'; reason: Refusal['reason']; refusal: Refusal; state: string | null }
   /** The record is stuck — see {@link WorkflowItem.stalled}. More asks cannot help. */
   | { outcome: 'stalled'; state: string | null }
   /** Asked, and the backend has not answered in time. Not a failure: what happened arrives through {@link WorkflowPort.watch}. */
@@ -285,12 +300,15 @@ export interface WorkflowPort {
 
   /**
    * Put a record into a workflow, at `at` or the first state. Resolves with where it stands — which,
-   * for a record already in the workflow, is wherever that is.
+   * for a record already in the workflow, is wherever that is. Rejects with a `PolicyRefusal` when the
+   * policy does not let the caller put the record in (`<workflow>.start`).
    */
   start(dataset: DatasetHandle, workflow: string, record: string, opts?: { at?: string }): Promise<WorkflowItem>;
   /**
    * Ask for a record to move — the same call whether the caller is first to ask or agreeing with
    * somebody who did. A record not yet in the workflow enters it first (see {@link MoveOptions.from}).
+   * The policy judges the ask as `<workflow>.<to>.propose` when nobody else has asked for that move,
+   * else `<workflow>.<to>.vote`, and the entry as `<workflow>.start`, before anything is written.
    */
   move(dataset: DatasetHandle, workflow: string, record: string, to: string, opts?: MoveOptions): Promise<MoveResult>;
   /**

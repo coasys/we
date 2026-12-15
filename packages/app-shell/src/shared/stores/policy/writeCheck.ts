@@ -9,10 +9,19 @@
  * this session has no answer yet, rather than a guess.
  */
 import { isPolicyRefusal } from '@we/backend-shared';
-import { type DatasetProxy, type EntityWriteCheck, Role, RoleGrant, RoleRevocation, Space } from '@we/entities';
+import {
+  type DatasetProxy,
+  type EntityWriteCheck,
+  type FlowActionCheck,
+  Role,
+  RoleGrant,
+  RoleRevocation,
+  Space,
+} from '@we/entities';
 
 import { datasetOfHandle } from '../../datasetIdentity';
 import {
+  createFlowCheck,
   createPolicyCheck,
   type GovernedSpace,
   mayIn,
@@ -46,6 +55,24 @@ export function composeWriteCheck(
       for (const rule of rules) await rule(write);
     } catch (error) {
       if (isPolicyRefusal(error) && !write.speculative) toasts.error(error.message);
+      throw error;
+    }
+  };
+}
+
+/**
+ * The flow check as the host registers it: a refusal is said here, as a refused write's is, so a
+ * workflow surface that only reads the outcome still tells the person why nothing happened.
+ */
+export function sayingFlowRefusals(
+  toasts: { error: (message: string) => void },
+  check: FlowActionCheck,
+): FlowActionCheck {
+  return async (action) => {
+    try {
+      await check(action);
+    } catch (error) {
+      if (isPolicyRefusal(error)) toasts.error(error.message);
       throw error;
     }
   };
@@ -254,13 +281,11 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     return mayIn(space, myPerson(session), action, record ? { ...record, author } : null);
   }
 
-  const policyCheck = createPolicyCheck({
-    me: () => Promise.resolve(myPerson(session)),
-    personOf,
-    space: governedSpace,
-  });
+  const checkDeps = { me: () => Promise.resolve(myPerson(session)), personOf, space: governedSpace };
+  const policyCheck = createPolicyCheck(checkDeps);
+  const flowCheck = createFlowCheck(checkDeps);
 
-  return { governance, canAdministerSpace, canAdministerCurrentSpace, may, policyCheck };
+  return { governance, canAdministerSpace, canAdministerCurrentSpace, may, policyCheck, flowCheck };
 }
 
 export type SpaceGovernance = ReturnType<typeof createSpaceGovernance>;

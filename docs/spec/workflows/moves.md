@@ -6,6 +6,9 @@
 already in the workflow stays where it stands. The record MUST be of one of the workflow's `entities`,
 where it names any.
 
+Putting a record into a workflow is the policy action `F.start` ([Who may ask](#who-may-ask)). A
+`start` the policy refuses rejects with the policy's refusal, and the record does not enter.
+
 A record that existed before the workflow did can enter where it already stands: asking for a move
 with `from` naming its current state places it there first, so it does not restart at the first state.
 `from` is used only when the workflow has no place for the record yet, and ignored when it names no
@@ -17,17 +20,38 @@ state of the workflow.
 Asking and agreeing are the same act: the first ask proposes the move, and each later ask by another
 person agrees with it.
 
-1. If the record is not in the workflow, it enters ([above](#entering-a-workflow)).
-2. If no transition goes from where the record stands to `to`, the ask is refused
+1. The ask is judged by the dataset's policy ([Who may ask](#who-may-ask)): the entry as `F.start`
+   when the record is not in the workflow, and the ask itself unless the record already stands at
+   `to`. If either is refused, the ask is refused with the policy's reason, and nothing is written.
+2. If the record is not in the workflow, it enters ([above](#entering-a-workflow)).
+3. If no transition goes from where the record stands to `to`, the ask is refused
    (`not-allowed`), and nothing is written.
-3. If `to`'s evidence requirements do not hold, the ask is refused (`unmet`), and nothing is written.
-4. The ask is recorded. If the record already stands at `to`, the outcome is `moved` with no moves.
-5. If `to`'s approvals requirement is met by the asks recorded for this move (distinct people, counted
+4. If `to`'s evidence requirements do not hold, the ask is refused (`unmet`), and nothing is written.
+5. The ask is recorded. If the record already stands at `to`, the outcome is `moved` with no moves.
+6. If `to`'s approvals requirement is met by the asks recorded for this move (distinct people, counted
    only where its `from` names them), the record moves: the outcome is `moved`, and the move is
    recorded with the people whose asks made it and the evidence that met the requirements.
-6. Otherwise the outcome is `waiting`, with who has asked so far.
+7. Otherwise the outcome is `waiting`, with who has asked so far.
 
 A move with no requirements happens on the first ask.
+
+### Who may ask
+
+Asking is judged by the dataset's [policy](../policy/README.md) like any write, as a flow action
+([Policy: actions](../policy/format.md#actions)):
+
+| The ask                                                                           | Is judged as   |
+| --------------------------------------------------------------------------------- | -------------- |
+| putting a record into the workflow, by `start` or by a first move                 | `F.start`      |
+| asking for a move into `to` that nobody else has asked for out of where it stands | `F.to.propose` |
+| asking for a move into `to` that somebody else has asked for already              | `F.to.vote`    |
+
+The record a flow action is on is the record being moved: `author` and a `record` condition read it.
+Asking again for a move you alone have asked for is `propose` again.
+
+The policy says who may **ask**; the state's approvals requirement says whose asks **count**. Under
+the presets every member may ask, as before ([Judgement: the policy in force](../policy/judgement.md#the-policy-in-force)),
+and a policy that keeps a move to some people names it exactly (`review.done.propose`).
 
 ### Outcomes
 
@@ -35,7 +59,7 @@ A move with no requirements happens on the first ask.
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `moved`   | The record moved, or already stood at `to`.                                                                                                                                                 | `state`, and the `moves` it made                                                               |
 | `waiting` | The ask is recorded and short of what `to` requires.                                                                                                                                        | `state`, `to`, the `approvers` so far, and `approved`: false when the caller had already asked |
-| `refused` | Nothing was written ([Refusals](#refusals)).                                                                                                                                                | `reason`, `state`                                                                              |
+| `refused` | Nothing was written ([Refusals](#refusals)).                                                                                                                                                | `reason`, `state`, and `refusal` when the policy refused                                       |
 | `stalled` | Two moves out of where the record stands are both agreed, and the engine's [contention](README.md#what-an-engine-declares) is `stall`: more asks cannot help, and somebody has to withdraw. | `state`                                                                                        |
 | `pending` | The ask was made, and the engine has not answered in time. Not a failure: what happened arrives by [watching](#watching-and-history).                                                       | —                                                                                              |
 
@@ -44,10 +68,11 @@ that has not derived it): a reader then falls back to what the record itself say
 
 ### Refusals
 
-| `reason`      | Refused because                                          |
-| ------------- | -------------------------------------------------------- |
-| `not-allowed` | No transition goes from where the record stands to `to`. |
-| `unmet`       | `to`'s evidence requirements do not hold.                |
+| `reason`                                                        | Refused because                                                                                                                                                                                         |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not-allowed`                                                   | No transition goes from where the record stands to `to`.                                                                                                                                                |
+| `unmet`                                                         | `to`'s evidence requirements do not hold.                                                                                                                                                               |
+| a policy reason (`not-permitted`, `condition`, `unreadable`, …) | The dataset's policy does not let the caller ask for the move, or put the record into the workflow ([Who may ask](#who-may-ask)). `refusal` is the policy's [refusal](../policy/judgement.md#refusals). |
 
 > **Open for the shared version.** Refusals an engine that derives state from replicated votes also
 > has: an ask out of a state the record has since left, a record the workflow does not hold. Such an engine's typed refusals name them.
@@ -87,7 +112,10 @@ made later under the same name could pick them up.
 ---
 
 Implemented by: [`workflows.ts`](../../../packages/backend-system/shared/src/workflows.ts)
-(`WorkflowPort`, `MoveResult`, `WorkflowItem`, `Move`).
+(`WorkflowPort`, `MoveResult`, `WorkflowItem`, `Move`);
+[`entityRegistry.ts`](../../../packages/entities/src/entityRegistry.ts) (`checkFlowAction`, which each
+engine asks); [`spacePolicy.ts`](../../../packages/app-shell/src/shared/spacePolicy.ts)
+(`createFlowCheck`, which WE's host registers).
 Pinned by: `workflows.move-and-watch`, `workflows.enter-where-it-stands`,
-`workflows.waiting-and-withdraw`, `workflows.remove-refused-with-records` in the backend conformance
-suite.
+`workflows.waiting-and-withdraw`, `workflows.remove-refused-with-records`, `workflows.asks-judged` in
+the backend conformance suite.

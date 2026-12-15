@@ -33,6 +33,7 @@ import {
   type EntityManifest,
   isPolicyRefusal,
   itemFor,
+  PolicyRefusal,
   type RendererDataBindings,
   unionByFanOut,
   type WorkflowDefinition,
@@ -40,10 +41,12 @@ import {
 } from '@we/backend-shared';
 import {
   type EntityWrite,
+  type FlowAction,
   getEntity,
   getEntityForDataset,
   getRegisteredEntityNames,
   registerEntityWriteCheck,
+  registerFlowActionCheck,
 } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { type LivePage as Page, type LiveQuery, RECORD_TYPE_KEY, type Snapshot } from '@we/query';
@@ -303,6 +306,7 @@ export const CONFORMANCE_CASES = [
   'workflows.waiting-and-withdraw',
   'workflows.evidence',
   'workflows.remove-refused-with-records',
+  'workflows.asks-judged',
 ] as const;
 
 /**
@@ -1504,6 +1508,61 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
           await workflows.start(subject.dataset, WORKFLOW.name, task);
           await expect(workflows.remove(subject.dataset, WORKFLOW.name)).rejects.toThrow();
           expect((await workflows.list(subject.dataset)).map((f) => f.name)).toContain(WORKFLOW.name);
+        },
+      );
+
+      test(
+        'workflows.asks-judged',
+        'asks the flow check before an entry and an ask, and writes nothing it refuses',
+        async () => {
+          const setup = await ready();
+          if (!setup) return;
+          const { workflows, task } = setup;
+          const asked: FlowAction[] = [];
+          let refuse: (action: FlowAction) => boolean = () => false;
+          const release = registerFlowActionCheck((action) => {
+            asked.push(action);
+            if (refuse(action)) throw new PolicyRefusal({ reason: 'not-permitted', action: action.verb });
+          });
+          try {
+            refuse = (action) => action.verb === 'start';
+            await expect(workflows.start(subject.dataset, WORKFLOW.name, task)).rejects.toSatisfy(isPolicyRefusal);
+            expect(await workflows.move(subject.dataset, WORKFLOW.name, task, 'doing')).toMatchObject({
+              outcome: 'refused',
+              reason: 'not-permitted',
+              refusal: { reason: 'not-permitted', action: 'start' },
+            });
+            expect((await workflows.list(subject.dataset)).find((f) => f.name === WORKFLOW.name)?.records).toBe(0);
+
+            refuse = (action) => action.verb === 'propose' && action.to === 'done';
+            asked.length = 0;
+            expect(await workflows.move(subject.dataset, WORKFLOW.name, task, 'doing')).toMatchObject({
+              outcome: 'moved',
+            });
+            expect(asked.map(({ verb, to }) => [verb, to ?? null])).toEqual([
+              ['start', null],
+              ['propose', 'doing'],
+            ]);
+            expect(asked[1]).toMatchObject({ workflow: WORKFLOW.name, id: task, entities: ['TaskBlock'] });
+            // The record a flow action is on is the record going through the workflow, read when asked.
+            expect(await asked[1].record?.()).toMatchObject({ id: task, title: 'Ship it' });
+
+            expect(await workflows.move(subject.dataset, WORKFLOW.name, task, 'done')).toMatchObject({
+              outcome: 'refused',
+              reason: 'not-permitted',
+            });
+            const { views, stop } = await watching(workflows);
+            try {
+              await eventually(
+                () => expect(itemFor(views.at(-1), task)).toMatchObject({ state: 'doing', waiting: [] }),
+                settle,
+              );
+            } finally {
+              stop();
+            }
+          } finally {
+            release();
+          }
         },
       );
     });
