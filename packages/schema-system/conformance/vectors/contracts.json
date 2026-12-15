@@ -11214,28 +11214,40 @@
                 "fromSpace": false,
                 "icon": "tree-structure",
                 "id": "project-management--goals",
-                "name": "Goals"
+                "name": "Goals",
+                "within": []
+              },
+              {
+                "editable": false,
+                "fromSpace": false,
+                "icon": "flag",
+                "id": "project-management--goal",
+                "name": "Goal",
+                "within": ["project-management--goals"]
               },
               {
                 "editable": false,
                 "fromSpace": false,
                 "icon": "list-numbers",
                 "id": "project-management--backlog",
-                "name": "Backlog"
+                "name": "Backlog",
+                "within": []
               },
               {
                 "editable": false,
                 "fromSpace": false,
                 "icon": "kanban",
                 "id": "project-management--board",
-                "name": "Board"
+                "name": "Board",
+                "within": []
               },
               {
                 "editable": false,
                 "fromSpace": false,
                 "icon": "check-square",
                 "id": "project-management--item",
-                "name": "Work item"
+                "name": "Work item",
+                "within": ["project-management--backlog", "project-management--board"]
               }
             ]
           },

@@ -242,9 +242,11 @@ export const viewSlot = (
   accepts: ViewDraws,
   subject: string,
   node: SchemaNode,
+  /** `byShape`: a record shows the sub-view of its shape before `node` (the inspector). */
+  opts: { byShape?: boolean } = {},
 ): SchemaNode => ({
   type: '$viewSlot',
-  props: { id, label, accepts: { ...accepts }, subject: { $: subject }, default: node },
+  props: { id, label, accepts: { ...accepts }, subject: { $: subject }, default: node, ...opts },
 });
 
 /** The space itself, as the subject of a slot that shows something of the whole space. */

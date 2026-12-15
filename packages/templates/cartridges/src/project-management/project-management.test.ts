@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vitest';
 import { cartridgeBundles } from '../bundles.ts';
 import { BUNDLE_ID, flatten, projectManagementBundle, projectManagementShapes } from './index.ts';
 import { FLOW, STEPS, workFlow } from './model.ts';
-import { backlogView, boardView, goalsView, itemView, planViews } from './views.ts';
+import { backlogView, boardView, goalsView, goalView, itemView, planViews } from './views.ts';
 
 type Entity = {
   extends?: string;
@@ -145,14 +145,14 @@ describe('the Work flow', () => {
 describe('the bundle', () => {
   const bundle = projectManagementBundle();
 
-  it('reads cleanly, as its own bundle with shapes, a flow and four views and nothing else', () => {
+  it('reads cleanly, as its own bundle with shapes, a flow and its views and nothing else', () => {
     const read = readBundle(JSON.parse(JSON.stringify(bundle)));
     expect(read.problems).toEqual([]);
     expect(bundle.id).toBe('project-management');
     expect(bundle.name).toBe('Project management');
     expect(bundle.recordTypes?.map((t) => t.name)).toEqual(['StateOfAffair', 'WorkItem']);
     expect(bundle.workflows?.map((f) => f.name)).toEqual(['Work']);
-    expect(bundle.templates?.map((t) => t.id)).toEqual(['goals', 'backlog', 'board', 'item']);
+    expect(bundle.templates?.map((t) => t.id)).toEqual(['goals', 'goal', 'backlog', 'board', 'item']);
     expect(bundle.app).toBeUndefined();
     expect(bundle.theme).toBeUndefined();
     expect(bundle.display).toEqual({ spaces: 'theirs' });
@@ -176,10 +176,34 @@ describe('the bundle', () => {
     for (const view of planViews) {
       expect(view.meta.role).toBe('view');
       // Only the plan slot offers them: the other parts that show the space do not.
-      expect(view.meta.draws).toEqual([{ subject: 'space', slot: 'plan' }]);
+      expect(view.meta.draws).toContainEqual({ subject: 'space', slot: 'plan' });
       expect(view.meta.name).toBeTruthy();
       expect(view.meta.icon).toBeTruthy();
     }
+  });
+
+  it('has the lists on their own, and a page for one record inside the lists that open it', () => {
+    const metaOf = (id: string) => planViews.find((v) => v.id === id)!.meta;
+    for (const list of ['goals', 'backlog', 'board']) {
+      expect(metaOf(list).draws).toEqual([{ subject: 'space', slot: 'plan' }]);
+      expect(metaOf(list).within).toBeUndefined();
+    }
+    // A page for a record draws that shape, so the record page and the inspector find it, and says where it sits.
+    expect(metaOf('goal').draws).toEqual([
+      { subject: 'record', entity: 'StateOfAffair' },
+      { subject: 'space', slot: 'plan' },
+    ]);
+    expect(metaOf('goal').within).toEqual(['project-management--goals']);
+    expect(metaOf('item').draws).toEqual([
+      { subject: 'record', entity: 'WorkItem' },
+      { subject: 'space', slot: 'plan' },
+    ]);
+    expect(metaOf('item').within).toEqual(['project-management--backlog', 'project-management--board']);
+  });
+
+  it('has every parent it names among its own views, so the sidebar can nest it', () => {
+    const ids = planViews.map((view) => `${BUNDLE_ID}--${view.id}`);
+    for (const view of planViews) for (const parent of view.meta.within ?? []) expect(ids).toContain(parent);
   });
 });
 
@@ -222,9 +246,7 @@ function draw(
   const lists: Record<string, unknown> = {
     goals: data.goals,
     items: data.items,
-    one: (data.items as typeof items).filter(
-      (w) => w.id === (roots.navigation as { params: { item?: string } }).params.item,
-    ),
+    one: [...(data.items as typeof items), ...(data.goals as typeof goals)].filter((w) => w.id === recordId(roots)),
   };
   for (const name of Object.keys(queries)) state[name] ??= lists[name] ?? [];
 
@@ -281,7 +303,18 @@ function draw(
   return out;
 }
 
-const roots = (params: Record<string, string> = {}) => ({
+/** The record a sub-view is about: its subject when it was handed one, else the address, as the view reads it. */
+const recordId = (roots: Record<string, unknown>) => {
+  const { subject, navigation } = roots as {
+    subject: { type: string; id: string };
+    navigation: { params: { item?: string; goal?: string } };
+  };
+  return subject.type === 'record' ? subject.id : (navigation.params.item ?? navigation.params.goal);
+};
+
+/** `handed`: the record is the subject, as the inspector and the record page hand it. Absent: the plan slot's. */
+const roots = (params: Record<string, string> = {}, handed?: { entity: string; id: string }) => ({
+  subject: handed ? { type: 'record', ...handed } : { type: 'space', id: 'space' },
   navigation: { params, spacePath: '/space/plan' },
   workflows: { runs: { [FLOW]: runs }, moves: { [FLOW]: {} } },
 });
@@ -385,8 +418,41 @@ describe('the four views, drawn with the seed data', () => {
       expect(creates(view)).toEqual([{ entity: 'WorkItem', hasParent: false }]);
   });
 
-  it('draws nothing of a work item when none is chosen', () => {
+  it('draws nothing of a work item when none is chosen, and says how to open one', () => {
     const { texts } = draw(itemView, roots());
     expect(texts).not.toContain('Link a second device from a QR code');
+    expect(texts).toContain('Open a work item from the Backlog or the Board to see it here.');
+  });
+
+  it('draws the same work item when it is handed the record, as the inspector and the record page do', () => {
+    const item = items.find((w) => w.title === 'Link a second device from a QR code')!;
+    const opened = draw(itemView, roots({ item: item.id })).texts;
+    const handed = draw(itemView, roots({}, { entity: 'WorkItem', id: item.id })).texts;
+    // One body: all that differs is the way back to the Backlog (the first word drawn), which a record
+    // handed over has no use for. "Backlog" is also a step, so the way back is the one extra.
+    expect(opened[0]).toBe('Backlog');
+    expect(handed).toEqual(opened.slice(1));
+    expect(handed).toContain(item.title);
+  });
+
+  it('draws one goal: its path, its progress, the work under it and the smaller goals', () => {
+    const goal = goals.find((g) => g.title === 'Identity works on every device')!;
+    const { texts } = draw(goalView, roots({ goal: goal.id }));
+    expect(texts).toContain(goal.title);
+    expect(texts).toContain('Launch the open beta');
+    expect(texts).toContain('Link a second device from a QR code');
+    expect(texts).toContain('Goals');
+    expect(texts).toContain('Add work item');
+    // A leaf goal is not broken down yet, and says so.
+    const leafGoal = goals.find((g) => g.title === 'Sign in with a passkey on a new phone');
+    if (leafGoal) expect(draw(goalView, roots({ goal: leafGoal.id })).texts).toContain('Not broken down yet.');
+  });
+
+  it('draws a goal handed as the record without the way back to the Goals page', () => {
+    const goal = goals.find((g) => g.title === 'Identity works on every device')!;
+    const { texts } = draw(goalView, roots({}, { entity: 'StateOfAffair', id: goal.id }));
+    expect(texts).toContain(goal.title);
+    expect(texts).not.toContain('Goals');
+    expect(draw(goalView, roots()).texts).toContain('Open a goal from the Goals page to see it here.');
   });
 });

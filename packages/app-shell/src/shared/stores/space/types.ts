@@ -237,6 +237,8 @@ export interface ViewSlotRow {
     kind?: string;
     editable: boolean;
     fromSpace: boolean;
+    /** The views it is a sub-view of (`meta.within`): the sidebar lists it under each. Empty for most. */
+    within: string[];
   }[];
   /** The community's choice for the slot, or '' for the template's own. */
   chosen: string;

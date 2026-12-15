@@ -5,7 +5,9 @@ import { BUNDLE_ID } from './id.ts';
 import { FLOW, STEPS } from './model.ts';
 
 /**
- * Project management's four views: the goals outline, the backlog, the board and one work item.
+ * Project management's views: three lists — the goals outline, the backlog, the board — and a page for
+ * one record of each kind, which sits inside the lists that open it: a goal (in Goals) and a work item
+ * (in the Backlog and the Board).
  *
  * They read the two record types of the bundle — `StateOfAffair`, the goal, and `WorkItem` — and its
  * `Work` flow. A goal's parts hang under it by the same containment every record has (`partOf`), so
@@ -14,7 +16,13 @@ import { FLOW, STEPS } from './model.ts';
  *
  * Each is a view of the `plan` slot, which draws the space (`meta.draws`): the sidebar lists them under
  * the bundle's row, and pressing one shows it there (`view-plan`). They move between each other the
- * same way, so a view needs no page of its own. The open work item is `?item=<id>`.
+ * same way, so a view needs no page of its own. The open work item is `?item=<id>`, the open goal
+ * `?goal=<id>`.
+ *
+ * The two record pages are sub-views (`meta.within`, `meta.draws` a record of their shape): the sidebar
+ * lists each under its lists, the inspector shows them for a goal or a work item, and the record page
+ * (`/record/WorkItem?id=`) is theirs too. They read the record as `subject.id` where handed one, and
+ * from the address where opened in the plan slot (`RECORD_ID`). See docs/architecture/views.md.
  *
  * The grammar has no recursion, so the outline is drawn to `DEPTH` levels of goals, written out once
  * by `goalLevel`. Five levels is deeper than a plan is usually read; a host source that hands the
@@ -25,7 +33,7 @@ const GOALS = 'local.goals';
 const ITEMS = 'local.items';
 const DEPTH = 5;
 
-/** The slot the four views are drawn in, and where each view's id lands once the bundle is here. */
+/** The slot the views are drawn in, and where each view's id lands once the bundle is here. */
 export const PLAN_SLOT = 'plan';
 const viewId = (piece: string) => bundlePieceId(BUNDLE_ID, piece);
 
@@ -168,6 +176,12 @@ const openItem = (item: string): SchemaProp => [
   { $invoke: 'navigation.setParam', args: [`view-${PLAN_SLOT}`, viewId('item')] },
 ];
 
+/** Open a goal: its view in the plan slot, with `?goal=` naming it. */
+const openGoal = (goal: string): SchemaProp => [
+  { $invoke: 'navigation.setParam', args: ['goal', { $: `${goal}.id` }] },
+  { $invoke: 'navigation.setParam', args: [`view-${PLAN_SLOT}`, viewId('goal')] },
+];
+
 /** Show another of the four views in the plan slot. */
 const showPlanView = (piece: string): SchemaProp => ({
   $invoke: 'navigation.setParam',
@@ -221,13 +235,24 @@ const tabs = (): SchemaNode => ({
 });
 
 /** What every view says about itself: a view of the plan slot, which draws the space. */
-const planMeta = (name: string, description: string, iconName: string): TemplateSchema['meta'] => ({
+const planMeta = (
+  name: string,
+  description: string,
+  iconName: string,
+  /** For a page about one record: the shape it draws, and the list views it is within. */
+  sub?: { entity: string; within: string[] },
+): TemplateSchema['meta'] => ({
   name,
   description,
   icon: iconName,
   role: 'view',
-  // The space, in the plan slot alone: the other parts that show the space do not offer these views.
-  draws: [{ subject: 'space', slot: PLAN_SLOT }],
+  draws: [
+    // The record, from the record page and the inspector, which find it by this shape.
+    ...(sub ? [{ subject: 'record' as const, entity: sub.entity }] : []),
+    // The space, in the plan slot alone: the other parts that show the space do not offer these views.
+    { subject: 'space' as const, slot: PLAN_SLOT },
+  ],
+  ...(sub ? { within: sub.within } : {}),
   requires: {
     catalogs: { core: '^1' },
     contracts: { 'record-types': '^0.6', navigation: '^0.5', workflows: '^0.3' },
@@ -338,19 +363,26 @@ const goalLevel = (level: number, scope: string): SchemaNode => {
     props: { gap: '200', ay: 'center', wrap: true, py: '100', pt: level === 0 ? '300' : '200' },
     children: [
       icon(level === 0 ? 'flag' : 'target', { color: 'accent-text', size: level === 0 ? 'md' : 'sm' }),
+      // The goal's own page opens from its name.
       {
-        type: 'Column',
-        props: { gap: '0', flex: '1 1 200px', minWidth: '0' },
+        type: 'we-button',
+        props: { variant: 'bare', flex: '1 1 200px', minWidth: '0', onClick: openGoal(goal) },
         children: [
-          text(
-            { $: `${goal}.title` },
-            {
-              variant: level === 0 ? 'subheading' : 'label',
-              fontWeight: 'semibold',
-              truncate: true,
-            },
-          ),
-          show(`${goal}.description`, muted({ $: `${goal}.description` }, { truncate: true })),
+          {
+            type: 'Column',
+            props: { gap: '0', ax: 'start', width: '100%', minWidth: '0' },
+            children: [
+              text(
+                { $: `${goal}.title` },
+                {
+                  variant: level === 0 ? 'subheading' : 'label',
+                  fontWeight: 'semibold',
+                  truncate: true,
+                },
+              ),
+              show(`${goal}.description`, muted({ $: `${goal}.description` }, { truncate: true })),
+            ],
+          },
         ],
       },
       progress(goal),
@@ -881,7 +913,27 @@ export const boardView = planPage({
 
 // ─── A work item ────────────────────────────────────────────────────────────────────────────────
 
-const ITEM_ID = 'navigation.params.item';
+/**
+ * The record a sub-view is about. The inspector and the record page hand it the record as its subject;
+ * opened from its parent in the plan slot, which hands the space, it is the address's `?item=` / `?goal=`.
+ */
+const RECORD_ID = (param: string) => `(subject.type == 'record' ? subject.id : navigation.params.${param})`;
+const ITEM_ID = RECORD_ID('item');
+const GOAL_ID = RECORD_ID('goal');
+
+/** The way back to a list, for a sub-view opened from one. Nothing where it was handed the record. */
+const backTo = (piece: string, label: string): SchemaNode =>
+  show(`subject.type != 'record'`, {
+    type: 'Row',
+    props: { gap: '100', px: '500', pt: '200' },
+    children: [
+      {
+        type: 'we-button',
+        props: { variant: 'ghost', size: 'sm', onClick: showPlanView(piece) },
+        children: [icon('arrow-left'), label],
+      },
+    ],
+  });
 
 const field2 = (label: string, value: SchemaNode): SchemaNode => ({
   type: 'Column',
@@ -920,7 +972,10 @@ const section = (label: string, children: SchemaNode[]): SchemaNode => ({
 export const itemView: TemplateSchema & { id: string } = {
   schemaVersion: 2,
   id: 'item',
-  meta: planMeta('Work item', 'One work item: its step, owner, link and history', 'check-square'),
+  meta: planMeta('Work item', 'One work item: its step, owner, link and history', 'check-square', {
+    entity: 'WorkItem',
+    within: [viewId('backlog'), viewId('board')],
+  }),
   type: 'Column',
   props: { width: '100%', height: '100%' },
   $localState: { history: { type: 'boolean', initial: false } },
@@ -936,17 +991,11 @@ export const itemView: TemplateSchema & { id: string } = {
     },
   },
   children: [
-    {
-      type: 'Row',
-      props: { gap: '100', px: '500', pt: '200' },
-      children: [
-        {
-          type: 'we-button',
-          props: { variant: 'ghost', size: 'sm', onClick: showPlanView('backlog') },
-          children: [icon('arrow-left'), 'Backlog'],
-        },
-      ],
-    },
+    backTo('backlog', 'Backlog'),
+    show(
+      `!(${ITEM_ID})`,
+      muted('Open a work item from the Backlog or the Board to see it here.', { px: '500', py: '300' }),
+    ),
     {
       type: 'Column',
       props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '500', py: '300', gap: '300' },
@@ -1109,5 +1158,119 @@ export const itemView: TemplateSchema & { id: string } = {
   ],
 };
 
-/** The four views, in the order the sidebar lists them. */
-export const planViews: Array<TemplateSchema & { id: string }> = [goalsView, backlogView, boardView, itemView];
+// ─── A goal ─────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * One goal: where it sits, what is done under it, the work directly under it and the smaller goals it
+ * breaks into. It is the Goals view's own page for a goal, and a goal's inspector and record page.
+ */
+export const goalView: TemplateSchema & { id: string } = {
+  schemaVersion: 2,
+  id: 'goal',
+  meta: planMeta('Goal', 'One goal: how far it is, the work under it and the smaller goals it breaks into', 'flag', {
+    entity: 'StateOfAffair',
+    within: [viewId('goals')],
+  }),
+  type: 'Column',
+  props: { width: '100%', height: '100%' },
+  $localState: {
+    addItem: { type: 'string', initial: '' },
+    addGoal: { type: 'string', initial: '' },
+  },
+  $queries: {
+    ...PLAN_QUERIES,
+    one: {
+      entity: 'StateOfAffair',
+      dataset: '$currentDataset',
+      where: { id: { $: GOAL_ID } },
+      include: { partOf: true },
+      limit: 1,
+      when: { $: GOAL_ID },
+    },
+  },
+  children: [
+    backTo('goals', 'Goals'),
+    show(`!(${GOAL_ID})`, muted('Open a goal from the Goals page to see it here.', { px: '500', py: '300' })),
+    {
+      type: 'Column',
+      props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '500', py: '300', gap: '300' },
+      children: [
+        each('local.one', 'goal', [
+          {
+            type: 'Column',
+            props: { gap: '300' },
+            children: [
+              {
+                type: 'Row',
+                props: { gap: '100', ay: 'center', wrap: false, overflowX: 'auto', flexShrink: 0 },
+                children: [
+                  icon('flag', { size: 'sm', color: 'accent-text', flexShrink: 0 }),
+                  each(`reverse(${ancestors('goal.partOf.id')})`, 'up', [
+                    {
+                      type: 'Row',
+                      props: { gap: '100', ay: 'center', flexShrink: 0 },
+                      children: [
+                        muted({ $: 'up.title' }, { flexShrink: 0 }),
+                        icon('caret-right', { size: 'sm', color: 'text-faint' }),
+                      ],
+                    },
+                  ]),
+                  muted({ $: 'goal.title' }, { color: 'text', flexShrink: 0 }),
+                ],
+              },
+              text({ $: 'goal.title' }, { variant: 'heading-sm', fontWeight: 'semibold' }),
+              show('goal.description', text({ $: 'goal.description' })),
+              progress('goal'),
+              section('Work', [
+                each(`sortBy(${ITEMS}.filter(w, w.partOf.id == goal.id), 'rank')`, 'item', [leaf('item')]),
+                show(
+                  `!count(${ITEMS}.filter(w, w.partOf.id == goal.id))`,
+                  muted('No work directly under this goal yet.', { color: 'text-faint' }),
+                ),
+              ]),
+              section('Smaller goals', [
+                each(`${GOALS}.filter(g, g.partOf.id == goal.id)`, 'smaller', [
+                  {
+                    type: 'Row',
+                    props: { gap: '200', ay: 'center', wrap: true },
+                    children: [
+                      {
+                        type: 'we-button',
+                        props: { variant: 'bare', flex: '1 1 200px', minWidth: '0', onClick: openGoal('smaller') },
+                        children: [
+                          {
+                            type: 'Row',
+                            props: { gap: '200', ay: 'center', width: '100%', py: '100', px: '200' },
+                            children: [
+                              icon('target', { color: 'accent-text', size: 'sm' }),
+                              text({ $: 'smaller.title' }, { variant: 'label', truncate: true }),
+                            ],
+                          },
+                        ],
+                      },
+                      progress('smaller'),
+                    ],
+                  },
+                ]),
+                show(
+                  `!count(${GOALS}.filter(g, g.partOf.id == goal.id))`,
+                  muted('Not broken down yet.', { color: 'text-faint' }),
+                ),
+              ]),
+              addRow('goal'),
+              ...addDialogs(),
+            ],
+          },
+        ]),
+      ],
+    },
+  ],
+};
+
+export const planViews: Array<TemplateSchema & { id: string }> = [
+  goalsView,
+  goalView,
+  backlogView,
+  boardView,
+  itemView,
+];

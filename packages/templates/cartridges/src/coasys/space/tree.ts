@@ -378,7 +378,13 @@ const BUNDLE_VIEW_SLOT = 'plan';
 
 /** A bundle's views, as `{ slot, option }`, for its row to list. */
 const bundleViews = (bundle: string) =>
-  `${EVERY_VIEW}.filter(e, e.slot.id == '${BUNDLE_VIEW_SLOT}' && e.option.id in ${bundle}.views)`;
+  `${EVERY_VIEW}.filter(e, e.slot.id == '${BUNDLE_VIEW_SLOT}' && e.option.id in ${bundle}.views` +
+  // A sub-view is a row under its parent; it stands on its own only when none of its parents is listed here.
+  ` && !(e.option.within ?? []).exists(w, w in ${bundle}.views))`;
+
+/** The views within the one `entry` stands for, as `{ slot, option }`, for its row to list under it. */
+const subviewEntries = (entry: string) =>
+  `${EVERY_VIEW}.filter(s, s.slot.id == '${BUNDLE_VIEW_SLOT}' && ${entry}.option.id in (s.option.within ?? []))`;
 
 /**
  * The views the space has placed in its Space list, in its order, each as `{ slot, option }`. The list
@@ -390,7 +396,8 @@ const PLACED_VIEWS = [
 ].join('');
 
 /** A view row's pair, `<slot id>|<view id>`: what the Space list stores and a drag carries. */
-const VIEW_PAIR = "entry.slot.id + '|' + entry.option.id";
+const viewPair = (entry: string) => `${entry}.slot.id + '|' + ${entry}.option.id`;
+const VIEW_PAIR = viewPair('entry');
 
 /** The zone the Space list's rows sit in, and the group it shares with every list of views to place from. */
 const PLACED_ZONE = 'placed';
@@ -408,15 +415,32 @@ const placeDropped: SchemaProp = {
  * editing needs the host's editor (`shell`). In the Space list it is taken out again, by whoever runs the
  * space. Both are pressed to show the view in its part. Reads the entry as `entry`.
  */
-const viewRow = (opts: { placed?: boolean; nested?: boolean; grab?: boolean; bare?: boolean }): SchemaNode =>
-  treeRow({
+const viewRow = (opts: {
+  placed?: boolean;
+  nested?: boolean;
+  grab?: boolean;
+  bare?: boolean;
+  /** The name the entry is bound to; a sub-view's row sits inside its parent's, so it needs its own. */
+  as?: string;
+  /** An expression for the parent's view id, on a sub-view's row: the same view is a row under each parent. */
+  parent?: string;
+  /** Draw the views that are within this one under it. Only where the list is under a bundle. */
+  subviews?: boolean;
+}): SchemaNode => {
+  const entry = opts.as ?? 'entry';
+  const pair = viewPair(entry);
+  const key = `'${opts.placed ? 'placed' : 'view'}|' + ${pair}${opts.parent ? ` + '|' + ${opts.parent}` : ''}`;
+  const subs = opts.subviews ? subviewEntries(entry) : '';
+  return treeRow({
     ...(opts.nested ? { nested: true } : {}),
     ...(opts.grab ? { grab: true } : {}),
     // Its own prefix in the Space list, so a view placed there lights that row and not also its row under Views.
-    value: { $: `'${opts.placed ? 'placed' : 'view'}|' + ${VIEW_PAIR}` },
+    value: { $: key },
     // Under a bundle's row every view is in the one part the bundle's views are listed in, so its name says enough.
-    label: { $: opts.placed || opts.bare ? 'entry.option.name' : "entry.option.name + ' · ' + entry.slot.label" },
-    icon: { $: 'entry.option.icon' },
+    label: {
+      $: opts.placed || opts.bare ? `${entry}.option.name` : `${entry}.option.name + ' · ' + ${entry}.slot.label`,
+    },
+    icon: { $: `${entry}.option.icon` },
     actions: opts.placed
       ? [
           {
@@ -425,7 +449,7 @@ const viewRow = (opts: { placed?: boolean; nested?: boolean; grab?: boolean; bar
             when: { $: 'spaceSettings.canAdministerCurrentSpace' },
             onClick: {
               $invoke: 'ops.core.removePlacedView',
-              args: [{ $: `{ space: spaceSettings.currentSpace.id, view: ${VIEW_PAIR} }` }],
+              args: [{ $: `{ space: spaceSettings.currentSpace.id, view: ${pair} }` }],
             },
           },
         ]
@@ -434,15 +458,31 @@ const viewRow = (opts: { placed?: boolean; nested?: boolean; grab?: boolean; bar
             icon: 'pencil-simple',
             tooltip: 'Edit this view',
             when: {
-              $: 'shell && entry.option.editable && (!entry.option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
+              $: `shell && ${entry}.option.editable && (!${entry}.option.fromSpace || spaceSettings.canAdministerCurrentSpace)`,
             },
             onClick: [
-              ...showViewIn('entry.slot.id', 'entry.option.id'),
-              { $invoke: 'shell.editView', args: [{ $: 'entry.option.id' }] },
+              ...showViewIn(`${entry}.slot.id`, `${entry}.option.id`),
+              { $invoke: 'shell.editView', args: [{ $: `${entry}.option.id` }] },
             ],
           },
         ],
+    ...(opts.subviews
+      ? {
+          // Under its parent: a row for each view within it, one level in, opened by its caret.
+          expandable: { $: `count(${subs}) > 0` },
+          open: { $: `(${key}) in ${OPEN}` },
+          onOpenChange: { $toggleLocalIn: 'openRows', value: { $: key } },
+          children: [
+            {
+              type: '$each',
+              props: { items: { $: subs }, as: 'sub' },
+              children: [viewRow({ nested: true, bare: true, as: 'sub', parent: `${entry}.option.id` })],
+            },
+          ],
+        }
+      : {}),
   });
+};
 
 /**
  * A list of view rows. For whoever runs the space they are dragged: a row's glyph and label are its
@@ -462,9 +502,9 @@ const viewList = (entries: string, under: boolean, bare = false): SchemaNode => 
             type: 'div',
             // A native box: `we-sortable` reads `data-we-id` from the DOM. Not a tab stop of its own: the tree's rows are.
             props: { 'data-we-id': { $: VIEW_PAIR }, tabindex: -1, style: { width: '100%' } },
-            children: [viewRow({ placed, grab: true, bare })],
+            children: [viewRow({ placed, grab: true, bare, subviews: under })],
           }
-        : viewRow({ placed, nested: under, bare }),
+        : viewRow({ placed, nested: under, bare, subviews: under }),
     ],
   });
   return {

@@ -4,13 +4,14 @@ State of Affairs and project planning as one bundle of social DNA (`bundles/proj
 a build output, gitignored). It is DNA only: shapes, a flow and views, with no shell, theme or app, so it adds
 planning to any space without changing how the space looks. The seed lists it (`"bundles": ["coasys",
 "project-management"]`), so it is built in, and anybody can install the file. Once a space has its shapes the
-bundle gets its own row under Social DNA, and its four views sit under that row.
+bundle gets its own row under Social DNA, and its views sit under that row: Goals, Backlog and Board, with the
+page for one goal under Goals and the page for one work item under the Backlog and the Board.
 
 | File                         | Holds                                                                                                |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `id.ts`                      | The bundle id, `project-management`                                                                  |
 | `model.ts`                   | The two shapes and the Work flow, with an interpretation hint on every class and property            |
-| `views.ts`                   | Goals, Backlog, Board and Work item, views of the `plan` slot                                        |
+| `views.ts`                   | Goals, Backlog and Board, views of the `plan` slot, and the Goal and Work item pages inside them     |
 | `sample.ts`                  | Alice, Bob and Carol and a plan of fifteen work items, links under `https://github.com/example/app/` |
 | `index.ts`                   | `projectManagementBundle()` and the exports                                                          |
 | `project-management.test.ts` | Pins the classes, the flow, and that every view draws the sample data                                |
@@ -39,17 +40,25 @@ type can carry, read by the sidebar, the shape page, pickers and kind labels thr
 
 ## Views
 
-All four draw the space and sit in the `plan` slot (the page `/plan`), under the bundle's row. Each says
+All of them draw the space and sit in the `plan` slot (the page `/plan`), under the bundle's row. Each says
 `draws: [{ subject: 'space', slot: 'plan' }]`, so no other part that shows the space offers them. The
-sidebar names them plainly ("Goals", "Backlog", "Board", "Work item"), and the page's bar shows the icon of the
-one on screen.
+sidebar names them plainly ("Goals", "Backlog", "Board", "Goal", "Work item"), and the page's bar shows the icon
+of the one on screen.
+
+Goal and Work item are **sub-views** (`meta.within`): the page for one record, inside the lists that open it.
+Each also draws a record of its shape (`{ subject: 'record', entity: 'StateOfAffair' }`, `'WorkItem'`), so it is
+also that record's page (`/record/WorkItem?id=…`) and what the inspector shows for it on a canvas. See
+`docs/architecture/views.md`, "Views inside views".
 
 - **Goals** the goals as an outline with progress ("2 of 15 done") rolled up to each goal. **New goal** makes a
   goal at the top; **Add a smaller goal** and **Add work item** on a goal make one under it.
 - **Backlog** the work not done, in rank order, each with its link. **New work item** adds one, under no goal.
 - **Board** one column for each step, a card for each work item. **New work item** sits in the Backlog column.
   Where nothing exists yet, each page says what to do in one line.
-- **Work item** one item: its fields, its link, a Back to Backlog button. Opened with `?item=<id>`.
+- **Goal** (in Goals) one goal: where it sits, how far it is, the work directly under it and the smaller goals
+  it breaks into. Opened from a goal's name, with `?goal=<id>`.
+- **Work item** (in Backlog and Board) one item: its fields, its link, a Back to Backlog button. Opened with
+  `?item=<id>`. As an inspector or a record page it is handed the record and has no back button.
 
 ## What is not carried from SoA v1, and why
 
