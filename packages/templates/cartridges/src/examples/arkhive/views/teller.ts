@@ -132,7 +132,7 @@ const page: SchemaNode = {
       children: [
         pill('Save what this tale is', {
           $invoke: 'ops.core.updateSpaceMeta',
-          args: [{ $: '{ space: spaceSettings.currentSpace.recordId, description: local.about }' }],
+          args: [{ $: '{ space: spaceSettings.currentSpace.id, description: local.about }' }],
           onSuccess: [{ $setLocal: 'saved', value: true }],
         }),
         { type: '$if', props: { condition: { $: 'local.saved' }, then: pencil(['Saved.']) } },
