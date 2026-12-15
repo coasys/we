@@ -897,20 +897,20 @@
         [
           {
             "id": "l2",
-            "source": "task",
-            "target": "other",
+            "source": "other",
+            "target": "task",
             "createdAt": "2026-12-02T00:00:00Z"
           },
           {
             "id": "l1",
-            "source": "task",
-            "target": "goal",
+            "source": "goal",
+            "target": "task",
             "createdAt": "2026-12-01T00:00:00Z"
           },
           {
             "id": "l3",
-            "source": "alone",
-            "target": "goal",
+            "source": "goal",
+            "target": "alone",
             "relationshipTypeId": "depends-on",
             "createdAt": "2026-11-01T00:00:00Z"
           }
@@ -973,15 +973,15 @@
         ]
       ],
       "result": {
-        "roots": ["b"],
+        "roots": ["a"],
         "children": {
-          "b": ["a"]
-        },
-        "references": {
           "a": ["b"]
         },
-        "descendants": {
+        "references": {
           "b": ["a"]
+        },
+        "descendants": {
+          "a": ["b"]
         },
         "cards": {
           "a": {

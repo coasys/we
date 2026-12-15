@@ -130,12 +130,12 @@ export const FUNCTION_CASES: FunctionCase[] = numbered([
     'spanningForest',
     [{ id: 'goal' }, { id: 'task' }, { id: 'other' }, { id: 'alone' }],
     [
-      { id: 'l2', source: 'task', target: 'other', createdAt: '2026-12-02T00:00:00Z' },
-      { id: 'l1', source: 'task', target: 'goal', createdAt: '2026-12-01T00:00:00Z' },
+      { id: 'l2', source: 'other', target: 'task', createdAt: '2026-12-02T00:00:00Z' },
+      { id: 'l1', source: 'goal', target: 'task', createdAt: '2026-12-01T00:00:00Z' },
       {
         id: 'l3',
-        source: 'alone',
-        target: 'goal',
+        source: 'goal',
+        target: 'alone',
         relationshipTypeId: 'depends-on',
         createdAt: '2026-11-01T00:00:00Z',
       },

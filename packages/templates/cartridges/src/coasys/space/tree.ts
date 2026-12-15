@@ -141,8 +141,8 @@ const feedRow = treeRow({
   Knowledge: the space's shared second brain, as a tree. Its first row is the space itself — the same
   node as the centre of the canvas, so choosing either lights both. Under it, the cards on the space's
   canvas (its `Placement`s), each with a dot in its kind's colour. A connection drawn between two
-  cards (a `Relationship` with no type, source → target) puts the source under the target: a line from
-  a task to a goal reads "this task is part of that goal". It is one tree: `spanningForest` keeps the
+  cards (a `Relationship` with no type, source → target) puts the target under the source, as a tree
+  is drawn: a line from a goal to a task reads "this goal breaks down into that task". It is one tree: `spanningForest` keeps the
   oldest link of each card as its place, and its other links show as dim "also here" rows under the
   other card. A typed connection never builds the tree. Cards with no such link do not show.
   Choosing a row goes

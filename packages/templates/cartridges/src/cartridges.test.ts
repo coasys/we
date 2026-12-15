@@ -1412,6 +1412,7 @@ describe('the Coasys cartridge', () => {
       ]);
     const placed = (...ids: string[]) =>
       ids.map((id) => ({ id: `p-${id}`, node: { id, kind: 'task', title: id }, nodeType: 'Task' }));
+    // A link from the parent to the child, as it is drawn and as interpretation writes it.
     const connect = (id: string, source: string, target: string, at: number, relationshipTypeId = '') => ({
       id,
       source,
@@ -1422,7 +1423,7 @@ describe('the Coasys cartridge', () => {
 
     it('shows a card once in Knowledge however many placements it holds', () => {
       const doubled = [...placed('goal', 'a'), ...placed('goal', 'a')];
-      const rows = knowledgeRows(doubled, [connect('l1', 'a', 'goal', 1), connect('l2', 'a', 'goal', 2)]);
+      const rows = knowledgeRows(doubled, [connect('l1', 'goal', 'a', 1), connect('l2', 'goal', 'a', 2)]);
       expect(outline(rows)).toEqual(['goal', '  a']);
     });
 
@@ -1432,8 +1433,8 @@ describe('the Coasys cartridge', () => {
     */
     it('shows a card connected to several cards under the oldest link, and as a dim reference under the rest', () => {
       const rows = knowledgeRows(placed('goal', 'other', 'a'), [
-        connect('l2', 'a', 'other', 2),
-        connect('l1', 'a', 'goal', 1),
+        connect('l2', 'other', 'a', 2),
+        connect('l1', 'goal', 'a', 1),
       ]);
       expect(outline(rows)).toEqual(['goal', '  a', 'other', '  ~a']);
       const reference = rows[1].rows[0];
@@ -1457,9 +1458,9 @@ describe('the Coasys cartridge', () => {
 
     it('keeps a card where it is when a newer link is drawn, and moves it when its own link is deleted', () => {
       const cards = placed('goal', 'other', 'third', 'a');
-      const first = connect('l1', 'a', 'goal', 1);
-      const second = connect('l2', 'a', 'other', 2);
-      const third = connect('l3', 'a', 'third', 3);
+      const first = connect('l1', 'goal', 'a', 1);
+      const second = connect('l2', 'other', 'a', 2);
+      const third = connect('l3', 'third', 'a', 3);
       expect(outline(knowledgeRows(cards, [first, second]))).toEqual(['goal', '  a', 'other', '  ~a']);
       expect(outline(knowledgeRows(cards, [first, second, third]))).toEqual([
         'goal',
@@ -1474,7 +1475,7 @@ describe('the Coasys cartridge', () => {
 
     it('hangs a chain below the nesting limit flat under its last nested row, dropping nothing', () => {
       const ids = Array.from({ length: 12 }, (_, i) => `n${i}`);
-      const chain = ids.slice(1).map((id, i) => connect(`l${i}`, id, ids[i], i + 1));
+      const chain = ids.slice(1).map((id, i) => connect(`l${i}`, ids[i], id, i + 1));
       const rows = knowledgeRows(placed(...ids), chain);
       const lines = outline(rows);
       expect(lines.map((l) => l.trim())).toEqual(ids);
@@ -1485,10 +1486,10 @@ describe('the Coasys cartridge', () => {
 
     it('leaves out a card with no plain link, a typed link, and a link that would loop', () => {
       const rows = knowledgeRows(placed('goal', 'a', 'alone', 'typed', 'x', 'y'), [
-        connect('l1', 'a', 'goal', 1),
-        connect('l2', 'typed', 'goal', 2, 'blocks'),
-        connect('l3', 'x', 'y', 3),
-        connect('l4', 'y', 'x', 4),
+        connect('l1', 'goal', 'a', 1),
+        connect('l2', 'goal', 'typed', 2, 'blocks'),
+        connect('l3', 'y', 'x', 3),
+        connect('l4', 'x', 'y', 4),
       ]);
       expect(outline(rows)).toEqual(['goal', '  a', 'y', '  x', '    ~y']);
     });

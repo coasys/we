@@ -142,7 +142,7 @@ A call `f(…)` or `x.f(…)` is looked up in this order:
    spaces for reading, or the text unchanged where it does not parse (the empty text for anything
    that is not text); and `spanningForest(cards, links)`, which decides one tree from a canvas's
    connections: only a link with no relationship type between two given cards counts, and it puts
-   `source` under `target`; links are walked oldest first (`createdAt`, then `id`), and one becomes
+   `target` under `source`; links are walked oldest first (`createdAt`, then `id`), and one becomes
    a card's parent only when the card has none and it closes no cycle, so a newer link never moves
    a placed card. Every other such link is a reference. It answers `{ roots, children, references,
 descendants, cards }`, ids except `cards` (id to record). A card with no such link is not in it.
