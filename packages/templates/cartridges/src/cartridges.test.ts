@@ -897,13 +897,33 @@ describe('the Coasys cartridge', () => {
       // Calls, channels and boards are places: they have pages, and are not records to arrange. A canvas
       // is a place on every canvas but the space's, where it is a card that opens.
       it('draws no call, channel or board as a card, and no canvas but on the space’s own', () => {
-        const hidden = (props: Props) => (props.seeds.options.hideWhere as Props[]).map((h) => h['data.kind']);
+        // `hideWhere` is an expression now (it adds the shapes the bar switched off); with none off, it is the places.
+        const hidden = (props: Props) =>
+          (at(['canvas'], {})(props.seeds.options.hideWhere) as Props[]).map((h) => h['data.kind']);
         expect(hidden(view())).toEqual(['call', 'channel', 'board', 'canvas']);
         expect(hidden(madeCanvasGraph.props as Props)).toEqual(['call', 'channel', 'board', 'canvas']);
         expect(hidden(feed)).toEqual(['call', 'channel', 'board']);
         // A canvas card on the space's canvas opens that canvas, on a fresh address.
         expect(JSON.stringify(feed.onNodeDoubleClick)).toContain("event.data.kind == 'canvas'");
         expect(JSON.stringify(feed.onNodeDoubleClick)).toContain('canvas: event.recordId');
+      });
+
+      // Narrowing the finds: only unaccepted cards of the shapes switched off in the address are left off.
+      it('leaves off the unaccepted finds of the shapes switched off, on every canvas', () => {
+        for (const props of [feed, madeCanvasGraph.props as Props, spaceCanvasGraph.props as Props]) {
+          const hideWhere = props.seeds.options.hideWhere;
+          const places = (at(['canvas'], {})(hideWhere) as Props[]).length;
+          const off = at(['canvas'], { hideShapes: 'Question,StateOfAffair' })(hideWhere) as Props[];
+          expect(off).toHaveLength(places + 1);
+          expect(off.at(-1)).toEqual({ 'data.pending': true, type: { in: ['Question', 'StateOfAffair'] } });
+        }
+      });
+
+      it('offers the shape filter on the bar, over the call’s own suggestions on “This call”', () => {
+        const json = JSON.stringify(canvasPane);
+        expect(json).toContain('Suggested shapes');
+        expect(json).toContain("modules.transcribe.proposalsFor[(modules.call.callRecordId ?? '')]");
+        expect(json).toContain('modules.transcribe.pendingProposals');
       });
 
       // "This call" exists only while in a call: the address alone does not bring it up.
