@@ -73,6 +73,7 @@ export function createCanStanding(deps: CanStandingDeps): CanStanding {
           stateLabel: workflow.stateLabel,
           startable: workflow.startable,
           item: workflow.items ? (workflow.items.get(record) ?? null) : undefined,
+          ...(workflow.opened?.get(record)?.length ? { runs: workflow.opened.get(record) } : {}),
           ...(entersAt ? { entersAt } : {}),
         });
       }

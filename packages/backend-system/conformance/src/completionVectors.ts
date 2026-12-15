@@ -1,67 +1,37 @@
 /**
- * The completion vectors (`vectors/workflows/completion.json`) replayed through a backend's workflow
- * port: the vectors' operations registered under their namespace, the records made, a workflow from
- * `open` into a final `done` that calls an operation, then each ask in order, as its agent, under a
- * flow check refusing `<workflow>.complete` to the agents a case denies it. Each ask's outcome, what
- * held a waiting move back, what the operation returned, and the records' titles after are compared
- * with the case.
+ * The completion vectors (`vectors/workflows/completion.json`) run on a backend, through
+ * `runners/workflows.mjs`: WE's `complete(file, case)` declares the file's record types and registers
+ * its operations under their namespace, makes the records, installs a workflow from `open` into a final
+ * `done` that calls an operation, then asks each move in order, as its agent, under a flow check
+ * refusing `<workflow>.complete` to the agents a case denies it. It answers each ask's outcome, what
+ * held a waiting move back, what the operation returned, the records' titles after and where the record
+ * ends; the runner compares that with the case.
  *
  * Runs only where the backend's workflows declare the `completion` level; otherwise skipped, and says
  * why — a backend that refuses such a definition on install has nothing here to get wrong. A case with
  * several askers needs the harness to act as another agent ({@link ConformanceSubject.as}).
  */
-import { readFileSync } from 'node:fs';
-
 import {
   type CompletionCall,
+  type EntityManifest,
   type MoveResult,
   type OperationDefinition,
   PolicyRefusal,
   type WorkflowDefinition,
 } from '@we/backend-shared';
 import { getEntityForDataset, registerFlowActionCheck, registerOperations, unregisterOperations } from '@we/entities';
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
 
+import type { CompletionAnswer, CompletionVectorCase, CompletionVectors } from '../runners/workflows.mjs';
+import { COMPLETION_VECTORS, readWorkflowVectors, runCompletionCase } from '../runners/workflows.mjs';
+import { expectCaseMatches } from './expectCase';
 import type { ConformanceHarness, ConformanceSubject } from './index';
+import { installVectorEntities, type VectorEntity } from './operations';
 
-export const COMPLETION_VECTORS_FILE = new URL('../vectors/workflows/completion.json', import.meta.url);
-
-export interface CompletionAsk {
-  by: string;
-  outcome: MoveResult['outcome'];
-  /** For a waiting move: what held it back, as far as the case pins it. */
-  held?: { by: 'policy' | 'operation'; error?: { class: string; code: string } };
-  /** For a move that completed: what the operation returned. */
-  completed?: unknown;
-}
-
-export interface CompletionVector {
-  id: string;
-  about: string;
-  /** Made in order; `mentions` names earlier records by key. */
-  records: { key: string; title: string; mentions?: string[] }[];
-  /** A string arg `@key` names the record made under that key. */
-  onComplete: CompletionCall;
-  count: number;
-  /** Agents the policy does not let complete a run. */
-  deny?: string[];
-  refusedAtInstall?: boolean;
-  asks: CompletionAsk[];
-  /** Each record's title after the asks, by key. */
-  titles?: Record<string, string>;
-  /** Where the record stands after the asks. Absent: `done` when an ask moved it. */
-  state?: string;
-}
-
-export interface CompletionVectors {
-  about: string;
-  namespace: string;
-  operations: Record<string, OperationDefinition>;
-  cases: CompletionVector[];
-}
+export { COMPLETION_VECTORS };
 
 export function readCompletionVectors(): CompletionVectors {
-  return JSON.parse(readFileSync(COMPLETION_VECTORS_FILE, 'utf8')) as CompletionVectors;
+  return readWorkflowVectors<CompletionVectors>(COMPLETION_VECTORS);
 }
 
 /** Every completion vector's case name, as a harness lists it in `knownGaps`. */
@@ -82,20 +52,33 @@ function withIds(value: unknown, ids: Map<string, string>): unknown {
   return value;
 }
 
-async function replay(subject: ConformanceSubject, vector: CompletionVector, index: number): Promise<void> {
+/** A move's answer in the contract's terms: its outcome, what held it, what the operation returned. */
+function answerOf(result: MoveResult): CompletionAnswer {
+  const answer: CompletionAnswer = { outcome: result.outcome };
+  if (result.outcome === 'waiting' && result.held)
+    answer.held =
+      result.held.by === 'policy'
+        ? { by: 'policy' }
+        : { by: 'operation', error: { class: result.held.error.class, code: result.held.error.code } };
+  if (result.outcome === 'moved' && result.completed?.result !== undefined) answer.completed = result.completed.result;
+  return answer;
+}
+
+/** WE's side of the runner's contract for `completion.json`, on the subject's dataset. */
+async function complete(subject: ConformanceSubject, vector: CompletionVectorCase, index: number) {
   const workflows = subject.ports.workflows!;
-  const tasks = getEntityForDataset('TaskBlock', subject.dataset) as unknown as Model;
+  const errands = getEntityForDataset('Errand', subject.dataset) as unknown as Model;
   const ids = new Map<string, string>();
   for (const record of vector.records) {
-    const made = await tasks.create(subject.dataset, { title: record.title });
+    const made = await errands.create(subject.dataset, { title: record.title });
     ids.set(record.key, made.id);
     for (const key of record.mentions ?? [])
-      await tasks.addRelation(subject.dataset, made.id, 'mentions', ids.get(key)!);
+      await errands.addRelation(subject.dataset, made.id, 'mentions', ids.get(key)!);
   }
   const subjectId = ids.get(vector.records.at(-1)!.key)!;
   const definition: WorkflowDefinition = {
     name: `Completion${index}`,
-    entities: ['TaskBlock'],
+    entities: ['Errand'],
     states: [
       { name: 'open' },
       {
@@ -106,11 +89,11 @@ async function replay(subject: ConformanceSubject, vector: CompletionVector, ind
     ],
     transitions: [{ from: 'open', to: 'done' }],
   };
-  if (vector.refusedAtInstall) {
-    await expect(workflows.install(subject.dataset, definition)).rejects.toThrow();
-    return;
+  try {
+    await workflows.install(subject.dataset, definition);
+  } catch {
+    return { refusedAtInstall: true as const };
   }
-  await workflows.install(subject.dataset, definition);
 
   let acting = subject.agent;
   const deny = new Set(vector.deny ?? []);
@@ -118,52 +101,46 @@ async function replay(subject: ConformanceSubject, vector: CompletionVector, ind
     if (action.verb === 'complete' && deny.has(acting))
       throw new PolicyRefusal({ reason: 'not-permitted', action: `${action.workflow}.complete` });
   });
-  let moved = false;
+  const asks: CompletionAnswer[] = [];
   try {
-    for (const [at, ask] of vector.asks.entries()) {
+    for (const ask of vector.asks) {
       const work = () => {
         acting = ask.by;
         return workflows.move(subject.dataset, definition.name, subjectId, 'done');
       };
       const result = ask.by === subject.agent ? await work() : await subject.as!(ask.by, work);
       acting = subject.agent;
-      expect({ at, outcome: result.outcome }).toEqual({ at, outcome: ask.outcome });
-      if (result.outcome === 'moved') {
-        moved = true;
-        if (ask.completed !== undefined) expect(result.completed?.result).toEqual(ask.completed);
-      }
-      if (ask.held)
-        expect({ at, held: result.outcome === 'waiting' ? result.held : undefined }).toMatchObject({
-          at,
-          held: ask.held,
-        });
+      asks.push(answerOf(result));
     }
   } finally {
     release();
   }
-  for (const [key, title] of Object.entries(vector.titles ?? {})) {
-    const [row] = await tasks.findAll(subject.dataset, { where: { id: ids.get(key)! } });
-    expect({ key, title: row?.title }).toEqual({ key, title });
+  const titles: Record<string, string> = {};
+  for (const [key, id] of ids) {
+    const [row] = await errands.findAll(subject.dataset, { where: { id } });
+    titles[key] = row?.title ?? '';
   }
-  const expected = vector.state ?? (moved ? 'done' : 'open');
   const [item] = await new Promise<{ record: string; state: string | null }[]>((resolve) => {
     void workflows
       .watch(subject.dataset, definition.name, (view) => resolve(view.items.filter((i) => i.record === subjectId)))
       .then((stop) => setTimeout(stop));
   });
-  expect(item?.state ?? null).toBe(expected);
+  return { asks, titles, state: item?.state ?? null };
 }
 
 export function describeCompletionVectors(name: string, harness: ConformanceHarness, timeout: number): void {
-  const vectors = readCompletionVectors();
+  const file = readCompletionVectors();
   describe(`backend conformance: ${name} — completions`, () => {
-    vectors.cases.forEach((vector, index) => {
+    file.cases.forEach((vector, index) => {
       const id: CompletionCase = `workflows.completion.${vector.id}`;
       const gap = harness.knownGaps?.[id];
       const title = `${id}: ${vector.about}`;
       const run = async (context: { skip: (note?: string) => never }) => {
         const subject = await harness.setup();
-        registerOperations(vectors.namespace, vectors.operations);
+        // Its record types with it, as a manifest declares them: what a completion's closed list reads.
+        registerOperations(file.namespace, file.operations as Record<string, OperationDefinition>, {
+          entities: file.entities as EntityManifest['entities'],
+        });
         try {
           const workflows = subject.ports.workflows;
           if (!workflows) context.skip('no workflows on this backend');
@@ -171,9 +148,11 @@ export function describeCompletionVectors(name: string, harness: ConformanceHarn
             context.skip('the backend does not declare the completion level');
           if (vector.asks.some((ask) => ask.by !== subject.agent) && !subject.as)
             context.skip('the harness cannot act as another agent');
-          await replay(subject, vector, index);
+          await installVectorEntities(subject, file.entities as Record<string, VectorEntity>);
+          const result = await runCompletionCase(file, vector, { complete: () => complete(subject, vector, index) });
+          if (result.difference !== null) expectCaseMatches({ ...result, id }, file.compare);
         } finally {
-          unregisterOperations(vectors.namespace);
+          unregisterOperations(file.namespace);
           await harness.teardown?.(subject);
         }
       };

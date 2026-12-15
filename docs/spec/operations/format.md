@@ -80,6 +80,7 @@ declarer's namespace. A namespace MUST match `[a-z][a-z0-9-]*`.
 | `steps`       | yes      | A list of [steps](#steps), run in the order written.                                                                                                  |
 | `returns`     | no       | A [value](#values) evaluated after the last step and handed to the caller.                                                                            |
 | `serial`      | no       | An [expression](#values) over the params naming the queue an invocation joins: see [Serial](#serial).                                                 |
+| `agreement`   | no       | Others must agree before it runs: see [Agreement](#agreement). Requires spec 1.5.                                                                     |
 
 **Objects are strict.** An operation definition, a param and every step body MUST NOT carry a key
 this spec does not define. An implementation MUST refuse a definition that does (as a static
@@ -107,6 +108,49 @@ the same dataset run one after another.
 > transaction does not help — each run is atomic and both are correct on their own. The order has to
 > be kept by whoever starts the runs, and the definition is the place that knows which runs touch the
 > same thing.
+
+## Agreement
+
+```json
+{
+  "description": "Vote in a poll, once two members agree.",
+  "params": { "poll": { "type": "string", "required": true }, "option": { "type": "string", "required": true } },
+  "steps": [{ "create": { "entity": "PollVote", "fields": { "poll": { "$": "poll" }, "option": { "$": "option" } } } }],
+  "agreement": { "count": 2, "from": { "role": "member" }, "on": { "param": "poll", "entity": "Poll" } }
+}
+```
+
+An operation with `agreement` does not run when it is invoked. Invoking it opens a run of the
+**one-step workflow** it is short for, keeping the args, and answers pending; others agree, or vote
+against, through that run; once the agreement holds, the ask that makes it hold runs the operation
+with the args the run kept ([Execution: needing agreement](execution.md#needing-agreement)).
+
+| Key     | Value                                                                                                                                                                                                                                                                                                   |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `count` | How many distinct people must agree, the invoker's own call counted: a whole number, at least 1. With `from`, only people it names count.                                                                                                                                                               |
+| `from`  | Who counts toward `count`, as a consensus rule's `of` ([Workflows: consensus rules](../workflows/definition.md#consensus-rules)): `{ "role" }`, `{ "part" }` (an involvement kind on the record `on` names), `{ "slot" }` (wired by the space), a query naming people, or `"members"`. Absent: anybody. |
+| `rule`  | A consensus rule, in place of `count` and `from`: `{ "atLeast" }`, `{ "ratio" }`, `{ "majority" }`, `{ "every" }`, `{ "noVeto" }`, `{ "allOf" }`, `{ "anyOf" }`.                                                                                                                                        |
+| `on`    | The record the operation is on: `{ "param", "entity" }`, the param naming it and its record type. What a `{ "part" }` counts in, what the run is listed on, and the first record of its closed list. Absent: the operation is on no record.                                                             |
+
+Exactly one of `count` and `rule`. The workflow it is short for is derived from the definition alone,
+so every host derives the same one:
+
+| Workflow member | Value                                                                                                                                                 |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`          | The qualified name's letters and digits, each word after the first capitalised: `polls.vote` is `pollsVote`, `my-app.close_poll` is `myAppClosePoll`. |
+| `entities`      | `[on.entity]`, or `[]`.                                                                                                                               |
+| `operation`     | The operation's qualified name.                                                                                                                       |
+| `states`        | `proposed`, then `agreed`: final, requiring the agreement as an approvals `rule` (a count read as `{ "atLeast": count, "of": from }`).                |
+| `onComplete`    | On `agreed`: the operation, with each declared param read from the run's params (`{ "$": "receipt.params.<param>" }`).                                |
+| `transitions`   | `proposed` to `agreed`.                                                                                                                               |
+
+A space's policy judges the run's actions under that name: `pollsVote.start` and
+`pollsVote.agreed.propose` for invoking, `pollsVote.agreed.vote` for agreeing or voting against,
+`pollsVote.complete` for running it ([Policy: format](../policy/format.md)).
+
+The operation runs as a workflow's completion, so it reads only within the
+[closed list](execution.md#the-closed-list); the [static checks](#static-checks) refuse one that
+could not, and one whose `agreement` is not of this form.
 
 ## Params
 
@@ -463,6 +507,12 @@ An operation a workflow's final state calls on completion is checked once more, 
 installed, for the [closed list](execution.md#the-closed-list): every `find` in it or in an operation
 it calls is scoped or names its records by `id`. An operation nobody calls on completion is not held
 to that.
+
+An operation with [`agreement`](#agreement) runs only as such a completion, so it is held to that when
+it is registered: every `find` in it or in an operation it calls is scoped or names its records by
+`id`. Its `agreement` has exactly one of `count` (a whole number, at least 1, with an optional `from`
+naming who counts) and `rule` (a consensus rule of one of its forms), and an `on` whose `param` is a
+declared param and whose `entity` is known.
 
 Checks 5 and 8 to 10 do not apply to the members of `{ "category": "any" }`, which nothing in view
 stands for, nor to a `relation` given as an expression: those are judged by the backend when the

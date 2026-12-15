@@ -2539,7 +2539,7 @@ export const contextData: ContextData = {
         viewSlots: { type: 'array' },
         policy: {
           type: 'object',
-          properties: ['loaded', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences', 'rules'],
+          properties: ['loaded', 'enforced', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences', 'rules'],
         },
         wirings: { type: 'array' },
       },

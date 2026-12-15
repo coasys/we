@@ -98,6 +98,7 @@ export type {
   LinkStep,
   OneOfEntry,
   OperationCategory,
+  OperationAgreement,
   OperationDefinition,
   OperationExpression,
   OperationParam,
@@ -304,6 +305,9 @@ export type {
   WorkflowItem,
   MoveOptions,
   MoveResult,
+  OpenedRun,
+  OpenOptions,
+  OpenResult,
   WorkflowPort,
   Requirement,
   RequirementKind,
@@ -319,6 +323,14 @@ export type {
 } from './workflows';
 export type { ConsensusRule, HoldersOf, Tally, VoteValue, Who } from './consensus';
 export { consensusHolds, isPlainCount, isWho, mapWho, ruleProblems, whosOf } from './consensus';
+export {
+  AGREED,
+  agreementProblems,
+  agreementRule,
+  agreementWorkflow,
+  agreementWorkflowName,
+  PROPOSED,
+} from './agreement';
 export type { CallPort, CallSessionOptions } from './call';
 export { MasterKeptError, NO_IDENTITY_CAPABILITIES, THIS_COMPUTER_ID, UnlinkUncertainError } from './identity';
 export { SELF_PERSONS } from './persons';

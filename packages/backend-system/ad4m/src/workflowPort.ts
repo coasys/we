@@ -103,6 +103,10 @@ export const FLOW_NAMESPACE = 'we://flow/';
  * replica derives it, as votes arrive, so no one ask is the one that completes a move, and nothing can
  * hold the move back until a completion's writes have landed. A definition whose final state calls an
  * operation is refused on install.
+ *
+ * No `runs` either: the flow engine keeps one run per expression per flow, so it has nowhere to keep a
+ * second run on the same record, nor the params an invocation was asked with. An operation needing
+ * agreement is refused when its workflow is installed, and `open` rejects.
  */
 export const AD4M_WORKFLOW_CAPABILITIES: WorkflowCapabilities = {
   requirements: ['approvals', 'evidence'],
@@ -761,14 +765,16 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
     const state = shown(result.derivedState);
     if (result.contested) return { outcome: 'stalled', state };
     if (result.outcomes.length) {
-      const moves: Move[] = result.outcomes
-        .filter((outcome) => outcome.fromState !== ENTRY_STATE)
-        .map((outcome) => ({
-          from: outcome.fromState,
-          to: outcome.toState,
-          approvers: [...outcome.voters],
-          evidence: [],
-        }));
+      const outcomes = result.outcomes.filter((outcome) => outcome.fromState !== ENTRY_STATE);
+      // What the engine answers does not say what a move was made on; its proposal does.
+      const steps = outcomes.length ? stepsOf(await readProposals(perspective, [run]), run) : [];
+      const moves: Move[] = outcomes.map((outcome) => ({
+        from: outcome.fromState,
+        to: outcome.toState,
+        approvers: [...outcome.voters],
+        evidence:
+          steps.filter((step) => step.from === outcome.fromState && step.to === outcome.toState).at(-1)?.evidence ?? [],
+      }));
       return { outcome: 'moved', state: state ?? to, moves };
     }
     return {
@@ -1066,6 +1072,11 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
       }
     },
 
+    // eslint-disable-next-line @typescript-eslint/require-await -- Rejects as the port promises, never throws.
+    async open() {
+      throw new Error('workflows: this backend cannot open a run apart from a record (the "runs" level)');
+    },
+
     async withdraw(dataset, flowName, record) {
       const perspective = proxy(dataset);
       const me = selfId();
@@ -1078,10 +1089,15 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
         // did not sign, nor any move that has happened.
         const proposals = await readProposals(perspective, [run]);
         for (const open of openMoves(proposals, run)) {
+          // Twin proposals for one move are one ask.
+          let asked = false;
           for (const id of open.proposals) {
             if (!proposals.find((p) => p.id === id)?.voters.includes(me)) continue;
-            withdrawn += await timed('withdraw', { proposal: id }, () => perspective.rejectFlowProposal(id));
+            // The engine answers with how many links went; the caller had one vote on the proposal.
+            const links = await timed('withdraw', { proposal: id }, () => perspective.rejectFlowProposal(id));
+            if (links) asked = true;
           }
+          if (asked) withdrawn += 1;
           // Votes against and abstentions are the caller's too.
           const other = await ownOtherVotes(perspective, open.proposals, me);
           if (other.length) {

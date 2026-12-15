@@ -49,7 +49,11 @@ import {
 import { CORE_MANIFEST, CORE_OPERATIONS } from '@we/entities/manifest';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { runCase } from '../runners/operations.mjs';
+import { expectCaseMatches } from './expectCase';
 import type { ConformanceHarness, ConformanceSubject } from './index';
+import { coreCalls } from './suites/effects';
+import { operationsHeader, type VectorSetHeader } from './vectorSets';
 
 /** The namespace the cases' operations are registered under. */
 export const VECTOR_NAMESPACE = 'conformance';
@@ -222,10 +226,13 @@ export interface OperationCase {
 
 /** A run as a workflow's completion, as a vector states it. */
 export interface VectorCompletion {
-  record: string;
-  entity: string;
+  /** The record the run is on, and its entity; both absent for a run about no record. */
+  record?: string;
+  entity?: string;
   args?: Record<string, unknown>;
   receipt?: Record<string, unknown>;
+  /** What an opened run was asked with: every id they name is on the closed list. */
+  params?: Record<string, unknown>;
 }
 
 /** A property as a vector states it: only what changes what an operation reads or writes. */
@@ -305,8 +312,7 @@ export const isRetired = (vector: OperationVector | RetiredVector): vector is Re
 export type VectorInput = Omit<OperationVector, 'outcome' | 'records'>;
 
 /** The whole file: what every case shares, and the cases. */
-export interface OperationVectorFile {
-  version: 2;
+export interface OperationVectorFile extends VectorSetHeader {
   /** Every entity a case names, and every entity those relate to, by name. */
   entities: Record<string, VectorEntity>;
   /** The access-control entities: no operation may write one. */
@@ -871,6 +877,13 @@ const OPERATIONS: Record<string, OperationDefinition> = {
         },
       },
     ],
+  },
+  renameOnceAgreed: {
+    description: 'Titles an item once two agree to it: run only as the completion of its agreement.',
+    params: { item: { type: 'string', required: true }, title: { type: 'string', required: true } },
+    steps: [{ update: { entity: 'Item', id: { $: 'item' }, fields: { title: { $: 'title' } } } }],
+    returns: { $: 'title' },
+    agreement: { count: 2, on: { param: 'item', entity: 'Item' } },
   },
   stampById: {
     description: 'Titles one item found by its id.',
@@ -2143,6 +2156,78 @@ const CASES: OperationCase[] = [
     args: {},
     completion: { record: 'urn:example:b', entity: 'Item', args: { item: 'urn:example:a', by: 'nobody' } },
     invocationId: '00000000-0000-4000-8000-0000000000e4',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'needs-agreement',
+    note: 'an operation needing agreement, run straight rather than as the completion of its agreement, fails as needsAgreement, and nothing lands',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Item', id: 'urn:example:task', fields: { kind: 'task', title: 'Ship it' } }],
+    operation: 'renameOnceAgreed',
+    args: { item: 'urn:example:task', title: 'Renamed' },
+    invocationId: '00000000-0000-4000-8000-0000000000e5',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'completion-agreed',
+    note: 'run as the completion of its agreement, an operation needing agreement runs with the args its run kept (receipt.params)',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Item', id: 'urn:example:task', fields: { kind: 'task', title: 'Ship it' } }],
+    operation: 'renameOnceAgreed',
+    args: {},
+    completion: {
+      record: 'urn:example:task',
+      entity: 'Item',
+      args: { item: { $: 'receipt.params.item' }, title: { $: 'receipt.params.title' } },
+      params: { item: 'urn:example:task', title: 'Renamed' },
+      receipt: {
+        workflow: 'vectorsRenameOnceAgreed',
+        record: 'urn:example:task',
+        run: 'run:1',
+        params: { item: 'urn:example:task', title: 'Renamed' },
+        from: 'proposed',
+        to: 'agreed',
+        by: VECTOR_INVOKER,
+        approvers: ['did:example:other', VECTOR_INVOKER],
+        evidence: [],
+        at: AT,
+      },
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000e6',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'completion-params-reach',
+    note: 'a completion about no record reaches a record its run’s params name by id',
+    operations: OPERATIONS,
+    dataset: TREE,
+    operation: 'stampById',
+    args: {},
+    completion: {
+      args: { other: { $: 'receipt.params.other' } },
+      params: { other: 'urn:example:a' },
+      receipt: { workflow: 'vectorsStampById', run: 'run:2', params: { other: 'urn:example:a' } },
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000e7',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'completion-params-only',
+    note: 'a completion about no record reaches nothing its params do not name: a find by another id fails as closedRead',
+    operations: OPERATIONS,
+    dataset: TREE,
+    operation: 'stampById',
+    args: {},
+    completion: {
+      args: { other: 'urn:example:b' },
+      params: { other: 'urn:example:a' },
+      receipt: { workflow: 'vectorsStampById', run: 'run:3', params: { other: 'urn:example:a' } },
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000e8',
     invokedAt: AT,
     observe: [ITEMS],
   },
@@ -3834,21 +3919,6 @@ const sortedKeys = <T>(record: Record<string, T>): Record<string, T> =>
       .map((key) => [key, record[key]]),
   );
 
-/** WE's own operations a case's operations call, at any depth, by qualified name, sorted. */
-function coreCalls(operations: Record<string, OperationDefinition>): Record<string, OperationDefinition> {
-  const found: Record<string, OperationDefinition> = {};
-  const visit = (current: OperationDefinition) => {
-    for (const name of callsOf(current)) {
-      const callee = name.startsWith('core.') ? CORE_OPERATIONS[name.slice('core.'.length)] : undefined;
-      if (!callee || name in found) continue;
-      found[name] = callee;
-      visit(callee);
-    }
-  };
-  for (const op of Object.values(operations)) visit(op);
-  return sortedKeys(found);
-}
-
 type StepBody = {
   entity?: unknown;
   oneOf?: unknown[];
@@ -3934,12 +4004,14 @@ export const OPERATION_CONFORMANCE_CASES = [...OPERATION_CASES, ...CORE_OPERATIO
 export type OperationConformanceCase = `operations.${string}`;
 
 interface Model {
+  addRelation(dataset: DatasetHandle, id: string, relation: string, targetId: string): Promise<void>;
   create(dataset: DatasetHandle, data: Record<string, unknown>, options?: { id?: string }): Promise<{ id: string }>;
   findAll(dataset: DatasetHandle, query?: Record<string, unknown>): Promise<Record<string, unknown>[]>;
   setRelation(dataset: DatasetHandle, id: string, relation: string, ids: readonly string[]): Promise<void>;
 }
 
-const model = (entity: string, dataset: DatasetHandle) => {
+/** The dataset's model of `entity`, or a thrown error when it has no such type. */
+export const model = (entity: string, dataset: DatasetHandle) => {
   const found = getEntityForDataset(entity, dataset);
   if (!found) throw new Error(`The dataset has no type for "${entity}"`);
   return found as unknown as Model;
@@ -3954,7 +4026,8 @@ const idsIn = (value: unknown): string[] =>
     : [];
 
 /** `value` with every string equal to `from` replaced by `to`, at any depth. */
-function swap<T>(value: T, from: string, to: string): T {
+/** `value` with every string equal to `from`, at any depth, replaced by `to`: how the file's invoker becomes the runner's key and back. */
+export function swap<T>(value: T, from: string, to: string): T {
   if (from === to) return value;
   if (value === from) return to as T;
   if (Array.isArray(value)) return value.map((entry: unknown) => swap(entry, from, to)) as T;
@@ -3963,7 +4036,8 @@ function swap<T>(value: T, from: string, to: string): T {
   return value;
 }
 
-async function seed(dataset: DatasetHandle, records: readonly SeedRecord[]): Promise<void> {
+/** Write `records` with the ids given, then their relations once all exist: a case's starting dataset. */
+export async function seed(dataset: DatasetHandle, records: readonly SeedRecord[]): Promise<void> {
   for (const record of records) await model(record.entity, dataset).create(dataset, record.fields, { id: record.id });
   for (const record of records)
     for (const [relation, ids] of Object.entries(record.relations ?? {}))
@@ -4213,7 +4287,12 @@ export const OPERATION_VECTOR_SUITES = [FORMAT_VECTOR_SUITE, CORE_VECTOR_SUITE] 
 /** A file's shared sections, as the cases written here need them. */
 export function vectorContext(suite: OperationVectorSuite = FORMAT_VECTOR_SUITE): Omit<OperationVectorFile, 'cases'> {
   return {
-    version: 2,
+    ...operationsHeader(
+      suite.profile === 'format' ? './operations.schema.json' : '../operations.schema.json',
+      suite.profile === 'format'
+        ? 'The operations format’s rules as cases, over a few neutral entities and operations written for the suite. For each case, on a fresh dataset holding entities: seed dataset, register the manifest and calls, invoke operation under policy (as a workflow’s completion when the case has completion: its args read from this and receipt, its reads and writes held to the closed list), observe, and compare { outcome, records } with the case’s.'
+        : 'WE’s core operations as cases, over WE’s entities, under the same rules as the format’s file: seed, register, invoke, observe, and compare { outcome, records } with the case’s.',
+    ),
     entities: vectorEntities(suite.cases, suite.schemas),
     protectedEntities: VECTOR_PROTECTED_ENTITIES,
     policy: suite.policy,
@@ -4259,7 +4338,7 @@ const declaredForVectors = new Set<string>();
  * the way a module's entities are installed. A WE backend already has the access-control entities
  * and WE's own; the format's neutral ones it lacks, and gets here.
  */
-async function installVectorEntities(subject: ConformanceSubject, entities: Record<string, VectorEntity>) {
+export async function installVectorEntities(subject: ConformanceSubject, entities: Record<string, VectorEntity>) {
   const missing = Object.fromEntries(
     Object.entries(entities).filter(
       ([name]) => declaredForVectors.has(name) || !getEntityForDataset(name, subject.dataset),
@@ -4322,7 +4401,9 @@ function describeSuite(name: string, suite: OperationVectorSuite, harness: Confo
         expect(vector, `no vector recorded for ${c.id}`).toBeDefined();
         // The case as written must still be the case as recorded, or the vector is stale.
         expect(vectorOf(c, { outcome: vector!.outcome, records: vector!.records })).toEqual(vector);
-        expect(await runVector(subject, file, vector!)).toEqual({ outcome: vector!.outcome, records: vector!.records });
+        // Run as any implementation runs it: the runner hands the case to run(file, case), and compares by the file's rule.
+        const run = (f: unknown, v: unknown) => runVector(subject, f as OperationVectorFile, v as OperationVector);
+        expectCaseMatches(await runCase(file, vector!, { run }), file.compare);
       };
       const gap = harness.knownGaps?.[id];
       const intermittent = harness.knownIntermittent?.[id];

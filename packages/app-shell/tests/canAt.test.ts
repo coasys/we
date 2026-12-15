@@ -60,6 +60,28 @@ describe('canAt', () => {
     expect(answer.closed.find((a) => a.name === 'TaskBlock.delete')).toMatchObject({ why: 'not-permitted' });
   });
 
+  it('opens every write, and any field of one, where nobody is held to the rules, read or not', () => {
+    for (const loaded of [true, false]) {
+      const free = { ...host(), policy: () => ({ ...view(loaded), enforced: false }) };
+      const answer = canAt({ record: theirs, entity: 'TaskBlock' }, free) as CanAnswer;
+      expect(answer.status).toEqual({ state: 'ready' });
+      expect(answer.closed).toEqual([]);
+      expect(answer.pending).toEqual([]);
+      expect(answer.actions.find((a) => a.name === 'TaskBlock.edit')?.send?.params).toEqual([
+        { name: 'fields', type: 'object', rules: [] },
+      ]);
+      expect(can({ action: 'Policy.edit' }, free)).toBe(true);
+      expect(why({ action: 'TaskBlock.delete', record: theirs }, free)).toBeNull();
+    }
+    // What a kind of record is, is not a rule of the space's: an append-only one stays closed.
+    const ledger = { ...host(standing({ recordType: () => ({ relations: [], appendOnly: true }) })) };
+    const free = { ...ledger, policy: () => ({ ...view(), enforced: false }) };
+    expect((canAt({ record: theirs, entity: 'Entry' }, free) as CanAnswer).closed.map((c) => c.why)).toEqual([
+      'append-only',
+      'append-only',
+    ]);
+  });
+
   it('says pending, and refuses nothing, before the rules arrive', () => {
     const answer = canAt({ record: mine, entity: 'TaskBlock' }, host(standing(), false)) as CanAnswer;
     expect(answer.status.state).toBe('loading');
@@ -220,6 +242,7 @@ describe('can and why, as one action of canAt', () => {
     const admin = { ...host(s), policy: () => ({ ...view(), roles: ['admin'] }) };
     expect(can({ action: 'Wiring.edit' }, admin)).toBe(true);
     expect(why({ action: 'Wiring.edit' }, host(s))?.why).toBe('not-permitted');
+    expect(can({ action: 'Wiring.edit' }, { ...host(s), policy: () => ({ ...view(), enforced: false }) })).toBe(true);
     // The record itself is still kept as it was written.
     const answer = canAt({ record: mine, entity: 'Wiring' }, admin) as CanAnswer;
     expect(answer.closed.map((a) => a.why)).toContain('append-only');

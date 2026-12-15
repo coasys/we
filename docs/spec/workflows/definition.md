@@ -34,13 +34,14 @@
 }
 ```
 
-| Key           | Value                                                                                                                                                                                                          |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`        | REQUIRED. The workflow's name within its dataset: letters and digits.                                                                                                                                          |
-| `entities`    | REQUIRED. The record types a record moved through it may be. `[]`: any record.                                                                                                                                 |
-| `states`      | REQUIRED. The [states](#states), in order, at least one. A record the workflow has not seen starts in the first, unless whoever moves it says where it already stands ([Moves](moves.md#entering-a-workflow)). |
-| `transitions` | REQUIRED. The only [moves](#transitions) that may be asked for; who may ask is the policy's ([Moves](moves.md#who-may-ask)). A set: its order means nothing.                                                   |
-| `hint`        | One sentence on what the workflow is about.                                                                                                                                                                    |
+| Key           | Value                                                                                                                                                                                                                                                                                     |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`        | REQUIRED. The workflow's name within its dataset: letters and digits.                                                                                                                                                                                                                     |
+| `entities`    | REQUIRED. The record types a record moved through it may be. `[]`: any record.                                                                                                                                                                                                            |
+| `states`      | REQUIRED. The [states](#states), in order, at least one. A record the workflow has not seen starts in the first, unless whoever moves it says where it already stands ([Moves](moves.md#entering-a-workflow)).                                                                            |
+| `transitions` | REQUIRED. The only [moves](#transitions) that may be asked for; who may ask is the policy's ([Moves](moves.md#who-may-ask)). A set: its order means nothing.                                                                                                                              |
+| `hint`        | One sentence on what the workflow is about.                                                                                                                                                                                                                                               |
+| `operation`   | _Level: runs._ The declared operation this workflow is short for, by its qualified name: an operation needing agreement ([Operations: format](../operations/format.md#agreement)). Its runs are [opened](moves.md#opened-runs), one per invocation; a record has no run of its own in it. |
 
 ## States
 
@@ -82,7 +83,9 @@ record entering it calls: `{ "call": "<namespace>.<name>", "args"?: { … } }`. 
 - **`this`** is the record that completed, as it stands when the operation runs: its fields, its
   relations as ids, `id` and `author`.
 - **`receipt`** is the move that completed it: `workflow`, `record`, `from`, `to`, `by` (the person
-  whose ask made the move), `approvers`, `evidence`, `at` (when, as RFC 3339 text) and `note`.
+  whose ask made the move), `approvers`, `evidence`, `at` (when, as RFC 3339 text) and `note`; for an
+  [opened run](moves.md#opened-runs), also `run` (its address) and `params` (what it was opened with),
+  and `record` only when the run is about one. A run about no record has no `this`.
 
 The operation runs as `by`, under the dataset's policy like any write of theirs, and reads only
 within the **closed list**: the record, the records its relations reach, and what the run makes
@@ -211,7 +214,9 @@ An engine MUST refuse to install a definition, changing nothing, when:
   name, or its `args` are not an object; or the engine does not declare the completion level;
 - the operation an `onComplete` calls is not registered, its args read a name other than `this` and
   `receipt`, or it, or an operation it calls, has a `find` that is neither scoped nor names its
-  records by id ([Operations: the closed list](../operations/execution.md#the-closed-list)).
+  records by id ([Operations: the closed list](../operations/execution.md#the-closed-list));
+- it has an `operation` that is not an operation's qualified name, or no state's `onComplete` calls
+  it; or the engine does not declare the runs level.
 
 Installing a definition **replaces** the workflow's previous one, never merges with it: a rule left
 over from an earlier version beside the new one is not a stricter rule, it is two rules. Installing
@@ -222,7 +227,8 @@ an unchanged definition changes nothing.
 Implemented by: [`workflows.ts`](../../../packages/backend-system/shared/src/workflows.ts)
 (`WorkflowDefinition`, `Requirement`, `validateWorkflowDefinition`);
 [`consensus.ts`](../../../packages/backend-system/shared/src/consensus.ts) (`consensusHolds`, the one test of a rule every engine and `canAt()` share).
-Pinned by: `workflows.definition-round-trip`, `workflows.evidence`, `workflows.revoked-holder` in the backend conformance suite, the completion vectors ([`completion.json`](../../../packages/backend-system/conformance/vectors/workflows/completion.json), `workflows.completion.*`: a completion calling an operation, reading through relations, a read off the closed list refused when it runs and when installed, an operation that fails, a completion the policy refuses), and the consensus
+Pinned by: the [workflow vectors](conformance.md) `definition-round-trip` and `evidence`;
+`workflows.revoked-holder` in the backend conformance suite; the completion vectors ([`completion.json`](../../../packages/backend-system/conformance/vectors/workflows/completion.json), `workflows.completion.*`: a completion calling an operation, reading through relations, a read off the closed list refused when it runs and when installed, an operation that fails, a completion the policy refuses); and the consensus
 vectors ([`consensus.json`](../../../packages/backend-system/conformance/vectors/workflows/consensus.json):
 ties, nobody holding a role, a revoked holder, a changed mind), which the suite replays against every
 engine declaring the consensus level (`workflows.consensus.*`).

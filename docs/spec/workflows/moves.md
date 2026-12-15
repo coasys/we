@@ -114,6 +114,36 @@ as theirs. A second completion of the same move would make the records the first
 ids (the invocation id derives from the workflow, the record and the move), and is refused rather than
 made twice.
 
+## Opened runs
+
+_Level: runs._ A record's own run is one per record per workflow, and a final state completes it once.
+An operation needing agreement is invoked many times on one record — every member's vote in one poll
+— and each invocation must complete once, with its own args. So a run can also be **opened** apart
+from records:
+
+`open(workflow, { to, record?, params?, note? })` opens a new run in the workflow's first state and asks
+it into `to` as the opener, as one call:
+
+1. Opening is judged by the dataset's policy as `F.start`, and the opener's ask as `F.to.propose`, both
+   on `record` when the run is about one. If either is refused, nothing is kept.
+2. The ask is then taken as any first ask is ([Asking for a move](#asking-for-a-move)). If it is refused
+   (`not-allowed`, `unwired`, `unmet`), nothing is kept and the answer's `run` is `null`.
+3. Otherwise the run is kept, with `params` and `record`, and the answer is `{ run, result }`: the run's
+   **address**, a new one for every call, and what the ask came to — `waiting`, or `moved` (completed,
+   when the rule held at once).
+
+Every later ask, vote against, withdrawal and history read addresses the run by that address, where a
+record's own run is addressed by the record's id. A watch lists an opened run as an item whose
+`record` is its address and whose `opened` is `{ record?, params?, by }`.
+
+**The params stay with the run until it completes**, and its completion reads them as
+`receipt.params` ([Definition: completion](definition.md#completion)); the record it is about, when it
+is about one, is the completion's `this`, and what counts a part (`{ part }`) counts the people holding
+that part in it. A run about no record has no `this`, and a part counts nobody.
+
+In a workflow that is short for an operation (`operation`), every run is opened: an ask addressed to a
+record rather than a run is refused `not-allowed`.
+
 ## Voting against
 
 `vote(workflow, record, to, value)` records the caller's vote against a move (`reject`) or their
@@ -174,7 +204,7 @@ Implemented by: [`workflows.ts`](../../../packages/backend-system/shared/src/wor
 [`entityRegistry.ts`](../../../packages/entities/src/entityRegistry.ts) (`checkFlowAction`, which each
 engine asks); [`spacePolicy.ts`](../../../packages/app-shell/src/shared/spacePolicy.ts)
 (`createFlowCheck`, which WE's host registers).
-Pinned by: `workflows.move-and-watch`, `workflows.enter-where-it-stands`,
-`workflows.waiting-and-withdraw`, `workflows.remove-refused-with-records`, `workflows.asks-judged`,
-`workflows.vote-against`, the `workflows.consensus.*` and `workflows.completion.*` vectors in the backend
-conformance suite.
+Pinned by: the [workflow vectors](conformance.md) `move-and-watch`, `enter-where-it-stands`,
+`waiting-and-withdraw`, `remove-refused-with-records`, `unwired` and `vote-against`;
+`workflows.asks-judged` in the backend conformance suite; and the `workflows.consensus.*` and
+`workflows.completion.*` vectors.
