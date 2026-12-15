@@ -23,7 +23,7 @@ const OTHER = 'b'.repeat(64);
 
 const bundle = (extra: Record<string, unknown> = {}) => ({
   format: 'we-bundle',
-  formatVersion: 3,
+  formatVersion: 4,
   id: 'pictures',
   version: '1.0.0',
   name: 'Pictures',
@@ -101,18 +101,18 @@ describe('what is wrong with a carrier’s files', () => {
 });
 
 describe('a bundle with files', () => {
-  it('reads one in format 3 and says format 3 for one that has files', () => {
+  it('reads one in format 4 and says format 4 for one that has files', () => {
     expect(readBundle(bundle()).problems).toEqual([]);
     const ping = { description: '', steps: [] };
     expect(bundleFormatVersionFor({ assets: { [HASH]: { type: 'image/jpeg', size: 1 } }, operations: { ping } })).toBe(
-      3,
+      4,
     );
     expect(bundleFormatVersionFor({ operations: { ping } })).toBe(2);
     expect(bundleFormatVersionFor({ assets: {} })).toBe(1);
   });
 
   it('refuses files in an older format, and a file read from elsewhere that leans on a deployment’s copy', () => {
-    expect(messages(readBundle(bundle({ formatVersion: 2 })).problems)).toContain('Files need bundle format 3');
+    expect(messages(readBundle(bundle({ formatVersion: 3 })).problems)).toContain('Files need bundle format 4');
     const served = bundle({ assets: { [HASH]: { type: 'image/jpeg', size: bytes.length } } });
     expect(readBundle(served).bundle).toBeNull();
     expect(readBundle(served, { servedAssets: true }).problems).toEqual([]);

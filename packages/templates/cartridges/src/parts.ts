@@ -8,8 +8,9 @@ export const ADD_LOCALS: Record<string, LocalStateField> = { [ADDING]: { type: '
 
 /**
  * Making one, from the section that lists them: the button opens {@link addForm} on its kind.
+ * `label` and `entity` are written out, or an expression where the kind is the page's own focus.
  */
-export const addButton = (label: string, entity: string, icon: string): SchemaNode => ({
+export const addButton = (label: string | { $: string }, entity: string | { $: string }, icon: string): SchemaNode => ({
   type: 'we-button',
   props: {
     variant: 'solid',

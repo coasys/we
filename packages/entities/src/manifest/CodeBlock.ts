@@ -5,7 +5,6 @@ export const CodeBlock: CoreEntityDef = {
   entity: {
     blockable: true,
     description: 'A snippet of code, with its language',
-    flag: { predicate: 'we://flag', value: 'we://code_block' },
     authoring: { fields: ['title', 'language', 'code'] },
     properties: {
       code: { type: 'string', predicate: 'we://code', control: 'textarea', required: true, default: '' },

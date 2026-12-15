@@ -15,8 +15,11 @@
  * of its own in WE's file.
  */
 import type { OperationDefinition } from '@we/backend-shared';
-import { effectSummary, type OperationEffects } from '@we/entities';
+import { callsOf, effectSummary, type OperationEffects } from '@we/entities';
 import { CORE_OPERATIONS } from '@we/entities/manifest';
+
+import { permissionOf as readPermission } from '../../runners/operations.mjs';
+import { operationsHeader } from '../vectorSets';
 
 /**
  * The table the format's cases are read through: an example host's, over the cases' neutral entities,
@@ -237,13 +240,47 @@ const SUITE_CASES: EffectCase[] = [
   },
 ];
 
+/** Code-point order: the one every language reproduces. */
+const byCodePoint = (a: string, b: string) => {
+  const x = Array.from(a, (char) => char.codePointAt(0)!);
+  const y = Array.from(b, (char) => char.codePointAt(0)!);
+  for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return x.length - y.length;
+};
+
+/**
+ * WE's own operations that `operations` call, at any depth, by qualified name in code-point order: what
+ * a vector carries so that a runner resolves every call from the file.
+ */
+export function coreCalls(operations: Record<string, OperationDefinition>): Record<string, OperationDefinition> {
+  const found: Record<string, OperationDefinition> = {};
+  const visit = (current: OperationDefinition) => {
+    for (const name of callsOf(current)) {
+      const callee = name.startsWith('core.') ? CORE_OPERATIONS[name.slice('core.'.length)] : undefined;
+      if (!callee || name in found) continue;
+      found[name] = callee;
+      visit(callee);
+    }
+  };
+  for (const op of Object.values(operations)) visit(op);
+  return Object.fromEntries(
+    Object.keys(found)
+      .sort(byCodePoint)
+      .map((key) => [key, found[key]]),
+  );
+}
+
 const CORE_CASES: EffectCase[] = Object.keys(CORE_OPERATIONS)
   .sort()
-  .map((name) => ({
-    id: `effects.core-${name}`,
-    note: `WE’s core.${name}`,
-    operation: CORE_OPERATIONS[name],
-  }));
+  .map((name) => {
+    const calls = coreCalls({ [name]: CORE_OPERATIONS[name] });
+    return {
+      id: `effects.core-${name}`,
+      note: `WE’s core.${name}`,
+      operation: CORE_OPERATIONS[name],
+      ...(Object.keys(calls).length ? { calls } : {}),
+    };
+  });
 
 /** The format's cases, over neutral entities. */
 export const EFFECT_CASES: EffectCase[] = SUITE_CASES;
@@ -251,26 +288,19 @@ export const EFFECT_CASES: EffectCase[] = SUITE_CASES;
 /** WE's core operations, one case each, read through WE's table. */
 export const CORE_EFFECT_CASES: EffectCase[] = CORE_CASES;
 
-/** A case's summary, its callees resolved from the case and from WE's core operations. */
+/** A case's summary, its callees resolved from the case's `calls` alone, as any runner resolves them. */
 export function summaryOf(c: Pick<EffectCase, 'operation' | 'calls'>): OperationEffects {
-  return effectSummary(c.operation, {
-    operations: (name) =>
-      c.calls?.[name] ?? (name.startsWith('core.') ? CORE_OPERATIONS[name.slice('core.'.length)] : undefined),
-  });
+  return effectSummary(c.operation, { operations: (name) => c.calls?.[name] });
 }
 
-/** What invoking it needs, read from the summary through the file's table by the spec's rule. */
-export function permissionOf(summary: OperationEffects, groups = EFFECT_GROUPS): EffectPermission {
-  let widest = 0;
-  for (const entity of Object.keys(summary.entities))
-    widest = Math.max(widest, groups.width.indexOf(groups.entities[entity] ?? groups.default));
-  return {
-    group: groups.width[widest],
-    chosen: Object.keys(summary.categories).sort(),
-    destructive: summary.destructive,
-    writes: Object.keys(summary.entities).length > 0 || Object.keys(summary.categories).length > 0,
-  };
-}
+/**
+ * What invoking it needs, read from the summary through the file's table by the spec's rule: the
+ * runner's own reading, so WE records the vectors by the rule every runner applies.
+ */
+export const permissionOf: (summary: OperationEffects, groups?: typeof EFFECT_GROUPS) => EffectPermission = (
+  summary,
+  groups = EFFECT_GROUPS,
+) => readPermission(summary, groups);
 
 /**
  * A file of effect vectors: the table, and per case its definition, callees, summary and permission.
@@ -280,7 +310,12 @@ export function permissionOf(summary: OperationEffects, groups = EFFECT_GROUPS):
 export function recordEffects(profile: 'format' | 'we-core' = 'format') {
   const groups = profile === 'format' ? FORMAT_EFFECT_GROUPS : EFFECT_GROUPS;
   return {
-    version: 1,
+    ...operationsHeader(
+      profile === 'format' ? './effects.schema.json' : '../effects.schema.json',
+      profile === 'format'
+        ? 'Operation definitions and what they may write: summarise each case’s operation, resolving every call from the case’s calls, compare with summary, and read permission from the summary through groups.'
+        : 'WE’s core operations and what they may write, one case each, read through WE’s permission table: summarise each, resolving every call from the case’s calls, compare with summary, and read permission through groups.',
+    ),
     groups,
     cases: (profile === 'format' ? EFFECT_CASES : CORE_EFFECT_CASES).map((c) => {
       const summary = summaryOf(c);

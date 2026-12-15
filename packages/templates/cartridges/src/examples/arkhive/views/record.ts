@@ -261,7 +261,7 @@ export const recordView: TemplateSchema & { id: string } = {
     segment: 'record',
     requires: {
       catalogs: { core: '^1' },
-      contracts: { navigation: '^0.5', 'view-state': '^0.3', workflows: '^0.3' },
+      contracts: { navigation: '^0.5', 'view-state': '^0.4', workflows: '^0.6' },
       modules: ['capture'],
     },
   },

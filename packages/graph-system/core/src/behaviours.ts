@@ -357,10 +357,13 @@ export function connectNodesBehaviour(rawOptions?: Record<string, unknown>): Beh
       reset(ctx);
       // A click, not a drag: nothing to connect, and the press is still this gesture's to end.
       if (!moved) return true;
-      // A node cannot be connected to itself, and a release on empty canvas is an abandoned
-      // gesture rather than a connection to nothing. Both end quietly: the line goes and no event
-      // is emitted, so nothing opens a dialog about a connection the user did not make.
-      if (!target || target === source) return;
+      // A release on empty canvas asks for a new node there, connected to this one: `edgeDrop`.
+      if (!target) {
+        ctx.emit({ type: 'edgeDrop', source: { id: source, kind: 'entity', type: '' }, at: ctx.toWorld(input.at) });
+        return true;
+      }
+      // A node cannot be connected to itself: the line goes and no event is emitted.
+      if (target === source) return;
       ctx.emit({
         type: 'edgeCreate',
         source: { id: source, kind: 'entity', type: '' },

@@ -142,7 +142,7 @@ describe('the two compilers agree', () => {
       const entry = byName.get(name);
       if (entry === undefined || typeof cls !== 'function' || !(cls as unknown as Shaped).generateSHACL) continue;
       for (const prop of shapeOf(cls).properties) {
-        if (prop.hasValue !== undefined) continue; // the type flag is minted, not declared
+        if (prop.hasValue !== undefined) continue; // the type statement is written, not declared
         const declared = entry.properties.find((p) => p.name === prop.name);
         expect(
           { entity: name, prop: prop.name, in: prop.in ?? null },

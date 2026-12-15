@@ -5,6 +5,22 @@ A **space template** owns the chrome, the arrangement and the route table, and s
 go. Both are `TemplateSchema`; `meta.role` (`'space'` or `'view'`) is the difference, and absent
 means a space template.
 
+## Which one do I use?
+
+A **page** is a place: what is drawn at an address. A **view** is a piece of interface that can fill a
+place. Ask what should be able to change:
+
+| What you are adding                                                         | Use                                                               | Who decides what is there                                 |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------- |
+| A screen that is part of this space template's own design                   | A route the template writes: `{ path: '/board', … }`              | The template's author                                     |
+| A list of destinations the community picks and orders, such as tabs         | [`{ path: '$views' }`](#how-a-space-template-places-its-views)    | The community; each member may hide one for themselves    |
+| One place whose content can be swapped, such as a flow page or a side panel | [`$viewSlot`](#view-slots-one-place-several-views)                | The community; a reader may choose another for themselves |
+| A page for one record: a task, a goal, a call                               | [A view that draws the record](#a-records-own-page), and no route | The template, else any view here that draws the type      |
+
+Every view `$views` lists gets a page, but not every page comes from a view, and a view in a slot has no
+page of its own: a slot can sit in a panel. Both markers are expanded before anything is drawn, so the
+router sees ordinary routes and the renderer ordinary nodes.
+
 ## Why this exists
 
 Views used to be routes hardcoded inside the space template, listed twice — once as a `routes`
@@ -49,10 +65,14 @@ opening the same URL would disagree about whether it exists.
 routes: [{ path: VIEWS_MARKER }]; // '$views'
 ```
 
-`expandViewRoutes` replaces the marker with one route per resolved view, at `/<segment>`, plus the
-index redirect. The redirect comes from the expansion rather than from the space template on purpose: it has
-to follow the list, or a community that turns off whichever view their space template happened to name
-lands on a 404 in their own space.
+`expandViewRoutes` replaces the marker with one route for each view that could be drawn here, at
+`/<segment>`, plus the host's own pages (a record's) and a route for the space's bare address.
+
+**No redirect is written into the table.** Opening a space lands on the first view in the reader's own nav because an
+effect in `TemplateProvider` moves the address there, and it moves anyone off a view the community has
+turned off the same way. With no view in their nav there is nowhere to go, so the address stays. A redirect would name a view, so the table would change whenever one was switched on or
+off, and a changed table remounts the router and everything under it. For the same reason a view that is
+turned off keeps its route, and says it is not in this space.
 
 A space template may have no marker at all — the showcase templates don't, and a Discord-shaped space having
 channels rather than views is a design rather than an omission. `usesViews` on each row of
@@ -133,9 +153,13 @@ record is now decided in rungs, most specific first (`schema-system/shared/src/r
 1. **The template's own map**, `meta.recordViews`: `'Entity'` or `'Entity:kind'` to a view node of
    the template's, or to the id of a view available here. These nodes are the template's, judged and
    drawn with it, and never views a space switches on.
-2. **Any view available here that says what it draws**, `meta.draws: { entity, kind? }` — one a
-   module, a bundle or the space brings.
+2. **Any view available here that says it draws the type**,
+   `meta.draws: [{ subject: 'record', entity, kind? }]` — one a module, a bundle or the space brings.
 3. **The generic page.**
+
+The page is a [view slot](#view-slots-one-place-several-views) too, so a reader's choice
+(`?view-record=<view id>`) and the community's for that type come before all three. The community's is
+kept in `Space.slotViews` under `record:<Entity>[:<kind>]`; the space's settings do not offer it yet.
 
 A view for a kind wins over one for the whole entity. The kind is a field of the record, which a
 route cannot read before it has loaded the record, so a link to a kinded record carries it in the
@@ -144,8 +168,41 @@ address: `?id=…&kind=call`.
 **The view says what it draws, never the model.** A model is data every reader of the space carries —
 bots, other apps — and a view named from it would only work for views the host already has. The
 direction is the polls module's (its card draws `Poll`; `Poll` names nothing), and a type nothing
-claims falls back to the generic page. A community choosing a view per type would be a rung between
-the first two; not yet.
+claims falls back to the generic page.
+
+### A list, and a page for each record in it
+
+A backlog whose rows open a work item, an outline whose goals open a goal. Write two views, joined by the
+record's address:
+
+```ts
+// The record's page: says what it draws, and reads the record it was handed.
+meta: { role: 'view', draws: [{ subject: 'record', entity: 'WorkItem' }], … },
+$queries: { item: { entity: 'WorkItem', where: { id: { $: 'subject.id' } }, when: { $: 'subject.id' }, limit: 1 } },
+
+// A row in the list: goes to the record's address.
+onClick: {
+  $invoke: 'navigation.navigate',
+  args: ['~/record/WorkItem', { $: '{ query: { id: item.id } }' }],
+}
+```
+
+- **The page reads `subject`, never the address.** It then draws the record wherever it is handed one: the
+  record page, or a slot that accepts that type. A page that reads a parameter of its own, `?item=`,
+  works only where something writes that parameter.
+- **The query waits for the id.** A `where` value that is missing is dropped, so without `when` an address
+  with no id would draw some other record.
+- **The list navigates.** The record gets an address to share, and Back returns to the list. The link
+  works anywhere in the space the list, or the page itself, is drawn. Setting `view-<slot>` instead works only while
+  that slot is on screen; anywhere else the press does nothing. `setParam` also replaces the history
+  entry unless told `{ push: true }`, so Back would skip the list.
+- **`draws` says what the view is handed, and nothing else.** A page for one record does not draw the
+  space. Saying it does, so that a slot showing the space will offer it, puts a page with no record in
+  that slot's switcher.
+
+The kit's `recordLink` is a button with a real `href` to the same page, for a list that is also drawn
+outside the space's own router, in Settings. It writes the id into the address as it is, so an id holding
+`&`, `+`, `#` or `%` arrives changed; `navigate` encodes it.
 
 ## View slots: one place, several views
 
@@ -167,6 +224,14 @@ different flow builder installs a view rather than forking the space template:
 community's (`Space.slotViews`, chosen under Settings → a space → Views → Default views, written by
 `core.setSlotView`), then the template's `default`.
 
+**Where they are listed.** The Coasys sidebar lists every view under Social DNA, under "This space"
+(a bundle's data does not say which views it brings), after its Shapes and Flows. Pressing one shows it
+in its part, and its pencil edits it. An admin drags a row from there into the Space list under the
+Feed and Calls, which is the space's own, ordered list of placed views: `Space.placedViews`, a list of
+`<slot id>|<view id>` pairs written by `core.placeView` and `core.removePlacedView`. It is not
+`enabledViews`, which is the list of routable sections. Placing a view changes nothing about which
+view shows in a slot.
+
 **Which views fit.** A view says what it can be handed in `meta.draws`, a list of
 `{ subject: 'space' | 'record' | 'agent', entity?, kind? }`, and a slot offers only views whose
 entry matches its `accepts`. A slot that takes any record (the record page, an inspector) checks the
@@ -179,7 +244,7 @@ handed the space queries whatever it likes. Reading the subject rather than the 
 a view written for one space template work in another, whose addresses are its own.
 
 **Kept parameters.** A space template names the address parameters that say how its reader is
-looking rather than what at — Coasys's Page or Canvas — in `meta.keepParams`, and the host carries
+looking rather than what at — a reading mode, say — in `meta.keepParams`, and the host carries
 them, and every `view-<slot>` choice, on each navigation inside the space. No link has to.
 
 `expandViewSlots` (`packages/schema-system/shared/src/viewSlots.ts`) turns each slot into ordinary
