@@ -28,6 +28,14 @@ export interface ValidateCase {
   /** Judge `document` as one of the deployment's own space or view templates. */
   builtIn?: true;
   /**
+   * Judge `document` as a template this bundle carries: the bundle declares these record types,
+   * workflows and operations (an operation by its bare name, which the bundle's templates call as
+   * `<id>.<name>`). Their IRIs are the bundle's: `we://bundle/<id>/<Name>` for a record type, and
+   * `we://bundle/<id>/workflows/<name>` and `…/operations/<name>`. The recorder also records `filled`:
+   * the `meta.requires` lists a tool derives from the body, the bundle's names and the core catalog's.
+   */
+  bundle?: { id: string; recordTypes?: string[]; workflows?: string[]; operations?: string[] };
+  /**
    * Why the rule the case pinned no longer holds. A retired case keeps its id, so nothing reuses it,
    * and is recorded with nothing to compare.
    */
@@ -70,7 +78,7 @@ const C = (
   id: string,
   note: string,
   document: unknown,
-  opts: Pick<ValidateCase, 'warnings' | 'modules' | 'builtIn' | 'retired'> = {},
+  opts: Pick<ValidateCase, 'warnings' | 'modules' | 'builtIn' | 'bundle' | 'retired'> = {},
 ): ValidateCase => ({
   id,
   note,
@@ -653,6 +661,93 @@ export const VALIDATE_CASES: ValidateCase[] = [
     'validate.requires.recordTypes.computed',
     'a type chosen at run time is generic over the space and needs no entry',
     querying(requiring({ contracts: [] }, [text('x')]), { $: "'Post'" }),
+  ),
+  /* ── meta.requires: every name the body uses is listed, whoever provides it ───────────────── */
+  C(
+    'validate.requires.recordTypes.builtin-unlisted',
+    'a built-in record type the template uses is listed like any other: unlisted, it is an error',
+    querying(requiring({ contracts: [], catalogs: ['core'] }, [text('x')]), 'TaskBlock'),
+  ),
+  C(
+    'validate.requires.recordTypes.builtin-listed',
+    'a built-in record type listed at its own IRI is valid',
+    querying(
+      requiring({ contracts: [], catalogs: ['core'], recordTypes: { TaskBlock: 'we://TaskBlock' } }, [text('x')]),
+      'TaskBlock',
+    ),
+  ),
+  C(
+    'validate.requires.recordTypes.bundle-own-unlisted',
+    "a record type the template's own bundle declares is listed too: the bundle satisfies the entry, it does not excuse it",
+    querying(requiring({ contracts: [], catalogs: ['core'] }, [text('x')]), 'Sighting'),
+    { bundle: { id: 'birds', recordTypes: ['Sighting'] } },
+  ),
+  C(
+    'validate.requires.recordTypes.bundle-own-listed',
+    "the bundle's own record type listed at the bundle's IRI is valid",
+    querying(
+      requiring({ contracts: [], catalogs: ['core'], recordTypes: { Sighting: 'we://bundle/birds/Sighting' } }, [
+        text('x'),
+      ]),
+      'Sighting',
+    ),
+    { bundle: { id: 'birds', recordTypes: ['Sighting'] } },
+  ),
+  C(
+    'validate.requires.recordTypes.bundle-own-other-iri',
+    "the bundle's own record type listed under another IRI would make the name mean two things: an error",
+    querying(
+      requiring({ contracts: [], catalogs: ['core'], recordTypes: { Sighting: 'https://birds.example/#Sighting' } }, [
+        text('x'),
+      ]),
+      'Sighting',
+    ),
+    { bundle: { id: 'birds', recordTypes: ['Sighting'] } },
+  ),
+  C(
+    'validate.requires.operations.unlisted',
+    "an operation the template calls is listed, the bundle's own and the core catalog's alike",
+    requiring({ contracts: [], catalogs: ['core'] }, [
+      { type: 'we-button', props: { onClick: { $invoke: 'ops.birds.logSighting' } }, children: ['Log'] },
+      { type: 'we-button', props: { onClick: { $invoke: 'ops.core.createRecord' } }, children: ['New'] },
+    ]),
+    { bundle: { id: 'birds', operations: ['logSighting'] } },
+  ),
+  C(
+    'validate.requires.operations.listed',
+    "operations listed at their declarers' IRIs are valid",
+    requiring(
+      {
+        contracts: [],
+        catalogs: ['core'],
+        operations: {
+          'birds.logSighting': 'we://bundle/birds/operations/logSighting',
+          'core.createRecord': 'we://operations/createRecord',
+        },
+      },
+      [
+        { type: 'we-button', props: { onClick: { $invoke: 'ops.birds.logSighting' } }, children: ['Log'] },
+        { type: 'we-button', props: { onClick: { $invoke: 'ops.core.createRecord' } }, children: ['New'] },
+      ],
+    ),
+    { bundle: { id: 'birds', operations: ['logSighting'] } },
+  ),
+  C(
+    'validate.requires.workflows.unlisted',
+    "a workflow the template names is listed, the bundle's own included",
+    requiring({ contracts: ['workflows'], catalogs: ['core'] }, [
+      {
+        type: 'we-button',
+        props: { onClick: { $invoke: 'workflows.start', args: ['review', 'r1'] } },
+        children: ['Start'],
+      },
+    ]),
+    { bundle: { id: 'birds', workflows: ['review'] } },
+  ),
+  C(
+    'validate.requires.absent-names-unchecked',
+    'a template that writes no requires is written for one host, and is not held to listing what it names',
+    querying(template([text('x')]), 'TaskBlock'),
   ),
   C(
     'validate.module-function.clash',

@@ -10,6 +10,7 @@
 import { resolveStyle } from '@we/graph-core';
 import {
   buildValidationContext,
+  bundleNameSources,
   bundleThemes,
   contextData,
   evaluateExpression,
@@ -20,6 +21,7 @@ import {
   readBundle,
   type SchemaNode,
   validateSemantic,
+  withBundle,
   withEntities,
 } from '@we/schema-shared';
 import {
@@ -54,17 +56,21 @@ import { treeSection } from './coasys/space/tree.ts';
 import { callBarAside, callPage, spaceRoutes } from './coasys/space/views.ts';
 import { WE_VOCABULARY } from './coasys/space/vocabulary.ts';
 import { examples, toExampleEntry } from './examples/index.ts';
-import { type Cartridge, cartridgeBundles, coasys, fieldGuide, toolLibrary } from './index.ts';
+import { type Cartridge, cartridgeBundles, coasys, fieldGuide, toBundle, toolLibrary } from './index.ts';
 
+/**
+ * A cartridge's space template and sections, judged as the bundle carries them — with every name they
+ * use listed in `meta.requires`, filled from the body as the bundle is built — and with the bundle's
+ * own names known. Without them, its sources as written, judged by a validator that knows none of its
+ * shapes.
+ */
 function errorsFor(cartridge: Cartridge, withShapes: boolean): string[] {
   const base = buildValidationContext(contextData);
-  const context = withShapes
-    ? withEntities(
-        base,
-        cartridge.shapes.map((shape) => shape.name),
-      )
-    : base;
-  return [cartridge.spaceTemplate, ...cartridge.views].flatMap((template) =>
+  const bundle = toBundle(cartridge);
+  const [context, templates] = withShapes
+    ? [withBundle(base, bundleNameSources(bundle)), bundle.templates ?? []]
+    : [base, [cartridge.spaceTemplate, ...cartridge.views]];
+  return templates.flatMap((template) =>
     validateSemantic(template, context)
       .errors.filter((e) => e.severity === 'error')
       .map((e) => `${template.id}: ${e.path}: ${e.message}`),
@@ -140,9 +146,10 @@ describe('the Coasys cartridge', () => {
     must validate as it stands — the app around every space, the space template with its pages, and
     the pages of the app's own.
   */
-  it('is valid as it stands', () => {
-    const context = buildValidationContext(contextData);
-    const errors = [coasys.app!, coasys.spaceTemplate, ...(coasys.pages ?? [])].flatMap((template) =>
+  it('is valid as it stands, with every name its templates use listed as the bundle carries them', () => {
+    const bundle = toBundle(coasys);
+    const context = withBundle(buildValidationContext(contextData), bundleNameSources(bundle));
+    const errors = [bundle.app!, ...(bundle.templates ?? []), ...(bundle.pages ?? [])].flatMap((template) =>
       validateSemantic(template, context)
         .errors.filter((e) => e.severity === 'error')
         .map((e) => `${template.id}: ${e.path}: ${e.message}`),

@@ -90,6 +90,15 @@ The ROOT node carries two more, and both are required:
   function catalogs it calls (calendar, reactions, …; see "Host functions" below); wherever contracts
   or functions is written, a catalog it calls and does not list is an error. Leave requires out for a
   template written for WE alone.
+  recordTypes, workflows and operations list every record type, workflow and operation the template
+  names, whoever provides it, name to IRI: WE's own ("TaskBlock": "we://TaskBlock",
+  "core.createRecord": "we://operations/createRecord"), a module's ("Poll": "we://module/polls/Poll"),
+  the bundle's own ("Sighting": "we://bundle/birds/Sighting", "birds.logSighting":
+  "we://bundle/birds/operations/logSighting") and the space's. Nothing is exempt: the bundle or WE
+  satisfies an entry, so a view that leaves its bundle still says what it needs. Once requires is
+  written, a name the body uses and a list lacks is an error. The editor and these tools fill the lists
+  from the body when a template is saved or changed, so write the body and leave the lists to them; a
+  name they cannot fill is one only you know the IRI of.
 
 ## View slots: parts of a space another view can take
 

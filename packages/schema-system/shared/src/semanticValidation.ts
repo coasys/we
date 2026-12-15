@@ -28,8 +28,10 @@ import {
   elementCatalogsNamedBy,
   HOST_CONTRACTS,
   mergeNameSources,
+  NAME_KINDS,
   type NameSources,
   requiredNames,
+  unlistedNames,
   WE_APP_CONTRACT_OF,
   WE_APP_CONTRACTS,
   WE_APP_ROOT,
@@ -103,8 +105,8 @@ export type ValidationContext = {
   movedMembers: Map<string, string>;
   entityNames: Set<string>;
   /**
-   * WE's built-in record types, by name, to their class IRI. A template may name them without
-   * listing them in `meta.requires.recordTypes`, and may not list one under another IRI.
+   * WE's built-in record types, by name, to their class IRI. A template lists each it names in
+   * `meta.requires.recordTypes` as any other, and may not list one under another IRI.
    */
   coreEntityIris?: Map<string, string>;
   /**
@@ -113,7 +115,10 @@ export type ValidationContext = {
    * a validator tells an author to list a name as, and what tooling fills a template's lists from.
    */
   names?: NameSources;
-  /** The names the bundle carrying the template declares (`withBundle`), at the bundle's IRIs. */
+  /**
+   * The names the bundle carrying the template declares (`withBundle`). A template lists them as it
+   * lists anything else, and may not list one under an IRI other than the bundle's.
+   */
   ownNames?: NameSources;
   dsPropToLayer: Map<string, string>;
   /**
@@ -3570,22 +3575,44 @@ function iriTail(iri: string): string {
   return at === -1 ? '' : iri.slice(at + 1);
 }
 
-/**
- * `meta.requires.recordTypes`, `workflows` and `operations`: each entry an absolute IRI.
- *
- * A record type's IRI is its namespace followed by its name, so the type a space holds under a model
- * entry's IRI is called by the IRI's last segment: an entry whose name differs from it names a type no
- * space can hold under that name. An entry naming one of WE's built-in types must give that type's
- * own IRI, or the body's name would mean two things.
- */
 /** What one entry of each alias list names, for messages. */
 const REQUIRED_KIND = { recordTypes: 'record type', workflows: 'workflow', operations: 'operation' } as const;
 
+/**
+ * `meta.requires.recordTypes`, `workflows` and `operations`: every name the body uses, listed, each at
+ * an absolute IRI.
+ *
+ * Once `requires` is written, every record type, workflow and operation the template names is listed,
+ * whoever provides it: WE, a module, the bundle carrying the template or the space. A bundle or a host
+ * satisfies an entry; nothing exempts one. A template that leaves its bundle, or is drawn by a host
+ * other than WE, has only the list to say what it needs, so a name missing from it is found when the
+ * template is installed rather than when it is drawn. Each is reported where the body first uses it,
+ * with the entry to add where this context knows the name's IRI.
+ *
+ * A record type's IRI is its namespace followed by its name, so the type a space holds under an
+ * entry's IRI is called by the IRI's last segment: an entry whose name differs from it names a type no
+ * space can hold under that name. An entry naming one of WE's built-in types, or one the carrying
+ * bundle declares, must give that one's own IRI, or the body's name would mean two things.
+ */
 function checkRequiredNames(schema: unknown, context: ValidationContext, errors: ValidationError[]): void {
   const lists = requiredNames(schema);
+  if (writesRequires(schema)) {
+    const unlisted = unlistedNames(schema);
+    for (const kind of NAME_KINDS)
+      for (const { name, at } of unlisted[kind]) {
+        const iri = context.names?.[kind][name];
+        errors.push({
+          path: at || 'meta.requires',
+          message: `Uses the ${REQUIRED_KIND[kind]} "${name}", which meta.requires.${kind} does not list. A template lists every ${REQUIRED_KIND[kind]} it uses, even one its bundle or WE provides: ${
+            iri ? `add "${name}": "${iri}".` : `add "${name}" with the IRI it means.`
+          }`,
+          severity: 'error',
+        });
+      }
+  }
   const absolute = /^[a-z][a-z0-9+.-]*:\S+$/i;
-  for (const [kind, list] of Object.entries(lists) as [keyof typeof lists, Record<string, string>][])
-    for (const [name, iri] of Object.entries(list)) {
+  for (const kind of NAME_KINDS)
+    for (const [name, iri] of Object.entries(lists[kind])) {
       const path = `meta.requires.${kind}.${name}`;
       if (!absolute.test(iri)) {
         errors.push({
@@ -3595,6 +3622,13 @@ function checkRequiredNames(schema: unknown, context: ValidationContext, errors:
         });
         continue;
       }
+      const own = context.ownNames?.[kind][name];
+      if (own !== undefined && own !== iri)
+        errors.push({
+          path,
+          message: `"${name}" is this bundle's own ${REQUIRED_KIND[kind]}, ${own}; listing it as ${iri} would make the name mean two things. List it as ${own}.`,
+          severity: 'error',
+        });
       if (kind !== 'recordTypes') continue;
       if (iriTail(iri) !== name)
         errors.push({
@@ -3603,10 +3637,10 @@ function checkRequiredNames(schema: unknown, context: ValidationContext, errors:
           severity: 'error',
         });
       const builtIn = context.coreEntityIris?.get(name);
-      if (builtIn !== undefined && builtIn !== iri)
+      if (own === undefined && builtIn !== undefined && builtIn !== iri)
         errors.push({
           path,
-          message: `"${name}" is WE's built-in type ${builtIn}; listing it as ${iri} would make the name mean two things. Leave built-in types out of the list.`,
+          message: `"${name}" is WE's built-in type ${builtIn}; listing it as ${iri} would make the name mean two things. List it as ${builtIn}.`,
           severity: 'error',
         });
     }

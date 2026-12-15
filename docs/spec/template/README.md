@@ -1,6 +1,6 @@
 # The template format: stable core
 
-**Spec version 1.2.** Template format version: the root's `schemaVersion`, `2`
+**Spec version 1.3.** Template format version: the root's `schemaVersion`, `2`
 ([Degradation and versioning](degradation-and-versioning.md)).
 
 A template is a user interface written as JSON data: a tree of nodes, each naming a component to

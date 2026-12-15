@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { contextData as CONTEXT_DATA } from '../generated/contextData';
-import { buildValidationContext, hostNames, validateSemantic } from '../semanticValidation';
+import { buildValidationContext, hostNames, validateSemantic, withBundle } from '../semanticValidation';
 import { mergeNameSources, recordTypeNeeds, recordTypesNamedBy, unlistedNames, withRequiredNames } from './recordTypes';
 
 const template = (requires: Record<string, unknown>, body: unknown) => ({
@@ -133,6 +133,40 @@ describe('unlistedNames and withRequiredNames', () => {
 describe('meta.requires alias lists in the validator', () => {
   const context = buildValidationContext(CONTEXT_DATA);
   const messages = (schema: unknown) => validateSemantic(schema, context).errors.map((e) => `${e.path}: ${e.message}`);
+
+  it('refuses a built-in type the template names and does not list, saying what to add', () => {
+    const errs = messages(
+      template(
+        { recordTypes: { Sighting: 'https://birds.example/#Sighting' } },
+        {
+          $queries: { tasks: { entity: 'TaskBlock' } },
+        },
+      ),
+    );
+    expect(errs.some((e) => e.includes('"TaskBlock"') && e.includes('"TaskBlock": "we://TaskBlock"'))).toBe(true);
+  });
+
+  it("refuses a bundle's own type, workflow and operation unlisted, and one listed under another IRI", () => {
+    const own = {
+      recordTypes: { Sighting: 'we://bundle/birds/Sighting' },
+      workflows: {},
+      operations: { 'birds.logSighting': 'we://bundle/birds/operations/logSighting' },
+    };
+    const judged = withBundle(context, own);
+    const unlisted = validateSemantic(
+      template({}, { type: 'we-button', props: { onClick: { $invoke: 'ops.birds.logSighting' } } }),
+      judged,
+    ).errors.map((e) => e.message);
+    expect(unlisted.some((m) => m.includes('"Sighting": "we://bundle/birds/Sighting"'))).toBe(true);
+    expect(unlisted.some((m) => m.includes('"birds.logSighting": "we://bundle/birds/operations/logSighting"'))).toBe(
+      true,
+    );
+    const listed = validateSemantic(
+      template({ recordTypes: { Sighting: 'https://elsewhere.example/Sighting' } }, { type: 'Row' }),
+      judged,
+    ).errors;
+    expect(listed.some((e) => e.path === 'meta.requires.recordTypes.Sighting' && e.message.includes('own'))).toBe(true);
+  });
 
   it('lets a template name a type it lists', () => {
     const errs = messages(template({ recordTypes: { Sighting: 'https://birds.example/#Sighting' } }, { type: 'Row' }));
