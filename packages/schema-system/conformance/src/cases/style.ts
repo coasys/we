@@ -161,6 +161,7 @@ const RAW: [Record<string, unknown>, string?][] = [
   [{ flexShrink: 0 }],
   [{ alignSelf: 'flex-start' }],
   [{ opacity: 0.5 }],
+  [{ zoom: '0.7' }],
   [{ scrollbarGutter: 'stable' }],
   [{ direction: 'vertical' }],
   [{ ax: 'between' }, 'row'],

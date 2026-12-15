@@ -6,9 +6,8 @@
  * showcase template, in a deployment that wanted none of them. Generating the imports means an
  * unselected template is never referenced, so the bundler never reaches it.
  *
- * The generated file is committed and diffed in CI, like `coreManifest.ts` and the ai-context
- * outputs: a generated artifact that is not committed is one that differs between two developers'
- * checkouts for reasons neither can see.
+ * The generated file is gitignored: `pnpm build` writes it from the seed, so it is never a
+ * merge conflict between two branches, and CI builds it before anything reads it.
  *
  * Run: `pnpm --filter @we/app-shell generate-templates`
  */
@@ -144,9 +143,8 @@ export const devOnlyTemplateIds: ReadonlySet<string> = new Set();
 /*
   Formatted before writing, following `@we/ai-context`'s generator.
 
-  Not cosmetic: this file is committed and CI diffs generated output against a fresh run. Emitted
-  unformatted, `lint --fix` rewrites it, and the next regeneration then differs from the committed
-  copy — so the diff check fails on a file nobody edited. The other convention in this repo is to
+  Not cosmetic: this file is linted and format-checked in the tree. Emitted unformatted, the format
+  check fails on a file nobody edited, and `lint --fix` rewrites it. The other convention in this repo is to
   put generated sources under `src/generated/**` and lint-ignore them; formatting here is the better
   half of that trade for a file this small, since it stays readable in review.
 */

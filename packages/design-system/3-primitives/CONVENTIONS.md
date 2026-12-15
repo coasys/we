@@ -125,7 +125,7 @@ renders (`overflow: auto` → `visible`, `position: relative` → `static`, `min
 → `auto`, etc.) — regardless of which property it is. This isn't limited to obviously
 "DS-ish" properties like `bg`/`padding`; it includes `position`, `top`/`right`/`bottom`/`left`,
 `z-index`, `flex`, `align-self`, `overflow`/`overflowX`/`overflowY`, `scrollbarWidth`,
-`scrollbarGutter`, and the full visual/flex/typography layers (see `HOST_LAYOUT` /
+`scrollbarGutter`, `zoom`, and the full visual/flex/typography layers (see `HOST_LAYOUT` /
 `BASE_LAYOUT` / `BASE_VISUAL` / `BASE_FLEX` / `BASE_TYPOGRAPHY` in `helpers.ts` for
 the exact lists).
 

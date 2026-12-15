@@ -855,8 +855,8 @@ describe('the workshop template’s call selection', () => {
     */
     const json = JSON.stringify(workshop);
 
-    expect(json).toContain('"arrow-u-up-left"');
-    expect(json).toContain('"arrow-u-up-right"');
+    expect(json).toContain('"arrow-counter-clockwise"');
+    expect(json).toContain('"arrow-clockwise"');
     expect(json).toContain(`!(history.of['canvas:' + (${SPACE_CANVAS_EXPR})].canUndo ?? false)`);
     // Disabled rather than hidden, and each says what it would put back.
     expect(json).toContain(`history.of['canvas:' + (${SPACE_CANVAS_EXPR})].undoLabel`);
@@ -1543,7 +1543,7 @@ describe('the workshop’s canvas', () => {
     // Only with a call on screen: every choice writes against it, so without one the chooser offered
     // a list of things that could only fail.
     expect(canvas).toContain(
-      `"onCanvasDoubleClick":{"$if":{"condition":{"$":"${SPACE_CANVAS_EXPR}"},"then":[{"$setLocal":"newAt","value":{"$":"event"}},{"$setLocal":"chooserOpen","value":true}]}}`,
+      `"onCanvasDoubleClick":{"$if":{"condition":{"$":"${SPACE_CANVAS_EXPR}"},"then":[{"$setLocal":"newAt","value":{"$":"{ x: event.x, y: event.y }"}},{"$setLocal":"newFrom","value":{"$":"event.sourceId ? { id: event.sourceId, type: event.sourceType, title: event.sourceLabel } : null"}},{"$setLocal":"chooserOpen","value":true}]}}`,
     );
     // One searchable grid over the one list — the note, this space's types, then blocks led by tasks
     // and events (see `typePicker`). A composed kind opens the composer, anything else the form.

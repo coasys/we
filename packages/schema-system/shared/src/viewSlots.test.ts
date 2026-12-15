@@ -7,7 +7,10 @@ import {
   fitOf,
   refusedChoice,
   slotCandidates,
+  slotOfViewId,
+  slotOwnViews,
   type SlotView,
+  slotViewId,
   slotViewStarter,
 } from './viewSlots';
 
@@ -95,10 +98,15 @@ describe('expanding a slot', () => {
     const steps = chain(expandViewSlots(slot({}), views));
     expect(steps.map(([condition]) => condition)).toEqual([
       "navigation.params['view-flow'] == 'flowchart'",
+      "navigation.params['view-flow'] == 'slot:flow'",
       "spaceSettings.currentSpace.slotViews['flow'] == 'flowchart'",
+      "spaceSettings.currentSpace.slotViews['flow'] == 'slot:flow'",
       null,
     ]);
-    expect(steps[2][1]).toEqual({ type: 'we-text', children: ['the template’s own'] });
+    expect(steps[4][1]).toMatchObject({
+      props: { 'data-we-view': 'slot:flow', 'data-we-view-name': 'Flow' },
+      children: [{ type: 'we-text', children: ['the template’s own'] }],
+    });
   });
 
   it('marks a chosen view for the editor as the view it is', () => {
@@ -113,12 +121,23 @@ describe('expanding a slot', () => {
     expect(steps[0][0]).toBe(
       "navigation.params['view-record'] == 'call-page' && (subject.entity == 'CollectionBlock' && subject.kind == 'call')",
     );
-    expect(steps[1][0]).toContain("slotViews['record:' + subject.entity + (subject.kind ? ':' + subject.kind : '')]");
+    expect(steps[2][0]).toContain("slotViews['record:' + subject.entity + (subject.kind ? ':' + subject.kind : '')]");
   });
 
   it('takes a default named by view id', () => {
     const steps = chain(expandViewSlots(slot({ default: 'flowchart' }), views));
-    expect(steps[2][1]).toMatchObject({ props: { 'data-we-view': 'flowchart' } });
+    expect(steps[steps.length - 1][1]).toMatchObject({ props: { 'data-we-view': 'flowchart' } });
+    expect(steps.map(([condition]) => condition).join()).not.toContain('slot:flow');
+  });
+
+  it('keeps the identity of the nodes of a default it draws as a view', () => {
+    const steps = chain(expandViewSlots(slot({ default: { id: 'page', type: 'we-text' } }), views));
+    expect(steps[steps.length - 1][1]).toMatchObject({ children: [{ id: 'page', type: 'we-text' }] });
+  });
+
+  it('lets a reader choose the slot’s own page over the community’s choice', () => {
+    const out = JSON.stringify(expandViewSlots(slot({}), views));
+    expect(out.indexOf("view-flow'] == 'slot:flow'")).toBeLessThan(out.indexOf("slotViews['flow'] == 'flowchart'"));
   });
 
   it('expands a slot wherever it is written, and leaves a tree without one alone', () => {
@@ -133,6 +152,44 @@ describe('expanding a slot', () => {
   it('expands a slot inside another slot’s default', () => {
     const outer = slot({ default: { type: 'Column', children: [slot({ id: 'inner' })] } });
     expect(JSON.stringify(expandViewSlots(outer, views))).not.toContain('$viewSlot');
+  });
+});
+
+describe('a slot’s own page as a view', () => {
+  it('is a built-in view that is named for the slot and draws what it accepts', () => {
+    const [own] = slotOwnViews(slot({ default: { id: 'page', type: 'Column', children: ['x'] } }));
+    expect(own.id).toBe(slotViewId('flow'));
+    expect(slotOfViewId(own.id)).toBe('flow');
+    expect(own.schema.meta).toMatchObject({
+      name: 'Flow',
+      role: 'view',
+      draws: [{ subject: 'record', entity: 'Workflow' }],
+    });
+    expect(own.schema).toMatchObject({ type: 'Column', children: ['x'] });
+    // The node’s own id is not the view’s: a template’s id names the template.
+    expect(own.schema.id).toBeUndefined();
+  });
+
+  it('fits the slot it is the page of, and no other', () => {
+    const [own] = slotOwnViews(slot({}));
+    expect(slotCandidates({ subject: 'record', entity: 'Workflow' }, [own])).toHaveLength(1);
+    expect(slotCandidates({ subject: 'space' }, [own])).toHaveLength(0);
+  });
+
+  it('is found in every slot of a tree, once, for any template', () => {
+    const tree = { type: 'Row', children: [slot({}), slot({ id: 'canvas', accepts: { subject: 'space' } }), slot({})] };
+    expect(slotOwnViews(tree).map((view) => view.id)).toEqual(['slot:flow', 'slot:canvas']);
+  });
+
+  it('is not made for a slot whose default is a view that exists already', () => {
+    expect(slotOwnViews(slot({ default: 'flowchart' }))).toEqual([]);
+    expect(slotOfViewId('flowchart')).toBeNull();
+  });
+
+  it('is drawn when chosen, and the choice is kept by the pool as well as by the slot', () => {
+    const own = slotOwnViews(slot({}));
+    const steps = chain(expandViewSlots(slot({}), own));
+    expect(steps.map(([condition]) => condition).filter((c) => c?.includes('slot:flow'))).toHaveLength(2);
   });
 });
 

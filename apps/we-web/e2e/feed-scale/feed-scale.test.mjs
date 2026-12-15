@@ -242,9 +242,12 @@ describe('seed file', () => {
   }, 60_000);
 
   it('writes the same file byte for byte whether one worker or many split the range', async () => {
-    const a = await generateSeedFile({ dir, shape, count, endMs, seed: 7, workers: 1 });
-    const b = await generateSeedFile({ dir, shape, count, endMs, seed: 7, workers: 4 });
-    const c = await generateSeedFile({ dir, shape, count, endMs, seed: 8, workers: 4 });
+    // A tenth of the messages still gives each of four workers a range; every link is signed, so
+    // three files of the full count spent most of the minute on signatures.
+    const few = count / 10;
+    const a = await generateSeedFile({ dir, shape, count: few, endMs, seed: 7, workers: 1 });
+    const b = await generateSeedFile({ dir, shape, count: few, endMs, seed: 7, workers: 4 });
+    const c = await generateSeedFile({ dir, shape, count: few, endMs, seed: 8, workers: 4 });
     try {
       expect(readFileSync(b.filePath)).toEqual(readFileSync(a.filePath));
       expect(readFileSync(c.filePath).equals(readFileSync(a.filePath))).toBe(false);
