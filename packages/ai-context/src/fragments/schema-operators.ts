@@ -147,6 +147,17 @@ The ROOT node carries two more, and both are required:
   from the body when a template is saved or changed, so write the body and leave the lists to them; a
   name they cannot fill is one only you know the IRI of.
 
+## A route, $views, a view slot or a record's page
+
+- A screen of the space template's own design: a route it writes, { "path": "/board", … }.
+- A list of destinations the community picks and orders, such as tabs: { "path": "$views" }.
+- One place whose content can be swapped: a $viewSlot (below).
+- A page for one record: no route. Write a view with "draws": [{ "subject": "record", "entity": "Task" }]
+  that reads subject.id. The host draws it at the record's own address, and a list opens it there:
+  { "$invoke": "navigation.navigate", "args": ["~/record/Task", { "$": "{ query: { id: task.id } }" }] }
+  Do not open it by setting view-<slot> or a parameter of your own: that works only while one slot is
+  on screen. A page for one record does not draw the space, so do not say so in draws.
+
 ## View slots: parts of a space another view can take
 
 A space template can let a part of itself be swapped for another view — the page for a flow, a

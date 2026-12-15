@@ -78,6 +78,7 @@ function sectionsByTitle(reference: string) {
 */
 const CORE_TITLES = [
   'Schema Structure',
+  "A route, $views, a view slot or a record's page",
   'Shapes the template says once: $defs and $ref',
   'Rules & Best Practices',
   'Schema Validation',
