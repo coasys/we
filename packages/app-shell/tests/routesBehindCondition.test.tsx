@@ -1,5 +1,5 @@
 /**
- * A template's routes drawn on one side of a condition — the Coasys shell's `$if` on `?view=canvas`,
+ * A template's routes drawn on one side of a condition — a shell's `$if` on `?mode=wide`,
  * whose page side is the `$routes` outlet.
  *
  * Leaving the page side unmounts the outlet; moving to another page while it is gone and then coming
@@ -26,7 +26,7 @@ const template: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: "navigation.params.view == 'canvas'" },
+        condition: { $: "navigation.params.mode == 'wide'" },
         then: page('canvas'),
         else: { type: '$routes' },
       },
@@ -92,9 +92,9 @@ describe('routes on one side of a condition', () => {
     mount();
     await shows('dna');
 
-    go('/space/abc/dna?view=canvas');
+    go('/space/abc/dna?mode=wide');
     await shows('canvas');
-    go('/space/abc/person?view=canvas');
+    go('/space/abc/person?mode=wide');
     await shows('canvas');
 
     go('/space/abc/person');

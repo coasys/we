@@ -117,6 +117,19 @@ export interface AppBrand {
 /** A space's dataset as a write into it needs it: its id, and the handle its records are written through. */
 export type SpaceDataset = Pick<AppDataset, 'id' | 'handle'>;
 
+/** One save of a view, as the log keeps it. See {@link TemplateStore.versionsOf}. */
+export interface TemplateVersionEntry {
+  id: string;
+  /** The template's version counter as this save set it. */
+  version: number;
+  /** The view as it was saved. */
+  schema: TemplateSchema;
+  /** Who saved it: their DID. */
+  author: string;
+  /** When, in milliseconds. */
+  at: number;
+}
+
 /** Where a template is stored, and what its record says of it. See {@link TemplateStore.storedAt}. */
 export interface StoredTemplate {
   dataset: unknown;
@@ -248,6 +261,12 @@ export interface TemplateStore {
   persistCurrentTemplate: () => Promise<void>;
   /** Save a template's working copy to its own record, whichever template it is — see the definition. */
   persistTemplate: (template: TemplateSchema) => Promise<void>;
+  /**
+   * The saves of a view, newest first: every save of a view template appends one (`TemplateVersion`),
+   * kept where the view is, so a view of the space has one log that every member reads. Empty for a
+   * template that is not a view, or one with no record.
+   */
+  versionsOf: (template: TemplateSchema) => Promise<TemplateVersionEntry[]>;
   /**
    * Where a template is stored: the dataset holding its record and the record's id. Undefined for one
    * with no record of its own — a built-in, or a copy not yet saved.

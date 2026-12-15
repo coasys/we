@@ -44,6 +44,7 @@ export * from './TagBlock';
 export * from './TaskBlock';
 export * from './TaskState';
 export * from './Template';
+export * from './TemplateVersion';
 export * from './TextBlock';
 export * from './Theme';
 export * from './Topic';
