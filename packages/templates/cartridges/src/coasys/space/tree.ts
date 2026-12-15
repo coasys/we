@@ -119,17 +119,17 @@ const group = (
   });
 
 /**
- * Edit a page of the space where it is drawn, from its row: go to the page as pressing the row does
- * (its own address, the view chosen for a part left behind), then open the editor on it. `slot` is the
- * page's view slot. The page is edited as the community has it — its copy once one was made, the
- * built-in page otherwise, which the editor copies into the space first — so a second press edits the
- * copy and does not make another. Whoever runs the space only, and where the host has an editor.
+ * Make a view from a page of the space, from its row: go to the page as pressing the row does (its
+ * own address, the view chosen for a part left behind), then open the editor on the built-in page,
+ * which the editor copies into the space as a new view and shows in the page's slot. `slot` is the
+ * page's view slot. The page itself is never changed, so every press makes another view. Whoever runs
+ * the space only, and where the host has an editor.
  */
-const editPage = (slot: string, path: string, query = '{}'): { actions: RowAction[] } => ({
+const copyPage = (slot: string, path: string, query = '{}'): { actions: RowAction[] } => ({
   actions: [
     {
-      icon: 'pencil-simple',
-      tooltip: 'Edit this page',
+      icon: 'copy',
+      tooltip: 'Make a view from this page',
       when: { $: 'shell && spaceSettings.canAdministerCurrentSpace' },
       onClick: [
         {
@@ -138,7 +138,7 @@ const editPage = (slot: string, path: string, query = '{}'): { actions: RowActio
         },
         {
           $invoke: 'shell.editView',
-          args: [{ $: `(spaceSettings.currentSpace.slotViews ?? {})['${slot}'] ?? 'slot:${slot}'` }],
+          args: [{ $: `'slot:${slot}'` }],
         },
       ],
     },
@@ -155,7 +155,7 @@ const feedRow = treeRow({
   value: { $: "'channel|' + spaceSettings.currentSpace.root" },
   label: 'Feed',
   icon: 'chats-circle',
-  ...editPage('channel', channelPath('spaceSettings.currentSpace.root')),
+  ...copyPage('channel', channelPath('spaceSettings.currentSpace.root')),
 });
 
 /*
@@ -319,7 +319,7 @@ const calls = group(
   {
     count: 'count(local.calls)',
     tone: { $: "count(modules.call.liveCalls) ? 'success' : ''" },
-    ...editPage('calls', "navigation.spacePath + '/calls'"),
+    ...copyPage('calls', "navigation.spacePath + '/calls'"),
   },
 );
 
@@ -555,7 +555,7 @@ const socialDnaRows: SchemaNode[] = [
         version: "''",
         shapes: OWN_SHAPES,
         flows: OWN_FLOWS,
-        ...editPage('dna', "navigation.spacePath + '/dna'", `{ ${DNA_PARAM}: 'all' }`),
+        ...copyPage('dna', "navigation.spacePath + '/dna'", `{ ${DNA_PARAM}: 'all' }`),
       }),
     },
   },

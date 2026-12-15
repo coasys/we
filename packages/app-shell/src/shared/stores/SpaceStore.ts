@@ -422,12 +422,6 @@ export interface SpaceStore {
   setViewEnabled: (viewId: string, enabled: boolean, spaceUuid?: string) => Promise<void>;
   /** Set the whole section order at once, by dataset id — `core.reorderViews`, for host code as above. */
   reorderViews: (viewIds: string[], spaceUuid?: string) => Promise<void>;
-  /**
-   * Choose the view a slot shows for every member of a space, or clear the choice with an empty view
-   * — `core.setSlotView`, for host code as above. `slot` is the slot's id, or the per-type key a slot
-   * that takes any record keeps its choice under.
-   */
-  setSlotView: (slot: string, viewId: string, spaceUuid?: string) => Promise<void>;
   /** Show or hide a section for this agent in one space. Private to this agent. */
   setViewVisible: (viewId: string, visible: boolean, spaceUuid?: string) => Promise<void>;
   launchModule: (moduleId: string) => void;

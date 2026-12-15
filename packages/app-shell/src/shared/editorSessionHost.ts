@@ -9,7 +9,14 @@
 import type { EditorSessionHost, EditTargetPort, ThemeLibraryPort } from '@we/editor/session';
 import { operationCatalog, Template } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
-import { buildValidationContext, contextData, slotParam, withEntities, withOperations } from '@we/schema-shared';
+import {
+  buildValidationContext,
+  contextData,
+  slotOfViewId,
+  slotParam,
+  withEntities,
+  withOperations,
+} from '@we/schema-shared';
 
 import { datasetOfHandle } from './datasetIdentity';
 import { appendMessage, chatMessages, chatsAbout, clearChat, deleteChat, startChat } from './editorChats';
@@ -198,7 +205,12 @@ export function editorSessionHost(deps: EditorSessionHostDeps): EditorSessionHos
               toasts.error(why);
               return null;
             }
-            return forkViewIntoSpace(fork, id);
+            const copy = await forkViewIntoSpace(fork, id);
+            // A slot's page stays as it is for everyone; its copy is shown in the slot for this reader,
+            // where the page was, so it is seen and edited there.
+            const slot = slotOfViewId(id);
+            if (copy && slot && routeStore) routeStore.setParam(slotParam(slot), copy);
+            return copy;
           },
         }
       : {}),

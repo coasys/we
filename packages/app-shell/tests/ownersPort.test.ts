@@ -1,9 +1,9 @@
 /**
- * Copying a section in place of the original, for everyone in the space.
+ * Copying a section in place of the original, or a slot's page as a new view, for everyone in the space.
  *
- * The copy goes into the space's templates and takes the original's place in the section list — the
- * same position, the original gone from it — in one write of the list, so a space is never left with
- * both or neither.
+ * A section's copy goes into the space's templates and takes the original's place in the section list —
+ * the same position, the original gone from it — in one write of the list, so a space is never left
+ * with both or neither. A slot's page stays and its copy is a view of its own.
  */
 import type { TemplateSchema } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
@@ -14,8 +14,6 @@ function setup(opts: { admin?: boolean; inSpace?: boolean } = {}) {
   const spaceTemplates: TemplateSchema[] = [];
   let enabled = ['about', 'cards', 'graph'];
   const writes: string[][] = [];
-  /** The slot choices made for the space: slot key, then the view. */
-  const slotChoices: [string, string][] = [];
   /** How each save was asked to behave — whether it was to become the template on screen. */
   const saves: { activate?: boolean; rename?: boolean }[] = [];
   const switches: string[] = [];
@@ -44,9 +42,6 @@ function setup(opts: { admin?: boolean; inSpace?: boolean } = {}) {
           schema: { type: 'Column', meta: { name: 'Record', role: 'view', draws: [{ subject: 'record' }] } },
         },
       ],
-      setSlotView: async (slot: string, viewId: string) => {
-        slotChoices.push([slot, viewId]);
-      },
       enabledViewIds: () => enabled,
       setViewEnabled: async (id: string, on: boolean) => {
         enabled = on ? [...enabled, id] : enabled.filter((v) => v !== id);
@@ -88,7 +83,7 @@ function setup(opts: { admin?: boolean; inSpace?: boolean } = {}) {
       },
     } as never,
   });
-  return { port, slotChoices, enabled: () => enabled, writes, spaceTemplates, saves, switches, screen };
+  return { port, enabled: () => enabled, writes, spaceTemplates, saves, switches, screen };
 }
 
 describe('copying the page of a slot', () => {
@@ -99,11 +94,10 @@ describe('copying the page of a slot', () => {
   });
 
   // The copy itself is `forkViewIntoSpace`'s, judged in forkView.test.ts; the port hands it the stores.
-  it('saves the copy and makes it the slot choice, leaving the section list alone', async () => {
-    const { port, enabled, spaceTemplates, slotChoices } = setup();
+  it('saves the copy as a new view, leaving the section list alone', async () => {
+    const { port, enabled, spaceTemplates } = setup();
     expect(await port.forkView!('slot:flow')).toBe('cards-yours');
     expect(spaceTemplates[0].forkedFrom).toBe('slot:flow');
-    expect(slotChoices).toEqual([['flow', 'cards-yours']]);
     expect(enabled()).toEqual(['about', 'cards', 'graph']);
   });
 

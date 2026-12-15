@@ -408,8 +408,8 @@ export interface OwnersPort {
   panelNode: (dockId: string) => SchemaNode | null;
   view: (id: string) => OwnedView | null;
   /**
-   * Copy a section into the space and put the copy in its place for everyone there. Resolves to the
-   * copy's id, or null when it could not be made.
+   * Copy a section into the space and put the copy in its place for everyone there; a slot's page is
+   * copied as a new view beside it. Resolves to the copy's id, or null when it could not be made.
    */
   forkView?: (id: string) => Promise<string | null>;
   /** Open a template on its own, to edit it — how a section of a space is edited. */
@@ -618,9 +618,9 @@ export interface EditorSessionHost {
    */
   library?: () => Omit<LibraryHost, 'tree' | 'kinds'> | undefined;
   /**
-   * Copy a built-in page (a section, or the page of a slot) into the space, in its place for every
-   * member. Resolves to the copy's id; null when it cannot be copied, the host having said why. Absent:
-   * only stored views are edited.
+   * Copy a built-in page into the space: a section takes its place for every member, a slot's page
+   * stays and its copy is a new view. Resolves to the copy's id; null when it cannot be copied, the
+   * host having said why. Absent: only stored views are edited.
    */
   forkView?: (id: string) => Promise<string | null>;
   /**

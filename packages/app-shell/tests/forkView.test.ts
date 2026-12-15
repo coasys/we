@@ -1,9 +1,9 @@
 /**
  * Copying a page into the space, for everyone in it.
  *
- * The copy goes into the space's templates and takes the original's place: a section's in the section
- * list (one write, so a space is never left with both or neither), a slot's page as the community's
- * choice for that slot.
+ * The copy goes into the space's templates. A section's takes the original's place in the section list
+ * (one write, so a space is never left with both or neither); a slot's page stays, and its copy is a
+ * new view named after the page.
  */
 import type { TemplateSchema } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
@@ -14,8 +14,6 @@ function setup(opts: { admin?: boolean; inSpace?: boolean } = {}) {
   const spaceTemplates: TemplateSchema[] = [];
   let enabled = ['about', 'cards', 'graph'];
   const writes: string[][] = [];
-  /** The slot choices made for the space: slot key, then the view. */
-  const slotChoices: [string, string][] = [];
   /** How each save was asked to behave — whether it was to become the template on screen. */
   const saves: { activate?: boolean; rename?: boolean }[] = [];
   const deps: ForkViewDeps = {
@@ -40,9 +38,6 @@ function setup(opts: { admin?: boolean; inSpace?: boolean } = {}) {
           schema: { type: 'Column', meta: { name: 'Record', role: 'view', draws: [{ subject: 'record' }] } },
         },
       ],
-      setSlotView: async (slot: string, viewId: string) => {
-        slotChoices.push([slot, viewId]);
-      },
       enabledViewIds: () => enabled,
       setViewEnabled: async (id: string, on: boolean) => {
         enabled = on ? [...enabled, id] : enabled.filter((v) => v !== id);
@@ -67,31 +62,30 @@ function setup(opts: { admin?: boolean; inSpace?: boolean } = {}) {
       },
     } as never,
   };
-  return { deps, slotChoices, enabled: () => enabled, writes, spaceTemplates, saves };
+  return { deps, enabled: () => enabled, writes, spaceTemplates, saves };
 }
 
 describe('copying the page of a slot', () => {
-  it('saves the copy and makes it the slot choice, leaving the section list alone', async () => {
-    const { deps, enabled, spaceTemplates, slotChoices } = setup();
+  it('saves the copy as a new view named after the page, leaving the section list alone', async () => {
+    const { deps, enabled, spaceTemplates, saves } = setup();
     expect(await forkViewIntoSpace(deps, 'slot:flow')).toBe('cards-yours');
     expect(spaceTemplates[0].forkedFrom).toBe('slot:flow');
-    expect(slotChoices).toEqual([['flow', 'cards-yours']]);
+    expect(spaceTemplates[0].meta?.name).toBe('Flow copy');
+    expect(saves).toEqual([{ activate: false, rename: false }]);
     expect(enabled()).toEqual(['about', 'cards', 'graph']);
   });
 
   it('is refused to somebody who does not run the space', async () => {
-    const { deps, slotChoices, spaceTemplates } = setup({ admin: false });
+    const { deps, spaceTemplates } = setup({ admin: false });
     expect(forkBlocked(deps, 'slot:flow')).toMatch(/runs this space/);
     expect(await forkViewIntoSpace(deps, 'slot:flow')).toBeNull();
-    expect(slotChoices).toEqual([]);
     expect(spaceTemplates).toEqual([]);
   });
 
   it('is refused for a page that shows every kind of record, which has no one choice to take', async () => {
-    const { deps, slotChoices, spaceTemplates } = setup();
+    const { deps, spaceTemplates } = setup();
     expect(forkBlocked(deps, 'slot:record')).toMatch(/every kind of record/);
     expect(await forkViewIntoSpace(deps, 'slot:record')).toBeNull();
-    expect(slotChoices).toEqual([]);
     expect(spaceTemplates).toEqual([]);
   });
 });

@@ -196,15 +196,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(modules.members.viewSlots()[0].options.map((option) => option.id)).not.toContain('slot:flow');
   });
 
-  it('keeps the community’s choice for a slot, and clears it', async () => {
-    const built = await build();
-    await built.modules.members.setSlotView('flow', 'flowchart');
-    const { handle } = await built.h.datasets.get('ds-a');
-    expect((await Space.findAll(handle, {}))[0].slotViews).toMatchObject({ flow: 'flowchart' });
-    await built.modules.members.setSlotView('flow', '');
-    expect((await Space.findAll(handle, {}))[0].slotViews).not.toHaveProperty('flow');
-  });
-
   it('hands the rail the same row while nothing about its button changes', async () => {
     const { modules, h } = await build();
     // Read before the module arrives, as the rail has by then.

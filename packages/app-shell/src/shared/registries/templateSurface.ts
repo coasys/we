@@ -881,8 +881,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     setViewEnabled: WIRING,
     reorderViews: WIRING,
-    // Which view a slot shows for the space, for host code: a template invokes `ops.core.setSlotView`.
-    setSlotView: WIRING,
 
     // ── agent: this agent's own preferences, private to them ──
     installedModules: WIRING,

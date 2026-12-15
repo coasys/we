@@ -850,22 +850,6 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     }
   }
 
-  /**
-   * Choose the view a slot shows in a space, for every member, or clear the choice with an empty
-   * view — `core.setSlotView`, for host code as above: copying a slot's page puts the copy in its place.
-   */
-  async function setSlotView(slot: string, viewId: string, spaceUuid?: string) {
-    const ds = targetDataset(spaceUuid);
-    const space = ds ? heldSpace(ds) : undefined;
-    if (!ds || !space || !slot) return;
-    try {
-      await runCore('setSlotView', { space: space.id, slot, view: viewId }, ds.handle);
-    } catch (error) {
-      reportSpaceSave('slotViews', error);
-      throw error;
-    }
-  }
-
   /*
     The host's work around the operations that change what a space runs and shows, for every caller —
     Settings, a template, an agent, the host itself.
@@ -960,7 +944,6 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     | 'setModuleInstalled'
     | 'setModuleVisible'
     | 'setViewEnabled'
-    | 'setSlotView'
     | 'setViewVisible'
     | 'reorderViews'
     | 'launchModule'
@@ -985,7 +968,6 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     setModuleInstalled,
     setModuleVisible,
     setViewEnabled,
-    setSlotView,
     setViewVisible,
     reorderViews,
     launchModule,

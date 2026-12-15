@@ -30,6 +30,7 @@ import {
   forEachNode,
   partForkChanged,
   type SchemaNode,
+  slotOfViewId,
   type TemplatePanel,
   type TemplateSchema,
   withRequirement,
@@ -486,6 +487,8 @@ function ViewCard(props: { id: string }) {
   const [step, setStep] = createSignal<'idle' | 'ask' | 'busy'>('idle');
   const [made, setMade] = createSignal<string | null>(null);
   const [failed, setFailed] = createSignal(false);
+  /** A slot's own page is never replaced: its copy is a new view beside it. A section's takes its place. */
+  const isPage = () => slotOfViewId(props.id) !== null;
 
   const fork = async () => {
     setStep('busy');
@@ -546,7 +549,7 @@ function ViewCard(props: { id: string }) {
                     when={canChangeHere(made())}
                     fallback={
                       <Route
-                        title="Your copy is in its place"
+                        title={isPage() ? 'Your copy is a new view' : 'Your copy is in its place'}
                         detail="Open it on its own to change it. Switch back to this template from the template menu when you are done."
                         action="Edit it"
                         onPress={() => host.owners?.openTemplate?.(made()!)}
@@ -554,7 +557,7 @@ function ViewCard(props: { id: string }) {
                     }
                   >
                     <Route
-                      title="Your copy is in its place"
+                      title={isPage() ? 'Your copy is a new view' : 'Your copy is in its place'}
                       detail="Change it where it is, in this shell."
                       action="Change it here"
                       onPress={() => changeHere(made()!)}
@@ -569,7 +572,9 @@ function ViewCard(props: { id: string }) {
                       title="Make your own copy"
                       detail={
                         view().forkBlocked ||
-                        `A copy of this section, yours to change, in its place for everyone in this space. It will no longer receive updates to ${view().name}, and its address changes.`
+                        (isPage()
+                          ? `A copy of this page, yours to change, saved as a new view. ${view().name} stays as it is.`
+                          : `A copy of this section, yours to change, in its place for everyone in this space. It will no longer receive updates to ${view().name}, and its address changes.`)
                       }
                       action="Copy"
                       disabled={!!view().forkBlocked}
@@ -579,8 +584,9 @@ function ViewCard(props: { id: string }) {
                 >
                   <Column gap="200" p="300" r="surface" bg="warning-soft">
                     <we-text variant="footnote" color="warning-text">
-                      Replace {view().name} with a copy for everyone here? The copy stops receiving updates to the
-                      original.
+                      {isPage()
+                        ? `Save a copy of ${view().name} as a new view for everyone here?`
+                        : `Replace ${view().name} with a copy for everyone here? The copy stops receiving updates to the original.`}
                     </we-text>
                     <Row gap="200">
                       <we-button size="xs" variant="solid" loading={step() === 'busy'} onClick={() => void fork()}>

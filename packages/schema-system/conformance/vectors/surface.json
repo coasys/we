@@ -1281,9 +1281,6 @@
     "spaceStore.reorderViews": {
       "wiring": true
     },
-    "spaceStore.setSlotView": {
-      "wiring": true
-    },
     "spaceStore.installedModules": {
       "wiring": true
     },
