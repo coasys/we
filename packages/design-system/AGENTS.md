@@ -525,6 +525,8 @@ The first phrase is drawn in full before anything types, so the line reads right
   Props: artboard: { width: number; height: number; }, fit?: "contain" | "none" | "stretch" | "scale", onMeasure?: ((box: { width: number; height: number; scale: number; }) => void)
 - CaptureBar
   Props: children?: JSX.Element, kinds?: CaptureBarKind[], placeholder?: string, label?: string, recording?: boolean, locked?: boolean, elapsedMs?: number, levels?: number[], maxMs?: number, momentMs?: number, notice?: string, followKeyboard?: boolean, holdMs?: number, disabled?: boolean, onWords?: ((words: CaptureBarWords) => void), onVoiceStart?: (() => void), onVoiceLock?: (() => void), onVoiceSend?: (() => void), onVoiceCancel?: (() => void), onFiles?: ((files: CaptureBarFiles) => void), class?: string, styles?: Record<string, string | number>
+- CapturePad
+  Props: children?: JSX.Element, kinds?: CapturePadKind[], label?: string, recording?: boolean, holdMs?: number, disabled?: boolean, onVoiceStart?: (() => void), onVoiceLock?: (() => void), onVoiceSend?: (() => void), onVoiceCancel?: (() => void), onFiles?: ((files: CapturePadFiles) => void), class?: string, styles?: Record<string, string | number>
 - Card (DesignSystemElement)
 - CodeEditor
   Props: code: string, language?: CodeEditorLanguage, readOnly?: boolean, onChange?: ((code: string) => void), onSave?: ((code: string) => void), maxHeight?: string, onReady?: ((api: { find: () => void; goTo: (offset: number) => void; }) => void), onSearchMatches?: ((result: { query: string; matches: number; capped: boolean; }) => void), styles?: Record<string, string | number>
