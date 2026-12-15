@@ -12,7 +12,7 @@
  */
 import { cleanup, render } from '@solidjs/testing-library';
 import { createInMemoryBackendPorts, type InMemoryAgentOptions, type InMemoryLifecycle } from '@we/backend-inmemory';
-import { type EntityManifest, isAgentExists, ModuleSchemasRefused } from '@we/backend-shared';
+import { BackendUnsupportedError, type EntityManifest, isAgentExists, ModuleSchemasRefused } from '@we/backend-shared';
 import { type ContentInput, registerCoreBlocks, writePost } from '@we/block-shared';
 import { toastService } from '@we/components/solid';
 import { provideFileSaver } from '@we/design-utils';
@@ -1673,6 +1673,20 @@ describe('a boot that cannot reach the backend', () => {
 
     await vi.waitFor(() => expect(stores.session.bootState()).toBe('error'));
     expect(stores.session.bootError()).toBe('Could not connect to the executor');
+  });
+
+  it.each([
+    { when: 'reading the list', refuse: 'list' as const },
+    { when: 'making the first dataset of a new agent', refuse: 'create' as const },
+  ])('says why where the backend cannot be used with this build, on $when', async ({ refuse }) => {
+    onPorts = (ports) => {
+      ports.lifecycle[refuse] = () =>
+        Promise.reject(new BackendUnsupportedError('Use the WE made for this server.')) as never;
+    };
+    const stores = mountShell();
+
+    await vi.waitFor(() => expect(stores.session.bootState()).toBe('error'));
+    expect(stores.session.bootError()).toBe('Use the WE made for this server.');
   });
 
   it('reports nothing wrong on a boot that works', async () => {

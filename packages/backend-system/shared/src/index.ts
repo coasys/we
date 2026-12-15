@@ -192,7 +192,15 @@ export type {
   DatasetSyncState,
   SharingOption,
 } from './lifecycle';
-export { AgentExistsError, isAgentExists, isSessionTimeout, parseServerUrl, SessionTimeoutError } from './lifecycle';
+export {
+  AgentExistsError,
+  BackendUnsupportedError,
+  isAgentExists,
+  isBackendUnsupported,
+  isSessionTimeout,
+  parseServerUrl,
+  SessionTimeoutError,
+} from './lifecycle';
 export { manifestEntries } from './manifestEntry';
 export type { EntityManifestEntry, EntityManifestProperty } from './manifestEntry';
 export { NAME_CANDIDATES, nameFromProperties, namePropertyOf } from './recordName';
