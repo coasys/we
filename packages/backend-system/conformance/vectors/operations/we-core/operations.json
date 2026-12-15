@@ -937,6 +937,9 @@
           "required": true,
           "default": ""
         },
+        "placedViews": {
+          "type": "json"
+        },
         "slotViews": {
           "type": "json"
         },

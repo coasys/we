@@ -2,7 +2,8 @@
  * ShellRouteStore
  *
  * Provides an isolated RouteStore for the shell overlay (profile, settings, schema-tests,
- * about). Uses a <MemoryRouter> so shell navigation never touches the browser URL.
+ * about), and for a `$page` — a page of the template drawn in a panel at an address of its own.
+ * Uses a <MemoryRouter> so that navigation never touches the browser URL.
  *
  * ## Why a separate router at all — a trust boundary, not a convenience
  *
@@ -56,14 +57,33 @@ export type ShellRouteStore = RouteStore & {
  * binding. The signals inside start empty; the binding fills them once it is mounted inside the
  * MemoryRouter.
  */
-export function createShellRouteStore({ reactivity }: { reactivity: ReactivityPort }): ShellRouteStore {
-  const { untrack } = reactivity;
+export function createShellRouteStore({
+  reactivity,
+  at = '/',
+  rootDepth = 0,
+}: {
+  reactivity: ReactivityPort;
+  /**
+   * Where the store starts, path and query: a `$page` is opened at an address, which is its state
+   * until it navigates. The overlay starts at its root.
+   */
+  at?: string;
+  /**
+   * How many leading segments are the template's root, as `templateRootDepth` counts them for the
+   * window's address. A page draws the template's routes under the space's own address, so its
+   * `templateSegments` start after the space as the window's do; the overlay's paths are its own, so 0.
+   */
+  rootDepth?: number;
+}): ShellRouteStore {
+  const { untrack, memo } = reactivity;
+  const start = at.includes('?') ? at.slice(0, at.indexOf('?')) : at;
   const router = createRouterState(reactivity, {
-    path: '/',
-    params: {},
+    path: start,
+    params: Object.fromEntries(new URLSearchParams(at.includes('?') ? at.slice(at.indexOf('?')) : '')),
     notReady: 'ShellRouteStore: navigate called before router was ready',
   });
   const { currentPath, params, segments, page, go } = router;
+  const templateSegments = memo(() => segments().slice(rootDepth));
   /** The query the memory router's location carries, as the binding reports it. */
   const setSearch = (search: string) => router.setParams(Object.fromEntries(new URLSearchParams(search)));
 
@@ -74,7 +94,7 @@ export function createShellRouteStore({ reactivity }: { reactivity: ReactivityPo
    * `fresh` is already how this one works: the overlay remembers no query to put back.
    */
   function navigate(to: string, options?: NavigateOptions) {
-    const { path, routerOptions } = navigationTarget(to, options, currentPath(), 0);
+    const { path, routerOptions } = navigationTarget(to, options, currentPath(), rootDepth);
     /*
       The query first, before the router draws the page: a page's `syncParam` state reads the address
       once, as it is set up, and the binding only reports the new location after the page is drawn.
@@ -105,11 +125,11 @@ export function createShellRouteStore({ reactivity }: { reactivity: ReactivityPo
     currentPath,
     segments,
     /*
-      The same thing as `segments` here, because the overlay has no space prefix to sit below — its
-      paths are its own from the first segment. Present so an overlay schema and a template schema
-      can be written the same way, rather than because there is anything to strip.
+      The same thing as `segments` for the overlay, which has no space prefix to sit below — its
+      paths are its own from the first segment. A page opened in a space strips the space off, as the
+      window's store does.
     */
-    templateSegments: segments,
+    templateSegments,
     params,
     page,
     setNavigateFunction: router.provideNavigate,

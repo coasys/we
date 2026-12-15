@@ -268,6 +268,23 @@ describe('a template opening a panel unasked', () => {
     expect(store.activeView()).toBe('');
     expect(store.panelsHidden()).toBe(false);
   });
+
+  it('reveals the same way: an open panel answers, and comes forward only under a press', () => {
+    const { store } = mount();
+    const ada = store.openPanel('inspector', { name: 'Ada' });
+    store.togglePanelsHidden();
+    store.openView('settings');
+
+    expect(store.revealPanel('inspector', { name: 'Ada' }, { viaTemplate: true })).toBe(ada);
+    expect(store.activeView()).toBe('settings');
+    expect(store.panelsHidden()).toBe(true);
+
+    runWithGesture({ at: {} as Event } as never, () =>
+      store.revealPanel('inspector', { name: 'Ada' }, { viaTemplate: true }),
+    );
+    expect(store.activeView()).toBe('');
+    expect(store.panelsHidden()).toBe(false);
+  });
 });
 
 describe('a republish that changes no record', () => {

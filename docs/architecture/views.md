@@ -167,6 +167,14 @@ different flow builder installs a view rather than forking the space template:
 community's (`Space.slotViews`, chosen under Settings → a space → Views → Default views, written by
 `core.setSlotView`), then the template's `default`.
 
+**Where they are listed.** The Coasys sidebar lists every view under Social DNA, under "This space"
+(a bundle's data does not say which views it brings), after its Shapes and Flows. Pressing one shows it
+in its part, and its pencil edits it. An admin drags a row from there into the Space list under the
+Feed and Calls, which is the space's own, ordered list of placed views: `Space.placedViews`, a list of
+`<slot id>|<view id>` pairs written by `core.placeView` and `core.removePlacedView`. It is not
+`enabledViews`, which is the list of routable sections. Placing a view changes nothing about which
+view shows in a slot.
+
 **Which views fit.** A view says what it can be handed in `meta.draws`, a list of
 `{ subject: 'space' | 'record' | 'agent', entity?, kind? }`, and a slot offers only views whose
 entry matches its `accepts`. A slot that takes any record (the record page, an inspector) checks the
@@ -179,7 +187,7 @@ handed the space queries whatever it likes. Reading the subject rather than the 
 a view written for one space template work in another, whose addresses are its own.
 
 **Kept parameters.** A space template names the address parameters that say how its reader is
-looking rather than what at — Coasys's Page or Canvas — in `meta.keepParams`, and the host carries
+looking rather than what at — a reading mode, say — in `meta.keepParams`, and the host carries
 them, and every `view-<slot>` choice, on each navigation inside the space. No link has to.
 
 `expandViewSlots` (`packages/schema-system/shared/src/viewSlots.ts`) turns each slot into ordinary

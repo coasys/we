@@ -1,8 +1,8 @@
 import type { TemplateSchema } from '@we/schema-shared';
 import { canvasDelete, inspectorPanel, landmarksQuery } from '@we/template-kit';
 
-import { CALL, CANVAS, canvasPane } from './canvas.ts';
-import { CARD_ON_PARAM, IN_CANVAS, INSPECTOR_PANEL, openedOn, VIEW_PARAM, viewSlot } from './paths.ts';
+import { CALL, CANVAS } from './canvas.ts';
+import { CARD_ON_PARAM, INSPECTOR_PANEL, openedOn, viewSlot } from './paths.ts';
 import { treeSection } from './tree.ts';
 import { callPage, spaceRoutes } from './views.ts';
 
@@ -12,9 +12,10 @@ import { callPage, spaceRoutes } from './views.ts';
  * The tree is a section in a home lane down the left — resizable from its inner edge and folded away
  * from its own header. It is `fixed`, not breakable out into a panel: it is the space's only section,
  * so a tree floating free has nowhere to go but back, and leaves its lane empty meanwhile. Beside it
- * the view takes the rest: in Page mode, the page of whatever the tree has chosen — the Feed, the
- * workflows, a person, a record's own page (a call's is this template's; every other record gets the
- * host's); in Canvas mode, the space's canvas with that chosen thing in focus.
+ * the view takes the rest: the page of whatever the tree has chosen — the Feed, the flows, the
+ * canvas, a person, a record's own page (a call's is this template's; every other record gets the
+ * host's). A row dragged out of the tree and dropped on a dock keeps its page there, as a panel that
+ * navigates on its own (`page`), beside the main view's.
  *
  * On a narrow screen the lane takes the whole width, so the tree is what a phone opens on; folding it
  * shows the view.
@@ -24,7 +25,7 @@ import { callPage, spaceRoutes } from './views.ts';
  * canvas, a definition chosen in the tree or on the vocabulary map — and the space's own settings,
  * which the gear in the tree's header opens. Whichever was opened last is in front. Both start
  * closed, and the lane folds while neither is open, so it slides in when one opens and out when the
- * last closes; there in Page mode too, beside whatever page is open. On a phone it opens over the
+ * last closes; there beside whatever page is open. On a phone it opens over the
  * tree, the whole width, and its close puts the tree back (`PanelLane`'s `foldEmpty`).
  */
 
@@ -48,7 +49,7 @@ export const coasysSpace: TemplateSchema & { id: string } = {
       catalogs: { core: '^1' },
       contracts: {
         navigation: '^0.5',
-        'view-state': '^0.2',
+        'view-state': '^0.3',
         layout: '^0.2',
         identity: '^0.5',
         'space-settings': '^0.6',
@@ -58,6 +59,7 @@ export const coasysSpace: TemplateSchema & { id: string } = {
         workflows: '^0.5',
         history: '^0.1',
         shell: '^0.7',
+        'we://app/bundles': '^0.1',
         'we://app/content': '^0.1',
         'we://app/recordTypes': '^0.1',
         'we://app/spaces': '^0.1',
@@ -120,6 +122,23 @@ export const coasysSpace: TemplateSchema & { id: string } = {
         open: false,
       },
       /*
+        A page of this space, kept open where it was dropped. A row of the tree dragged out of it opens
+        one on release (`viewState.dragPanel('page', { path, query }, pointer, { title })`), at the snap
+        point or lane edge under the pointer; released over none, nothing opens. One instance per page:
+        dragging or pressing a page already here moves or raises it. Its `$page` has an address of its
+        own, so what is done inside it moves it and leaves the main view where it was. No `home`: it
+        starts wherever the drag drops it.
+      */
+      {
+        id: 'page',
+        node: { type: '$page', props: { path: { $: 'panel.inputs.path' }, query: { $: 'panel.inputs.query' } } },
+        // Each instance is titled by what it shows: the drag names it (`dragPanel`'s `title`).
+        title: 'Page',
+        snap: 'right',
+        size: 'md',
+        open: false,
+      },
+      /*
         The space's settings — the host's panel, not this template's — placed in the same place. The
         gear opens it, as it does anywhere; here it opens beside the view, flush, rather than as a
         window on the edge. Not opened on arrival.
@@ -138,8 +157,6 @@ export const coasysSpace: TemplateSchema & { id: string } = {
       },
     ],
     recordViews: { 'CollectionBlock:call': callPage },
-    // Page or Canvas is how the space is being looked at, so it comes along wherever the tree goes.
-    keepParams: [VIEW_PARAM],
   },
   type: 'Row',
   props: { bg: 'page', width: '100%', height: '100%' },
@@ -165,10 +182,8 @@ export const coasysSpace: TemplateSchema & { id: string } = {
       // Clipped: on a phone a lane covering the row squeezes the view to nothing, and its page must
       // not draw over that lane. The full-window thread is fixed, so the clip does not reach it.
       props: { flex: '1', minWidth: '0', height: '100%', overflow: 'hidden' },
-      // Page or Canvas — see `canvas.ts`. The canvas is drawn here rather than as a route, so it stays
-      // mounted while the tree's choice changes; the address still changes as the tree is used, and
-      // the pages come back as they were when the mode does.
-      children: [{ type: '$if', props: { condition: { $: IN_CANVAS }, then: canvasPane, else: { type: '$routes' } } }],
+      // The page the address names — the canvas is one of them, see `canvas.ts`.
+      children: [{ type: '$routes' }],
     },
     {
       type: '$panels',

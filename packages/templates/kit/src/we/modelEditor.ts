@@ -668,7 +668,7 @@ const shapeWizardModal: SchemaNode = {
       type: 'we-text',
       slot: 'header',
       props: { variant: 'heading-md', textAlign: 'center' },
-      children: [{ $: "weApp.recordTypes.editingId ? 'Edit model' : 'New model'" }],
+      children: [{ $: "weApp.recordTypes.editingId ? 'Edit shape' : 'New shape'" }],
     },
     {
       type: 'Column',
@@ -805,7 +805,7 @@ const shapeWizardModal: SchemaNode = {
                         then: {
                           type: 'we-text',
                           props: { variant: 'footnote', color: 'text-faint', textAlign: 'center' },
-                          children: ['Add one below, or name the model above and press Generate.'],
+                          children: ['Add one below, or name the shape above and press Generate.'],
                         },
                         else: {
                           type: 'we-text',
@@ -898,7 +898,7 @@ const shapeWizardModal: SchemaNode = {
                       type: 'we-text',
                       props: { variant: 'footnote', color: 'text-faint' },
                       children: [
-                        'Interpretation passes over this space’s calls may create entries of this model from what was said, and saving adds it to what calls here look for by default. Leave off for a model your community fills in by hand.',
+                        'Interpretation passes over this space’s calls may create entries of this shape from what was said, and saving adds it to what calls here look for by default. Leave off for a shape your community fills in by hand.',
                       ],
                     },
                   ],
@@ -1040,7 +1040,7 @@ const shapeWizardModal: SchemaNode = {
             disabled: { $: 'weApp.recordTypes.savingDraft' },
             onClick: { $invoke: 'weApp.recordTypes.saveShapeDraft' },
           },
-          children: [{ $: "weApp.recordTypes.editingId ? 'Save changes' : 'Create model'" }],
+          children: [{ $: "weApp.recordTypes.editingId ? 'Save changes' : 'Create shape'" }],
         },
       ],
     },
@@ -1207,7 +1207,7 @@ const hintEditorModal: SchemaNode = {
 const discardConfirmModal: SchemaNode = confirmModal({
   open: { $: 'weApp.recordTypes.confirmDiscard' },
   close: { $invoke: 'weApp.recordTypes.cancelDiscard' },
-  title: 'Discard this model?',
+  title: 'Discard this shape?',
   body: 'What you have filled in will be lost. Nothing has been saved to the space yet.',
   cancelLabel: 'Keep editing',
   confirmLabel: 'Discard',

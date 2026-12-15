@@ -2347,6 +2347,40 @@
       "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
     },
     {
+      "id": "effects.core-placeView",
+      "note": "WE’s core.placeView",
+      "operation": {
+        "description": "Put a view in the space’s Space list at a position, or move it there if it is already listed — for every member. Without a position it goes last.",
+        "params": {
+          "space": { "type": "string", "required": true, "description": "The space record’s id." },
+          "view": { "type": "string", "required": true, "description": "The view’s row: `<slot id>|<view id>`." },
+          "index": { "type": "number", "description": "Its position among the other listed views, from 0." }
+        },
+        "errors": { "notAView": "That is not a view of a slot." },
+        "serial": { "$": "'placed views ' + space" },
+        "steps": [
+          { "check": { "condition": { "$": "count(split(view, '|')) == 2" }, "error": "notAView" } },
+          { "find": { "as": "record", "entity": "Space", "where": { "id": { "$": "space" } }, "one": true } },
+          {
+            "update": {
+              "entity": "Space",
+              "id": { "$": "space" },
+              "fields": {
+                "placedViews": {
+                  "$": "insertAt(without(record.placedViews ?? [], view), index ?? count(record.placedViews ?? []), view)"
+                }
+              }
+            }
+          }
+        ],
+        "returns": {
+          "$": "insertAt(without(record.placedViews ?? [], view), index ?? count(record.placedViews ?? []), view)"
+        }
+      },
+      "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
       "id": "effects.core-rankCards",
       "note": "WE’s core.rankCards",
       "operation": {
@@ -2458,6 +2492,31 @@
         "destructive": true
       },
       "permission": { "group": "content", "chosen": [], "destructive": true, "writes": true }
+    },
+    {
+      "id": "effects.core-removePlacedView",
+      "note": "WE’s core.removePlacedView",
+      "operation": {
+        "description": "Take a view out of the space’s Space list, for every member. The view itself stays.",
+        "params": {
+          "space": { "type": "string", "required": true, "description": "The space record’s id." },
+          "view": { "type": "string", "required": true, "description": "The view’s row: `<slot id>|<view id>`." }
+        },
+        "serial": { "$": "'placed views ' + space" },
+        "steps": [
+          { "find": { "as": "record", "entity": "Space", "where": { "id": { "$": "space" } }, "one": true } },
+          {
+            "update": {
+              "entity": "Space",
+              "id": { "$": "space" },
+              "fields": { "placedViews": { "$": "without(record.placedViews ?? [], view)" } }
+            }
+          }
+        ],
+        "returns": { "$": "without(record.placedViews ?? [], view)" }
+      },
+      "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
     },
     {
       "id": "effects.core-removeTaskStateEvidence",

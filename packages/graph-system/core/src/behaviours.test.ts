@@ -314,8 +314,23 @@ describe('connectNodesBehaviour', () => {
     expect(ctx.drawConnection).toHaveBeenLastCalledWith(null);
   });
 
-  it('says nothing when the drag ends on empty canvas', () => {
-    // An abandoned gesture must not open a dialog about a connection nobody made.
+  it('asks for a new node where a drag ends on empty canvas', () => {
+    const ctx = fakeContext();
+    const behaviour = connectNodesBehaviour();
+
+    behaviour.onPointerDown?.(input(100, 100), ctx);
+    behaviour.onPointerMove?.(input(400, 400), ctx);
+    behaviour.onPointerUp?.(input(700, 700), ctx);
+
+    expect(ctx.emit).toHaveBeenCalledWith({
+      type: 'edgeDrop',
+      source: expect.objectContaining({ id: 'n1' }),
+      at: { x: 700, y: 700 },
+    });
+    expect(ctx.drawConnection).toHaveBeenLastCalledWith(null);
+  });
+
+  it('says nothing for a press on a node that never travels', () => {
     const ctx = fakeContext();
     const behaviour = connectNodesBehaviour();
 
@@ -323,7 +338,6 @@ describe('connectNodesBehaviour', () => {
     behaviour.onPointerUp?.(input(700, 700), ctx);
 
     expect(ctx.emit).not.toHaveBeenCalled();
-    expect(ctx.drawConnection).toHaveBeenLastCalledWith(null);
   });
 
   it('refuses to connect a node to itself', () => {

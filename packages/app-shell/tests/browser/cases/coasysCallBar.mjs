@@ -1,13 +1,12 @@
 /**
- * A running call's bar: the Live badge and the transcript export beside the Page / Canvas switch.
+ * A running call's bar: the Live badge beside Join, and the transcript export.
  *
- * The badge was `md`, which in Glow is exactly the height of the switch's track — and so a size
- * bigger than the Page and Canvas pills inside it, which are what the eye compares it with. An md
- * badge also had no gap, so its dot touched the word. Measured rather than asserted from props,
- * because both are arithmetic a browser does: a badge's height is its size's component height plus
- * the theme's offset.
+ * The badge was `md`, a size bigger than the `sm` Join pill beside it, which is what the eye compares
+ * it with. An md badge also had no gap, so its dot touched the word. Measured rather than asserted from
+ * props, because both are arithmetic a browser does: a badge's height is its size's component height
+ * plus the theme's offset.
  */
-export const name = "a call's bar: Live and the export beside Page and Canvas";
+export const name = "a call's bar: Live as tall as Join, and the export";
 export const scenario = 'coasys:call-bar';
 export const widths = [900];
 
@@ -22,22 +21,17 @@ export async function check({ evaluate, partStyle, screenshot }) {
       return { top: r.top, h: r.height, mid: r.top + r.height / 2 };
     };
     const badge = document.querySelector('we-badge');
-    const page = [...document.querySelectorAll('we-button')].find((b) => (b.textContent ?? '').trim() === 'Page');
-    // The switch is the first box around Page taller than Page itself; a renderer wrapper in
-    // between is `display: contents` and has none.
-    let around = page?.parentElement;
-    while (around && around.getBoundingClientRect().height <= page.getBoundingClientRect().height)
-      around = around.parentElement;
-    return { badge: box(badge), pill: box(page), switch: box(around), dot: !!badge?.querySelector('we-animated-icon') };
+    const join = [...document.querySelectorAll('we-button')].find((b) => (b.textContent ?? '').trim() === 'Join');
+    return { badge: box(badge), button: box(join), dot: !!badge?.querySelector('we-animated-icon') };
   });
   if (!boxes.badge) return ['no Live badge'];
-  if (!boxes.switch) return ['no Page / Canvas switch'];
+  if (!boxes.button) return ['no Join button'];
   if (!boxes.dot) problems.push('the Live badge has no animated dot');
-  if (Math.abs(boxes.badge.h - boxes.pill.h) > 1) {
-    problems.push(`the Live badge is ${boxes.badge.h}px tall beside ${boxes.pill.h}px Page and Canvas pills`);
+  if (Math.abs(boxes.badge.h - boxes.button.h) > 1) {
+    problems.push(`the Live badge is ${boxes.badge.h}px tall beside a ${boxes.button.h}px Join pill`);
   }
-  if (Math.abs(boxes.badge.mid - boxes.switch.mid) > 1) {
-    problems.push(`the badge's middle is ${Math.round(boxes.badge.mid - boxes.switch.mid)}px off the switch's`);
+  if (Math.abs(boxes.badge.mid - boxes.button.mid) > 1) {
+    problems.push(`the badge's middle is ${Math.round(boxes.badge.mid - boxes.button.mid)}px off the button's`);
   }
 
   const gap = await partStyle('we-badge', 'column-gap');

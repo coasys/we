@@ -12,6 +12,7 @@ import { HOST_PART_SLOTS } from '@shared/registries/hostParts';
 import { provideModuleHostServices } from '@shared/registries/moduleHostServices';
 import { resolveParts, resolvePartsInRoutes } from '@shared/registries/moduleParts';
 import { moduleRegistry, moduleStores } from '@shared/registries/moduleRegistry';
+import { asksBeforeDestructive } from '@shared/registries/operationGroups';
 import { RECORD_SLOT, recordSlot } from '@shared/registries/recordSlot';
 import { onSlotRegistryChanged, slotRegistry } from '@shared/registries/slotRegistry';
 import {
@@ -20,6 +21,7 @@ import {
   provideModuleCardBags,
   provideSignInBag,
   provideTemplateBag,
+  provideTemplatePages,
 } from '@shared/registries/templateBag';
 import {
   buildTemplateBag,
@@ -821,9 +823,11 @@ export default function TemplateProvider() {
   */
   /*
     The host's confirmation, in front of a destructive action from anything a stranger wrote — a space
-    template, an installed app, its sign-in screen, in the host's own words.
+    template, an installed app, its sign-in screen, in the host's own words. Not in front of a delete
+    of a space's content alone (`asksBeforeDestructive`).
   */
-  const confirmDestructive = (path: string, args: unknown[]) => shellStore.requestDestructive(path, args);
+  const confirmDestructive = (path: string, args: unknown[]) =>
+    asksBeforeDestructive(path, args) ? shellStore.requestDestructive(path, args) : Promise.resolve(true);
   // And before a space a stranger's template asks to join: joining shares who the person is.
   const confirmJoin = (link: string) => shellStore.requestJoin(link);
   const strangerBag = (grants: readonly CapabilityGroup[], owner?: () => string) =>
@@ -868,6 +872,32 @@ export default function TemplateProvider() {
   onCleanup(provideSignInBag(strangerBag(PRE_SIGN_IN_TIER)));
 
   onCleanup(provideTemplateBag(templateBag));
+  /*
+    And what a `$page` draws a page of the template with: the same routes, and this bag over a route
+    store of the page's own. The stores are the host's with that one replaced — and the router binding
+    behind `syncParam` with it, so a page's view state is in its own address and not the window's.
+  */
+  onCleanup(
+    provideTemplatePages({
+      routes: () => routesWithViews(),
+      bag: (pageRoutes) =>
+        buildStrangerBag(
+          {
+            ...stores,
+            routeStore: pageRoutes,
+            $routeParams: {
+              get: (name: string) => pageRoutes.params()[name],
+              set: (name: string, value: string | null, options?: { push?: boolean }) =>
+                pageRoutes.setParam(name, value, options),
+            },
+          },
+          SPACE_TIER,
+          { destructive: confirmDestructive, join: confirmJoin },
+          templateOwner,
+        ),
+      release: dropPreviews,
+    }),
+  );
   onCleanup(provideBuiltInBag(builtInBag));
   // And the chrome bag, for WE's own parts an app places. See `templateBag.ts`.
   onCleanup(provideChromeBag(chromeBag));

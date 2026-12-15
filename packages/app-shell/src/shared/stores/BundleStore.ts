@@ -128,6 +128,10 @@ export interface InstalledBundleView {
   version: string;
   /** `file` — this agent installed it; `deployment` — it is built in, and cannot be removed. */
   from: 'file' | 'deployment';
+  /** The names of the shapes (record types) it brings, for a space's Social DNA to group them by bundle. */
+  shapes: string[];
+  /** The names of the flows it brings. */
+  flows: string[];
   /**
    * Whether the spaces this agent may set up for it have what the app needs — its record types and
    * sections. `none` when it needs nothing or this agent may set up no space; `done` when every one of them is set up;
@@ -479,6 +483,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       icon: pieces.icon,
       version: pieces.version,
       from: 'deployment' as const,
+      shapes: pieces.recordTypes.map((type) => type.name),
+      flows: pieces.workflows.map((flow) => flow.name),
       setUp: setUpState(sources().find((s) => s.id === pieces.bundleId)!),
     })),
     ...installedList().map((entry) => ({
@@ -487,6 +493,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       icon: entry.icon,
       version: entry.version,
       from: entry.from,
+      shapes: entry.recordTypes.map((type) => type.name),
+      flows: (entry.workflows ?? []).map((flow) => flow.name),
       setUp: setUpState(sources().find((s) => s.id === entry.id)!),
     })),
   ]);

@@ -11,7 +11,14 @@ import { moduleRegistry } from '@shared/registries/moduleRegistry';
 import { createLibraryFlow, type InstallDestination, type LibraryEntity } from '@shared/stores/libraryFlow';
 import { explain } from '@shared/userMessage';
 import { deepClone } from '@shared/utils';
-import { asFileField, decodeTemplateFile, encodeTemplateFile, runEntityTransaction, Template } from '@we/entities';
+import {
+  asFileField,
+  decodeTemplateFile,
+  encodeTemplateFile,
+  runEntityTransaction,
+  Template,
+  TemplateVersion,
+} from '@we/entities';
 import type { TemplateSchema } from '@we/schema-shared';
 import { ensureNodeIds } from '@we/schema-shared';
 
@@ -26,7 +33,13 @@ import {
 } from '../../templateAcceptance';
 import type { HostPrompts } from '../prompts';
 import type { RouteStore } from '../RouteStore';
-import type { PendingInstall, SpaceDataset, StoredTemplate, TemplateStore } from '../TemplateStore';
+import type {
+  PendingInstall,
+  SpaceDataset,
+  StoredTemplate,
+  TemplateStore,
+  TemplateVersionEntry,
+} from '../TemplateStore';
 import type { TemplateApp } from './app';
 import type { TemplateContext } from './context';
 import { emptyTemplate, savedOrigin, STARTER_ORIGIN, type TemplateLibrary } from './library';
@@ -41,6 +54,12 @@ import type { TemplateScreen } from './screen';
  */
 const roleOf = (schema: { meta?: { role?: string } }): string =>
   schema.meta?.role === 'view' || schema.meta?.role === 'part' ? schema.meta.role : '';
+
+/** A record's timestamp as milliseconds: a backend answers a number, a date or its text. */
+const millisOf = (stamp: unknown): number => {
+  const ms = typeof stamp === 'number' ? stamp : new Date(stamp as string | Date).getTime();
+  return Number.isFinite(ms) ? ms : 0;
+};
 
 export interface TemplateWritesDeps extends TemplateContext {
   routeStore: Pick<RouteStore, 'navigate' | 'segments'>;
@@ -545,6 +564,46 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
   }
 
   /**
+   * Append a view's save to its log, in the dataset the view is in. Only a view has a log.
+   *
+   * Said and not thrown when it fails: the view is saved by then, and a save that reports failure
+   * for a template that was written would be the worse lie. The log then misses that one version.
+   */
+  async function logVersion(handle: SpaceDataset['handle'], schema: TemplateSchema, version: number): Promise<void> {
+    if (schema.meta?.role !== 'view' || !schema.id) return;
+    try {
+      await TemplateVersion.create(handle, {
+        template: schema.id,
+        version,
+        schema: asFileField(encodeTemplateFile(schema, { savedAt: platform.now(), version })),
+      });
+    } catch (error) {
+      console.error(`TemplateStore: could not log version ${version} of the view ${schema.id}`, error);
+    }
+  }
+
+  /** See the interface. */
+  async function versionsOf(template: TemplateSchema): Promise<TemplateVersionEntry[]> {
+    const handle = (template._fromSpace ? datasetStore.currentDataset() : datasetStore.rootDataset())?.handle;
+    if (!handle || !template.id) return [];
+    const records = await TemplateVersion.findAll(handle, { where: { template: template.id } });
+    const entries: TemplateVersionEntry[] = [];
+    for (const record of records) {
+      const schema = decodeTemplateFile<TemplateSchema>(record.schema);
+      if (schema) {
+        entries.push({
+          id: record.id,
+          version: record.version,
+          schema,
+          author: record.author,
+          at: millisOf(record.createdAt),
+        });
+      }
+    }
+    return entries.sort((a, b) => b.version - a.version || b.at - a.at);
+  }
+
+  /**
    * Save a provided schema as a new (or updated) template, refresh the
    * templates list, and switch to it. Returns true on success.
    * Pass destination='space' to save into the space on screen's dataset instead of we-root.
@@ -600,6 +659,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
         existingTemplate.version = (existingTemplate.version || 1) + 1;
         noteOwnWrite(existingTemplate);
         await existingTemplate.save();
+        await logVersion(handle, schemaToSave, existingTemplate.version);
       } else {
         const data = {
           name: schemaToSave.meta.name,
@@ -613,6 +673,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
         const newTemplate = isSpace ? await Template.create(handle, data) : await createLibraryTemplate(handle, data);
         if (isSpace) noteOwnWrite(newTemplate);
         targetMap.set(templateId, newTemplate);
+        await logVersion(handle, schemaToSave, 1);
 
         changeInstalled((prev) => {
           const next = new Set(prev);
@@ -710,6 +771,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
       ownSaves.set(existing.id, String(existing.version));
       const dataset = (fromSpace ? datasetStore.currentDataset() : datasetStore.rootDataset())?.handle ?? library;
       await runEntityTransaction(dataset, (tx) => existing.save(tx.batchId));
+      await logVersion(dataset, schemaToSave, existing.version);
     } catch (error) {
       // Content-addressed store returns "Key already exists" when the blob
       // is already stored — this is expected and the data is persisted.
@@ -842,6 +904,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     publishToMarketplace,
     persistCurrentTemplate,
     persistTemplate,
+    versionsOf,
     storedAt,
     writtenElsewhere,
     operationLoading: flow.operationLoading,

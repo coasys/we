@@ -9,7 +9,7 @@ import { buildStrangerBag } from '@shared/bundles/appTier';
 import { plainLiveTemplates } from '@shared/liveTemplate';
 import { APP_TIER, SPACE_TIER } from '@shared/registries/templateSurface';
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
-import { AGENT_DEFAULT, asFileField, encodeTemplateFile, FOLLOW_SPACE, Template } from '@we/entities';
+import { AGENT_DEFAULT, asFileField, encodeTemplateFile, FOLLOW_SPACE, Template, TemplateVersion } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 import { createTestReactivity } from '@we/reactivity/testing';
 import { solidReactivity } from '@we/reactivity-solid';
@@ -372,6 +372,39 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
       .find((g) => g.label === 'Space templates')!
       .items.map((i) => i.name);
     expect(worn).toEqual(['Shared']);
+  });
+
+  it('logs every save of a view, newest first, and nothing for a template that is not one', async () => {
+    const { store } = await mount({ space: true });
+    const flow = shell('flowchart', 'Flowchart');
+    const view = { ...flow, meta: { ...flow.meta, role: 'view', draws: [{ subject: 'space' }] } } as TemplateSchema;
+    // The copy's first save is the first version.
+    expect(await store.saveTemplateAs(view, 'space', { activate: false })).toBe(true);
+    const saved = store.spaceTemplates().find((t) => t.id === 'flowchart')!;
+    expect(saved._fromSpace).toBe(true);
+
+    await store.persistTemplate({ ...saved, children: [{ id: 'flowchart-edit', type: 'we-text', children: ['Two'] }] });
+    await store.persistTemplate({
+      ...saved,
+      children: [{ id: 'flowchart-edit', type: 'we-text', children: ['Three'] }],
+    });
+
+    const log = await store.versionsOf(saved);
+    expect(log.map((v) => v.version)).toEqual([3, 2, 1]);
+    const text = (v: (typeof log)[number]) => JSON.stringify(v.schema.children);
+    expect(text(log[0])).toContain('Three');
+    expect(text(log[1])).toContain('Two');
+    expect(text(log[2])).toContain('Hello');
+    expect(log.every((v) => v.author === ME && v.at > 0)).toBe(true);
+    // The log is in the space, where its members read it, and not in the library.
+    expect((await TemplateVersion.findAll(handles.space)).length).toBe(3);
+    expect((await TemplateVersion.findAll(handles.root)).length).toBe(0);
+
+    // A template that is not a view is not logged.
+    await store.saveTemplateAs(shell('plain', 'Plain'), 'space', { activate: false });
+    const plain = store.spaceTemplates().find((t) => t.id === 'plain')!;
+    await store.persistTemplate({ ...plain, children: [] });
+    expect(await store.versionsOf(plain)).toEqual([]);
   });
 
   it('leaves a kept part out of every list a template is chosen from', async () => {

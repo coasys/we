@@ -51,6 +51,7 @@ export type AssertClassesSatisfyContract = [
   Satisfies<InstanceType<typeof C.TaskBlock>, M.TaskBlockRecord>,
   Satisfies<InstanceType<typeof C.TaskState>, M.TaskStateRecord>,
   Satisfies<InstanceType<typeof C.Template>, M.TemplateRecord>,
+  Satisfies<InstanceType<typeof C.TemplateVersion>, M.TemplateVersionRecord>,
   Satisfies<InstanceType<typeof C.TextBlock>, M.TextBlockRecord>,
   Satisfies<InstanceType<typeof C.Topic>, M.TopicRecord>,
   Satisfies<InstanceType<typeof C.Theme>, M.ThemeRecord>,

@@ -458,16 +458,48 @@ describe('manual layout with a box for unplaced cards', () => {
     expect(result.positions.get('a')!.x).toBeGreaterThan(0);
   });
 
-  it('moves with the content, so a card placed further right does not land in it', () => {
+  it('stays where it is while cards are moved around it', () => {
+    // It was worked out from the placed cards on every run, so dragging one moved the box too.
     const layout = boxed();
     const before = layout.init(input([node('placed', { x: 0, y: 0 }), node('a')]));
     const after = layout.init(
-      input([node('placed', { x: 0, y: 0 }), node('far', { x: 2000, y: 0 }), node('a')], [], {
+      input([node('placed', { x: 0, y: 3000 }), node('far', { x: 4000, y: 3000 }), node('a')], [], {
         previous: before.positions,
       }),
     );
 
-    expect(after.positions.get('a')!.x).toBeGreaterThan(2000 + card.width / 2);
+    expect(after.regions?.[0].bounds).toEqual(before.regions?.[0].bounds);
+    expect(after.positions.get('a')).toEqual(before.positions.get('a'));
+  });
+
+  it('holds a card larger than a slot whole, and moves clear of a card on its overhang', () => {
+    const layout = boxed({ widthField: 'width', heightField: 'height' });
+    const big = { width: 300, height: 300 };
+    const before = layout.init(input([node('placed', { x: 0, y: 0 }), node('a', big)]));
+    const bounds = before.regions![0].bounds;
+    const a = before.positions.get('a')!;
+    expect(bounds.minX).toBeLessThanOrEqual(a.x - 150);
+    expect(bounds.minY).toBeLessThanOrEqual(a.y - 150);
+    // The placed card's right edge now reaches into the left of `a`, past where a standard slot would end.
+    const after = layout.init(
+      input([node('placed', { x: a.x - 150 - card.width / 2 + 10, y: a.y }), node('a', big)], [], {
+        previous: before.positions,
+      }),
+    );
+    expect(after.positions.get('a')!.x).toBeGreaterThan(a.x);
+  });
+
+  it('moves clear when a card is placed on it, so the card does not land in it', () => {
+    const layout = boxed();
+    const before = layout.init(input([node('placed', { x: 0, y: 0 }), node('a')]));
+    const onIt = before.positions.get('a')!;
+    const after = layout.init(
+      input([node('placed', { x: 0, y: 0 }), node('dropped', { x: onIt.x, y: onIt.y }), node('a')], [], {
+        previous: before.positions,
+      }),
+    );
+
+    expect(after.positions.get('a')!.x).toBeGreaterThan(onIt.x + card.width / 2);
   });
 
   it('wraps at its column count and never overlaps two cards', () => {
