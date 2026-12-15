@@ -1,5 +1,6 @@
 import { agentDataKernel, documentAccess } from '@shared/agentData';
 import { buildStrangerBag } from '@shared/bundles/appTier';
+import { createCanStanding } from '@shared/canStanding';
 import { createComposerWrites } from '@shared/composerWrites';
 import { datasetAddressedBy } from '@shared/datasetIdentity';
 import { linkNewMentions, type MentionWriter, prepareMentionUpdate } from '@shared/lineMentions';
@@ -65,7 +66,7 @@ import { manifestEntries, type RecordInstance } from '@we/backend-shared';
 import { BlockDisplayOverrides, BlockHostProvider, colorFor } from '@we/block-solid';
 import { RecordFormHostContext, toastService } from '@we/components/solid';
 import type { DatasetProxy } from '@we/entities';
-import { getEntity, Space } from '@we/entities';
+import { getEntity, isAppendOnlyEntity, Space } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { holdTopLayer, installTopLayerGuard } from '@we/primitives/top-layer';
 import type { ResolvedView, SchemaNode, TemplateSchema } from '@we/schema-shared';
@@ -664,9 +665,20 @@ export default function TemplateProvider() {
   // Who each DID speaks for, and the space's policy, which every function is lent: `can()` and `why()`
   // judge under the policy of the space on screen when a template names none.
   // And the viewer's languages, which `t()` picks a template's table by.
+  // And what the host has read of the space beside its policy, so `canAt()` judges a record's
+  // workflow actions and its kind's rules from data already on screen.
+  const canStanding = createCanStanding({
+    memo: (compute) => createMemo(compute),
+    declared: () => recordStore.declared(),
+    appendOnly: (entity) => isAppendOnlyEntity(entity, datasetStore.currentDataset()?.handle),
+    workflows: () => workflowStore.standing(),
+    agreement: (entity, record) => spaceStore.taskAgreement(entity, record),
+    dids: () => sessionStore.ownDids(),
+  });
   const functionHost: FunctionHost = {
     personOf: profileStore.personOf,
     policy: () => policyStore.policy(),
+    standing: () => canStanding,
     languages: viewerLanguages,
   };
   const hostSources = hostSourceBag(functionHost);

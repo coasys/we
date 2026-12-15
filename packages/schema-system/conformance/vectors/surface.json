@@ -1048,6 +1048,9 @@
     "spaceStore.archivedWorkflows": {
       "wiring": true
     },
+    "spaceStore.taskAgreement": {
+      "wiring": true
+    },
     "spaceStore.spaces": {
       "group": "spaces",
       "kind": "state"
@@ -3324,6 +3327,9 @@
     "workflowStore.active": {
       "group": "content",
       "kind": "state"
+    },
+    "workflowStore.standing": {
+      "wiring": true
     },
     "workflowStore.refreshWorkflows": {
       "wiring": true

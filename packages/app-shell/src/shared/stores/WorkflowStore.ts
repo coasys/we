@@ -161,6 +161,23 @@ export interface ActiveRunView {
   stalled: boolean;
 }
 
+/** Every workflow not put away, with where each record stands in it: what `canAt()` judges workflow actions from. */
+export interface WorkflowStanding {
+  /** The space's workflows have been listed (or it has none to list). Until then nothing is known. */
+  listed: boolean;
+  workflows: {
+    name: string;
+    label: string;
+    /** Undefined until it has been read. */
+    definition: WorkflowDefinition | undefined;
+    /** A record is put into it by a start; false for the task workflow, entered by a task's first move. */
+    startable: boolean;
+    /** By record id, where each record going through it stands; undefined until its runs are read. */
+    items: ReadonlyMap<string, WorkflowItem> | undefined;
+    stateLabel: (state: string) => string;
+  }[];
+}
+
 export interface WorkflowStore {
   /** This space has workflows at all: its backend offers them and it is a WE space. */
   workflowsAvailable: Accessor<boolean>;
@@ -186,6 +203,8 @@ export interface WorkflowStore {
    * all of them, the one with the latest activity first. A record in two workflows is two rows.
    */
   active: Accessor<ActiveRunView[]>;
+  /** The workflows and where each record stands in them, indexed by record: what `canAt()` is lent. */
+  standing: Accessor<WorkflowStanding>;
 
   refreshWorkflows: () => Promise<void>;
   loadMoves: (workflow: string, record: string) => Promise<void>;
@@ -700,6 +719,26 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       .map(({ at: _at, ...row }) => row);
   });
 
+  /*
+    What `canAt()` reads, by record: indexed once per change of the runs, so asking about every card
+    on a board is a lookup per card.
+  */
+  const standing = memo<WorkflowStanding>(() => {
+    const defs = definitions();
+    const all = runs();
+    return {
+      listed: !workflowsAvailable() || listLoaded(),
+      workflows: activeNames().map((name) => ({
+        name,
+        label: workflowLabelOf(name),
+        definition: defs[name],
+        startable: name !== TASK_WORKFLOW,
+        items: all[name] ? new Map(all[name].map((item) => [item.record, item])) : undefined,
+        stateLabel: labelsFor(name).state,
+      })),
+    };
+  });
+
   const writable = (workflow: string) => {
     // Written from the space's task states, and entered by a task's first move: never saved, started or deleted here.
     if (workflow === TASK_WORKFLOW) throw new Error('The task workflow is written from the space’s task states');
@@ -852,6 +891,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     details,
     moves,
     active,
+    standing,
     refreshWorkflows,
     loadMoves,
     start,

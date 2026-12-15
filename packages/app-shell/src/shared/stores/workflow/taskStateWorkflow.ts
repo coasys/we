@@ -39,6 +39,7 @@ import { type CollectionBlock, type EntityWrite, getEntityForDataset, type Space
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor } from '@we/reactivity';
 
+import type { CanAgreement } from '../../canAt';
 import { datasetOfHandle } from '../../datasetIdentity';
 import { heldRecord } from '../../heldFirst';
 import type { HostSteps } from '../../invokeOperation';
@@ -678,9 +679,18 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
   );
 
   // Putting a workflow away is `core.setWorkflowArchived`, which a template invokes itself.
-  const members: Pick<SpaceStore, 'taskFlow' | 'archivedWorkflows'> = {
+  /** The agreement a record's state field is held to, as the write check reads it — see `agreementCheck`. */
+  function taskAgreement(entity: string, record: string): CanAgreement | undefined {
+    const field = stateFieldOf(entity);
+    if (!field) return undefined;
+    const agreed = agreedState(record);
+    return { field, workflow: workflowStatus(), ...(agreed ? { agreed } : {}) };
+  }
+
+  const members: Pick<SpaceStore, 'taskFlow' | 'archivedWorkflows' | 'taskAgreement'> = {
     taskFlow,
     archivedWorkflows,
+    taskAgreement,
   };
 
   return {

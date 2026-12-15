@@ -709,6 +709,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     ensureBoardFor: WIRING,
     archivedWorkflows: WIRING,
+    // What `canAt()` is lent through the host, never a template's to read.
+    taskAgreement: WIRING,
     /*
       The vocabularies a community names — its states, its kinds of involvement, its reactions — and
       the space's settings are written by their operations (`ops.core.createTaskState`,
@@ -1826,6 +1828,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     details: state('content'),
     moves: state('content'),
     active: state('content'),
+    // What `canAt()` is lent through the host, never a template's to read.
+    standing: WIRING,
     refreshWorkflows: WIRING,
     loadMoves: ambient('content'),
     start: action('content'),

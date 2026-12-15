@@ -16,6 +16,7 @@ import type { EntityWriteCheck, FileData, IdentityDomain, MutedAgent, Space } fr
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { ResolvedView, SlotView, SpaceGate } from '@we/schema-shared';
 
+import type { CanAgreement } from '../canAt';
 import type { FirstScreen } from '../firstScreen';
 import type { HostSteps } from '../invokeOperation';
 import type { InvolvementTypeView } from '../involvements';
@@ -437,6 +438,13 @@ export interface SpaceStore {
    * records, which still show and can still finish, but is not offered for starting on anything new.
    */
   archivedWorkflows: Accessor<string[]>;
+  /**
+   * For a record in the space on screen, the agreement its kind's state field is held to: the field,
+   * what the host knows of which states ask for agreement, and where the workflow is known to have the
+   * record. Undefined for a kind with no state field. What the write check judges a write of the state
+   * by, lent to `canAt()` so it says which states an edit may not set.
+   */
+  taskAgreement: (entity: string, record: string) => CanAgreement | undefined;
   navigateToSpace: (spaceId: string, view?: string) => Promise<void>;
   openRecordRef: (ref: string) => Promise<void>;
   /** By record id, the order its reaction types were held in on a press, until the address changes. */
