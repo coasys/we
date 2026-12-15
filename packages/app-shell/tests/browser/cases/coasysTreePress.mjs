@@ -32,15 +32,12 @@ export async function check({ evaluate, pressAt }) {
     await evaluate(() => new Promise((resolve) => setTimeout(resolve, 250)));
   };
 
-  // Two levels: Social DNA holds the bundles, "This space" among them, and "This space" holds its
-  // Shapes heading and the shapes under it.
-  await press('Social DNA');
-  if (!(await visible('This space'))) problems.push('pressing Social DNA did not open it');
+  // Social DNA is a section title, always open; its "This space" row holds the Shapes heading and the
+  // shapes under it.
+  if (!(await visible('This space'))) problems.push('no "This space" row under Social DNA');
   await press('This space');
   if (!(await visible('Shapes')) || !(await visible('Hive'))) problems.push('pressing This space did not open it');
   await press('This space');
   if (await visible('Hive')) problems.push('pressing This space again did not close it');
-  await press('Social DNA');
-  if (await visible('This space')) problems.push('pressing Social DNA again did not close it');
   return problems;
 }
