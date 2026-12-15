@@ -34,19 +34,20 @@ run, in a sentence) and `compare`. `workflows.json` is
 
 Every step is `{ do, …, expect }`, and some carry `settles: true` ([Running](#the-runner)):
 
-| `do`       | Its other members                      | Does                                                                                   | Answers                                                                       |
-| ---------- | -------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `install`  | `definition`: a key of `definitions`   | Installs the definition ([Definition](definition.md)).                                 | `null`, or `{ "refused": true }` when the engine refuses it                   |
-| `read`     | `workflow`                             | Reads a workflow's definition.                                                         | the definition, or `null`                                                     |
-| `list`     | —                                      | Lists the dataset's workflows.                                                         | `[{ name, editable, records }]`                                               |
-| `remove`   | `workflow`                             | Removes a workflow.                                                                    | `null`, or `{ "refused": true }`                                              |
-| `start`    | `workflow`, `record`, `at`?            | [Starts](moves.md) a record in the workflow.                                           | where it stands: `{ record, state, waiting, stalled, since?, lastActivity? }` |
-| `move`     | `workflow`, `record`, `to`, `options`? | Asks for a [move](moves.md); `options` is `{ from?, note? }`.                          | the [outcome](moves.md#outcomes)                                              |
-| `withdraw` | `workflow`, `record`                   | Withdraws the invoker's asks on the record.                                            | how many were withdrawn                                                       |
-| `history`  | `workflow`, `record`                   | Reads the record's moves, oldest first.                                                | `[{ from, to, approvers, evidence, note?, at? }]`                             |
-| `view`     | `workflow`                             | What a watch of the workflow delivers now: open one, take its first delivery, stop it. | `{ workflow, items }`                                                         |
-| `create`   | `entity`, `id`, `fields`               | Writes a record outside any workflow, with the id given.                               | `null`                                                                        |
-| `link`     | `entity`, `id`, `relation`, `target`   | Adds `target` to the record's to-many `relation`.                                      | `null`                                                                        |
+| `do`       | Its other members                      | Does                                                                                                   | Answers                                                                       |
+| ---------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `install`  | `definition`: a key of `definitions`   | Installs the definition ([Definition](definition.md)).                                                 | `null`, or `{ "refused": true }` when the engine refuses it                   |
+| `read`     | `workflow`                             | Reads a workflow's definition.                                                                         | the definition, or `null`                                                     |
+| `list`     | —                                      | Lists the dataset's workflows.                                                                         | `[{ name, editable, records }]`                                               |
+| `remove`   | `workflow`                             | Removes a workflow.                                                                                    | `null`, or `{ "refused": true }`                                              |
+| `start`    | `workflow`, `record`, `at`?            | [Starts](moves.md) a record in the workflow.                                                           | where it stands: `{ record, state, waiting, stalled, since?, lastActivity? }` |
+| `move`     | `workflow`, `record`, `to`, `options`? | Asks for a [move](moves.md); `options` is `{ from?, note? }`.                                          | the [outcome](moves.md#outcomes)                                              |
+| `vote`     | `workflow`, `record`, `to`, `value`    | Votes on the [move](moves.md#voting-against) into `to`: `value` is `reject` (against it) or `abstain`. | the [outcome](moves.md#outcomes)                                              |
+| `withdraw` | `workflow`, `record`                   | Withdraws the invoker's asks on the record.                                                            | how many were withdrawn                                                       |
+| `history`  | `workflow`, `record`                   | Reads the record's moves, oldest first.                                                                | `[{ from, to, approvers, evidence, note?, at? }]`                             |
+| `view`     | `workflow`                             | What a watch of the workflow delivers now: open one, take its first delivery, stop it.                 | `{ workflow, items }`                                                         |
+| `create`   | `entity`, `id`, `fields`               | Writes a record outside any workflow, with the id given.                                               | `null`                                                                        |
+| `link`     | `entity`, `id`, `relation`, `target`   | Adds `target` to the record's to-many `relation`.                                                      | `null`                                                                        |
 
 **The invoker.** Every case is run by one person, `did:example:invoker`, who writes the seed records
 and takes every step. A runner runs each case as a key of its own: wherever the file names the invoker
@@ -140,14 +141,16 @@ version of the set it passes, as in "workflow vectors 1.1.0". What each version 
 
 In `workflows.json`:
 
-| Case                          | What it shows                                                                                                                                |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `definition-round-trip`       | A definition reads back as written, and is listed; installing it with a changed rule replaces the rule.                                      |
-| `move-and-watch`              | A move is reported, seen by a watcher, kept as a step; an ask short of two approvals waits; a move whose evidence is missing is refused.     |
-| `enter-where-it-stands`       | A record that predates the workflow enters where the caller says it stands.                                                                  |
-| `waiting-and-withdraw`        | An ask waits with its note; asking again does not count again; the asker withdraws, and the record stands where it was with nothing waiting. |
-| `evidence`                    | A move is refused until its evidence is there, then made with that record as its evidence.                                                   |
-| `remove-refused-with-records` | A workflow a record is going through cannot be removed.                                                                                      |
+| Case                          | What it shows                                                                                                                                                                      |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `definition-round-trip`       | A definition reads back as written, and is listed; installing it with a changed rule replaces the rule.                                                                            |
+| `move-and-watch`              | A move is reported, seen by a watcher, kept as a step; an ask short of two approvals waits; a move whose evidence is missing is refused.                                           |
+| `enter-where-it-stands`       | A record that predates the workflow enters where the caller says it stands.                                                                                                        |
+| `waiting-and-withdraw`        | An ask waits with its note; asking again does not count again; the asker withdraws, and the record stands where it was with nothing waiting.                                       |
+| `evidence`                    | A move is refused until its evidence is there, then made with that record as its evidence.                                                                                         |
+| `remove-refused-with-records` | A workflow a record is going through cannot be removed.                                                                                                                            |
+| `unwired`                     | An ask into a state counting a slot the space has not wired is refused `unwired` and leaves nothing waiting; a move counting no slot goes as ever; the slot reads back as written. |
+| `vote-against`                | A vote against a move nobody asked for is refused `not-asked`; the asker voting against replaces their ask, and with nobody asking the move is gone.                               |
 
 `consensus.json` holds a case for every form of rule (`atLeast`, `ratio`, `majority`, `every`,
 `noVeto`, `allOf`, `anyOf`), with ties, nobody holding a role, revoked holders, a changed mind and

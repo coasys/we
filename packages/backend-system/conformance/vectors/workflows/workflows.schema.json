@@ -91,6 +91,9 @@
                   "$ref": "#/$defs/step-move"
                 },
                 {
+                  "$ref": "#/$defs/step-vote"
+                },
+                {
                   "$ref": "#/$defs/step-withdraw"
                 },
                 {
@@ -364,7 +367,9 @@
         "do": {
           "const": "move"
         },
-        "expect": {},
+        "expect": {
+          "$ref": "#/$defs/move-answer"
+        },
         "settles": {
           "type": "boolean"
         },
@@ -388,6 +393,35 @@
               "type": "string"
             }
           }
+        }
+      }
+    },
+    "step-vote": {
+      "type": "object",
+      "required": ["do", "expect", "workflow", "record", "to", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "do": {
+          "const": "vote"
+        },
+        "expect": {
+          "$ref": "#/$defs/move-answer"
+        },
+        "settles": {
+          "type": "boolean"
+        },
+        "workflow": {
+          "type": "string"
+        },
+        "record": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "value": {
+          "description": "A vote on the move into to, by somebody it may count: reject is a vote against it, abstain neither way. An ask for the move is a move step.",
+          "enum": ["reject", "abstain"]
         }
       }
     },
@@ -496,6 +530,185 @@
           "type": "string"
         }
       }
+    },
+    "move-answer": {
+      "description": "What a move or a vote came to (docs/spec/workflows/moves.md, Outcomes).",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["outcome", "state", "moves"],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "moved"
+            },
+            "state": {
+              "type": "string"
+            },
+            "moves": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["from", "to"],
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "approvers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "evidence": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "completed": {
+              "type": "object",
+              "required": ["call"],
+              "properties": {
+                "call": {
+                  "type": "string"
+                },
+                "result": {}
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["outcome", "state", "to", "approved", "approvers"],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "waiting"
+            },
+            "state": {
+              "type": ["string", "null"]
+            },
+            "to": {
+              "type": "string"
+            },
+            "approved": {
+              "type": "boolean"
+            },
+            "approvers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "held": {
+              "description": "What held back a move whose requirements hold: completing the run was refused (policy), or the operation it calls failed (operation).",
+              "type": "object",
+              "required": ["by"],
+              "properties": {
+                "by": {
+                  "enum": ["policy", "operation"]
+                },
+                "refusal": {
+                  "type": "object"
+                },
+                "error": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["outcome", "reason", "state"],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "description": "not-allowed: no such move from where the record stands; unmet: the evidence is not there yet; not-asked: a vote against, or an abstention, on a move nobody asked for.",
+              "enum": ["not-allowed", "unmet", "not-asked"]
+            },
+            "state": {
+              "type": ["string", "null"]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["outcome", "reason", "slot", "state"],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "description": "Who counts toward the state is a slot the space has not wired, so nobody's ask could count.",
+              "const": "unwired"
+            },
+            "slot": {
+              "type": "string"
+            },
+            "state": {
+              "type": ["string", "null"]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["outcome", "reason", "refusal", "state"],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "description": "The policy's own reason: the policy does not let the caller ask, or start the record in the workflow.",
+              "type": "string"
+            },
+            "refusal": {
+              "type": "object"
+            },
+            "state": {
+              "type": ["string", "null"]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["outcome", "state"],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "stalled"
+            },
+            "state": {
+              "type": ["string", "null"]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["outcome"],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "pending"
+            }
+          }
+        }
+      ]
     }
   }
 }

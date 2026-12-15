@@ -6,11 +6,16 @@ cases; a patch changes wording only.
 
 ## 1.1.0
 
-Adds two kinds of file, each with its schema and its function in the runner's contract, pinning what
-the workflows spec 0.1 now says about consensus rules beyond a count and a final state that calls an
-operation. Every file of the set is now at this version; no case of 1.0.0
-changed.
+Adds a step and two cases, and two kinds of file, each with its schema and its function in the
+runner's contract, pinning what the workflows spec 0.1 now says about votes against a move, unwired
+slots, consensus rules beyond a count and a final state that calls an operation. Every file of the set
+is now at this version; no answer of a 1.0.0 case changed.
 
+- `workflows.json`: a `vote` step (`reject` or `abstain` on a move), the outcomes `not-asked` and
+  `unwired` in the schema of a move's answer, and two cases: `unwired` (an ask into a state counting a
+  slot nobody has wired is refused, and nothing waits) and `vote-against` (a vote against a move
+  nobody asked for is refused `not-asked`; the asker's vote against replaces their ask). Both were
+  cases of WE's backend conformance suite, written in TypeScript.
 - `consensus.json`: 21 cases, one rule each over role grants (some revoked) and votes in order, with
   whether the rule holds over the last votes and at which vote the record moves. Every form of rule
   (`atLeast`, `ratio`, `majority`, `every`, `noVeto`, `allOf`, `anyOf`), a tie, nobody holding the

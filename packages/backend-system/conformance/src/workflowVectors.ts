@@ -9,7 +9,7 @@
  * One person per case, so nothing here is agreed by two people: that is each backend's own suite. What
  * every backend must agree on is the shape of the answers.
  */
-import type { DatasetHandle, WorkflowDefinition, WorkflowPort, WorkflowView } from '@we/backend-shared';
+import type { DatasetHandle, VoteValue, WorkflowDefinition, WorkflowPort, WorkflowView } from '@we/backend-shared';
 import { beforeEach, describe, it } from 'vitest';
 
 import type { CompareRule } from '../runners/compare.mjs';
@@ -31,6 +31,8 @@ interface Step {
   workflow?: string;
   record?: string;
   to?: string;
+  /** A vote against (`reject`) or neither way (`abstain`); an ask for the move is a `move`. */
+  value?: Exclude<VoteValue, 'accept'>;
   at?: string;
   options?: { from?: string; note?: string };
   definition?: WorkflowDefinition;
@@ -96,6 +98,8 @@ export async function openWorkflowSession(
         return workflows.start(ds, workflow, record, step.at ? { at: step.at } : undefined);
       case 'move':
         return workflows.move(ds, workflow, record, step.to!, step.options);
+      case 'vote':
+        return workflows.vote(ds, workflow, record, step.to!, step.value!);
       case 'withdraw':
         return workflows.withdraw(ds, workflow, record);
       case 'history':

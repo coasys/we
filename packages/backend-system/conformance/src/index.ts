@@ -383,13 +383,6 @@ interface Reader {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** A definition with its moves in one order, since the contract gives them none. */
-function movesAsSet(definition: WorkflowDefinition | null): WorkflowDefinition | null {
-  if (!definition) return definition;
-  const key = (t: WorkflowDefinition['transitions'][number]) => `${t.from}\u0000${t.to}\u0000${t.name ?? ''}`;
-  return { ...definition, transitions: [...definition.transitions].sort((a, b) => key(a).localeCompare(key(b))) };
-}
-
 /**
  * Retry an assertion until it holds or `timeout` runs out, then throw its last failure. An assertion
  * that reads asynchronously is awaited, so its failure is retried like any other rather than escaping
@@ -1343,8 +1336,8 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
     describe('workflows', () => {
       /*
         The shape of a workflow's answers is pinned by the workflow vectors (`describeWorkflowVectors`).
-        These cases are what the vector file cannot state yet: a move judged by WE's flow check, a slot
-        left unwired, a holder counted through WE's role records, and a vote against.
+        These cases are what the vector file cannot state yet: a move judged by the host's flow check,
+        and a holder counted through WE's role records.
       */
       const WORKFLOW: WorkflowDefinition = {
         name: 'Conformance',
@@ -1427,6 +1420,14 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
               outcome: 'refused',
               reason: 'not-permitted',
             });
+            // A vote against is asked of the check as a vote on the move it is against, before it is
+            // judged; here nobody has asked for that move, so the engine refuses it after.
+            asked.length = 0;
+            expect(await workflows.vote(subject.dataset, WORKFLOW.name, task, 'done', 'reject')).toMatchObject({
+              outcome: 'refused',
+              reason: 'not-asked',
+            });
+            expect(asked.map(({ verb, to }) => [verb, to ?? null])).toEqual([['vote', 'done']]);
             const { views, stop } = await watching(workflows);
             try {
               await eventually(
@@ -1438,56 +1439,6 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
             }
           } finally {
             release();
-          }
-        },
-      );
-
-      test(
-        'workflows.unwired',
-        'refuses an ask into a state counting a slot the space has not wired, and reads the slot back',
-        async () => {
-          const workflows = subject.ports.workflows;
-          if (!workflows) return;
-          const unwired: WorkflowDefinition = {
-            name: 'Unwired',
-            entities: ['TaskBlock'],
-            states: [
-              { name: 'todo' },
-              { name: 'doing' },
-              { name: 'done', requires: [{ kind: 'approvals', count: 1, from: { slot: 'reviewer' } }] },
-            ],
-            transitions: [
-              { from: 'todo', to: 'doing' },
-              { from: 'doing', to: 'done' },
-            ],
-          };
-          await workflows.install(subject.dataset, unwired);
-          expect(movesAsSet(await workflows.read(subject.dataset, unwired.name))).toEqual(movesAsSet(unwired));
-          const task = (await model('TaskBlock').create(subject.dataset, { title: 'Wire it' })).id;
-          // A move that counts no slot goes as ever; one the workflow does not have is still `not-allowed`.
-          expect(await workflows.move(subject.dataset, unwired.name, task, 'doing')).toMatchObject({
-            outcome: 'moved',
-          });
-          expect(await workflows.move(subject.dataset, unwired.name, task, 'todo')).toMatchObject({
-            outcome: 'refused',
-            reason: 'not-allowed',
-          });
-          expect(await workflows.move(subject.dataset, unwired.name, task, 'done')).toMatchObject({
-            outcome: 'refused',
-            reason: 'unwired',
-            slot: 'reviewer',
-            state: 'doing',
-          });
-          // Nothing was asked: the record waits on no move.
-          const views: WorkflowView[] = [];
-          const stop = await workflows.watch(subject.dataset, unwired.name, (view) => void views.push(view));
-          try {
-            await eventually(
-              () => expect(itemFor(views.at(-1), task)).toMatchObject({ state: 'doing', waiting: [] }),
-              settle,
-            );
-          } finally {
-            stop();
           }
         },
       );
@@ -1527,56 +1478,6 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
               state: 'signed',
             });
           }, settle);
-        },
-      );
-    });
-
-    describe('workflows, votes against', () => {
-      test(
-        'workflows.vote-against',
-        'records a vote against a waiting move as the voter’s last vote, judged as a vote, and refuses one on a move nobody asked for',
-        async () => {
-          const workflows = subject.ports.workflows;
-          if (!workflows) return;
-          const voting: WorkflowDefinition = {
-            name: 'Voting',
-            entities: ['TaskBlock'],
-            states: [{ name: 'open' }, { name: 'decided', requires: [{ kind: 'approvals', count: 2 }] }],
-            transitions: [{ from: 'open', to: 'decided' }],
-          };
-          await workflows.install(subject.dataset, voting);
-          const task = (await model('TaskBlock').create(subject.dataset, { title: 'Decide it' })).id;
-          const asked: FlowAction[] = [];
-          const release = registerFlowActionCheck((action) => void asked.push(action));
-          try {
-            expect(await workflows.vote(subject.dataset, voting.name, task, 'decided', 'reject')).toMatchObject({
-              outcome: 'refused',
-              reason: 'not-asked',
-            });
-            expect(asked.map(({ verb, to }) => [verb, to])).toEqual([['vote', 'decided']]);
-            expect(await workflows.move(subject.dataset, voting.name, task, 'decided')).toMatchObject({
-              outcome: 'waiting',
-              approvers: [subject.agent],
-            });
-            // The asker changes their mind: their ask is gone, and with nobody asking, so is the move.
-            expect(await workflows.vote(subject.dataset, voting.name, task, 'decided', 'reject')).toMatchObject({
-              outcome: 'waiting',
-              approved: false,
-              approvers: [],
-            });
-            const views: WorkflowView[] = [];
-            const stop = await workflows.watch(subject.dataset, voting.name, (view) => void views.push(view));
-            try {
-              await eventually(
-                () => expect(itemFor(views.at(-1), task)).toMatchObject({ state: 'open', waiting: [] }),
-                settle,
-              );
-            } finally {
-              stop();
-            }
-          } finally {
-            release();
-          }
         },
       );
     });
