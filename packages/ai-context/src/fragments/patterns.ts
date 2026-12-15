@@ -151,9 +151,11 @@ confirmModal({
 })
 \`\`\`
 
-**Never in front of a delete.** The host asks before every destructive action a space template runs
+**Never in front of a delete.** The host asks before a destructive action a space template runs
 — \`record.delete\`, \`recordStore.deleteRecords\`, \`ops.core.deleteRecords\` and the rest —
-in its own words, saying what goes with it. Call one straight from the button. A dialog of your own
+in its own words, saying what goes with it. It does not ask before a delete of the space's content
+alone (cards, lines, notes, posts): a template may rewrite that content with no question already.
+Call one straight from the button. A dialog of your own
 in front of it is a second question about one click, and the validator warns about it.
 
 It returns the \`$if\` as well as the modal, and clears \`open\` from all three exits — the backdrop,

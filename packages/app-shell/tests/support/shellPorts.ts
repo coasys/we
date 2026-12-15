@@ -117,7 +117,14 @@ export function buildParts(
     const shell = { activeView: views.activeView, closeView: views.members.closeView };
     const docks = createLayoutDocks({ reactivity, platform, host, views: shell, arrangement });
     const drag = createLayoutDockDrag({ reactivity, platform, arrangement, host, docks });
-    const templatePanels = createLayoutTemplatePanels({ reactivity, platform, views: shell, arrangement, docks });
+    const templatePanels = createLayoutTemplatePanels({
+      reactivity,
+      platform,
+      views: shell,
+      arrangement,
+      docks,
+      drag,
+    });
     parts = { views, prompts, arrangement, docks, drag, templatePanels };
   });
   return { ...parts, platform, host, dispose };
