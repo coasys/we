@@ -449,6 +449,10 @@ export function compileManifest(
       flag: { through: 'we://flag', value: classIri(manifest, entry.name, iriOpts) },
     });
     declaringModule.set(classes[entry.name], opts.moduleId);
+    // What `checkEntityWrite` reads to refuse a change to a record of an append-only type.
+    if (schemaOf(manifest, entry.name).appendOnly) {
+      (classes[entry.name] as unknown as { appendOnly: boolean }).appendOnly = true;
+    }
   }
 
   return classes;

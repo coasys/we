@@ -99,6 +99,7 @@ A record type `T` denotes an `rdfs:Class` and a SHACL node shape for it:
 | `description`         | `T rdfs:comment "…"`                                                                                         |
 | `extends: S`          | `T rdfs:subClassOf S` and `T sh:node S`                                                                      |
 | `abstract: true`      | `T dash:abstract true`                                                                                       |
+| `appendOnly: true`    | `T rec:appendOnly true`                                                                                      |
 | a property `p`        | `T sh:property [ sh:path p ; sh:datatype d ; sh:maxCount 1 ]`, `d` the property's literal datatype           |
 | `required`            | `sh:minCount 1` on the property's shape                                                                      |
 | `default: v`          | `sh:defaultValue v`                                                                                          |

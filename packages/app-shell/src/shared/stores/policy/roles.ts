@@ -10,7 +10,14 @@
  * anybody else's key goes through the backend's `PersonPort`.
  */
 import { isRecordExists, SELF_PERSONS } from '@we/backend-shared';
-import { type DatasetProxy, deriveIdentityId, Role, RoleGrant, settledIdentityDomain } from '@we/entities';
+import {
+  type DatasetProxy,
+  deriveIdentityId,
+  Role,
+  RoleGrant,
+  RoleRevocation,
+  settledIdentityDomain,
+} from '@we/entities';
 import type { Accessor } from '@we/reactivity';
 
 import { distinctSignal } from '../../distinctSignal';
@@ -21,24 +28,32 @@ import {
   ADMIN_ROLE_RECORD,
   cannotRevoke,
   type RoleGrantRow,
+  type RoleRevocationRow,
   type RoleRow,
   rolesOf,
   rolesView,
   type RoleView,
+  withRevocations,
 } from '../../spaceRoles';
 import { deriveSlug } from '../../utils';
 import type { LiveRows } from '../space/types';
 import type { PolicyContext, PolicySession } from './context';
 
-/** The grant records as the store holds them. */
-export const grantRowsOf = (grants: RoleGrant[]): RoleGrantRow[] =>
-  grants.map((g) => ({
-    id: g.id,
-    role: g.role,
-    agent: g.agent,
-    createdAt: g.createdAt as RoleGrantRow['createdAt'],
-    revokedAt: g.revokedAt,
-  }));
+/** The revocation records as the store holds them. */
+export const revocationRowsOf = (revocations: RoleRevocation[]): RoleRevocationRow[] =>
+  revocations.map((r) => ({ id: r.id, grant: r.grant, createdAt: r.createdAt as RoleRevocationRow['createdAt'] }));
+
+/** The grant records as the store holds them, each with when it was taken back, if it was. */
+export const grantRowsOf = (grants: RoleGrant[], revocations: RoleRevocation[]): RoleGrantRow[] =>
+  withRevocations(
+    grants.map((g) => ({
+      id: g.id,
+      role: g.role,
+      agent: g.agent,
+      createdAt: g.createdAt as RoleGrantRow['createdAt'],
+    })),
+    revocationRowsOf(revocations),
+  );
 
 /**
  * Who the viewer is, as a person: the session's own answer (`me.person`, from the one read of who this
@@ -99,12 +114,15 @@ export interface PolicyRolesDeps extends PolicyContext {
 }
 
 export function createPolicyRoles(deps: PolicyRolesDeps) {
-  const { reactivity, platform, toasts, sessionStore: session, currentSpace, weSpaceOnScreen, administersHere } = deps;
+  const { reactivity, toasts, sessionStore: session, currentSpace, weSpaceOnScreen, administersHere } = deps;
   const { memo, batch } = reactivity;
 
   // The space on screen's roles, as read.
   const [roleRows, setRoleRows] = reactivity.signal<RoleRow[]>([]);
-  const [grantRows, setGrantRows] = reactivity.signal<RoleGrantRow[]>([]);
+  // The grants and revocations as read; `grantRows` is the two put together.
+  const [grantRecords, setGrantRecords] = reactivity.signal<RoleGrant[]>([]);
+  const [revocationRecords, setRevocationRecords] = reactivity.signal<RoleRevocation[]>([]);
+  const grantRows = memo<RoleGrantRow[]>(() => grantRowsOf(grantRecords(), revocationRecords()));
   const [rolesLoaded, setRolesLoaded] = distinctSignal(reactivity, false);
   /** Who made the space on screen, as a person — see `PersonPort`. */
   const [authorPerson, setAuthorPerson] = distinctSignal<string | null>(reactivity, null);
@@ -129,14 +147,21 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
     store: 'PolicyStore',
     what: 'the space’s roles',
     space: weSpaceOnScreen,
-    read: (dataset) => Promise.all([Role.findAll(dataset), RoleGrant.findAll(dataset)]),
-    apply: ([roles, grants]) => {
-      applyRoles(roles);
-      applyGrants(grants);
+    read: (dataset) =>
+      Promise.all([Role.findAll(dataset), RoleGrant.findAll(dataset), RoleRevocation.findAll(dataset)]),
+    apply: ([roles, grants, revocations]) => {
+      batch(() => {
+        applyRoles(roles);
+        applyGrants(grants);
+        applyRevocations(revocations);
+      });
     },
     empty: () => {
-      setRoleRows([]);
-      setGrantRows([]);
+      batch(() => {
+        setRoleRows([]);
+        setGrantRecords([]);
+        setRevocationRecords([]);
+      });
     },
     loaded: setRolesLoaded,
     emptyOnFailure: false,
@@ -151,13 +176,19 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
 
   /** The space's grants, likewise. */
   function applyGrants(grants: RoleGrant[]): void {
-    setGrantRows(grantRowsOf(grants));
+    setGrantRecords(grants);
+  }
+
+  /** The space's revocations, likewise. */
+  function applyRevocations(revocations: RoleRevocation[]): void {
+    setRevocationRecords(revocations);
   }
 
   rolesHere.each(({ handle: dataset }) => {
     batch(() => {
       setRoleRows([]);
-      setGrantRows([]);
+      setGrantRecords([]);
+      setRevocationRecords([]);
       setRolesLoaded(false);
     });
     const schemas = session.backendPorts()?.schemas;
@@ -165,39 +196,47 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
     // install the kinds of involvement use.
     const installed = (async () => {
       if (schemas) {
-        for (const Model of [Role, RoleGrant]) await schemas.ensure(dataset, Model as never).catch(() => undefined);
+        for (const Model of [Role, RoleGrant, RoleRevocation]) {
+          await schemas.ensure(dataset, Model as never).catch(() => undefined);
+        }
       }
     })();
-    // A half that is missing would change who administers the space: roles are not loaded without both.
-    let halves = 0;
-    let both = true;
-    const half = (loaded: boolean) => {
-      both &&= loaded;
-      if (++halves === 2 && both) setRolesLoaded(true);
+    // A part that is missing would change who administers the space: roles are not loaded without all three.
+    const PARTS = 3;
+    let parts = 0;
+    let all = true;
+    const settled = (loaded: boolean) => {
+      all &&= loaded;
+      if (++parts === PARTS && all) setRolesLoaded(true);
     };
     /*
-      Each watch pushes its own model's records whole, which is all its half of the roles is made of —
-      so its first result is the read, and a change is applied from it, the other half left as it is.
-      A half is in once its watch opened, or once it was read after its watch failed to open.
+      Each watch pushes its own model's records whole, which is all its part of the roles is made of —
+      so its first result is the read, and a change is applied from it, the other parts left as they
+      are. A part is in once its watch opened, or once it was read after its watch failed to open.
     */
-    const followHalf = <T>(query: () => LiveRows<T>, read: () => Promise<T[]>, apply: (rows: T[]) => void) =>
+    const followPart = <T>(query: () => LiveRows<T>, read: () => Promise<T[]>, apply: (rows: T[]) => void) =>
       followLive(
         reactivity,
         async (current) => {
           await installed;
           return current() ? query() : undefined;
         },
-        { store: 'PolicyStore', what: 'the space’s roles', apply, stored: { read }, settled: half },
+        { store: 'PolicyStore', what: 'the space’s roles', apply, stored: { read }, settled },
       );
-    followHalf(
+    followPart(
       () => Role.query(dataset, {}) as LiveRows<Role>,
       () => Role.findAll(dataset),
       applyRoles,
     );
-    followHalf(
+    followPart(
       () => RoleGrant.query(dataset, {}) as LiveRows<RoleGrant>,
       () => RoleGrant.findAll(dataset),
       applyGrants,
+    );
+    followPart(
+      () => RoleRevocation.query(dataset, {}) as LiveRows<RoleRevocation>,
+      () => RoleRevocation.findAll(dataset),
+      applyRevocations,
     );
   });
 
@@ -264,10 +303,10 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
       toasts.error(refused);
       return;
     }
-    // Marked rather than deleted: the policy's history is judged by who held what when. See `RoleGrant`.
-    const revokedAt = new Date(platform.now()).toISOString();
+    // A revocation per grant held, never a change to the grant: the policy's history is judged by who
+    // held what when, and both records are append-only. See `RoleRevocation`.
     for (const grant of grantRows().filter((g) => g.role === slug && g.agent === person && !g.revokedAt)) {
-      await RoleGrant.update(p, grant.id, { revokedAt });
+      await RoleRevocation.create(p, { grant: grant.id });
     }
     await reloadRoles();
   }

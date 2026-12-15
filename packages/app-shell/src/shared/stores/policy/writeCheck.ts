@@ -9,7 +9,7 @@
  * this session has no answer yet, rather than a guess.
  */
 import { isPolicyRefusal } from '@we/backend-shared';
-import { type DatasetProxy, type EntityWriteCheck, Role, RoleGrant, Space } from '@we/entities';
+import { type DatasetProxy, type EntityWriteCheck, Role, RoleGrant, RoleRevocation, Space } from '@we/entities';
 
 import { datasetOfHandle } from '../../datasetIdentity';
 import {
@@ -139,12 +139,13 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
       if (knownSpace(ds) || awaited) throw new SpaceArriving();
       return null;
     }
-    const [roleRecords, grants, versions] = await Promise.all([
+    const [roleRecords, grants, revocations, versions] = await Promise.all([
       Role.findAll(ds.handle) as Promise<Role[]>,
       RoleGrant.findAll(ds.handle) as Promise<RoleGrant[]>,
+      RoleRevocation.findAll(ds.handle) as Promise<RoleRevocation[]>,
       readPolicyVersions(ds.handle, personOf),
     ]);
-    const grantRows = grantRowsOf(grants);
+    const grantRows = grantRowsOf(grants, revocations);
     const standing: SpaceStanding = {
       roles: rolesView(roleRecords, grantRows),
       creator: self.author ? await personOf(self.author) : null,

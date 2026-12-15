@@ -97,12 +97,12 @@ const createRoleModal: SchemaNode = formModal({
 });
 
 /*
-  The space's roles and who holds them, read as its `Role` and `RoleGrant` records — bound by the
-  section below. A grant is held until it is marked revoked (see `RoleGrant`); `admin` leads, and the
-  rest follow as the community wrote them.
+  The space's roles and who holds them, read as its `Role`, `RoleGrant` and `RoleRevocation` records —
+  bound by the section below. A grant is held until a revocation names it (see `RoleRevocation`);
+  `admin` leads, and the rest follow as the community wrote them.
 */
 const ROLES = "distinct(filter(local.roles, { slug: 'admin' }), local.roles)";
-const HELD = 'local.roleGrants.filter(g, !g.revokedAt)';
+const HELD = 'local.roleGrants.filter(g, !local.roleRevocations.exists(r, r.grant == g.id))';
 /** Who holds the role a row draws, each once. */
 const HOLDERS = `distinct(${HELD}.filter(g, g.role == role.slug).map(g, g.agent))`;
 /** The slugs a member holds. */
@@ -412,7 +412,11 @@ export const spacePeopleSection: SchemaNode = {
       props: { gap: '400' },
       $localState: { createRoleOpen: { type: 'boolean', initial: false } },
       // The space's roles and grants, for every section here — curated sets, read whole.
-      $queries: { roles: { entity: 'Role' }, roleGrants: { entity: 'RoleGrant' } },
+      $queries: {
+        roles: { entity: 'Role' },
+        roleGrants: { entity: 'RoleGrant' },
+        roleRevocations: { entity: 'RoleRevocation' },
+      },
       children: [membersSection, rolesSection, policySection],
     },
     else: openSpaceFirst,

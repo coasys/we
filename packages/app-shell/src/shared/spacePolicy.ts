@@ -41,7 +41,7 @@ const muted = { role: 'muted' } as const;
 /** Who may change the rules and the roles, in every preset: admins. */
 const GOVERNANCE: Permission[] = [
   { action: POLICY_EDIT, by: [admin] },
-  ...['Role', 'RoleGrant'].flatMap((entity) =>
+  ...['Role', 'RoleGrant', 'RoleRevocation'].flatMap((entity) =>
     ['create', 'edit', 'delete'].map((verb) => ({ action: `${entity}.${verb}`, by: [admin] })),
   ),
 ];
@@ -446,6 +446,7 @@ const NOUNS: Record<string, string> = {
   SpaceLandmark: 'landmarks',
   Role: 'roles',
   RoleGrant: 'who holds which role',
+  RoleRevocation: 'roles taken back',
 };
 
 const VERBS: Record<string, string> = { create: 'make', edit: 'edit', delete: 'delete' };

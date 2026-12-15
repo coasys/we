@@ -120,6 +120,8 @@ export function shape(
     summary?: string;
     properties: Record<string, Record<string, unknown>>;
     relations?: Record<string, { target: string; cardinality: 'one' | 'many' }>;
+    /** Records of this shape are never edited or deleted once written — see `EntitySchema.appendOnly`. */
+    appendOnly?: boolean;
   },
 ): FixtureShape {
   const base = `we://shape/cartridge-${name.toLowerCase()}`;
@@ -139,6 +141,7 @@ export function shape(
           extends: 'WeNode',
           flag: { predicate: 'we://flag', value: `${base}/${snake(name)}` },
           ...(options.hint ? { interpretationHint: options.hint } : {}),
+          ...(options.appendOnly ? { appendOnly: true } : {}),
           properties: withPredicate(options.properties),
           relations: withPredicate(options.relations ?? {}),
           ...(options.title

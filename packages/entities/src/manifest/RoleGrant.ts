@@ -17,10 +17,15 @@ import type { CoreEntityDef } from './defs';
  *
  * ## Taking a role away
  *
- * Marking the grant revoked (`revokedAt`), not deleting it. The space's policy is judged by who held
+ * By a {@link RoleRevocation} naming the grant, never by changing or deleting the grant. Both are
+ * append-only: once written, neither is edited or removed. The space's policy is judged by who held
  * which role when each version of it was written — a version an admin wrote stays in force after
- * they step down — and that needs the grants a deletion would have taken with it. A grant with no
- * `revokedAt` is held; one deleted outright is read as never having been made.
+ * they step down — and that history is the grants and revocations as they were written. A grant was
+ * held from when it was made until the earliest revocation naming it.
+ *
+ * A field on the grant marking it revoked was what this replaced, and it could be erased: setting the
+ * field takes away the value it held, so a second write of it (anybody's) took the admin's revoke
+ * with it, and the grant counted as held again.
  *
  * ## Why the plain base rather than `WeNode`
  *
@@ -32,13 +37,12 @@ export const RoleGrant: CoreEntityDef = {
   base: 'Ad4mModel',
   entity: {
     flag: { predicate: 'we://flag', value: 'we://role_grant' },
+    appendOnly: true,
     properties: {
       /** The {@link Role.slug} granted. An unknown slug is a grant of a role the space does not describe, shown by its slug. */
       role: { type: 'string', predicate: 'we://granted_role', required: true, default: '' },
       /** The person it is granted to, as their identifier. Profiles resolve separately, as every DID in WE does. */
       agent: { type: 'string', predicate: 'we://granted_to', required: true, default: '' },
-      /** When it was taken back, as an ISO moment — empty while it is held. */
-      revokedAt: { type: 'string', predicate: 'we://revoked_at', default: '' },
     },
     relations: {},
   },

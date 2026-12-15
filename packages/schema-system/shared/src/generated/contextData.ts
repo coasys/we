@@ -1800,8 +1800,14 @@ export const contextData: ContextData = {
       fields: [
         { name: 'role', type: 'string', predicate: 'we://granted_role', required: true },
         { name: 'agent', type: 'string', predicate: 'we://granted_to', required: true },
-        { name: 'revokedAt', type: 'string', predicate: 'we://revoked_at', required: false },
       ],
+      relations: [],
+    },
+    {
+      name: 'RoleRevocation',
+      className: 'RoleRevocation',
+      extends: 'Ad4mModel',
+      fields: [{ name: 'grant', type: 'string', predicate: 'we://revoked_grant', required: true }],
       relations: [],
     },
     {

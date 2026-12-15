@@ -77,6 +77,7 @@ export const ANNOTATION = {
   description: `${RDFS}comment`,
   extends: `${RDFS}subClassOf`,
   abstract: `${DASH}abstract`,
+  appendOnly: 'we://append_only',
   extractable: 'we://extractable',
   blockable: 'we://blockable',
   composed: 'we://composed',
@@ -217,6 +218,7 @@ export function annotationLinks(shape: ShapeInput, shapeLinks: readonly LinkLike
   if (entity.description !== undefined) on(shapeUri, ANNOTATION.description, encode(entity.description));
   if (entity.extends) on(shapeUri, ANNOTATION.extends, encode(entity.extends));
   if (entity.abstract !== undefined) on(shapeUri, ANNOTATION.abstract, encode(entity.abstract));
+  if (entity.appendOnly !== undefined) on(shapeUri, ANNOTATION.appendOnly, encode(entity.appendOnly));
   if (entity.extractable !== undefined) on(shapeUri, ANNOTATION.extractable, encode(entity.extractable));
   if (entity.blockable !== undefined) on(shapeUri, ANNOTATION.blockable, encode(entity.blockable));
   if (entity.composed !== undefined) on(shapeUri, ANNOTATION.composed, encode(entity.composed));
@@ -410,6 +412,7 @@ export function readShape({ shape, links }: HeldShape): ReadShape | null {
   // The namespace the shape's own id gives it is the default, so a saved model reads back without it.
   if (namespace && namespace !== CORE_RECORD_NAMESPACE && namespace !== shapeNamespace(shapeId))
     entity.namespace = namespace;
+  set('appendOnly', ANNOTATION.appendOnly);
   set('extractable', ANNOTATION.extractable);
   set('blockable', ANNOTATION.blockable);
   set('composed', ANNOTATION.composed);

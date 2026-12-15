@@ -279,7 +279,10 @@ RoleGrant extends Ad4mModel:
   Fields:
   - role: string (required) [we://granted_role]
   - agent: string (required) [we://granted_to]
-  - revokedAt: string [we://revoked_at]
+
+RoleRevocation extends Ad4mModel:
+  Fields:
+  - grant: string (required) [we://revoked_grant]
 
 Policy extends Ad4mModel:
   Fields:

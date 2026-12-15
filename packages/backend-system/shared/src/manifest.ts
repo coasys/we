@@ -312,6 +312,19 @@ export interface EntitySchema {
   abstract?: boolean;
 
   /**
+   * Once written, a record of this type is never edited or deleted, and nothing is added to or taken
+   * from its relations. What would change it is a new record instead: a role is taken back by a
+   * revocation, never by editing or removing the grant.
+   *
+   * For records whose history is what they are worth — who was granted what, who agreed, who held
+   * something when — where a later write erasing an earlier one would rewrite that history. Every
+   * write passes `checkEntityWrite`, which refuses the change on every backend; a backend whose own
+   * storage can also refuse it (a server, validators, links its peers will not remove) holds it there
+   * too, and says how strongly in what it declares.
+   */
+  appendOnly?: boolean;
+
+  /**
    * What an LLM is told this entity *is* when it is an interpretation/extraction target — the
    * class-level counterpart of `PropertySchema.interpretationHint`.
    */
@@ -800,6 +813,7 @@ const entitySchema = z.object({
   namespace: z.string().optional(),
   extends: z.string().optional(),
   abstract: z.boolean().optional(),
+  appendOnly: z.boolean().optional(),
   interpretationHint: z.string().optional(),
   description: z.string().optional(),
   extractable: z.boolean().optional(),

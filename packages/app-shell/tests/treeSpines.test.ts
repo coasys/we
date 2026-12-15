@@ -60,7 +60,7 @@ describe('treeSpines', () => {
     expect(relations).toEqual(expect.arrayContaining(['rel:Minute.about', 'rel:EventBlock.location']));
     for (const value of relations) {
       expect(value).not.toMatch(
-        /rel:(WeNode|Space|Shape|Signal|SignalType|Involvement|Placement|TypeStyle|EdgeRoute|ModelRun|Amendment|AgentSettings|SpacePreference|SpaceTemplatePreference|Template|Theme|ReadMarker|MutedAgent|Policy|Role|RoleGrant|RelationshipType|InvolvementType|TaskState|CollectionBlock|SpaceLandmark)\./,
+        /rel:(WeNode|Space|Shape|Signal|SignalType|Involvement|Placement|TypeStyle|EdgeRoute|ModelRun|Amendment|AgentSettings|SpacePreference|SpaceTemplatePreference|Template|Theme|ReadMarker|MutedAgent|Policy|Role|RoleGrant|RoleRevocation|RelationshipType|InvolvementType|TaskState|CollectionBlock|SpaceLandmark)\./,
       );
       expect(value).not.toMatch(
         /\.(signals|runs|generatedBy|typeStyles|landmarks|root|board|run|node|hiddenTemplates|installedThemes|installedTemplates|defaultTaskState|spacePreferences|screenshots)$/,

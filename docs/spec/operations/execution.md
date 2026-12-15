@@ -575,7 +575,7 @@ what a record holds.
 An implementation's access-control records (the ones its write check reads to decide who may write
 what) MUST NOT be written by any operation. A write naming one, literally or through a chosen
 entity, fails with static `protectedEntity`, and a manifest whose operations name one literally in a
-write fails its static checks. In WE these are `Policy`, `Role` and `RoleGrant`.
+write fails its static checks. In WE these are `Policy`, `Role`, `RoleGrant` and `RoleRevocation`.
 
 Because an operation cannot write them, an operation's own writes never change the policy its
 writes are judged by.

@@ -366,10 +366,16 @@ const CARD_B = 'urn:example:placement-b';
   Each world below is the garden with its roles, its rules and its maker set one way, read by the
   viewing person, who is a member there.
 */
-const grant = (id: string, role: string, agent: string, revoked = false): WorldRecord => ({
+const grant = (id: string, role: string, agent: string): WorldRecord => ({
   entity: 'RoleGrant',
   id: `urn:example:grant-${id}`,
-  fields: { role, agent, ...(revoked ? { revokedAt: '2026-01-01T00:00:00.000Z' } : {}) },
+  fields: { role, agent },
+});
+/** The grant `grant(id, …)` made, taken back. */
+const revocation = (id: string): WorldRecord => ({
+  entity: 'RoleRevocation',
+  id: `urn:example:revocation-${id}`,
+  fields: { grant: `urn:example:grant-${id}` },
 });
 const role = (slug: string, name: string): WorldRecord => ({
   entity: 'Role',
@@ -387,7 +393,7 @@ const COUNCIL_RULES = {
   permissions: [
     { action: '*', by: ['member'] },
     { action: 'Policy.edit', by: [{ role: 'council' }] },
-    ...['Role', 'RoleGrant'].flatMap((entity) =>
+    ...['Role', 'RoleGrant', 'RoleRevocation'].flatMap((entity) =>
       ['create', 'edit', 'delete'].map((verb) => ({ action: `${entity}.${verb}`, by: [{ role: 'admin' }] })),
     ),
   ],
@@ -519,7 +525,7 @@ export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
   'made-no-admins': governed([]),
   'made-another-admins': governed([grant('ada', 'admin', ADA)]),
   'member-open': governed([], ADA),
-  'admin-revoked': governed([grant('mine', 'admin', ME, true), grant('ada', 'admin', ADA)], ADA),
+  'admin-revoked': governed([grant('mine', 'admin', ME), revocation('mine'), grant('ada', 'admin', ADA)], ADA),
   'admin-frozen': governed(
     [
       grant('mine', 'admin', ME),

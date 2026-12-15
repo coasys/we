@@ -158,6 +158,7 @@ export const WE_PLUMBING_CLASSES: readonly string[] = [
   'Policy',
   'Role',
   'RoleGrant',
+  'RoleRevocation',
   // A community's vocabularies — the kinds, not the things
   'SignalType',
   'TaskState',

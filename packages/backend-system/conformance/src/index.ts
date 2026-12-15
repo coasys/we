@@ -31,6 +31,7 @@ import {
   CONTAINMENT_PREDICATE,
   type DatasetHandle,
   type EntityManifest,
+  isPolicyRefusal,
   itemFor,
   type RendererDataBindings,
   unionByFanOut,
@@ -287,6 +288,7 @@ export const CONFORMANCE_CASES = [
   'relations.member-type',
   'relations.member-counts',
   'writes.checked-first',
+  'writes.append-only',
   'queries.several-entities',
   'live.first-and-initial',
   'live.pushes-writes',
@@ -961,6 +963,44 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
           } finally {
             releaseWriteCheck();
           }
+        },
+      );
+
+      /*
+        A record of an append-only type is kept as it was written.
+
+        A role's grant and its revocation are both append-only: a write that could change or remove
+        either would rewrite who held the role when, which is what earlier versions of a space's rules
+        are judged by. Each backend asks `checkEntityWrite` from its own write path, so the refusal
+        holds on every one; the records are read back unchanged.
+      */
+      test(
+        'writes.append-only',
+        'refuses an edit or a delete of a record whose type is append-only, and keeps it as it was',
+        async () => {
+          const Grant = model('RoleGrant');
+          const Revocation = model('RoleRevocation');
+          const grant = await Grant.create(subject.dataset, { role: 'moderator', agent: 'did:example:ana' });
+          const revocation = await Revocation.create(subject.dataset, { grant: grant.id });
+
+          const refusal = (promise: Promise<unknown>) =>
+            promise.then(
+              () => null,
+              (error: unknown) => (isPolicyRefusal(error) ? error.refusal.reason : String(error)),
+            );
+          expect(await refusal(Grant.update(subject.dataset, grant.id, { role: 'admin' }))).toBe('append-only');
+          expect(await refusal(Grant.delete(subject.dataset, grant.id))).toBe('append-only');
+          expect(await refusal(Revocation.update(subject.dataset, revocation.id, { grant: 'urn:x' }))).toBe(
+            'append-only',
+          );
+          expect(await refusal(Revocation.delete(subject.dataset, revocation.id))).toBe('append-only');
+
+          const [grantRow] = await reader('RoleGrant').findAll(subject.dataset, { where: { id: grant.id } });
+          expect(grantRow).toMatchObject({ role: 'moderator', agent: 'did:example:ana' });
+          const [revocationRow] = await reader('RoleRevocation').findAll(subject.dataset, {
+            where: { id: revocation.id },
+          });
+          expect(revocationRow).toMatchObject({ grant: grant.id });
         },
       );
 
