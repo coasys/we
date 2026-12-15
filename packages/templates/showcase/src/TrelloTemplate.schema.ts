@@ -239,6 +239,21 @@ export const trelloTemplate: TemplateSchema = {
     // The board's suggestion controls name `modules.transcribe.*` — see `taskBoard`. Declared so a
     // deployment without extraction sees the dependency in `missingModules` rather than dead buttons.
     requires: {
+      recordTypes: {
+        CollectionBlock: 'we://CollectionBlock',
+        Involvement: 'we://Involvement',
+        SignalType: 'we://SignalType',
+      },
+      operations: {
+        'core.addBoardColumn': 'we://operations/addBoardColumn',
+        'core.arrangeColumn': 'we://operations/arrangeColumn',
+        'core.moveCard': 'we://operations/moveCard',
+        'core.removeBoardColumn': 'we://operations/removeBoardColumn',
+        'core.renameBoardColumn': 'we://operations/renameBoardColumn',
+        'core.reorderBoardColumns': 'we://operations/reorderBoardColumns',
+        'core.upsertSignal': 'we://operations/upsertSignal',
+        'core.withdrawSignal': 'we://operations/withdrawSignal',
+      },
       catalogs: { core: '^1' },
       contracts: {
         navigation: '^0.5',

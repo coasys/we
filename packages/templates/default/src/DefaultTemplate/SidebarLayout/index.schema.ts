@@ -11,6 +11,7 @@ export const sidebarLayout: TemplateSchema = {
     description: 'Welcome screen with datasets and spaces overview',
     icon: 'layout',
     requires: {
+      operations: { 'core.setSpaceImage': 'we://operations/setSpaceImage' },
       catalogs: { core: '^1' },
       contracts: { navigation: '^0.5', 'space-settings': '^0.5' },
       optionalContracts: { shell: '^0.7' },

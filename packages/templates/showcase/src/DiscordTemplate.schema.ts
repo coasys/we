@@ -252,6 +252,11 @@ export const discordTemplate: TemplateSchema = {
     // near-neutral surfaces, and rails that sit *below* the page rather than above it.
     themeId: 'discord',
     requires: {
+      recordTypes: { CollectionBlock: 'we://CollectionBlock', SignalType: 'we://SignalType' },
+      operations: {
+        'core.upsertSignal': 'we://operations/upsertSignal',
+        'core.withdrawSignal': 'we://operations/withdrawSignal',
+      },
       catalogs: { core: '^1' },
       contracts: { navigation: '^0.5', presence: '^0.1', identity: '^0.5', 'space-settings': '^0.5' },
     },
