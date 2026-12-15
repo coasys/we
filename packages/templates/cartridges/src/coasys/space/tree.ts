@@ -169,7 +169,7 @@ const KNOWLEDGE_QUERIES = {
  * the kind's bare name, "Collection".
  */
 const PLACED =
-  "local.knowledgePlacements.filter(p, p.node && p.node.id && !(p.node.kind in ['call', 'channel', 'canvas']))";
+  "local.knowledgePlacements.filter(p, p.node && p.node.id && !(p.node.kind in ['call', 'channel', 'board', 'canvas']))";
 
 /** Truthy when `id` has a connection to another card on the canvas, so it sits under that card. */
 const POINTS_ON = (id: string) =>

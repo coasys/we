@@ -102,13 +102,17 @@ const HOME = { $: `(${USER_CANVAS}) ? ${USER_CANVAS} : spaceSettings.currentSpac
 const OPEN_RECORD_OR_CANVAS: SchemaProp = {
   $if: {
     condition: { $: "event.data.kind == 'canvas'" },
-    then: { $invoke: 'navigation.setParam', args: [CANVAS_PARAM, { $: 'event.recordId' }] },
+    // A fresh address, so the card chosen on the canvas left behind does not follow into this one.
+    then: {
+      $invoke: 'navigation.navigate',
+      args: [{ $: "navigation.spacePath + '/canvas'" }, { $: '{ query: { canvas: event.recordId } }' }],
+    },
     else: OPEN_RECORD,
   },
 };
 
-/** Places, not records: a call, a channel or a canvas is never a card, though it may hold a placement from before. */
-const PLACES = ['call', 'channel', 'canvas'].map((kind) => ({ type: 'CollectionBlock', 'data.kind': kind }));
+/** Places, not records: a call, a channel, a board or a canvas is never a card, though it may hold a placement from before. */
+const PLACES = ['call', 'channel', 'board', 'canvas'].map((kind) => ({ type: 'CollectionBlock', 'data.kind': kind }));
 
 /** Kinds that only make sense inside one conversation: on the space canvas only where somebody placed one. */
 const CONVERSATION_ONLY = ['AgendaItem', 'DiscussionTopic', 'Position', 'Question'];
@@ -318,6 +322,8 @@ const contentGraph = (made: boolean): SchemaNode => ({
                 // What the space keeps: what only makes sense inside one conversation stays on "This call"
                 // unless somebody placed it here.
                 without: CONVERSATION_ONLY,
+                // The canvases filed in the space, drawn as cards; calls and channels are left off by `hideWhere`.
+                also: ['CollectionBlock'],
               },
         ),
         ...(made ? { neighbours: true } : {}),

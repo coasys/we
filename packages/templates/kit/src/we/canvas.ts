@@ -63,18 +63,19 @@ export interface CanvasSeedOptions {
    * a placed card is drawn whatever its kind.
    */
   without?: string[];
+  /** Kinds read for the tray beside the interpretable ones: the space's canvas reads `CollectionBlock`, so the canvases filed in it are cards. */
+  also?: string[];
 }
 
 /** The `canvas` seed's options for a space's canvas — see the module comment. */
-export function canvasSeedOptions({ canvas, members, without }: CanvasSeedOptions): Record<string, SchemaProp> {
+export function canvasSeedOptions({ canvas, members, without, also }: CanvasSeedOptions): Record<string, SchemaProp> {
+  const kinds = without?.length
+    ? `${INTERPRETABLE}.filter(k, ${without.map((kind) => `k != '${kind}'`).join(' && ')})`
+    : INTERPRETABLE;
   return {
     canvas,
     ...(members ? { members } : {}),
-    contains: {
-      $: without?.length
-        ? `${INTERPRETABLE}.filter(k, ${without.map((kind) => `k != '${kind}'`).join(' && ')})`
-        : INTERPRETABLE,
-    },
+    contains: { $: also?.length ? `distinct(${kinds}, [${also.map((kind) => `'${kind}'`).join(', ')}])` : kinds },
     // Where each card came from, for a badge or a lens by conversation.
     origin: 'extractedFrom',
     // Which run made each card, for its "by AI" mark — see `GENERATED_BY`.
