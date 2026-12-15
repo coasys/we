@@ -36,6 +36,7 @@ import {
   type EntitySchema,
   fieldIri,
   type IriOptions,
+  moduleNamespace,
   namespaceOf,
   type RelationSchema,
   resolvesPolymorphically,
@@ -85,7 +86,7 @@ export const CORE_VOCABULARY: Record<string, string> = {
 /** The author's namespace and where inherited core types are found, for `recordIris.ts`. */
 function iriOptions(opts: CompileManifestOptions): IriOptions {
   return {
-    fallback: opts.namespace ?? `we://module/${opts.moduleId}/`,
+    fallback: opts.namespace ?? moduleNamespace(opts.moduleId),
     external: (name) =>
       CORE_MANIFEST.entities[name] ? { manifest: CORE_MANIFEST, fallback: CORE_RECORD_NAMESPACE } : undefined,
   };

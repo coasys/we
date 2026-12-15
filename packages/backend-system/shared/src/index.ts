@@ -117,7 +117,18 @@ export type {
   Cardinality,
   ManifestError,
 } from './manifest';
-export { allFields, classIri, CORE_RECORD_NAMESPACE, fieldIri, manifestIris, namespaceOf } from './recordIris';
+export {
+  allFields,
+  bundleNamespace,
+  classIri,
+  CORE_RECORD_NAMESPACE,
+  fieldIri,
+  manifestIris,
+  moduleNamespace,
+  namespaceOf,
+  operationIri,
+  workflowIri,
+} from './recordIris';
 export type { IriOptions, ManifestIris } from './recordIris';
 
 /**

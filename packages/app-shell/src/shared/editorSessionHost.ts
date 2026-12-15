@@ -9,12 +9,22 @@
 import type { EditorSessionHost, EditTargetPort, ThemeLibraryPort } from '@we/editor/session';
 import { operationCatalog, Template } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
-import { buildValidationContext, contextData, slotParam, withEntities, withOperations } from '@we/schema-shared';
+import {
+  buildValidationContext,
+  contextData,
+  mergeNameSources,
+  slotParam,
+  withEntities,
+  withNames,
+  withOperations,
+} from '@we/schema-shared';
 
+import { liveHostNames, spaceTypeNames } from './bundles/hostNames';
 import { datasetOfHandle } from './datasetIdentity';
 import { appendMessage, chatMessages, chatsAbout, clearChat, deleteChat, startChat } from './editorChats';
 import type { FirstScreen } from './firstScreen';
 import type { PlatformPort } from './platform/port';
+import { moduleRegistry } from './registries/moduleRegistry';
 import type { DatasetStore } from './stores/DatasetStore';
 import type { RouteStore } from './stores/RouteStore';
 import type { SessionStore } from './stores/SessionStore';
@@ -102,9 +112,20 @@ export function editorSessionHost(deps: EditorSessionHostDeps): EditorSessionHos
   */
   const validation = reactivity.memo(() => {
     const foreign = datasetStore.currentDatasetEntities().map((m) => m.name);
-    const shapes = shapeStore.spaceDefined().map((s) => s.name);
-    // And the operations registered since the context was generated — an installed app's own.
-    return withOperations(withEntities(baseValidationCtx, [...foreign, ...shapes]), operationCatalog());
+    const shapes = shapeStore.spaceDefined();
+    /*
+      And what each name means here, which an edit's `meta.requires` lists are filled from: the space's
+      own types at their stored IRIs, and the operations registered since the context was generated (an
+      installed app's own) under their declarers' namespaces.
+    */
+    const names = mergeNameSources(
+      liveHostNames((id) => moduleRegistry.has(id)),
+      spaceTypeNames(shapes),
+    );
+    return withOperations(
+      withNames(withEntities(baseValidationCtx, [...foreign, ...shapes.map((s) => s.name)]), names),
+      operationCatalog(),
+    );
   });
 
   /** The root dataset's handle, where the agent's chats are kept. */

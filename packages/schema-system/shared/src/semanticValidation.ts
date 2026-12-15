@@ -1,4 +1,4 @@
-import { CORE_RECORD_NAMESPACE } from '@we/backend-shared';
+import { CORE_RECORD_NAMESPACE, moduleNamespace, operationIri } from '@we/backend-shared';
 import {
   BASE_CLASS_LAYERS,
   CSS_PROP_TO_VAR_SUFFIX,
@@ -27,6 +27,8 @@ import {
   CONTRACT_NAMESPACES,
   elementCatalogsNamedBy,
   HOST_CONTRACTS,
+  mergeNameSources,
+  type NameSources,
   requiredNames,
   WE_APP_CONTRACT_OF,
   WE_APP_CONTRACTS,
@@ -105,6 +107,14 @@ export type ValidationContext = {
    * listing them in `meta.requires.recordTypes`, and may not list one under another IRI.
    */
   coreEntityIris?: Map<string, string>;
+  /**
+   * What names mean here, by kind (`hostNames`): WE's built-in types and operations, the modules', and
+   * whatever was added since (`withNames`): a space's own types, the bundle carrying the template. What
+   * a validator tells an author to list a name as, and what tooling fills a template's lists from.
+   */
+  names?: NameSources;
+  /** The names the bundle carrying the template declares (`withBundle`), at the bundle's IRIs. */
+  ownNames?: NameSources;
   dsPropToLayer: Map<string, string>;
   /**
    * Elements and props their declarations mark `@deprecated`, with what to use instead: a warning
@@ -329,6 +339,47 @@ function isTokenObject(value: unknown): boolean {
 export function withEntities(context: ValidationContext, names: Iterable<string>): ValidationContext {
   const extra = [...names].filter((name) => !context.entityNames.has(name));
   return extra.length ? { ...context, entityNames: new Set([...context.entityNames, ...extra]) } : context;
+}
+
+/**
+ * The same context, knowing what more names mean — a space's own types by their stored IRIs, say. Each
+ * record type becomes a name a query may ask for, as {@link withEntities} makes it.
+ */
+export function withNames(context: ValidationContext, names: Partial<NameSources>): ValidationContext {
+  const widened = withEntities(context, Object.keys(names.recordTypes ?? {}));
+  return { ...widened, names: mergeNameSources(names, context.names) };
+}
+
+/**
+ * The same context, judging a template a bundle carries: the bundle's own record types, workflows and
+ * operations are names it may use, and must list at the IRIs the bundle gives them
+ * (`bundleNameSources`).
+ */
+export function withBundle(context: ValidationContext, own: NameSources): ValidationContext {
+  return { ...withNames(context, own), ownNames: own };
+}
+
+/**
+ * What the names a host's catalogue declares mean: each built-in type `we://<Name>`, each module's type
+ * under the module's namespace, each operation under its declarer's (`we://operations/<name>` for
+ * WE's own `core.<name>`). WE declares no workflow: a space's workflows are its own or a bundle's.
+ */
+export function hostNames(data: Pick<ContextData, 'models' | 'modules' | 'operations'>): NameSources {
+  const recordTypes: Record<string, string> = {};
+  for (const model of data.models) recordTypes[model.name] = `${CORE_RECORD_NAMESPACE}${model.name}`;
+  const moduleIds = new Set<string>();
+  for (const entry of data.modules ?? []) {
+    moduleIds.add(entry.id);
+    for (const entity of entry.entities) recordTypes[entity.name] ??= `${moduleNamespace(entry.id)}${entity.name}`;
+  }
+  const operations: Record<string, string> = {};
+  for (const { name } of data.operations ?? []) {
+    const dot = name.indexOf('.');
+    const [namespace, bare] = [name.slice(0, dot), name.slice(dot + 1)];
+    if (namespace === 'core') operations[name] = operationIri(CORE_RECORD_NAMESPACE, bare);
+    else if (moduleIds.has(namespace)) operations[name] = operationIri(moduleNamespace(namespace), bare);
+  }
+  return { recordTypes, workflows: {}, operations };
 }
 
 /**
@@ -645,6 +696,7 @@ export function buildValidationContext(data: ContextData): ValidationContext {
     movedMembers,
     entityNames,
     coreEntityIris,
+    names: hostNames(data),
     dsPropToLayer,
     deprecatedElements,
     deprecatedProps,
@@ -3206,7 +3258,7 @@ export function validateSemantic(schema: unknown, context: ValidationContext): V
   // stores and modules are added below.
   const declared = context;
   context = withAbsentOptional(schema, context);
-  // The types it lists in `meta.requires.recordTypes` are types it may name: the space provides them.
+  // The types it lists in `meta.requires.recordTypes` are types it may name, whoever provides them.
   context = withEntities(context, Object.keys(requiredNames(schema).recordTypes));
   // If the schema declares custom stores/components in meta, extend the known sets for this validation
   // meta.stores supports two formats:

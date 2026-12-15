@@ -34,6 +34,7 @@ import {
   type ValidationContext,
   type ViewDraws,
   withEntities,
+  withRequiredNames,
 } from '@we/schema-shared';
 
 import {
@@ -431,15 +432,18 @@ function create({ record, args, models = [], author }: ToolCall): ToolAnswer {
     ...(text(parsed.icon) !== undefined ? { icon: text(parsed.icon) } : {}),
     ...(draws ? { draws } : {}),
   };
-  const template = {
-    ...(ensureNodeIds(design) as TemplateSchema),
-    id: slug,
-    meta,
-    ...(author ? { author } : {}),
-  } as TemplateSchema;
-
   // A fork answers only for what it changed: issues its source already had are not held against it.
   const { context } = validation(models);
+  // Every name it uses listed in its `meta.requires`, filled from the body as every save is.
+  const template = withRequiredNames(
+    {
+      ...(ensureNodeIds(design) as TemplateSchema),
+      id: slug,
+      meta,
+      ...(author ? { author } : {}),
+    },
+    context.names ?? {},
+  );
   const baseline = fork ? templateIssues(fork, context) : undefined;
   const verdict = judgeTemplate(template, context, baseline);
   if (verdict) return { text: `Error: ${verdict.message}` };

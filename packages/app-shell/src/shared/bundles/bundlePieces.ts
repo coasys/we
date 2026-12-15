@@ -39,7 +39,7 @@ export interface BundlePieces {
   /** The themes it offers, its default first, each under the bundle's id. */
   themes: BundleTheme[];
   recordTypes: BundleRecordType[];
-  /** What its templates name by IRI and do not bring (`meta.requires.recordTypes`), name to IRI. */
+  /** Every record type its templates list (`meta.requires.recordTypes`), name to IRI: its own, WE's and the space's. */
   requiredRecordTypes: Record<string, string>;
   /** The workflows its records move through, installed when a space is set up for it. */
   workflows: WorkflowDefinition[];

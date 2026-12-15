@@ -27,11 +27,12 @@ import { bindPredictions, createPredictions } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { DictationUnavailable, startDictation } from '@we/module-transcribe';
 import type { ReactivityPort } from '@we/reactivity';
-import { sameTemplateContent } from '@we/schema-shared';
+import { mergeNameSources, sameTemplateContent } from '@we/schema-shared';
 
 import { assistantTraceAvailable, createAssistantTrace } from './assistant/assistantTrace';
 import { assistantPointTargets, assistantScreenActions, type LayoutEditing } from './assistant/screenActions';
 import type { BackendConnector } from './backend/types';
+import { liveHostNames, spaceTypeNames } from './bundles/hostNames';
 import { spaceFactsOf } from './bundles/spaceFacts';
 import { createAppClocks, provideAppClocks } from './clocks';
 import type { Credential } from './credential';
@@ -46,6 +47,7 @@ import type { LiveTemplates } from './liveTemplate';
 import type { PlatformPort } from './platform/port';
 import type { PlatformAdapter } from './platform/types';
 import { exampleSummaries, loadExamples } from './registries/examples';
+import { moduleRegistry } from './registries/moduleRegistry';
 import { decideSafeMode } from './safeMode';
 import { getSeed } from './seedRegistry';
 import { createAccountStore } from './stores/AccountStore';
@@ -266,6 +268,12 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     routeStore,
     safe,
     prompts,
+    // The space's own types after the host's: a space cannot hold a type under one of WE's names.
+    names: () =>
+      mergeNameSources(
+        liveHostNames((id) => moduleRegistry.has(id)),
+        spaceTypeNames(shapeStore.spaceDefined()),
+      ),
   });
   const { store: themeStore, editing: themeEditing } = createThemeStore({
     reactivity,
