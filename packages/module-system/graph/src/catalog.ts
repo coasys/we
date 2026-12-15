@@ -133,6 +133,12 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
             'Where the cards come from, when they are not the canvas\'s own contents: any record and a relation on it. Placements stay the canvas\'s. `{ "id": <space collection>, "via": "children" }` draws a space; `{ "id": <call>, "via": "extracted" }` draws what was interpreted from a call.',
         },
         {
+          name: 'neighbours',
+          type: 'boolean',
+          description:
+            "Also draw what the cards relate to, one hop out, both directions, through every relation their class declares. Needed on a canvas over one record's finds (`members`), where a line to a record outside would otherwise end nowhere. The extra cards are unplaced and carry `data.neighbour: true`, for a style rule to mark them as belonging elsewhere. Not walked from.",
+        },
+        {
           name: 'origin',
           type: 'string',
           description:

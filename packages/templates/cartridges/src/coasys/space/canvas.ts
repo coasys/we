@@ -52,11 +52,12 @@ import { callPath, DNA_FOCUS, DNA_PARAM, IN_CANVAS, inspect, PAGE_EXPR, viewSlot
  * is what it has defined, generated and laid out by itself. Social DNA is never a card on the content
  * canvas, so choosing it shows the vocabulary map over the canvas instead (the kit's `vocabularyMap`).
  *
- * A call is one node standing for what was interpreted from it. The button in its corner opens the
- * call's own graph in a framed view over the Feed (`callView`), and a double-click opens its page. That
- * view is a canvas whose record is the call, so what is arranged there is placed against the call and
- * the Feed never moves. What people made by hand, or what was found in what they typed into the Feed,
- * are cards of their own.
+ * One graph, two canvases, and a switch between them at the top ("Space" | "This call", set in the
+ * address: `?canvas=call&call=<id>`). The space canvas is what the space keeps: goals, work items and
+ * other records, with what only makes sense inside one conversation left off unless placed. "This call"
+ * is the verbose view: everything extracted from the call plus the space records those relate to, one
+ * hop out, drawn muted. Each canvas has its own placements, so a record can sit on both. A call is a
+ * card of its own on the space canvas; its corner button opens "This call" and a double-click its page.
  *
  * A route (`views.ts`), so it is mounted while the address is the canvas and drawn again when it comes
  * back; what it keeps across that is kept in `persist`ed locals.
@@ -77,18 +78,19 @@ export const CANVAS = { $: CANVAS_EXPR };
 const RECORD_PAGE = "navigation.spacePath + '/record/' + event.recordType + '?id=' + event.recordId";
 
 /**
- * The call whose graph is open over the canvas: the one the address names (`?opencall=`, which the
- * call page's Canvas button goes with), else the one the reader opened, until they close it.
+ * Which canvas is drawn, said in the address: `?canvas=space` or `?canvas=call`, and for a call, `&call=<id>`.
+ * Without `canvas`, the call's canvas is the default whenever a call is known — chosen in the address or
+ * the one the reader is in — and the space's otherwise.
  */
-const OPENED = '(navigation.params.opencall ? navigation.params.opencall : local.callView.id)';
-/**
- * Opens that call's graph — the empty string closes whichever is open. Writes both homes of the
- * answer, so a close also clears the address and the graph does not open again from it.
- */
-const openCall = (id: string): SchemaProp[] => [
-  { $setLocal: 'callView', value: { $: `{ id: ${id} }` } },
-  { $invoke: 'navigation.setParam', args: ['opencall', { $: id }] },
-];
+const CANVAS_PARAM = 'canvas';
+const CALL_PARAM = 'call';
+/** The call whose canvas "This call" draws: the one the address names, else the one being held. */
+const CALL_ID = `(navigation.params.call ? navigation.params.call : (modules.call.callRecordId ?? ''))`;
+/** "This call" is the canvas on screen. */
+const ON_CALL = `(${CALL_ID}) && (navigation.params.canvas ? navigation.params.canvas == 'call' : true)`;
+
+/** Kinds that only make sense inside one conversation: on the space canvas only where somebody placed one. */
+const CONVERSATION_ONLY = ['AgendaItem', 'DiscussionTopic', 'Position', 'Question'];
 
 /** A card as both canvases draw it before anything about the record says otherwise. */
 const CARD_STYLE = { style: { shape: 'card', width: 200, height: 140, content: 'record', contentMinZoom: 0.4 } };
@@ -186,122 +188,102 @@ const dnaMap: SchemaNode = vocabularyMap({
 const CRUMBS: Crumb[] = [...dnaCrumbs(ON_DNA), { label: 'Canvas', when: `!(${ON_DNA})` }];
 
 /**
- * One call's graph — what was interpreted from it and the lines between those — framed over the right
- * of the Feed canvas, so the Feed stays in sight and where it was. The call is the canvas: moves,
- * sizes, colours and line routes are written against it.
+ * "This call": the verbose canvas of one call — everything extracted from it, plus the space's records
+ * those relate to (one hop, marked as belonging to the space). The call is the canvas: moves, sizes,
+ * colours and line routes are written against it, apart from the space canvas's own for the same record.
  */
-const callView: SchemaNode = {
-  type: 'Column',
+const callGraph: SchemaNode = {
+  type: 'GraphView',
   props: {
-    position: 'absolute',
-    top: '300',
-    right: '300',
-    bottom: '300',
-    // Most of a narrow surface, so the header has room for its way out.
-    width: '90%',
-    mdUpProps: { width: '60%' },
-    zIndex: 3,
-    bg: 'page',
-    border: '1px solid border',
-    r: 'surface',
-    shadow: 'lg',
-    overflow: 'hidden',
+    width: '100%',
+    height: '100%',
+    seeds: {
+      source: 'canvas',
+      options: {
+        ...canvasSeedOptions({
+          canvas: { $: CALL_ID },
+          members: { id: { $: CALL_ID }, via: 'extracted' },
+        }),
+        // What the finds relate to in the space, so a line from a find to a goal has an end.
+        neighbours: true,
+        // Not the space's own record, which every find is filed under.
+        hidden: [{ $: 'spaceSettings.currentSpace.root' }],
+      },
+    },
+    layout: {
+      type: 'manual',
+      options: {
+        size: { width: 200, height: 140 },
+        widthField: 'canvasWidth',
+        heightField: 'canvasHeight',
+        // Cards nobody has placed go in a captioned box, as on the space canvas (see `treeLayout`).
+        unplacedLabel: 'Not placed yet',
+        unplacedColumns: 3,
+        // Room between cards nobody has placed, for the lines between them.
+        margin: 48,
+      },
+    },
+    expansion: { maxNodes: CANVAS_MAX_CARDS },
+    backdrop: { pattern: 'dots', gap: 24 },
+    nodeStyle: [
+      CARD_STYLE,
+      KIND_CARD_RULES,
+      // A record of the space that a find relates to, not one found in this call: muted.
+      { when: { 'data.neighbour': true }, style: { opacity: 0.6, borderColor: 'border-strong', borderWidth: 2 } },
+      { style: PLACED_CARD_STYLE },
+      ...SUGGESTION_STYLES,
+    ],
+    // The space canvas's freeform gestures, less the double-click that adds a card.
+    behaviours: [
+      { type: 'connect-nodes', options: { button: 'secondary' } },
+      'node-double-click',
+      'marquee-select',
+      'select',
+      { type: 'drag-node', options: { pin: true } },
+      'pan-zoom',
+    ],
+    resizable: true,
+    empty: 'Nothing has been found in this call yet.',
+    emptyIcon: 'phone',
+    ...canvasEditing({
+      canvas: { $: CALL_ID },
+      contained: true,
+      onReview: inspect('event.recordId', { $: 'event.recordType' }, CALL_ID),
+    }),
+    onNodeClick: openInInspector(CALL_ID),
+    onNodeDoubleClick: { $invoke: 'navigation.navigate', args: [{ $: RECORD_PAGE }, { keep: false }] },
+    focus: { $: 'navigation.params.card' },
   },
-  children: [
-    {
+};
+
+/** One segment of the Space | This call switch: sets the address, which says which canvas is drawn. */
+const canvasSegment = (label: string, mode: 'space' | 'call', on: string): SchemaNode => ({
+  type: 'we-button',
+  props: {
+    size: 'sm',
+    variant: { $: `(${on}) ? 'soft' : 'ghost'` },
+    onClick: [
+      { $invoke: 'navigation.setParam', args: [CANVAS_PARAM, mode] },
+      ...(mode === 'call' ? [{ $invoke: 'navigation.setParam', args: [CALL_PARAM, { $: CALL_ID }] }] : []),
+    ],
+  },
+  children: [label],
+});
+
+/** The switch between the space's canvas and the call's. "This call" only where a call is chosen or being held. */
+const canvasSwitch: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `!(${ON_DNA})` },
+    then: {
       type: 'Row',
-      // Wraps rather than clips: Close is last, and the frame hides what overflows it.
-      props: { p: '200', pl: '400', gap: '200', ay: 'center', bg: 'surface-raised', wrap: true },
+      props: { gap: '100', ay: 'center' },
       children: [
-        { type: 'we-icon', props: { name: 'phone' } },
-        {
-          type: 'we-text',
-          props: { variant: 'label' },
-          children: [{ $: "first(local.openedCall).title ? first(local.openedCall).title : 'Call'" }],
-        },
-        {
-          type: 'we-timestamp',
-          props: {
-            value: { $: 'first(local.openedCall).createdAt' },
-            relative: true,
-            color: 'text-muted',
-            fontSize: '100',
-          },
-        },
-        { type: 'Row', props: { flex: '1' } },
-        {
-          type: 'we-button',
-          props: {
-            variant: 'ghost',
-            size: 'sm',
-            onClick: { $invoke: 'navigation.navigate', args: [{ $: callPath(`(${OPENED})`) }, { keep: false }] },
-          },
-          children: ['Open page'],
-        },
-        {
-          type: 'we-button',
-          props: { variant: 'ghost', size: 'sm', square: true, label: 'Close', onClick: openCall("''") },
-          children: [{ type: 'we-icon', props: { name: 'x' } }],
-        },
+        canvasSegment('Space', 'space', `!(${ON_CALL})`),
+        { type: '$if', props: { condition: { $: CALL_ID }, then: canvasSegment('This call', 'call', ON_CALL) } },
       ],
     },
-    {
-      type: 'Column',
-      props: { flex: '1', minHeight: '0' },
-      children: [
-        {
-          type: 'GraphView',
-          props: {
-            width: '100%',
-            height: '100%',
-            seeds: {
-              source: 'canvas',
-              options: canvasSeedOptions({
-                canvas: { $: OPENED },
-                members: { id: { $: OPENED }, via: 'extracted' },
-              }),
-            },
-            layout: {
-              type: 'manual',
-              options: {
-                size: { width: 200, height: 140 },
-                widthField: 'canvasWidth',
-                heightField: 'canvasHeight',
-                // Cards nobody has placed go in a captioned box, as on the Feed canvas (see `treeLayout`):
-                // two wide, since this frame is narrower than it is tall.
-                unplacedLabel: 'Not placed yet',
-                unplacedColumns: 2,
-                // Room between cards nobody has placed, for the lines between them.
-                margin: 48,
-              },
-            },
-            expansion: { maxNodes: CANVAS_MAX_CARDS },
-            backdrop: { pattern: 'dots', gap: 24 },
-            nodeStyle: [CARD_STYLE, KIND_CARD_RULES, { style: PLACED_CARD_STYLE }, ...SUGGESTION_STYLES],
-            // The Feed canvas's freeform gestures, less the double-click that adds a card.
-            behaviours: [
-              { type: 'connect-nodes', options: { button: 'secondary' } },
-              'node-double-click',
-              'marquee-select',
-              'select',
-              { type: 'drag-node', options: { pin: true } },
-              'pan-zoom',
-            ],
-            resizable: true,
-            empty: 'Nothing has been found in this call yet.',
-            emptyIcon: 'phone',
-            ...canvasEditing({
-              canvas: { $: OPENED },
-              contained: true,
-              onReview: inspect('event.recordId', { $: 'event.recordType' }, OPENED),
-            }),
-            onNodeClick: openInInspector(OPENED),
-            onNodeDoubleClick: { $invoke: 'navigation.navigate', args: [{ $: RECORD_PAGE }, { keep: false }] },
-          },
-        },
-      ],
-    },
-  ],
+  },
 };
 
 /** What the Feed canvas offers on a card and takes from a gesture. */
@@ -319,8 +301,6 @@ export const canvasPane: SchemaNode = {
     ...CARD_LOCALS,
     // Which nodes of the vocabulary map are open, beside the bucket a focus opens.
     vocabOpen: { type: 'array', initial: [] },
-    // Which call's graph is open — see `OPENED`. Kept: leaving the canvas and coming back mounts it again.
-    callView: { type: 'object', initial: { $: "{ id: '' }" }, persist: 'coasys.canvas.callOpen' },
     /*
       How the canvas is being read: freeform or a tree, and what the tree is made of — the mode, the
       spine and the order in the address, so a link carries the reading. See `canvasTree` in the kit.
@@ -343,17 +323,10 @@ export const canvasPane: SchemaNode = {
     typeStyles: KIND_STYLES_QUERY,
     // Which canvas is the space's own: its `canvas` landmark.
     ...landmarksQuery(),
-    // The call whose graph is open, for its frame's header. Nothing for a call this space does not hold.
-    openedCall: {
-      entity: 'CollectionBlock',
-      where: { id: { $: OPENED }, kind: 'call' },
-      select: ['title', 'createdAt'],
-      limit: 1,
-      when: { $: OPENED },
-    },
   },
   children: [
     viewBar(CRUMBS, { $: `(${ON_DNA}) ? 'dna' : 'squares-four'` }, [
+      canvasSwitch,
       {
         type: '$if',
         props: {
@@ -382,137 +355,142 @@ export const canvasPane: SchemaNode = {
         type: 'Column',
         props: { flex: '1', minHeight: '0', position: 'relative' },
         children: [
+          // One or the other, never one over the other: this call's canvas, or the space's.
           {
-            type: 'GraphView',
+            type: '$if',
             props: {
-              width: '100%',
-              height: '100%',
-              seeds: {
-                source: 'canvas',
-                options: {
-                  ...canvasSeedOptions({
-                    canvas: CANVAS,
-                    members: { id: { $: 'spaceSettings.currentSpace.root' }, via: 'children' },
-                  }),
-                  /*
+              condition: { $: `(${ON_CALL}) && !(${ON_DNA})` },
+              then: callGraph,
+              else: {
+                type: 'GraphView',
+                props: {
+                  width: '100%',
+                  height: '100%',
+                  seeds: {
+                    source: 'canvas',
+                    options: {
+                      ...canvasSeedOptions({
+                        canvas: CANVAS,
+                        members: { id: { $: 'spaceSettings.currentSpace.root' }, via: 'children' },
+                        // What the space keeps. A call is a record too, so its card is read; what only makes sense
+                        // inside one conversation stays on "This call" unless somebody placed it here.
+                        without: CONVERSATION_ONLY,
+                        also: ['CollectionBlock'],
+                      }),
+                      // Of the space's collections, only calls are cards: a channel or a canvas is a place, not a record.
+                      hideWhere: { type: 'CollectionBlock', 'data.kind': { not: 'call' } },
+                      /*
                   What each card weighs, whenever the tree is shown or the order is a reaction — read
                   early so ordering by one is a re-sort rather than a reload. See `TREE_WEIGH`.
                 */
-                  weigh: TREE_WEIGH,
-                  // How much each person's voice counts in that weight — re-applied without a read.
-                  weights: TREE_WEIGHTS,
-                  /*
+                      weigh: TREE_WEIGH,
+                      // How much each person's voice counts in that weight — re-applied without a read.
+                      weights: TREE_WEIGHTS,
+                      /*
                   The models' own declared relations, followed as tree edges in tree mode — what the
                   spine picker's model relations draw. See `TREE_RELATIONS`.
                 */
-                  relations: TREE_RELATIONS,
-                  // Each call as one node holding what was interpreted from it.
-                  // Named, and marked with the phone, as the sidebar's list of calls names them.
-                  group: { entity: 'CollectionBlock', where: { kind: 'call' }, untitled: 'Call', icon: 'phone' },
-                },
-              },
-              /*
+                      relations: TREE_RELATIONS,
+                    },
+                  },
+                  /*
               One expression over one graph, freeform or forest — so switching is a rearrangement of
               the cards already loaded, not a remount. The freeform side is `manual` as it was, parked
               at this canvas's card size. See `treeLayout` in the kit.
             */
-              layout: treeLayout({ card: { width: 200, height: 140 } }),
-              // The canvas's card budget, which the graph's default of 2,000 sat under. See the kit.
-              expansion: { maxNodes: CANVAS_MAX_CARDS },
-              // Back into view when the tree's cards change size — see `TREE_REFRAME`.
-              reframeOn: TREE_REFRAME,
-              // A dot grid, as d12's canvas has: it moves with the canvas, so a pan reads as a pan.
-              backdrop: { pattern: 'dots', gap: 24 },
-              nodeStyle: [
-                CARD_STYLE,
-                // Each kind in its colour; a card somebody coloured keeps its own, over it.
-                KIND_CARD_RULES,
-                // A call's node: what the call was and what it holds, never the call's record drawn as a card.
-                // Before the placed style, so a colour somebody chose for it keeps.
-                {
-                  when: { kind: 'cluster' },
-                  style: { content: 'group', color: 'surface-raised', borderColor: 'accent', borderWidth: 2 },
-                },
-                { style: PLACED_CARD_STYLE },
-                /*
+                  layout: treeLayout({ card: { width: 200, height: 140 } }),
+                  // The canvas's card budget, which the graph's default of 2,000 sat under. See the kit.
+                  expansion: { maxNodes: CANVAS_MAX_CARDS },
+                  // Back into view when the tree's cards change size — see `TREE_REFRAME`.
+                  reframeOn: TREE_REFRAME,
+                  // A dot grid, as d12's canvas has: it moves with the canvas, so a pan reads as a pan.
+                  backdrop: { pattern: 'dots', gap: 24 },
+                  nodeStyle: [
+                    CARD_STYLE,
+                    // Each kind in its colour; a card somebody coloured keeps its own, over it.
+                    KIND_CARD_RULES,
+                    { style: PLACED_CARD_STYLE },
+                    /*
                 In the tree every card gets one box — a rank reads as significance, so a size somebody
                 chose while arranging would claim an importance the data does not support. Its colour
                 survives. See `TREE_CARD_STYLE`.
               */
-                { style: TREE_CARD_STYLE },
-                ...SUGGESTION_STYLES,
-              ],
-              /*
+                    { style: TREE_CARD_STYLE },
+                    ...SUGGESTION_STYLES,
+                  ],
+                  /*
               The connections the tree is not following, faint — the honest counterpart of placing each
               card under one parent. Freeform the list answers nothing, so the lines are as they were.
               See `TREE_EDGE_RULES`.
             */
-              edgeStyle: [TREE_EDGE_RULES],
-              /*
+                  edgeStyle: [TREE_EDGE_RULES],
+                  /*
               `arrange-nodes` replaces `drag-node` in the tree rather than joining it — both claim a
               press on a card, and a coordinate is not what a drag there writes. See `TREE_BEHAVIOURS`.
             */
-              behaviours: TREE_BEHAVIOURS,
-              // Not in the tree, which gives every card one box: a resize there would change nothing on
-              // screen, and its handles would sit over the card's reaction badge on the same edge.
-              resizable: { $: `!${TREE_ON}` },
-              /*
+                  behaviours: TREE_BEHAVIOURS,
+                  // Not in the tree, which gives every card one box: a resize there would change nothing on
+                  // screen, and its handles would sit over the card's reaction badge on the same edge.
+                  resizable: { $: `!${TREE_ON}` },
+                  /*
               `CANVAS_EXPR` parenthesised: it is a ternary itself, and a ternary binds to the right, so
               pasted in bare it answered with the canvas's own `ad4m://` address whenever there was a
               canvas — the workshop's canvas once said a call's id the same way. Drawn as an invitation,
               with the workshop's gradient, since neither sentence is a dead end.
             */
-              empty: {
-                $: `(${CANVAS_EXPR}) ? 'Nothing on this canvas yet. Double-click anywhere to add a card, or start a call: it appears here as one card, holding what it commits to.' : 'This space has no canvas of its own. Spaces made with a starter kit have one.'`,
-              },
-              emptyIcon: 'squares-four',
-              emptyGradient: 'accent',
-              ...feedEditing,
-              // A call's node offers what it stands for, in sight without selecting it.
-              nodeActions: [
-                {
-                  id: 'open-call',
-                  icon: 'arrows-out',
-                  title: 'Show what it found',
-                  corner: true,
-                  when: { kind: 'cluster' },
+                  empty: {
+                    $: `(${CANVAS_EXPR}) ? 'Nothing on this canvas yet. Double-click anywhere to add a card, or start a call: it appears here as one card, holding what it commits to.' : 'This space has no canvas of its own. Spaces made with a starter kit have one.'`,
+                  },
+                  emptyIcon: 'squares-four',
+                  emptyGradient: 'accent',
+                  ...feedEditing,
+                  // A call's card offers its canvas, in sight without selecting it.
+                  nodeActions: [
+                    {
+                      id: 'open-call',
+                      icon: 'arrows-out',
+                      title: 'Show what it found',
+                      corner: true,
+                      when: { type: 'CollectionBlock' },
+                    },
+                    ...feedEditing.nodeActions,
+                  ],
+                  onNodeAction: [
+                    {
+                      $if: {
+                        condition: { $: "event.action == 'open-call'" },
+                        then: [
+                          { $invoke: 'navigation.setParam', args: [CANVAS_PARAM, 'call'] },
+                          { $invoke: 'navigation.setParam', args: [CALL_PARAM, { $: 'event.recordId' }] },
+                        ],
+                      },
+                    },
+                    ...feedEditing.onNodeAction,
+                  ],
+                  // A drag in the tree writes the structure the layout reads, not a coordinate it then
+                  // erases — and the spine goes with it, which only the reader knows. See `treeArrange`.
+                  onNodeArrange: treeArrange(CANVAS),
+                  // Who answered with the reaction the tree is weighed by, for the strip's list of voices.
+                  onSeedSummary: TREE_VOICE_SUMMARY,
+                  onCanvasDoubleClick: askWhatGoesHere(CANVAS),
+                  // A line let go on empty canvas: the same chooser, and what is made is connected to its card.
+                  onEdgeDrop: askWhatGoesHere(CANVAS),
+                  // Out of the canvas onto the page of the record, or of the call, leaving the canvas's view choice behind.
+                  onNodeDoubleClick: {
+                    $invoke: 'navigation.navigate',
+                    args: [
+                      { $: `event.recordType == 'CollectionBlock' ? (${callPath('event.recordId')}) : ${RECORD_PAGE}` },
+                      { keep: false },
+                    ],
+                  },
+                  // A card opens in the inspector beside the canvas, which selects what the inspector shows. A
+                  // call's card does not: the inspector's delete would take the call's record with it.
+                  onNodeClick: {
+                    $if: { condition: { $: "event.recordType != 'CollectionBlock'" }, then: openInInspector() },
+                  },
+                  focus: { $: 'navigation.params.card' },
                 },
-                ...feedEditing.nodeActions,
-              ],
-              onNodeAction: [
-                { $if: { condition: { $: "event.action == 'open-call'" }, then: openCall('event.recordId') } },
-                ...feedEditing.onNodeAction,
-              ],
-              // A drag in the tree writes the structure the layout reads, not a coordinate it then
-              // erases — and the spine goes with it, which only the reader knows. See `treeArrange`.
-              onNodeArrange: treeArrange(CANVAS),
-              // Who answered with the reaction the tree is weighed by, for the strip's list of voices.
-              onSeedSummary: TREE_VOICE_SUMMARY,
-              onCanvasDoubleClick: askWhatGoesHere(CANVAS),
-              // A line let go on empty canvas: the same chooser, and what is made is connected to its card.
-              onEdgeDrop: askWhatGoesHere(CANVAS),
-              // Out of the canvas onto the page of the record, or of the call, leaving the canvas's view choice behind.
-              onNodeDoubleClick: {
-                $invoke: 'navigation.navigate',
-                args: [
-                  { $: `event.kind == 'cluster' ? (${callPath('event.recordId')}) : ${RECORD_PAGE}` },
-                  { keep: false },
-                ],
               },
-              // A card opens in the inspector beside the canvas, which selects what the inspector shows. A
-              // call's node does not: the inspector's delete would take the call's record with it.
-              onNodeClick: { $if: { condition: { $: "event.kind != 'cluster'" }, then: openInInspector() } },
-              focus: { $: 'navigation.params.card' },
-            },
-          },
-          // The open call's graph, over the Feed canvas, which stays as it was beneath. Only once the row
-          // read is that call's: choosing another unmounts the frame rather than leaving the last call's
-          // cards on screen, writing to the new one.
-          {
-            type: '$if',
-            props: {
-              condition: { $: `(${OPENED}) && first(local.openedCall).id == (${OPENED}) && !(${ON_DNA})` },
-              then: callView,
             },
           },
           // Social DNA, over the canvas, which stays mounted beneath so coming back to it is instant.
@@ -529,7 +507,7 @@ export const canvasPane: SchemaNode = {
           mode — the viewBar ends above the box this strip is absolute inside, so it wants no `below`.
           Not over the Social DNA map: the tree reads the canvas, which the map covers.
         */
-          { type: '$if', props: { condition: { $: `!(${ON_DNA})` }, then: treeStrip() } },
+          { type: '$if', props: { condition: { $: `!(${ON_DNA}) && !(${ON_CALL})` }, then: treeStrip() } },
         ],
       },
     ),

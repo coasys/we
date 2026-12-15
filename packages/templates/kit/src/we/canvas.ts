@@ -54,14 +54,28 @@ export interface CanvasSeedOptions {
   canvas: SchemaProp;
   /** Where its cards come from: the space collection's children, as a rule. */
   members: { id: SchemaProp; via: string };
+  /**
+   * Kinds to keep off the canvas unless somebody placed one on it: a canvas of the space leaves out
+   * what only makes sense inside one conversation. Narrows what the tray is read for (`contains`);
+   * a placed card is drawn whatever its kind.
+   */
+  without?: string[];
+  /** Kinds to read for the tray beside the interpretable ones (a call's own record, say). */
+  also?: string[];
 }
 
 /** The `canvas` seed's options for a space's canvas — see the module comment. */
-export function canvasSeedOptions({ canvas, members }: CanvasSeedOptions): Record<string, SchemaProp> {
+export function canvasSeedOptions({ canvas, members, without, also }: CanvasSeedOptions): Record<string, SchemaProp> {
   return {
     canvas,
     members,
-    contains: { $: INTERPRETABLE },
+    contains: {
+      $: ((kept) => (also?.length ? `distinct(${kept}, [${also.map((kind) => `'${kind}'`).join(', ')}])` : kept))(
+        without?.length
+          ? `${INTERPRETABLE}.filter(k, ${without.map((kind) => `k != '${kind}'`).join(' && ')})`
+          : INTERPRETABLE,
+      ),
+    },
     // Where each card came from, for a badge or a lens by conversation.
     origin: 'extractedFrom',
     // Which run made each card, for its "by AI" mark — see `GENERATED_BY`.
