@@ -256,8 +256,9 @@ the real tier a language model on its runner (`.circleci/config.yml` in ad4m nam
 set `COASYS_SPACES_TRANSCRIPTION_BASE_URL`, so its transcript comes from the stub server. The steps
 of the job are in ad4m's `scripts/coasys-spaces.sh`, which also runs by hand.
 
-No CI job runs the stub tier: run it locally. The `we-live` job of ad4m's CI is a different check. It
-runs the live tests of `@we/backend-ad4m` (`pnpm verify:ad4m`), not this suite.
+The stub tier needs no model: it runs locally, and on WE's pin in the `spaces` job of
+`.github/workflows/ad4m-live.yaml`. ad4m's own `we-live` job is a different check: it runs the live
+tests of `@we/backend-ad4m` (`pnpm verify:ad4m`) against the WE commit ad4m pins, not this suite.
 
 ## Selectors
 
