@@ -910,6 +910,10 @@ describe('the Coasys cartridge', () => {
         // A canvas card on the space's canvas opens that canvas, on a fresh address.
         expect(JSON.stringify(feed.onNodeDoubleClick)).toContain("event.data.kind == 'canvas'");
         expect(JSON.stringify(feed.onNodeDoubleClick)).toContain('canvas: event.recordId');
+        // Any other card opens its record page, with the id as a query value, which the address
+        // encodes: an interpreted record's id holds encoded parts of its own.
+        expect(JSON.stringify(feed.onNodeDoubleClick)).toContain('query: { id: event.recordId }');
+        expect(JSON.stringify(feed.onNodeDoubleClick)).not.toContain("'?id='");
       });
 
       // Narrowing the finds: only unaccepted cards of the shapes switched off in the address are left off.

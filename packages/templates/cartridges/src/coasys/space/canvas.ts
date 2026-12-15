@@ -78,8 +78,16 @@ const CANVAS_EXPR = `${landmark('canvas')} ?? ''`;
 export const CANVAS = { $: CANVAS_EXPR };
 
 /** A record's own page, which a double-click opens. */
-const RECORD_PAGE = "navigation.spacePath + '/record/' + event.recordType + '?id=' + event.recordId";
-const OPEN_RECORD: SchemaProp = { $invoke: 'navigation.navigate', args: [{ $: RECORD_PAGE }, { keep: false }] };
+const RECORD_PAGE = "navigation.spacePath + '/record/' + event.recordType";
+/*
+  The id as a query value, which the address encodes: written into the path by hand, an id that holds
+  encoded parts of its own (an interpreted record's, `we://interpreted/ad4m%3A%2F%2F…`) came back
+  decoded once too often, and the page found no record.
+*/
+const OPEN_RECORD: SchemaProp = {
+  $invoke: 'navigation.navigate',
+  args: [{ $: RECORD_PAGE }, { $: '{ query: { id: event.recordId }, keep: false }' }],
+};
 
 /**
  * Which canvas is drawn, said in the address: `?canvas=space` (or none) for the space's own, `call` for
