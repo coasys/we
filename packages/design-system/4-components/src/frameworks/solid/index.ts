@@ -22,6 +22,12 @@ export {
   step as captureGestureStep,
 } from '../../components/media/CaptureBar/gesture';
 export {
+  CapturePad,
+  type CapturePadFiles,
+  type CapturePadKind,
+  type CapturePadProps,
+} from '../../components/media/CapturePad/CapturePad.solid';
+export {
   Deck,
   type DeckMove,
   type DeckProps,
