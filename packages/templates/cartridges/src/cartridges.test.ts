@@ -493,11 +493,11 @@ describe('the Coasys cartridge', () => {
     const props = graph.props as Record<string, unknown>;
     const options = (props.seeds as { options: Record<string, unknown> }).options;
     expect(JSON.stringify(options.canvas)).toContain("{ name: 'canvas' }).node");
-    // The interpretable kinds, less those only a conversation makes sense of, plus the canvases filed in
-    // the space (which draw as cards that open).
+    // Every interpretable kind, as "This call" reads, plus the canvases filed in the space (which draw
+    // as cards that open).
     const contains = (options.contains as { $: string }).$;
     expect(contains).toContain('recordTypes.interpretable');
-    expect(contains).toContain("k != 'AgendaItem'");
+    expect(contains).not.toContain('k != ');
     expect(contains).toContain("'CollectionBlock'");
     expect(options.connections).toBe('Relationship');
     expect(options.pending).toBeTruthy();
