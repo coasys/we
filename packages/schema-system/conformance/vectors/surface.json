@@ -1317,6 +1317,9 @@
     "policyStore.may": {
       "wiring": true
     },
+    "policyStore.mayOffer": {
+      "wiring": true
+    },
     "policyStore.roles": {
       "wiring": true
     },

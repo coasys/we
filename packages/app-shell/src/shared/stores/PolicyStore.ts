@@ -49,6 +49,12 @@ export interface PolicyStore {
    */
   may: (datasetId: string, action: string, record?: Record<string, unknown> | null) => Promise<boolean>;
   /**
+   * The same question as a value something drawn can read, for an action not on a record
+   * (`Bundle.install`): from the space's rules as last read, and `null` while they have not been read
+   * this session. {@link PolicyStore.governance} reads them.
+   */
+  mayOffer: (datasetId: string, action: string) => boolean | null;
+  /**
    * The host's own view, behind `myRoles`, the policy and who administers the space. A template
    * queries the `Role`, `RoleGrant` and `RoleRevocation` records.
    */
@@ -131,6 +137,7 @@ export function createPolicyStore(deps: PolicyStoreDeps): PolicyStoreWithCheck {
     canAdministerCurrentSpace: governance.canAdministerCurrentSpace,
     governance: governance.governance,
     may: governance.may,
+    mayOffer: governance.mayOffer,
     roles: roles.roleViews,
     myRoles: roles.myRoles,
     rolesLoaded: roles.rolesLoaded,

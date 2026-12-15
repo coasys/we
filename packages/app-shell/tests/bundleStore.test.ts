@@ -58,7 +58,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let setLibrary: Setter<TemplateSchema[]>;
 
   function mount(
-    options: { marketplace?: DatasetProxy; space?: SpaceFacts; signer?: Awaited<ReturnType<typeof newSigner>> } = {},
+    options: {
+      marketplace?: DatasetProxy;
+      space?: SpaceFacts;
+      signer?: Awaited<ReturnType<typeof newSigner>>;
+      spaces?: BundleSpaceRow[];
+      /** Whether this agent may set each space up for an app, by its id: as offered, and at the press. */
+      mayInstall?: Record<string, { offered: boolean | null; now: boolean }>;
+    } = {},
   ): BundleStore {
     let store!: BundleStore;
     const [loading, writeLoading] = reactivity.signal(true);
@@ -68,7 +75,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       // The app in use is one of this agent's own, so there is something worth keeping for a reload.
       appTemplateId: 'kept',
     });
-    const [spaces] = reactivity.signal<BundleSpaceRow[]>([]);
+    const [spaces] = reactivity.signal<BundleSpaceRow[]>(options.spaces ?? []);
     setLoading = writeLoading;
     setLibrary = writeLibrary;
     disposers.push(
@@ -79,7 +86,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           prompts: createHostPrompts(reactivity),
           files,
           toasts: { success: (message) => toasts.push(message), error: (message) => toasts.push(message) },
-          policyStore: { governance: () => Promise.resolve(null) },
+          policyStore: {
+            governance: () => Promise.resolve(null),
+            mayOffer: (id, action) =>
+              action === 'Bundle.install' ? (options.mayInstall?.[id]?.offered ?? false) : false,
+            may: (id, action) =>
+              Promise.resolve(action === 'Bundle.install' && (options.mayInstall?.[id]?.now ?? false)),
+          },
           sessionStore: {
             me: () => ({ id: DID, did: DID }),
             backendPorts: () => (options.signer ? ({ signer: options.signer } as never) : null),
@@ -203,6 +216,48 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(written).toContain('delete:garden--garden-shell');
     expect(fromFiles()).toEqual([]);
     expect(toasts.at(-1)).toBe('“Garden” removed');
+  });
+
+  it('offers, and sets up, only the spaces whose rules let this agent set them up for an app', async () => {
+    const FIELD = {
+      ...GARDEN,
+      id: 'field',
+      name: 'Field',
+      recordTypes: [
+        {
+          name: 'Species',
+          manifest: {
+            version: '1',
+            entities: {
+              Species: {
+                extends: 'WeNode',
+                flag: { predicate: 'we://flag', value: 'we://shape/test/species' },
+                properties: { name: { type: 'string', predicate: 'we://shape/test/name' } },
+                relations: {},
+              },
+            },
+          },
+        },
+      ],
+    };
+    const row = (id: string): BundleSpaceRow => ({ id, name: id, avatar: '', kind: 'shared' });
+    const store = mount({
+      spaces: [row('ours'), row('theirs'), row('unread'), row('changed')],
+      mayInstall: {
+        ours: { offered: true, now: true },
+        theirs: { offered: false, now: false },
+        unread: { offered: null, now: false },
+        // The rules changed after the list was drawn: judged again at the press.
+        changed: { offered: true, now: false },
+      },
+    });
+    await store.installFromFile(fileOf(FIELD));
+    expect(store.pendingInstall()).toMatchObject({ needsSpace: true });
+    expect(store.spaceChoices().map((choice) => choice.id)).toEqual(['ours', 'changed']);
+    store.toggleSpace('ours');
+    store.toggleSpace('changed');
+    await store.confirmInstall();
+    expect(toasts.at(-1)).toContain('rules do not let you set it up for an app');
   });
 
   it('says an unsigned file runs with only what any space template gets', async () => {

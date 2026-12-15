@@ -94,11 +94,11 @@ only Close. Decided by content, not version — the install record keeps a diges
 
 ## Whose is what
 
-| Piece                             | Belongs to | So                                                                          |
-| --------------------------------- | ---------- | --------------------------------------------------------------------------- |
-| App, space templates, theme       | The person | In their library; another member of the same space may be in another app.   |
-| Record types, workflows, sections | The space  | Added to the spaces their installer runs and ticks, for everyone in each.   |
-| Declared operations               | The person | Registered while the app is installed; what they write is ordinary records. |
+| Piece                             | Belongs to | So                                                                              |
+| --------------------------------- | ---------- | ------------------------------------------------------------------------------- |
+| App, space templates, theme       | The person | In their library; another member of the same space may be in another app.       |
+| Record types, workflows, sections | The space  | Added to the spaces their installer may set up and ticks, for everyone in each. |
+| Declared operations               | The person | Registered while the app is installed; what they write is ordinary records.     |
 
 **Setting a space up** adds the app's record types (`shapeStore.addRecordTypes`, recognised by
 `shapeId: we://shapes/bundle/<id>/<name>` so it never adds one twice), installs its workflows through
@@ -110,10 +110,14 @@ app's — and says so. That is decided per space, never at install: installing w
 person's library, so the install checks a record type's name against WE's own vocabulary alone.
 An installed app's sections are first **copied into the space**, because a section switched on is a
 section every member is shown, and they live only in one person's library. Which spaces is asked, as
-a checklist of the spaces the installer runs (`weApp.bundles.spaceChoices`), with the one on screen
-ticked to start with: the install prompt carries it, and Settings → Apps → "Set up a space…" opens
-it on its own for an app already installed. Nobody is offered a space they do not run, and a space
-already set up is shown as such rather than offered again.
+a checklist of the spaces the installer may set up (`weApp.bundles.spaceChoices`), with the one on
+screen ticked to start with: the install prompt carries it, and Settings → Apps → "Set up a space…"
+opens it on its own for an app already installed. A space's policy says who may set it up, as the
+governance action `Bundle.install` (see [space-policy.md](./space-policy.md)): its admins, under
+both presets, and no wildcard reaches it. Nobody is offered a space whose rules do not let them, each
+space ticked is judged again when the set-up starts, and a space already set up is shown as such
+rather than offered again. Taking an app's pieces back out of a space would be `Bundle.uninstall`;
+nothing does that yet.
 
 **Removing an app** removes its app, templates and theme. Never its record types, which hold what
 people made with it, in spaces other people share — and never the sections a space was set up with,

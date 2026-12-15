@@ -140,6 +140,12 @@ through the record, which is an edit.) For the same reason, setting a relation's
   still decides whose asks count. The conformance case `workflows.asks-judged` holds every backend to
   asking. Completing a run (`<workflow>.complete`) is named but not yet a step of its own, so nothing
   asks it.
+- **Setting a space up for an app.** `Bundle.install` is judged by the bundle store when a set-up
+  starts (`policyStore.may`), for each space ticked, and the set-up list offers only the spaces whose
+  rules allow it (`policyStore.mayOffer`, from the rules as last read). A set-up is many writes of
+  different kinds (record types, workflows, copied sections, switched-on views), so there is no one
+  write path to hold it at; the bundle store's set-up is the only way to it, and is not reachable from
+  a template. Each of its record writes is still judged by its own action.
 - **A task's agreement.** The same check holds one rule beside the policy: a write setting a task's
   state into a state that asks for agreement, past the space's workflow, is refused with the reason
   `needs-agreement` ("Moving this to Review needs agreement. Ask for the move instead."), and while the

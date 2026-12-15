@@ -906,6 +906,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     governance: WIRING,
     // Asked for a space by its id, which a template could aim anywhere; templates have `can()`.
     may: WIRING,
+    mayOffer: WIRING,
     // The host's own view of the roles; a template queries the `Role`, `RoleGrant` and `RoleRevocation` records.
     roles: WIRING,
     myRoles: WIRING,
@@ -1596,7 +1597,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     Apps installed as data. All `library`, so at the chrome tier only — the app a person is in, its
     install prompt and its removal are theirs, never a space's. The prompt is host chrome for the
     reason `templateStore.pendingInstall` is (a dialog vouching for an app must not be drawn by one), and
-    `confirmSetUp` writes only into spaces `spaceChoices` offered, which are the ones this agent runs.
+    `confirmSetUp` writes only into spaces `spaceChoices` offered, which are the ones whose rules let
+    this agent set them up for an app (`Bundle.install`), and judges each again at the press.
   */
   bundleStore: {
     pendingInstall: state('library'),

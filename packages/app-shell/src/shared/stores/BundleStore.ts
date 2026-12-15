@@ -13,14 +13,15 @@
  * A file is the weakest provenance there is — nothing attests to who made it — so the prompt says so,
  * and shows only what was worked out from the bundle's templates (`judgeBundle`), never what the file
  * says about itself. Its record types and sections belong to spaces, and change what a shared space
- * holds for everybody in it, so they go only into spaces this agent runs and only the ones ticked: the
+ * holds for everybody in it, so they go only into spaces whose rules let this agent set them up for an
+ * app (`Bundle.install`, admins' under the presets) and only the ones ticked: the
  * prompt lists them, with the one on screen ticked when there is one. Any other is set up later, from
  * Settings, through the same list.
  *
  * A seed's bundles are built in rather than installed (see `seedBundles.ts`), so they are never asked
  * about and cannot be removed — but a space can be set up for one all the same, and it is listed.
  */
-import type { WorkflowDefinition } from '@we/backend-shared';
+import { BUNDLE_INSTALL, type WorkflowDefinition } from '@we/backend-shared';
 import { saveFile } from '@we/design-utils';
 import { asFileField, BundleListing, decodeJsonFile, encodeJsonFileData } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
@@ -127,14 +128,14 @@ export interface InstalledBundleView {
   /** `file` — this agent installed it; `deployment` — it is built in, and cannot be removed. */
   from: 'file' | 'deployment';
   /**
-   * Whether the spaces this agent runs have what the app needs — its record types and sections.
-   * `none` when it needs nothing or this agent runs no space; `done` when every one of them is set up;
+   * Whether the spaces this agent may set up for it have what the app needs — its record types and
+   * sections. `none` when it needs nothing or this agent may set up no space; `done` when every one of them is set up;
    * `available` otherwise.
    */
   setUp: 'done' | 'available' | 'none';
 }
 
-/** A space this agent runs, as the set-up list shows it. */
+/** A space this agent may set up for an app, as the set-up list shows it. */
 export interface BundleSpaceChoice {
   id: string;
   name: string;
@@ -151,7 +152,7 @@ export interface BundleStore {
   pendingInstall: Accessor<PendingBundleInstall | null>;
   installed: Accessor<InstalledBundleView[]>;
   busy: Accessor<boolean>;
-  /** The spaces this agent runs, for the app the prompt or the picker is about; empty with neither open. */
+  /** The spaces this agent may set up, for the app the prompt or the picker is about; empty with neither open. */
   spaceChoices: Accessor<BundleSpaceChoice[]>;
   /** The app the set-up picker is open for, or null. */
   setUpPicker: Accessor<{ id: string; name: string; icon: string } | null>;
@@ -236,11 +237,9 @@ export interface BundleSpaceRow {
   name: string;
   avatar: string;
   kind: string;
-  /** `null` while the space's rules have not been read this session: see `governance`. */
-  canAdminister: boolean | null;
 }
 
-/** What it reads and writes of the spaces: which this agent runs, and the modules and sections on. */
+/** What it reads and writes of the spaces: which this agent has, and the modules and sections on. */
 export interface BundleSpaces {
   spaces: Accessor<BundleSpaceRow[]>;
   /** Each held space's sections, with whether each is on, by dataset id. */
@@ -263,8 +262,11 @@ export interface BundleStoreDeps {
   /** What it reads and writes of a space's models: which it has, and an app's record types added. */
   shapeStore: Pick<ShapeStore, 'spaceDefined' | 'addRecordTypes'>;
   spaceStore: BundleSpaces;
-  /** Reads a space's rules, so a space not on screen can say whether this agent runs it. */
-  policyStore: Pick<PolicyStore, 'governance'>;
+  /**
+   * Reads a space's rules, so a space not on screen can say whether this agent may set it up
+   * (`mayOffer`), and judges the set-up at the press (`may`).
+   */
+  policyStore: Pick<PolicyStore, 'governance' | 'may' | 'mayOffer'>;
   /** Where the boot snapshot is kept, and the clock an install is dated by. */
   platform: Pick<PlatformPort, 'storage' | 'now' | 'images'>;
   /** The host's safety prompts, where an app read from a file waits for a person's answer. */
@@ -395,17 +397,23 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   const [pickerFor, setPickerFor] = distinctSignal<string | null>(reactivity, null);
 
   const candidates = memo(() => spaceStore.spaces().filter((row) => row.kind === 'personal' || row.kind === 'shared'));
-  /** The spaces this agent runs — the only ones an app's record types and sections may go into. */
-  const spacesYouRun = memo(() => candidates().filter((row) => row.canAdminister === true));
+  /**
+   * The spaces whose rules let this agent set them up for an app (`Bundle.install`) — the only ones an
+   * app's record types, workflows and sections may go into.
+   */
+  const spacesYouMaySetUp = memo(() =>
+    candidates().filter((row) => deps.policyStore.mayOffer(row.id, BUNDLE_INSTALL) === true),
+  );
   /*
-    Whether this agent runs a space not on screen is known only once its rules have been read, which
-    happens when something offers it — here, when the install prompt opens, for every space it could
-    offer. Never at boot.
+    Whether a space not on screen lets this agent set it up is known only once its rules have been
+    read, which happens when something offers it — here, when the install prompt opens, for every
+    space it could offer. Never at boot.
   */
   effect(() => {
     if (!pending()) return;
     for (const row of untrack(candidates))
-      if (row.canAdminister === null) void deps.policyStore.governance(row.id).catch(() => undefined);
+      if (untrack(() => deps.policyStore.mayOffer(row.id, BUNDLE_INSTALL)) === null)
+        void deps.policyStore.governance(row.id).catch(() => undefined);
   });
 
   const needsSpace = (source: Pick<SetUpSource, 'recordTypes' | 'views'> & { workflows?: unknown[] }) =>
@@ -417,7 +425,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
    * for it and for no other.
    */
   const isSetUpIn = (source: Pick<SetUpSource, 'recordTypes' | 'views'>, spaceId: string) => {
-    const row = spacesYouRun().find((r) => r.id === spaceId);
+    const row = spacesYouMaySetUp().find((r) => r.id === spaceId);
     if (!row) return false;
     const views = spaceStore.spaceFeatures()[row.id]?.views ?? [];
     const enabled = new Set(views.filter((view) => view.enabled).map((view) => view.id));
@@ -428,8 +436,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   };
 
   const setUpState = (source: SetUpSource): InstalledBundleView['setUp'] => {
-    if (!needsSpace(source) || !spacesYouRun().length) return 'none';
-    return spacesYouRun().every((row) => isSetUpIn(source, row.id)) ? 'done' : 'available';
+    if (!needsSpace(source) || !spacesYouMaySetUp().length) return 'none';
+    return spacesYouMaySetUp().every((row) => isSetUpIn(source, row.id)) ? 'done' : 'available';
   };
 
   const installed = memo<InstalledBundleView[]>(() => [
@@ -470,7 +478,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     if (!about || !needsSpace(about)) return [];
     const ticked = new Set(chosen());
     const here = datasetStore.currentDataset()?.id;
-    return spacesYouRun().map((row) => {
+    return spacesYouMaySetUp().map((row) => {
       const done = isSetUpIn(about, row.id);
       return {
         id: row.id,
@@ -483,10 +491,10 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     });
   });
 
-  /** The space on screen, ticked to start with when it is one this agent runs: where they asked from. */
+  /** The space on screen, ticked to start with when this agent may set it up: where they asked from. */
   const startingChoice = () => {
     const here = datasetStore.currentDataset()?.id;
-    return here && spacesYouRun().some((row) => row.id === here) ? [here] : [];
+    return here && spacesYouMaySetUp().some((row) => row.id === here) ? [here] : [];
   };
 
   const toggleSpace = (spaceId: string) => {
@@ -777,10 +785,14 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     if (views.length) await templateStore.writeSpaceTemplates(views, 'bundle', spaceId);
   }
 
-  /** Add a bundle's record types to one space this agent runs, copy its sections in, and switch them on. */
+  /**
+   * Add a bundle's record types and workflows to one space, copy its sections in, and switch them on —
+   * when the space's rules let this agent set it up for an app (`Bundle.install`).
+   */
   async function setUpSpace(source: SetUpSource, spaceId: string): Promise<string[]> {
-    if (!spacesYouRun().some((row) => row.id === spaceId))
-      return ['only whoever runs a space can set it up for an app'];
+    // Judged at the press, under the rules as they stand, whatever the list offered.
+    if (!(await deps.policyStore.may(spaceId, BUNDLE_INSTALL)))
+      return ['this space’s rules do not let you set it up for an app'];
     // A section reading a record type the space holds under another definition would draw its
     // records as though they were this app's, so a space that refused one gets no sections either.
     const problems = await setUpForApp({

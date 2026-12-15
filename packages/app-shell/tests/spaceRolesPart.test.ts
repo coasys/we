@@ -102,9 +102,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(roles.store.canAdministerSpace('ds-a')).toBe(null);
     expect(roles.store.canAdministerSpace('ds-unknown')).toBe(false);
     expect(roles.store.canAdministerCurrentSpace()).toBe(false);
+    // Any action, answered the same way: by the rules as last read, and not before.
+    expect(roles.store.mayOffer('ds-p', 'Bundle.install')).toBe(true);
+    expect(roles.store.mayOffer('ds-a', 'Bundle.install')).toBe(null);
+    expect(roles.store.mayOffer('ds-unknown', 'Bundle.install')).toBe(false);
     await enter(built, 'ds-a');
     expect(roles.store.rolesLoaded()).toBe(true);
     expect(roles.store.canAdministerCurrentSpace()).toBe(true);
+    expect(roles.store.mayOffer('ds-a', 'Bundle.install')).toBe(true);
   });
 
   it('answers a space not on screen once its rules are read, and reads them again only after a few seconds', async () => {
@@ -122,8 +127,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const read = vi.spyOn(getEntity('Policy') as unknown as { findAll: () => Promise<unknown> }, 'findAll');
     await roles.store.governance('ds-a');
     expect(read).toHaveBeenCalledTimes(1);
-    // Somebody else holds `admin`, so its maker does not run it.
+    // Somebody else holds `admin`, so its maker does not run it, nor set it up for an app.
     expect(roles.store.canAdministerSpace('ds-a')).toBe(false);
+    expect(roles.store.mayOffer('ds-a', 'Bundle.install')).toBe(false);
+    expect(roles.store.mayOffer('ds-a', 'TaskStates.done.propose')).toBe(true);
     // Asked again within the write check's few seconds: no second read.
     now += 4_000;
     await roles.store.governance('ds-a');

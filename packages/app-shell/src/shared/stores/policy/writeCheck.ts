@@ -209,6 +209,8 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     answer lasts no longer than one visit.
   */
   const [administeredElsewhere, setAdministeredElsewhere] = reactivity.signal<Record<string, boolean>>({});
+  /** The latest read of each space read this session that is not on screen, by dataset id: what `mayOffer` judges by. */
+  const [readElsewhere, setReadElsewhere] = reactivity.signal<Record<string, GovernedSpace>>({});
 
   /**
    * Read a space's rules — the space on screen from its live reads, any other through the write
@@ -222,6 +224,8 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
       const answer = administers(space.roles, myPerson(session), space.creator);
       const was = untrack(administeredElsewhere);
       if (was[datasetId] !== answer) setAdministeredElsewhere({ ...was, [datasetId]: answer });
+      const read = untrack(readElsewhere);
+      if (read[datasetId] !== space) setReadElsewhere({ ...read, [datasetId]: space });
     }
     return space;
   }
@@ -264,6 +268,27 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
   };
 
   /**
+   * Whether this agent may take `action` in a space, by its dataset id, as a value something drawn can
+   * read: from the live reads for the space on screen, from its latest read (`governance`) for any
+   * other, and `null` before one — the same answers as `canAdministerSpace`, for any action. A
+   * personal space has nobody else to answer to.
+   *
+   * **Deciding what to offer, not enforcement**: whatever takes the action asks {@link may}, or the
+   * write check judges its writes.
+   */
+  function mayOffer(datasetId: string, action: string): boolean | null {
+    const ds = datasetStore.datasets().find((d) => d.id === datasetId);
+    const space = ds ? mySpaces().find((s) => isSpaceSelf(s, ds)) : undefined;
+    if (!space) return false;
+    if (!space.url) return true;
+    const me = myPerson(session);
+    if (datasetId === datasetStore.currentDataset()?.id && policy.policyLoaded() && roles.rolesLoaded())
+      return mayIn({ ...policy.currentStanding(), policy: policy.currentPolicy() }, me, action);
+    const read = readElsewhere()[datasetId];
+    return read ? mayIn(read, me, action) : null;
+  }
+
+  /**
    * Whether this agent may take `action` in a space, by its dataset id — what something asks before
    * it offers a change rather than after the write is refused. `record` is the record the action is
    * on, as read (its `author` a signing key); absent for a create. A dataset that is not a space is
@@ -285,7 +310,7 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
   const policyCheck = createPolicyCheck(checkDeps);
   const flowCheck = createFlowCheck(checkDeps);
 
-  return { governance, canAdministerSpace, canAdministerCurrentSpace, may, policyCheck, flowCheck };
+  return { governance, canAdministerSpace, canAdministerCurrentSpace, may, mayOffer, policyCheck, flowCheck };
 }
 
 export type SpaceGovernance = ReturnType<typeof createSpaceGovernance>;
