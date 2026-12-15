@@ -18,6 +18,7 @@ import {
   openOnCanvas,
   openSpacePath,
   recordOf,
+  treeRow,
 } from './steps.mjs';
 import { V4_CALL } from './stub-llm.mjs';
 
@@ -44,15 +45,18 @@ vertical('V4 decide flow: two approvals', (v) => {
       perspective,
     );
     await expectWorkflows(alice.ports, perspective);
-    // Loaded, not reached through the tree: the app reads a space's flows when the space opens
-    // and after its own writes, so flows another client installed show on the next load.
-    // Each flow has a page of its own, which names it. No page lists them: the sidebar does.
+    // Loaded first: the app reads a space's flows when the space opens and after its own writes, so
+    // flows another client installed show on the next load. Each flow is a row under Social DNA, in the
+    // bundle that brings it, and opens a page of its own, which names it.
+    await openSpacePath(alice.page, shared);
+    await treeRow(alice.page, new RegExp(`^${DNA.name}\\b`), 'Social DNA')
+      .first()
+      .press('ArrowRight', { timeout: 60_000 });
     for (const flow of DNA.workflows) {
-      await openSpacePath(alice.page, shared, `/workflows?flow=${encodeURIComponent(flow.name)}`);
-      await alice.page
-        .getByText(flow.label ?? flow.name, { exact: true })
+      await treeRow(alice.page, new RegExp(`^${flow.label ?? flow.name}$`), 'Social DNA')
         .first()
-        .waitFor({ timeout: 60_000 });
+        .click({ timeout: 60_000 });
+      await alice.page.waitForURL((url) => url.searchParams.get('flow') === flow.name, { timeout: 60_000 });
     }
   });
 

@@ -268,6 +268,14 @@ root and slot their content, so the content is not a DOM descendant of that role
 the rows or the content, start from the host: `spaceTree()` in `steps.mjs`, and `we-modal` in
 `dna.mjs`.
 
+The sidebar is three trees, each named by its `we-tree` label: **Knowledge** (its first row is the
+space itself and opens the canvas, `showCanvas()` in `canvas.mjs`), **This space** (the Feed, the
+Calls, then the views placed there; the default of `treeRow()`) and **Social DNA** (one row for each
+installed bundle and one for "This space", each holding the headings Shapes, Flows and Views, with
+the shapes and flows as rows under them). `treeRow(page, name, tree)` takes the tree's name as its
+third argument. There is no Canvas, People or Flows row: the members are a strip above the search,
+and a flow is opened from its row under Social DNA.
+
 ## Backlog (the todos)
 
 - V1: "+ Invite" in the tree. The agent badge on a member.

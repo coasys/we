@@ -16,18 +16,19 @@ const SPACE = 'Team DNA';
 const FIELD = 'priority';
 
 vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
-  let alice, shared, perspective, before;
+  let alice, shared, perspective;
 
   v.step('Alice installs the social DNA package from a file', async () => {
     alice = await v.person('Alice');
     shared = await createSpace(alice.page, alice.account, SPACE);
     perspective = await spacePerspective(alice.client, shared);
     await openSpacePath(alice.page, shared);
-    await treeRow(alice.page, /^Social DNA$/)
+    await treeRow(alice.page, /^This space\b/, 'Social DNA')
       .first()
-      .press('ArrowRight', { timeout: 60_000 });
-    before = await rowCount(alice.page, 'This space');
-    assert.ok(Number.isInteger(before), 'the This space row shows a count of its shapes, flows and views');
+      .waitFor({ timeout: 60_000 });
+    // Before the install the package has no row of its own under Social DNA.
+    const before = await treeRow(alice.page, new RegExp(`^${DNA.name}\\b`), 'Social DNA').count();
+    assert.equal(before, 0, `${DNA.name} is not under Social DNA before it is installed`);
     await installDnaThroughUi(alice, SPACE, perspective);
   });
 
@@ -49,9 +50,9 @@ vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
         .waitFor({ timeout: 60_000 });
     }
     await until(
-      () => rowCount(alice.page, 'This space'),
-      (n) => n >= before + DNA.classes.length,
-      { timeout: 60_000, what: 'the This space count to include the package' },
+      () => rowCount(alice.page, DNA.name),
+      (n) => n >= DNA.classes.length,
+      { timeout: 60_000, what: `the ${DNA.name} row under Social DNA to count the package's shapes` },
     );
   });
 
