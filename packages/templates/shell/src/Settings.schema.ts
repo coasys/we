@@ -1580,17 +1580,80 @@ const developerSection: SchemaNode = {
       type: '$if',
       props: {
         condition: { $: 'weApp.session.devTools' },
-        then: developerSwitch(
-          'Test people',
-          [
-            'On, a call offers fake participants and fake cursors, and a weighed canvas offers pretend people. For testing layouts and answers without other people.',
+        then: {
+          type: 'Column',
+          props: { gap: '300' },
+          children: [
+            developerSwitch(
+              'Test people',
+              [
+                'On, a call offers fake participants and fake cursors, and a weighed canvas offers pretend people. For testing layouts and answers without other people.',
+              ],
+              'testPeople',
+            ),
+            mockPeopleControl(),
           ],
-          'testPeople',
-        ),
+        },
       },
     },
   ],
 };
+
+/**
+ * Mock people, local to this device: add four at a time, remove them all. They stand on sidebar rows
+ * (changing every few seconds, folded sections included), show as faces on the cards of the records
+ * they stand on, and move a pointer over the canvas on screen. Shown with the Test people switch, which
+ * also hides them when off.
+ */
+function mockPeopleControl(): SchemaNode {
+  return {
+    type: 'Row',
+    props: {
+      ay: 'center',
+      ax: 'between',
+      gap: '300',
+      p: '300',
+      bg: 'surface',
+      r: '300',
+      border: '1px solid border',
+    },
+    children: [
+      {
+        type: 'Column',
+        props: { gap: '100', flex: '1' },
+        children: [
+          { type: 'we-text', props: { variant: 'label' }, children: ['Mock people'] },
+          {
+            type: 'we-text',
+            props: { variant: 'footnote', color: 'text-faint' },
+            children: [
+              'Fake people who walk the sidebar and the canvas, to see presence without anyone else here. Local to this device: nothing is sent to anyone.',
+            ],
+          },
+        ],
+      },
+      {
+        type: 'we-text',
+        props: { variant: 'label', color: 'text-muted' },
+        children: [{ type: 'we-number', props: { value: { $: 'modules.live.mockPeopleCount' } } }],
+      },
+      {
+        type: 'we-button',
+        props: { size: 'sm', variant: 'outline', label: 'Add 4', onClick: { $invoke: 'modules.live.addMockPeople' } },
+      },
+      {
+        type: 'we-button',
+        props: {
+          size: 'sm',
+          variant: 'ghost',
+          label: 'Remove all',
+          disabled: { $: '!modules.live.mockPeopleCount' },
+          onClick: { $invoke: 'modules.live.removeMockPeople' },
+        },
+      },
+    ],
+  };
+}
 
 /** One labelled switch on the Developer page, bound to a `weApp.session` member and its setter. */
 function developerSwitch(label: string, notes: string[], member: 'devTools' | 'testPeople'): SchemaNode {

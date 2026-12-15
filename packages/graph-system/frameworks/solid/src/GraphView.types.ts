@@ -564,6 +564,16 @@ export interface GraphViewProps {
    */
   focusCentre?: boolean;
   /**
+   * Who is looking at which record, as small faces on its card: record id to people. Not a pointer —
+   * a person's place elsewhere (the sidebar row they are on), drawn at the card's top-left corner,
+   * up to three and a count.
+   *
+   * Plain data, read by each card's own face element only: a change redraws the faces of the cards it
+   * names and does not touch the read, the layout or the other cards. Keep it to ids and names; a
+   * value that changes with the view frame would redraw on every pan.
+   */
+  presence?: Record<string, GraphPresence[]>;
+  /**
    * Records whose cards are **folded**: everything hanging off each of them is hidden, and the card
    * says how much.
    *
@@ -824,6 +834,14 @@ export interface GraphRegion {
   y: number;
   width: number;
   height: number;
+}
+
+/** One person on a card — see {@link GraphViewProps.presence}. */
+export interface GraphPresence {
+  did: string;
+  name: string;
+  /** A picture's URL; empty draws the initials. */
+  image: string;
 }
 
 /**

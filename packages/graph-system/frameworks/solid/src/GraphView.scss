@@ -908,6 +908,35 @@
 }
 
 /*
+  The people on a card's record — see `GraphViewProps.presence`. Small, on the top-left corner and
+  straddling the top edge, the opposite side from the corner controls. Inert, like the card: they are
+  a mark, not a control.
+*/
+.we-graph__presence {
+  position: absolute;
+  left: var(--we-space-200);
+  top: 0;
+  z-index: 2;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.we-graph__presence-face {
+  --we-avatar-size: 14px;
+  box-shadow: 0 0 0 1.5px var(--we-role-surface);
+}
+.we-graph__presence-face + .we-graph__presence-face {
+  margin-inline-start: -4px;
+}
+.we-graph__presence-count {
+  margin-inline-start: 3px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--we-role-text-muted);
+}
+
+/*
   A card's badge — see `NodeStyle.badge`. On the lower edge, straddling it, so it belongs to the card
   without covering what the card says; toward the right, because a tree's lines leave a parent from the
   middle of that edge and a mark there would sit on them.

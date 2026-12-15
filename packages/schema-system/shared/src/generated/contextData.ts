@@ -1363,6 +1363,7 @@ export const contextData: ContextData = {
         },
         { name: 'focus', type: 'string', optional: true },
         { name: 'focusCentre', type: 'boolean', optional: true },
+        { name: 'presence', type: 'Record<string, GraphPresence[]>', optional: true },
         { name: 'folded', type: 'string[]', optional: true },
         {
           name: 'onNodeFold',

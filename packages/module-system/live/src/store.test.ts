@@ -14,7 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { writeDevCursorCount } from './devCursors';
 import { liveModule } from './index';
 import { LIVE_PROTOCOL_VERSION } from './protocol';
-import { type LiveStore, OWN_MARK_ID } from './store';
+import { facesByRecord, type LiveStore, OWN_MARK_ID } from './store';
 
 const ME = 'did:test:me';
 const ANA = 'did:test:ana';
@@ -1003,5 +1003,45 @@ describe('where people are in the sidebar', () => {
     presence.publish(ME, { type: 'where', at: 'group|feed' });
     presence.publish('did:test:bo', { type: 'live', cursors: true });
     expect(store.peopleAt()).toEqual([{ did: ANA, name: 'Ana', image: 'ana.png', at: 'item|Note|n1' }]);
+  });
+
+  it('puts people on the record their row names, and only on that', () => {
+    expect(
+      facesByRecord([
+        { did: 'a', name: 'A', image: '', at: 'item|Note|n1' },
+        { did: 'b', name: 'B', image: 'b.png', at: 'item|Task|n1' },
+        { did: 'c', name: 'C', image: '', at: 'canvas|c9' },
+        { did: 'd', name: 'D', image: '', at: 'group|feed' },
+      ]),
+    ).toEqual({
+      n1: [
+        { did: 'a', name: 'A', image: '' },
+        { did: 'b', name: 'B', image: 'b.png' },
+      ],
+    });
+  });
+
+  it('offers mock people locally: in peopleAt and on records, never published, removable', () => {
+    // The Test people switch on, as the Developer page has it.
+    vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'we.testPeople' ? 'on' : null) });
+    const { store, presence } = setup();
+    const mock = store as unknown as {
+      mockPeopleCount: () => number;
+      addMockPeople: () => void;
+      removeMockPeople: () => void;
+    };
+    mock.addMockPeople();
+    try {
+      expect(mock.mockPeopleCount()).toBe(4);
+      expect(store.peopleAt()).toHaveLength(4);
+      expect(store.peopleAt().every((person) => person.did.startsWith('did:mock:') && person.at)).toBe(true);
+      expect(presence.published).toEqual([]);
+      expect(Object.keys(store.peopleOnRecords()).every((id) => id.length > 0)).toBe(true);
+    } finally {
+      mock.removeMockPeople();
+      vi.unstubAllGlobals();
+    }
+    expect(mock.mockPeopleCount()).toBe(0);
+    expect(store.peopleAt()).toEqual([]);
   });
 });

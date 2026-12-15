@@ -25,6 +25,19 @@ import {
   readDevCursorCount,
   writeDevCursorCount,
 } from './devCursors';
+import {
+  arrived,
+  MOCK_PEOPLE_MAX,
+  MOCK_PEOPLE_STEP,
+  mockPerson,
+  type MockPointer,
+  newHeading,
+  pickRow,
+  pointerAnchor,
+  seeded,
+  sidebarRows,
+  stepPointer,
+} from './devPeople';
 import type { FollowRelease, FollowWatch } from './protocol';
 import {
   blendCost,
@@ -71,6 +84,21 @@ export interface LiveWhere {
   name: string;
   image: string;
   at: string;
+}
+
+/**
+ * People by the record they are on: a row `item|<type>|<id>` is the record `<id>`. Other rows (a canvas,
+ * the feed, a call) are not records and have no card.
+ */
+export function facesByRecord(people: LiveWhere[]): Record<string, LiveFace[]> {
+  const out: Record<string, LiveFace[]> = {};
+  for (const { did, name, image, at } of people) {
+    const parts = at.split('|');
+    if (parts[0] !== 'item' || parts.length < 3) continue;
+    const id = parts.slice(2).join('|');
+    (out[id] ??= []).push({ did, name, image });
+  }
+  return out;
 }
 
 /** The longest row value published: row values are short; anything longer is not one. */
@@ -131,6 +159,16 @@ export function createLiveStore(deps: ModuleStoreDeps) {
   const [fakeTick, setFakeTick] = signal(0);
   let fakeSeq = 0;
   let fakeTimer: ReturnType<typeof setInterval> | null = null;
+  /*
+    Mock people (development only — see `devPeople.ts`): who they are and the row each stands on, and
+    their pointers. Two signals, so a pointer moving does not re-read where anybody is, and the
+    canvas surface on screen as a name, so the frame's changes with every pan do not reach what reads it.
+  */
+  const [mockPeople, setMockPeople] = signal<LiveWhere[]>([]);
+  const [mockPointers, setMockPointers] = signal<MockPointer[]>([]);
+  const [canvasSurface, setCanvasSurface] = signal('');
+  let mockTimer: ReturnType<typeof setInterval> | null = null;
+  let mockStep = 0;
 
   /** Peers' cursors, by did. A plain map: `cursorVersion` is what makes reading it reactive. */
   const held = new Map<string, HeldCursor>();
@@ -605,12 +643,31 @@ export function createLiveStore(deps: ModuleStoreDeps) {
       opposite of what a harness is for. A real cursor is somebody else's state and stays behind the
       switch; a fake one is a developer asking to see marks.
     */
-    const fakes = fakeMarks();
+    const fakes = [...fakeMarks(), ...mockMarks()];
     if (!cursorsOn() || !cursorsAllowed()) return fakes;
     // Nothing but a trail, so nothing at all where trails are off.
     const own = trails() ? ownAt() : null;
     return [...[...held].map(([did, cursor]) => cursorMark(did, cursor)), ...(own ? [ownMark(own)] : []), ...fakes];
   };
+
+  /** Mock people's pointers on the canvas on screen, drawn as a real person's is. Development only. */
+  function mockMarks(): LiveDecoration[] {
+    if (!devCursorsAvailable || !devCursorsVisible()) return [];
+    const surface = canvasSurface();
+    if (!surface) return [];
+    return mockPointers().map((pointer, index) => {
+      const person = mockPerson(index);
+      return {
+        id: `mock-pointer-${index}`,
+        at: pointerAnchor(surface, pointer),
+        ease: true,
+        // Over the gap to the next step, so it glides rather than ticks.
+        easeMs: MOCK_STEP_MS,
+        trail: false,
+        node: { type: 'we-live-cursor', props: { hash: person.did, name: person.name, badge: true } },
+      };
+    });
+  }
 
   /**
    * Synthetic cursors, appended — development only, and nothing in a production build.
@@ -946,6 +1003,83 @@ export function createLiveStore(deps: ModuleStoreDeps) {
   };
   if (devCursorsAvailable) retimeFakes(fakeCount());
 
+  /*
+    Mock people: one slow timer. Each step moves every pointer a little toward its heading; every few
+    steps somebody takes a new place in the sidebar, so each changes place every few seconds, not all
+    at once. The frame is read here, in the timer and not in a computation, and only for the visible
+    rectangle a new heading is picked in: reading it reactively would redraw on every pan.
+  */
+  const MOCK_STEP_MS = 500;
+  const MOCK_PLACE_EVERY = 5;
+  const MOCK_PLACE_SHARE = 3;
+
+  const stepMockPeople = () => {
+    mockStep += 1;
+    const people = mockPeople();
+    if (!people.length) return;
+    const random = seeded(mockStep);
+    const slot = Math.floor(mockStep / MOCK_PLACE_EVERY);
+    if (mockStep % MOCK_PLACE_EVERY === 0) {
+      const rows = sidebarRows();
+      setMockPeople(
+        people.map((person, index) =>
+          (slot + index) % MOCK_PLACE_SHARE === 0 ? { ...person, at: pickRow(rows, index, slot) } : person,
+        ),
+      );
+    }
+    const region = canvasSurface() ? view?.frame().region : undefined;
+    if (!region) return;
+    setMockPointers(
+      people.map((_, index) => {
+        const held = mockPointers()[index];
+        const start = held ?? {
+          x: region.x + region.width / 2,
+          y: region.y + region.height / 2,
+          toX: region.x + region.width / 2,
+          toY: region.y + region.height / 2,
+        };
+        return stepPointer(arrived(start) ? newHeading(start, region, random) : start);
+      }),
+    );
+  };
+
+  const setMockCount = (count: number) => {
+    const next = Math.max(0, Math.min(MOCK_PEOPLE_MAX, count));
+    if (mockTimer) clearInterval(mockTimer);
+    mockTimer = null;
+    const rows = sidebarRows();
+    setMockPeople(
+      Array.from({ length: next }, (_, index) => ({
+        ...mockPerson(index),
+        image: '',
+        at: pickRow(rows, index, 0),
+      })),
+    );
+    setMockPointers([]);
+    if (next > 0) mockTimer = setInterval(stepMockPeople, MOCK_STEP_MS);
+  };
+
+  effect?.(() => {
+    const surface = view?.frame().surface ?? '';
+    setCanvasSurface(surface.startsWith('canvas:') ? surface : '');
+  });
+
+  /** Everyone else with the sidebar row they are on; mock people among them in a development build. */
+  function peopleAtList(): LiveWhere[] {
+    const out: LiveWhere[] = devCursorsAvailable && devCursorsVisible() ? [...mockPeople()] : [];
+    for (const peer of others()) {
+      const at = field(activityOf(peer, 'where'), 'at');
+      if (typeof at !== 'string' || !at) continue;
+      out.push({
+        did: peer.agentId,
+        name: nameOf(peer.agentId),
+        image: identities?.get(peer.agentId)?.avatar ?? '',
+        at,
+      });
+    }
+    return out;
+  }
+
   const setFakes = (count: number) => {
     const next = writeDevCursorCount(count);
     setFakeCount(next);
@@ -1018,6 +1152,7 @@ export function createLiveStore(deps: ModuleStoreDeps) {
 
   onDispose?.(() => {
     if (fakeTimer) clearInterval(fakeTimer);
+    if (mockTimer) clearInterval(mockTimer);
     stopPointer?.();
     stopDecorating?.();
     if (trailingTimer) clearTimeout(trailingTimer);
@@ -1064,20 +1199,19 @@ export function createLiveStore(deps: ModuleStoreDeps) {
      * The other people here and the sidebar row each is on. One read of presence; the tree places them.
      * Plain strings only — never a view frame — so what reads this stays cheap to re-lay-out.
      */
-    peopleAt: state((): LiveWhere[] => {
-      const out: LiveWhere[] = [];
-      for (const peer of others()) {
-        const at = field(activityOf(peer, 'where'), 'at');
-        if (typeof at !== 'string' || !at) continue;
-        out.push({
-          did: peer.agentId,
-          name: nameOf(peer.agentId),
-          image: identities?.get(peer.agentId)?.avatar ?? '',
-          at,
-        });
-      }
-      return out;
-    }, 'Each other person here with the sidebar row they are on — { did, name, image, at }.'),
+    peopleAt: state(
+      peopleAtList,
+      'Each other person here with the sidebar row they are on — { did, name, image, at }.',
+    ),
+
+    /**
+     * The people on each record's row, by record id — what a canvas draws as small faces on that
+     * record's card. Derived from `peopleAt` and nothing else: plain names, no view frame.
+     */
+    peopleOnRecords: state(
+      () => facesByRecord(peopleAtList()),
+      'Record id to the people whose sidebar row is that record — { did, name, image }[] each.',
+    ),
 
     driving: state(driving, 'Whether this agent has the wheel.'),
     /** Who has the wheel, as a name to show. Empty when nobody does. */
@@ -1127,6 +1261,12 @@ export function createLiveStore(deps: ModuleStoreDeps) {
           fakeCursorCount: state(fakeCount, 'How many synthetic cursors are on screen — development only.'),
           addFakeCursor: action(() => setFakes(fakeCount() + 1), 'One more synthetic cursor.'),
           removeFakeCursor: action(() => setFakes(fakeCount() - 1), 'One fewer synthetic cursor.'),
+          mockPeopleCount: state(() => mockPeople().length, 'How many mock people are here — development only.'),
+          addMockPeople: action(
+            () => setMockCount(mockPeople().length + MOCK_PEOPLE_STEP),
+            'Add mock people: faces on sidebar rows and canvas cards, and pointers on a canvas. Local only.',
+          ),
+          removeMockPeople: action(() => setMockCount(0), 'Remove every mock person.'),
         }
       : {}),
 

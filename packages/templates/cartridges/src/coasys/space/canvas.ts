@@ -332,6 +332,8 @@ const callGraph: SchemaNode = {
     onNodeClick: openInInspector(CALL_ID),
     onNodeDoubleClick: OPEN_RECORD,
     focus: { $: 'navigation.params.card' },
+    // Whoever's sidebar row is a card's record, as small faces on it. See `peopleOnRecords`.
+    presence: { $: 'modules.live.peopleOnRecords' },
   },
 };
 
@@ -458,6 +460,8 @@ const contentGraph = (made: boolean): SchemaNode => ({
     // A card opens in the inspector beside the canvas, which selects what the inspector shows.
     onNodeClick: openInInspector(),
     focus: { $: 'navigation.params.card' },
+    // Whoever's sidebar row is a card's record, as small faces on it. See `peopleOnRecords`.
+    presence: { $: 'modules.live.peopleOnRecords' },
   },
 });
 
