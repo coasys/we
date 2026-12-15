@@ -1027,6 +1027,36 @@ function walkNode(
     return;
   }
 
+  /**
+   * `$page` — a page of the template's routes drawn at `path`, under an address of its own.
+   *
+   * Checked for the reason `$panels` is: the host rewrites the marker, and a page with no address
+   * would open at the template's root and look like a working page. `path` is a string, or an
+   * expression answering one (a panel's `panel.inputs.path`). Only inside a panel's node: a page in
+   * the template's own flow is a route, which is what the main view already is.
+   */
+  if (type === '$page') {
+    const pagePath = (n.props as { path?: unknown } | undefined)?.path;
+    const isExpression = typeof pagePath === 'object' && pagePath !== null && '$' in pagePath;
+    if (!isExpression && (typeof pagePath !== 'string' || !pagePath)) {
+      errors.push({
+        path: `${path}.props.path`,
+        message:
+          '{ type: "$page" } needs a "path": the address the page opens at, a string or an expression (`{ "$": "panel.inputs.path" }`)',
+        severity: 'error',
+      });
+    }
+    if (!state.insidePanel) {
+      errors.push({
+        path: `${path}.type`,
+        message:
+          '{ type: "$page" } belongs in a panel\'s node: the template\'s own flow draws its routes with "$routes"',
+        severity: 'error',
+      });
+    }
+    return;
+  }
+
   /*
     A shared shape that could not be put in its place. The tree is walked expanded, so a `$ref` still
     here is one `expandDefinitions` left standing: it names no definition, or one already open above

@@ -297,6 +297,12 @@ export interface GraphViewProps {
     targetLabel: string;
   }) => void;
   /**
+   * The user dragged a line out of a node and let go on empty canvas: "a new thing here, connected
+   * to this one". The world point, and the node's record id, entity name and label, as
+   * `onEdgeCreate` gives its source end.
+   */
+  onEdgeDrop?: (payload: { x: number; y: number; sourceId: string; sourceType: string; sourceLabel: string }) => void;
+  /**
    * The user double-clicked empty canvas. Requires the `canvas-double-click` behaviour.
    *
    * Carries the world point, which is the whole of the message: on a surface where position is the

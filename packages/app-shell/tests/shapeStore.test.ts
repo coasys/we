@@ -243,7 +243,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     store.openRecordTypeEditor('record-Lost');
     expect(store.draft()).toBeNull();
-    expect(toasts).toEqual(['error: This model has no readable definition to edit.']);
+    expect(toasts).toEqual(['error: This shape has no readable definition to edit.']);
 
     store.openRecordTypeEditor('record-Sighting');
     const row = store.draft()!.members[0];
@@ -292,7 +292,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     expect(installed).toContain('Recipe');
     expect(enrolled).toEqual(['Recipe']);
-    expect(toasts).toContain('Model "Recipe" created');
+    expect(toasts).toContain('Shape "Recipe" created');
     expect(store.draft()).toBeNull();
     expect(store.spaceDefined().map((s) => s.name)).toContain('Recipe');
   });
@@ -305,7 +305,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     store.addProperty();
     store.setMemberField(store.draft()!.members[0].rowId, 'name', 'title');
     await store.saveShapeDraft();
-    expect(store.draftErrors()).toEqual(['"Sighting" already names a model here — pick another name.']);
+    expect(store.draftErrors()).toEqual(['"Sighting" already names a shape here — pick another name.']);
     expect(store.savingDraft()).toBe(false);
   });
 

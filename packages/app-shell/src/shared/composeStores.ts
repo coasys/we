@@ -309,6 +309,8 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       policy: () => policyStore,
       // Built below, beside the assistant that shares it; only asked once a person sends a request.
       library: () => library,
+      // Built below, after the space store it writes; only asked once a built-in page is edited.
+      fork: () => ({ space: spaceStore, template: templateStore, policy: policyStore, dataset: datasetStore }),
     }),
     reactivity,
   );

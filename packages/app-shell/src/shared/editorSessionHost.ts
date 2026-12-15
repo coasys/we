@@ -13,6 +13,7 @@ import {
   buildValidationContext,
   contextData,
   mergeNameSources,
+  slotOfViewId,
   slotParam,
   withEntities,
   withNames,
@@ -29,6 +30,7 @@ import type { DatasetStore } from './stores/DatasetStore';
 import type { RouteStore } from './stores/RouteStore';
 import type { SessionStore } from './stores/SessionStore';
 import type { ShapeStore } from './stores/ShapeStore';
+import { forkBlocked, type ForkViewDeps, forkViewIntoSpace, resolveView } from './stores/space/forkView';
 import type { TemplateStore } from './stores/TemplateStore';
 import type { Toasts } from './toasts';
 
@@ -85,6 +87,8 @@ export interface EditorSessionHostDeps {
   editTarget: EditTargetPort;
   /** The person's library, for the chat's part tools. Built after this host, so reached through a function. */
   library?: EditorSessionHost['library'];
+  /** What copying a built-in page into the space reads and writes. Built after this host, so reached through a function. */
+  fork?: () => ForkViewDeps;
 }
 
 export function editorSessionHost(deps: EditorSessionHostDeps): EditorSessionHost {
@@ -206,5 +210,24 @@ export function editorSessionHost(deps: EditorSessionHostDeps): EditorSessionHos
     toasts,
     firstScreen,
     ...(deps.library ? { library: deps.library } : {}),
+    ...(deps.fork
+      ? {
+          forkView: async (id: string) => {
+            const fork = deps.fork!();
+            if (!resolveView(fork.space, id)) return null;
+            const why = forkBlocked(fork, id);
+            if (why) {
+              toasts.error(why);
+              return null;
+            }
+            const copy = await forkViewIntoSpace(fork, id);
+            // A slot's page stays as it is for everyone; its copy is shown in the slot for this reader,
+            // where the page was, so it is seen and edited there.
+            const slot = slotOfViewId(id);
+            if (copy && slot && routeStore) routeStore.setParam(slotParam(slot), copy);
+            return copy;
+          },
+        }
+      : {}),
   };
 }

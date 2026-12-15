@@ -212,6 +212,8 @@ function emittedFor(prop: string, value: unknown, style: Record<string, unknown>
       return style['scrollbar-width'];
     case 'scrollbarGutter':
       return style['scrollbar-gutter'];
+    case 'zoom':
+      return style.zoom;
     case 'zIndex':
       return style['z-index'];
     case 'position':
