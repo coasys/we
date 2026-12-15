@@ -97,6 +97,58 @@ const styles = css`
     text-overflow: ellipsis;
   }
 
+  /* The badge: a small circle beside the arrow holding a picture or initials, in place of the chip. */
+  [part='badge'] {
+    position: absolute;
+    top: calc(var(--we-live-cursor-size) * 0.7);
+    left: calc(var(--we-live-cursor-size) * 0.7);
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: var(--we-radius-full);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+    box-shadow: 0 1px 2px var(--we-role-shadow-color, rgb(0 0 0 / 25%));
+  }
+
+  [part='badge'][data-speaking] {
+    animation: we-live-cursor-speaking 1.2s ease-in-out infinite;
+  }
+
+  @keyframes we-live-cursor-speaking {
+    0%,
+    100% {
+      box-shadow:
+        0 0 0 2px var(--we-live-cursor-mark),
+        0 0 6px 2px var(--we-live-cursor-mark);
+    }
+    50% {
+      box-shadow:
+        0 0 0 2px var(--we-live-cursor-mark),
+        0 0 12px 5px var(--we-live-cursor-mark);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [part='badge'][data-speaking] {
+      animation: none;
+      box-shadow:
+        0 0 0 2px var(--we-live-cursor-mark),
+        0 0 8px 3px var(--we-live-cursor-mark);
+    }
+  }
+
+  [part='badge'] img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
   [part='face'] {
     width: var(--we-font-size-100);
     height: var(--we-font-size-100);
@@ -129,6 +181,13 @@ export default class LiveCursor extends DesignSystemElement {
    * playback head. Left empty, the hue comes from `hash`, which is what makes two surfaces agree.
    */
   @property({ type: String }) color = '';
+  /**
+   * Draw the person as a small circle beside the arrow — their picture, or initials — instead of a
+   * name chip. The name is the circle's tooltip. For a pointer that should read as a pointer.
+   */
+  @property({ type: Boolean }) badge = false;
+  /** Whoever this is is speaking: a soft glowing ring on the badge. */
+  @property({ type: Boolean }) speaking = false;
 
   static getDefaultProps() {
     return DEFAULT_PROPS;
@@ -142,6 +201,25 @@ export default class LiveCursor extends DesignSystemElement {
     const mark = this.color || fg;
     const chipBg = this.color ? 'var(--we-role-surface)' : bg;
 
+    const initials = this.name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((word) => Array.from(word)[0]!.toUpperCase())
+      .join('');
+    const badge = html`<span
+      part="badge"
+      title=${this.name || nothing}
+      ?data-speaking=${this.speaking}
+      style="background: ${chipBg}; color: ${mark}; --we-live-cursor-mark: ${mark}; box-shadow: inset 0 0 0 1.5px ${mark}"
+    >
+      ${
+        this.image
+          ? html`<img src=${this.image} alt="" @error=${this.#hideImage} />`
+          : html`<span part="initials">${initials || '·'}</span>`
+      }
+    </span>`;
+
     return html`<span part="base">
       <svg part="arrow" viewBox="0 0 18 18" aria-hidden="true" style="color: ${mark}">
         <path
@@ -153,12 +231,17 @@ export default class LiveCursor extends DesignSystemElement {
         />
       </svg>
       ${
-        this.name || this.image
-          ? html`<span part="label" style="background: ${chipBg}; color: ${mark}; box-shadow: inset 0 0 0 1px ${mark}">
-              ${this.image ? html`<img part="face" src=${this.image} alt="" @error=${this.#hideImage} />` : nothing}
-              <span part="name">${this.name}</span>
-            </span>`
-          : nothing
+        this.badge
+          ? badge
+          : this.name || this.image
+            ? html`<span
+                part="label"
+                style="background: ${chipBg}; color: ${mark}; box-shadow: inset 0 0 0 1px ${mark}"
+              >
+                ${this.image ? html`<img part="face" src=${this.image} alt="" @error=${this.#hideImage} />` : nothing}
+                <span part="name">${this.name}</span>
+              </span>`
+            : nothing
       }
     </span>`;
   }

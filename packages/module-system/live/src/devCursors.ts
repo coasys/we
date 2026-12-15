@@ -160,6 +160,7 @@ export function devCursorMarks(anchors: LiveAnchor[], trail = true): LiveDecorat
       props: {
         name: `Fake ${index + 1}`,
         hash: `fake-cursor-${index}`,
+        badge: true,
         color: `oklch(0.62 0.16 ${(index * 67) % 360})`,
       },
     },

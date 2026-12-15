@@ -139,6 +139,18 @@ describe('what the call still decides about its own video', () => {
     expect(store.stageOpen()).toBe(true);
   });
 
+  it('gives way to pointers on a canvas unless the call window is chosen', () => {
+    const store = makeStore();
+    store.openStage();
+    expect(store.onCanvas()).toBe(false);
+    expect(store.stageOpen()).toBe(true);
+    // No view kernel here, so a canvas cannot be on screen; the choice itself must still round-trip.
+    store.setCallWindowOnCanvas(true);
+    expect(store.callWindowOnCanvas()).toBe(true);
+    store.setCallWindowOnCanvas(false);
+    expect(store.callWindowOnCanvas()).toBe(false);
+  });
+
   it('asks for no room until it is opened', () => {
     // A call you have just joined must not shrink the app on its own. Openness is the panel's own
     // `open` key — the module owns it, because whether the stage is up is a fact about the call —

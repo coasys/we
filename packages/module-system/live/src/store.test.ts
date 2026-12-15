@@ -294,10 +294,21 @@ describe('a deployment that does not start cursors on arrival', () => {
     const { store, presence } = setup({ effects, settings: { cursorsOnArrival: false } });
     joinCall(presence);
     for (const fn of effects) fn();
-    store.toggleCursors();
+    // Joining shares the pointer with no menu step, even where cursors do not start on arrival.
     expect(store.cursorsOn()).toBe(true);
 
     presence.kernel.clearActivity('call', 'call:1');
+    for (const fn of effects) fn();
+    expect(store.cursorsOn()).toBe(false);
+  });
+
+  it('stays off through a call for somebody who turned it off by hand', () => {
+    const effects: (() => void)[] = [];
+    const { store, presence } = setup({ effects, settings: { cursorsOnArrival: false } });
+    store.toggleCursors();
+    store.toggleCursors();
+    expect(store.cursorsOn()).toBe(false);
+    joinCall(presence);
     for (const fn of effects) fn();
     expect(store.cursorsOn()).toBe(false);
   });

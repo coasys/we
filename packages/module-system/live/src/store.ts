@@ -570,7 +570,8 @@ export function createLiveStore(deps: ModuleStoreDeps) {
       trail: trails(),
       node: {
         type: 'we-live-cursor',
-        props: { hash: did, name: face('name'), image: face('image') },
+        // A badge, not a name chip: a small circle with their picture or initials; the name is its tooltip.
+        props: { hash: did, name: face('name'), image: face('image'), badge: true },
       },
     };
   }
@@ -934,7 +935,18 @@ export function createLiveStore(deps: ModuleStoreDeps) {
   effect?.(() => {
     const inCallNow = inCall();
     const ended = wasInCall && !inCallNow;
+    const joined = !wasInCall && inCallNow;
     wasInCall = inCallNow;
+    /*
+      Joining a call shares the pointer, with no menu step: on a canvas the call is the pointers. Even
+      where a deployment keeps cursors off on arrival; only a person who turned them off by hand, or a
+      space that forbids them, keeps them off. The menu line still turns them off.
+    */
+    if (joined && !offByHand && cursorsAllowed() && !cursorsOn()) {
+      ensureAttached();
+      setCursorsOn(true);
+      setActivity({ type: 'live', cursors: true });
+    }
     if (!ended) return;
     if (driving()) releaseWheel();
     // Where the switch is the call's (cursors not on from arrival), they end with it too.

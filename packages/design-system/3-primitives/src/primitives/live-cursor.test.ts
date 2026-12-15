@@ -57,6 +57,22 @@ describe('we-live-cursor', () => {
     expect(css).toMatch(/:host\s*\{[^}]*height:\s*0/s);
   });
 
+  it('as a badge draws a small circle with initials, the name as its tooltip, and no chip', async () => {
+    const el = await mount({ name: 'Ana Reyes', hash: 'did:a' });
+    (el as unknown as { badge: boolean }).badge = true;
+    await el.updateComplete;
+    expect(part(el, 'label')).toBeNull();
+    expect(part(el, 'badge')!.getAttribute('title')).toBe('Ana Reyes');
+    expect(part(el, 'initials')!.textContent).toBe('AR');
+    expect(part(el, 'badge')!.hasAttribute('data-speaking')).toBe(false);
+
+    (el as unknown as { speaking: boolean }).speaking = true;
+    el.image = 'https://example.test/a.png';
+    await el.updateComplete;
+    expect(part(el, 'badge')!.hasAttribute('data-speaking')).toBe(true);
+    expect(part(el, 'badge')!.querySelector('img')).toBeTruthy();
+  });
+
   it('draws the arrow alone for somebody unidentified', async () => {
     const bare = await mount();
     expect(part(bare, 'arrow')).toBeTruthy();

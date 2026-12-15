@@ -306,7 +306,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
     than throw, so each is checked where it is reached. `media` is renamed on the way in because
     `media` below is the signal carrying this agent's mute/camera/share state, which a template reads.
   */
-  const { presence, ephemeral, records, media: mediaKernel, peerConnection, call: calls } = deps.kernels;
+  const { presence, ephemeral, records, media: mediaKernel, peerConnection, call: calls, view } = deps.kernels;
 
   /**
    * The transport scope this call holds, so leaving can give it back.
@@ -380,6 +380,17 @@ export function createCallStore(deps: ModuleStoreDeps) {
     const record = callRecord();
     return !!record && callPageOnScreen?.() === record;
   };
+  /**
+   * Whether a canvas is what this agent is looking at, read from the `view` kernel's surface.
+   * False on a host with no view kernel, so the stage floats there as it always did.
+   */
+  const onCanvas = (): boolean => (view?.frame().surface ?? '').startsWith('canvas:');
+  /**
+   * Whether the floating stage stays up over a canvas. Off by default: in a call, a canvas shows
+   * each person as their pointer instead, and the stage is one press away (the canvas bar's
+   * "Call window | On canvas"). A session choice, not remembered.
+   */
+  const [callWindowOnCanvas, setCallWindowOnCanvas] = signal(false);
   const showStage = () => {
     setStageReveal(stageReveal() + 1);
     setVisible(true);
@@ -2392,7 +2403,17 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * declaration's `open` key. Module-owned because it is a fact about the call, not the screen:
      * `join` raises it and `teardown` lowers it, and the host reads rather than holds it.
      */
-    stageOpen: () => visible() && !stageOnPage(),
+    stageOpen: () => visible() && !stageOnPage() && !(onCanvas() && !callWindowOnCanvas()),
+    /** A canvas is on screen — the stage gives way to pointers there unless `callWindowOnCanvas`. */
+    onCanvas: state(onCanvas, 'Whether a canvas is on screen — in a call, people show there as pointers.'),
+    callWindowOnCanvas: state(
+      callWindowOnCanvas,
+      'Whether the floating call window stays up over a canvas ("Call window") rather than people showing as pointers ("On canvas").',
+    ),
+    setCallWindowOnCanvas: action(
+      (on: boolean) => setCallWindowOnCanvas(Boolean(on)),
+      'Choose "Call window" (true) or "On canvas" (false) for a canvas.',
+    ),
     /**
      * Whether the call's own page is on screen for this call. The page draws the stage in its middle,
      * so the floating panel is closed (`stageOpen`) and its stand-in strip is not shown while this is

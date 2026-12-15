@@ -2100,7 +2100,7 @@ export const callModule = defineModule({
         A kernel not listed here is absent from `deps.kernels`, so adding a reach means adding it
         here first, which is the point.
       */
-      kernels: ['records', 'presence', 'ephemeral', 'media', 'peerConnection', 'call'],
+      kernels: ['records', 'presence', 'ephemeral', 'media', 'peerConnection', 'call', 'view'],
       // Displayed at install, never scored. These three are the whole reason a user should think
       // twice before installing a call module from a stranger. The rest — the dock, the bottom slot —
       // is derived from `contributes`, so it cannot go stale.

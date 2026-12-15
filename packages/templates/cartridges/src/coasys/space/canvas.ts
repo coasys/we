@@ -209,6 +209,51 @@ const dnaMap: SchemaNode = vocabularyMap({
   focusRules: [focusDimWhere(`${DNA_AT} != 'all'`, OTHER_KINDS), focusDimWhere(ONE_CHOSEN, SIBLINGS)],
 });
 
+/**
+ * "Call window | On canvas", in the bar while in a call. On canvas (the default) shows each person as
+ * their pointer and leaves the call bar's strip; Call window brings the floating stage back.
+ */
+const callView: SchemaNode = (() => {
+  const option = (label: string, icon: string, hint: string, windowed: boolean): SchemaNode => ({
+    type: 'we-tooltip',
+    props: { content: hint },
+    children: [
+      {
+        type: 'we-button',
+        props: {
+          size: 'sm',
+          height: 'calc(var(--we-component-height-sm) + var(--we-theme-control-height-offset, 0px) - 2px)',
+          label,
+          variant: {
+            $: windowed
+              ? "modules.call.callWindowOnCanvas ? 'soft' : 'ghost'"
+              : "!modules.call.callWindowOnCanvas ? 'soft' : 'ghost'",
+          },
+          onClick: { $invoke: 'modules.call.setCallWindowOnCanvas', args: [windowed] },
+        },
+        children: [
+          { type: 'we-icon', props: { name: icon } },
+          { type: 'we-text', props: { variant: 'label-sm' }, children: [label] },
+        ],
+      },
+    ],
+  });
+  return {
+    type: '$if',
+    props: {
+      condition: { $: `modules.call.active && !(${ON_DNA})` },
+      then: {
+        type: 'Row',
+        props: { ay: 'center', r: '300', border: '1px solid border' },
+        children: [
+          option('Call window', 'video-conference', 'Show the call in its own window', true),
+          option('On canvas', 'cursor', 'Show each person as their pointer on the canvas', false),
+        ],
+      },
+    },
+  };
+})();
+
 /** Where the bar says this is: the Social DNA in focus, or the canvas. */
 const CRUMBS: Crumb[] = [
   ...dnaCrumbs(ON_DNA),
@@ -450,6 +495,7 @@ export const canvasPane: SchemaNode = {
   },
   children: [
     viewBar(CRUMBS, { $: `(${ON_DNA}) ? 'dna' : 'squares-four'` }, [
+      callView,
       {
         type: '$if',
         props: {
