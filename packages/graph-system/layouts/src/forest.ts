@@ -434,8 +434,6 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
         const gutter = treeGap * 2;
         const wide = options.unattached === 'bottom';
         const perRow = wide ? Math.max(columns, Math.floor(Math.max(forestRight, pitchX) / pitchX)) : columns;
-        const originX = wide ? 0 : forestRight + gutter;
-        const originY = wide ? forestBottom + gutter : 0;
 
         /*
           The grid's pitch is per column and per row rather than uniform — the tallest and widest card
@@ -447,6 +445,14 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
         const rowHeights = Array.from({ length: Math.ceil(loose.length / perRow) }, (_, row) =>
           Math.max(...loose.slice(row * perRow, row * perRow + perRow).map(heightOf)),
         );
+
+        /*
+          `originY` is where the zone's top *edge* is, and a position is a centre — so the first row's
+          midline sits its own half-height below it. Placing the first midline on the edge drew the
+          top half of a tall first row over the last rank it was put clear of.
+        */
+        const originX = wide ? 0 : forestRight + gutter;
+        const originY = wide ? forestBottom + gutter + rowHeights[0] / 2 : 0;
         // Edges for the columns, midlines for the rows — a card's position is a centre, so the zone
         // reads the same offsets the ranks do.
         const colLeft: number[] = [];

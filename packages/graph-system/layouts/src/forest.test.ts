@@ -290,6 +290,22 @@ describe('forest layout — the unconnected zone', () => {
     expect(yOf(result, 'loose')).toBeGreaterThan(yOf(result, 'kid') ?? 0);
   });
 
+  it('clears the last rank with the whole of a tall first row, not just its midline', () => {
+    /*
+      The zone's top edge was taken for its first midline, so the row's upper half drew back over
+      the last rank it was put below: a 270-high loose card under a two-rank tree overlapped it 135
+      deep. The edge is where the row's top is; the midline sits its half-height below.
+    */
+    const result = run(
+      [node('p'), node('kid'), node('loose', { w: 270, h: 270 })],
+      [edge('p', 'kid')],
+      { unattached: 'bottom', widthField: 'w', heightField: 'h' },
+    );
+
+    const lastRankBottom = yOf(result, 'kid')! + CARD.height / 2;
+    expect(yOf(result, 'loose')! - 270 / 2).toBeGreaterThan(lastRankBottom);
+  });
+
   it('draws no zone at all when everything is on a tree', () => {
     const result = run([node('p'), node('kid')], [edge('p', 'kid')]);
 
