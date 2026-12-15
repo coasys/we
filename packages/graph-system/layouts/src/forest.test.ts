@@ -535,4 +535,32 @@ describe('forest layout — card sizes', () => {
     // The first band is 24 tall, so the second row's midline sits a dot's half-height below it.
     expect(yOf(mixed, 'big')).toBeCloseTo(12 + 50 + 100, 6);
   });
+
+  it('spaces two trees by their real edges, so a wide parent leaning out cannot touch the next tree', () => {
+    /*
+      A parent centres over its children's centres rather than over the span they were dealt, so a
+      card wider than that span leans out of the side it was measured by. Roots of 225 over children
+      180+24 and 24+180: measured by span alone the root boxes came out [39,264] and [246,471] —
+      eighteen into each other.
+    */
+    const result = run(
+      [
+        node('a', { w: 225 }),
+        node('a1', { w: 180 }),
+        node('a2', { w: 24 }),
+        node('b', { w: 225 }),
+        node('b1', { w: 24 }),
+        node('b2', { w: 180 }),
+      ],
+      [edge('a', 'a1'), edge('a', 'a2'), edge('b', 'b1'), edge('b', 'b2')],
+      { widthField: 'w' },
+    );
+
+    // The trees' real edges — a's card right against b's card left — keep the tree gap exactly.
+    const gap = xOf(result, 'b')! - 112.5 - (xOf(result, 'a')! + 112.5);
+    expect(gap).toBeCloseTo(OPTIONS.treeGap, 6);
+    // And the centring the layout is for is untouched: each parent over its own pair.
+    expect(xOf(result, 'a')).toBeCloseTo((xOf(result, 'a1')! + xOf(result, 'a2')!) / 2, 6);
+    expect(xOf(result, 'b')).toBeCloseTo((xOf(result, 'b1')! + xOf(result, 'b2')!) / 2, 6);
+  });
 });

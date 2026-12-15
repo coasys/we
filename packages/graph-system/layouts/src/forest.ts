@@ -316,50 +316,54 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
       // ─── One tidy tree ──────────────────────────────────────────────────────
 
       /**
-       * How wide each subtree is, bottom-up.
+       * How far each subtree reaches past its own centre, bottom-up.
        *
-       * A parent is at least as wide as its own card, so a node with one narrow child is not squeezed
-       * to nothing, and at least as wide as its children laid side by side, so two subtrees can never
-       * overlap however deep either goes. That pair of rules is the whole of what makes a tidy tree
-       * tidy, and it is why this cannot be done with a constant per rank.
+       * Spacing by *span* — card width or children side by side, whichever is wider — lets two
+       * subtrees touch: a parent centres over its outer children's centres rather than over the span
+       * they were dealt, so a card wider than that span leans out of the side it was measured by.
+       * What a sibling or a neighbouring tree has to stay clear of is the reach on each side of the
+       * centre, card overhang included — that is the number `reachLeft`/`reachRight` carry.
+       *
+       * The extreme edges of a subtree are always its first and last child's: each next centre is
+       * placed a reach plus a gap past the previous one, so the reaches only ever grow left to right,
+       * and the parent's own card is folded in beside them.
        */
-      const span = new Map<string, number>();
-      const measure = (id: string): number => {
+      const reachLeft = new Map<string, number>();
+      const reachRight = new Map<string, number>();
+      /** Each child's centre relative to the first's, for `assign` to hand down under the parent's. */
+      const kidCentres = new Map<string, number[]>();
+      const measure = (id: string): void => {
         const kids = orderedChildren(id);
-        const own = widthOf(id);
+        const own = widthOf(id) / 2;
         if (!kids.length) {
-          span.set(id, own);
-          return own;
+          reachLeft.set(id, own);
+          reachRight.set(id, own);
+          return;
         }
-        let total = 0;
-        for (const kid of kids) total += measure(kid) + siblingGap;
-        total -= siblingGap;
-        const width = Math.max(own, total);
-        span.set(id, width);
-        return width;
+        for (const kid of kids) measure(kid);
+        const centres = [0];
+        for (let i = 1; i < kids.length; i += 1) {
+          centres.push(
+            centres[i - 1] + (reachRight.get(kids[i - 1]) ?? 0) + (reachLeft.get(kids[i]) ?? 0) + siblingGap,
+          );
+        }
+        kidCentres.set(id, centres);
+        // The parent sits over the midpoint of the outer centres — half the run — so the furthest a
+        // child reaches is half the run plus its own reach, and the card's own half beside it.
+        const half = centres[centres.length - 1] / 2;
+        reachLeft.set(id, Math.max(own, half + (reachLeft.get(kids[0]) ?? 0)));
+        reachRight.set(id, Math.max(own, half + (reachRight.get(kids[kids.length - 1]) ?? 0)));
       };
 
       const centreX = new Map<string, number>();
-      /** Top-down: hand each subtree its left edge, and read the parent's centre back off its children. */
-      const assign = (id: string, left: number): void => {
+      /** Top-down: hand each node its centre, each parent centred over its outer children's. */
+      const assign = (id: string, centre: number): void => {
+        centreX.set(id, centre);
         const kids = orderedChildren(id);
-        if (!kids.length) {
-          centreX.set(id, left + widthOf(id) / 2);
-          return;
-        }
-        let kidsTotal = 0;
-        for (const kid of kids) kidsTotal += (span.get(kid) ?? widthOf(kid)) + siblingGap;
-        kidsTotal -= siblingGap;
-        // Centred within the subtree's own span, which matters only when the parent's card is the
-        // wider of the two — a single child otherwise hangs off one side of its parent.
-        let cursor = left + ((span.get(id) ?? widthOf(id)) - kidsTotal) / 2;
-        for (const kid of kids) {
-          assign(kid, cursor);
-          cursor += (span.get(kid) ?? widthOf(kid)) + siblingGap;
-        }
-        const first = centreX.get(kids[0])!;
-        const last = centreX.get(kids[kids.length - 1])!;
-        centreX.set(id, (first + last) / 2);
+        const centres = kidCentres.get(id);
+        if (!kids.length || !centres) return;
+        const shift = centre - centres[centres.length - 1] / 2;
+        for (let i = 0; i < kids.length; i += 1) assign(kids[i], shift + centres[i]);
       };
 
       // ─── The forest ─────────────────────────────────────────────────────────
@@ -376,8 +380,10 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
 
       for (const root of roots) {
         measure(root);
-        assign(root, cursorX);
-        cursorX += (span.get(root) ?? widthOf(root)) + treeGap;
+        // The tree's left edge is its reach — card overhang counted — not the span it was dealt.
+        const left = reachLeft.get(root) ?? widthOf(root) / 2;
+        assign(root, cursorX + left);
+        cursorX += left + (reachRight.get(root) ?? widthOf(root) / 2) + treeGap;
       }
       // One trailing gap was added by the last tree; take it back so the zone beside it is not doubly far.
       const forestRight = roots.length ? cursorX - treeGap : 0;
