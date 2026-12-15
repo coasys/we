@@ -3207,6 +3207,7 @@ const devicesOnPhone = (): Scenario => {
     endedHolders: [],
     requests: [],
     masterWaiting: false,
+    recordOwed: false,
     thisDevice: { keyId: 'd2', kind: 'phone-app', form: 'phone' },
     anotherCopy: false,
     encMismatch: false,
@@ -3303,6 +3304,7 @@ const devicesEncMismatch = (): Scenario => {
         // What the store answers while `encMismatch` holds, a master key waiting or not.
         canAskMaster: false,
         masterWaiting: false,
+        recordOwed: false,
         encMismatch: true,
         requests: [],
         error: '',
@@ -3358,6 +3360,7 @@ const devicesEndedHolders = (): Scenario => {
         canShowCode: false,
         canAskMaster: false,
         masterWaiting: false,
+        recordOwed: false,
         encMismatch: false,
         requests: [],
         error: '',
