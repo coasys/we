@@ -7,7 +7,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "fixture": "tsx scripts/fixture.ts",
-    "bundle": "tsx scripts/bundle.ts"
+    "build": "tsx scripts/bundle.ts"
   },
   "exports": {
     ".": {

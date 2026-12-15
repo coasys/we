@@ -3,7 +3,13 @@ import { readFileSync } from 'node:fs';
 import { operationWrites } from '@we/entities';
 import { describe, expect, it } from 'vitest';
 
-import { admitsChosen, ENTITY_GROUPS, entityGroup, operationSurface } from '../src/shared/registries/operationGroups';
+import {
+  admitsChosen,
+  asksBeforeDestructive,
+  ENTITY_GROUPS,
+  entityGroup,
+  operationSurface,
+} from '../src/shared/registries/operationGroups';
 import { CAPABILITY_GROUPS } from '../src/shared/registries/templateSurface';
 
 const effects = (entities: Record<string, string[]>, destructive = false, categories: Record<string, string[]> = {}) =>
@@ -84,4 +90,26 @@ describe('the effect vectors, read by this host', () => {
     it(`${c.id}: the group, what is chosen at call time, and whether it is destructive`, () => {
       expect({ ...operationSurface(c.summary), writes: operationWrites(c.summary) }).toEqual(c.permission);
     });
+});
+
+describe('whether the host asks before a destructive action', () => {
+  const deleteRecords = (...entities: unknown[]) =>
+    asksBeforeDestructive('ops.core.deleteRecords', [{ records: entities.map((entity) => ({ entity, id: 'x' })) }]);
+
+  it('does not ask before a delete of content alone', () => {
+    expect(deleteRecords('TaskBlock', 'Relationship', 'CollectionBlock')).toBe(false);
+    expect(asksBeforeDestructive('record.delete', ['CollectionBlock', 'x'])).toBe(false);
+  });
+
+  it('asks when a delete reaches past content, or does not say what it deletes', () => {
+    expect(deleteRecords('TaskBlock', 'TaskState')).toBe(true);
+    expect(asksBeforeDestructive('record.delete', ['Theme', 'x'])).toBe(true);
+    expect(deleteRecords()).toBe(true);
+    expect(deleteRecords('TaskBlock', undefined)).toBe(true);
+    expect(asksBeforeDestructive('ops.core.deleteRecords', [{}])).toBe(true);
+  });
+
+  it('asks before any other destructive action', () => {
+    expect(asksBeforeDestructive('weApp.bundles.removeBundle', ['b'])).toBe(true);
+  });
 });

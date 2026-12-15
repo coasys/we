@@ -2,11 +2,10 @@
  * Shared Ground reads as the validator and the bundle reader read a cartridge: every template valid
  * once its own Signature shape is known, every part valid, and the example a bundle with no problems.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 import {
   buildValidationContext,
+  contextData,
   readBundle,
   type TemplateSchema,
   validateSemantic,
@@ -17,9 +16,6 @@ import { describe, expect, it } from 'vitest';
 import { toExampleEntry } from '../index.ts';
 import { sharedGround } from './index.ts';
 
-const contextData = JSON.parse(
-  readFileSync(resolve(import.meta.dirname, '../../../../../ai-context/context.json'), 'utf-8'),
-);
 const context = withEntities(
   buildValidationContext(contextData),
   sharedGround.cartridge.shapes.map((shape) => shape.name),

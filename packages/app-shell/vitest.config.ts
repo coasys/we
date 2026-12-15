@@ -224,6 +224,8 @@ const SOLID_TESTS = [
   'tests/keepAliveRoutes.test.tsx',
   // The same pieces, with the routes on one side of a condition: which page comes back.
   'tests/routesBehindCondition.test.tsx',
+  // `$page`: the template's routes under an address of their own, with its own `navigation`.
+  'tests/pageOutlet.test.tsx',
   // Drives the create-space modal's schema through the real renderer: what reaches createSpace.
   'tests/createSpaceServer.test.tsx',
   // The AI settings schema through the real renderer: what an install's progress re-renders.

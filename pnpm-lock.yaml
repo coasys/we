@@ -827,6 +827,9 @@ importers:
       '@we/e2e':
         specifier: workspace:*
         version: link:../e2e
+      '@we/template-cartridges':
+        specifier: workspace:*
+        version: link:../templates/cartridges
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2

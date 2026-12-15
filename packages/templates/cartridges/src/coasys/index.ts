@@ -211,6 +211,6 @@ export const coasys: Cartridge = {
         relations: { source: 'card-pilot', target: 'card-venue' },
       },
     ],
-    route: '/space/preview-coasys?view=canvas',
+    route: '/space/preview-coasys/canvas',
   },
 };

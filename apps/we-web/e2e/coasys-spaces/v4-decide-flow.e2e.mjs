@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 
 import { createSpace } from '../steps/space.mjs';
-import { openCall } from './canvas.mjs';
+import { openCall, showCanvas } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical } from './context.mjs';
 import { DNA, installDnaThroughUi, expectWorkflows, spacePerspective } from './dna.mjs';
 import { untilItem } from './flows.mjs';
@@ -31,7 +31,7 @@ const BEFORE_GATE = REST[REST.indexOf(GATED) - 1] ?? FIRST;
 vertical('V4 decide flow: two approvals', (v) => {
   let alice, bob, shared, perspective, bobPerspective, question;
 
-  v.step('the package and its flows are installed, and the flows page lists them', async () => {
+  v.step('the package and its flows are installed, and each flow opens at /workflows?flow=<name>', async () => {
     assert.ok(GATED, `the package has a flow with a two-approval state (${FLOW?.name})`);
     alice = await v.person('Alice');
     shared = await createSpace(alice.page, alice.account, SPACE, 'mesh');
@@ -44,16 +44,16 @@ vertical('V4 decide flow: two approvals', (v) => {
       perspective,
     );
     await expectWorkflows(alice.ports, perspective);
-    // Loaded, not reached through the tree: the app reads a space's workflows when the space opens
+    // Loaded, not reached through the tree: the app reads a space's flows when the space opens
     // and after its own writes, so flows another client installed show on the next load.
-    await openSpacePath(alice.page, shared, '/workflows');
-    // The page's own list: each flow is a button named for it and its record count. The space tree lists
-    // the flows too, as tree items under Social DNA, so a bare text match can land on a row there.
-    for (const flow of DNA.workflows)
+    // Each flow has a page of its own, which names it. No page lists them: the sidebar does.
+    for (const flow of DNA.workflows) {
+      await openSpacePath(alice.page, shared, `/workflows?flow=${encodeURIComponent(flow.name)}`);
       await alice.page
-        .getByRole('button', { name: new RegExp(`^${flow.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+\\d+$`) })
+        .getByText(flow.label ?? flow.name, { exact: true })
         .first()
         .waitFor({ timeout: 60_000 });
+    }
   });
 
   v.step('Bob joins the space', async () => {
@@ -78,7 +78,7 @@ vertical('V4 decide flow: two approvals', (v) => {
 
   v.step(`Alice starts ${FLOW.name} on the ${CLASS} from its inspector`, async () => {
     await openOnCanvas(alice.page, question.title, { type: CLASS });
-    await alice.page.getByRole('button', { name: 'Start a workflow on this' }).first().click({ timeout: 60_000 });
+    await alice.page.getByRole('button', { name: 'Start a flow' }).first().click({ timeout: 60_000 });
     await alice.page.getByRole('menuitem', { name: FLOW.name }).click();
     const item = await untilItem(
       alice.ports,
@@ -170,7 +170,7 @@ vertical('V4 decide flow: two approvals', (v) => {
       .waitFor({ state: 'detached', timeout: 120_000 });
     // The record's card on the canvas names its workflow and the state it is in: "Decide · Decided".
     await openSpacePath(alice.page, shared);
-    await alice.page.getByRole('button', { name: 'Canvas', exact: true }).click();
+    await showCanvas(alice.page);
     // The Feed's canvas draws the call as one node; what it found is in the call's own view.
     const canvas = await openCall(alice.page);
     if (STUB) await canvas.getByText(question.title).first().waitFor({ timeout: 60_000 });

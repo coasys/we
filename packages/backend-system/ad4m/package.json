@@ -6,6 +6,7 @@
   "scripts": {
     "build:steps": "tsup",
     "build": "we-build",
+    "pretest": "pnpm --filter @we/template-cartridges build",
     "test": "vitest run",
     "test:live": "vitest run --config vitest.live.config.ts",
     "typecheck": "tsc --noEmit",

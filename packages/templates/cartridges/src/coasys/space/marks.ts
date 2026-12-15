@@ -36,7 +36,7 @@ export const countPill = (expr: string, tone?: SchemaProp): SchemaNode => ({
  * tooltip: at the end of a call's bar and on each card of the Calls page. Offered whether the call is running or over, and to everyone: it
  * reads the shared record and writes to the reader's own device, so there is nobody else's account
  * involved. `callId` is an expression for the call's record id. `md` stands the height of the bar's
- * Page / Canvas switch; a card takes `sm`, so it does not make the card taller or take its title's room.
+ * buttons; a card takes `sm`, so it does not make the card taller or take its title's room.
  * `title`, an expression for the call's name, goes into the accessible label where several calls'
  * buttons stand side by side, so a screen reader can tell them apart; the tooltip stays short.
  */

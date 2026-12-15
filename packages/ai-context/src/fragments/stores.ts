@@ -939,6 +939,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(panelId: string): dismisses a panel the interface declared in meta.panels, by that panel's id. What its titlebar's close button calls",
       openPanel:
         '(panelId: string, inputs?: object, options?: { key?, title? }): opens a panel the interface supplies in meta.panels (one with a `node`) once more, with these inputs — an inspector per record, a view per call. Its node reads them as panel.inputs, and which instance it is as panel.id. It opens where the declared panel would, as a tab beside it where the declaration names an `order`. The same inputs open the same instance, brought to the front, so opening the record already open makes no second; `key` names the instance outright where the inputs should not decide, `title` is what its tab says. Kept per agent and per template across reloads',
+      dragPanel:
+        "(panelId: string, inputs: object | undefined, pointer: { x, y, pointerId? }, options?: { key?, title? }): takes an instance out by the pointer that is dragging it. Nothing opens while the pointer is held: the snap guides and an outline of the panel show where it would go, and the instance is opened as openPanel does at the snap point or lane edge under the pointer when it is released there. Released over none, or cancelled, nothing opens. An instance already open with these inputs is moved by the dock's own drag instead, never opened twice. Call it from a handler of a press that is still down — a we-tree row's onRowDrag passes event.detail.clientX/clientY/pointerId — with no press held nothing happens. Answers when the pointer is let go: the instance's dock id, or '' where nothing opened (read it as result in onSuccess)",
+      revealPanel:
+        "(panelId: string, inputs?: object, options?: { key? }): brings forward the instance openPanel opened with these inputs and answers its dock id, or answers '' and does nothing where there is none — 'is this page already open somewhere, and show it if so', as one question",
       closePanel:
         '(instanceId: string): closes an instance openPanel opened — what its close button calls. Where it was dragged is forgotten with it',
       scrollToId: '(id: string): smooth-scrolls the element with that DOM id into view',
@@ -1194,7 +1198,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(): opens the host's dialog for naming a copy of the template on screen. Copies nothing until the person presses its button. Needs a press",
       startFresh: "(): opens the host's dialog for naming a new, empty template. Needs a press",
       editView:
-        "(id): opens the host's editor on a stored view where the space draws it — the way back to one made for a slot (show it in its slot first). Answers false for a view that is not a stored copy. Needs a press",
+        "(id): opens the host's editor on a view where the space draws it — the way back to one made for a slot (show it in its slot first). A built-in view or page is first copied into the space (admins only) and the copy edited: a section's copy takes its place for every member, a slot's page stays and its copy is a new view, shown in that slot for this reader. Answers false when nothing opened. Needs a press",
       startView:
         "(slot): opens the host's dialog for naming a new view for a view slot — pass a row of spaceSettings.viewSlots. Once named, the view is made drawing what the slot hands over (saved in the space by default), shown in the slot for this reader and edited there. Needs a press",
       enterTemplateEditing:
@@ -1753,7 +1757,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       routableViews:
         'ResolvedView[] — every view that could render here, at its permanent segment — what routes are built from. Separate from spaceViews because it changes when a view is installed, not when a switch is flicked',
       slotViewPool:
-        'SlotView[] — every view a view slot could show here: the available views that say what they draw (meta.draws), less those whose module the community has off. What the host expands $viewSlot with',
+        'SlotView[] — every view a view slot could show here: the available views that say what they draw (meta.draws), less those whose module the community has off, and the page each slot of the template on screen draws when its default is a node (id slot:<slot id>). What the host expands $viewSlot with',
       enabledViewIds:
         "string[] — ids of the views the community has turned on here. What a route body is gated on; not the nav list, which also drops this agent's hidden ones — hiding a view for yourself must not make its URL refuse you",
       mutedAgents:
@@ -1923,7 +1927,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hintBusy: 'boolean — the hint editor is loading or saving',
       memberOptions:
         "{ rowId, options }[] — each member's default-value picker entries. Read with find(weApp.recordTypes.memberOptions, { rowId: member.rowId }) rather than off member: rows are mutated in place while typing, so values hanging off the row cannot be reactive",
-      confirmDiscard: 'boolean — the "discard this model?" confirmation is showing',
+      confirmDiscard: 'boolean — the "discard this shape?" confirmation is showing',
       confirmReplaceFields:
         'boolean — the "replace the fields below?" confirmation is showing. Only ever raised for a generation over hand-written rows; a generated proposal nobody touched re-runs on the click',
       generateIntent:
@@ -2001,7 +2005,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       startView:
         '(slot): opens the picker to name a new view for a view slot — a row of spaceSettings.viewSlots. Confirming makes the view drawing what the slot hands over, shows it in the slot and opens a session on it there',
       editView:
-        '(id): opens a session on a stored view in place, where the space draws it. Answers false for a view that is not a stored copy (a built-in, or a subscribed one)',
+        '(id): opens a session on a view in place, where the space draws it. A built-in view or page is first copied into the space (admins only) and the copy edited: a section copy takes its place for every member, a slot page stays and its copy is a new view, shown in that slot for this reader. Answers false when nothing opened',
       close: '(): closes the AI panel — its dock’s close button',
       closeCodePanel: '(): closes the code panel — its dock’s close button',
       closeThemePanel: '(): closes the theme panel — its dock’s close button',
@@ -2025,7 +2029,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       pendingJoin:
         "{ space, link } | null — the space a template asked to join, waiting on the person's answer: its id as the link resolves it, and the link as given. Host chrome draws the prompt; nothing a template draws may read or answer it, since joining shares who the person is with that space",
       pendingDestructive:
-        "the destructive action a space template just asked for ({ path, title, body }), or null. The host raises its own confirmation in front of every one of them — a space template arrives from a stranger, so whether it asks before deleting is not the stranger's decision. Host chrome renders it; a template writing its own dialog for a destructive store action would be a second question about one click",
+        "the destructive action a space template just asked for ({ path, title, body }), or null. The host raises its own confirmation in front of every one of them but a delete of the space's content alone (cards, lines, notes, posts) — a space template arrives from a stranger, so whether it asks before deleting is not the stranger's decision. Host chrome renders it; a template writing its own dialog for a destructive store action would be a second question about one click",
       pendingLeave:
         "{ message } | null — a navigation the router is holding because a mounted node's leaveGuard says there is work to lose, waiting on the person's answer; message is what the guard said, or '' for the prompt's own words. Host chrome draws the prompt; nothing a template draws may read or answer it, since a template that could would make its own guard's question disappear",
       createSpaceOpen:

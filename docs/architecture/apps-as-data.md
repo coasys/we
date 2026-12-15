@@ -45,8 +45,9 @@ and the older host still reads it; a file claiming format 1 and carrying operati
 pre-sign-in tier, its screens before a session at the base tier, everything else at the space tier (see "What an installed app may do") — and validates its record types and its operations (against WE's vocabulary and those record types). A
 list an author writes is a claim; an install prompt shows only what the walk found.
 
-`bundles/` at the repository root holds the two checked in, the field guide and the tool library,
-written by `pnpm --filter @we/template-cartridges bundle` from the spike's cartridges.
+`bundles/` at the repository root holds the bundles a seed can build in (Coasys, the field guide and
+the tool library), written from the cartridges by `@we/template-cartridges`'s build, which `pnpm build`
+runs. They are gitignored build outputs.
 
 ## Two routes in, one way to land
 
