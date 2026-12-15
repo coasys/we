@@ -4990,6 +4990,7 @@ export const contextData: ContextData = {
           doc: 'Everyone in any call in the space on screen, as avatar faces { image, hash, initials, did }, whether or not this agent has joined.',
         },
         { name: 'openDeviceSettings', kind: 'action', doc: 'Open the camera and microphone chooser.', ambient: true },
+        { name: 'pictureStyle', kind: 'state', doc: "A tile picture's 16:9 box styles." },
         {
           name: 'problem',
           kind: 'state',
@@ -5036,9 +5037,35 @@ export const contextData: ContextData = {
           doc: "Make this space's new calls start on the SFU (true) or as a mesh (false). Running calls are not touched.",
         },
         {
+          name: 'setStageBox',
+          kind: 'action',
+          doc: "Report the stage grid's measured { width, height }.",
+          ambient: true,
+        },
+        {
           name: 'solo',
           kind: 'state',
           doc: 'Whether the spotlight has the stage to itself, with everyone else hidden.',
+        },
+        {
+          name: 'stageOnPage',
+          kind: 'state',
+          doc: "Whether this call's own page is on screen. The page shows the stage, so the floating one is closed.",
+        },
+        {
+          name: 'stageOverflow',
+          kind: 'state',
+          doc: 'The stage grid overflow styles: it scrolls only along the strip, and only when the strip overflows.',
+        },
+        {
+          name: 'stageRows',
+          kind: 'state',
+          doc: "The stage grid's row tracks while somebody has the spotlight; undefined otherwise.",
+        },
+        {
+          name: 'stageTemplate',
+          kind: 'state',
+          doc: "The stage grid's column tracks while somebody has the spotlight; undefined otherwise.",
         },
         {
           name: 'startCall',
@@ -5055,10 +5082,22 @@ export const contextData: ContextData = {
           kind: 'action',
           doc: "Switch this call to 'mesh' or 'sfu' for everyone in it, for this call only. Everyone reconnects at once.",
         },
+        { name: 'tileCells', kind: 'state', doc: "Each tile's grid cell styles, by tile id." },
+        { name: 'tileFaces', kind: 'state', doc: "Each participant's face (picture, hash, name), by tile id." },
+        {
+          name: 'tilePins',
+          kind: 'state',
+          doc: "Each tile's picture box styles, by tile id; the spotlight's is pinned while the strip scrolls.",
+        },
         {
           name: 'tiles',
           kind: 'state',
           doc: 'One entry per participant in the call — { id, did, stream, isSelf } — changing only when somebody joins, leaves or their stream changes.',
+        },
+        {
+          name: 'tilesHidden',
+          kind: 'state',
+          doc: 'Whether the pictures are hidden in the stage (the "Video" menu line is off).',
         },
         {
           name: 'tileStates',
@@ -5076,6 +5115,11 @@ export const contextData: ContextData = {
           kind: 'action',
           doc: 'Hide everyone but the spotlight, or bring them back; does nothing while nobody is focused.',
           ambient: true,
+        },
+        {
+          name: 'toggleStage',
+          kind: 'action',
+          doc: 'Hide or show the pictures in the stage (the "Video" menu line). The controls stay.',
         },
         {
           name: 'toggleVideo',

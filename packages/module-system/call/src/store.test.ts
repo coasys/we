@@ -10,6 +10,7 @@
 import { markAction, markState, storeSurface } from '@we/module-shared';
 import { describe, expect, it, vi } from 'vitest';
 
+import { callModule } from './index';
 import { parseCallMessage } from './protocol';
 import { createCallStore, STAGE_CONTROLS_PX, STAGE_GAP_PX, STAGE_PADDING_PX } from './store';
 
@@ -279,31 +280,32 @@ describe('what a template may reach', () => {
     for (const [name, member] of Object.entries(surface)) expect(member.doc.length, name).toBeGreaterThan(0);
   });
 
-  it('keeps the stage’s plumbing to itself', () => {
-    // Read by the panel declaration and this module's own fragments, which render at chrome tier
-    // and see everything; a template has no business with a `MediaStream` or a grid track string.
+  it('keeps the panel’s plumbing to itself', () => {
+    // Read by the panel declaration and this module's own chrome, which sees everything. What the
+    // `stage` and `tile` parts read is public instead (see the next test): a template places them.
     for (const name of [
       'stageBid',
       'stageOpen',
       'stageReveal',
-      'tilesHidden',
       'openStage',
       'closeStage',
-      'toggleStage',
-      'setStageBox',
-      'stageTemplate',
-      'stageRows',
-      'pictureStyle',
-      'tileCells',
-      'tilePins',
-      'stageOverflow',
-      'tileFaces',
       'localAudio',
       'settingsOpen',
       'toggleCallSettings',
       'closeCallSettings',
     ]) {
       expect(surface[name], name).toBeUndefined();
+    }
+  });
+
+  it('publishes every member its published parts read, so a part placed on a page draws whole', () => {
+    // A part a template places renders with the template's reach. An unmarked member reads as
+    // missing there: the call's own page drew an empty stage while the dock drew the same node whole.
+    // The test people are the one exception: dev builds only, and never a template's.
+    const devOnly = new Set(['fakePeerCount', 'addFakePeer', 'removeFakePeer']);
+    for (const [id, part] of Object.entries(callModule.contributes?.parts ?? {})) {
+      const reads = new Set([...JSON.stringify(part).matchAll(/modules\.call\.([A-Za-z]+)/g)].map((m) => m[1]!));
+      for (const name of reads) if (!devOnly.has(name)) expect(surface[name], `${id} reads ${name}`).toBeDefined();
     }
   });
 });

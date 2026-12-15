@@ -985,6 +985,8 @@ describe('where people are in the sidebar', () => {
       { type: 'where', at: 'knowledge|root' },
       { type: 'where', at: 'group|feed' },
     ]);
+    // The row is what this tab shows: it must not keep this tab publishing for the agent.
+    expect(presence.unpinned.has('where')).toBe(true);
   });
 
   it('clears the activity on an empty row, and refuses a value that is not a row', () => {

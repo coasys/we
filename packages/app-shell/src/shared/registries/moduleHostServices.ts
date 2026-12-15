@@ -99,7 +99,7 @@ export interface ModuleHostServices {
   ephemeral?: EphemeralPort;
   presence?: {
     peers: () => Peer[];
-    setActivity: (activity: Activity) => void;
+    setActivity: (activity: Activity, options?: { pins?: boolean }) => void;
     clearActivity: (type: string, id?: string) => void;
   };
   /**
@@ -474,7 +474,7 @@ export function createModuleStoreDeps(
         for the life of the session, so it never sent a cursor at all.
       */
       peers: tracked(() => services.presence?.peers() ?? []),
-      setActivity: (activity) => services.presence?.setActivity(activity),
+      setActivity: (activity, options) => services.presence?.setActivity(activity, options),
       clearActivity: (type, id) => services.presence?.clearActivity(type, id),
     },
 

@@ -518,9 +518,9 @@ function depsFor(
     kernels.presence = {
       peers: base.peers,
       clearActivity: base.clearActivity,
-      setActivity: (activity) => {
+      setActivity: (activity, options) => {
         checkActivity(id, activity);
-        base.setActivity(activity);
+        base.setActivity(activity, options);
       },
     };
   }

@@ -56,10 +56,19 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call, view; 
   - newCallsUseSfu — Whether this space's new calls start on the SFU rather than as a mesh. Running calls keep their own.
   - onCanvas — Whether a canvas is on screen — in a call, people show there as pointers.
   - ongoing — Everyone in any call in the space on screen, as avatar faces { image, hash, initials, did }, whether or not this agent has joined.
+  - pictureStyle — A tile picture's 16:9 box styles.
   - problem — Why the call could not start or a device could not be reached, as a sentence to show, or null.
   - solo — Whether the spotlight has the stage to itself, with everyone else hidden.
+  - stageOnPage — Whether this call's own page is on screen. The page shows the stage, so the floating one is closed.
+  - stageOverflow — The stage grid overflow styles: it scrolls only along the strip, and only when the strip overflows.
+  - stageRows — The stage grid's row tracks while somebody has the spotlight; undefined otherwise.
+  - stageTemplate — The stage grid's column tracks while somebody has the spotlight; undefined otherwise.
   - switchingTopology — Whether this call is reconnecting everyone onto another topology, after somebody switched it.
+  - tileCells — Each tile's grid cell styles, by tile id.
+  - tileFaces — Each participant's face (picture, hash, name), by tile id.
+  - tilePins — Each tile's picture box styles, by tile id; the spotlight's is pinned while the strip scrolls.
   - tiles — One entry per participant in the call — { id, did, stream, isSelf } — changing only when somebody joins, leaves or their stream changes.
+  - tilesHidden — Whether the pictures are hidden in the stage (the "Video" menu line is off).
   - tileStates — Each participant's volatile flags by id — muted, camera, screen, connection, focused, hasPicture, plus retrying, attempts and transport for how the connection is faring — looked up with find() so a tile never remounts.
   - topology — Whether this call runs through the SFU relay ('sfu') or the peer-to-peer mesh ('mesh').
   - topologySwitchedBy — The DID of whoever switched this call to its topology by hand, or null if it runs on the one it started with.
@@ -85,11 +94,13 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call, view; 
   - setCallWindowOnCanvas — Choose "Call window" (true) or "On canvas" (false) for a canvas.
   - setDevice — Use a different microphone or camera; an empty id means whatever the system offers.
   - setNewCallsUseSfu — Make this space's new calls start on the SFU (true) or as a mesh (false). Running calls are not touched.
+  - setStageBox — Report the stage grid's measured { width, height }.
   - startCall — Start a new call in the space on screen, optionally about the record whose id is given; resolves once joined.
   - switchTopology — Switch this call to 'mesh' or 'sfu' for everyone in it, for this call only. Everyone reconnects at once.
   - toggleAudio — Mute or unmute this agent’s microphone.
   - toggleScreenShare — Start or stop sharing this agent’s screen; sharing replaces the camera until it stops.
   - toggleSolo — Hide everyone but the spotlight, or bring them back; does nothing while nobody is focused.
+  - toggleStage — Hide or show the pictures in the stage (the "Video" menu line). The controls stay.
   - toggleVideo — Turn this agent’s camera on or off, reporting through problem when it is refused.
 - Parts: `call.anchoredCallButton` (needs node — the record the call is about — anything with an id), `call.continueCallButton`, `call.renameCallButton` (subject: navigation.params.call ? navigation.params.call : modules.call.callRecordId), `call.deviceSettings`, `call.startCallButton`, `call.stage`, `call.tile` (needs tile — the participant to show — one of modules.call.tiles)
 - Panels (`meta.panels[].dock`): `stage` "Call" (module-owned openness)

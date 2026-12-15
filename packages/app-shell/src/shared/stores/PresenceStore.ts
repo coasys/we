@@ -122,8 +122,11 @@ export interface PresenceStore {
   /** `invisible` stops publishing entirely, rather than asking peers not to look. */
   setAvailability: (availability: 'available' | 'busy' | 'away' | 'invisible') => void;
 
-  /** Add or replace an activity (a call, an edit, a work claim). */
-  setActivity: (activity: Activity) => void;
+  /**
+   * Add or replace an activity (a call, an edit, a work claim). It pins this tab as the publisher
+   * unless `pins` is false, for what follows focus (see `PresenceKernel.setActivity`).
+   */
+  setActivity: (activity: Activity, options?: { pins?: boolean }) => void;
   clearActivity: (type: string, id?: string) => void;
 }
 
@@ -156,17 +159,21 @@ export function createPresenceStore({
    * source knows: whether this tab may be muted. Publishing is restricted to one tab per agent, and
    * leadership follows window focus — so a tab holding a call would stop publishing the moment you
    * looked at another window, and its call would vanish from every peer's roster while it was still
-   * running. `setPinned` exists for exactly that.
+   * running. `setPinned` exists for exactly that. Each entry says whether it pins: what describes
+   * the screen (`pins: false`) belongs to the focused tab, and pinning on it kept a tab that had
+   * handed its call to another tab publishing for the agent, without the call.
    *
    * And it decides which spaces need a source at all: an activity is what pins one open after you
    * have navigated away. Holding the activity itself, not just its key, is what lets a source that
    * opens later — or reopens — start already carrying it, rather than dropping the publish on the
    * floor because the space was not scoped yet.
    */
-  type MyActivities = Record<string, { uri: string; activity: Activity }>;
+  type MyActivities = Record<string, { uri: string; activity: Activity; pins: boolean }>;
   const [myActivities, writeMyActivities] = signal<MyActivities>({});
   const setMyActivities = (change: (prev: MyActivities) => MyActivities) =>
     writeMyActivities(change(untrack(myActivities)));
+  /** Whether this tab holds an activity that must stay published whatever the focus (see `setActivity`). */
+  const holdsPinning = () => Object.values(myActivities()).some((entry) => entry.pins);
   const activityKey = (type: string, id?: string) => `${type}:${id ?? ''}`;
   /*
     Distinct: each is published to every source when it changes, so setting what is already set would
@@ -498,12 +505,12 @@ export function createPresenceStore({
    * until this moment. The reconcile effect opens it, and `openLease` starts it carrying whatever
    * this wrote. A direct `source.setActivity` would be a publish into nothing.
    */
-  function setActivity(activity: Activity): void {
+  function setActivity(activity: Activity, { pins = true }: { pins?: boolean } = {}): void {
     const key = activityKey(activity.type, 'id' in activity ? (activity.id as string) : undefined);
     const anchor = 'anchor' in activity ? (activity.anchor as Focus | undefined) : undefined;
     const uri = anchor?.datasetUri ?? datasetUri();
     if (!uri) return;
-    setMyActivities((prev) => ({ ...prev, [key]: { uri, activity } }));
+    setMyActivities((prev) => ({ ...prev, [key]: { uri, activity, pins } }));
     leases.get(uri)?.source.setActivity(activity);
   }
 
@@ -521,7 +528,7 @@ export function createPresenceStore({
     // Unpinned before the cleared state is published, not after by the effect below: a leader that
     // stops holding a call while another tab of this agent still holds one hands publishing over in
     // `setPinned`, and only then is its own state without the call kept from every peer.
-    tabs()?.setPinned(Object.keys(myActivities()).length > 0);
+    tabs()?.setPinned(holdsPinning());
     for (const uri of uris) leases.get(uri)?.source.clearActivity(type, id);
   }
 
@@ -529,7 +536,7 @@ export function createPresenceStore({
    * Refuse to hand publishing away while this tab is holding something that must keep being
    * published. The coordinator already resolves two pinned tabs deterministically.
    */
-  effect(() => tabs()?.setPinned(Object.keys(myActivities()).length > 0));
+  effect(() => tabs()?.setPinned(holdsPinning()));
 
   // What feature modules borrow of presence: the activity slice. Narrowed deliberately: a module has
   // a legitimate need to say "I am in this call" and to read who else is, but no business setting

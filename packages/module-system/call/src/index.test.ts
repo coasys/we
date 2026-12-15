@@ -439,6 +439,7 @@ describe('a call with nobody else in it', () => {
           call: {
             active: true,
             elsewhere: false,
+            stageOnPage: false,
             tiles: [{ id: 'me' }],
             ...over,
             media: { videoEnabled: false, screenShareEnabled: false, ...media },
@@ -455,6 +456,8 @@ describe('a call with nobody else in it', () => {
     // The call is open on another device, or not open at all.
     expect(when({ elsewhere: true })).toBe(false);
     expect(when({ active: false })).toBe(false);
+    // The call's own page has room for your tile, so it shows the tile.
+    expect(when({ stageOnPage: true })).toBe(false);
   });
 
   it('offers the invite only where there is a link to copy', () => {

@@ -720,7 +720,8 @@ export function createLiveStore(deps: ModuleStoreDeps) {
   function publishWhere(): void {
     if (whereWanted === wherePublished) return;
     wherePublished = whereWanted;
-    if (whereWanted) setActivity({ type: 'where', at: whereWanted });
+    // `pins: false`: the row is what this tab shows, so it is the focused tab's to publish.
+    if (whereWanted) presence?.setActivity({ type: 'where', at: whereWanted }, { pins: false });
     else presence?.clearActivity('where');
   }
 

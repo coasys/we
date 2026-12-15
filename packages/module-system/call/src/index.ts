@@ -1463,9 +1463,12 @@ const controls: SchemaNode = {
  * alone and your camera and screen share are off, so your own tile would be your initials. A row
  * of its own beside the tiles took its height from the pictures, and in the small floating window
  * your tile shrank to a sliver. With your camera on you keep your picture and no hint.
+ *
+ * Only in the floating window. The call's own page (`stageOnPage`) has room for your tile, and the
+ * hint alone there left the page empty.
  */
 export const SOLO_HINT_WHEN =
-  'modules.call.active && !modules.call.elsewhere && count(modules.call.tiles) == 1 && !modules.call.media.videoEnabled && !modules.call.media.screenShareEnabled';
+  'modules.call.active && !modules.call.elsewhere && !modules.call.stageOnPage && count(modules.call.tiles) == 1 && !modules.call.media.videoEnabled && !modules.call.media.screenShareEnabled';
 export const INVITE_LINK = 'weApp.spaces.spaceInvites[weApp.spaces.currentDataset.id].shareLink';
 
 export const soloHint: SchemaNode = {
