@@ -57,9 +57,9 @@ import { WeNode } from './WeNode';
  * Both become relevant together, if and when classification against a supplied vocabulary is
  * something the executor can do.
  */
-@Model({ name: 'Topic' })
+@Model({ name: 'Topic', namespace: 'we://' })
 export class Topic extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://topic' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://Topic' })
   flag: string = '';
 
   /**

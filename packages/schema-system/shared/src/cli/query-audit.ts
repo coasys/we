@@ -82,6 +82,8 @@ const VOCABULARY = new Set([
   'SpaceLandmark',
   'Role',
   'RoleGrant',
+  'RoleRevocation',
+  'Wiring',
   'Policy',
   'Shape',
   'Template',

@@ -599,7 +599,7 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
         parts: versionedIds.optional(),
         optionalParts: versionedIds.optional(),
         catalogs: versionedIds.optional(),
-        models: z.record(z.string(), z.string()).optional(),
+        recordTypes: z.record(z.string(), z.string()).optional(),
         workflows: z.record(z.string(), z.string()).optional(),
         operations: z.record(z.string(), z.string()).optional(),
       })

@@ -6,8 +6,8 @@
  * "Install an app from a file" — which is the path a person takes, and setting the space up installs
  * the workflows with the record types. The README documents the format.
  *
- * Records are read straight from the space's links, by each class's flag and property predicates as
- * the package declares them: what is asserted is what is stored, not what a store chose to show.
+ * Records are read straight from the space's links, by each class's type statement (`rdf:type` and
+ * its IRI) and property predicates as the package declares them: what is asserted is what is stored, not what a store chose to show.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,7 +18,10 @@ import { until } from '@we/e2e/waits';
 
 import { DNA_PATH } from './context.mjs';
 
-/** The package, parsed, with each class's flag and properties pulled out of its manifest. */
+/** The statement a record says what it is with, and its class IRI. */
+const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
+
+/** The package, parsed, with each class's IRI and properties pulled out of its manifest. */
 export function readDna(path = DNA_PATH) {
   const bundle = JSON.parse(readFileSync(path, 'utf8'));
   const classes = [];
@@ -31,7 +34,8 @@ export function readDna(path = DNA_PATH) {
         Object.keys(properties)[0];
       classes.push({
         name,
-        flag: entity.flag,
+        // A bundle's types share its namespace unless the manifest names one (`shapeNamespace`).
+        classIri: `${entity.namespace ?? recordType.manifest.namespace ?? `we://bundle/${bundle.id}/`}${name}`,
         properties,
         titleField,
         titlePredicate: properties[titleField]?.predicate,
@@ -69,8 +73,8 @@ export const valueOf = (target) => {
 
 /** Every record of a package class in a perspective: `{ id, title, values }`, values by field name. */
 export async function records(perspective, cls) {
-  const flagged = await perspective.get(new LinkQuery({ predicate: cls.flag.predicate, target: cls.flag.value }));
-  const ids = [...new Set(flagged.map((l) => l.data.source))];
+  const typed = await perspective.get(new LinkQuery({ predicate: RDF_TYPE, target: cls.classIri }));
+  const ids = [...new Set(typed.map((l) => l.data.source))];
   return Promise.all(
     ids.map(async (id) => {
       const links = await perspective.get(new LinkQuery({ source: id }));
@@ -108,11 +112,13 @@ export async function administration(ports, perspective, did) {
       .findAll(perspective, where ? { where } : undefined)
       .catch((e) => `unreadable: ${e.message}`);
   const grants = await read('RoleGrant', { role: 'admin' });
+  const revocations = await read('RoleRevocation');
+  const revoked = new Set(Array.isArray(revocations) ? revocations.map((r) => r.grant) : []);
   const spaces = await read('Space');
   return {
     me: did,
     mePerson: (await ports.persons?.personOf(did).catch(() => null)) ?? null,
-    adminHolders: Array.isArray(grants) ? grants.filter((g) => !g.revokedAt).map((g) => g.agent) : grants,
+    adminHolders: Array.isArray(grants) ? grants.filter((g) => !revoked.has(g.id)).map((g) => g.agent) : grants,
     perspective: { uuid: perspective.uuid, sharedUrl: perspective.sharedUrl },
     spaces: Array.isArray(spaces) ? spaces.map((s) => ({ uuid: s.uuid, url: s.url, author: s.author })) : spaces,
   };

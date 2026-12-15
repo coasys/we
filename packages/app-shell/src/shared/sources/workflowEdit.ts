@@ -213,7 +213,7 @@ function applied(edit: WorkflowEdit, command: Record<string, unknown>): DraftEdi
       if (!isRefusal(next) && (approvals !== undefined || kind !== undefined)) {
         const current = next.states[name]?.requires ?? [];
         const before = current.find((r) => r.kind === 'approvals');
-        const count = approvals ?? (before?.kind === 'approvals' ? before.count : 1);
+        const count = approvals ?? (before?.kind === 'approvals' ? (before.count ?? 1) : 1);
         const rule = approvalsRule(count, kind ?? (before?.kind === 'approvals' ? kindOf(before.from) : ''));
         const rest = current.filter((r) => r.kind !== 'approvals');
         next = edits.setRequirements(next, name, rule ? [rule, ...rest] : rest);

@@ -13,6 +13,7 @@
  */
 import { type Bundle, BUNDLE_FORMAT, bundleFormatVersionFor, type BundleRecordType } from '@we/schema-shared';
 
+import { withNamesListed } from '../cartridge.ts';
 import { BUNDLE_ID } from './id.ts';
 import { stateOfAffairShape, workFlow, workItemShape } from './model.ts';
 import { planViews } from './views.ts';
@@ -24,9 +25,12 @@ export { backlogView, boardView, goalsView, itemView, PLAN_SLOT, planViews } fro
 
 export const projectManagementShapes = [stateOfAffairShape, workItemShape];
 
-/** The bundle, as it is written to `bundles/project-management.bundle.json`. */
+/**
+ * The bundle, as it is written to `bundles/project-management.bundle.json`: each view lists the names
+ * it uses, as a cartridge's do.
+ */
 export function projectManagementBundle(version = '1.0.0'): Bundle {
-  return {
+  return withNamesListed({
     format: BUNDLE_FORMAT,
     // It declares no operations, so it stays readable by a host that predates them.
     formatVersion: bundleFormatVersionFor({}),
@@ -46,5 +50,5 @@ export function projectManagementBundle(version = '1.0.0'): Bundle {
     workflows: [workFlow],
     // Added to whatever a space is: spaces keep their own template.
     display: { spaces: 'theirs' },
-  };
+  });
 }

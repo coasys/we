@@ -34,9 +34,9 @@ import { Ad4mModel, Flag, HasOne, Model, Property } from '@coasys/ad4m';
  * prevented — landmarks are written at creation, by one person — and the newest wins. A landmark
  * whose record has been deleted reads as absent.
  */
-@Model({ name: 'SpaceLandmark' })
+@Model({ name: 'SpaceLandmark', namespace: 'we://' })
 export class SpaceLandmark extends Ad4mModel {
-  @Flag({ through: 'we://flag', value: 'we://space_landmark' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://SpaceLandmark' })
   flag: string = '';
 
   /** The landmark's name — `canvas`. Lower camel case, as a starter's `landmarks` keys are. */

@@ -8,7 +8,13 @@ import { describe, expect, it } from 'vitest';
 import {
   actionOf,
   type ActorFacts,
+  BUNDLE_INSTALL,
+  classOfName,
   evaluate,
+  flowActionOf,
+  isAction,
+  isGovernanceAction,
+  isGovernanceClass,
   isPolicyRefusal,
   needsRecord,
   type Policy,
@@ -17,6 +23,7 @@ import {
   policyWarnings,
   readPolicy,
   validatePolicy,
+  WIRING_EDIT,
 } from './policy';
 
 const ADMIN_EDITS = { action: 'Policy.edit', by: [{ role: 'admin' }] };
@@ -110,6 +117,28 @@ describe('evaluate', () => {
     expect(evaluate(open, { action: 'Policy.edit' }, admin)).toBeNull();
   });
 
+  it('knows a governance write by the class written, not by its name', () => {
+    const open: Policy = { format: 1, permissions: [{ action: '*', by: ['member'] }, ADMIN_EDITS] };
+    // WE's own, said or read from a bare name: no wildcard reaches them.
+    for (const name of ['Role', 'RoleGrant', 'RoleRevocation', 'Wiring', 'Policy']) {
+      expect(isGovernanceClass(classOfName(name))).toBe(true);
+      expect(isGovernanceAction(`${name}.create`)).toBe(true);
+      expect(isGovernanceAction(`${name}.create`, `we://${name}`)).toBe(true);
+    }
+    expect(evaluate(open, { action: 'Role.create', classIri: 'we://Role' }, ann)?.reason).toBe('not-permitted');
+    // An app's own type called Role, under its own namespace, is an ordinary type the wildcards reach.
+    const theirs = 'https://example.org/guild#Role';
+    expect(isGovernanceAction('Role.create', theirs)).toBe(false);
+    expect(evaluate(open, { action: 'Role.create', classIri: theirs }, ann)).toBeNull();
+    expect(evaluate(open, { action: 'Role.members.add', classIri: theirs }, ann)).toBeNull();
+    // Every write to WE's Wiring is the one governance action; another app's Wiring has its own three.
+    expect(actionOf('Wiring', 'create')).toBe(WIRING_EDIT);
+    expect(actionOf('Wiring', 'delete', undefined, 'we://Wiring')).toBe(WIRING_EDIT);
+    expect(actionOf('Wiring', 'create', undefined, 'https://example.org/electrics#Wiring')).toBe('Wiring.create');
+    expect(actionOf('Policy', 'create', undefined, 'https://example.org/insurance#Policy')).toBe('Policy.create');
+    expect(evaluate(open, { action: WIRING_EDIT }, ann)?.reason).toBe('not-permitted');
+  });
+
   it('covers a relation with the relation wildcards only', () => {
     const policy: Policy = { format: 1, permissions: [{ action: '*.*.add', by: ['member'] }, ADMIN_EDITS] };
     expect(evaluate(policy, { action: 'CollectionBlock.children.add' }, ann)).toBeNull();
@@ -122,6 +151,98 @@ describe('evaluate', () => {
     expect(evaluate(frozen, { action: 'Policy.edit' }, admin)?.reason).toBe('frozen');
     const newer: Policy = { ...POLICY, format: POLICY_FORMAT + 1 };
     expect(evaluate(newer, { action: 'TextBlock.create' }, admin)?.reason).toBe('newer-format');
+  });
+});
+
+describe('flow actions', () => {
+  const FLOWS: Policy = {
+    format: 1,
+    permissions: [
+      { action: '*.start', by: ['member'] },
+      { action: '*.*.propose', by: ['member'] },
+      { action: '*.*.vote', by: ['member'] },
+      { action: 'review.done.propose', by: [{ role: 'moderator' }] },
+      { action: 'grants.*', by: [{ role: 'admin' }] },
+      ADMIN_EDITS,
+    ],
+  };
+
+  it('names a workflow’s actions by the workflow and the state a move asks for', () => {
+    expect(flowActionOf('review', 'start')).toBe('review.start');
+    expect(flowActionOf('review', 'propose', 'in-review')).toBe('review.in-review.propose');
+    expect(flowActionOf('review', 'vote', 'done')).toBe('review.done.vote');
+    expect(flowActionOf('review', 'complete')).toBe('review.complete');
+    for (const action of ['review.start', 'review.in-review.vote', 'review.complete', 'review.*', '*.*.propose'])
+      expect(isAction(action)).toBe(true);
+    for (const action of ['review.done', 'review._x.vote', 'review.done.approve', 'review-1.start'])
+      expect(isAction(action)).toBe(false);
+  });
+
+  it('covers flow actions with the flow wildcards and `*`, and nothing else', () => {
+    expect(evaluate(FLOWS, { action: 'review.start' }, ann)).toBeNull();
+    expect(evaluate(FLOWS, { action: 'review.doing.propose' }, ann)).toBeNull();
+    expect(evaluate(FLOWS, { action: 'review.done.vote' }, ann)).toBeNull();
+    // No permission names completing, and no wildcard here covers it.
+    expect(evaluate(FLOWS, { action: 'review.complete' }, ann)?.reason).toBe('not-permitted');
+    const entityOnly: Policy = { format: 1, permissions: [{ action: '*.create', by: ['member'] }, ADMIN_EDITS] };
+    expect(evaluate(entityOnly, { action: 'review.start' }, ann)?.reason).toBe('not-permitted');
+    const open: Policy = { format: 1, permissions: [{ action: '*', by: ['member'] }, ADMIN_EDITS] };
+    expect(evaluate(open, { action: 'review.done.vote' }, ann)).toBeNull();
+  });
+
+  it('governs a move named exactly by its own permissions alone', () => {
+    // `*.*.propose` lets members ask; `review.done.propose` names asking for done, so only moderators may.
+    expect(evaluate(FLOWS, { action: 'review.done.propose' }, ann)?.reason).toBe('not-permitted');
+    expect(evaluate(FLOWS, { action: 'review.done.propose' }, mod)).toBeNull();
+    // Agreeing with somebody else's ask is its own action, still covered by `*.*.vote`.
+    expect(evaluate(FLOWS, { action: 'review.done.vote' }, ann)).toBeNull();
+  });
+
+  it('covers every action of one workflow with `F.*`, beside the other wildcards that cover it', () => {
+    expect(evaluate(FLOWS, { action: 'grants.complete' }, admin)).toBeNull();
+    expect(evaluate(FLOWS, { action: 'grants.complete' }, ann)?.reason).toBe('not-permitted');
+    // `grants.*` is a wildcard like any other: `*.start` still reaches members.
+    expect(evaluate(FLOWS, { action: 'grants.start' }, ann)).toBeNull();
+  });
+
+  it('keeps setting a space up for an app out of every wildcard', () => {
+    const open: Policy = { format: 1, permissions: [{ action: '*', by: ['member'] }, ADMIN_EDITS] };
+    expect(evaluate(open, { action: BUNDLE_INSTALL }, ann)?.reason).toBe('not-permitted');
+    expect(evaluate(open, { action: 'Bundle.uninstall' }, admin)?.reason).toBe('not-permitted');
+    const named: Policy = {
+      ...open,
+      permissions: [...open.permissions, { action: BUNDLE_INSTALL, by: [{ role: 'admin' }] }],
+    };
+    expect(evaluate(named, { action: BUNDLE_INSTALL }, admin)).toBeNull();
+  });
+
+  it('checks workflows and their states against a catalogue that has them', () => {
+    const catalogue = { entities: { Post: [] }, workflows: { review: ['doing', 'done'] } };
+    const policy: Policy = {
+      format: 1,
+      permissions: [
+        { action: 'review.done.propose', by: ['member'] },
+        { action: 'review.*', by: ['member'] },
+        { action: 'reveiw.start', by: ['member'] },
+        { action: 'review.dnoe.vote', by: ['member'] },
+        { action: BUNDLE_INSTALL, by: ['member'] },
+        ADMIN_EDITS,
+      ],
+    };
+    expect(validatePolicy(policy, catalogue)).toEqual([
+      expect.stringContaining('the workflow reveiw'),
+      expect.stringContaining('review.dnoe'),
+    ]);
+    // Without its workflows, a catalogue says nothing about them.
+    expect(validatePolicy(policy, { entities: catalogue.entities })).toEqual([]);
+  });
+
+  it('refuses a condition on a record for setting a space up, which is not taken on one', () => {
+    const policy: Policy = {
+      format: 1,
+      permissions: [{ action: BUNDLE_INSTALL, by: ['member'], when: { record: { kind: 'x' } } }, ADMIN_EDITS],
+    };
+    expect(validatePolicy(policy)).toEqual([expect.stringContaining('not taken on one')]);
   });
 });
 
@@ -171,7 +292,7 @@ describe('validatePolicy', () => {
 
   it('refuses a newer format, and with a catalogue, names the space does not have', () => {
     expect(validatePolicy({ ...POLICY, format: POLICY_FORMAT + 1 })).toHaveLength(1);
-    const catalogue = { Post: ['responses'] };
+    const catalogue = { entities: { Post: ['responses'] } };
     const policy: Policy = {
       format: 1,
       permissions: [

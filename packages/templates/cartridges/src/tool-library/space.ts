@@ -13,7 +13,7 @@ export const toolLibrarySpace: TemplateSchema & { id: string } = {
     name: 'Tool Library',
     description: 'A neighbourhood lending library',
     icon: 'wrench',
-    requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'space-settings': '^0.5' } },
+    requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'space-settings': '^0.6' } },
   },
   type: 'Column',
   props: { bg: 'page', minHeight: '100%' },

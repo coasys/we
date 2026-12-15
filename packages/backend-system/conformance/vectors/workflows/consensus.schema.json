@@ -1,0 +1,261 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Workflow consensus vectors",
+  "description": "Consensus rules as cases. Each case is a rule, the role grants it counts against and the votes on one move in the order cast. An implementation answers holds(rule, grants, votes): whether the rule holds over each voter's last vote. The runner replays the votes and compares { holds, movesAt } with the case's, after applying the file's compare rule. Nothing outside this file is needed to run it.",
+  "type": "object",
+  "required": ["$schema", "family", "version", "spec", "about", "compare", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "const": "./consensus.schema.json"
+    },
+    "family": {
+      "const": "workflows"
+    },
+    "version": {
+      "$ref": "#/$defs/semver"
+    },
+    "spec": {
+      "description": "The spec, and its version, these cases pin.",
+      "type": "object",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "workflows"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "about": {
+      "type": "string"
+    },
+    "compare": {
+      "$ref": "#/$defs/compare"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "about", "rule", "grants", "votes", "holds", "movesAt"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "about": {
+            "type": "string"
+          },
+          "rule": {
+            "$ref": "#/$defs/rule"
+          },
+          "grants": {
+            "description": "Role grants made before the votes; a revoked one holds nothing.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["role", "agent"],
+              "additionalProperties": false,
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "agent": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "revoked": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "votes": {
+            "description": "The votes in the order cast. The first is an accept: a vote is on a move somebody asked for.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["by", "value"],
+              "additionalProperties": false,
+              "properties": {
+                "by": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "enum": ["accept", "reject", "abstain"]
+                }
+              }
+            }
+          },
+          "holds": {
+            "description": "Whether the rule holds over everybody's last vote.",
+            "type": "boolean"
+          },
+          "movesAt": {
+            "description": "The index of the vote at which the record moves, or null when it never does.",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer",
+                "minimum": 0
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "semver": {
+      "description": "The vector set's version: major for a change to the file's shape or to an answer, minor for cases added, patch for wording.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "compare": {
+      "description": "How an answer is compared with expected. Both are read as JSON values (an object's keys in any order, a list in order). Each JSON Pointer in ignore is removed from both first; each list at a JSON Pointer in unordered is compared as a set. A pointer segment * stands for every key or index.",
+      "type": "object",
+      "required": ["ignore", "unordered"],
+      "additionalProperties": false,
+      "properties": {
+        "ignore": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pointer"
+          }
+        },
+        "unordered": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pointer"
+          }
+        }
+      }
+    },
+    "pointer": {
+      "type": "string",
+      "pattern": "^(/[^/]*)*$"
+    },
+    "who": {
+      "description": "Who a rule counts: holders of a role. The vectors name roles only; an absent of counts anybody.",
+      "type": "object",
+      "required": ["role"],
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "rule": {
+      "description": "A consensus rule (docs/spec/workflows/definition.md): exactly one form.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["atLeast"],
+          "additionalProperties": false,
+          "properties": {
+            "atLeast": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "of": {
+              "$ref": "#/$defs/who"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["ratio", "of"],
+          "additionalProperties": false,
+          "properties": {
+            "ratio": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "of": {
+              "$ref": "#/$defs/who"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["majority"],
+          "additionalProperties": false,
+          "properties": {
+            "majority": {
+              "const": true
+            },
+            "of": {
+              "$ref": "#/$defs/who"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["every", "of"],
+          "additionalProperties": false,
+          "properties": {
+            "every": {
+              "const": true
+            },
+            "of": {
+              "$ref": "#/$defs/who"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["noVeto"],
+          "additionalProperties": false,
+          "properties": {
+            "noVeto": {
+              "const": true
+            },
+            "of": {
+              "$ref": "#/$defs/who"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["allOf"],
+          "additionalProperties": false,
+          "properties": {
+            "allOf": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/rule"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["anyOf"],
+          "additionalProperties": false,
+          "properties": {
+            "anyOf": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/rule"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

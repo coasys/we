@@ -7,7 +7,6 @@ export const VideoBlock: CoreEntityDef = {
     description: 'A video, from a link',
     // A form: filled in where a record is given one inline, and wherever one is made on its own.
     authoring: { fields: ['url', 'title'] },
-    flag: { predicate: 'we://flag', value: 'we://video_block' },
     properties: {
       title: { type: 'string', predicate: 'we://title', default: '' },
       url: { type: 'string', predicate: 'we://url', required: true, default: '' },

@@ -230,7 +230,7 @@ const planMeta = (name: string, description: string, iconName: string): Template
   draws: [{ subject: 'space', slot: PLAN_SLOT }],
   requires: {
     catalogs: { core: '^1' },
-    contracts: { 'record-types': '^0.6', navigation: '^0.5', workflows: '^0.3' },
+    contracts: { 'record-types': '^0.6', navigation: '^0.5', workflows: '^0.6' },
   },
 });
 
