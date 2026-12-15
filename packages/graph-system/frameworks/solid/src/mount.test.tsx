@@ -1344,10 +1344,7 @@ describe('a contain deferred behind a seed refresh', () => {
     const [reframe, setReframe] = createSignal('one');
     const el = document.createElement('div');
     document.body.append(el);
-    dispose = render(
-      () => <GraphView seeds={seeds()} layout={layout()} reframeOn={reframe()} host={host} />,
-      el,
-    );
+    dispose = render(() => <GraphView seeds={seeds()} layout={layout()} reframeOn={reframe()} host={host} />, el);
     await until(() => layouts.some((t) => t.layout === 'manual'));
 
     // A sizing change arrives as a refresh: the read starts and is held mid-flight.
