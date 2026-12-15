@@ -761,14 +761,16 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
     const state = shown(result.derivedState);
     if (result.contested) return { outcome: 'stalled', state };
     if (result.outcomes.length) {
-      const moves: Move[] = result.outcomes
-        .filter((outcome) => outcome.fromState !== ENTRY_STATE)
-        .map((outcome) => ({
-          from: outcome.fromState,
-          to: outcome.toState,
-          approvers: [...outcome.voters],
-          evidence: [],
-        }));
+      const outcomes = result.outcomes.filter((outcome) => outcome.fromState !== ENTRY_STATE);
+      // What the engine answers does not say what a move was made on; its proposal does.
+      const steps = outcomes.length ? stepsOf(await readProposals(perspective, [run]), run) : [];
+      const moves: Move[] = outcomes.map((outcome) => ({
+        from: outcome.fromState,
+        to: outcome.toState,
+        approvers: [...outcome.voters],
+        evidence:
+          steps.filter((step) => step.from === outcome.fromState && step.to === outcome.toState).at(-1)?.evidence ?? [],
+      }));
       return { outcome: 'moved', state: state ?? to, moves };
     }
     return {
@@ -1078,10 +1080,15 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
         // did not sign, nor any move that has happened.
         const proposals = await readProposals(perspective, [run]);
         for (const open of openMoves(proposals, run)) {
+          // Twin proposals for one move are one ask.
+          let asked = false;
           for (const id of open.proposals) {
             if (!proposals.find((p) => p.id === id)?.voters.includes(me)) continue;
-            withdrawn += await timed('withdraw', { proposal: id }, () => perspective.rejectFlowProposal(id));
+            // The engine answers with how many links went; the caller had one vote on the proposal.
+            const links = await timed('withdraw', { proposal: id }, () => perspective.rejectFlowProposal(id));
+            if (links) asked = true;
           }
+          if (asked) withdrawn += 1;
           // Votes against and abstentions are the caller's too.
           const other = await ownOtherVotes(perspective, open.proposals, me);
           if (other.length) {
