@@ -1810,7 +1810,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hintBusy: 'boolean — the hint editor is loading or saving',
       memberOptions:
         "{ rowId, options }[] — each member's default-value picker entries. Read with find(weApp.recordTypes.memberOptions, { rowId: member.rowId }) rather than off member: rows are mutated in place while typing, so values hanging off the row cannot be reactive",
-      confirmDiscard: 'boolean — the "discard this model?" confirmation is showing',
+      confirmDiscard: 'boolean — the "discard this shape?" confirmation is showing',
       confirmReplaceFields:
         'boolean — the "replace the fields below?" confirmation is showing. Only ever raised for a generation over hand-written rows; a generated proposal nobody touched re-runs on the click',
       generateIntent:
@@ -1912,7 +1912,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       pendingJoin:
         "{ space, link } | null — the space a template asked to join, waiting on the person's answer: its id as the link resolves it, and the link as given. Host chrome draws the prompt; nothing a template draws may read or answer it, since joining shares who the person is with that space",
       pendingDestructive:
-        "the destructive action a space template just asked for ({ path, title, body }), or null. The host raises its own confirmation in front of every one of them — a space template arrives from a stranger, so whether it asks before deleting is not the stranger's decision. Host chrome renders it; a template writing its own dialog for a destructive store action would be a second question about one click",
+        "the destructive action a space template just asked for ({ path, title, body }), or null. The host raises its own confirmation in front of every one of them but a delete of the space's content alone (cards, lines, notes, posts) — a space template arrives from a stranger, so whether it asks before deleting is not the stranger's decision. Host chrome renders it; a template writing its own dialog for a destructive store action would be a second question about one click",
       pendingLeave:
         "{ message } | null — a navigation the router is holding because a mounted node's leaveGuard says there is work to lose, waiting on the person's answer; message is what the guard said, or '' for the prompt's own words. Host chrome draws the prompt; nothing a template draws may read or answer it, since a template that could would make its own guard's question disappear",
       createSpaceOpen:

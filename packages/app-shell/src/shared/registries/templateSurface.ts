@@ -1616,10 +1616,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     install prompt and its removal are theirs, never a space's. The prompt is host chrome for the
     reason `templateStore.pendingInstall` is (a dialog vouching for an app must not be drawn by one), and
     `confirmSetUp` writes only into spaces `spaceChoices` offered, which are the ones this agent runs.
+
+    But `installed`, read only, is `appearance`, as `themeStore.installedThemes` is: a space template
+    groups the shapes and flows a space has by the bundle that brought them, and the list says what a
+    person already has, not what they may change.
   */
   bundleStore: {
     pendingInstall: state('library'),
-    installed: state('library'),
+    installed: state('appearance'),
     busy: state('library'),
     spaceChoices: state('library'),
     setUpPicker: state('library'),

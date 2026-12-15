@@ -187,7 +187,7 @@ const modelList: SchemaNode[] = [
               {
                 type: 'we-text',
                 props: { color: 'text-faint', textAlign: 'center' },
-                children: ['This space has no models of its own yet.'],
+                children: ['This space has no shapes of its own yet.'],
               },
             ],
           },
@@ -208,7 +208,7 @@ const builtInHints: SchemaNode[] = [
     type: 'Column',
     props: { gap: '100' },
     children: [
-      { type: 'we-text', props: { variant: 'label' }, children: ['Built-in models'] },
+      { type: 'we-text', props: { variant: 'label' }, children: ['Built-in shapes'] },
       {
         type: 'we-text',
         props: { variant: 'footnote', color: 'text-faint' },
@@ -232,7 +232,7 @@ const builtInHints: SchemaNode[] = [
 
 export const modelsSection: SchemaNode = sectionCard({
   title: SOCIAL_DNA_LABELS.models,
-  description: 'The kinds of content this space defines — its own record types, and how AI interprets them.',
+  description: 'The kinds of content this space defines — its own shapes, and how AI interprets them.',
   aside: {
     type: '$if',
     props: {
@@ -260,7 +260,7 @@ export const modelsSection: SchemaNode = sectionCard({
         props: { variant: 'soft', size: 'sm', onClick: { $invoke: 'shell.openRecordTypeEditor' } },
         children: [
           { type: 'we-icon', props: { name: 'plus' } },
-          { type: 'we-text', children: ['New record type'] },
+          { type: 'we-text', children: ['New shape'] },
         ],
       },
     },
@@ -278,7 +278,7 @@ export const modelsSection: SchemaNode = sectionCard({
               type: 'we-text',
               props: { variant: 'footnote', color: 'text-muted' },
               children: [
-                'Add, edit and remove models on the Social DNA page, beside the flows and templates that use them.',
+                'Add, edit and remove shapes on the Social DNA page, beside the flows and views that use them.',
               ],
             },
             { type: 'we-divider' },

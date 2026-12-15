@@ -251,6 +251,14 @@ export default class Tooltip extends LayoutElement {
     this.addEventListener('mouseout', this._onOut);
     this.addEventListener('focusin', this.show);
     this.addEventListener('focusout', this.hide);
+    /*
+      A press answers the question the bubble was there for, so it goes. Without this a trigger that
+      opens a dialog or an editor on press left its bubble on screen over the new thing: the
+      pointer never "leaves" an element that was covered or replaced under it, so `mouseout` is not
+      sent, and focus may not have moved off it either. `click` as well, for Enter on a focused trigger.
+    */
+    this.addEventListener('pointerdown', this.hide);
+    this.addEventListener('click', this.hide);
     this._warnAboutTitle();
     warnAboutBoxlessLayoutProps(this, 'we-tooltip');
   }

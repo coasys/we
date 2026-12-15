@@ -224,3 +224,25 @@ describe('what counts as something to say', () => {
     expect(el.open).toBe(false);
   });
 });
+
+describe('pressing the trigger', () => {
+  const hover = (el: HTMLElement) =>
+    el
+      .querySelector('we-badge')!
+      .dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }));
+
+  it('closes the bubble, so a dialog the press opens is not left under it', async () => {
+    const el = await mount({ content: 'New shape' });
+    hover(el);
+    expect(el.open).toBe(true);
+    el.querySelector('we-badge')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(el.open).toBe(false);
+  });
+
+  it('closes on the press itself, before any click', async () => {
+    const el = await mount({ content: 'Edit this view' });
+    hover(el);
+    el.querySelector('we-badge')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(el.open).toBe(false);
+  });
+});

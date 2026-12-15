@@ -40,6 +40,13 @@ const EDIT = 'local.workflowEdit';
 const DRAFT =
   'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds })';
 
+/**
+ * What a page's title says while a new flow is being made, as an expression: the name once the
+ * draft has one, "New flow" before it does (the dialog asking for the name included), and empty when
+ * no new flow is being made — so the page keeps its own title.
+ */
+export const NEW_FLOW_TITLE = `(${EDIT} && ${DRAFT}.isNew) ? (${DRAFT}.label ? ${DRAFT}.label : 'New flow') : (local.newWorkflowOpen || navigation.params.new == '1') ? 'New flow' : ''`;
+
 /** Make one change to the workflow being written: `command` is an expression for a `WorkflowCommand`. */
 const apply = (command: string): SchemaProp => ({
   $setLocal: 'workflowEdit',
@@ -1224,12 +1231,17 @@ const newWorkflowModal: SchemaNode = formModal({
   },
   children: [
     {
-      type: 'we-input',
-      props: {
-        label: 'Name',
-        value: { $: 'local.workflowLabel' },
-        onChange: { $setLocal: 'workflowLabel', value: { $: 'event.detail' } },
-      },
+      type: 'we-form-field',
+      props: { label: 'Name' },
+      children: [
+        {
+          type: 'we-input',
+          props: {
+            value: { $: 'local.workflowLabel' },
+            onChange: { $setLocal: 'workflowLabel', value: { $: 'event.detail' } },
+          },
+        },
+      ],
     },
     {
       type: 'we-form-field',

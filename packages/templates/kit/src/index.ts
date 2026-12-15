@@ -84,6 +84,7 @@ export {
   FLOWS_LOCALS,
   LOCAL_FLOW,
   newFlowButton,
+  NEW_FLOW_TITLE,
   startFlowButton,
   workflowModals,
   workflowPane,

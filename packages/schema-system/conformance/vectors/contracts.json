@@ -11197,26 +11197,8 @@
               "subject": "space"
             },
             "chosen": "",
-            "id": "runs",
-            "label": "Flows",
-            "options": []
-          },
-          {
-            "accepts": {
-              "subject": "space"
-            },
-            "chosen": "",
             "id": "people",
             "label": "People",
-            "options": []
-          },
-          {
-            "accepts": {
-              "subject": "space"
-            },
-            "chosen": "",
-            "id": "record-types",
-            "label": "Record types",
             "options": []
           },
           {

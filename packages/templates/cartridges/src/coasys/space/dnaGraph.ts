@@ -11,24 +11,24 @@ import { CAN_EDIT_FLOWS, FLOW_DEFINITIONS } from './dna.ts';
 import { dnaPage } from './paths.ts';
 
 /**
- * The space's flows, models and templates as one graph, in three bands, edited from the graph.
+ * The space's flows, shapes and templates as one graph, in three bands, edited from the graph.
  *
  * The graph is the `social-dna` seed in the `bands` layout: a line says what the data says — a flow's
- * records, the field it writes, a model's relations, what a template draws. The models band holds the
- * space's own models in full; one of WE's classes is there only where something links to it, as a locked
+ * records, the field it writes, a shape's relations, what a template draws. The shapes band holds the
+ * space's own shapes in full; one of WE's classes is there only where something links to it, as a locked
  * reference, and the rest stay in the sidebar's tree. Pressing a node opens its
  * editor beside the graph, and the card at the end of a band makes a new one. The editors are the ones
- * the settings and the Workflows page use: the host's model dialogs (`shell.openRecordTypeEditor`), and the
- * kit's workflow editor, whose modals are mounted on the route.
+ * the settings and the Flows page use: the host's shape dialogs (`shell.openRecordTypeEditor`), and the
+ * kit's flow editor, whose modals are mounted on the route.
  */
 
 /** The seed's lists, each from the contract that holds it. */
 const SEED_OPTIONS = {
   flows: {
-    // A task-state workflow is the one kind whose moves write a field of its records: their status.
+    // A task-state flow is the one kind whose moves write a field of its records: their status.
     $: `${FLOW_DEFINITIONS}.map(f, { name: f.name, label: f.label, entities: f.entities, steps: f.steps, moves: f.moves, field: f.name == vocabulary.taskFlow ? 'status' : '' })`,
   },
-  // The space's own models first, then another app's: the order the band is drawn in.
+  // The space's own shapes first, then another app's: the order the band is drawn in.
   models: {
     $: [
       'distinct(recordTypes.spaceDefined.map(s, { id: s.name, name: s.name, label: recordTypes.displays[s.name].label ?? s.name, icon: s.icon, version: s.version }),',
@@ -38,7 +38,7 @@ const SEED_OPTIONS = {
   templates: { $: SPACE_TEMPLATE_CHOICES },
   known: { $: 'recordTypes.creatable.map(k, { name: k.value, label: k.label, icon: k.icon })' },
   add: {
-    $: `${CAN_EDIT_FLOWS} ? { flows: 'New flow', models: 'New record type' } : { models: 'New record type' }`,
+    $: `${CAN_EDIT_FLOWS} ? { flows: 'New flow', models: 'New shape' } : { models: 'New shape' }`,
   },
 };
 
@@ -251,7 +251,7 @@ const spaceModel: SchemaNode = {
         fieldList,
         actions([
           button(
-            'Edit record type',
+            'Edit shape',
             'pencil-simple',
             { $invoke: 'shell.openRecordTypeEditor', args: [{ $: 'shape.id' }] },
             'soft',
@@ -294,7 +294,7 @@ const otherModel: SchemaNode = {
           type: 'Column',
           props: { gap: '300' },
           children: [
-            text('Not one of this space’s record types, so its fields are not edited here.', { color: 'text-muted' }),
+            text('Not one of this space’s shapes, so its fields are not edited here.', { color: 'text-muted' }),
             actions([recordsButton(PICKED_ID)]),
           ],
         },

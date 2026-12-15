@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.4.0",
+  "version": "1.2.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -49,8 +49,7 @@
         "onSubmit": { "type": "function" },
         "placeholder": { "type": "string" },
         "post": { "type": "string" },
-        "respondsTo": { "type": "string" },
-        "zoom": { "type": "string" }
+        "respondsTo": { "type": "string" }
       }
     },
     "BlockRenderer": {
@@ -60,8 +59,7 @@
         "blockDrag": { "type": "string" },
         "dataset": { "type": "unknown" },
         "editorState": { "type": "string" },
-        "rootClass": { "type": "string" },
-        "zoom": { "type": "string" }
+        "rootClass": { "type": "string" }
       }
     },
     "Calendar": {
@@ -82,18 +80,9 @@
     "Canvas": {
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
-      "props": {
-        "artboard": { "type": "unknown" },
-        "fit": { "type": "unknown" },
-        "onMeasure": { "type": "function" },
-        "zoom": { "type": "string" }
-      }
+      "props": { "artboard": { "type": "unknown" }, "fit": { "type": "unknown" }, "onMeasure": { "type": "function" } }
     },
-    "Card": {
-      "kind": "component",
-      "layers": ["layout", "visual", "flex", "typography", "state"],
-      "props": { "zoom": { "type": "string" } }
-    },
+    "Card": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
     "CodeDisplay": {
       "kind": "component",
       "layers": [],
@@ -129,11 +118,7 @@
         "styles": { "type": "string" }
       }
     },
-    "Column": {
-      "kind": "component",
-      "layers": ["layout", "visual", "flex", "typography", "state"],
-      "props": { "zoom": { "type": "string" } }
-    },
+    "Column": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
     "Combobox": {
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
@@ -142,8 +127,7 @@
         "options": { "type": "unknown" },
         "placeholder": { "type": "string" },
         "size": { "type": "unknown" },
-        "value": { "type": "string" },
-        "zoom": { "type": "string" }
+        "value": { "type": "string" }
       }
     },
     "CountMark": {
@@ -200,8 +184,7 @@
         "onImageRemove": { "type": "function" },
         "placeholderIcon": { "type": "string" },
         "src": { "type": "string" },
-        "uploadLabel": { "type": "string" },
-        "zoom": { "type": "string" }
+        "uploadLabel": { "type": "string" }
       }
     },
     "EmbedDisplay": {
@@ -269,8 +252,7 @@
         "onArrange": { "type": "function" },
         "onMeasure": { "type": "function" },
         "rows": { "type": "string" },
-        "template": { "type": "string" },
-        "zoom": { "type": "string" }
+        "template": { "type": "string" }
       }
     },
     "ImageDisplay": {
@@ -327,11 +309,7 @@
         "onSaved": { "type": "function" }
       }
     },
-    "Row": {
-      "kind": "component",
-      "layers": ["layout", "visual", "flex", "typography", "state"],
-      "props": { "zoom": { "type": "string" } }
-    },
+    "Row": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
     "Search": {
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
@@ -339,8 +317,7 @@
         "debounce": { "type": "number" },
         "onSearch": { "type": "function" },
         "placeholder": { "type": "string" },
-        "value": { "type": "string" },
-        "zoom": { "type": "string" }
+        "value": { "type": "string" }
       }
     },
     "Select": {
@@ -353,8 +330,7 @@
         "placeholder": { "type": "string" },
         "searchable": { "type": "boolean" },
         "size": { "type": "unknown" },
-        "value": { "type": "string" },
-        "zoom": { "type": "string" }
+        "value": { "type": "string" }
       }
     },
     "SignalControl": {
@@ -1176,7 +1152,8 @@
       "scrollbarWidth": "string",
       "top": "string",
       "width": "string",
-      "zIndex": "string|number"
+      "zIndex": "string|number",
+      "zoom": "string"
     },
     "state": { "activeProps": "string", "disabledProps": "string", "focusProps": "string", "hoverProps": "string" },
     "typography": {

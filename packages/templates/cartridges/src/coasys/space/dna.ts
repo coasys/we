@@ -3,14 +3,14 @@ import { OTHER_APP_CLASS_NAMES, SOCIAL_DNA_LABELS } from '@we/template-kit';
 
 import type { Crumb } from './bar.ts';
 import { DNA_AT, showDna } from './paths.ts';
-import { VOCABULARY_NAMES, WE_VOCABULARY } from './vocabulary.ts';
+import { WE_VOCABULARY } from './vocabulary.ts';
 
 /**
  * The space's Social DNA, named once for the three places that draw it: the tree lists it, the Social
  * DNA page shows a class's records and the policy, and the canvas draws it as the vocabulary map. Each reads the same
  * lists, and the same focus from the address (`?dna=`).
  *
- * Social DNA is the classes the space has — its models (its own and other apps') and WE's — and its
+ * Social DNA is the classes the space has — its shapes (its own and other apps') and WE's — and its
  * policy. A class in focus is `model|<name>`, whoever wrote it, and one of its records
  * `model|<name>|<id>`; a rule of the policy is `policy|<words>`.
  */
@@ -33,21 +33,12 @@ const table = (entries: [string, string][]) => `{ ${entries.map(([k, v]) => `${k
 
 const asClass = 'k, { id: k.value, label: k.label, icon: k.icon }';
 
-/** The space's own models, as the record lists know them. */
+/** The space's own shapes, as the record lists know them. */
 export const SPACE_CLASSES = `recordTypes.creatable.filter(k, k.group == 'This space').map(${asClass})`;
 
 /**
- * WE's built-in blocks, listed under Templates in the tree. Every built-in class `recordTypes.creatable`
- * lists is a block, since only a block has a way to be made (`creationPath`), so no list of block names
- * is kept here. A vocabulary class is left out all the same: it is not a block (it is on the Social DNA
- * page, and edited in the space's Vocabulary settings), and the rule that keeps one out of `recordTypes.creatable` comes
- * from another package, where a change would otherwise list it twice.
- */
-export const BLOCK_CLASSES = `recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ${VOCABULARY_NAMES})).map(${asClass})`;
-
-/**
  * Another app's classes, flat and by name: every class the space carries that nothing here declares —
- * not one of its own models, not WE's, not a module's — and not WE's plumbing. Each name once, with the
+ * not one of its own shapes, not WE's, not a module's — and not WE's plumbing. Each name once, with the
  * namespace (the class IRI before its name) of the first that carries it, shown as secondary text. A
  * name resolves to one class, so two apps' classes of one name are one row, under whichever namespace
  * comes first. Where a class comes from is not recorded anywhere, so it is shown rather than grouped
@@ -145,30 +136,30 @@ export const CLASS_ROWS_COUNT = onFocus(
 export const CLASS_DISPLAY = `recordTypes.displays[${DNA_ID}]`;
 /** What the class in focus is called: WE's vocabulary by the settings' words, any other as its display names it. */
 export const CLASS_LABEL = `(${table(WE_VOCABULARY.map((cls) => [cls.name, `'${cls.label}'`]))}[${DNA_ID}] ?? ${CLASS_DISPLAY}.label) ?? ${DNA_ID}`;
-/** Its glyph. */
+/** Its glyph: the one its display draws (a cube for a shape with none), as its sidebar row does. */
 export const CLASS_ICON = `(${table(WE_VOCABULARY.map((cls) => [cls.name, `'${cls.icon}'`]))}[${DNA_ID}] ?? ${CLASS_DISPLAY}.icon) ?? 'cube'`;
 
 /**
  * The vocabulary map's bucket for the focus `kind`, `id`: the policy's, one of WE's vocabulary classes'
- * own, or — any other class being a model on the map — Models for the space's and WE's, From other
+ * own, or — any other class being a shape on the map — Shapes for the space's and WE's, From other
  * apps for the rest.
  */
 export const bucketOf = (kind: string, id: string): string =>
   `(${kind} == 'policy' ? 'policy' : (${table(WE_VOCABULARY.map((cls) => [cls.name, `'${cls.bucket}'`]))}[${id}] ?? (${id} in recordTypes.creatable.map(k, k.value) ? 'models' : 'other')))`;
-/** The focus is a model on the map — a node of its own, opening into its records — rather than a bucket. */
+/** The focus is a shape on the map — a node of its own, opening into its records — rather than a bucket. */
 export const onMapModel = (kind: string, id: string): string =>
   `(${kind} == '${MODEL}' && ${id} && ${bucketOf(kind, id)} in ['models', 'other'])`;
 
 /** The bucket of the focus in the address. */
 export const BUCKET = onFocus((kind, id) => bucketOf(kind, id));
-/** The focus in the address is a model on the map. */
+/** The focus in the address is a shape on the map. */
 export const ON_MAP_MODEL = onFocus((kind, id) => onMapModel(kind, id));
 
 /**
  * A node of the vocabulary map, as the focus it stands for — so pressing it on the map moves the focus
  * there, as choosing its row in the tree does. `node` is an expression naming the graph's node. A
- * bucket of WE's vocabulary is its class, a definition in one a record of it, a model its class, a
- * rule its words; anything else (what a definition is used for, a workflow, the Models bucket) is
+ * bucket of WE's vocabulary is its class, a definition in one a record of it, a shape its class, a
+ * rule its words; anything else (what a definition is used for, a flow, the Shapes bucket) is
  * nothing, and leaves the focus where it was.
  */
 export const dnaFocusOf = (node: string): string => {
@@ -211,7 +202,7 @@ export const dnaCrumbs = (when = 'true'): Crumb[] => [
 const MODEL_SHAPE = `recordTypes.spaceDefined.find(s, s.name == (${DNA_ID})).id`;
 
 /**
- * The bar's edit button, for one of the community's own models only: the host's wizard opens on it in
+ * The bar's edit button, for one of the community's own shapes only: the host's wizard opens on it in
  * place. Other definitions have nothing to edit from here.
  */
 export const editDna: SchemaNode = {
@@ -225,7 +216,7 @@ export const editDna: SchemaNode = {
         size: 'sm',
         onClick: { $invoke: 'shell.openRecordTypeEditor', args: [{ $: MODEL_SHAPE }] },
       },
-      children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit record type'],
+      children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit shape'],
     },
   },
 };

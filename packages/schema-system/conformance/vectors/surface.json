@@ -2694,7 +2694,7 @@
       "kind": "state"
     },
     "bundleStore.installed": {
-      "group": "library",
+      "group": "appearance",
       "kind": "state"
     },
     "bundleStore.busy": {

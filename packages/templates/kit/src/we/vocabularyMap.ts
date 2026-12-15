@@ -26,7 +26,7 @@ export const SOCIAL_DNA_LABELS = {
   states: 'Task states',
   kinds: 'Involvement',
   topics: 'Topics',
-  models: 'Record types',
+  models: 'Shapes',
   workflows: 'Flows',
   policy: 'Policy',
 } as const;

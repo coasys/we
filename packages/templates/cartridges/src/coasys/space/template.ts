@@ -12,7 +12,7 @@ import { callPage, spaceRoutes } from './views.ts';
  * The tree is a section in a home lane down the left — resizable from its inner edge and folded away
  * from its own header. It is `fixed`, not breakable out into a panel: it is the space's only section,
  * so a tree floating free has nowhere to go but back, and leaves its lane empty meanwhile. Beside it
- * the view takes the rest: the page of whatever the tree has chosen — the Feed, the workflows, the
+ * the view takes the rest: the page of whatever the tree has chosen — the Feed, the flows, the
  * canvas, a person, a record's own page (a call's is this template's; every other record gets the
  * host's). A row dragged out of the tree and dropped on a dock keeps its page there, as a panel that
  * navigates on its own (`page`), beside the main view's.

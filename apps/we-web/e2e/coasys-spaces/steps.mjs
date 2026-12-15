@@ -51,7 +51,7 @@ export const spaceTree = (page) =>
 export const treeRow = (page, name) => spaceTree(page).getByRole('treeitem', { name });
 
 /**
- * The count a tree row shows beside its label ("Record types 35"), or null. Read from the row's
+ * The count a tree row shows beside its label ("This space 35"), or null. Read from the row's
  * accessible name: the digits are a `we-number`'s shadow content, which `textContent` does not reach.
  */
 export async function rowCount(page, label) {

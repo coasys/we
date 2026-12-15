@@ -24,6 +24,7 @@ import {
 } from '@we/schema-shared';
 import {
   FOCUS_DIM,
+  NEW_FLOW_TITLE,
   openRecord,
   OTHER_APP_CLASS_NAMES,
   SPACE_TEMPLATE_CHOICES,
@@ -39,6 +40,7 @@ import { coasysFirstRun } from './coasys/firstRun.ts';
 import { canvasPane } from './coasys/space/canvas.ts';
 import {
   CLASS_GROUPS,
+  CLASS_ICON,
   CLASS_ROWS,
   CLASS_ROWS_COUNT,
   DNA_AT,
@@ -46,13 +48,14 @@ import {
   editDna,
   OTHER_CLASSES,
 } from './coasys/space/dna.ts';
-import { callPath, DNA_FOCUS, IN_CANVAS, INSPECTOR_PANEL, SELECTED_EXPR } from './coasys/space/paths.ts';
+import { callPath, DNA_FOCUS, IN_CANVAS, INSPECTOR_PANEL, SELECTED_EXPR, slotTitle } from './coasys/space/paths.ts';
 import { coasysSpace } from './coasys/space/template.ts';
 import { KNOWLEDGE_ROOT, ROW_PAGE, treeSection } from './coasys/space/tree.ts';
 import { callBarAside, callPage, spaceRoutes } from './coasys/space/views.ts';
 import { WE_VOCABULARY } from './coasys/space/vocabulary.ts';
 import { examples, toExampleEntry } from './examples/index.ts';
 import { type Cartridge, cartridgeBundles, coasys, fieldGuide, toolLibrary } from './index.ts';
+import { ADD_LOCALS } from './parts.ts';
 
 function errorsFor(cartridge: Cartridge, withShapes: boolean): string[] {
   const base = buildValidationContext(contextData);
@@ -1098,7 +1101,7 @@ describe('the Coasys cartridge', () => {
         classes: Cls[];
         rows: Cls[];
       }[];
-      expect(groups.map((g) => [g.key, g.label])).toEqual([['models', 'Record types']]);
+      expect(groups.map((g) => [g.key, g.label])).toEqual([['models', 'Shapes']]);
       // The space's own record type first, then another app's class, which says its namespace; a built-in
       // block is not one of them.
       expect(groups[0].rows.map((c) => [c.id, (c as Cls & { namespace?: string }).namespace ?? ''])).toEqual([
@@ -1286,7 +1289,7 @@ describe('the Coasys cartridge', () => {
         expect(item.props?.['data-we-id']).toEqual({ $: "entry.slot.id + '|' + entry.option.id" });
         expect(item.props?.tabindex).toBe(-1);
         const row = item.children![0];
-        expect(row.props?.value).toEqual({ $: "'view|' + entry.slot.id + '|' + entry.option.id" });
+        expect(row.props?.value).toEqual({ $: "'placed|' + entry.slot.id + '|' + entry.option.id" });
         expect(look(row, (n) => n.type === 'div' && 'data-we-handle' in (n.props ?? {}))).toBeDefined();
       });
 
@@ -1329,9 +1332,94 @@ describe('the Coasys cartridge', () => {
         expect(dna).not.toContain('ops.core.removePlacedView');
       });
 
-      it('lights a placed row and its Social DNA row together, by the one value both carry', () => {
-        const lit = at(['canvas'], { 'view-canvas': 'map' })({ $: SELECTED_EXPR });
-        expect(lit).toBe('view|canvas|map');
+      it('lights the placed row alone: it and the view’s row under Social DNA carry different values', () => {
+        const lit = (placedViews: string[]) =>
+          at(
+            ['canvas'],
+            { 'view-canvas': 'map' },
+            { spaceSettings: { currentSpace: { id: 's1', placedViews }, viewSlots: slots } },
+          )({ $: SELECTED_EXPR });
+        expect(lit(['canvas|map'])).toBe('placed|canvas|map');
+        // Not placed, it is its row under Views that is lit.
+        expect(lit(['calls|list'])).toBe('view|canvas|map');
+        expect(lit([])).toBe('view|canvas|map');
+      });
+
+      it('takes a press on a placed row as it takes one under Social DNA', () => {
+        expect(JSON.stringify(sections()[1].tree)).toContain("startsWith(event.detail.value, 'placed|')");
+      });
+    });
+
+    describe('the bar names the view chosen for a part', () => {
+      const named = (slot: string, params: Record<string, string>, chosen?: string) =>
+        at([slot], params, {
+          spaceSettings: {
+            currentSpace: { id: 's1' },
+            viewSlots: [
+              {
+                id: slot,
+                label: slot,
+                chosen,
+                options: [
+                  { id: 'grid', name: 'Grid' },
+                  { id: 'list', name: 'List' },
+                ],
+              },
+            ],
+          },
+        })({ $: slotTitle(slot, "'Own title'") });
+
+      it('says the name of the view in the address', () => {
+        expect(named('calls', { 'view-calls': 'list' })).toBe('List');
+      });
+
+      it('says the name of the view the community chose, and the address wins over it', () => {
+        expect(named('calls', {}, 'grid')).toBe('Grid');
+        expect(named('calls', { 'view-calls': 'list' }, 'grid')).toBe('List');
+      });
+
+      it('keeps the page own name while no view is chosen', () => {
+        expect(named('calls', {})).toBe('Own title');
+      });
+
+      it('is read by the Calls page bar', () => {
+        const calls = spaceRoutes.find((route) => route.path === '/calls')!;
+        expect(JSON.stringify(calls.children?.[0])).toContain('view-calls');
+      });
+    });
+
+    describe('the flows bar while a new flow is written', () => {
+      const title = (local: Record<string, unknown>, params: Record<string, string> = {}) =>
+        at(['workflows'], params, { local })({ $: NEW_FLOW_TITLE });
+
+      it('says New flow while the dialog is open or the address asks for one', () => {
+        expect(title({ workflowEdit: null, newWorkflowOpen: true })).toBe('New flow');
+        expect(title({ workflowEdit: null, newWorkflowOpen: false }, { new: '1' })).toBe('New flow');
+      });
+
+      it('leaves the page its own title when no flow is being made', () => {
+        expect(title({ workflowEdit: null, newWorkflowOpen: false })).toBe('');
+      });
+
+      it('is what the flows route bar says first', () => {
+        const flows = spaceRoutes.find((route) => route.path === '/workflows')!;
+        expect(JSON.stringify(flows.children?.[0])).toContain(NEW_FLOW_TITLE);
+      });
+    });
+
+    describe('a shape page', () => {
+      const page = () => spaceRoutes.find((route) => route.path === '/dna')!;
+
+      it('has a New button for a shape the space can make, through the record form every list uses', () => {
+        const text = JSON.stringify(page());
+        expect(text).toContain("'New ' + (");
+        expect(text).toContain('"type":"RecordForm"');
+        for (const name of Object.keys(ADD_LOCALS)) expect(Object.keys(page().$localState ?? {})).toContain(name);
+      });
+
+      it('draws its heading icon as the sidebar row does, from the shape display', () => {
+        expect(CLASS_ICON).toContain('recordTypes.displays[');
+        expect(JSON.stringify(treeSection)).toContain("recordTypes.displays[shape].icon ?? 'cube'");
       });
     });
 
@@ -1431,8 +1519,8 @@ describe('the Coasys cartridge', () => {
       expect((read(true, 'models') as { name: string }[]).map((m) => m.name)).toEqual(['ActionItem', 'Invoice']);
       expect(read(true, 'templates')).toMatchObject([{ id: 'mine', renders: ['ActionItem'] }]);
       // Somebody who may not write a flow is not offered a card that makes one.
-      expect(read(true, 'add')).toEqual({ flows: 'New flow', models: 'New record type' });
-      expect(read(false, 'add')).toEqual({ models: 'New record type' });
+      expect(read(true, 'add')).toEqual({ flows: 'New flow', models: 'New shape' });
+      expect(read(false, 'add')).toEqual({ models: 'New shape' });
     });
 
     it('lists every field of a model in its editor, saying what each relation refers to', () => {
@@ -1534,7 +1622,7 @@ describe('the Coasys cartridge', () => {
     it('lists Record types even with nothing in them', () => {
       const evaluate = at([], {}, { recordTypes: { creatable: [], declared: [], displays: {} } });
       const groups = evaluate({ $: CLASS_GROUPS }) as { label: string; classes: unknown[] }[];
-      expect(groups.map((g) => [g.label, g.classes.length])).toEqual([['Record types', 0]]);
+      expect(groups.map((g) => [g.label, g.classes.length])).toEqual([['Shapes', 0]]);
     });
 
     it('shows a record type by its label, not its class name', () => {

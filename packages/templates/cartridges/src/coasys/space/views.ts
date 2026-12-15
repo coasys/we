@@ -4,6 +4,7 @@ import {
   emptyNote,
   FLOWS_LOCALS,
   lineComposer,
+  NEW_FLOW_TITLE,
   WORKFLOW,
   workflowModals,
   workflowPane,
@@ -20,6 +21,7 @@ import {
   groupPath,
   IN_ROOT_EXPR,
   ROOT_KNOWN_EXPR,
+  slotTitle,
   SPACE_SUBJECT,
   viewSlot,
 } from './paths.ts';
@@ -28,12 +30,15 @@ import { dnaRoute } from './socialDna.ts';
 import { LATEST_CALLS } from './tree.ts';
 
 /**
- * The pages beside the tree: the Feed, the space's workflows, the canvas (`canvas.ts`), and — as its
+ * The pages beside the tree: the Feed, the space's flows, the canvas (`canvas.ts`), and — as its
  * own page — a call. Each is what a row of the tree shows, in the main view or docked.
  */
 
 /** The channel record, for its title. The root channel is the space's own collection: the Feed. */
-const CHANNEL_TITLE = `${IN_ROOT_EXPR} ? 'Feed' : (first(local.channelRecord).title ? first(local.channelRecord).title : 'Channel')`;
+const CHANNEL_TITLE = slotTitle(
+  'channel',
+  `(${IN_ROOT_EXPR} ? 'Feed' : (first(local.channelRecord).title ? first(local.channelRecord).title : 'Channel'))`,
+);
 
 /** Go to an address, an expression. */
 export const navigateTo = (path: string): SchemaProp => ({ $invoke: 'navigation.navigate', args: [{ $: path }] });
@@ -335,7 +340,8 @@ const workflowsRoute: RouteSchema = {
     viewBar(
       [
         {
-          label: { $: `${OPEN_FLOW} ? ${OPEN_FLOW}.label : 'Flows'` },
+          // A new flow being made is named, not the flow it was started from or the page's own name.
+          label: { $: `(${NEW_FLOW_TITLE}) ? (${NEW_FLOW_TITLE}) : ${OPEN_FLOW} ? ${OPEN_FLOW}.label : 'Flows'` },
           onClick: { $invoke: 'navigation.setParam', args: ['card', ''] },
         },
         { label: { $: `${OPEN_RUN}.title` }, when: OPEN_RUN },

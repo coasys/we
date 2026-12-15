@@ -193,7 +193,7 @@ function holdsSlot(value: unknown): boolean {
 }
 
 /** Each slot in a tree once, in the order written: the first of any id is the one that counts. */
-export function eachViewSlot(tree: unknown, each: (props: ViewSlotProps) => void): void {
+function eachViewSlot(tree: unknown, each: (props: ViewSlotProps) => void): void {
   const seen = new Set<string>();
   const visit = (value: unknown) => {
     if (Array.isArray(value)) return value.forEach(visit);

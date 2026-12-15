@@ -179,8 +179,9 @@ export const SLOT_ON_SCREEN = `{ canvas: 'canvas', '': 'channel', channels: 'cha
  * (`DNA_AT`, the slot on screen) is written once and bound with `.map`.
  */
 export const SELECTED_EXPR = [
-  // A view shown in the part on screen lights its own row under Views.
-  `[${SLOT_ON_SCREEN}].map(s, navigation.params['view-' + s] ? 'view|' + s + '|' + navigation.params['view-' + s]`,
+  // A view shown in the part on screen lights one row: its row in the Space list where the space placed it
+  // there (`placed|`), else its row under Views (`view|`) — the two never share a value.
+  `[${SLOT_ON_SCREEN}].map(s, navigation.params['view-' + s] ? ((spaceSettings.currentSpace.placedViews ?? []).exists(p, p == s + '|' + navigation.params['view-' + s]) ? 'placed|' : 'view|') + s + '|' + navigation.params['view-' + s]`,
   // Social DNA in focus, on the canvas or its page: a class lights its row, with one of its records
   // chosen as well. The whole map has no one row to light.
   `: ${DNA_SHOWN} ? [${DNA_AT}].map(a, a == 'all' ? '' : startsWith(a, 'policy|') ? 'dnaprop|' + a : startsWith(a, 'model|') ? 'dna|model|' + split(a, '|')[1] : 'dnakind|' + a)[0]`,
@@ -193,6 +194,18 @@ export const SELECTED_EXPR = [
   `: (${PAGE_EXPR}) in [${GROUP_PAGES.map((p) => `'${p}'`).join(', ')}] ? 'group|' + (${PAGE_EXPR})`,
   `: 'channel|' + (${CHANNEL_EXPR}))[0]`,
 ].join(' ');
+
+/**
+ * The name of the view drawn in `slot`, as an expression, or `''` while the slot shows the template's
+ * own page. Most specific first, as the slot chooses: the reader's (`view-<slot>` in the address), then
+ * the community's (`chosen`). A bar names what is drawn under it, so it reads this for its title.
+ */
+export const chosenViewName = (slot: string): string =>
+  `[find(spaceSettings.viewSlots, { id: '${slot}' })].map(s, [navigation.params['view-${slot}'] ? navigation.params['view-${slot}'] : s.chosen].map(v, v ? find(s.options, { id: v }).name : '')[0])[0]`;
+
+/** A bar's title: the view drawn in `slot` when it has been given another, else `title` (a quoted expression). */
+export const slotTitle = (slot: string, title: string): string =>
+  `(${chosenViewName(slot)}) ? (${chosenViewName(slot)}) : ${title}`;
 
 /** The id part of a tree row's value. */
 export const ROW_ID = "split(event.detail.value, '|')[1]";

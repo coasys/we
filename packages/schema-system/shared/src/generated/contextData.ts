@@ -841,7 +841,6 @@ export const contextData: ContextData = {
       name: 'BlockComposer',
       superclass: 'DesignSystemElement',
       props: [
-        { name: 'zoom', type: 'string | number', optional: true },
         { name: 'editorState', type: 'EditorStateInput', optional: true },
         { name: 'dataset', type: 'unknown', optional: true },
         { name: 'onSave', type: '((document: ContentDocument) => void)', optional: true },
@@ -872,7 +871,6 @@ export const contextData: ContextData = {
       name: 'BlockRenderer',
       superclass: 'DesignSystemElement',
       props: [
-        { name: 'zoom', type: 'string | number', optional: true },
         { name: 'editorState', type: 'EditorStateInput', optional: true },
         { name: 'dataset', type: 'unknown', optional: true },
         { name: 'blockDrag', type: 'BlockDragSource', optional: true },
@@ -1024,7 +1022,6 @@ export const contextData: ContextData = {
       name: 'Canvas',
       superclass: 'DesignSystemElement',
       props: [
-        { name: 'zoom', type: 'string | number', optional: true },
         { name: 'artboard', type: '{ width: number; height: number; }', optional: false },
         { name: 'fit', type: '"contain" | "none" | "stretch" | "scale"', optional: true },
         {
@@ -1035,12 +1032,7 @@ export const contextData: ContextData = {
       ],
       source: 'components',
     },
-    {
-      name: 'Card',
-      superclass: 'DesignSystemElement',
-      props: [{ name: 'zoom', type: 'string | number', optional: true }],
-      source: 'components',
-    },
+    { name: 'Card', superclass: 'DesignSystemElement', props: [], source: 'components' },
     {
       name: 'CodeEditor',
       props: [
@@ -1079,12 +1071,7 @@ export const contextData: ContextData = {
       ],
       source: 'components',
     },
-    {
-      name: 'Column',
-      superclass: 'DesignSystemElement',
-      props: [{ name: 'zoom', type: 'string | number', optional: true }],
-      source: 'components',
-    },
+    { name: 'Column', superclass: 'DesignSystemElement', props: [], source: 'components' },
     {
       name: 'Combobox',
       superclass: 'DesignSystemElement',
@@ -1094,7 +1081,6 @@ export const contextData: ContextData = {
         { name: 'placeholder', type: 'string', optional: true },
         { name: 'size', type: '"xs" | "sm" | "md" | "lg" | "xl"', optional: true },
         { name: 'onChange', type: '((value: string) => void)', optional: true },
-        { name: 'zoom', type: 'string | number', optional: true },
       ],
       source: 'components',
     },
@@ -1155,7 +1141,6 @@ export const contextData: ContextData = {
         { name: 'class', type: 'string', optional: true },
         { name: 'aspect', type: 'number', optional: true },
         { name: 'maxSize', type: 'number', optional: true },
-        { name: 'zoom', type: 'string | number', optional: true },
       ],
       source: 'components',
     },
@@ -1179,7 +1164,6 @@ export const contextData: ContextData = {
       name: 'Grid',
       superclass: 'DesignSystemElement',
       props: [
-        { name: 'zoom', type: 'string | number', optional: true },
         { name: 'template', type: 'string', optional: true },
         { name: 'columns', type: 'number', optional: true },
         { name: 'minChildWidth', type: 'string', optional: true },
@@ -1214,17 +1198,11 @@ export const contextData: ContextData = {
       ],
       source: 'components',
     },
-    {
-      name: 'Row',
-      superclass: 'DesignSystemElement',
-      props: [{ name: 'zoom', type: 'string | number', optional: true }],
-      source: 'components',
-    },
+    { name: 'Row', superclass: 'DesignSystemElement', props: [], source: 'components' },
     {
       name: 'Search',
       superclass: 'DesignSystemElement',
       props: [
-        { name: 'zoom', type: 'string | number', optional: true },
         { name: 'placeholder', type: 'string', optional: true },
         { name: 'value', type: 'string', optional: true },
         { name: 'onSearch', type: '((value: string) => void)', optional: true },
@@ -1243,7 +1221,6 @@ export const contextData: ContextData = {
         { name: 'label', type: 'string', optional: true },
         { name: 'size', type: '"xs" | "sm" | "md" | "lg" | "xl"', optional: true },
         { name: 'onChange', type: '((value: string) => void)', optional: true },
-        { name: 'zoom', type: 'string | number', optional: true },
       ],
       source: 'components',
     },
@@ -4229,7 +4206,7 @@ export const contextData: ContextData = {
         exampleDetails: 'library',
         examples: 'library',
         exportSpace: 'library',
-        installed: 'library',
+        installed: 'appearance',
         installExample: 'library',
         installFromFile: 'library',
         installFromMarketplace: 'library',

@@ -31,7 +31,7 @@ const BEFORE_GATE = REST[REST.indexOf(GATED) - 1] ?? FIRST;
 vertical('V4 decide flow: two approvals', (v) => {
   let alice, bob, shared, perspective, bobPerspective, question;
 
-  v.step('the package and its flows are installed, and the flows page lists them', async () => {
+  v.step('the package and its flows are installed, and each flow opens at /workflows?flow=<name>', async () => {
     assert.ok(GATED, `the package has a flow with a two-approval state (${FLOW?.name})`);
     alice = await v.person('Alice');
     shared = await createSpace(alice.page, alice.account, SPACE, 'mesh');
@@ -44,7 +44,7 @@ vertical('V4 decide flow: two approvals', (v) => {
       perspective,
     );
     await expectWorkflows(alice.ports, perspective);
-    // Loaded, not reached through the tree: the app reads a space's workflows when the space opens
+    // Loaded, not reached through the tree: the app reads a space's flows when the space opens
     // and after its own writes, so flows another client installed show on the next load.
     // Each flow has a page of its own, which names it. No page lists them: the sidebar does.
     for (const flow of DNA.workflows) {

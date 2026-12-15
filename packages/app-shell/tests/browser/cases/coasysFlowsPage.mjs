@@ -1,6 +1,6 @@
 /**
- * The Coasys flows page opens the record chosen alone. A row under Flows opens the page at its flow
- * with the record in `?card=`; the page then shows that record and none of the others going through
+ * The Coasys flows page opens the record chosen alone. A flow's row (under a bundle's or "This space"'s
+ * Flows heading) opens the page at `/workflows?flow=<name>`; a record opens it with `?card=` as well; the page then shows that record and none of the others going through
  * the flow, and the bar's trail ends at it.
  */
 export const name = 'the Coasys flows page opens the record chosen alone';

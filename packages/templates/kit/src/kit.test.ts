@@ -45,6 +45,7 @@ import {
   treeStrip,
   VOCABULARY_BUCKETS,
   VOCABULARY_OPENS,
+  workflowModals,
   workflowPane,
   workflowsPage,
 } from './index.ts';
@@ -1520,6 +1521,12 @@ describe('the vocabulary map’s classes from other apps', () => {
 });
 
 describe('the flows page', () => {
+  it('labels the new flow’s name field, so it is seen and not only announced', () => {
+    const field = JSON.stringify(workflowModals[0]);
+    expect(field).toContain('"type":"we-form-field","props":{"label":"Name"}');
+    expect(field).toContain('local.workflowLabel');
+  });
+
   // Which workflow is shown is the page's own state: its local, or the address where a link opens it.
   it('shows the workflow its own state names, read from the workflows contract', () => {
     const local = JSON.stringify(workflowsPage({}));

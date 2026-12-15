@@ -40,7 +40,7 @@ import {
  * there) and Social DNA (each bundle's Shapes, Flows and Views, where the views are edited and from where
  * they are dragged to the Space list). Nico's sidebar, built on `we-tree`.
  *
- * Each group is a query, not a list somebody keeps: a call held, a workflow written, a member joining
+ * Each group is a query, not a list somebody keeps: a call held, a flow written, a member joining
  * — each appears here because it exists. Choosing a row navigates; the view beside the tree draws
  * whatever was chosen. What is selected comes from the address, so arriving by a link lights the same
  * row a click would.
@@ -296,7 +296,7 @@ const calls = group(
 const FLOWS_PAGE = "navigation.spacePath + '/workflows'";
 
 /** The + beside a group's count: make another. */
-export const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => ({
+const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => ({
   type: 'we-tooltip',
   props: { content: tooltip, placement: 'top' },
   children: [
@@ -319,7 +319,7 @@ export const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => (
 const SLOT_PAGES = `{ canvas: '/canvas', channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }`;
 
 /** Show a view in its part, for this reader, and go to that part — `slot` and `view` are expressions. */
-export const showViewIn = (slot: string, view: string): SchemaProp[] => [
+const showViewIn = (slot: string, view: string): SchemaProp[] => [
   { $invoke: 'navigation.setParam', args: [{ $: `'view-' + ${slot}` }, { $: view }] },
   {
     $if: {
@@ -377,7 +377,8 @@ const viewRow = (opts: { placed?: boolean; nested?: boolean; grab?: boolean }): 
   treeRow({
     ...(opts.nested ? { nested: true } : {}),
     ...(opts.grab ? { grab: true } : {}),
-    value: { $: `'view|' + ${VIEW_PAIR}` },
+    // Its own prefix in the Space list, so a view placed there lights that row and not also its row under Views.
+    value: { $: `'${opts.placed ? 'placed' : 'view'}|' + ${VIEW_PAIR}` },
     label: { $: opts.placed ? 'entry.option.name' : "entry.option.name + ' · ' + entry.slot.label" },
     icon: { $: 'entry.option.icon' },
     actions: opts.placed
@@ -498,6 +499,9 @@ const bundleFlows = (bundle: string) => `${bundle}.flows.filter(f, f in ${FLOW_N
 const OWN_SHAPES = `${SPACE_CLASSES}.map(c, c.id).filter(s, !${BUNDLES}.exists(b, s in b.shapes))`;
 const OWN_FLOWS = `${FLOW_NAMES}.filter(f, !${BUNDLES}.exists(b, f in b.flows))`;
 
+/** A shape's icon as its display draws it (a cube for a shape with none), as its page and graph tile do. */
+const SHAPE_ICON = `recordTypes.displays[shape].icon ?? 'cube'`;
+
 /** The + on "This space"'s Shapes: the host's dialog for a new shape. */
 const newShape: RowAction = {
   icon: 'plus',
@@ -584,7 +588,7 @@ const bundleRow = (opts: {
             nested: true,
             value: { $: `'dna|${MODEL}|' + shape` },
             label: { $: 'recordTypes.displays[shape].label ?? shape' },
-            icon: 'circle',
+            icon: { $: SHAPE_ICON },
             iconColor: { $: kindGlyph('shape') },
           }),
         ],
@@ -787,7 +791,7 @@ const onSelect: SchemaProp = [
   },
   {
     $if: {
-      condition: { $: "startsWith(event.detail.value, 'view|')" },
+      condition: { $: "startsWith(event.detail.value, 'view|') || startsWith(event.detail.value, 'placed|')" },
       then: [...chooseView, shutOnPhone],
     },
   },
@@ -810,7 +814,7 @@ const onSelect: SchemaProp = [
  * Where the main view goes once the row it shows is in the dock: the Feed, or the canvas when the
  * docked page is the Feed itself.
  */
-export const MAIN_AFTER_DOCKING = [
+const MAIN_AFTER_DOCKING = [
   `event.detail.value == 'channel|' + spaceSettings.currentSpace.root`,
   `? navigation.spacePath + '/canvas' : ${channelPath('spaceSettings.currentSpace.root')}`,
 ].join(' ');

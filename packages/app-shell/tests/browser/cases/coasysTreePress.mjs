@@ -32,14 +32,15 @@ export async function check({ evaluate, pressAt }) {
     await evaluate(() => new Promise((resolve) => setTimeout(resolve, 250)));
   };
 
-  // Two levels: Social DNA holds the Record types, and Record types holds the classes.
+  // Two levels: Social DNA holds the bundles, "This space" among them, and "This space" holds its
+  // Shapes heading and the shapes under it.
   await press('Social DNA');
-  if (!(await visible('Record types'))) problems.push('pressing Social DNA did not open it');
-  await press('Record types');
-  if (!(await visible('Hive'))) problems.push('pressing Record types did not open it');
-  await press('Record types');
-  if (await visible('Hive')) problems.push('pressing Record types again did not close it');
+  if (!(await visible('This space'))) problems.push('pressing Social DNA did not open it');
+  await press('This space');
+  if (!(await visible('Shapes')) || !(await visible('Hive'))) problems.push('pressing This space did not open it');
+  await press('This space');
+  if (await visible('Hive')) problems.push('pressing This space again did not close it');
   await press('Social DNA');
-  if (await visible('Record types')) problems.push('pressing Social DNA again did not close it');
+  if (await visible('This space')) problems.push('pressing Social DNA again did not close it');
   return problems;
 }

@@ -1,8 +1,9 @@
 /**
  * Copying a page into the space, for everyone in it.
  *
- * Two doors lead here: the editor's "make your own copy" card and editing a built-in page. Both mean
- * the space keeps its own copy, so the copy is made here, once. The copy goes into the space's
+ * The editor's owner card is the door: its "make your own copy" card, shown for a page the space
+ * cannot change where it is, makes the space's own copy, so the copy is made here, once. The sidebar
+ * has no copy button of its own: a new view starts from the + beside Views. The copy goes into the space's
  * templates (a section only one member could see would leave two people reading one address and
  * getting different pages). A section's copy takes its position in the section list. A slot's page is
  * infrastructure and is never replaced: its copy is a new view, named after the page with " copy",
@@ -35,10 +36,10 @@ export const resolveView = (
 
 /**
  * Where the community's choice for a slot's page is kept: the slot's id, or null for a slot that
- * takes any record, whose choices are kept per kind of record. Empty for a view that is not a
- * slot's page.
+ * takes any record, whose choices are kept per kind of record. An empty string for a view that is
+ * not a slot's page.
  */
-export const slotKeyOf = (space: Pick<SpaceStore, 'slotViewPool'>, id: string): string | null => {
+const slotKeyOf = (space: Pick<SpaceStore, 'slotViewPool'>, id: string): string | null => {
   const slot = slotOfViewId(id);
   if (!slot) return '';
   const draws = drawsOf(space.slotViewPool().find((view) => view.id === id)?.schema)[0];

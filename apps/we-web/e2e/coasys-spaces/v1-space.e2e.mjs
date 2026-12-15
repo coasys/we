@@ -59,18 +59,15 @@ vertical('V1 space: create, invite, join', (v) => {
       { timeout: 60_000, what: 'the ConversationTopic and Delivery workflows, installed with the space' },
     );
     assert.ok(workflows.some((w) => w.name === 'Delivery'));
-    // The space's record types are listed in the tree, under Social DNA's Record types; a class's records
-    // are on its own page, opened from its row. Rows are opened from the keyboard, as the tree is.
+    // Social DNA holds a row for each bundle the space has and "This space"; each opens into Shapes,
+    // Flows and Views headings, and a shape's page is opened from its row. Rows are opened from the
+    // keyboard, as the tree is.
     const { page } = alice;
     await openSpacePath(page, shared, '/dna');
-    for (const group of [/^Social DNA$/, /^Record types \d+/]) {
+    for (const group of [/^Social DNA$/, /^This space\b/]) {
       await treeRow(page, group).first().press('ArrowRight', { timeout: 60_000 });
     }
-    // Social DNA's third area is Templates, holding Themes, Views and Blocks.
-    await treeRow(page, /^Templates\b/)
-      .first()
-      .press('ArrowRight', { timeout: 60_000 });
-    for (const row of [/^Themes\b/, /^Views\b/, /^Blocks\b/]) {
+    for (const row of [/^Shapes$/, /^Flows$/, /^Views$/]) {
       await treeRow(page, row).first().waitFor({ timeout: 30_000 });
     }
     // WE's vocabulary classes are not in the tree; the page of one is opened by its address.

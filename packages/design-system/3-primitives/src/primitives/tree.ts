@@ -65,10 +65,10 @@ const TREE_STYLES = css`
  * `selected` and the matching item marks itself, so a selection driven by the address stays in step.
  */
 /** How far a press on a row travels, in pixels, before it is a drag out of the tree and not a click. */
-export const ROW_DRAG_PX = 6;
+const ROW_DRAG_PX = 6;
 
 /** What `rowdrag` carries: the row, what it reads as, and the pointer where it crossed the threshold. */
-export interface RowDrag {
+interface RowDrag {
   value: string;
   /** What the row is called (its `label`), as type-to-find reads it — what a page taken from it is titled. */
   label: string;
