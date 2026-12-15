@@ -45,6 +45,32 @@ export interface FunctionCatalogCase {
 }
 
 const U = { $undefined: true } as const;
+/** The community preset as `spaceSettings.policy` hands it to a member holding no role: the rules `canAt` cases judge under. */
+const COMMUNITY_VIEW: EncodedValue = {
+  loaded: true,
+  format: 1,
+  frozen: false,
+  me: 'did:me',
+  roles: [],
+  permissions: [
+    { action: '*.create', by: ['member'], except: [{ role: 'muted' }] },
+    { action: '*.edit', by: ['author', { role: 'admin' }], except: [{ role: 'muted' }] },
+    { action: '*.delete', by: ['author', { role: 'moderator' }, { role: 'admin' }] },
+    { action: '*.*.add', by: ['member'], except: [{ role: 'muted' }] },
+    { action: '*.*.remove', by: ['member'], except: [{ role: 'muted' }] },
+    { action: '*.start', by: ['member'], except: [{ role: 'muted' }] },
+    { action: '*.*.propose', by: ['member'], except: [{ role: 'muted' }] },
+    { action: '*.*.vote', by: ['member'], except: [{ role: 'muted' }] },
+    { action: 'TaskBlock.edit', by: ['author', { role: 'admin' }], except: [{ role: 'muted' }] },
+    {
+      action: 'TaskBlock.edit',
+      by: ['member'],
+      except: [{ role: 'muted' }],
+      when: { change: { only: ['status'] } },
+    },
+    { action: 'Policy.edit', by: [{ role: 'admin' }] },
+  ],
+};
 const H = (
   name: string,
   options: EncodedValue,
@@ -302,6 +328,74 @@ const CASES: FunctionCatalogCase[] = [
     undefined,
     { persons: { 'did:k1': 'did:p', 'did:k3': 'did:q' } },
   ),
+  /* ---- canAt: every action on a record, open or closed with why ---- */
+  // Somebody else's card under the community rules: only its status may be changed, and it cannot be deleted.
+  H('canAt', {
+    policy: COMMUNITY_VIEW,
+    record: { id: 't:1', author: 'did:them', status: 'todo' },
+    entity: 'TaskBlock',
+    recordType: { relations: ['mentions'] },
+  }),
+  // A record going through a workflow, with somebody else's ask waiting: agreeing is a vote, and whose
+  // asks count is read from the rows passed; the step's evidence is not there, so the other move is closed.
+  H('canAt', {
+    policy: COMMUNITY_VIEW,
+    record: { id: 't:1', author: 'did:me' },
+    workflows: [
+      {
+        definition: {
+          name: 'review',
+          entities: [],
+          states: [
+            { name: 'draft' },
+            {
+              name: 'done',
+              requires: [
+                { kind: 'approvals', count: 2, from: { entity: 'Reviewer', agentField: 'agent', recordField: 'task' } },
+              ],
+            },
+            { name: 'shipped', requires: [{ kind: 'evidence', entity: 'Release', via: { field: 'of' } }] },
+          ],
+          transitions: [
+            { from: 'draft', to: 'done' },
+            { from: 'draft', to: 'shipped' },
+          ],
+        },
+        item: { record: 't:1', state: 'draft', waiting: [{ to: 'done', approvers: ['did:them'] }], stalled: false },
+      },
+    ],
+    related: { Reviewer: [{ agent: 'did:me', task: 't:1' }], Release: [] },
+  }),
+  // Not in a workflow yet: putting it in is the one workflow action.
+  H('canAt', {
+    policy: COMMUNITY_VIEW,
+    record: { id: 't:1', author: 'did:me' },
+    workflows: [
+      {
+        definition: { name: 'review', entities: [], states: [{ name: 'draft' }], transitions: [] },
+        item: null,
+      },
+    ],
+  }),
+  // An append-only kind: kept as written, whatever the rules allow.
+  H('canAt', {
+    policy: COMMUNITY_VIEW,
+    record: { id: 'g:1', author: 'did:me' },
+    entity: 'RoleGrant',
+    recordType: { relations: [], appendOnly: true },
+  }),
+  // Before the rules arrive: pending, never refused.
+  H('canAt', { policy: { loaded: false }, record: { id: 't:1', author: 'did:me' }, entity: 'TaskBlock' }),
+  // A board's worth at once, by id; a row with no id is no record.
+  H('canAt', {
+    policy: COMMUNITY_VIEW,
+    records: [{ id: 't:1', author: 'did:me' }, { id: 't:2', author: 'did:them' }, { title: 'no id' }],
+    entity: 'TaskBlock',
+  }),
+  // Actions named at the space, as `can` asks.
+  H('canAt', { policy: COMMUNITY_VIEW, actions: ['TaskBlock.create', 'Policy.edit'] }),
+  H('canAt', { entity: 'TaskBlock' }),
+  H('canAt', U),
   /* ---- signalTypesByUse with an order settled earlier ---- */
   // The settled order wins over use, whatever the counts now say.
   H('signalTypesByUse', {

@@ -50,6 +50,7 @@ import {
   TypeStyle,
   VideoBlock,
   WeNode,
+  Wiring,
 } from './entities';
 import { moduleOfModel } from './manifestCompiler';
 import { entityNameOfClass } from './recordTypes';
@@ -332,6 +333,11 @@ export const SPACE_MODELS = [
     themselves would govern nobody.
   */
   Policy,
+  /*
+    Which of the space's roles and kinds of involvement fill each app's slots, a version per record.
+    Shared, for the policy's reason: a wiring one member kept would decide nobody's agreement.
+  */
+  Wiring,
 ] as const;
 
 /**

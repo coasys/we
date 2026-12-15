@@ -3,7 +3,7 @@
  * newest one somebody was allowed to write, and the write check refuses what the rules do not allow.
  */
 import { evaluate, type Policy, PolicyRefusal, validatePolicy } from '@we/backend-shared';
-import type { EntityWrite } from '@we/entities';
+import { type EntityClass, type EntityWrite, type FlowAction, registerDynamicEntities } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -11,6 +11,7 @@ import {
   actorFacts,
   canFrom,
   COMMUNITY_POLICY,
+  createFlowCheck,
   createPolicyCheck,
   describePolicy,
   type GovernedSpace,
@@ -38,9 +39,11 @@ const standing: SpaceStanding = {
 const judge = (policy: Policy, person: string, request: Parameters<typeof evaluate>[1]) =>
   evaluate(policy, request, actorFacts(standing, person));
 
-const catalogue = Object.fromEntries(
-  Object.entries(CORE_MANIFEST.entities).map(([name, entity]) => [name, Object.keys(entity.relations ?? {})]),
-);
+const catalogue = {
+  entities: Object.fromEntries(
+    Object.entries(CORE_MANIFEST.entities).map(([name, entity]) => [name, Object.keys(entity.relations ?? {})]),
+  ),
+};
 
 describe('the presets', () => {
   it('are sound, and name only entities and relations the space has', () => {
@@ -56,6 +59,16 @@ describe('the presets', () => {
     expect(judge(OPEN_POLICY, 'did:ann', { action: 'Policy.edit' })?.reason).toBe('not-permitted');
     expect(judge(OPEN_POLICY, 'did:ann', { action: 'RoleGrant.create' })?.reason).toBe('not-permitted');
     expect(judge(OPEN_POLICY, 'did:admin', { action: 'RoleGrant.create' })).toBeNull();
+    expect(judge(OPEN_POLICY, 'did:ann', { action: 'Wiring.edit' })?.reason).toBe('not-permitted');
+    expect(judge(OPEN_POLICY, 'did:admin', { action: 'Wiring.edit' })).toBeNull();
+  });
+
+  it('open: every member may put records into workflows and ask for moves; only admins set the space up for apps', () => {
+    for (const action of ['review.start', 'review.done.propose', 'review.done.vote', 'review.complete'])
+      expect(judge(OPEN_POLICY, 'did:ann', { action })).toBeNull();
+    expect(judge(OPEN_POLICY, 'did:ann', { action: 'Bundle.install' })?.reason).toBe('not-permitted');
+    expect(judge(OPEN_POLICY, 'did:admin', { action: 'Bundle.install' })).toBeNull();
+    expect(judge(OPEN_POLICY, 'did:admin', { action: 'Bundle.uninstall' })).toBeNull();
   });
 
   describe('community', () => {
@@ -108,6 +121,18 @@ describe('the presets', () => {
       );
       expect(judge(P, 'did:muted', { action: 'CollectionBlock.delete', author: 'did:muted' })).toBeNull();
     });
+
+    it('lets members ask for moves and agree with them, and not the muted', () => {
+      for (const action of ['TaskStates.start', 'TaskStates.done.propose', 'review.done.vote', 'review.complete']) {
+        expect(judge(P, 'did:ann', { action })).toBeNull();
+        expect(judge(P, 'did:muted', { action })?.reason).toBe('not-permitted');
+      }
+    });
+
+    it('keeps setting the space up for apps to its admins', () => {
+      expect(judge(P, 'did:ann', { action: 'Bundle.install' })?.reason).toBe('not-permitted');
+      expect(judge(P, 'did:admin', { action: 'Bundle.install' })).toBeNull();
+    });
   });
 });
 
@@ -157,6 +182,17 @@ describe('policyInForce', () => {
     expect(policyInForce(late, history)).toEqual(COMMUNITY_POLICY);
   });
 
+  it('takes the newest version that parses, whoever wrote it, where nobody is held to the rules', () => {
+    const versions = [
+      { id: 'v1', author: 'did:admin', createdAt: 1, document: doc(OPEN_POLICY) },
+      { id: 'v2', author: 'did:ann', createdAt: 2, document: doc(COMMUNITY_POLICY) },
+      { id: 'v3', author: 'did:ann', createdAt: 3, document: 'not a policy' },
+    ];
+    expect(policyInForce(versions, standing, false)).toEqual(COMMUNITY_POLICY);
+    // Judged in full again once they are enforced.
+    expect(policyInForce(versions, standing, true)).toEqual(OPEN_POLICY);
+  });
+
   it('judges a version by the one before it, so no version can approve itself', () => {
     const anyoneEdits: Policy = { format: 1, permissions: [{ action: 'Policy.edit', by: ['member'] }] };
     const versions = [{ id: 'v1', author: 'did:ann', createdAt: 1, document: doc(anyoneEdits) }];
@@ -201,6 +237,22 @@ describe('the write check', () => {
     });
     expect(record).toHaveBeenCalled();
     await expect(setup('did:bob')(write({ kind: 'delete', id: 'p1', record }))).resolves.toBeUndefined();
+  });
+
+  it('judges a write to a governance record by its class, not its name', async () => {
+    const open = (me: string) => setup(me, { ...standing, policy: OPEN_POLICY });
+    // WE's own: every write to a wiring is the governance action, which only admins take.
+    await expect(open('did:ann')(write({ entity: 'Wiring' }))).rejects.toMatchObject({
+      refusal: { reason: 'not-permitted', action: 'Wiring.edit' },
+    });
+    await expect(open('did:admin')(write({ entity: 'Wiring' }))).resolves.toBeUndefined();
+    // A class the write goes to that is not WE's governance class is an ordinary write.
+    registerDynamicEntities('uuid-guild', {
+      Guild: Object.assign(class {}, {
+        generateSHACL: () => ({ shape: { targetClass: 'https://example.org/guild#Guild' } }),
+      }) as unknown as EntityClass,
+    });
+    await expect(open('did:ann')(write({ dataset: { uuid: 'uuid-guild' }, entity: 'Guild' }))).resolves.toBeUndefined();
   });
 
   it('judges an edit by the fields it changes', async () => {
@@ -253,6 +305,62 @@ describe('the write check', () => {
   });
 });
 
+describe('the flow check', () => {
+  const reviewersOnly: Policy = {
+    ...COMMUNITY_POLICY,
+    permissions: [
+      ...COMMUNITY_POLICY.permissions,
+      { action: 'review.done.propose', by: [{ role: 'moderator' }] },
+      { action: 'review.done.vote', by: ['author'] },
+    ],
+  };
+  const setup = (me: string, space: GovernedSpace | null | Error = { ...standing, policy: reviewersOnly }) =>
+    createFlowCheck({
+      me: async () => me,
+      personOf: async (did) => did,
+      space: async () => {
+        if (space instanceof Error) throw space;
+        return space;
+      },
+    });
+  const action = (over: Partial<FlowAction>): FlowAction => ({
+    dataset: {},
+    workflow: 'review',
+    verb: 'start',
+    id: 't1',
+    entities: ['TaskBlock'],
+    ...over,
+  });
+
+  it('lets members put records in and ask, under the preset, without reading the record', async () => {
+    const record = vi.fn(() => Promise.resolve({ author: 'did:bob' }));
+    await expect(setup('did:ann')(action({ record }))).resolves.toBeUndefined();
+    await expect(setup('did:ann')(action({ verb: 'propose', to: 'doing', record }))).resolves.toBeUndefined();
+    expect(record).not.toHaveBeenCalled();
+    await expect(setup('did:muted')(action({ verb: 'propose', to: 'doing' }))).rejects.toMatchObject({
+      refusal: { reason: 'not-permitted', action: 'review.doing.propose' },
+    });
+  });
+
+  it('keeps a move named exactly to those it names, reading the record for its author', async () => {
+    await expect(setup('did:ann')(action({ verb: 'propose', to: 'done' }))).rejects.toBeInstanceOf(PolicyRefusal);
+    await expect(setup('did:mod')(action({ verb: 'propose', to: 'done' }))).resolves.toBeUndefined();
+    const record = vi.fn(() => Promise.resolve({ author: 'did:bob' }));
+    await expect(setup('did:ann')(action({ verb: 'vote', to: 'done', record }))).rejects.toMatchObject({
+      refusal: { reason: 'not-permitted', action: 'review.done.vote' },
+    });
+    await expect(setup('did:bob')(action({ verb: 'vote', to: 'done', record }))).resolves.toBeUndefined();
+    expect(record).toHaveBeenCalled();
+  });
+
+  it('judges nothing outside a space, and refuses everything while the rules cannot be read', async () => {
+    await expect(setup('did:muted', null)(action({}))).resolves.toBeUndefined();
+    await expect(setup('did:ann', new Error('offline'))(action({}))).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'review.start' },
+    });
+  });
+});
+
 describe('canFrom', () => {
   it('answers what the write check would, from the view a template holds', () => {
     const view = (me: string) => policyView(COMMUNITY_POLICY, standing, me, true);
@@ -297,5 +405,22 @@ describe('describePolicy', () => {
       'Members, except anyone muted, may edit tasks, changing only the status.',
     );
     expect(describePolicy(COMMUNITY_POLICY)).toContain('Admins may delete the space.');
+    expect(describePolicy(COMMUNITY_POLICY)).toContain(
+      'Members, except anyone muted, may ask for moves in any workflow.',
+    );
+    expect(describePolicy(COMMUNITY_POLICY)).toContain('Admins may set the space up for apps.');
+    const flows = {
+      format: 1,
+      permissions: [
+        { action: 'review.done.vote', by: ['member' as const] },
+        { action: 'review.*', by: ['member' as const] },
+        { action: 'review.start', by: ['member' as const] },
+      ],
+    };
+    expect(describePolicy(flows)).toEqual([
+      'Members may agree to moves to done in the review workflow.',
+      'Members may do anything in the review workflow.',
+      'Members may put records into the review workflow.',
+    ]);
   });
 });

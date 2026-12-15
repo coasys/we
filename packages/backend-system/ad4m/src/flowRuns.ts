@@ -37,6 +37,10 @@ export interface EngineProposal {
   proposer: string;
   /** Everyone who has asked for this move on this proposal, the proposer first. */
   voters: string[];
+  /** Everyone whose last vote on it is against it — WE's own signed link, which the engine does not read. */
+  rejecters?: string[];
+  /** Everyone whose last vote on it abstains — likewise. */
+  abstainers?: string[];
   rationale?: string;
   proposedAt?: number;
   /** The move happened — history, not a question still open. */
@@ -98,10 +102,25 @@ export function openMoves(proposals: readonly EngineProposal[], run: Run): OpenM
         ...(proposal.proposedAt !== undefined ? { askedAt: proposal.proposedAt } : {}),
         ...(proposal.rationale ? { note: proposal.rationale } : {}),
       });
-      continue;
+    } else {
+      move.proposals.push(proposal.id);
+      for (const voter of proposal.voters) if (!move.approvers.includes(voter)) move.approvers.push(voter);
     }
-    move.proposals.push(proposal.id);
-    for (const voter of proposal.voters) if (!move.approvers.includes(voter)) move.approvers.push(voter);
+    const open = byTarget.get(proposal.to)!;
+    for (const [key, list] of [
+      ['rejecters', proposal.rejecters],
+      ['abstainers', proposal.abstainers],
+    ] as const) {
+      for (const voter of list ?? []) {
+        const held = (open[key] ??= []);
+        if (!held.includes(voter)) held.push(voter);
+      }
+    }
+  }
+  // A person's last vote is one value: whoever votes against a move or abstains does not also accept it.
+  for (const move of byTarget.values()) {
+    const other = new Set([...(move.rejecters ?? []), ...(move.abstainers ?? [])]);
+    if (other.size) move.approvers = move.approvers.filter((voter) => !other.has(voter));
   }
   return [...byTarget.values()];
 }

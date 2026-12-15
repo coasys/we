@@ -523,10 +523,19 @@ export const storeEntries: StoreEntry[] = [
       canAdministerCurrentSpace: { type: 'boolean' },
       policy: {
         type: 'object',
-        properties: ['loaded', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences', 'rules'],
+        properties: ['loaded', 'enforced', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences', 'rules'],
       },
+      wirings: { type: 'array' },
     },
-    actions: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset', 'setPolicyRule', 'removePolicyRule'],
+    actions: [
+      'createRole',
+      'grantRole',
+      'revokeRole',
+      'setPolicyPreset',
+      'setPolicyRule',
+      'removePolicyRule',
+      'rewire',
+    ],
   },
   {
     name: 'shapeStore',
@@ -981,7 +990,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       myModuleSettings:
         'SettingRow[] — the same rows, for what THIS AGENT has decided in THIS space. Private, held in the root dataset. The most specific of the four levels',
       policy:
-        "Policy — the space on screen's policy, as read for this person: what can() decides from. Hide a control the viewer may not use with { $: \"can({ action: 'CollectionBlock.delete', record: post })\" }; the write is judged again when it is made",
+        "Policy — the space on screen's policy, as read for this person: what can() and canAt() decide from (canAt({ record, entity }) lists every action on a record, open or closed with why). Hide a control the viewer may not use with { $: \"can({ action: 'CollectionBlock.delete', record: post })\" }; the write is judged again when it is made",
     },
     actions: {
       prepareSpaceImage:
@@ -1069,13 +1078,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       workflowsAvailable:
         'boolean — this space has workflows at all: its backend offers them and it is a WE space. Gate a Workflows route or a "Start workflow" control on it',
       capabilities:
-        "{ requirements, enforcement, sealedEvidence, contention } | null — what this backend can do with workflows. `requirements` lists the kinds of rule it enforces ('approvals', 'evidence'); `enforcement` is 'server' (one authority applies every rule) or 'peers' (every member's software applies them, so a member running other software can write past one — say so beside a rule); `contention` is 'stall' when two moves out of one step both agreed leave a record stuck until somebody withdraws, or 'first' when the earlier wins",
+        "{ requirements, enforcement, sealedEvidence, contention } | null — what this backend can do with workflows. `requirements` lists the kinds of rule it enforces ('approvals', 'evidence', 'consensus' where a step may ask for a ratio, a majority, everyone or no objection rather than a count, and 'completion' where a final step may call a declared operation when a record enters it — `onComplete: { call, args }` on the step, args read from `this` (the record) and `receipt` (the move), the operation reading only the record and what its relations reach; and 'runs' where a run may be opened apart from a record, which an operation declaring `agreement` needs: invoking it ends pending until others agree); `enforcement` is 'server' (one authority applies every rule) or 'peers' (every member's software applies them, so a member running other software can write past one — say so beside a rule); `contention` is 'stall' when two moves out of one step both agreed leave a record stuck until somebody withdraws, or 'first' when the earlier wins",
       list: "{ name, label, editable, records, running, archived, entities, steps, moves }[] — every workflow in the space, archived ones included, by label. `running` is how many of its records are not at a final step, live from the watched records (0 for an archived one). `editable` is false for one written by something that uses more than this editor shows, and for the task-state workflow (vocabulary.taskFlow), which the space's task states write and is edited in the space's settings; `entities` are the entity names one may be started on, empty for any record; `records` is how many records are going through it; `steps` ({ name, label, final }[]) and `moves` ({ from, to }[]) are its definition once read — what a map of the space's workflows draws. The ones a record can be started on: `workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow)`",
-      runs: 'Record<workflow, { record, state, since, lastActivity, waiting, stalled }[]> — by workflow, every record going through each workflow not put away, the task-state one included: where it stands, and the moves asked for out of there ({ to, approvers, askedAt, note }). A board passes `workflows.runs[vocabulary.taskFlow]` to arrangedBoard as runs',
+      runs: 'Record<workflow, { record, state, since, lastActivity, waiting, stalled }[]> — by workflow, every record going through each workflow not put away, the task-state one included: where it stands, and the moves asked for out of there ({ to, approvers, rejecters, abstainers, askedAt, note }). A board passes `workflows.runs[vocabulary.taskFlow]` to arrangedBoard as runs',
       byRecord:
-        'Record<recordId, { workflow, label, state, stateLabel, waiting, stalled, next, asks }[]> — by record, every workflow not put away it is going through, the task-state one included, and where it stands: what a chip on a card shows. `next` ({ name, label }[]) is where it may be asked to go, for move; `asks` ({ to, toLabel, approvers, needs, note, mine }[]) the moves waiting on agreement — offer withdraw where `mine`, move to the same `to` to agree. Read as `workflows.byRecord[card.id]`, which is undefined for a record in none; leave out `vocabulary.taskFlow` where the card shows its state already',
+        'Record<recordId, { workflow, label, state, stateLabel, waiting, stalled, next, asks }[]> — by record, every workflow not put away it is going through, the task-state one included, and where it stands: what a chip on a card shows. `next` ({ name, label }[]) is where it may be asked to go, for move; `asks` ({ to, toLabel, approvers, rejecters, needs, note, mine }[]) the moves waiting on agreement — offer withdraw where `mine`, move to the same `to` to agree, reject to vote against. Read as `workflows.byRecord[card.id]`, which is undefined for a record in none; leave out `vocabulary.taskFlow` where the card shows its state already',
       details:
-        "Record<workflow, { name, label, hint, entities, editable, archived, rule, definition, steps, transitions, records, recordsStatus }> — by name, every workflow not put away, once its definition is read. Which one a page shows is the page's own state: `workflows.details[local.flow]` (the kit's WORKFLOW(name)). `definition` is the workflow as stored — what workflowDraftOpen opens an edit from, and what workflowLanes lays out as lanes to draw. `steps` are { name, label, final, approvals, approverKind, approverLabel, evidence, requires, hint, alsoFrom }, `requires` being each thing entering it takes as a short phrase; `transitions` every move it allows, { from, to, fromLabel, toLabel }; `rule` is 'next', 'next-and-back' or 'any'. `records` are what is going through it, newest first: { id, record, title, kind, startedAt, state, stateLabel, stalled, waiting, walk, next }, `title` what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `startedAt` an ISO date for a we-timestamp (empty when unknown), `walk` its path as { name, label, at } with `at` 'done', 'current' or 'ahead' — a stepper — and `next` where it may be asked to go, `waiting` each move asked for { to, toLabel, approvers, needs, note, mine }. `recordsLoaded` says the records have been read — gate anything offered only for a workflow with none on it",
+        "Record<workflow, { name, label, hint, entities, editable, archived, rule, definition, steps, transitions, records, recordsStatus }> — by name, every workflow not put away, once its definition is read. Which one a page shows is the page's own state: `workflows.details[local.flow]` (the kit's WORKFLOW(name)). `definition` is the workflow as stored — what workflowDraftOpen opens an edit from, and what workflowLanes lays out as lanes to draw. `steps` are { name, label, final, approvals, approverKind, approverLabel, evidence, requires, hint, alsoFrom }, `requires` being each thing entering it takes as a short phrase; `transitions` every move it allows, { from, to, fromLabel, toLabel }; `rule` is 'next', 'next-and-back' or 'any'. `records` are what is going through it, newest first: { id, record, title, kind, startedAt, state, stateLabel, stalled, waiting, walk, next }, `title` what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `startedAt` an ISO date for a we-timestamp (empty when unknown), `walk` its path as { name, label, at } with `at` 'done', 'current' or 'ahead' — a stepper — and `next` where it may be asked to go, `waiting` each move asked for { to, toLabel, approvers, rejecters, needs, note, mine }. `recordsLoaded` says the records have been read — gate anything offered only for a workflow with none on it",
       active:
         '{ id, workflow, label, record, title, kind, state, stateLabel, lastActivity, waiting, stalled }[] — what is going on: every record still going through a workflow it can be started on, across all of them, latest activity first; a record in two workflows is two rows. `lastActivity` is an ISO date, empty where unknown. The task workflow is not among them: the board is where a task is',
       moves:
@@ -1088,9 +1097,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       remove:
         '(name: string): deletes a workflow nothing is going through. Refused as save is, and for one a record is still in: archive that instead (ops.core.setWorkflowArchived), which keeps its records',
       start: '(workflow: string, record: string): puts a record through a workflow, at its first step. Anybody may',
-      move: "(workflow: string, record: string, to: string, note?: string): asks for a record to move — the same call whether the viewer is first to ask or agreeing with somebody who did. Resolves with 'moved', 'already-there', 'waiting', 'already-approved', 'not-allowed', 'unmet', 'stalled' or 'slow', and says the unhappy ones in a toast itself. For the task-state workflow (vocabulary.taskFlow) it is how a task's state changes where a state asks for agreement: once the move has happened its status is written; a board chains ops.core.moveCard on 'moved' to place the card. A task's status written directly into a state that asks for agreement is refused",
+      move: "(workflow: string, record: string, to: string, note?: string): asks for a record to move — the same call whether the viewer is first to ask or agreeing with somebody who did. Resolves with 'moved', 'already-there', 'waiting', 'already-approved', 'held' (the ask agreed a move into a final step that calls an operation, and completing it was refused to the viewer or the operation failed; the ask stays recorded), 'not-allowed', 'unwired' (the step counts an app's slot nobody fills here yet), 'unmet', 'stalled' or 'slow', or the space policy's own reason ('not-permitted', 'condition', 'unreadable') when its rules do not let the viewer ask, and says the unhappy ones in a toast itself. Asking replaces any vote of the viewer's against the move. For the task-state workflow (vocabulary.taskFlow) it is how a task's state changes where a state asks for agreement: once a task has a run its state is read from the run, and nothing is written to its status; a board chains ops.core.moveCard with keepState: true on 'moved' to place the card. A task's status written directly into a state that asks for agreement is refused",
+      reject:
+        "(workflow: string, record: string, to: string): votes against a move somebody has asked for — the viewer's last vote on it counts, so an ask of theirs for it goes. Resolves 'waiting' once recorded, 'not-asked' when nobody has asked for that move, or the policy's reason (judged as the vote it is). Never moves the record; whether it stops the move is the step's rule (a count ignores it, a majority weighs it, noVeto is stopped by it)",
+      abstain:
+        "(workflow: string, record: string, to: string): abstains on a move somebody has asked for — neither for nor against, as the viewer's last vote. As reject otherwise",
       withdraw:
-        "(workflow: string, record: string): takes back the viewer's own asks on a record's waiting moves, never anybody else's, never a move that happened. The task-state workflow included",
+        "(workflow: string, record: string): takes back the viewer's own votes (for, against, abstaining) on a record's waiting moves, never anybody else's, never a move that happened. The task-state workflow included",
     },
   },
   history: {
@@ -1743,8 +1756,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   },
   policyStore: {
     state: {
+      wirings:
+        "[{ bundle, slots: [{ slot, kind, hint, to, uses }] }] — which of the space's roles and kinds of involvement fill each installed app's slots, one entry per app that declares any. kind is 'role' (filled by a role's slug) or 'part' (by a kind of involvement's slug, the people holding that part in the record moved); to is absent while the slot is unwired, and a workflow step counting an unwired slot refuses every ask as 'unwired'; uses lists the { workflow, state } steps that count it. Change one with rewire",
       policy:
-        "{ loaded, preset, permissions, frozen, me, roles, sentences, rules } — the space's policy in force: who may do what to its records. To decide whether to offer a control, ask can(), which judges under this policy without being passed it: { $: \"can({ action: 'CollectionBlock.delete', record: post })\" }; why() answers the reason it would be refused, or null. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `rules` is each permission as { index, says, action }, for a page listing one rule per row; `roles` are the viewer's, admin included while they administer the space. A write the policy does not allow is refused when it is made whatever a template offered — its handler's onRefused receives the refusal as result, with result.why and result.message",
+        "{ loaded, enforced, preset, permissions, frozen, me, roles, sentences, rules } — the space's policy in force: who may do what to its records. To decide whether to offer a control, ask can() — or canAt({ record, entity }) for every action a record has, each open or closed with why — which judge under this policy without being passed it: { $: \"can({ action: 'CollectionBlock.delete', record: post })\" }; why() answers the reason it would be refused, or null. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `enforced` is false where the backend does not hold people to them yet, when can() and canAt() allow everything; `rules` is each permission as { index, says, action }, for a page listing one rule per row; `roles` are the viewer's, admin included while they administer the space. A write the policy does not allow is refused when it is made whatever a template offered — its handler's onRefused receives the refusal as result, with result.why and result.message",
     },
     actions: {
       createRole:
@@ -1759,6 +1774,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "({ what, verb, who }): sets who alone may take one action, as a new version of the rules. what is an entity name or '*' for anything; verb is 'create', 'edit' or 'delete'; who is 'member', 'author', 'anyone' or a role's slug. Replaces the permission naming exactly that action, or adds one: permissions on one action add up, so 'only admins may delete' takes the members' away. Judged like setPolicyPreset, and refused when the rules would lock everybody out of changing them",
       removePolicyRule:
         '(index: number): takes out the permission at that place in policy.rules, as a new version of the rules. Judged like setPolicyPreset',
+      rewire:
+        "(bundle: string, slot: string, to: string): fills one of an installed app's slots in the space on screen — a role's slug for a role slot, a kind of involvement's slug for a part slot — or leaves it unwired with ''. Writes a new version of the app's Wiring and installs its workflows here again, so the steps counting the slot count what now fills it. Only whoever may take Wiring.edit (admins, by default); rejects otherwise, in a toast",
     },
   },
   recordStore: {
@@ -2300,10 +2317,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       pendingInstall:
         '{ name, icon, version, author, fileName, updates, unchanged, newInVersion, adds, capabilities, blocked, modulesToTurnOn, modulesNotInBuild, recordTypes, needsSpace, display } | null — the app an install prompt is asking about, everything already in the words a person reads. `author` is what the file claims and nothing attests to it; `updates` is the version already installed, empty for a first install; `unchanged` says the file is the one the installed version came from, by content rather than version, so installing it would change nothing and the prompt offers nothing to press; `newInVersion` ({ capabilities, modules, recordTypes }) is, on an update, what this version asks for that the installed one was never agreed to — each empty when nothing is, and null on a first install or where no agreement was recorded; `needsSpace` says it brings record types or sections, so the prompt lists spaceChoices; `display` is `ours` (every space opens in the app’s template while it is in use) or `theirs`. Host chrome only: an app must never draw the prompt vouching for it',
       installed:
-        '{ id, name, icon, version, from, setUp }[] — the apps this agent has installed (`from: file`) and those built into the deployment (`from: deployment`, which cannot be removed). `setUp` says whether the spaces this agent runs have the record types and sections the app needs: `done` (all of them), `available` (offer openSetUp) or `none` (it needs nothing, or this agent runs no space)',
+        '{ id, name, icon, version, from, setUp }[] — the apps this agent has installed (`from: file`) and those built into the deployment (`from: deployment`, which cannot be removed). `setUp` says whether the spaces this agent may set up for an app have the record types and sections the app needs: `done` (all of them), `available` (offer openSetUp) or `none` (it needs nothing, or this agent may set up no space)',
       busy: 'boolean — an install, a set-up or a removal is in flight',
       spaceChoices:
-        '{ id, name, avatar, chosen, done, here }[] — the spaces this agent runs, for the app the install prompt or the set-up picker is about; empty with neither open. A checklist: `chosen` is ticked (toggleSpace), `done` is already set up and has nothing to tick, `here` is the space on screen — ticked to start with, since that is where somebody asked from',
+        '{ id, name, avatar, chosen, done, here }[] — the spaces whose rules let this agent set them up for an app (Bundle.install; admins under the presets), for the app the install prompt or the set-up picker is about; empty with neither open. A checklist: `chosen` is ticked (toggleSpace), `done` is already set up and has nothing to tick, `here` is the space on screen — ticked to start with, since that is where somebody asked from',
       setUpPicker:
         '{ id, name, icon } | null — the app the set-up picker is open for. Its non-nullness is what mounts the picker',
       marketplaceLoading:
@@ -2321,10 +2338,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       cancelInstall: '(): closes the install prompt without installing. Does nothing while an install is running',
       toggleSpace: '(spaceId: string): ticks or unticks one space in spaceChoices',
       openSetUp:
-        '(bundleId: string): opens the set-up picker for an app, with the space on screen ticked when this agent runs it',
+        '(bundleId: string): opens the set-up picker for an app, with the space on screen ticked when this agent may set it up',
       closeSetUp: '(): closes the set-up picker without setting anything up',
       confirmSetUp:
-        '(): adds the picker’s app’s record types to every ticked space, copies its views in and switches them on — for everybody in each. Only spaces this agent runs are ever offered',
+        '(): adds the picker’s app’s record types to every ticked space, copies its views in and switches them on — for everybody in each. Only spaces whose rules let this agent set them up are ever offered, and each is judged again at the press',
       removeBundle:
         '(bundleId: string): removes an installed app: its app, templates and theme. Never its record types, which hold the records people made with it',
       publishSpace:

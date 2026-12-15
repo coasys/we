@@ -284,6 +284,11 @@ RoleRevocation extends Ad4mModel:
   Fields:
   - grant: string (required) [we://revoked_grant]
 
+Wiring extends Ad4mModel:
+  Fields:
+  - bundle: string (required) [we://wired_bundle]
+  - slots: json (required) [we://wired_slots]
+
 Policy extends Ad4mModel:
   Fields:
   - document: json (required) [we://policy_document]
@@ -679,8 +684,8 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: creates a ReadMarker; deletes a ReadMarker; edits a ReadMarker (may write many records in one call, destructive)
 
-- ops.core.moveCard — Move a card from one column to another, in one transaction: it leaves the first, joins the second (where it was dropped, or at the end), and takes the second’s state when that column is bound to one.
-  Params: to: string (required) — The column it joins.; from: string — The column it leaves.; card: string (required) — The card.; ids: list — The joined column’s order with the card where it was dropped. Omit to append.
+- ops.core.moveCard — Move a card from one column to another, in one transaction: it leaves the first, joins the second (where it was dropped, or at the end), and takes the second’s state when that column is bound to one, unless keepState says the space’s workflow moved it there already.
+  Params: to: string (required) — The column it joins.; from: string — The column it leaves.; card: string (required) — The card.; ids: list — The joined column’s order with the card where it was dropped. Omit to append.; keepState: boolean — Leave the card’s state alone: a move through the space’s workflow has already put it there, and a task a workflow governs has its state from its run, never written to it.
   Returns: nothing
   Writes: adds to CollectionBlock.arranges; moves between holders through CollectionBlock.arranges; edits a TaskBlock
 
@@ -854,7 +859,7 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: creates a SpacePreference; deletes a SpacePreference; edits a SpacePreference (may write many records in one call, destructive)
 
-- ops.core.setTaskState — Write the state a task is in, as a move through the space’s workflow left it — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together.
+- ops.core.setTaskState — Write the state of a task no workflow governs — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together. A task the space’s workflow governs has its state from its run, and is moved by asking the workflow.
   Params: task: string (required) — The task.; state: string (required) — The state’s slug.
   Returns: nothing
   Writes: edits a TaskBlock

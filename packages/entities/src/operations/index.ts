@@ -47,7 +47,10 @@ export {
 } from './inverse';
 export { revertInverse, type RevertOptions, type RevertResult } from './revert';
 export {
+  checkArgs,
+  COMPLETION_NAMES,
   epochMillis,
+  type RunCompletion,
   type OperationView,
   runOperation,
   type RunOperationOptions,
@@ -64,9 +67,17 @@ export {
 } from './speculate';
 export {
   callsOf,
+  completionProblems,
   type OperationIssue,
   splitName,
   validateOperations,
   type ValidateOperationsOptions,
 } from './validate';
 export { PROTECTED_ENTITIES } from './values';
+export {
+  type AgreementAnswer,
+  type AgreementInvocation,
+  answerOf,
+  invokeWithAgreement,
+  needsAgreement,
+} from './agreement';

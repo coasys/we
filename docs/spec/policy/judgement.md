@@ -12,6 +12,11 @@ A write is judged as a **request**:
 | `after`   | The record as it will be, for a create or an edit.                                                   |
 | `changed` | For an edit, the names of the fields it changes.                                                     |
 
+A [flow action](format.md#actions) is judged as a request the same way. Its record is the record
+going through the workflow: `author` is the person who created that record, and `before` its fields
+where a permission's `record` condition reads them. A flow action has no `after` and no `changed`.
+`Bundle.install` and `Bundle.uninstall` carry the action alone.
+
 and who is writing as **facts**:
 
 | Member   | Holds                                                                                                                                   |
@@ -28,7 +33,8 @@ and who is writing as **facts**:
    `{ "reason": "newer-format", "action", "format" }`.
 2. `Policy.edit` under a frozen policy is refused: `{ "reason": "frozen", "action" }`.
 3. The permissions **governing** the action are those naming it exactly; where none does, the
-   wildcards covering it ([Wildcards](format.md#wildcards)), never for a governance action.
+   wildcards covering it ([Wildcards](format.md#wildcards)), never for a governance action — known by
+   the request's `classIri` where it has one ([Governance actions](format.md#governance-actions)).
 4. A governing permission **reaches** the writer when some actor in its `by` matches them and no
    actor in its `except` does. An actor matches: `anyone` always; `member` when `member` is true;
    `author` when `person` is not `null` and equals the request's `author`; `{ role }` when `roles`
@@ -75,6 +81,22 @@ always has someone who can change its rules.
 Writing a `Role`, a `RoleGrant` or a `RoleRevocation` is an action like any other
 (`RoleGrant.create`, `RoleRevocation.create`), and, as a governance action, is reached by no wildcard.
 
+### Wiring
+
+_Level: roles._ An app's workflows name who counts toward a move by a **slot** the app declares
+rather than by the dataset's roles ([Workflows](../workflows/definition.md#approvals)). A `Wiring`
+record says what fills each of one app's slots in the dataset: `bundle`, the app's id, and `slots`, a
+list of `{ slot, kind, hint, to?, uses }` — `kind` `role` (filled by a role's slug) or `part` (by a
+kind of involvement's slug), `to` absent while the slot is unwired, and `uses` the
+`{ workflow, state }` steps counting it. `Wiring` is append-only: a change is a new version, and the
+newest for an app is in force. Every write is `Wiring.edit`, a governance action.
+
+> **Open for the shared version.** Versions of a wiring are not judged in order as policy versions
+> are: the newest is in force whoever wrote it, since each was judged as `Wiring.edit` when it was
+> written. A replica that accepts writes it could not judge would need them judged as policy versions
+> are. And an ask waiting when a slot is wired again is counted under the new wiring, not the one in
+> force when it was made.
+
 > **Open for the shared version.** The last holder of `admin` cannot have it revoked, in WE's
 > implementation, so a dataset is never left with nobody to change its rules. Whether that is part of
 > the judgement or of the tools that write grants.
@@ -86,7 +108,8 @@ policy document. Changing the rules writes a new version. The **policy in force*
 them:
 
 1. Start from the **open policy**: members may take every action, and only admins may change the
-   policy, roles and grants. A dataset with no versions is governed by it.
+   policy, roles and grants, which roles fill an app's slots, and set the dataset up for apps. A dataset with no versions is governed
+   by it.
 2. Take the versions oldest first, by `createdAt`, then by id.
 3. Read each leniently ([A valid policy](format.md#a-valid-policy)). A version that is not a policy
    is skipped.
@@ -128,11 +151,61 @@ evaluator answers with it and a template never handles the policy document.
 - A template MAY pass `policy` to judge under a policy of its own, such as a draft of the rules
   shown before it is saved; that is the pure judgement this file defines, and the vectors pin it.
 
+### Every action on a record
+
+`canAt({ record, entity })` in the same catalog answers the question a view asks before it draws a
+record's buttons: everything the viewer could do to it, each **open** (`actions`) or **closed** with
+the reason (`closed`), and what cannot be judged yet (`pending`). `can` and `why` read one action of
+it (`canAt({ record, actions: [action] })`), so the three never disagree.
+
+The candidates come from the record and what the host has read of the space:
+
+| Candidate                            | When                                                                                                               | Judged as                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<Entity>.edit`, `<Entity>.delete`   | `entity` is given                                                                                                  | The write: append-only first, then the policy on the record as it stands, then what only an administrator changes and the states entered only by asking (below).                                                                                                                                                    |
+| `<Entity>.<relation>.add`, `.remove` | for each relation the kind declares                                                                                | The same.                                                                                                                                                                                                                                                                                                           |
+| `<workflow>.start`                   | the record is not going through a workflow that takes its kind and is started                                      | The policy.                                                                                                                                                                                                                                                                                                         |
+| `<workflow>.<to>.propose` or `.vote` | one per move out of where the record stands; for a workflow entered by its first move, out of where it would enter | The entry (`start`) for a record not in the workflow, then the ask by the policy — `vote` when somebody else (another key than this device's) has asked for that move, else `propose`, exactly as the engine names it — then whether the workflow has the move (`not-allowed`), then the step's evidence (`unmet`). |
+
+An open action carries `send`: the action a template invokes (`record.update`, `record.delete`,
+`workflows.start`, `workflows.move`), its first arguments, and `params`, what the caller adds. An
+edit's `fields` param says which fields it may change (`rules`, from the `when.change` of the
+permissions allowing it; empty for any) and which changes are refused whatever is sent (`refused`: a
+field only an administrator changes, as `not-permitted`; a state entered only by asking, as
+`needs-agreement`). An ask carries `counts` — whether the viewer's ask counts toward the move (from
+the step's `approvals.from`), how many counted asks it has and how many it needs — and `mine` once the
+viewer has asked.
+
+- **The same judgement as the write.** An action listed open MUST be accepted when sent, if nothing
+  changed in between, and one listed closed MUST be refused with the `why` given. `canAt` is advice;
+  the write is the check. WE's agreement test (`canAtAgrees.test.ts`) sends every listed action
+  against its in-memory backend and holds the two together.
+- **From what has been read.** The host judges from the record as the template's query returned it,
+  the policy in force and the runs it already watches, never a read per record, so `records` answers a
+  board of hundreds at once. What the evidence of a step or who counts toward it depends on is read
+  from rows the template passes (`related`, by kind); without them the move carries
+  `unchecked: ["evidence"]` and `counts.yes` is null, and the write judges it.
+- **Pending is not a refusal.** While the rules have not arrived every candidate is `pending` and the
+  status is `loading`; while the record's workflows have not been read the status is `loading` and
+  their moves are not listed yet.
+- **Live.** The answer is a read like any other: it changes when a vote lands, a role is granted or
+  revoked, the rules change or the record does.
+- Nothing about a declared operation is listed: an operation's params do not say which kind of record
+  each takes, so whether a record is one of its arguments is not known.
+
+## Workflow asks
+
+Putting a record into a workflow and asking for a move are judged by the same judgement, as flow
+actions, before the engine writes anything for them. A refused start rejects with the refusal, and a
+refused ask ends as a refused move carrying it ([Moves: who may ask](../workflows/moves.md#who-may-ask)).
+A dataset that is not governed judges neither, and rules that cannot be read refuse both as
+`unreadable`.
+
 ---
 
 Implemented by: [`policy.ts`](../../../packages/backend-system/shared/src/policy.ts) (`evaluate`,
 `Refusal`), [`spacePolicy.ts`](../../../packages/app-shell/src/shared/spacePolicy.ts)
-(`OPEN_POLICY`, `policyInForce`, `standingAt`, `actorFacts`, `createPolicyCheck`),
+(`OPEN_POLICY`, `policyInForce`, `standingAt`, `actorFacts`, `createPolicyCheck`, `createFlowCheck`),
 [`spaceRoles.ts`](../../../packages/app-shell/src/shared/spaceRoles.ts) (`administers`),
 [`can.ts`](../../../packages/app-shell/src/shared/sources/can.ts) (`can`, `why`).
 Pinned by: the [policy vectors](conformance.md);

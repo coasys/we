@@ -83,6 +83,7 @@ const VOCABULARY = new Set([
   'Role',
   'RoleGrant',
   'RoleRevocation',
+  'Wiring',
   'Policy',
   'Shape',
   'Template',

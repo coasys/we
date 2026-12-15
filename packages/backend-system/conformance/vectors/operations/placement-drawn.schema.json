@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Placement-drawn vectors",
+  "description": "Which of one card's placements on a canvas is drawn. The answer a runner produces is drawn(rows) -> the id of the row drawn, or null, compared with drawn.",
+  "type": "object",
+  "required": ["$schema", "family", "version", "spec", "about", "compare", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "enum": ["../placement-drawn.schema.json"]
+    },
+    "family": {
+      "const": "operations"
+    },
+    "version": {
+      "$ref": "#/$defs/semver"
+    },
+    "spec": {
+      "description": "The spec, and its version, these cases pin.",
+      "type": "object",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "operations"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "about": {
+      "type": "string"
+    },
+    "compare": {
+      "$ref": "#/$defs/compare"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "rows", "drawn"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id"],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": ["number", "string"]
+                },
+                "tier": {
+                  "type": ["number", "string", "null"]
+                }
+              }
+            }
+          },
+          "drawn": {
+            "type": ["string", "null"]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "semver": {
+      "description": "The vector set's version: major for a change to the file's shape or to an answer, minor for cases added, patch for wording.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "compare": {
+      "description": "How an answer is compared with expected. Both are read as JSON values (an object's keys in any order, a list in order). Each JSON Pointer in ignore is removed from both first; each list at a JSON Pointer in unordered is compared as a set. A pointer segment * stands for every key or index.",
+      "type": "object",
+      "required": ["ignore", "unordered"],
+      "additionalProperties": false,
+      "properties": {
+        "ignore": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pointer"
+          }
+        },
+        "unordered": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pointer"
+          }
+        }
+      }
+    },
+    "pointer": {
+      "type": "string",
+      "pattern": "^(/[^/]*)*$"
+    }
+  }
+}

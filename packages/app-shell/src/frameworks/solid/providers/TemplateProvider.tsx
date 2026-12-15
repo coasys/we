@@ -1,5 +1,6 @@
 import { agentDataKernel, documentAccess } from '@shared/agentData';
 import { buildStrangerBag } from '@shared/bundles/appTier';
+import { createCanStanding } from '@shared/canStanding';
 import { createComposerWrites } from '@shared/composerWrites';
 import { datasetAddressedBy } from '@shared/datasetIdentity';
 import { linkNewMentions, type MentionWriter, prepareMentionUpdate } from '@shared/lineMentions';
@@ -34,6 +35,7 @@ import {
 } from '@shared/registries/templateSurface';
 import { ENABLED_VIEWS, notHereNode, noViewsNode } from '@shared/registries/viewGate';
 import { viewRegistry } from '@shared/registries/viewRegistry';
+import { withRunStateReads } from '@shared/runStates';
 import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safeMode';
 import { hostSourceBag, withSite } from '@shared/sources';
 import { viewerLanguages } from '@shared/sources/t';
@@ -67,7 +69,7 @@ import { manifestEntries, type RecordInstance } from '@we/backend-shared';
 import { BlockDisplayOverrides, BlockHostProvider, colorFor } from '@we/block-solid';
 import { RecordFormHostContext, toastService } from '@we/components/solid';
 import type { DatasetProxy } from '@we/entities';
-import { getEntity, Space } from '@we/entities';
+import { getEntity, isAppendOnlyEntity, Space } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { holdTopLayer, installTopLayerGuard } from '@we/primitives/top-layer';
 import type { ResolvedView, SchemaNode, TemplateSchema } from '@we/schema-shared';
@@ -627,25 +629,31 @@ export default function TemplateProvider() {
   });
   const modelsForBindings = () => [...datasetStore.currentDatasetEntities(), ...coreEntries, ...moduleEntries()];
 
-  // Every read a template makes draws the writes this agent has invoked and not yet seen land.
+  /*
+    Every read a template makes draws the writes this agent has invoked and not yet seen land, over the
+    states of the records a workflow governs, filled from their runs.
+  */
   const boundBindings = createMemo(() =>
     withPredictedReads(
-      sessionStore.backendPorts()?.dataBindings({
-        // The backend's own handle, not the shell's ref — these bindings feed model calls.
-        currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
-        currentDatasetEntities: modelsForBindings,
-        profiles: profileStore.profiles,
-        // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache. A
-        // device's DID is answered with its person's profile; which device signed stays the host's.
-        profileFor: (did: string) => {
-          const profile = profileStore.profileFor(did);
-          if (!profile?.device && !profile?.devices) return profile;
-          const { device: _signer, devices: _keys, ...person } = profile;
-          return person;
-        },
-        fetchProfile: profileStore.fetchProfile,
-        ephemeral: sessionStore.ephemeralPort,
-      }),
+      withRunStateReads(
+        sessionStore.backendPorts()?.dataBindings({
+          // The backend's own handle, not the shell's ref — these bindings feed model calls.
+          currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
+          currentDatasetEntities: modelsForBindings,
+          profiles: profileStore.profiles,
+          // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache. A
+          // device's DID is answered with its person's profile; which device signed stays the host's.
+          profileFor: (did: string) => {
+            const profile = profileStore.profileFor(did);
+            if (!profile?.device && !profile?.devices) return profile;
+            const { device: _signer, devices: _keys, ...person } = profile;
+            return person;
+          },
+          fetchProfile: profileStore.fetchProfile,
+          ephemeral: sessionStore.ephemeralPort,
+        }),
+        spaceStore.runStates,
+      ),
       operations.predictions,
     ),
   );
@@ -666,9 +674,20 @@ export default function TemplateProvider() {
   // Who each DID speaks for, and the space's policy, which every function is lent: `can()` and `why()`
   // judge under the policy of the space on screen when a template names none.
   // And the viewer's languages, which `t()` picks a template's table by.
+  // And what the host has read of the space beside its policy, so `canAt()` judges a record's
+  // workflow actions and its kind's rules from data already on screen.
+  const canStanding = createCanStanding({
+    memo: (compute) => createMemo(compute),
+    declared: () => recordStore.declared(),
+    appendOnly: (entity) => isAppendOnlyEntity(entity, datasetStore.currentDataset()?.handle),
+    workflows: () => workflowStore.standing(),
+    agreement: (entity, record) => spaceStore.taskAgreement(entity, record),
+    dids: () => sessionStore.ownDids(),
+  });
   const functionHost: FunctionHost = {
     personOf: profileStore.personOf,
     policy: () => policyStore.policy(),
+    standing: () => canStanding,
     languages: viewerLanguages,
   };
   const hostSources = hostSourceBag(functionHost);

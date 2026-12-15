@@ -40,6 +40,7 @@ import type {
   EvidenceRequirement,
   MoveResult,
   Proposal,
+  Refusal,
   Requirement,
   WorkflowDefinition,
   WorkflowPort,
@@ -264,6 +265,9 @@ export function taskMoveCard(
  * - `waiting` — recorded, short of agreement. `already-approved` — the caller had asked already.
  * - `not-allowed`, `unmet` — refused: no move from where it stands to there, or what the state asks
  *   to be present is not.
+ * - `not-permitted`, `condition`, `unreadable`, … — refused by the space's policy: the caller may not
+ *   ask for this move, or put the record into the workflow. The policy's own reason; the refusal was
+ *   said where it was judged.
  * - `stalled` — stuck between two agreed moves; somebody has to withdraw.
  * - `slow` — the backend had not answered in time. Not a failure: it usually carries on, and the board
  *   catches up when it does.
@@ -272,7 +276,18 @@ export type TaskMoveOutcome = MoveOutcome | null;
 
 /** What asking for a move through any workflow came to — see {@link TaskMoveOutcome}. */
 export type MoveOutcome =
-  'moved' | 'already-there' | 'waiting' | 'already-approved' | 'not-allowed' | 'unmet' | 'stalled' | 'slow';
+  | 'moved'
+  | 'already-there'
+  | 'waiting'
+  | 'held'
+  | 'already-approved'
+  | 'not-allowed'
+  | 'unmet'
+  | 'unwired'
+  | 'not-asked'
+  | 'stalled'
+  | 'slow'
+  | Refusal['reason'];
 
 /**
  * A move asked for: where to, and where the record stands.
@@ -293,6 +308,8 @@ export function readMoveResult(result: MoveResult): MoveOutcome {
     case 'moved':
       return result.moves.length ? 'moved' : 'already-there';
     case 'waiting':
+      // Agreed, and completing it did not land: the ask is recorded and the move still waits.
+      if (result.held) return 'held';
       return result.approved ? 'waiting' : 'already-approved';
     case 'refused':
       return result.reason;

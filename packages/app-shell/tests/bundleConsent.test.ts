@@ -65,6 +65,7 @@ describe('the agreement on the install record', () => {
     recordTypes: [],
     requiredRecordTypes: {},
     workflows: [],
+    slots: [],
     operations: {},
   } as never;
 

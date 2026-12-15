@@ -291,7 +291,7 @@ export const youtubeTemplate: TemplateSchema = {
     themeId: 'dark',
     requires: {
       catalogs: { core: '^1' },
-      contracts: { navigation: '^0.5', identity: '^0.5', 'space-settings': '^0.5' },
+      contracts: { navigation: '^0.5', identity: '^0.5', 'space-settings': '^0.6' },
     },
   },
   type: 'Column',

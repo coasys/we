@@ -1,5 +1,10 @@
 {
-  "version": 1,
+  "$schema": "../effects.schema.json",
+  "family": "operations",
+  "version": "1.2.0",
+  "spec": { "name": "operations", "version": "1.5" },
+  "about": "WE’s core operations and what they may write, one case each, read through WE’s permission table: summarise each, resolving every call from the case’s calls, compare with summary, and read permission through groups.",
+  "compare": { "ignore": [], "unordered": [] },
   "groups": {
     "default": "content",
     "width": ["content", "signals", "space-settings", "agent", "library"],
@@ -103,6 +108,40 @@
             "when": { "$": "count(found) > 0 && !bound.exists(c, c.id in (first(found).children ?? []))" }
           }
         ]
+      },
+      "calls": {
+        "core.addBoardColumn": {
+          "description": "Add a column to a board: bound to a state when a slug is given — work in that state arrives on its own — or a lane of this board’s own when not.",
+          "params": {
+            "board": { "type": "string", "required": true, "description": "The board." },
+            "name": {
+              "type": "string",
+              "description": "The column’s heading. Stored only where it differs from its state’s name."
+            },
+            "slug": { "type": "string", "description": "The state the column stands for. Omit for a lane." },
+            "states": {
+              "type": "list",
+              "required": true,
+              "description": "The states the community offers, in its own order, each { slug, name }."
+            }
+          },
+          "steps": [
+            { "find": { "as": "found", "entity": "CollectionBlock", "where": { "id": { "$": "board" } } } },
+            {
+              "create": {
+                "entity": "CollectionBlock",
+                "fields": {
+                  "kind": "column",
+                  "mode": "feed",
+                  "title": { "$": "slug && find(states, { slug: slug }).name == trim(name) ? '' : trim(name)" },
+                  "slug": { "$": "slug" }
+                },
+                "parent": { "id": { "$": "board" }, "relation": "children", "entity": "CollectionBlock" }
+              },
+              "when": { "$": "count(found) > 0 && (slug || trim(name ?? '') != '')" }
+            }
+          ]
+        }
       },
       "summary": {
         "entities": { "CollectionBlock": ["add:children", "create"] },
@@ -485,6 +524,111 @@
         ],
         "returns": { "$": "card" }
       },
+      "calls": {
+        "core.createPost": {
+          "description": "Write a composed document — a post, a message or a reply — with its blocks, in a collection or in response to a record, threaded under its subject.",
+          "params": {
+            "root": {
+              "type": "object",
+              "required": true,
+              "description": "The root’s own fields: kind, mode, and what it stores about its blocks (editorState, textContent), plus where a copy came from."
+            },
+            "blocks": {
+              "type": "list",
+              "required": true,
+              "description": "The blocks in document order, each { key, entity, fields, parent } — parent the planned id of the collection block it is in, absent at the top level."
+            },
+            "mentions": { "type": "list", "description": "The DIDs the document mentions." },
+            "container": { "type": "string", "description": "The collection it is a child of." },
+            "respondsTo": { "type": "string", "description": "The record it answers." },
+            "thread": {
+              "type": "string",
+              "description": "The subject of the thread it joins — respondsTo, or the first record above it that is not itself a response."
+            },
+            "threadEntity": { "type": "string", "description": "The thread subject’s entity." },
+            "generatedBy": { "type": "string", "description": "The ModelRun that wrote it, when a model did." }
+          },
+          "errors": { "twoPlaces": "A post goes in a collection or answers a record, not both." },
+          "steps": [
+            { "check": { "condition": { "$": "!(container && respondsTo)" }, "error": "twoPlaces" } },
+            {
+              "create": {
+                "as": "post",
+                "entity": "CollectionBlock",
+                "fields": {
+                  "$": "generatedBy ? merge(root, { mentions: mentions ?? [], generatedBy: generatedBy }) : merge(root, { mentions: mentions ?? [] })"
+                },
+                "parent": { "id": { "$": "respondsTo" }, "relation": "responses" }
+              }
+            },
+            {
+              "link": {
+                "entity": "CollectionBlock",
+                "id": { "$": "container" },
+                "relation": "children",
+                "target": { "$": "post" }
+              },
+              "when": { "$": "container" }
+            },
+            {
+              "forEach": {
+                "in": { "$": "blocks" },
+                "as": "block",
+                "key": { "$": "block.key" },
+                "steps": [
+                  {
+                    "create": {
+                      "entity": { "$": "block.entity" },
+                      "oneOf": [{ "category": "blockable" }],
+                      "fields": { "$": "block.fields" },
+                      "parent": {
+                        "id": { "$": "block.parent ?? post.id" },
+                        "relation": "children",
+                        "entity": "CollectionBlock"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "call": {
+                "operation": "core.thread",
+                "args": {
+                  "record": { "$": "post.id" },
+                  "thread": { "$": "thread" },
+                  "threadEntity": { "$": "threadEntity" }
+                }
+              },
+              "when": { "$": "respondsTo && thread" }
+            }
+          ],
+          "returns": { "$": "post.id" }
+        },
+        "core.thread": {
+          "description": "Link a response from the subject of the thread it joins, so the whole discussion under a record is one read.",
+          "params": {
+            "record": { "type": "string", "required": true, "description": "The response." },
+            "thread": {
+              "type": "string",
+              "required": true,
+              "description": "The subject of the thread it joins — what it answers, or the first record above that is not itself a response."
+            },
+            "threadEntity": { "type": "string", "required": true, "description": "The subject’s entity." }
+          },
+          "steps": [
+            {
+              "link": {
+                "entity": { "$": "threadEntity" },
+                "oneOf": [{ "category": "blockable" }, "Relationship", "Topic"],
+                "id": { "$": "thread" },
+                "relation": "thread",
+                "target": { "$": "record" }
+              }
+            }
+          ]
+        }
+      },
       "summary": {
         "entities": {
           "*": ["add:responses"],
@@ -802,6 +946,31 @@
           }
         ],
         "returns": { "$": "post.id" }
+      },
+      "calls": {
+        "core.thread": {
+          "description": "Link a response from the subject of the thread it joins, so the whole discussion under a record is one read.",
+          "params": {
+            "record": { "type": "string", "required": true, "description": "The response." },
+            "thread": {
+              "type": "string",
+              "required": true,
+              "description": "The subject of the thread it joins — what it answers, or the first record above that is not itself a response."
+            },
+            "threadEntity": { "type": "string", "required": true, "description": "The subject’s entity." }
+          },
+          "steps": [
+            {
+              "link": {
+                "entity": { "$": "threadEntity" },
+                "oneOf": [{ "category": "blockable" }, "Relationship", "Topic"],
+                "id": { "$": "thread" },
+                "relation": "thread",
+                "target": { "$": "record" }
+              }
+            }
+          ]
+        }
       },
       "summary": {
         "entities": {
@@ -1195,6 +1364,75 @@
         ],
         "returns": { "$": "made" }
       },
+      "calls": {
+        "core.addBoardColumn": {
+          "description": "Add a column to a board: bound to a state when a slug is given — work in that state arrives on its own — or a lane of this board’s own when not.",
+          "params": {
+            "board": { "type": "string", "required": true, "description": "The board." },
+            "name": {
+              "type": "string",
+              "description": "The column’s heading. Stored only where it differs from its state’s name."
+            },
+            "slug": { "type": "string", "description": "The state the column stands for. Omit for a lane." },
+            "states": {
+              "type": "list",
+              "required": true,
+              "description": "The states the community offers, in its own order, each { slug, name }."
+            }
+          },
+          "steps": [
+            { "find": { "as": "found", "entity": "CollectionBlock", "where": { "id": { "$": "board" } } } },
+            {
+              "create": {
+                "entity": "CollectionBlock",
+                "fields": {
+                  "kind": "column",
+                  "mode": "feed",
+                  "title": { "$": "slug && find(states, { slug: slug }).name == trim(name) ? '' : trim(name)" },
+                  "slug": { "$": "slug" }
+                },
+                "parent": { "id": { "$": "board" }, "relation": "children", "entity": "CollectionBlock" }
+              },
+              "when": { "$": "count(found) > 0 && (slug || trim(name ?? '') != '')" }
+            }
+          ]
+        },
+        "core.addStateColumn": {
+          "description": "Give a board a column for a state, unless one of its columns is already bound to it — what naming a new state does to the space’s own board.",
+          "params": {
+            "board": { "type": "string", "required": true, "description": "The board." },
+            "slug": { "type": "string", "required": true, "description": "The state." },
+            "name": { "type": "string", "description": "The state’s name." },
+            "states": {
+              "type": "list",
+              "required": true,
+              "description": "The states the community offers, in its own order, each { slug, name }."
+            }
+          },
+          "steps": [
+            { "find": { "as": "found", "entity": "CollectionBlock", "where": { "id": { "$": "board" } } } },
+            {
+              "find": {
+                "as": "bound",
+                "entity": "CollectionBlock",
+                "where": { "kind": "column", "slug": { "$": "slug" } }
+              }
+            },
+            {
+              "call": {
+                "operation": "core.addBoardColumn",
+                "args": {
+                  "board": { "$": "board" },
+                  "name": { "$": "name" },
+                  "slug": { "$": "slug" },
+                  "states": { "$": "states" }
+                }
+              },
+              "when": { "$": "count(found) > 0 && !bound.exists(c, c.id in (first(found).children ?? []))" }
+            }
+          ]
+        }
+      },
       "summary": {
         "entities": { "CollectionBlock": ["add:children", "create"], "TaskState": ["create"] },
         "categories": {},
@@ -1429,6 +1667,105 @@
         ],
         "returns": { "$": "count(found) == 0 ? '' : first(found).board ? first(found).board : opened ?? ''" }
       },
+      "calls": {
+        "core.createBoard": {
+          "description": "Make a board with a column for each state given, in that order; optionally inside a collection and gathering from a record.",
+          "params": {
+            "title": { "type": "string", "required": true, "description": "What the board is called." },
+            "states": {
+              "type": "list",
+              "required": true,
+              "description": "The slugs of the states to make a column for, in order, each once."
+            },
+            "parent": {
+              "type": "string",
+              "description": "A collection to put the board in. Left loose when the collection is not there."
+            },
+            "gathers": {
+              "type": "string",
+              "description": "The record the board draws its work from. Omit for a board showing only what is put on it."
+            }
+          },
+          "steps": [
+            {
+              "create": {
+                "as": "board",
+                "entity": "CollectionBlock",
+                "fields": {
+                  "$": "merge({ kind: 'board', mode: 'feed', title: trim(title) }, gathers ? { gathers: gathers } : {})"
+                }
+              }
+            },
+            {
+              "forEach": {
+                "in": { "$": "states" },
+                "as": "slug",
+                "key": { "$": "slug" },
+                "steps": [
+                  {
+                    "create": {
+                      "entity": "CollectionBlock",
+                      "fields": { "kind": "column", "mode": "feed", "slug": { "$": "slug" } },
+                      "parent": { "id": { "$": "board.id" }, "relation": "children", "entity": "CollectionBlock" }
+                    }
+                  }
+                ]
+              }
+            },
+            { "find": { "as": "container", "entity": "CollectionBlock", "where": { "id": { "$": "parent" } } } },
+            {
+              "link": {
+                "entity": "CollectionBlock",
+                "id": { "$": "parent" },
+                "relation": "children",
+                "target": { "$": "board.id" }
+              },
+              "when": { "$": "count(container) > 0" }
+            }
+          ],
+          "returns": { "$": "board.id" }
+        },
+        "core.openBoardFor": {
+          "description": "The board a collection points at, made — gathering from the collection, inside it — when it has none yet. Answers with its id, or nothing when the collection is not there.",
+          "params": {
+            "anchor": { "type": "string", "required": true, "description": "The collection whose board this is." },
+            "title": {
+              "type": "string",
+              "description": "What a board made here is called; \"This call\" when omitted."
+            },
+            "states": {
+              "type": "list",
+              "required": true,
+              "description": "The slugs a new board gets a column for, in order."
+            }
+          },
+          "steps": [
+            { "find": { "as": "found", "entity": "CollectionBlock", "where": { "id": { "$": "anchor" } } } },
+            {
+              "call": {
+                "as": "made",
+                "operation": "core.createBoard",
+                "args": {
+                  "title": { "$": "title && trim(title) != '' ? title : 'This call'" },
+                  "states": { "$": "states" },
+                  "parent": { "$": "anchor" },
+                  "gathers": { "$": "anchor" }
+                }
+              },
+              "when": { "$": "count(found) > 0 && !first(found).board" }
+            },
+            {
+              "update": {
+                "entity": "CollectionBlock",
+                "id": { "$": "anchor" },
+                "fields": { "board": { "$": "made" } }
+              },
+              "when": { "$": "made" }
+            }
+          ],
+          "returns": { "$": "count(found) == 0 ? '' : first(found).board ? first(found).board : made" }
+        }
+      },
       "summary": {
         "entities": { "CollectionBlock": ["add:children", "create", "edit"] },
         "categories": {},
@@ -1481,6 +1818,65 @@
           }
         ],
         "returns": { "$": "count(named) > 0 ? first(named).node : made" }
+      },
+      "calls": {
+        "core.createBoard": {
+          "description": "Make a board with a column for each state given, in that order; optionally inside a collection and gathering from a record.",
+          "params": {
+            "title": { "type": "string", "required": true, "description": "What the board is called." },
+            "states": {
+              "type": "list",
+              "required": true,
+              "description": "The slugs of the states to make a column for, in order, each once."
+            },
+            "parent": {
+              "type": "string",
+              "description": "A collection to put the board in. Left loose when the collection is not there."
+            },
+            "gathers": {
+              "type": "string",
+              "description": "The record the board draws its work from. Omit for a board showing only what is put on it."
+            }
+          },
+          "steps": [
+            {
+              "create": {
+                "as": "board",
+                "entity": "CollectionBlock",
+                "fields": {
+                  "$": "merge({ kind: 'board', mode: 'feed', title: trim(title) }, gathers ? { gathers: gathers } : {})"
+                }
+              }
+            },
+            {
+              "forEach": {
+                "in": { "$": "states" },
+                "as": "slug",
+                "key": { "$": "slug" },
+                "steps": [
+                  {
+                    "create": {
+                      "entity": "CollectionBlock",
+                      "fields": { "kind": "column", "mode": "feed", "slug": { "$": "slug" } },
+                      "parent": { "id": { "$": "board.id" }, "relation": "children", "entity": "CollectionBlock" }
+                    }
+                  }
+                ]
+              }
+            },
+            { "find": { "as": "container", "entity": "CollectionBlock", "where": { "id": { "$": "parent" } } } },
+            {
+              "link": {
+                "entity": "CollectionBlock",
+                "id": { "$": "parent" },
+                "relation": "children",
+                "target": { "$": "board.id" }
+              },
+              "when": { "$": "count(container) > 0" }
+            }
+          ],
+          "returns": { "$": "board.id" }
+        }
       },
       "summary": {
         "entities": {
@@ -1552,7 +1948,7 @@
       "id": "effects.core-moveCard",
       "note": "WE’s core.moveCard",
       "operation": {
-        "description": "Move a card from one column to another, in one transaction: it leaves the first, joins the second (where it was dropped, or at the end), and takes the second’s state when that column is bound to one.",
+        "description": "Move a card from one column to another, in one transaction: it leaves the first, joins the second (where it was dropped, or at the end), and takes the second’s state when that column is bound to one, unless keepState says the space’s workflow moved it there already.",
         "params": {
           "to": { "type": "string", "required": true, "description": "The column it joins." },
           "from": { "type": "string", "description": "The column it leaves." },
@@ -1560,6 +1956,10 @@
           "ids": {
             "type": "list",
             "description": "The joined column’s order with the card where it was dropped. Omit to append."
+          },
+          "keepState": {
+            "type": "boolean",
+            "description": "Leave the card’s state alone: a move through the space’s workflow has already put it there, and a task a workflow governs has its state from its run, never written to it."
           }
         },
         "serial": { "$": "'card ' + card" },
@@ -1567,7 +1967,7 @@
           { "find": { "as": "target", "entity": "CollectionBlock", "where": { "id": { "$": "to" } }, "one": true } },
           {
             "find": { "as": "task", "entity": "TaskBlock", "where": { "id": { "$": "card" } } },
-            "when": { "$": "target.slug" }
+            "when": { "$": "target.slug && !keepState" }
           },
           {
             "setRelation": {
@@ -1691,6 +2091,65 @@
           }
         ],
         "returns": { "$": "count(found) == 0 ? '' : first(found).board ? first(found).board : made" }
+      },
+      "calls": {
+        "core.createBoard": {
+          "description": "Make a board with a column for each state given, in that order; optionally inside a collection and gathering from a record.",
+          "params": {
+            "title": { "type": "string", "required": true, "description": "What the board is called." },
+            "states": {
+              "type": "list",
+              "required": true,
+              "description": "The slugs of the states to make a column for, in order, each once."
+            },
+            "parent": {
+              "type": "string",
+              "description": "A collection to put the board in. Left loose when the collection is not there."
+            },
+            "gathers": {
+              "type": "string",
+              "description": "The record the board draws its work from. Omit for a board showing only what is put on it."
+            }
+          },
+          "steps": [
+            {
+              "create": {
+                "as": "board",
+                "entity": "CollectionBlock",
+                "fields": {
+                  "$": "merge({ kind: 'board', mode: 'feed', title: trim(title) }, gathers ? { gathers: gathers } : {})"
+                }
+              }
+            },
+            {
+              "forEach": {
+                "in": { "$": "states" },
+                "as": "slug",
+                "key": { "$": "slug" },
+                "steps": [
+                  {
+                    "create": {
+                      "entity": "CollectionBlock",
+                      "fields": { "kind": "column", "mode": "feed", "slug": { "$": "slug" } },
+                      "parent": { "id": { "$": "board.id" }, "relation": "children", "entity": "CollectionBlock" }
+                    }
+                  }
+                ]
+              }
+            },
+            { "find": { "as": "container", "entity": "CollectionBlock", "where": { "id": { "$": "parent" } } } },
+            {
+              "link": {
+                "entity": "CollectionBlock",
+                "id": { "$": "parent" },
+                "relation": "children",
+                "target": { "$": "board.id" }
+              },
+              "when": { "$": "count(container) > 0" }
+            }
+          ],
+          "returns": { "$": "board.id" }
+        }
       },
       "summary": {
         "entities": { "CollectionBlock": ["add:children", "create", "edit"] },
@@ -2541,6 +3000,49 @@
           }
         ]
       },
+      "calls": {
+        "core.respond": {
+          "description": "Give the invoker’s own answer to a record — going, maybe, not going — replacing any answer they gave before; with no kind, withdraw it.",
+          "params": {
+            "node": { "type": "string", "required": true, "description": "The record answered." },
+            "kind": {
+              "type": "string",
+              "description": "A reflexive InvolvementType’s slug; absent withdraws the answer."
+            }
+          },
+          "serial": { "$": "'answer ' + node" },
+          "errors": { "notAnAnswer": "That is not an answer anybody can give to this." },
+          "steps": [
+            { "find": { "as": "answers", "entity": "InvolvementType", "where": { "reflexive": true } } },
+            { "check": { "condition": { "$": "!kind || kind in answers.map(t, t.slug)" }, "error": "notAnAnswer" } },
+            {
+              "find": {
+                "as": "held",
+                "entity": "Involvement",
+                "where": {
+                  "agent": { "$": "invoker" },
+                  "kind": { "$": "answers.map(t, t.slug)" },
+                  "node": { "$": "node" }
+                }
+              }
+            },
+            {
+              "forEach": {
+                "in": { "$": "held.filter(r, r.kind != kind)" },
+                "as": "stale",
+                "steps": [{ "delete": { "entity": "Involvement", "id": { "$": "stale" }, "own": true } }]
+              }
+            },
+            {
+              "create": {
+                "entity": "Involvement",
+                "fields": { "agent": { "$": "invoker" }, "kind": { "$": "kind" }, "node": { "$": "node" } }
+              },
+              "when": { "$": "kind && !held.exists(r, r.kind == kind)" }
+            }
+          ]
+        }
+      },
       "summary": {
         "entities": { "Involvement": ["create", "delete", "deleteOwn"] },
         "categories": {},
@@ -2795,6 +3297,49 @@
             "when": { "$": "!first(kinds).reflexive && !on" }
           }
         ]
+      },
+      "calls": {
+        "core.respond": {
+          "description": "Give the invoker’s own answer to a record — going, maybe, not going — replacing any answer they gave before; with no kind, withdraw it.",
+          "params": {
+            "node": { "type": "string", "required": true, "description": "The record answered." },
+            "kind": {
+              "type": "string",
+              "description": "A reflexive InvolvementType’s slug; absent withdraws the answer."
+            }
+          },
+          "serial": { "$": "'answer ' + node" },
+          "errors": { "notAnAnswer": "That is not an answer anybody can give to this." },
+          "steps": [
+            { "find": { "as": "answers", "entity": "InvolvementType", "where": { "reflexive": true } } },
+            { "check": { "condition": { "$": "!kind || kind in answers.map(t, t.slug)" }, "error": "notAnAnswer" } },
+            {
+              "find": {
+                "as": "held",
+                "entity": "Involvement",
+                "where": {
+                  "agent": { "$": "invoker" },
+                  "kind": { "$": "answers.map(t, t.slug)" },
+                  "node": { "$": "node" }
+                }
+              }
+            },
+            {
+              "forEach": {
+                "in": { "$": "held.filter(r, r.kind != kind)" },
+                "as": "stale",
+                "steps": [{ "delete": { "entity": "Involvement", "id": { "$": "stale" }, "own": true } }]
+              }
+            },
+            {
+              "create": {
+                "entity": "Involvement",
+                "fields": { "agent": { "$": "invoker" }, "kind": { "$": "kind" }, "node": { "$": "node" } }
+              },
+              "when": { "$": "kind && !held.exists(r, r.kind == kind)" }
+            }
+          ]
+        }
       },
       "summary": {
         "entities": { "Involvement": ["create", "deleteOwn"] },
@@ -3171,7 +3716,7 @@
       "id": "effects.core-setTaskState",
       "note": "WE’s core.setTaskState",
       "operation": {
-        "description": "Write the state a task is in, as a move through the space’s workflow left it — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together.",
+        "description": "Write the state of a task no workflow governs — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together. A task the space’s workflow governs has its state from its run, and is moved by asking the workflow.",
         "params": {
           "task": { "type": "string", "required": true, "description": "The task." },
           "state": { "type": "string", "required": true, "description": "The state’s slug." }

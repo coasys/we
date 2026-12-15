@@ -64,6 +64,7 @@ import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
 import { createLayoutStore, type LayoutHostState } from './stores/LayoutStore';
 import { createModelAdminStore } from './stores/ModelAdminStore';
+import { waivedErrors } from './stores/policy/context';
 import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStore';
 import { createPresenceStore } from './stores/PresenceStore';
 import { createProfileStore } from './stores/ProfileStore';
@@ -121,10 +122,20 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   const predictions = createPredictions();
   const files = createFileTable(platform);
   reactivity.onCleanup(() => files.clear());
-  const operations = createOperations(predictions, { prepareArgs: files.prepareArgs, landed: files.releaseIn }, () => ({
-    did: sessionStore.me()?.did,
-    dids: sessionStore.ownDids(),
-  }));
+  /*
+    An operation needing agreement opens a run through the space's workflow port, and the workflow
+    store, made later, lists the workflow again so its runs are watched.
+  */
+  const operations = createOperations(
+    predictions,
+    { prepareArgs: files.prepareArgs, landed: files.releaseIn },
+    () => ({ did: sessionStore.me()?.did, dids: sessionStore.ownDids() }),
+    {
+      port: () => sessionStore.backendPorts()?.workflows ?? null,
+      opened: () => void workflowStore.refreshWorkflows(),
+    },
+    () => waivedErrors(sessionStore),
+  );
   reactivity.onCleanup(bindPredictions(predictions));
   reactivity.onCleanup(() => predictions.clear());
 
@@ -359,7 +370,11 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     roles and its rules, and the policy half of the write check. The space store's rows are lent its
     admin answer (`administration`), since it is built first.
   */
-  const { store: policyStore, policyCheck } = createPolicyStore({
+  const {
+    store: policyStore,
+    policyCheck,
+    flowCheck,
+  } = createPolicyStore({
     reactivity,
     platform,
     toasts,
@@ -753,7 +768,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     },
     lends: {
       space: spaceLends,
-      policy: { policyCheck },
+      policy: { policyCheck, flowCheck },
       dataset: datasetLends,
       profile: profileLends,
       presence: presenceLends,

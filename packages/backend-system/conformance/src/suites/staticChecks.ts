@@ -11,7 +11,9 @@
  * entities, which no write may name.
  */
 import { validateManifest } from '@we/backend-shared';
-import { validateOperations } from '@we/entities';
+import { PROTECTED_ENTITIES, validateOperations } from '@we/entities';
+
+import { operationsHeader } from '../vectorSets';
 
 /** The namespace every case's operations are registered under. */
 export const STATIC_NAMESPACE = 'conformance';
@@ -517,21 +519,32 @@ export const STATIC_CASES: StaticCase[] = [
   },
 ];
 
-/** The paths a manifest's operations are refused at, by code point: structure first, then the rest. */
-export function staticIssues(operations: Record<string, unknown>): string[] {
-  const manifest = { version: '1', entities: STATIC_ENTITIES, operations };
+/**
+ * The paths a manifest's operations are refused at, by code point: structure first, then the rest.
+ * Registered with the file's entities and under its namespace, which are the suite's own by default.
+ */
+export function staticIssues(
+  operations: Record<string, unknown>,
+  entities: Record<string, unknown> = STATIC_ENTITIES,
+  namespace = STATIC_NAMESPACE,
+): string[] {
+  const manifest = { version: '1', entities, operations };
   const structure = validateManifest(manifest);
   if (!structure.valid) return [...new Set(structure.errors.map((e) => e.path))].sort();
-  const issues = validateOperations(structure.manifest, { namespace: STATIC_NAMESPACE });
+  const issues = validateOperations(structure.manifest, { namespace });
   return [...new Set(issues.map((issue) => issue.path))].sort();
 }
 
 /** `static-checks.json`: the file's entities, and per case its operations and the paths refused. */
 export function recordStaticChecks() {
   return {
-    version: 1,
+    ...operationsHeader(
+      './static-checks.schema.json',
+      'Manifests to refuse: register each case’s operations, with entities and under namespace, as one manifest. Refuse every case whose refused is true and accept every other; paths are where the reference refuses it, which an implementation SHOULD report too.',
+      { ignore: ['/paths'], unordered: [] },
+    ),
     namespace: STATIC_NAMESPACE,
-    protectedEntities: ['Policy', 'Role', 'RoleGrant', 'RoleRevocation'],
+    protectedEntities: [...PROTECTED_ENTITIES].sort(),
     entities: STATIC_ENTITIES,
     cases: STATIC_CASES.map((c) => {
       const paths = staticIssues(c.operations);

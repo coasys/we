@@ -1625,6 +1625,26 @@ export const CONTRACT_CASES: ContractCase[] = [
     args: ['signoff', T2, 'agreed'],
   }),
   c({
+    id: 'workflows.reject',
+    contract: 'workflows',
+    note: 'Voting against a move somebody else asked for is recorded beside their ask, and the move still waits.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.reject',
+    args: ['signoff', T2, 'agreed'],
+  }),
+  c({
+    id: 'workflows.abstain',
+    contract: 'workflows',
+    note: 'Abstaining on a move somebody else asked for is neither for nor against it: the move still waits.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.abstain',
+    args: ['signoff', T2, 'agreed'],
+  }),
+  c({
     id: 'workflows.withdraw',
     contract: 'workflows',
     note: 'Taking back this person’s own ask leaves nothing waiting on the record.',
@@ -2026,6 +2046,13 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'The policy of the space on screen as this person reads it: the rules, and the roles they hold.',
     address: '/space/garden',
     observe: ['spaceSettings.policy'],
+  }),
+  c({
+    id: 'space-settings.wirings',
+    contract: 'space-settings',
+    note: 'Which roles fill each installed app’s slots in the space on screen: none here, since no app in it declares any.',
+    address: '/space/garden',
+    observe: ['spaceSettings.wirings'],
   }),
   ...(
     [

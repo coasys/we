@@ -253,7 +253,7 @@ export const discordTemplate: TemplateSchema = {
     themeId: 'discord',
     requires: {
       catalogs: { core: '^1' },
-      contracts: { navigation: '^0.5', presence: '^0.1', identity: '^0.5', 'space-settings': '^0.5' },
+      contracts: { navigation: '^0.5', presence: '^0.1', identity: '^0.5', 'space-settings': '^0.6' },
     },
   },
   type: 'Row',

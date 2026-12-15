@@ -11,8 +11,9 @@ are the difference between a board that loses work and one that cannot.
 
 > **State is a fact about the work. Position is a fact about the pair.**
 
-A `TaskBlock.status` is read by every surface in WE — the boards, an agent through MCP, a peer's
-node, a view written next year. Where that task sits on _one_ board is that board's business alone.
+A task's state is read by every surface in WE — the boards, an agent through MCP, a peer's node, a
+view written next year. Where that task sits on _one_ board is that board's business alone. The state
+is the task's `status`, or, once a workflow governs the task, where its run stands ([below](#when-a-state-asks-for-agreement)).
 
 The scenario that settles it: the same task on a community sprint board and somebody's personal
 board. One person drags it to Done. On the other board it sits under "Thursday". Is it done?
@@ -122,12 +123,12 @@ stays distinguishable from a broken one.
 A column carries a **`slug`**: the `status` value it stands for. That single field is what makes a
 column one of two quite different things.
 
-|                   | **Bound column** (`slug` set)                           | **Local lane** (`slug` empty)                       |
-| ----------------- | ------------------------------------------------------- | --------------------------------------------------- |
-| What is in it     | every task whose `status` matches, plus its arrangement | only what somebody put there                        |
-| Dropping a card   | writes `status` — **every board follows**               | writes one link — this board only                   |
-| New matching work | arrives on its own                                      | never arrives on its own                            |
-| On other boards   | their column for that slug shows it                     | invisible there; the card sits in its status column |
+|                   | **Bound column** (`slug` set)                        | **Local lane** (`slug` empty)                       |
+| ----------------- | ---------------------------------------------------- | --------------------------------------------------- |
+| What is in it     | every task whose state matches, plus its arrangement | only what somebody put there                        |
+| Dropping a card   | changes the state — **every board follows**          | writes one link — this board only                   |
+| New matching work | arrives on its own                                   | never arrives on its own                            |
+| On other boards   | their column for that slug shows it                  | invisible there; the card sits in its status column |
 
 A lane is how somebody organises without imposing: "Thursday", "Waiting on Ana", "Discuss at
 standup". Never filling itself is the price of claiming no shared meaning, and it is the right
@@ -344,11 +345,20 @@ is drawn ahead: the card stays in its column and gains a line saying where it as
 of the approvals it has and whose they are. Somebody whose approval would count sees Approve;
 somebody who asked sees Withdraw. When enough people have asked, the move happens on every device.
 
-**State is read from the workflow, where it can say.** A task enters the workflow the first time anybody moves
-it. `arrangedBoard` reads a card's state from the workflow and falls back to `status` for a task the workflow
-has not seen, or whose state the backend cannot say yet (`WorkflowItem.state` is `null`). `status` goes on
-being written, by whoever's action made a move, so every surface that reads it keeps working without
-knowing workflows exist.
+**A task's state is its run's, once it has one.** A task enters the workflow the first time anybody moves
+it, and from then on its state is where its run stands, and nothing writes it to the task: `status` is
+no longer written after a move. Where no workflow governs a task (no state asks for agreement, or the
+task has never moved since one did), `status` is a plain field, written as before. So the read rule is
+one line, `recordState` in `packages/app-shell/src/shared/runStates.ts`: the run's state where the task
+has one, otherwise the field's. Every read a template makes gets it already applied: the host lays each
+governed task's run state over its `status` in every row a read answers (`withRunStateReads`, beside
+the predictions over the same bindings), so a card, a filter, a list of open work or a canvas colour
+that reads `status` reads the task's state without knowing workflows exist. A read whose `where` names
+`status` at its top level is asked of the backend without that condition, and judged on the filled
+rows. `arrangedBoard` reads the run first itself. Turning agreement on needs nothing done to the tasks
+already there: each keeps the state its field says until its next move puts it into the workflow there.
+Turning it off hands each governed task's state back to its field, written by whoever administers the
+space, so no task steps back to where it stood before its first move.
 
 **A task enters the workflow where it already stands.** By the time anybody moves a task it already has a
 state, so every move passes it as `from`, and a task the workflow has not seen enters there rather than
@@ -364,9 +374,10 @@ once it happens the card is in the column it was made in, where it was put.
 acting for somebody, and Keep on a suggestion all call `workflows.move(vocabulary.taskFlow, task, to)`. It runs one move of one card at a time,
 in the order they were asked for (`stores/workflow/taskStateWorkflow.ts`): it waits while the space's
 states have not been read, refuses a move the rule forbids before sending anything, settles a staged
-suggestion for the task's state, asks the workflow, and only once the move has happened writes the
-state, by `core.setTaskState`. A board then chains `core.moveCard` on `moved`, with the column the card
-joins, the column it leaves and where it was dropped, which places it. Where the space's states ask for
+suggestion for the task's state, and asks the workflow. Once the move has happened the task's state is
+its run's, and every read has it at once: the move this agent's ask made is believed until the watch
+reports it. A board then chains `core.moveCard` on `moved` with `keepState`, with the column the card
+joins, the column it leaves and where it was dropped, which places it and writes no state. Where the space's states ask for
 no agreement there is no workflow to ask (`vocabulary.taskFlow` has no value), and a drop is
 `core.moveCard` alone: the state and the arrangement in one write. A move that is waiting writes nothing, so nothing is drawn ahead
 of it. The outcome is said once, there.
@@ -419,19 +430,21 @@ app's accept is unguarded, as `peers` enforcement says.
 
 **Undoing a move is a move.** A task's move is undone by asking for the move back through `workflows.move`,
 never by writing the old state: a raw write of `status` back into a state that asks for agreement is
-refused like any other, and one out of it would leave the workflow and the state disagreeing.
+refused like any other, and one into a state that asks for nothing changes a field nobody reads while
+the task has a run.
 
 **What this does and does not protect.** A move nobody agreed to is one nobody's board shows. How far
 a rule holds beyond that is the backend's to say, and it says so in `WorkflowCapabilities.enforcement`.
 On a peer-to-peer backend (`peers`) the rules are data in the space like everything else, and a member
-with a modified client can still rewrite them or write `status` directly — which other surfaces would
-then show: a board a group moves forward together, not enforcement. A backend with one authority
+with a modified client can still rewrite them, or write `status` directly — which WE's reads pass over
+for a task with a run, and show for one without: a board a group moves forward together, not
+enforcement. A backend with one authority
 (`server`) can refuse such a write outright. The write check holds for every writer in this app; a write
 made by other software is judged by nothing but that software.
 
-The move and the write are two acts. If the write fails after the move happened, the workflow is ahead
-of `status`, and the board, which reads the workflow first, still draws the card where it is; `status`
-can lag a real move, but never claim one nobody agreed to.
+A move is one act. Nothing is written to the task after it, so there is no second write to fail and
+no field to lag behind the run; `status` on a governed task says where it stood before its first move
+through the workflow, and no reader takes it for its state.
 
 ## Rules that are easy to break
 

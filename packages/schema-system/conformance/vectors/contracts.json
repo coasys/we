@@ -7,11 +7,11 @@
     "layout": "0.2.0",
     "presence": "0.1.0",
     "identity": "0.5.0",
-    "space-settings": "0.5.0",
+    "space-settings": "0.6.0",
     "appearance": "0.4.0",
     "vocabulary": "0.2.0",
     "record-types": "0.6.0",
-    "workflows": "0.3.0",
+    "workflows": "0.6.0",
     "history": "0.1.0",
     "shell": "0.7.0"
   },
@@ -14029,6 +14029,11 @@
             "name": "WeNode",
             "plumbing": false,
             "source": "core"
+          },
+          {
+            "name": "Wiring",
+            "plumbing": true,
+            "source": "core"
           }
         ],
         "recordTypes.spaceDefined": [],
@@ -14519,6 +14524,11 @@
             "name": "WeNode",
             "plumbing": false,
             "source": "core"
+          },
+          {
+            "name": "Wiring",
+            "plumbing": true,
+            "source": "core"
           }
         ],
         "recordTypes.spaceDefined": [
@@ -14803,6 +14813,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14821,6 +14832,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14964,6 +14976,7 @@
                     "mine": true,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -14989,6 +15002,7 @@
                     "mine": false,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -15043,7 +15057,7 @@
         "workflows.capabilities": {
           "contention": "first",
           "enforcement": "server",
-          "requirements": ["approvals", "evidence"],
+          "requirements": ["approvals", "evidence", "consensus", "completion", "runs"],
           "sealedEvidence": false
         }
       }
@@ -15115,6 +15129,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15133,6 +15148,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15219,6 +15235,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15245,6 +15262,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15338,6 +15356,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15356,6 +15375,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15436,6 +15456,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15454,6 +15475,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15553,6 +15575,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15571,6 +15594,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15662,6 +15686,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15680,6 +15705,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15706,6 +15732,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15794,6 +15821,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15812,6 +15840,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15887,6 +15916,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15927,6 +15957,444 @@
       },
       "events": {
         "workflows": ["workflows", "runs"]
+      }
+    },
+    {
+      "id": "workflows.reject",
+      "contract": "workflows",
+      "note": "Voting against a move somebody else asked for is recorded beside their ask, and the move still waits.",
+      "world": "workflows",
+      "address": "/space/garden",
+      "observe": ["workflows.runs", "workflows.byRecord"],
+      "action": "workflows.reject",
+      "args": ["signoff", "urn:example:task-t2", "agreed"],
+      "before": {
+        "workflows.runs": {
+          "review": [
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "draft",
+              "waiting": []
+            },
+            {
+              "record": "urn:example:task-t3",
+              "stalled": false,
+              "state": "published",
+              "waiting": []
+            }
+          ],
+          "signoff": [
+            {
+              "record": "urn:example:task-t2",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "to": "agreed"
+                }
+              ]
+            },
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ]
+            }
+          ]
+        },
+        "workflows.byRecord": {
+          "urn:example:task-t1": [
+            {
+              "asks": [],
+              "next": ["published"],
+              "stalled": false,
+              "state": "draft",
+              "waiting": 0,
+              "workflow": "review"
+            },
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:me"],
+                  "mine": true,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t2": [
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "mine": false,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t3": [
+            {
+              "asks": [],
+              "next": [],
+              "stalled": false,
+              "state": "published",
+              "waiting": 0,
+              "workflow": "review"
+            }
+          ]
+        }
+      },
+      "after": {
+        "workflows.runs": {
+          "review": [
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "draft",
+              "waiting": []
+            },
+            {
+              "record": "urn:example:task-t3",
+              "stalled": false,
+              "state": "published",
+              "waiting": []
+            }
+          ],
+          "signoff": [
+            {
+              "record": "urn:example:task-t2",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "rejecters": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ]
+            },
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ]
+            }
+          ]
+        },
+        "workflows.byRecord": {
+          "urn:example:task-t1": [
+            {
+              "asks": [],
+              "next": ["published"],
+              "stalled": false,
+              "state": "draft",
+              "waiting": 0,
+              "workflow": "review"
+            },
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:me"],
+                  "mine": true,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t2": [
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "mine": false,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t3": [
+            {
+              "asks": [],
+              "next": [],
+              "stalled": false,
+              "state": "published",
+              "waiting": 0,
+              "workflow": "review"
+            }
+          ]
+        }
+      },
+      "answer": {
+        "outcome": "already-approved",
+        "status": "pending",
+        "why": "approvals"
+      },
+      "events": {
+        "workflows": ["workflows", "runs"]
+      }
+    },
+    {
+      "id": "workflows.abstain",
+      "contract": "workflows",
+      "note": "Abstaining on a move somebody else asked for is neither for nor against it: the move still waits.",
+      "world": "workflows",
+      "address": "/space/garden",
+      "observe": ["workflows.runs", "workflows.byRecord"],
+      "action": "workflows.abstain",
+      "args": ["signoff", "urn:example:task-t2", "agreed"],
+      "before": {
+        "workflows.runs": {
+          "review": [
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "draft",
+              "waiting": []
+            },
+            {
+              "record": "urn:example:task-t3",
+              "stalled": false,
+              "state": "published",
+              "waiting": []
+            }
+          ],
+          "signoff": [
+            {
+              "record": "urn:example:task-t2",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "to": "agreed"
+                }
+              ]
+            },
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ]
+            }
+          ]
+        },
+        "workflows.byRecord": {
+          "urn:example:task-t1": [
+            {
+              "asks": [],
+              "next": ["published"],
+              "stalled": false,
+              "state": "draft",
+              "waiting": 0,
+              "workflow": "review"
+            },
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:me"],
+                  "mine": true,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t2": [
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "mine": false,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t3": [
+            {
+              "asks": [],
+              "next": [],
+              "stalled": false,
+              "state": "published",
+              "waiting": 0,
+              "workflow": "review"
+            }
+          ]
+        }
+      },
+      "after": {
+        "workflows.runs": {
+          "review": [
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "draft",
+              "waiting": []
+            },
+            {
+              "record": "urn:example:task-t3",
+              "stalled": false,
+              "state": "published",
+              "waiting": []
+            }
+          ],
+          "signoff": [
+            {
+              "record": "urn:example:task-t2",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "abstainers": ["did:example:me"],
+                  "approvers": ["did:example:ada"],
+                  "to": "agreed"
+                }
+              ]
+            },
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ]
+            }
+          ]
+        },
+        "workflows.byRecord": {
+          "urn:example:task-t1": [
+            {
+              "asks": [],
+              "next": ["published"],
+              "stalled": false,
+              "state": "draft",
+              "waiting": 0,
+              "workflow": "review"
+            },
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:me"],
+                  "mine": true,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t2": [
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "mine": false,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t3": [
+            {
+              "asks": [],
+              "next": [],
+              "stalled": false,
+              "state": "published",
+              "waiting": 0,
+              "workflow": "review"
+            }
+          ]
+        }
+      },
+      "answer": {
+        "outcome": "already-approved",
+        "status": "pending",
+        "why": "approvals"
+      },
+      "events": {
+        "workflows": ["runs"]
       }
     },
     {
@@ -15996,6 +16464,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -16014,6 +16483,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -16099,6 +16569,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -16433,6 +16904,7 @@
                     "mine": true,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -16458,6 +16930,7 @@
                     "mine": false,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -16768,6 +17241,7 @@
                     "mine": true,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -16793,6 +17267,7 @@
                     "mine": false,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -17128,6 +17603,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -17146,6 +17622,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -17239,6 +17716,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -17255,6 +17733,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "done"
                 }
               ],
@@ -17275,6 +17754,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -18768,11 +19248,46 @@
                   "role": "admin"
                 }
               ]
+            },
+            {
+              "action": "Wiring.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "Bundle.install",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "Bundle.uninstall",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
             }
           ],
           "preset": "open",
           "roles": ["admin"]
         }
+      }
+    },
+    {
+      "id": "space-settings.wirings",
+      "contract": "space-settings",
+      "note": "Which roles fill each installed app’s slots in the space on screen: none here, since no app in it declares any.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["spaceSettings.wirings"],
+      "state": {
+        "spaceSettings.wirings": []
       }
     },
     {

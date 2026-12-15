@@ -3,7 +3,9 @@
  * loose on purpose: the registry stores and returns them; the contract they satisfy is asserted
  * where they are built (each backend's own conformance), not re-checked here.
  */
-import { actionOf, PolicyRefusal } from '@we/backend-shared';
+import { actionOf, classOfName, type FlowVerb, isGovernanceClass, PolicyRefusal } from '@we/backend-shared';
+
+import { CORE_MANIFEST } from './manifest';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type EntityClass = { new (...args: any[]): unknown } & Record<string, any>;
@@ -183,6 +185,31 @@ export function getEntityNameByTargetClass(targetClass: string, dataset?: unknow
     if (targetClassOf(model) === targetClass) return name;
   }
   return undefined;
+}
+
+/**
+ * The class of the records a write naming `name` writes, as an IRI — or `undefined` when nothing says.
+ *
+ * A name resolves as {@link getEntityForDataset} resolves it: WE's own type of that name first. So the
+ * name of one of WE's types is that type (`we://Role`), whether or not a class is registered for it
+ * yet, and any other name is the class the dataset registered under it, read by its target class.
+ * What decides who may write is recognised by this, never by the name alone
+ * ({@link isProtectedEntity}): another app's `Role`, reached under its own class, is an ordinary type.
+ */
+export function entityClassIri(name: string, dataset?: unknown): string | undefined {
+  const global = entityRegistry[name];
+  if (CORE_MANIFEST.entities[name] && (global || !getEntityForDataset(name, dataset))) return classOfName(name);
+  const model = getEntityForDataset(name, dataset);
+  return model ? (targetClassOf(model) ?? undefined) : undefined;
+}
+
+/**
+ * Whether records of `name` decide who may write — WE's `Policy`, `Role`, `RoleGrant`,
+ * `RoleRevocation` and `Wiring`, by class (`GOVERNANCE_CLASSES` in `@we/backend-shared`). An operation
+ * never writes one, nor does an undo; each is changed only by a write the policy names exactly.
+ */
+export function isProtectedEntity(name: string, dataset?: unknown): boolean {
+  return isGovernanceClass(entityClassIri(name, dataset));
 }
 
 // ─── Transactions ─────────────────────────────────────────────────────────────
@@ -382,9 +409,78 @@ export function isAppendOnlyEntity(name: string, dataset?: unknown): boolean {
  */
 export async function checkEntityWrite(write: EntityWrite): Promise<void> {
   if (write.kind !== 'create' && isAppendOnlyEntity(write.entity, write.dataset)) {
-    throw new PolicyRefusal({ reason: 'append-only', action: actionOf(write.entity, write.kind, write.relation) });
+    throw new PolicyRefusal({
+      reason: 'append-only',
+      action: actionOf(write.entity, write.kind, write.relation, entityClassIri(write.entity, write.dataset)),
+    });
   }
   await newestOn<EntityWriteCheck>(WRITE_CHECKS_KEY)?.(write);
+}
+
+// ─── Flow checks ──────────────────────────────────────────────────────────────
+
+/**
+ * One flow action a backend is about to take: putting a record into a workflow, asking for a move,
+ * or completing a run — described before anything is written.
+ */
+export interface FlowAction {
+  dataset: unknown;
+  /** The workflow's name. */
+  workflow: string;
+  /**
+   * `start` puts the record into the workflow. An ask for a move is `propose` when nobody else has
+   * asked for that move out of where the record stands, and `vote` when somebody has: it agrees.
+   */
+  verb: FlowVerb;
+  /** For `propose` and `vote`: the state the move asks for. */
+  to?: string;
+  /** The record going through the workflow. */
+  id: string;
+  /** The record types the workflow takes, where {@link FlowAction.record} looks for it. Empty: any. */
+  entities: readonly string[];
+  /**
+   * The record going through the workflow, with who made it — the record a flow action is on, as the
+   * policy reads it. Lazy, like {@link EntityWrite.record}: most checks never ask. `null` when it is
+   * not found among {@link FlowAction.entities}, or the workflow names none.
+   */
+  record?: () => Promise<WrittenRecord | null>;
+}
+
+/** Throws when a flow action is not allowed, and returns when it is. */
+export type FlowActionCheck = (action: FlowAction) => Promise<void> | void;
+
+const FLOW_CHECKS_KEY = Symbol.for('we.models.flowChecks');
+
+/**
+ * The host registers what decides whether a flow action is allowed; every backend's workflows ask it
+ * before they write anything for a start or an ask. The counterpart of
+ * {@link registerEntityWriteCheck} for the writes a workflow engine makes, which are not record writes
+ * and do not pass that check. Returns the taking away, which removes this check and no other.
+ */
+export function registerFlowActionCheck(check: FlowActionCheck): () => void {
+  return pushOnto(FLOW_CHECKS_KEY, check);
+}
+
+/** The record `id` among the record types `entities` names, as the registered classes read it. */
+async function recordAmong(dataset: unknown, entities: readonly string[], id: string): Promise<WrittenRecord | null> {
+  type Finder = { findAll?(dataset: unknown, query: { where: { id: string } }): Promise<WrittenRecord[]> };
+  for (const name of entities) {
+    const Entity = getEntityForDataset(name, dataset) as Finder | undefined;
+    const [row] = (await Entity?.findAll?.(dataset, { where: { id } })) ?? [];
+    if (row) return { ...row, author: row.author };
+  }
+  return null;
+}
+
+/**
+ * What a backend's workflows call before a start or an ask. Resolves when it may go ahead; rejects
+ * with a {@link PolicyRefusal} saying why not. Nothing is asked when the host registered no check.
+ */
+export async function checkFlowAction(action: Omit<FlowAction, 'record'>): Promise<void> {
+  const check = newestOn<FlowActionCheck>(FLOW_CHECKS_KEY);
+  if (!check) return;
+  let read: Promise<WrittenRecord | null> | undefined;
+  await check({ ...action, record: () => (read ??= recordAmong(action.dataset, action.entities, action.id)) });
 }
 
 // ─── A dataset's identity domain ──────────────────────────────────────────────

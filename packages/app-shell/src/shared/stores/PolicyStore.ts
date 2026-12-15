@@ -3,7 +3,7 @@
  * force, and the write check every write is judged by.
  *
  * Three parts under `policy/`, each a factory over the reactivity port: the roles of the space on
- * screen (`roles.ts`), its policy (`policy.ts`), and the reading of any space's rules that both the
+ * screen (`roles.ts`), its policy (`policy.ts`), which roles fill each app's slots (`wiring.ts`), and the reading of any space's rules that both the
  * admin answer and the write check use (`writeCheck.ts`). Built after the space store, whose spaces and
  * space on screen it reads; the space store is lent the admin answer for the rows it draws.
  *
@@ -13,18 +13,24 @@
  * operations that only an administrator may run check the same thing in their own steps. Whether
  * somebody may change the rules themselves is a separate question with its own answer,
  * `can(Policy.edit)`.
+ *
+ * People are held to any of this only where the backend enforces a space's rules
+ * (`BackendPorts.enforcesSpaceRules`). Elsewhere the roles and rules are kept and shown, and everybody
+ * may do anything.
  */
 import type { Policy as PolicyDocument } from '@we/backend-shared';
-import type { EntityWriteCheck } from '@we/entities';
+import type { EntityWriteCheck, FlowActionCheck } from '@we/entities';
 import type { Accessor } from '@we/reactivity';
 
 import { oneAtATime } from '../oneAtATime';
 import type { GovernedSpace, PolicyPreset, PolicyRuleInput, SpacePolicyView } from '../spacePolicy';
 import type { RoleView } from '../spaceRoles';
 import { deriveSlug } from '../utils';
+import type { WiringEntry } from '../wiring';
 import { createPolicyContext, type PolicyContext } from './policy/context';
 import { createSpacePolicy } from './policy/policy';
 import { createPolicyRoles } from './policy/roles';
+import { type AppToWire, createPolicyWiring, type WiringView } from './policy/wiring';
 import { createSpaceGovernance } from './policy/writeCheck';
 
 export interface PolicyStore {
@@ -37,6 +43,11 @@ export interface PolicyStore {
   /** The same, about the space on screen, as something an expression can read. */
   canAdministerCurrentSpace: Accessor<boolean>;
   /**
+   * Whether the roles name this agent as who administers the space on screen, whether or not people are
+   * held to them: whose app does the shared work that only one should.
+   */
+  administersCurrentSpace: Accessor<boolean>;
+  /**
    * Read a space's rules, and with them whether this agent administers it: the space on screen from
    * its live reads, any other through the write check's own reads, kept a few seconds. What the host
    * asks when something offers the settings of a space that is not on screen.
@@ -48,6 +59,12 @@ export interface PolicyStore {
    * agent choosing which tools to hand a model. Not enforcement: the write check judges the write.
    */
   may: (datasetId: string, action: string, record?: Record<string, unknown> | null) => Promise<boolean>;
+  /**
+   * The same question as a value something drawn can read, for an action not on a record
+   * (`Bundle.install`): from the space's rules as last read, and `null` while they have not been read
+   * this session. {@link PolicyStore.governance} reads them.
+   */
+  mayOffer: (datasetId: string, action: string) => boolean | null;
   /**
    * The host's own view, behind `myRoles`, the policy and who administers the space. A template
    * queries the `Role`, `RoleGrant` and `RoleRevocation` records.
@@ -78,6 +95,25 @@ export interface PolicyStore {
   setPolicyRule: (rule: PolicyRuleInput) => Promise<void>;
   /** Take out the rule at `index` of `policy.rules`. */
   removePolicyRule: (index: number) => Promise<void>;
+  /**
+   * Which of the space's roles and kinds of involvement fill each installed app's slots, in the space
+   * on screen: one entry per app that declares any, `{ bundle, slots }`, each slot `{ slot, kind, hint,
+   * to, uses }` with `to` absent while it is unwired. A template queries the `Wiring` records.
+   */
+  wirings: Accessor<WiringView[]>;
+  /**
+   * The wiring setting a space up for an app leaves in force, written as a new version when it changes:
+   * what the space wired stays, a new slot is filled by the role or kind of the slot's own name where
+   * there is one, and nothing else is guessed. What the bundle store asks before it installs the app's
+   * workflows.
+   */
+  wireApp: (datasetId: string, app: AppToWire) => Promise<{ entries: WiringEntry[]; problems: string[] }>;
+  /**
+   * Fill one of an app's slots in the space on screen with a role (or, for a part slot, a kind of
+   * involvement) by its slug, or leave it unwired with an empty one, and install the app's workflows
+   * again to count it. Only whoever may change the wiring (`Wiring.edit`).
+   */
+  rewire: (bundle: string, slot: string, to: string | null) => Promise<void>;
 }
 
 export interface PolicyStoreDeps extends Omit<PolicyContext, 'weSpaceOnScreen'> {
@@ -92,6 +128,8 @@ export interface PolicyStoreDeps extends Omit<PolicyContext, 'weSpaceOnScreen'> 
 export interface PolicyStoreWithCheck {
   store: PolicyStore;
   policyCheck: EntityWriteCheck;
+  /** The check every backend's workflows ask before a start or an ask (`registerFlowActionCheck`). */
+  flowCheck: FlowActionCheck;
 }
 
 export function createPolicyStore(deps: PolicyStoreDeps): PolicyStoreWithCheck {
@@ -104,6 +142,7 @@ export function createPolicyStore(deps: PolicyStoreDeps): PolicyStoreWithCheck {
   const policy = createSpacePolicy({ ...ctx, roles });
   const governance = createSpaceGovernance({ ...ctx, roles, policy });
   administersHere = governance.canAdministerCurrentSpace;
+  const wiring = createPolicyWiring(ctx);
 
   /*
     A space's settings opened while it is not on screen: its rules are read, so the page can say who
@@ -127,8 +166,10 @@ export function createPolicyStore(deps: PolicyStoreDeps): PolicyStoreWithCheck {
   const store: PolicyStore = {
     canAdministerSpace: governance.canAdministerSpace,
     canAdministerCurrentSpace: governance.canAdministerCurrentSpace,
+    administersCurrentSpace: governance.administersCurrentSpace,
     governance: governance.governance,
     may: governance.may,
+    mayOffer: governance.mayOffer,
     roles: roles.roleViews,
     myRoles: roles.myRoles,
     rolesLoaded: roles.rolesLoaded,
@@ -142,9 +183,17 @@ export function createPolicyStore(deps: PolicyStoreDeps): PolicyStoreWithCheck {
     setPolicy: (next) => queue('policy', () => policy.setPolicy(next)),
     setPolicyRule: (rule) => queue('policy', () => policy.setPolicyRule(rule)),
     removePolicyRule: (index) => queue('policy', () => policy.removePolicyRule(index)),
+    wirings: wiring.wirings,
+    // One wiring change per app at a time: each reads the version in force before writing the next.
+    wireApp: (datasetId, app) => queue(`wiring ${datasetId} ${app.id}`, () => wiring.wireApp(datasetId, app)),
+    rewire: (bundle, slot, to) =>
+      queue(`wiring ${ctx.weSpaceOnScreen()?.id ?? ''} ${bundle}`, () => wiring.rewire(bundle, slot, to)),
   };
-  return { store, policyCheck: governance.policyCheck };
+  return { store, policyCheck: governance.policyCheck, flowCheck: governance.flowCheck };
 }
 
 /** The space store's half of what the policy store answers, lent once it is built. */
-export type SpaceAdministration = Pick<PolicyStore, 'canAdministerSpace' | 'canAdministerCurrentSpace'>;
+export type SpaceAdministration = Pick<
+  PolicyStore,
+  'canAdministerSpace' | 'canAdministerCurrentSpace' | 'administersCurrentSpace'
+>;

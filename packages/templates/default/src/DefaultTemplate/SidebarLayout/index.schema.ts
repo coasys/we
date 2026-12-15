@@ -12,7 +12,7 @@ export const sidebarLayout: TemplateSchema = {
     icon: 'layout',
     requires: {
       catalogs: { core: '^1' },
-      contracts: { navigation: '^0.5', 'space-settings': '^0.5' },
+      contracts: { navigation: '^0.5', 'space-settings': '^0.6' },
       optionalContracts: { shell: '^0.7' },
     },
   },

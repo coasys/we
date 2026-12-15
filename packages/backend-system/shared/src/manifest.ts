@@ -15,6 +15,7 @@
  */
 import { z } from 'zod';
 
+import type { ConsensusRule, Who } from './consensus';
 import { RECORD_BASE_FIELDS } from './recordContract';
 
 // Zod's JIT probe trips Electron's production CSP — see the note in queryIR.ts. Repeated per
@@ -776,6 +777,30 @@ export interface OperationDefinition {
    * nothing. Operations that share a key text share the queue.
    */
   serial?: { $: string };
+  /**
+   * Others must agree before it runs. Invoking it then writes nothing: it opens a run of the one-step
+   * workflow it is short for, keeping the args, and answers pending; once the agreement holds, the ask
+   * that makes it hold runs the operation with those args, as the person who made it. See
+   * {@link OperationAgreement}.
+   */
+  agreement?: OperationAgreement;
+}
+
+/**
+ * What an operation needing agreement needs: a count of people (`count`, from `from`), or a consensus
+ * rule (`rule`), never both. The invoker's own call is the first vote for it. `on` names the param
+ * holding the record the operation is invoked on — what its run is about, whose part-holders a
+ * `{ part }` counts, and the first record of its closed list.
+ */
+export interface OperationAgreement {
+  /** At least 1. Absent when `rule` says what is needed. */
+  count?: number;
+  /** Who counts toward `count`: a role, a part, a slot, a query, or `members` (absent: anybody). */
+  from?: Who;
+  /** A consensus rule, in place of `count` and `from`. */
+  rule?: ConsensusRule;
+  /** The record the operation is on: the param naming it, and the kind of record it is. */
+  on?: { param: string; entity: string };
 }
 
 // ─── Zod schema (structural validation) ────────────────────────────────────────
@@ -966,6 +991,15 @@ export const operationDefinitionSchema = z.strictObject({
   steps: z.array(operationStepSchema),
   returns: value.optional(),
   serial: expressionToken.optional(),
+  // The rule and who counts are checked whole by the static checks, which say what is wrong in words.
+  agreement: z
+    .strictObject({
+      count: z.number().optional(),
+      from: z.custom<Who>().optional(),
+      rule: z.custom<ConsensusRule>().optional(),
+      on: z.strictObject({ param: name, entity: z.string().min(1) }).optional(),
+    })
+    .optional(),
 });
 
 export const operationsSchema = z.record(name, operationDefinitionSchema);

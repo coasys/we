@@ -41,6 +41,7 @@
     "steps": { "@id": "op:steps", "@container": "@list" },
     "returns": { "@id": "op:returns", "@type": "@json" },
     "serial": { "@id": "op:serial", "@type": "@json" },
+    "agreement": { "@id": "op:agreement", "@type": "@json" },
     "find": "op:find",
     "create": "op:create",
     "update": "op:update",

@@ -21,6 +21,7 @@ import { TaskState } from './TaskState';
 import { TextBlock } from './TextBlock';
 import { Topic } from './Topic';
 import { VideoBlock } from './VideoBlock';
+import { Wiring } from './Wiring';
 
 // The neutral contract, on the package's public surface. The conformance assertions that hold the
 // AD4M lane to it live beside that lane's generated classes (@we/backend-ad4m src/models).
@@ -85,6 +86,7 @@ export const CORE_DEFS: Record<string, CoreEntityDef> = {
   Role,
   RoleGrant,
   RoleRevocation,
+  Wiring,
   Policy,
   Shape,
   Signal,

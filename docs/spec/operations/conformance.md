@@ -16,6 +16,10 @@ answered: what the spec says the case should produce, and which implementation, 
 then the disagreeing implementation lists the case as a known gap, saying what it produces, as for any
 other gap.
 
+Every file of the suite is self-describing and versioned as one set ([Vector sets](../README.md#conventions)):
+it names its JSON Schema beside it, and needs nothing but the files of the set to run. How each kind
+of file is run is [the runner](#the-runner).
+
 Beside them, five suites need no backend: the [core-subset expression
 vectors](#the-core-subset-expression-vectors), the [static checks](#the-static-check-vectors), the
 [effect summary](#the-effect-summary-vectors), the [id derivation](#the-id-vectors) and the [RDF
@@ -46,10 +50,15 @@ entities, the policy and, for effects, the permission table are each file's own.
 Each operations vectors file is one JSON object, the same shape in both profiles:
 
 ```json
-{ "version": 2, "entities": { … }, "protectedEntities": [ … ], "policy": { … }, "cases": [ … ] }
+{ "$schema": "./operations.schema.json", "family": "operations", "version": "1.1.0", "spec": { … },
+  "about": "…", "compare": { … }, "entities": { … }, "protectedEntities": [ … ], "policy": { … }, "cases": [ … ] }
 ```
 
-`version` is the vector file's own format version. What every case shares:
+The first six members are every file's of the set: the schema the file is valid against
+([`operations.schema.json`](../../../packages/backend-system/conformance/vectors/operations/operations.schema.json),
+named relative to the file), the family, the set's version ([Versions](#versions)), the spec version
+the cases pin, a sentence on how a case is run, and the comparison rule ([Comparing](#comparing)).
+What every case shares:
 
 | Key                 | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -68,6 +77,7 @@ Each case:
 | `dataset`      | The records the dataset starts with: a list of `{ "entity", "id", "fields", "relations"? }`.                                                                                                                                                                                                                   |
 | `operation`    | The bare name of the operation to run; it runs as `conformance.<operation>`.                                                                                                                                                                                                                                   |
 | `args`         | The invocation's `args`.                                                                                                                                                                                                                                                                                       |
+| `completion`   | Optional. Run as a workflow's completion ([Execution](execution.md#run-as-a-workflows-completion)): `{ "record", "entity", "args"?, "receipt"? }`, the record that completed and its entity, the call's args (evaluated against `this` and `receipt`, and used in place of `args`) and the receipt.            |
 | `invoker`      | The invocation's `invoker`: `did:example:invoker`, or another name for a case about a record somebody else made ([below](#running-a-vector)).                                                                                                                                                                  |
 | `invokerDids`  | Optional. The invocation's `invokerDids` ([Who the invoker is](execution.md#who-the-invoker-is)), with `did:example:invoker` read as the runner's key like any other place the file names it. Absent: none is passed, and the run binds `[invoker]`.                                                           |
 | `invocationId` | The invocation's `invocationId`.                                                                                                                                                                                                                                                                               |
@@ -133,7 +143,7 @@ keys, a device the seeds were written on, and the case may write as it.
    Under `records[entity]`, list these sorted by `id`, by code point.
 
 6. **Compare** the outcome with `outcome` and the observations with `records`, as JSON values: equal
-   keys, equal values, lists in the same order.
+   keys, equal values, lists in the same order ([Comparing](#comparing)).
 
 **Ids are compared exactly.** A record the operation creates has an id derived from the invocation
 ([Ids](execution.md#ids)), so every implementation arrives at the same one, and a `result` naming a
@@ -148,8 +158,11 @@ stamp, so no case observes it. Error messages and `step` paths are each implemen
 
 ### The write check
 
-Every case runs under the file's `policy`, a policy in WE's own format, judged as a host judges it on
-every write ([The write check](execution.md#the-write-check)). `rules.permissions` is a list of
+Every case runs under the file's `policy`: `rules` is a policy document in the [policy spec's
+format](../policy/format.md), and `invoker` the facts about the invoker other than who they are. Each
+write is judged as a host judges it ([The write check](execution.md#the-write-check)): by the policy
+spec's `judge(rules, request, { person, ...invoker })`, whose own vectors are the [policy
+suite](../policy/conformance.md). `rules.permissions` is a list of
 `{ "action", "by" }`; a write is allowed when a permission governing its action has a `by` that
 reaches the writer.
 
@@ -272,6 +285,20 @@ suite:
 | `revert-move`              | A move's inverse takes the target back to where it was.                                       |
 | `revert-relate-changed`    | A relation set whose members changed is not applied, and the link before it is not written.   |
 
+**Run as a workflow's completion**, each case a `completion` ([Run as a workflow's completion](execution.md#run-as-a-workflows-completion)):
+
+| Case                         | What it shows                                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- |
+| `completion-args`            | The args are read from `this` and `receipt`, and the run writes as the completer.              |
+| `completion-reads-relations` | A find scoped under the record reaches what its relations hold.                                |
+| `completion-by-id-in-list`   | A find by an id the record's relations hold reaches it.                                        |
+| `completion-closed-read`     | A find by an id off the closed list fails as `closedRead` before it reads, and nothing lands.  |
+| `completion-closed-write`    | A write to a record off the closed list fails as `closedRead`, and nothing lands.              |
+| `needs-agreement`            | An operation with `agreement`, run straight, fails as `needsAgreement`, and nothing lands.     |
+| `completion-agreed`          | Run as the completion of its agreement, it runs with the args its run kept (`receipt.params`). |
+| `completion-params-reach`    | A completion about no record reaches a record its run's params name by id.                     |
+| `completion-params-only`     | It reaches nothing else: a find by another id fails as `closedRead`.                           |
+
 ### WE's core operations
 
 [`we-core/operations.json`](../../../packages/backend-system/conformance/vectors/operations/we-core/operations.json)
@@ -378,7 +405,8 @@ Each case is `{ "id", "check", "note", "operations", "refused", "paths" }`. `che
 the check it shows in the spec's list (`0` for a case that passes them all). Register `operations`,
 with the file's `entities` and under its `namespace`, as one manifest: an implementation conforms when
 it refuses every case whose `refused` is true and accepts every other. `paths` are the places the
-reference reports, sorted by code point; an implementation SHOULD report the same. A manifest broken
+reference reports, sorted by code point; an implementation SHOULD report the same, and the file's
+`compare` leaves them out (`"ignore": ["/paths"]`), so a runner reports them without failing on them. A manifest broken
 in its structure (check 1) is reported for its structure alone, before the other checks look at it.
 
 ## The effect-summary vectors
@@ -393,8 +421,7 @@ the same for each of WE's core operations:
 ```
 
 Each case is `{ "id", "note", "operation", "calls"?, "summary", "permission" }`. Compute the summary
-of `operation`, resolving a `call` from `calls` (and, in WE's file, from WE's core operations), and
-compare with `summary`. `permission` is what invoking it needs under one host's table, `groups`: an
+of `operation`, resolving every `call`, at any depth, from `calls` alone, and compare with `summary`. `permission` is what invoking it needs under one host's table, `groups`: an
 example host's over the neutral entities in the format's file, WE's in WE's. `group` is
 the widest group, in the order `width` lists them, that an entity under `summary.entities` reaches (an
 entity the table does not list is in `default`); `chosen` lists the categories under
@@ -415,12 +442,59 @@ the id. Derive the id and compare; `framed` says whether a disagreement is in th
 ## The RDF vectors
 
 [`rdf.json`](../../../packages/backend-system/conformance/vectors/operations/rdf.json) holds the RDF
-reading ([RDF reading](rdf.md)). Each case is `{ "id", "note", "document", "nquads", "summaries" }`:
-`document` is a manifest's `version` and `operations`; `nquads` its triples under the
-[context](context.jsonld), canonical N-Quads sorted; `summaries`, per operation, the triples of its
-effect summary with the operation named `conformance.<name>`. Read `document` and compare with
+reading ([RDF reading](rdf.md)). Each case is `{ "id", "note", "document", "calls"?, "nquads", "summaries" }`:
+`document` is a manifest's `version` and `operations`; `calls` the operations they call outside it;
+`nquads` its triples under the [context](context.jsonld), canonical N-Quads sorted; `summaries`, per
+operation, the triples of its effect summary (calls resolved from `calls`) with the operation named
+`conformance.<name>`. The file's `context` names the spec's context file; it is the one file outside
+the set a case reads, because it is the spec's own. Read `document` and compare with
 `nquads`, read `nquads` back and compare with `document` as JSON values, and build each summary's
 graph and compare.
+
+## The runner
+
+Each kind of file asks an implementation for one function, and a runner hands it each case and
+compares its answer with what the case expects:
+
+| File                                         | The implementation writes                                                                                       | Compared with                                                               |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `operations.json`, `we-core/operations.json` | `run(file, case) → { outcome, records }`: steps 1–5 of [Running a vector](#running-a-vector)                    | `{ outcome, records }`                                                      |
+| `static-checks.json`                         | `check(file, case) → paths`: the paths it refuses the case's `operations` at, none when it accepts them         | `{ refused, paths }`, `refused` being whether there are paths               |
+| `effects.json`, `we-core/effects.json`       | `summarise(operation, calls) → summary`                                                                         | `{ summary, permission }`, `permission` read from the summary by the runner |
+| `ids.json`                                   | `deriveId(case) → id`                                                                                           | `{ result }`                                                                |
+| `rdf.json`                                   | `toNQuads(document) → nquads`, `fromNQuads(nquads) → document`, `effectNQuads(name, operation, calls) → nquads` | `{ nquads, document, summaries }`                                           |
+| `we-core/placement-drawn.json`               | `drawn(rows) → id or null`                                                                                      | `{ drawn }`                                                                 |
+
+A retired case is not run. A file's kind is the schema it names. An implementation that has no
+function for a kind (an operations-only host has no `drawn`) skips that file and says so; it does not
+pass it.
+
+[`runners/operations.mjs`](../../../packages/backend-system/conformance/runners/operations.mjs) is
+that runner for any implementation callable from JavaScript, with Node and nothing else:
+
+```sh
+node runners/operations.mjs --implementation ./my-operations.mjs   # every file of the set
+```
+
+WE runs its own cases through the same runner, with its functions bound to the same contract, so
+this table and WE's run cannot say different things.
+
+## Comparing
+
+An answer and what a case expects are compared as JSON values: an object's keys in any order, a list
+in its order. Each file's `compare` names what is left out (`ignore`) and which lists are sets
+(`unordered`), as JSON Pointers in which `*` stands for every key or index. Only `static-checks.json`
+leaves anything out (its `paths`). No list is compared as a set: where order means nothing, the run
+itself puts it in code-point order ([Running a vector](#running-a-vector), step 5), so the comparison
+stays exact.
+
+## Versions
+
+Every file of the set carries the set's version as semver. A major version changes a file's shape or
+an answer a case expects; a minor version adds cases; a patch changes only wording. An implementation
+states the version of the set it passes, and which files it ran, as in "operations vectors 1.1.0,
+without `we-core/`". What each version changed is in the set's
+[`CHANGELOG.md`](../../../packages/backend-system/conformance/vectors/operations/CHANGELOG.md).
 
 ## Coverage
 
@@ -436,14 +510,18 @@ A vector is meant to run without reading the reference implementation's source. 
 leaves to the reader in this version:
 
 - **The policy format beyond what the file uses.** The file's policy uses `anyone`, `author` and one
-  role, and the rules above are all a runner needs for it. WE's policy format has more (members,
-  `except`, conditions on a record's fields) that no case exercises.
+  role, and the rules above are all a runner needs for it. The rest of the format (members, `except`,
+  conditions on a record's fields) is the [policy suite](../policy/conformance.md)'s to pin, and no
+  operations case exercises it.
 - **Which records a `levels` walk keeps when it must drop some.** The walk case stays inside its
   bounds, because the format does not say which members a per-level limit keeps.
 
 ---
 
-Implemented by: [`operations.ts`](../../../packages/backend-system/conformance/src/operations.ts)
+Implemented by: [`runners/operations.mjs`](../../../packages/backend-system/conformance/runners/operations.mjs)
+(the runner, its contract and the permission reading) and
+[`runners/compare.mjs`](../../../packages/backend-system/conformance/runners/compare.mjs) (the
+comparison); [`operations.ts`](../../../packages/backend-system/conformance/src/operations.ts)
 (the cases of both files, `runVector`, `describeOperations`),
 [`recordOperationVectors.ts`](../../../packages/backend-system/conformance/scripts/recordOperationVectors.ts)
 (recording, on the in-memory backend).
@@ -464,5 +542,6 @@ each vector's `calls` registered.
 (every static-check, effect, id and RDF vector run from its file, and every core operation read back
 from its triples, e.g. `static.identity`, `effects.per-call-any`, `ids.identity-in-space`,
 `rdf.make-board`), [`operationsCoverage.test.ts`](../../../packages/backend-system/conformance/tests/operationsCoverage.test.ts)
-(the coverage rule), and [`operationGroups.test.ts`](../../../packages/app-shell/tests/operationGroups.test.ts)
+(the coverage rule), [`vectorFiles.test.ts`](../../../packages/backend-system/conformance/tests/vectorFiles.test.ts)
+(every file valid against its schema, one version across the set, in the changelog), and [`operationGroups.test.ts`](../../../packages/app-shell/tests/operationGroups.test.ts)
 (WE's permission table and its reading of every effect vector).

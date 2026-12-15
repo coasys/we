@@ -386,7 +386,7 @@ export const twitterTemplate: TemplateSchema = {
     themeId: 'twitter',
     requires: {
       catalogs: { core: '^1' },
-      contracts: { navigation: '^0.5', identity: '^0.5', 'space-settings': '^0.5' },
+      contracts: { navigation: '^0.5', identity: '^0.5', 'space-settings': '^0.6' },
     },
     /*
       The two sections beside the feed start in the right-hand lane. Named `snap`s say where each

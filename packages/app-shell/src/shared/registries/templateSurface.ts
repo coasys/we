@@ -714,6 +714,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     ensureBoardFor: WIRING,
     archivedWorkflows: WIRING,
+    // What `canAt()` is lent through the host, never a template's to read.
+    taskAgreement: WIRING,
+    // Laid over every read a template makes by the host (`runStates.ts`); a template reads the result.
+    runStates: WIRING,
     /*
       The vocabularies a community names — its states, its kinds of involvement, its reactions — and
       the space's settings are written by their operations (`ops.core.createTaskState`,
@@ -908,9 +912,12 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Asked for a space by its id, which a template could aim anywhere: the host's own read.
     canAdministerSpace: WIRING,
     canAdministerCurrentSpace: state('navigation'),
+    // Whose app does the space's shared work, not what anybody may do.
+    administersCurrentSpace: WIRING,
     governance: WIRING,
     // Asked for a space by its id, which a template could aim anywhere; templates have `can()`.
     may: WIRING,
+    mayOffer: WIRING,
     // The host's own view of the roles; a template queries the `Role`, `RoleGrant` and `RoleRevocation` records.
     roles: WIRING,
     myRoles: WIRING,
@@ -926,6 +933,11 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setPolicy: WIRING,
     setPolicyRule: action('space-settings'),
     removePolicyRule: action('space-settings'),
+    // Which roles fill each app's slots: a space setting, read and changed on its People page.
+    wirings: state('space-settings'),
+    // Written as a space is set up for an app, by the bundle store.
+    wireApp: WIRING,
+    rewire: action('space-settings'),
   },
 
   shapeStore: {
@@ -1620,7 +1632,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     Apps installed as data. All `library`, so at the chrome tier only — the app a person is in, its
     install prompt and its removal are theirs, never a space's. The prompt is host chrome for the
     reason `templateStore.pendingInstall` is (a dialog vouching for an app must not be drawn by one), and
-    `confirmSetUp` writes only into spaces `spaceChoices` offered, which are the ones this agent runs.
+    `confirmSetUp` writes only into spaces `spaceChoices` offered, which are the ones whose rules let
+    this agent set them up for an app (`Bundle.install`), and judges each again at the press.
 
     But `installed`, read only, is `appearance`, as `themeStore.installedThemes` is: a space template
     groups the shapes and flows a space has by the bundle that brought them, and the list says what a
@@ -1853,10 +1866,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     details: state('content'),
     moves: state('content'),
     active: state('content'),
+    // What `canAt()` is lent through the host, never a template's to read.
+    standing: WIRING,
     refreshWorkflows: WIRING,
     loadMoves: ambient('content'),
     start: action('content'),
     move: action('content'),
+    reject: action('content'),
+    abstain: action('content'),
     withdraw: action('content'),
     save: action('space-settings'),
     remove: destructive('space-settings'),
@@ -2089,7 +2106,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'setMyModuleSetting',
       'viewSlots',
     ],
-    policyStore: ['canAdministerCurrentSpace', 'policy'],
+    policyStore: ['canAdministerCurrentSpace', 'policy', 'wirings'],
   },
   appearance: {
     templateStore: [
@@ -2132,6 +2149,8 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'moves',
       'start',
       'move',
+      'reject',
+      'abstain',
       'withdraw',
       'loadMoves',
       'save',
@@ -2486,7 +2505,15 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
     ],
   },
   'weApp.policy': {
-    policyStore: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset', 'setPolicyRule', 'removePolicyRule'],
+    policyStore: [
+      'createRole',
+      'grantRole',
+      'revokeRole',
+      'setPolicyPreset',
+      'setPolicyRule',
+      'removePolicyRule',
+      'rewire',
+    ],
   },
   'weApp.profile': {
     profileStore: [

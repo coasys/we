@@ -261,6 +261,8 @@ Every $invoke ends one of three ways, and each has its callback list:
   onFinally: [...actions]  — after any of them; result is the outcome { status, why?, value? }
 A why the template does not know is handled by its status. A workflow move waiting for agreement ends pending,
 so a card placed in onSuccess is placed only once it has moved.
+An operation declaring agreement ends pending too when invoked: nothing is written until enough others agree, and
+onSuccess does not run then; result is { status, why, run, workflow, approvers, rule }.
 Example — close modal after async submission:
 { "$invoke": "weApp.spaces.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }] }
 Example — navigate to newly created item (createSpace resolves with the new space's id):
@@ -313,7 +315,14 @@ posting. The refusal arrives at the handler's onRefused, result.why being the ru
 condition, frozen…) and result.message the sentence, and the person is told in a toast either way. To
 hide a control the viewer may not use, ask the host with can(); why() says why not, or null:
 { "$": "can({ action: 'CollectionBlock.delete', record: post })" }
-Actions are "Entity.create", "Entity.edit", "Entity.delete" and "Entity.relation.add" / ".remove".
+Actions are "Entity.create", "Entity.edit", "Entity.delete" and "Entity.relation.add" / ".remove", and for a
+workflow "workflow.start", "workflow.state.propose" (asking first for a move into that state),
+"workflow.state.vote" (agreeing with somebody else's ask) and "workflow.complete".
+To draw every action a record has — its edit, delete and relation writes, and each move out of where it
+stands in every workflow, already named propose or vote for this viewer — ask canAt() once and draw
+from its lists: actions are open, each with send (what to invoke and its first args); closed carry why and
+message. One call takes a board's worth (records: cards gives one answer per card id):
+{ "$each": { "$": "canAt({ record: task, entity: 'TaskBlock' }).actions" }, "as": "a" }
 
 Expressions:
 { "$": "<expression>" }

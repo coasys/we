@@ -37,7 +37,13 @@
  * take back their own ask.
  */
 import type { WorkflowCapabilities, WorkflowDefinition, WorkflowItem, WorkflowSummary } from '@we/backend-shared';
-import { nameFromProperties, namePropertyOf, validateWorkflowDefinition } from '@we/backend-shared';
+import {
+  describeRefusal,
+  isPolicyRefusal,
+  nameFromProperties,
+  namePropertyOf,
+  validateWorkflowDefinition,
+} from '@we/backend-shared';
 import { getEntityForDataset } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
@@ -155,6 +161,28 @@ export interface ActiveRunView {
   stalled: boolean;
 }
 
+/** Every workflow not put away, with where each record stands in it: what `canAt()` judges workflow actions from. */
+export interface WorkflowStanding {
+  /** The space's workflows have been listed (or it has none to list). Until then nothing is known. */
+  listed: boolean;
+  workflows: {
+    name: string;
+    label: string;
+    /** Undefined until it has been read. */
+    definition: WorkflowDefinition | undefined;
+    /** A record is put into it by a start; false for the task workflow, entered by a task's first move. */
+    startable: boolean;
+    /** By record id, where each record going through it stands; undefined until its runs are read. */
+    items: ReadonlyMap<string, WorkflowItem> | undefined;
+    /**
+     * By the record each is about, the runs opened apart from records (an operation needing agreement
+     * keeps one per invocation); undefined until its runs are read.
+     */
+    opened?: ReadonlyMap<string, readonly WorkflowItem[]>;
+    stateLabel: (state: string) => string;
+  }[];
+}
+
 export interface WorkflowStore {
   /** This space has workflows at all: its backend offers them and it is a WE space. */
   workflowsAvailable: Accessor<boolean>;
@@ -180,6 +208,8 @@ export interface WorkflowStore {
    * all of them, the one with the latest activity first. A record in two workflows is two rows.
    */
   active: Accessor<ActiveRunView[]>;
+  /** The workflows and where each record stands in them, indexed by record: what `canAt()` is lent. */
+  standing: Accessor<WorkflowStanding>;
 
   refreshWorkflows: () => Promise<void>;
   loadMoves: (workflow: string, record: string) => Promise<void>;
@@ -192,11 +222,21 @@ export interface WorkflowStore {
    */
   /**
    * Ask for a move, ending as an outcome: done once the record has moved (or already stood there),
-   * pending while the ask waits for agreement (`approvals`), for the engine to answer (`unconfirmed`)
-   * or for one of two agreed moves to be withdrawn (`stalled`), refused when nothing was written
-   * (`not-allowed`, `unmet`). The detail is `outcome`, as the engine said it.
+   * pending while the ask waits for agreement (`approvals`), for the engine to answer (`unconfirmed`),
+   * for one of two agreed moves to be withdrawn (`stalled`), or for an ask that can complete it
+   * (`held`: agreed, and the final state's operation was refused to this person or failed — the detail's
+   * `message` says which), refused when nothing was written (`not-allowed`, `unmet`). The detail is
+   * `outcome`, as the engine said it.
    */
   move: (workflow: string, record: string, to: string, note?: string) => Promise<ActionOutcome>;
+  /**
+   * Vote against a move somebody has asked for, as this person's last vote on it — any ask of theirs
+   * for it goes. Pending (`approvals`) once recorded; refused `not-asked` when nobody has asked for the
+   * move, or by the space's rules, which judge it as a vote. Never moves the record.
+   */
+  reject: (workflow: string, record: string, to: string) => Promise<ActionOutcome>;
+  /** Abstain on a move somebody has asked for: neither for nor against, as this person's last vote. As `reject`. */
+  abstain: (workflow: string, record: string, to: string) => Promise<ActionOutcome>;
   withdraw: (workflow: string, record: string) => Promise<void>;
 
   /**
@@ -379,10 +419,13 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     (name) => name,
   );
 
-  /* The ones a record can be started on: the task-state workflow is entered by a task's first move. */
+  /*
+    The ones a record can be started on: the task-state workflow is entered by a task's first move, and
+    one an operation needing agreement is short for has only the runs its invocations open.
+  */
   const startableNames = stableList(
     reactivity,
-    () => activeNames().filter((name) => name !== TASK_WORKFLOW),
+    () => activeNames().filter((name) => name !== TASK_WORKFLOW && !definitions()[name]?.operation),
     (name) => name,
   );
 
@@ -418,7 +461,8 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
         return {
           name: s.name,
           label: workflowLabelOf(s.name),
-          editable: s.editable && s.name !== TASK_WORKFLOW,
+          // Written from the operation it is short for, as the task-state one is from the task states.
+          editable: s.editable && s.name !== TASK_WORKFLOW && !definition?.operation,
           records: s.records,
           running: (watched[s.name] ?? []).filter(stillRunning(definition)).length,
           archived: archived.has(s.name),
@@ -694,6 +738,39 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       .map(({ at: _at, ...row }) => row);
   });
 
+  /** Opened runs by the record each is about; one about no record is under no record. */
+  const openedByRecord = (items: readonly WorkflowItem[]) => {
+    const out = new Map<string, WorkflowItem[]>();
+    for (const item of items) {
+      const about = item.opened?.record;
+      if (about !== undefined) out.set(about, [...(out.get(about) ?? []), item]);
+    }
+    return out;
+  };
+
+  /*
+    What `canAt()` reads, by record: indexed once per change of the runs, so asking about every card
+    on a board is a lookup per card.
+  */
+  const standing = memo<WorkflowStanding>(() => {
+    const defs = definitions();
+    const all = runs();
+    return {
+      listed: !workflowsAvailable() || listLoaded(),
+      workflows: activeNames().map((name) => ({
+        name,
+        label: workflowLabelOf(name),
+        definition: defs[name],
+        startable: name !== TASK_WORKFLOW && !defs[name]?.operation,
+        items: all[name]
+          ? new Map(all[name].filter((item) => !item.opened).map((item) => [item.record, item]))
+          : undefined,
+        opened: all[name] ? openedByRecord(all[name]) : undefined,
+        stateLabel: labelsFor(name).state,
+      })),
+    };
+  });
+
   const writable = (workflow: string) => {
     // Written from the space's task states, and entered by a task's first move: never saved, started or deleted here.
     if (workflow === TASK_WORKFLOW) throw new Error('The task workflow is written from the space’s task states');
@@ -708,8 +785,11 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       const { p, h } = writable(workflow);
       await p.start(h, workflow, recordId);
     } catch (error) {
-      console.error('WorkflowStore: could not start that workflow', error);
-      toasts.error('Could not start that workflow');
+      // A refusal by the space's rules was said where it was judged.
+      if (!isPolicyRefusal(error)) {
+        console.error('WorkflowStore: could not start that workflow', error);
+        toasts.error('Could not start that workflow');
+      }
       throw error;
     }
   }
@@ -720,9 +800,16 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     if (workflow === TASK_WORKFLOW)
       return asOutcome(await taskWorkflow.moveTask(recordId, { to, ...(note ? { note } : {}) }));
     let outcome: MoveOutcome;
+    let refusedBy: string | undefined;
     try {
       const { p, h } = writable(workflow);
-      outcome = readMoveResult(await p.move(h, workflow, recordId, to, note ? { note } : undefined));
+      const result = await p.move(h, workflow, recordId, to, note ? { note } : undefined);
+      outcome = readMoveResult(result);
+      // Refused by the space's rules: said where it was judged, and its sentence ends the action.
+      if (result.outcome === 'refused' && 'refusal' in result) refusedBy = describeRefusal(result.refusal);
+      // Agreed, and completing it did not land: why, in the policy's words or the operation's.
+      if (result.outcome === 'waiting' && result.held)
+        refusedBy = result.held.by === 'policy' ? describeRefusal(result.held.refusal) : result.held.error.message;
     } catch (error) {
       console.error('WorkflowStore: could not ask for that move', error);
       toasts.error('Could not ask for that move');
@@ -732,9 +819,38 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     const why = refusalWords(untrack(definitions)[workflow], from, to, outcome, labelsFor(workflow));
     if (outcome === 'unmet') toasts.error(why ?? 'Not yet — what that step asks for is not there');
     else if (outcome === 'not-allowed') toasts.error(why ?? 'It cannot move there from where it is');
+    else if (outcome === 'unwired') toasts.error(why ?? 'Not yet — nobody in this space is wired to agree to that');
     else if (outcome === 'stalled') toasts.error('Stuck between two agreed moves — one of them has to be withdrawn');
     else if (outcome === 'slow') toasts.info('Still being counted — it will move when it has');
-    return asOutcome(outcome, why ?? undefined);
+    else if (outcome === 'held')
+      toasts.error(`Agreed, but it could not be completed${refusedBy ? `: ${refusedBy}` : ''}`);
+    return asOutcome(outcome, outcome === 'held' ? refusedBy : (why ?? refusedBy));
+  }
+
+  async function vote(
+    workflow: string,
+    recordId: string,
+    to: string,
+    value: 'reject' | 'abstain',
+  ): Promise<ActionOutcome> {
+    if (!to) throw new Error('A vote says which move it is on');
+    let outcome: MoveOutcome;
+    let refusedBy: string | undefined;
+    try {
+      // The task workflow's too: a vote never moves a task, so nothing is written to it either way.
+      const p = port();
+      const h = handle();
+      if (!p || !h) throw new Error('This space has no workflows');
+      const result = await p.vote(h, workflow, recordId, to, value);
+      outcome = readMoveResult(result);
+      if (result.outcome === 'refused' && 'refusal' in result) refusedBy = describeRefusal(result.refusal);
+    } catch (error) {
+      console.error('WorkflowStore: could not record that vote', error);
+      toasts.error('Could not record that vote');
+      throw error;
+    }
+    if (outcome === 'not-asked') toasts.error('Nobody has asked for that move');
+    return asOutcome(outcome, refusedBy);
   }
 
   async function withdraw(workflow: string, recordId: string): Promise<void> {
@@ -839,10 +955,13 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     details,
     moves,
     active,
+    standing,
     refreshWorkflows,
     loadMoves,
     start,
     move,
+    reject: (workflow, record, to) => vote(workflow, record, to, 'reject'),
+    abstain: (workflow, record, to) => vote(workflow, record, to, 'abstain'),
     withdraw,
     save: saveWorkflow,
     remove: deleteWorkflow,
@@ -865,10 +984,13 @@ function asOutcome(outcome: MoveOutcome, message?: string): ActionOutcome {
       return pending('approvals', { outcome });
     case 'slow':
       return pending('unconfirmed', { outcome });
+    case 'held':
+      // Agreed, and the run could not be completed by this ask: somebody else's may.
+      return pending('held', { outcome, ...(message ? { message } : {}) });
     case 'stalled':
       return pending('stalled', { outcome });
-    case 'not-allowed':
-    case 'unmet':
+    default:
+      // `not-allowed`, `unmet`, or the space's rules' own reason for refusing the ask.
       return refused(outcome, message, { outcome });
   }
 }
