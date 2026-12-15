@@ -508,6 +508,12 @@ describe('the Coasys cartridge', () => {
     expect(JSON.stringify(props.onCanvasDoubleClick)).toContain('chooserOpen');
     // Reviewing a suggested change opens the record in the inspector beside the canvas.
     expect(JSON.stringify(props.onNodeAction)).toContain('"cardType"');
+    // Accepting a suggestion changes trust only: placing it is a drag from the tray, a separate act.
+    const accept = (props.onNodeAction as { $if?: { condition: { $: string }; then: unknown } }[]).find((a) =>
+      a.$if?.condition.$.includes("'accept'"),
+    );
+    expect(JSON.stringify(accept?.$if?.then)).toContain('acceptProposal');
+    expect(JSON.stringify(accept?.$if?.then)).not.toContain('placeCard');
     expect(JSON.stringify(canvasPane)).toContain('Add to the canvas');
   });
 
