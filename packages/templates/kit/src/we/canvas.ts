@@ -529,21 +529,10 @@ export function canvasEditing({
         $if: {
           condition: { $: "event.action == 'accept'" },
           /*
-            Kept, and pinned where it is drawn. A suggestion is parked rather than placed — nobody had
-            agreed to the record — so keeping it is the moment it joins the arrangement.
+            Kept, and only that. Accepting says the record is agreed; where it sits is a separate act:
+            a card nobody placed stays in the tray until somebody drags it onto the canvas.
           */
-          then: [
-            { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'event.recordId' }] },
-            {
-              $invoke: 'ops.core.placeCard',
-              args: [
-                {
-                  $: `{ canvas: ${C}, node: event.recordId, nodeType: event.recordType, fields: { x: event.x, y: event.y } }`,
-                },
-                { $: `{ history: ${KEY}, label: 'place card' }` },
-              ],
-            },
-          ],
+          then: { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'event.recordId' }] },
         },
       },
       {
