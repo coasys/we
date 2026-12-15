@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { getEntityForDataset } from '@we/backend-ad4m';
 
 import { createSpace } from '../steps/space.mjs';
-import { CALL_NODE, callView, feedPositions, openCall } from './canvas.mjs';
+import { CALL_NODE, callView, feedPositions, openCall, showCanvas, showFeed } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical } from './context.mjs';
 import { DNA, installDnaThroughUi, spacePerspective } from './dna.mjs';
 import { LINES } from './stub-llm.mjs';
@@ -65,10 +65,10 @@ vertical('V6 interfaces: the Feed, page and canvas, a theme', (v) => {
   v.todo(`the Feed shows the call, its lines and what was found: ${FEED_BUG}`);
   v.todo(`a line's call in the Feed opens the call it was said in: ${FEED_BUG}`);
 
-  v.step('the space reads as a canvas, and as a page again', async () => {
+  v.step('the space reads as a canvas, and as the Feed again', async () => {
     const { page } = alice;
     await openSpacePath(page, shared);
-    await page.getByRole('button', { name: 'Canvas', exact: true }).click();
+    await showCanvas(page);
     const canvas = page.locator('.we-graph').first();
     // The Feed's canvas draws the call as one closed node. In the canvas's own element: the
     // Interpretation panel lists the same titles.
@@ -96,21 +96,17 @@ vertical('V6 interfaces: the Feed, page and canvas, a theme', (v) => {
     await notLoose('while the call is open');
     assert.deepEqual(await feedPositions(page), closed, 'opening the call moved nothing on the Feed');
 
-    await page.getByRole('button', { name: 'Page', exact: true }).click();
-    // The page in place of the canvas. What the page lists is the Feed, which is a todo above.
+    await showFeed(page);
+    // The Feed in place of the canvas. What the Feed lists is a todo above.
     await canvas.waitFor({ state: 'detached', timeout: 30_000 });
-    assert.equal(
-      await page.getByRole('button', { name: 'Canvas', exact: true }).isVisible(),
-      true,
-      'the page offers the canvas again',
-    );
-    // The canvas mounts again, with the call still open.
-    await page.getByRole('button', { name: 'Canvas', exact: true }).click();
-    for (const title of titles) await view.getByText(title).first().waitFor({ timeout: SLOW });
+    // The canvas mounts again, and the call's view shows the same titles (`openCall` opens it if it is shut).
+    await showCanvas(page);
+    const again = await openCall(page);
+    for (const title of titles) await again.getByText(title).first().waitFor({ timeout: SLOW });
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await callView(page).waitFor({ state: 'detached', timeout: 30_000 });
     assert.deepEqual(await feedPositions(page), closed, 'closing the call moved nothing on the Feed');
-    await page.getByRole('button', { name: 'Page', exact: true }).click();
+    await showFeed(page);
     await canvas.waitFor({ state: 'detached', timeout: 30_000 });
   });
 

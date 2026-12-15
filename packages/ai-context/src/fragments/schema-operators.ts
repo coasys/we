@@ -151,14 +151,18 @@ person, the canvas — without anyone forking it. It marks the part as a view sl
 
 - id: lower-case, stable. A reader's choice is the address parameter view-<id>; the community's
   is set in the space's settings. With neither, the slot draws default.
+- default, when it is a node, is itself a view: built into the template, named for the slot's label,
+  with the id slot:<id>. Editing it in a space makes the space its own copy and picks it for the
+  slot, for every member. Every save of that copy is logged, and the editor's History restores one.
+  A slot that accepts any record has no one choice to put a copy in, so its page is not copied.
 - accepts: what the slot hands its view — { subject: 'space' }, { subject: 'agent' }, or
   { subject: 'record', entity?, kind? }. Only views that say they draw it are offered.
 - subject: an expression answering what the slot shows, ALWAYS with an id: { type: 'space', id },
   { type: 'record', entity, id, kind? } or { type: 'agent', did, id }.
 - Put only the content in the slot. A bar or a heading above it stays the template's, whichever view
   is drawn — and that is where the switcher goes (the kit's viewSwitcher(slotId)).
-- meta.keepParams: ['view'] names the address parameters the space template keeps across navigation
-  inside the space (a Page or Canvas mode), so no link has to carry them.
+- meta.keepParams: ['view-flow'] names the address parameters the space template keeps across
+  navigation inside the space, so no link has to carry them.
 
 A VIEW for a slot (meta.role: 'view') says what it can be handed in meta.draws, a list:
   "meta": { "role": "view", "draws": [{ "subject": "record", "entity": "Workflow" }], … }

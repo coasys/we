@@ -286,7 +286,7 @@ export function createLayoutDockDrag(deps: {
    * the drag dies where it stands. It shows the drop guides and an outline instead, and settles
    * nothing until it is let go, which is what every tab strip does.
    */
-  const previewDrop = (id: string, pointer: { x: number; y: number }, placement: FloatPlacement) => {
+  const previewDrop = (id: string, pointer: { x: number; y: number }, placement: FloatPlacement, title?: string) => {
     const would = {
       x: pointer.x - placement.w / 2,
       y: pointer.y - TITLE_BAR_PX / 2,
@@ -307,7 +307,7 @@ export function createLayoutDockDrag(deps: {
       previous one — a lag nobody would see, and a wrong answer on the first frame of the drag.
     */
     const entry = dockRegistry.get(id);
-    setDragCarry({ box: would, title: entry ? dockTitle(entry) : id });
+    setDragCarry({ box: would, title: title ?? (entry ? dockTitle(entry) : id) });
     settleTargets(id, pointer, would);
   };
 
@@ -959,7 +959,55 @@ export function createLayoutDockDrag(deps: {
       writePlacement(id, { ...placement, maximised: !placement.maximised });
     },
   };
-  return { members };
+  /*
+    A panel that is not open yet, carried as an outline, and opened where it is let go.
+
+    It is the tab drag's gesture for something with no tab: the guides, the outline and the target
+    settling are `previewDrop`'s, so a panel taken out of the page is offered exactly what a tab torn
+    out of a stack is. What differs is who is "moving". The panel to be opened has no dock yet, so the
+    drag is held by `standIn` — the declared panel it is an instance of, which is registered (so its
+    frame draws the guides) and is laid out as the instance will be (so a home lane that takes the
+    instance is offered to it). Nothing is written for the stand-in, and nothing is opened until `land`.
+  */
+  const pending = {
+    /** Begin carrying. Answers false where `standIn` is not a dock on screen, and nothing is begun. */
+    begin: (standIn: string, pointer: { x: number; y: number }, title?: string): boolean => {
+      const request = dockRequests().find((entry) => entry.id === standIn);
+      if (!request) return false;
+      setMovingSeat([]);
+      platform.document.setRootAttribute(DRAGGING_ATTR, '');
+      setMovingDock(standIn);
+      setDockResizing(true);
+      previewDrop(standIn, pointer, placementOf(request), title);
+      return true;
+    },
+    /** The pointer moved: the outline follows, and the targets are settled again. */
+    /** `title` names the outline: the instance's own, where the stand-in's would name only the panel. */
+    move: (standIn: string, pointer: { x: number; y: number }, title?: string): void => {
+      const request = dockRequests().find((entry) => entry.id === standIn);
+      if (request && movingDock() === standIn) previewDrop(standIn, pointer, placementOf(request), title);
+    },
+    /** Stop carrying, and answer what was being pointed at: both null when the pointer is over no target. */
+    end: (): { insert: string | null; snap: SnapPoint | null } => {
+      const target = { insert: activeInsert(), snap: activeSnap() };
+      setDragCarry(null);
+      platform.document.setRootAttribute(DRAGGING_ATTR, null);
+      setMovingDock(null);
+      setActiveSnap(null);
+      setActiveInsert(null);
+      setDockResizing(false);
+      return target;
+    },
+    /** Put the instance, now open, where the pointer was let go: a titlebar move that lands on `target`. */
+    land: (id: string, target: { insert: string | null; snap: SnapPoint | null }): void => {
+      members.beginDockMove(id, 0, 0, false);
+      setActiveInsert(target.insert);
+      setActiveSnap(target.snap);
+      members.endDockMove(id);
+    },
+  };
+
+  return { members, pending };
 }
 
 export type LayoutDockDrag = ReturnType<typeof createLayoutDockDrag>;

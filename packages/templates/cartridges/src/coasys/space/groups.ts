@@ -1,15 +1,15 @@
 import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
-import { emptyNote, MEMBERS, viewSwitcher } from '@we/template-kit';
+import { emptyNote, MEMBERS } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
 import { exportTranscriptButton, liveDot } from './marks.ts';
-import { callPath, channelPath, personPath, SPACE_SUBJECT, viewSlot } from './paths.ts';
+import { callPath, channelPath, personPath, slotTitle, SPACE_SUBJECT, viewSlot } from './paths.ts';
 import { CALLS, LIVE, SUB_CHANNELS } from './tree.ts';
 
 /**
- * The pages a tree group opens: a full view of what the group lists. The tree is a list a line per
- * thing; a page has room to say more about each — when a call was, who is in the space — and to be
- * browsed rather than scanned. Pressing a group's row opens its page; its caret folds the group.
+ * The pages a group opens: a full view of what it lists — the channels, the calls, the people. The tree
+ * is a list a line per thing; a page has room to say more about each — when a call was, who is in the
+ * space — and to be browsed rather than scanned.
  *
  * Each is a grid of cards, the same card for every kind, so the pages read as one family.
  */
@@ -126,12 +126,13 @@ const groupPage = (opts: {
   props: { width: '100%', height: '100%' },
   ...(opts.queries ? { $queries: opts.queries } : {}),
   children: [
-    viewBar([{ label: opts.title }], opts.icon, [viewSwitcher(opts.path.slice(1))]),
+    // A view chosen for the page's part names the bar, as the page's own name does without one.
+    viewBar([{ label: { $: slotTitle(opts.path.slice(1), `'${opts.title}'`) } }], opts.icon, []),
     // Each group's page is a view of the whole space, which another can take — a map of the calls,
     // a directory of the people. Keyed by the page's address, which names the group.
     viewSlot(opts.path.slice(1), opts.title, { subject: 'space' }, SPACE_SUBJECT, {
       type: 'Column',
-      props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '500', py: '500' },
+      props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '500', py: '500', gap: '400' },
       children: [
         opts.empty
           ? {
@@ -251,4 +252,8 @@ const peoplePage = groupPage({
   ],
 });
 
+/*
+  No page lists the space's shapes, flows, templates or views: the sidebar lists them under Social DNA,
+  and each opens its own page.
+*/
 export const groupRoutes: RouteSchema[] = [channelsPage, callsPage, peoplePage];

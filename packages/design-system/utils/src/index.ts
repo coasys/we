@@ -77,6 +77,7 @@ export const layoutKeys = [
   'overflowY',
   'scrollbarWidth',
   'scrollbarGutter',
+  'zoom',
   ...marginKeys,
 ] as const;
 
@@ -1027,6 +1028,7 @@ export const BASE_LAYOUT_SPECS: PropSpec[] = [
   ['overflow-y', 'overflow-y', 'var({p}overflow)'],
   ['scrollbar-width', 'scrollbar-width'],
   ['scrollbar-gutter', 'scrollbar-gutter'],
+  ['zoom', 'zoom'],
 ];
 
 export const BASE_FLEX_SPECS: PropSpec[] = [
@@ -1489,6 +1491,7 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.overflowY) style['overflow-y'] = props.overflowY;
   if (props.scrollbarWidth) style['scrollbar-width'] = props.scrollbarWidth;
   if (props.scrollbarGutter) style['scrollbar-gutter'] = props.scrollbarGutter;
+  if (props.zoom !== undefined) style.zoom = String(props.zoom);
   if (props.zIndex !== undefined) style['z-index'] = zIndexVar(props.zIndex);
   if (props.position) style.position = props.position;
   // Offsets resolve space tokens, like margin and padding do. They were raw passthrough, which
