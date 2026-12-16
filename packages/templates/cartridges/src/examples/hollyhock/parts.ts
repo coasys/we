@@ -680,7 +680,7 @@ export function topicPicker(): SchemaNode {
         row(
           { gap: '6px', ay: 'center' },
           icon('tag', { color: 'accent-text', size: 'sm' }),
-          t({ fontSize: '200', fontWeight: 'medium', color: 'text-muted' }, 'Topic'),
+          t({ fontSize: '200', fontWeight: 'medium', color: 'text-muted', whiteSpace: 'nowrap' }, 'Topic'),
         ),
       ),
     ),
@@ -785,7 +785,13 @@ export function composer(): SchemaNode {
     ),
     attachTray(),
     row(
-      { ax: 'between', ay: 'center', pl: '700', pt: '300', borderTop: '1px solid border', ml: '300' },
+      {
+        ax: 'between',
+        ay: 'center',
+        pt: '300',
+        borderTop: '1px solid border',
+        mdUpProps: { pl: '700', ml: '300' },
+      },
       row(
         { gap: '100', ay: 'center' },
         {

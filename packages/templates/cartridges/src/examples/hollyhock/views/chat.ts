@@ -159,9 +159,58 @@ const SEND = [
 ];
 const CAN_SEND = "trim(local.draft ?? '') != '' || count(local.images ?? []) > 0";
 
+const firstName = (who: string) => `first(split(${profile(who)}.name, ' '))`;
+
+/** The word being typed, and, while it starts with an @, the people whose name begins that way. */
+const TYPED = "(endsWith(local.draft ?? '', ' ') ? '' : last(split(local.draft ?? '', ' ')) ?? '')";
+const NAMED = `(startsWith(${TYPED}, '@') ? slice(identity.memberDids.filter(d, !(d in identity.ownDids) && startsWith(lower('@' + ${profile('d')}.name), lower(${TYPED}))), 0, 6) : [])`;
+
+/** Finish the @ being typed with somebody's name, and say it is them. */
+const nameThem = (who: string) => [
+  // Before the draft changes, which is what says who the list offers.
+  { $setLocal: 'mentions', value: $(`concat(local.mentions ?? [], [${who}])`) },
+  {
+    $setLocal: 'draft',
+    value: $(
+      `join(concat(slice(split(local.draft, ' '), 0, count(split(local.draft, ' ')) - 1), ['@' + ${firstName(who)}]), ' ') + ' '`,
+    ),
+  },
+];
+
 const composer = (placeholder: string): SchemaNode =>
   col(
     { flex: '0 0 auto', px: '500', pb: '400', pt: '100', gap: '200' },
+    when(
+      `count(${NAMED}) > 0`,
+      col(
+        {
+          width: '280px',
+          maxWidth: '100%',
+          p: '100',
+          bg: 'surface-raised',
+          r: 'surface',
+          shadow: 'lg',
+          border: '1px solid border',
+        },
+        each(
+          NAMED,
+          'who',
+          press(
+            nameThem('who'),
+            {
+              width: '100%',
+              gap: '200',
+              ay: 'center',
+              px: '200',
+              py: '200',
+              r: '300',
+              hoverProps: { bg: 'item-hover' },
+            },
+            [avatar('who', 'xs'), t({ fontSize: '200', fontWeight: 'medium' }, $(`${profile('who')}.name`))],
+          ),
+        ),
+      ),
+    ),
     when(
       'count(local.images ?? []) > 0',
       row(
@@ -245,7 +294,17 @@ const composer = (placeholder: string): SchemaNode =>
             value: $('local.draft'),
             onInput: { $setLocal: 'draft', value: $('arg.detail') },
             onKeyDown: {
-              $if: { condition: $(`arg.detail.key == 'Enter' && !arg.detail.shiftKey && (${CAN_SEND})`), then: SEND },
+              // Enter takes the first name offered while there is one, and sends otherwise.
+              $if: {
+                condition: $(`(arg.detail.key == 'Enter' || arg.detail.key == 'Tab') && count(${NAMED}) > 0`),
+                then: nameThem(`first(${NAMED})`),
+                else: {
+                  $if: {
+                    condition: $(`arg.detail.key == 'Enter' && !arg.detail.shiftKey && (${CAN_SEND})`),
+                    then: SEND,
+                  },
+                },
+              },
             },
             bg: 'transparent',
             border: 'none',
@@ -269,7 +328,7 @@ const composer = (placeholder: string): SchemaNode =>
                 onSelect: [
                   {
                     $setLocal: 'draft',
-                    value: $(`trim((local.draft ?? '') + ' @' + first(split(${profile('who')}.name, ' '))) + ' '`),
+                    value: $(`trim((local.draft ?? '') + ' @' + ${firstName('who')}) + ' '`),
                   },
                   { $setLocal: 'mentions', value: $('concat(local.mentions ?? [], [who])') },
                 ],

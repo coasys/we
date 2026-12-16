@@ -282,9 +282,10 @@ const profileBody: SchemaNode = each(
           },
         ),
         col(
-          { flex: '1', minWidth: '0', gap: '100', pb: '200' },
+          // Wide enough for a name before anything else on the line, so on a phone the button goes beneath it.
+          { flex: '1 1 180px', minWidth: '0', gap: '100', pb: '200' },
           row(
-            { gap: '300', ay: 'center' },
+            { gap: '300', ay: 'center', wrap: true },
             t(
               { variant: 'heading-lg', fontSize: '600', tag: 'h1', mdUpProps: { fontSize: '700' } },
               $(`${profile('who')}.name`),

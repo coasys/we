@@ -340,7 +340,7 @@ export const hollyhockSpace: TemplateSchema & { id: string } = {
     },
   },
   type: 'Column',
-  props: { bg: 'page', width: '100%', height: '100dvh' },
+  props: { bg: 'page', width: '100%', height: '100%' },
   $localState: { search: { type: 'string', initial: null } },
   children: [{ type: '$routes' }],
   routes: [
