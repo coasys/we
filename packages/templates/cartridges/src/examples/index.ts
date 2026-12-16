@@ -6,6 +6,7 @@ import { bundleFormatVersionFor, EXAMPLE_FORMAT, type ExampleEntry, summariseExa
 
 import { type AssetFile, takeOutAssets } from '../assetFiles.ts';
 import { toBundle } from '../cartridge.ts';
+import { arkhive } from './arkhive/index.ts';
 import type { Example } from './example.ts';
 import { fieldNotes } from './field-notes/index.ts';
 import { hollyhock } from './hollyhock/index.ts';
@@ -13,7 +14,7 @@ import { sharedGround } from './shared-ground/index.ts';
 
 export type { Example, ExampleLabels } from './example.ts';
 
-export const examples: Example[] = [fieldNotes, sharedGround, hollyhock];
+export const examples: Example[] = [fieldNotes, sharedGround, hollyhock, arkhive];
 
 /** An example as the catalog holds it. */
 export function toExampleEntry(example: Example): ExampleEntry {

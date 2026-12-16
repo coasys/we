@@ -7,9 +7,12 @@
  */
 import { resolveParts } from '@shared/registries/moduleParts';
 import { provenanceOf } from '@shared/stores/BundleStore';
+import { type CaptureItem, createCaptureStore, indexedDbStorage } from '@we/module-capture';
 import { feedView } from '@we/module-feed';
+import { GRAPH_LIBRARY_PARTS } from '@we/module-graph';
+import { markAction, markState } from '@we/module-shared';
 import { transcriptLines } from '@we/module-transcribe';
-import { ringChart, sampleActivity, sampleRoadmap, sampleTimeline, seasonsWheel } from '@we/module-vis';
+import { LIBRARY_PARTS, ringChart, sampleActivity, sampleRoadmap, sampleTimeline, seasonsWheel } from '@we/module-vis';
 import {
   cardFace,
   cardShell,
@@ -97,6 +100,8 @@ export interface Scenario {
    * the app does, for a tree that places one of WE's own parts (`HostPartBody`).
    */
   registry?: 'chrome';
+  /** Lends the page's bag over the scenario's stores, for a tree that draws a template small (`TemplatePreview`). */
+  pageBag?: boolean;
   /**
    * The app's own stores, for a component that reads them through `useStore` rather than the template
    * bag: the graph view, which reaches for datasets, layout and records as the app composes them.
@@ -1131,6 +1136,55 @@ const visCharts = (): Scenario => {
     tables: {},
   };
 };
+/**
+ * The chart library's sixteen parts, each in its card, under the light theme (`scale` 0) or the dark
+ * one (1) — the side-by-side against the hand-built targets. Each card carries `vis-<part>` as its id.
+ */
+const visLibrary = (index = 0): Scenario => ({
+  node: {
+    type: 'Column',
+    theme: THEME_PRESETS[index === 1 ? 'dark' : 'light'].parameters,
+    props: { bg: 'page', p: '500', gap: '500', ax: 'start' },
+    children: Object.entries(LIBRARY_PARTS).map(([id, part]) => ({
+      type: 'Column',
+      props: { id: `vis-${id}`, ax: 'start' },
+      children: [part.node],
+    })),
+  },
+  tables: {},
+});
+
+/**
+ * The graph library's parts, each in its card, under the light theme (`scale` 0) or the dark one (1) —
+ * the side-by-side against the hand-built targets. Each card carries `graph-<part>` as its id.
+ */
+/** A part's tree with its graphs drawn by the host-free view — see `PlainGraphView` in the entry. */
+const plainGraphs = (node: SchemaNode): SchemaNode => ({
+  ...node,
+  ...(node.type === 'GraphView' ? { type: 'PlainGraphView' } : {}),
+  ...(Array.isArray(node.children)
+    ? {
+        children: (node.children as SchemaNode[]).map((child) =>
+          typeof child === 'object' && child !== null ? plainGraphs(child) : child,
+        ),
+      }
+    : {}),
+});
+
+const graphLibrary = (index = 0): Scenario => ({
+  node: {
+    type: 'Column',
+    theme: THEME_PRESETS[index === 1 ? 'dark' : 'light'].parameters,
+    props: { bg: 'page', p: '500', gap: '500', ax: 'start' },
+    children: Object.entries(GRAPH_LIBRARY_PARTS).map(([id, part]) => ({
+      type: 'Column',
+      props: { id: `graph-${id}`, ax: 'start' },
+      children: [plainGraphs(part.node)],
+    })),
+  },
+  tables: {},
+});
+
 /** The dial's centre: a pie of where the week went, itself a chart. */
 const activityRing: SchemaNode = ringChart({
   rings: [
@@ -1156,6 +1210,155 @@ const arkhiveCards = (): Scenario => ({
     theme: ARKHIVE_PAPER,
     props: { gap: '800', p: '600', bg: 'page', maxWidth: '760px' },
     children: [arkhiveDeck('spread', 'spread'), arkhiveDeck('stack', 'stack')],
+  },
+  tables: {},
+});
+
+/*
+  The capture bar over the capture module's real store, in a real browser: MediaRecorder on Chrome's
+  fake microphone, the outbox in IndexedDB, the template's events through the space bag's gesture gate.
+  Only the backend is stubbed — a file store that hands back a data URI and a record writer that
+  writes down what it was asked — each into a page global the case reads.
+*/
+function captureStore() {
+  // A database of its own per mount, so no run reads back another's drafts.
+  const CAPTURE_DB = `we-capture-harness-${Date.now()}`;
+  const g = globalThis as unknown as { __captureRecords: unknown[]; __captureFiles: unknown[] };
+  g.__captureRecords = [];
+  g.__captureFiles = [];
+  const deps = (kernels: Record<string, unknown>) => ({
+    signal: <T>(value: T) => {
+      const [read, write] = createSignal<T>(value, { equals: false });
+      return [read, (next: T) => write(() => next)] as const;
+    },
+    state: markState,
+    action: markAction,
+    onDispose: () => {},
+    settings: () => ({}),
+    selfIds: () => [],
+    datasetUri: () => 'harness-space',
+    kernels,
+  });
+  const kernels = {
+    media: navigator.mediaDevices,
+    files: {
+      store: async (file: { dataBase64: string; mimeType: string; name?: string }) => {
+        g.__captureFiles.push({ mimeType: file.mimeType, name: file.name, bytes: atob(file.dataBase64).length });
+        return `data:${file.mimeType};base64,${file.dataBase64}`;
+      },
+      fetch: async () => null,
+    },
+    records: {
+      create: async (entity: string, fields: Record<string, unknown>, options: unknown) => {
+        const url = Object.values(fields).find((v) => typeof v === 'string' && v.startsWith('data:')) as
+          string | undefined;
+        g.__captureRecords.push({
+          entity,
+          fields: Object.keys(fields).sort(),
+          mime: url?.slice(5, url.indexOf(';')),
+          options,
+        });
+        return `rec-${g.__captureRecords.length}`;
+      },
+      update: async () => {},
+    },
+  };
+  const store = createCaptureStore(deps(kernels) as never, { storage: indexedDbStorage(CAPTURE_DB) ?? undefined });
+  // A second store over the same IndexedDB: what the next page load would read back.
+  (globalThis as unknown as { __captureReopen: () => Promise<unknown[]> }).__captureReopen = async () => {
+    const again = createCaptureStore(deps({}) as never, {
+      storage: indexedDbStorage(CAPTURE_DB) ?? undefined,
+      online: () => false,
+    });
+    await again.ready;
+    return again
+      .items()
+      .map((i: CaptureItem) => ({ kind: i.kind, status: i.status, size: i.size, durationMs: i.durationMs }));
+  };
+  return store;
+}
+
+const PARENT = { parent: { id: 'thread-1', relation: 'children' } };
+
+const captureBarScenario = (): Scenario => ({
+  node: {
+    type: 'Column',
+    // Arkhive's paper, for the side-by-side against its bar.
+    theme: ARKHIVE_PAPER,
+    $localState: { said: { type: 'string', initial: '' } },
+    props: { gap: '400', p: '400', bg: 'page', minHeight: '420px', ax: 'stretch', ay: 'end' },
+    children: [
+      {
+        type: '$each',
+        props: { items: { $: 'modules.capture.items' }, as: 'row' },
+        children: [
+          {
+            type: 'Column',
+            props: { class: 'capture-row' },
+            children: [{ type: 'we-text', children: [{ $: "row.kind + ' ' + row.status" }] }],
+          },
+        ],
+      },
+      {
+        type: 'Column',
+        props: { class: 'capture-said' },
+        children: [{ type: 'we-text', children: [{ $: 'local.said' }] }],
+      },
+      {
+        type: 'CaptureBar',
+        props: {
+          placeholder: 'Write, or hold to speak',
+          momentMs: 3000,
+          recording: { $: 'modules.capture.recording' },
+          locked: { $: 'modules.capture.locked' },
+          elapsedMs: { $: 'modules.capture.elapsedMs' },
+          levels: { $: 'modules.capture.levels' },
+          notice: { $: 'modules.capture.error' },
+          onVoiceStart: { $invoke: 'modules.capture.start', args: [{ momentMs: 3000, submit: PARENT }] },
+          onVoiceLock: { $invoke: 'modules.capture.lock' },
+          onVoiceSend: { $invoke: 'modules.capture.send' },
+          onVoiceCancel: { $invoke: 'modules.capture.cancel' },
+          onFiles: { $invoke: 'modules.capture.attach', args: [{ $: 'event' }, { submit: PARENT }] },
+          onWords: { $setLocal: 'said', value: { $: 'event.text' } },
+        },
+        // A leading control, as Arkhive's Ask switch is: the bar draws it before the paperclip.
+        children: [{ type: 'we-button', props: { variant: 'ghost', size: 'sm' }, children: ['Ask'] }],
+      },
+    ],
+  },
+  tables: {},
+  bag: 'space',
+  stores: { modules: { capture: captureStore() } },
+});
+
+/*
+  The same bar in three places that are not Arkhive: a chat composer that takes voice notes, a
+  field-notes logger that takes only photos, and a comment box that forbids media. Nothing is wired —
+  the case is about what each one offers.
+*/
+const captureBarUses = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { gap: '600', p: '400', bg: 'page' },
+    children: [
+      {
+        type: 'Column',
+        props: { class: 'use-chat' },
+        children: [
+          { type: 'CaptureBar', props: { placeholder: 'Message', kinds: ['text', 'voice', 'photo', 'file'] } },
+        ],
+      },
+      {
+        type: 'Column',
+        props: { class: 'use-field' },
+        children: [{ type: 'CaptureBar', props: { kinds: ['photo'] } }],
+      },
+      {
+        type: 'Column',
+        props: { class: 'use-comment' },
+        children: [{ type: 'CaptureBar', props: { kinds: ['text'], placeholder: 'Add a comment' } }],
+      },
+    ],
   },
   tables: {},
 });
@@ -2873,6 +3076,55 @@ const hoverKeepsTier = (): Scenario => ({
 });
 
 /** Two grid cells of different heights: one asked to sit at the top of its row, one left to stretch. */
+/** Parts as the library draws them, each in a 300px box: cut to what they draw, and pressable or not. */
+const partPreviews = (): Scenario => {
+  const box = (width: string, props: Record<string, unknown> = {}, words = 'Words') => ({
+    type: 'Column',
+    props: { width: '100%' },
+    children: [
+      {
+        type: 'Column',
+        props: { width, height: '60px', bg: 'accent', class: 'drawn', ...props },
+        children: words ? [words] : [],
+      },
+    ],
+  });
+  const press = { onClick: { $invoke: 'navigation.navigate', args: ['~/'] } };
+  const parts: Record<string, SchemaNode> = {
+    narrow: box('200px'),
+    wide: box('900px'),
+    bare: box('100%', { bg: 'transparent', border: '1px solid border' }, ''),
+    looks: box('100%'),
+    acts: box('100%', press),
+  } as Record<string, SchemaNode>;
+  return {
+    node: {
+      type: 'Column',
+      // Read as data, as the library reads them: written in place, their handlers would be wired here.
+      $localState: { parts: { type: 'object', initial: parts } },
+      props: { gap: '300', ax: 'start' },
+      children: Object.keys(parts).map((id) => ({
+        type: 'Column',
+        props: { id: `part-${id}`, width: '300px' },
+        children: [
+          {
+            type: 'TemplateRecordPreview',
+            props: {
+              schema: { $: `local.parts.${id}` },
+              fitContent: true,
+              samplesOnly: true,
+              interactive: true,
+              empty: 'Nothing of its own',
+            },
+          },
+        ],
+      })),
+    },
+    pageBag: true,
+    tables: {},
+  };
+};
+
 const gridAlign = (): Scenario => ({
   node: {
     type: 'Grid',
@@ -4274,6 +4526,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
   'grid:align': gridAlign,
+  'library:part-previews': partPreviews,
   'hover:keeps-tier': hoverKeepsTier,
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
@@ -4338,7 +4591,11 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'ds:square-loading': squareLoading,
   'ds:animated-icons': animatedIcons,
   'arkhive:cards': arkhiveCards,
+  'capture:bar': captureBarScenario,
+  'capture:uses': captureBarUses,
   'vis:charts': visCharts,
+  'vis:library': visLibrary,
+  'graph:library': graphLibrary,
   'ds:gradient-buttons': gradientButtons,
   'ds:crowded-square-row': crowdedSquareRow,
   'ds:pinned-page': pinnedPage(120),

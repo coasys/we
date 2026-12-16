@@ -69,6 +69,7 @@
     "@we/graph-solid": "workspace:*",
     "@we/history": "workspace:*",
     "@we/module-call": "workspace:*",
+    "@we/module-capture": "workspace:*",
     "@we/module-feed": "workspace:*",
     "@we/module-flux": "workspace:*",
     "@we/module-globe": "workspace:*",

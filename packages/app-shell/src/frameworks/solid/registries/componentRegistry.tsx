@@ -26,6 +26,8 @@ import {
   AvatarStack,
   Calendar,
   Canvas,
+  CaptureBar,
+  CapturePad,
   Card,
   CodeEditor, // Plainly, though it carries CodeMirror — see the registry entry below.
   CollapsedContent,
@@ -155,6 +157,14 @@ export const componentRegistry: ComponentRegistry = {
   AvatarStack,
   Calendar,
   Canvas,
+  /*
+    One bar to put something in, like a message: a paperclip, a field and a button that is held to
+    speak, flicked up to lock, slid to cancel, tapped to film. It records nothing — it says what was
+    done, and a template hands that to a recorder (the capture module's store) and writes the record.
+  */
+  CaptureBar,
+  // The bar's button at any size, drawn by the template: a large sign to hold and speak.
+  CapturePad,
   Card,
   /*
     A read-only code view, and CodeMirror behind it.

@@ -5,6 +5,7 @@
  */
 import { parseCached } from '@we/expressions';
 
+import { SEQUENCE_LIMIT } from './layout';
 import type { VisSpec } from './types';
 
 export interface VisProblem {
@@ -28,13 +29,35 @@ export const CHANNELS = [
   'opacity',
   'size',
   'text',
+  'text2',
   'key',
+  'detail',
   'tooltip',
 ] as const;
-export const TRANSFORMS = ['filter', 'calculate', 'aggregate'] as const;
-export const AGGREGATES = ['count', 'sum', 'mean', 'min', 'max', 'median', 'distinct'] as const;
+export const TRANSFORMS = [
+  'filter',
+  'calculate',
+  'aggregate',
+  'fold',
+  'bin',
+  'quantile',
+  'waffle',
+  'treemap',
+  'tree',
+] as const;
+export const AGGREGATES = ['count', 'sum', 'mean', 'min', 'max', 'median', 'q1', 'q3', 'distinct'] as const;
 export const FIELD_TYPES = ['quantitative', 'nominal', 'ordinal', 'temporal'] as const;
-export const SCALE_TYPES = ['linear', 'band', 'point', 'ordinal', 'time'] as const;
+export const SCALE_TYPES = [
+  'linear',
+  'log',
+  'sqrt',
+  'band',
+  'point',
+  'ordinal',
+  'time',
+  'threshold',
+  'identity',
+] as const;
 
 const SPEC_KEYS = new Set([
   'name',
@@ -60,11 +83,24 @@ const MARK_KEYS = new Set([
   'stroke',
   'strokeWidth',
   'strokeDash',
+  'bend',
   'opacity',
   'innerRadius',
   'outerRadius',
   'padAngle',
   'cornerRadius',
+  'cornerRadiusEnd',
+  'gap',
+  'dodge',
+  'avoid',
+  'halo',
+  'fit',
+  'contain',
+  'sub',
+  'background',
+  'edge',
+  'label',
+  'clip',
   'size',
   'shape',
   'thickness',
@@ -88,16 +124,29 @@ const CHANNEL_KEYS = new Set([
   'aggregate',
   'scale',
   'stack',
+  'stackOrder',
   'condition',
   'title',
   'axis',
   'sort',
+  'group',
   'format',
   'legend',
 ]);
-const SCALE_KEYS = new Set(['type', 'domain', 'range', 'zero', 'nice', 'padding', 'clamp', 'reverse']);
-const AXIS_KEYS = new Set(['title', 'tickCount', 'grid', 'format', 'labels']);
-const TIME_KEYS = new Set(['clock', 'calendar', 'units', 'interactive', 'minSpan', 'maxSpan']);
+const SCALE_KEYS = new Set(['type', 'domain', 'range', 'zero', 'nice', 'padding', 'paddingOuter', 'clamp', 'reverse']);
+const AXIS_KEYS = new Set([
+  'title',
+  'tickCount',
+  'grid',
+  'format',
+  'labels',
+  'labelOverrides',
+  'labelAlign',
+  'orient',
+  'offset',
+  'labelPadding',
+]);
+const TIME_KEYS = new Set(['clock', 'calendar', 'units', 'interactive', 'minSpan', 'maxSpan', 'view']);
 
 /** What the full grammar has and this one does not, with what to do instead. */
 const KNOWN_GAPS: Record<string, string> = {
@@ -128,27 +177,24 @@ const KNOWN_GAPS: Record<string, string> = {
   encoding_url: 'images are not drawn; place a template node with a slot',
   encoding_xOffset: 'grouped bars are not drawn; stack them or use one chart per group',
   encoding_yOffset: 'grouped bars are not drawn; stack them or use one chart per group',
-  channel_bin: 'binning is not done; group the data with an aggregate transform instead',
+  channel_bin: 'binning is a transform here: { bin: true, field, as }, then count or aggregate',
   channel_timeUnit: 'time units are not applied; use a calendar on spec.time, or a calculate transform',
   channel_impute: 'imputation is not done',
-  transform_bin: 'binning is not done; use calculate to bucket values, then aggregate',
   transform_timeUnit: 'time units are not applied; use calculate, or a calendar on spec.time',
   transform_window: 'window transforms are not done',
   transform_joinaggregate: 'joinaggregate is not done; aggregate into a separate layer',
-  transform_fold: 'fold is not done; reshape the data before it reaches the chart',
   transform_pivot: 'pivot is not done; reshape the data before it reaches the chart',
   transform_lookup: 'lookup is not done; join the data before it reaches the chart',
   transform_density: 'density estimates are not done',
   transform_regression: 'regression is not done',
   transform_loess: 'loess smoothing is not done',
-  transform_quantile: 'quantiles are not done',
   transform_sample: 'sampling is not done',
   transform_flatten: 'flatten is not done',
   transform_impute: 'imputation is not done',
-  transform_stack: 'stacking is set on the channel (stack: zero or normalize), not as a transform',
+  transform_stack:
+    'stacking is set on the channel (stack: zero, normalize, center or wiggle; stackOrder), not as a transform',
   data_url: 'data is not fetched; the template hands it to the chart (data prop or data.values)',
   data_name: 'named data is not read; the template hands it to the chart',
-  data_sequence: 'generated data is not made; hand the chart its values',
   data_format: 'data formats are not parsed; hand the chart parsed values',
 };
 
@@ -193,6 +239,30 @@ function keys(
   }
 }
 
+function sequence(seq: unknown, path: string, problems: VisProblem[]) {
+  if (!seq || typeof seq !== 'object' || Array.isArray(seq)) {
+    problems.push({ path, message: 'should be { start, stop, step?, as? }' });
+    return;
+  }
+  const s = seq as Record<string, unknown>;
+  keys(s, new Set(['start', 'stop', 'step', 'as']), path, problems);
+  for (const k of ['start', 'stop', 'step'] as const) {
+    if (s[k] !== undefined && typeof s[k] !== 'number')
+      problems.push({ path: `${path}.${k}`, message: 'should be a number' });
+  }
+  if (typeof s.start !== 'number' || typeof s.stop !== 'number') return;
+  const step = typeof s.step === 'number' ? s.step : 1;
+  if (step === 0 || (s.stop - s.start) / step < 0)
+    problems.push({ path, message: 'never reaches stop: step must be non-zero and point from start towards stop' });
+  else if ((s.stop - s.start) / step > SEQUENCE_LIMIT)
+    problems.push({
+      path,
+      message: `makes more than ${SEQUENCE_LIMIT} rows; only the first ${SEQUENCE_LIMIT} are drawn`,
+    });
+  if (s.as !== undefined && typeof s.as !== 'string')
+    problems.push({ path: `${path}.as`, message: 'should be a field name' });
+}
+
 function unit(u: unknown, path: string, problems: VisProblem[], root: boolean) {
   if (!u || typeof u !== 'object' || Array.isArray(u)) {
     problems.push({ path, message: 'should be an object' });
@@ -205,7 +275,10 @@ function unit(u: unknown, path: string, problems: VisProblem[], root: boolean) {
     const data = spec.data as Record<string, unknown>;
     if (!data || typeof data !== 'object')
       problems.push({ path: `${path}.data`, message: 'should be a list of rows or { values: [...] }' });
-    else keys(data, new Set(['values']), `${path}.data`, problems, 'data');
+    else {
+      keys(data, new Set(['values', 'sequence']), `${path}.data`, problems, 'data');
+      if (data.sequence !== undefined) sequence(data.sequence, `${path}.data.sequence`, problems);
+    }
   }
 
   const mark = spec.mark;
@@ -244,7 +317,7 @@ function unit(u: unknown, path: string, problems: VisProblem[], root: boolean) {
         if (scale.type !== undefined && !(SCALE_TYPES as readonly unknown[]).includes(scale.type))
           problems.push({
             path: `${at}.scale.type`,
-            message: `should be one of ${SCALE_TYPES.join(', ')} (log, pow and sqrt scales are not drawn)`,
+            message: `should be one of ${SCALE_TYPES.join(', ')} (pow and symlog scales are not drawn)`,
           });
       }
       if (def.axis && typeof def.axis === 'object')
@@ -291,6 +364,27 @@ function unit(u: unknown, path: string, problems: VisProblem[], root: boolean) {
               if (typeof a?.as !== 'string')
                 problems.push({ path: `${at}.aggregate[${j}].as`, message: 'names the field the result goes in' });
             });
+        } else if ('fold' in tr) {
+          if (!Array.isArray(tr.fold))
+            problems.push({ path: `${at}.fold`, message: 'lists the fields to fold into rows' });
+        } else if ('bin' in tr) {
+          if (typeof tr.field !== 'string') problems.push({ path: `${at}.field`, message: 'names the field to bin' });
+          if (typeof tr.as !== 'string' && !Array.isArray(tr.as))
+            problems.push({ path: `${at}.as`, message: 'names the bin start field, or [start, end]' });
+        } else if ('quantile' in tr) {
+          if (typeof tr.quantile !== 'string')
+            problems.push({ path: `${at}.quantile`, message: 'names the field to take quantiles of' });
+        } else if ('waffle' in tr) {
+          if (typeof tr.waffle !== 'string')
+            problems.push({ path: `${at}.waffle`, message: 'names the field the cells are shared out by' });
+        } else if ('tree' in tr) {
+          if (typeof tr.tree !== 'string')
+            problems.push({ path: `${at}.tree`, message: "names the field holding each node's own amount" });
+        } else if ('treemap' in tr) {
+          if (typeof tr.treemap !== 'string')
+            problems.push({ path: `${at}.treemap`, message: 'names the field that sizes each leaf' });
+          if (!Array.isArray(tr.groupby))
+            problems.push({ path: `${at}.groupby`, message: 'lists the grouping fields, outermost first' });
         } else {
           const kind = Object.keys(tr)[0] ?? '';
           const gap = KNOWN_GAPS[`transform_${kind}`];
@@ -333,7 +427,16 @@ export function validateSpec(spec: unknown): VisProblem[] {
   unit(spec, 'spec', problems, true);
   if (!spec || typeof spec !== 'object') return problems;
   const s = spec as VisSpec & Record<string, unknown>;
-  if (s.time && typeof s.time === 'object') keys(s.time as Record<string, unknown>, TIME_KEYS, 'spec.time', problems);
+  if (s.time && typeof s.time === 'object') {
+    keys(s.time as Record<string, unknown>, TIME_KEYS, 'spec.time', problems);
+    const view = (s.time as Record<string, unknown>).view;
+    if (view !== undefined && view !== null) {
+      const v = view as Record<string, unknown>;
+      if (typeof view !== 'object' || Array.isArray(view) || !('from' in v) || !('to' in v))
+        problems.push({ path: 'spec.time.view', message: 'should be { from, to }, in ms or ISO dates' });
+      else keys(v, new Set(['from', 'to']), 'spec.time.view', problems);
+    }
+  }
   if (Array.isArray(s.slots)) {
     s.slots.forEach((slot, i) => {
       const at = slot?.at as unknown;
