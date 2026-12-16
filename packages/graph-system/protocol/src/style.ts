@@ -185,7 +185,52 @@ export interface NodeStyle {
    * caption underneath. Worth being a shape rather than a flag because it changes what `size` means —
    * a card is `width` × `height`, not a radius — and because a canvas is mostly cards.
    */
-  shape?: 'circle' | 'rect' | 'card' | 'template';
+  shape?: 'circle' | 'rect' | 'card' | 'chip' | 'template';
+  /**
+   * What a chip draws before its label: a `dot` in its colour, or `initials` on a disc of it — a
+   * person's two letters. Only meaningful for `shape: 'chip'`.
+   *
+   * A chip is the node most maps want: a label in a rounded box exactly as wide as the label, so the
+   * text is the node and nothing is cut. Sized by the engine from the label rather than measured
+   * in the page, so a layout knows how much room every chip takes before anything is drawn, and the
+   * box that is picked, the box lines end on and the box that is painted are one box.
+   */
+  lead?: 'dot' | 'initials' | 'mark';
+  /** The letters for `lead: 'initials'`. Absent, the first letters of the label's first two words. */
+  initials?: StyleValue<string>;
+  /**
+   * The glyph `lead: 'mark'` draws — a state read at a glance: `check` (done), `half` (under way),
+   * `ring` (not started), `dashed` (not yet possible), `cross` (stopped). A field reference gives each
+   * node its own; an unknown value draws a ring.
+   */
+  mark?: StyleValue<string>;
+  /**
+   * How a chip is filled: `tint` (the default) is a pale wash of its colour with a line of it round
+   * the edge, the label in the page's text colour; `solid` fills with the colour itself and the label
+   * goes light — for the few chips a map is organised around.
+   */
+  fill?: 'tint' | 'solid' | 'surface';
+  /**
+   * A second, quieter line under a chip's label — who and when, a count, a date. A field reference
+   * (`{ from: 'data.when' }`) gives each node its own. Give the chip a larger `size` to make room.
+   */
+  detail?: StyleValue<string>;
+  /**
+   * Quiet text after a chip's label on the same line — a count, a size: "Compost rota 9". A field
+   * reference gives each node its own.
+   */
+  meta?: StyleValue<string>;
+  /** Letters in a small disc at a chip's trailing end — who holds it. A field reference per node. */
+  trailing?: StyleValue<string>;
+  /**
+   * A chip's people, drawn as overlapping discs of their first letters at the start of its second
+   * line — who holds a role. A list of names, or one name. A field reference per node.
+   */
+  avatars?: StyleValue<string | string[]>;
+  /** `edge`: a bar of the chip's colour down its left side — the colour names the group, quietly. */
+  accent?: 'edge';
+  /** A chip's label weight: 600 sets a card's title. Default 400 (600 on a solid chip). */
+  labelWeight?: number;
   /** Card width in world units. Only meaningful for `shape: 'card'`; defaults to a readable box. */
   width?: StyleValue<number>;
   /** Card height. Defaults to `width` × 0.75, roughly a post-it. */

@@ -10,18 +10,19 @@ ships is the seed's `modules` list; which a space enables and which an agent ins
 
 ## Packages
 
-| Package                 | Role                                                                                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@we/module-shared`     | The contract: `ModuleDefinition` (`manifest`, `contributes`, `createStore`), the kernels, the store markers, `lintModule`                   |
-| `@we/module-testing`    | Test a module without a host: `fakeDeps`, `fakeRecords`, `fakeAgentData`, `fakePresence`, `buildStore`                                      |
-| `@we/module-notes`      | Private notes in the personal space, shared into a space as a post — writes compositions through the `documents` kernels                    |
-| `@we/module-pocket`     | Gather things from any space into a panel that is yours — the agent-scoped module                                                           |
-| `@we/module-polls`      | Ask the space a question — the module that uses every contribution: entities, a block, a view, parts, a function, a setting, a store        |
-| `@we/module-call`       | WebRTC calls: the module built on kernels (`presence`, `ephemeral`, `media`, `peerConnection`)                                              |
-| `@we/module-transcribe` | Speech-to-text and interpretation over the backend's ports, with two panels and a `restrict` setting                                        |
-| `@we/module-graph`      | Placeable graph fragments and the plugin catalogue over `packages/graph-system/`; contributes `GraphView`                                   |
-| `@we/module-flux`       | Reads a Flux subgroup's messages, which no shape declares — the module that needs one backend (`backends: ['ad4m']`) and says so            |
-| globe family            | `globe/module` (`@we/module-globe`) · `globe/protocol` · `globe/layers` · `globe/widget` — the Cesium globe as module + layer plugin system |
+| Package                 | Role                                                                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@we/module-shared`     | The contract: `ModuleDefinition` (`manifest`, `contributes`, `createStore`), the kernels, the store markers, `lintModule`                    |
+| `@we/module-testing`    | Test a module without a host: `fakeDeps`, `fakeRecords`, `fakeAgentData`, `fakePresence`, `buildStore`                                       |
+| `@we/module-notes`      | Private notes in the personal space, shared into a space as a post — writes compositions through the `documents` kernels                     |
+| `@we/module-pocket`     | Gather things from any space into a panel that is yours — the agent-scoped module                                                            |
+| `@we/module-polls`      | Ask the space a question — the module that uses every contribution: entities, a block, a view, parts, a function, a setting, a store         |
+| `@we/module-call`       | WebRTC calls: the module built on kernels (`presence`, `ephemeral`, `media`, `peerConnection`)                                               |
+| `@we/module-capture`    | Voice, photos, films and files taken on the device, held in an IndexedDB outbox until stored through the `files` kernel; drives `CaptureBar` |
+| `@we/module-transcribe` | Speech-to-text and interpretation over the backend's ports, with two panels and a `restrict` setting                                         |
+| `@we/module-graph`      | Placeable graph fragments and the plugin catalogue over `packages/graph-system/`; contributes `GraphView`                                    |
+| `@we/module-flux`       | Reads a Flux subgroup's messages, which no shape declares — the module that needs one backend (`backends: ['ad4m']`) and says so             |
+| globe family            | `globe/module` (`@we/module-globe`) · `globe/protocol` · `globe/layers` · `globe/widget` — the Cesium globe as module + layer plugin system  |
 
 ## The contract in one paragraph
 

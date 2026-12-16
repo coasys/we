@@ -60,6 +60,7 @@ export const PUBLIC_PARTS: Record<string, readonly string[]> = {
   'we-progress-bar': ['base', 'fill'],
   'we-radio': ['base', 'control', 'dot', 'label'],
   'we-resize-handle': ['base', 'line'],
+  'we-shape': ['base'],
   'we-scroll-area': ['base', 'content'],
   'we-select': ['base', 'value', 'listbox', 'option', 'group-heading', 'empty'],
   'we-skeleton': ['base'],

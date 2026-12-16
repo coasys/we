@@ -3482,7 +3482,7 @@ export const workshopTemplate: TemplateSchema = {
       catalogs: { core: '^1' },
       contracts: {
         navigation: '^0.5',
-        'view-state': '^0.3',
+        'view-state': '^0.4',
         presence: '^0.1',
         identity: '^0.5',
         'space-settings': '^0.6',
@@ -3497,7 +3497,7 @@ export const workshopTemplate: TemplateSchema = {
       // The key's button for editing the states opens the host's space settings, where it has them.
       optionalContracts: { shell: '^0.7' },
       functions: {
-        calendar: '^0.2',
+        calendar: '^0.3',
         reactions: '^0.1',
         involvements: '^0.1',
         boards: '^0.1',

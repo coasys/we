@@ -46,6 +46,7 @@ export const DESIGN_SYSTEM_ELEMENTS: readonly string[] = [
   'we-resize-handle',
   'we-scroll-area',
   'we-select',
+  'we-shape',
   'we-skeleton',
   'we-slider',
   'we-sortable',

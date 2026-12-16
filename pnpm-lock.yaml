@@ -586,6 +586,9 @@ importers:
       '@we/module-call':
         specifier: workspace:*
         version: link:../module-system/call
+      '@we/module-capture':
+        specifier: workspace:*
+        version: link:../module-system/capture
       '@we/module-feed':
         specifier: workspace:*
         version: link:../module-system/feed
@@ -616,6 +619,9 @@ importers:
       '@we/module-transcribe':
         specifier: workspace:*
         version: link:../module-system/transcribe
+      '@we/module-vis':
+        specifier: workspace:*
+        version: link:../module-system/vis
       prettier:
         specifier: 3.9.10
         version: 3.9.10
@@ -658,6 +664,9 @@ importers:
       '@we/block-solid':
         specifier: workspace:*
         version: link:../block-system/frameworks/solid
+      '@we/calendar':
+        specifier: workspace:*
+        version: link:../calendar
       '@we/clock':
         specifier: workspace:*
         version: link:../clock
@@ -694,6 +703,9 @@ importers:
       '@we/module-call':
         specifier: workspace:*
         version: link:../module-system/call
+      '@we/module-capture':
+        specifier: workspace:*
+        version: link:../module-system/capture
       '@we/module-feed':
         specifier: workspace:*
         version: link:../module-system/feed
@@ -724,6 +736,9 @@ importers:
       '@we/module-transcribe':
         specifier: workspace:*
         version: link:../module-system/transcribe
+      '@we/module-vis':
+        specifier: workspace:*
+        version: link:../module-system/vis
       '@we/optimism':
         specifier: workspace:*
         version: link:../optimism
@@ -769,6 +784,9 @@ importers:
       '@we/tokens':
         specifier: workspace:*
         version: link:../design-system/1-tokens
+      '@we/vis-solid':
+        specifier: workspace:*
+        version: link:../vis-system/frameworks/solid
       '@we/widgets':
         specifier: workspace:*
         version: link:../design-system/5-widgets
@@ -1137,6 +1155,24 @@ importers:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
+
+  packages/calendar:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      '@we/cli':
+        specifier: workspace:*
+        version: link:../cli
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/cli:
     devDependencies:
@@ -1809,6 +1845,37 @@ importers:
         specifier: ^5.0.5
         version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/module-system/capture:
+    dependencies:
+      '@we/backend-shared':
+        specifier: workspace:*
+        version: link:../../backend-system/shared
+    devDependencies:
+      '@we/cli':
+        specifier: workspace:*
+        version: link:../../cli
+      '@we/module-shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@we/module-testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@we/schema-kit':
+        specifier: workspace:*
+        version: link:../../schema-system/kit
+      '@we/schema-shared':
+        specifier: workspace:*
+        version: link:../../schema-system/shared
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/module-system/feed:
     dependencies:
       '@we/block-shared':
@@ -2281,6 +2348,31 @@ importers:
         specifier: ^5.0.5
         version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/module-system/vis:
+    dependencies:
+      '@we/vis-core':
+        specifier: workspace:*
+        version: link:../../vis-system/core
+    devDependencies:
+      '@we/cli':
+        specifier: workspace:*
+        version: link:../../cli
+      '@we/module-shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@we/schema-shared':
+        specifier: workspace:*
+        version: link:../../schema-system/shared
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/optimism:
     devDependencies:
       '@types/node':
@@ -2562,6 +2654,9 @@ importers:
 
   packages/templates/cartridges:
     dependencies:
+      '@we/calendar':
+        specifier: workspace:*
+        version: link:../../calendar
       '@we/schema-shared':
         specifier: workspace:*
         version: link:../../schema-system/shared
@@ -2679,6 +2774,71 @@ importers:
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/vis-system/core:
+    dependencies:
+      '@we/calendar':
+        specifier: workspace:*
+        version: link:../../calendar
+      '@we/expressions':
+        specifier: workspace:*
+        version: link:../../schema-system/expressions
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      '@we/cli':
+        specifier: workspace:*
+        version: link:../../cli
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/vis-system/frameworks/solid:
+    dependencies:
+      '@we/vis-core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@we/cli':
+        specifier: workspace:*
+        version: link:../../../cli
+      '@we/clock':
+        specifier: workspace:*
+        version: link:../../../clock
+      '@we/design-utils':
+        specifier: workspace:*
+        version: link:../../../design-system/utils
+      esbuild-plugin-solid:
+        specifier: ^0.6.0
+        version: 0.6.0(esbuild@0.28.2)(solid-js@1.9.18)
+      happy-dom:
+        specifier: ^21.0.4
+        version: 21.0.4
+      solid-js:
+        specifier: ^1.9.18
+        version: 1.9.18
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vite:
+        specifier: ^8.3.5
+        version: 8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1)
+      vite-plugin-solid:
+        specifier: ^2.11.15
+        version: 2.11.15(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
       vitest:
         specifier: ^5.0.5
         version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))

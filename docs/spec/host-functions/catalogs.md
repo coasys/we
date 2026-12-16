@@ -12,7 +12,7 @@ policy as [Policy](../policy/README.md) does.
 
 | Catalog | Version | Functions |
 | --- | --- | --- |
-| [Calendar](#calendar) `calendar` | 0.2.0 | `calendarMonth`, `calendarMonths`, `monthLabel`, `yearLabel`, `calendarFile` |
+| [Calendar](#calendar) `calendar` | 0.3.0 | `calendarMonth`, `calendarMonths`, `monthLabel`, `yearLabel`, `calendarFile`, `calendarPlace`, `calendarBoundaries`, `calendarSpan`, `calendarLabel`, `calendarGloss`, `calendarProblems`, `calendarExamples` |
 | [Reactions](#reactions) `reactions` | 0.1.0 | `signalTally`, `reactors`, `signalTypesByUse` |
 | [Involvements](#involvements) `involvements` | 0.1.0 | `involvement`, `involvementMenu` |
 | [Boards](#boards) `boards` | 0.1.0 | `arrangedBoard`, `entryFor` |
@@ -20,10 +20,11 @@ policy as [Policy](../policy/README.md) does.
 | [Permissions](#permissions) `permissions` | 0.6.0 | `can`, `why`, `canAt` |
 | [Records](#records) `records` | 0.1.0 | `recordForm`, `recordFormArgs`, `recordFormChanged`, `placedValues`, `placeEntry` |
 | [Messages](#messages) `messages` | 0.1.0 | `t` |
+| [Places](#places) `places` | 0.1.0 | `inArea` |
 
 ## calendar
 
-**Calendar, version 0.2.0.** A month as rows a template draws, and its labels.
+**Calendar, version 0.3.0.** A month as rows a template draws, and its labels; and a community’s own calendars — where a moment falls in one, its boundaries over a range, and the words for each.
 
 ### calendarMonth
 
@@ -91,6 +92,84 @@ Answers `string`. For example, `calendarFile({ title: event.title, start: when.s
 | `location` | `string` | yes | Where, in words. |
 | `description` | `string` | yes | The words about it. |
 | `uid` | `string` | yes | A stable id — the record’s — so importing twice keeps one copy. |
+
+### calendarPlace
+
+Where a moment falls in a calendar. Each Position is `{ id, index, name, start, end, startIso, endIso }`, `index` counted from 1 and `name` the calendar’s own ("Festival Spin") or "Spin 4". A unit the moment is not in — the months, during days out of time — is absent from `units`, and `rest` says which rest it is in; `before` is true before the epoch, with nothing else set but `spans`. Null for a moment that is not one, or a calendar that does not read.
+
+Answers `{ before, units: Record<id, Position>, groups: Record<id, Position>, rest: Position \| null, spans: Position[], label } \| null`. For example, `calendarPlace({ calendar: spaceSettings.currentSpace.calendars.festival, at: row.createdAt }).units.spin.name`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `calendar` | `Calendar \| string` | no | A calendar document — the space’s own, `spaceSettings.currentSpace.calendars.<id>`, kept with ops.core.setSpaceCalendar — or the id of one the host ships (see `calendarExamples`). A document is `{ format: 1, id, name, epoch: "YYYY-MM-DD", zone?: minutes east of UTC, units, groups?, spans?, label? }`: `units` largest first, each `{ id, one, many, plain?, noun?, count?, length?: { years \| days \| ms }, rest?: { id, one, many, in }, numberedWithin?, names?: { "13": "Festival Spin" } }` — `count` of the next unit, `length.years` only on the first, `rest` naming what is left after `count` children and the unit below it is counted in; `groups` `{ id, one, many, of, size, count? }` gather runs of a unit; `spans` `{ name, from, to, kind? }` are dated stretches no rule gives, such as terms. |
+| `at` | `number \| string` | no | The moment to place. Milliseconds since 1970, or an ISO date. |
+
+### calendarBoundaries
+
+The positions of a unit or group across a range, one after another, with the rests that interrupt them (days out of time) between, marked `rest: true` — what a timeline draws as bands. `startFraction`/`endFraction` place each in the range asked for, clipped to 0–1. Positions before the epoch are left out, and a group’s gaps (a month in no season) are skipped. At most 5000.
+
+Answers `{ id, index, name, start, end, startIso, endIso, rest, startFraction, endFraction }[]`. For example, `calendarBoundaries({ calendar: 'mementer', unit: 'spin', from: viewState.clocks.tale.viewFromIso, to: viewState.clocks.tale.viewToIso })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `calendar` | `Calendar \| string` | no | A calendar document — the space’s own, `spaceSettings.currentSpace.calendars.<id>`, kept with ops.core.setSpaceCalendar — or the id of one the host ships (see `calendarExamples`). A document is `{ format: 1, id, name, epoch: "YYYY-MM-DD", zone?: minutes east of UTC, units, groups?, spans?, label? }`: `units` largest first, each `{ id, one, many, plain?, noun?, count?, length?: { years \| days \| ms }, rest?: { id, one, many, in }, numberedWithin?, names?: { "13": "Festival Spin" } }` — `count` of the next unit, `length.years` only on the first, `rest` naming what is left after `count` children and the unit below it is counted in; `groups` `{ id, one, many, of, size, count? }` gather runs of a unit; `spans` `{ name, from, to, kind? }` are dated stretches no rule gives, such as terms. |
+| `unit` | `string` | no | The unit or group id: "spin", "wheel". |
+| `from` | `number \| string` | no | The start of the range. Milliseconds since 1970, or an ISO date. |
+| `to` | `number \| string` | no | The end of the range. Milliseconds since 1970, or an ISO date. |
+
+### calendarSpan
+
+The instants a position spans — to set a clock’s view to one month of a calendar, or link to it. Null for a position the calendar does not have.
+
+Answers `{ start, end, startIso, endIso } \| null`. For example, `calendarSpan({ calendar: 'mementer', position: { game: 7, spin: 10 } })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `calendar` | `Calendar \| string` | no | A calendar document — the space’s own, `spaceSettings.currentSpace.calendars.<id>`, kept with ops.core.setSpaceCalendar — or the id of one the host ships (see `calendarExamples`). A document is `{ format: 1, id, name, epoch: "YYYY-MM-DD", zone?: minutes east of UTC, units, groups?, spans?, label? }`: `units` largest first, each `{ id, one, many, plain?, noun?, count?, length?: { years \| days \| ms }, rest?: { id, one, many, in }, numberedWithin?, names?: { "13": "Festival Spin" } }` — `count` of the next unit, `length.years` only on the first, `rest` naming what is left after `count` children and the unit below it is counted in; `groups` `{ id, one, many, of, size, count? }` gather runs of a unit; `spans` `{ name, from, to, kind? }` are dated stretches no rule gives, such as terms. |
+| `position` | `Record<string, number>` | no | Indices from the first unit down: `{ game: 7, spin: 10 }`. A rest by its id: `{ game: 2, "out-of-time": 1 }`. |
+
+### calendarLabel
+
+A moment in a calendar’s words: "Game 2, Wheel 1, Spin 1, Play 1"; in a rest, its name in place of the units it replaces ("Game 2, day out of time 1"); before the epoch, the calendar’s `before`. '' for what does not read.
+
+Answers `string`. For example, `calendarLabel({ calendar: 'mementer', at: viewState.clocks.tale.at })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `calendar` | `Calendar \| string` | no | A calendar document — the space’s own, `spaceSettings.currentSpace.calendars.<id>`, kept with ops.core.setSpaceCalendar — or the id of one the host ships (see `calendarExamples`). A document is `{ format: 1, id, name, epoch: "YYYY-MM-DD", zone?: minutes east of UTC, units, groups?, spans?, label? }`: `units` largest first, each `{ id, one, many, plain?, noun?, count?, length?: { years \| days \| ms }, rest?: { id, one, many, in }, numberedWithin?, names?: { "13": "Festival Spin" } }` — `count` of the next unit, `length.years` only on the first, `rest` naming what is left after `count` children and the unit below it is counted in; `groups` `{ id, one, many, of, size, count? }` gather runs of a unit; `spans` `{ name, from, to, kind? }` are dated stretches no rule gives, such as terms. |
+| `at` | `number \| string` | no | The moment to name. Milliseconds since 1970, or an ISO date. |
+| `units` | `string[]` | yes | Which unit and group ids to name, in order. Default the calendar’s own `label`. |
+
+### calendarGloss
+
+What a calendar’s name means in ordinary words, for the first time a reader meets it: "Play 11 is the eleventh day of this Spin."; with no index, "A spin is a month of 28 days."
+
+Answers `string`. For example, `calendarGloss({ calendar: 'mementer', unit: 'play', index: 11 })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `calendar` | `Calendar \| string` | no | A calendar document — the space’s own, `spaceSettings.currentSpace.calendars.<id>`, kept with ops.core.setSpaceCalendar — or the id of one the host ships (see `calendarExamples`). A document is `{ format: 1, id, name, epoch: "YYYY-MM-DD", zone?: minutes east of UTC, units, groups?, spans?, label? }`: `units` largest first, each `{ id, one, many, plain?, noun?, count?, length?: { years \| days \| ms }, rest?: { id, one, many, in }, numberedWithin?, names?: { "13": "Festival Spin" } }` — `count` of the next unit, `length.years` only on the first, `rest` naming what is left after `count` children and the unit below it is counted in; `groups` `{ id, one, many, of, size, count? }` gather runs of a unit; `spans` `{ name, from, to, kind? }` are dated stretches no rule gives, such as terms. |
+| `unit` | `string` | no | A unit, group or rest id. |
+| `index` | `number` | yes | The position, from 1. Absent: what one of the unit is. |
+
+### calendarProblems
+
+Everything wrong with a calendar document, in sentences, for an editor; empty when it reads. A calendar with any problem places nothing anywhere, rather than putting moments in the wrong place.
+
+Answers `string[]`. For example, `calendarProblems({ calendar: local.draft })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `calendar` | `Calendar \| string` | no | A calendar document — the space’s own, `spaceSettings.currentSpace.calendars.<id>`, kept with ops.core.setSpaceCalendar — or the id of one the host ships (see `calendarExamples`). A document is `{ format: 1, id, name, epoch: "YYYY-MM-DD", zone?: minutes east of UTC, units, groups?, spans?, label? }`: `units` largest first, each `{ id, one, many, plain?, noun?, count?, length?: { years \| days \| ms }, rest?: { id, one, many, in }, numberedWithin?, names?: { "13": "Festival Spin" } }` — `count` of the next unit, `length.years` only on the first, `rest` naming what is left after `count` children and the unit below it is counted in; `groups` `{ id, one, many, of, size, count? }` gather runs of a unit; `spans` `{ name, from, to, kind? }` are dated stretches no rule gives, such as terms. |
+
+### calendarExamples
+
+The calendars the host ships, each with its whole document, for a picker or for a community to start its own from. Their ids can be passed as `calendar` anywhere.
+
+Answers `{ id, name, description, calendar }[]`. For example, `calendarExamples({})`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
 
 ## reactions
 
@@ -404,6 +483,22 @@ Answers `string`. For example, `t({ key: 'welcome', args: { name: identity.ownPr
 | --- | --- | --- | --- |
 | `key` | `string` | no | The message to draw: a key of the template’s `meta.messages` tables. |
 | `args` | `Record<string, unknown>` | yes | Values for its `{name}` placeholders; a numeric `count` picks a plural form. |
+
+## places
+
+**Places, version 0.1.0.** Where a row is on the earth, against an area a map is showing or a template names.
+
+### inArea
+
+Whether a place is inside an area, edges included. False when the place or the area is not one, so a list filtered by a map that has not yet reported its view is empty: write `local.view ? inArea(…) : true` to show every row until it has. Keep a list to the map with `rows.filter(r, inArea({ … }))`.
+
+Answers `boolean`. For example, `inArea({ latitude: r.location.latitude, longitude: r.location.longitude, area: local.view })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `latitude` | `number` | no | The row’s latitude, in degrees. |
+| `longitude` | `number` | no | The row’s longitude, in degrees. |
+| `area` | `{ west, south, east, north }` | no | An area in degrees — what a globe’s `onView` hands over, kept in local state. `east` less than `west` crosses the antimeridian. |
 
 ---
 
