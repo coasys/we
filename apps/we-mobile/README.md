@@ -26,7 +26,8 @@ master key ("Rotate master key").
 Both come from the seed: `mobile.appId` and `mobile.productName` in `we-seed.json`, or in the seed
 `WE_SEED` names (see `docs/getting-started/seed-system.md`). A staging build (`WE_NETWORK` unset or
 `staging`) is another app: `productName` + " Staging" and `appId` + `.staging`, which is the Android
-`applicationId`, so both networks' apps install side by side; `WE_NETWORK=production` gives the plain names. Build WE for the web, `pnpm build:web`
+`applicationId` and the iOS bundle id (`APP_BUNDLE_ID`, `APP_DISPLAY_NAME` build settings), so both
+networks' apps install side by side; `WE_NETWORK=production` gives the plain names. Build WE for the web, `pnpm build:web`
 here and `cap sync` with the same `WE_SEED`.
 
 - `capacitor.config.ts` reads them, and `cap sync` writes them into the Android project.
@@ -36,16 +37,21 @@ here and `cap sync` with the same `WE_SEED`.
 
 The Kotlin package, the Gradle `namespace` and the Keystore alias
 (`org.coasys.app.device-seeds.v1`) are the code's own and stay whatever the seed says. The iOS
-project, which nothing builds, still states the id and name itself.
+project states the id and name itself, as build settings that default to staging's
+(`org.coasys.app.staging`, "Coasys Staging"): a build that skips ad4m's `scripts/build-we.sh`, like the
+`cap sync` and `xcodebuild` steps under "iOS", is a staging app, matching the staging seed an unset
+`WE_NETWORK` means. A production build passes `APP_BUNDLE_ID` and `APP_DISPLAY_NAME` to `xcodebuild`, as that
+script does.
 
 The app adds one page of its own: the page Capacitor opens when the phone's Android System WebView
 is too old to run WE, or when WE's page fails to load (`src/error/`).
 
 This repository's CI (`phone-app.yaml`) builds the Android debug APK and runs the package's tests. ad4m
-also builds the Coasys app's Android release from the WE commit its `we.ref` pins, with
-`seeds/coasys.seed.json` (see [ad4m and Deploys](../../docs/contributing/ad4m-and-deploys.md)). Build it
-here (below) to check a native change. The iOS project is in the tree, and `cap sync ios` works, but
-nothing builds it.
+also builds the Coasys app's Android and iOS releases (TestFlight) from the WE commit its `we.ref` pins,
+with `seeds/coasys.seed.json` (see [ad4m and Deploys](../../docs/contributing/ad4m-and-deploys.md)).
+Build it here (below) to check a native change. Most of this
+page describes the plugin through its Android code; the iOS plugin keeps the same contract, and
+"iOS" says where it differs.
 
 ## How the phone connects
 
@@ -94,7 +100,14 @@ built for Android with uniffi bindings:
   replaced gets `NoClaim` and changes nothing, so a late `waitJoined` GET cannot record another
   claim's identity. When the store is not answering (`join` or `waitJoined` answer `waiting` with
   the detail `unreachable`, or `http <status>` for a 5xx or an unreadable failure) the match screen says so, with the same notice field the
-  no-hardware warning uses.
+  no-hardware warning uses. On iOS (`ClaimPoll`) a claim whose POST the store did not take (no answer, or a
+  non-2xx answer that leaves the claim waiting, such as 503) is sent again by `waitJoined`, until the
+  store takes it, before it polls (the same bytes are a repeat to the store, not a second claim), a wait
+  stays with the offer it began with, and each backoff pause is held to what is left of `seconds`. A request may run up to five seconds
+  past it (`ClaimPoll.slack`), so a stalled GET with one second left can take six. An answer
+  that does not take the request is backed off like a failed request. The unsent claim lives only in memory: after the app
+  quits, the join is made again. A wait whose claim was cancelled or replaced, even while its last
+  request was out, ends as `NoClaim`.
 - **Key login.** Once the phone has joined and has an executor to log in to, the connection choice
   offers it, and WE logs in there with the device key (`user.sessionChallenge` → a signed statement →
   `user.loginWithKey`), and renews the session five minutes before
@@ -302,7 +315,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   **An answer goes to the document that asked.** Capacitor sends an answer to whatever document is
   there when it arrives (on Android, to whichever page spoke last), and one can load after the
   plugin's last ticket check. So `deviceKey.ts` gives each document a random mark
-  (`window.__weDeviceKeyDocument`) and sends it with every call as `document`, and the plugin hands
+  (`window.__weDeviceKeyDocument`) and sends it with every call as `document`, and both plugins hand
   back a result as a script that runs only in a window holding that mark (`CallerDelivery`). A call
   with no mark gets no result. Refusals, and the empty answer of `setSecure`, carry no data and go
   Capacitor's way.
@@ -561,6 +574,125 @@ node scripts/cdp-eval.mjs --page error.html "document.body.innerText"
 The script drives the debug build, `org.coasys.app.debug`; `--app org.coasys.app` drives a release
 build.
 
+## iOS
+
+The `DeviceKey` plugin is `ios/App/App/DeviceKey/` (Swift), over the same `ad4m-phone-custody`
+commit through `rust/`. `AppViewController` registers it. The project's deployment target is iOS 15.
+
+### Build and test
+
+On a Mac with Xcode, Node and rustup, from the repo root:
+
+```sh
+pnpm install
+pnpm build:coasys
+cd apps/we-mobile
+pnpm build:web
+pnpm exec cap sync ios
+scripts/build-ios-rust.sh      # the XCFramework, the Swift bindings, the tests' origin vectors
+cd ios/App
+xcodebuild test -scheme App -destination 'platform=iOS Simulator,name=iPhone 16'
+```
+
+- `build-ios-rust.sh` runs before `xcodebuild`: the project links its outputs, which git ignores.
+  It builds `aarch64-apple-ios`, `aarch64-apple-ios-sim` and `x86_64-apple-ios`. It takes cargo
+  `--config` arguments (or `AD4M_CHECKOUT`), so ad4m can build its own `ad4m-phone-custody`.
+- It removes the backticks UniFFI 0.32.2 writes into the C header around a field named `open`,
+  which clang rejects.
+- The tests need a signed build (Xcode's default "Sign to Run Locally" on a Simulator). With
+  `CODE_SIGNING_ALLOWED=NO` the app has no Keychain.
+- The identity store is named by the build settings `AD4M_IDENTITY_STORE_URL` and
+  `AD4M_IDENTITY_STORE_KEYS` (comma-separated), for example as `NAME=value` arguments to
+  `xcodebuild`. ad4m's `scripts/build-we.sh` passes the store of the seed of its network, and
+  refuses a variable that names another store when that seed is a production seed.
+
+### The plugin's contract
+
+The same as Android's. The typed surface, with every argument and result, is
+`../we-web/src/platform/deviceKey.ts`; `tests/iosContract.test.ts` checks that the two plugins have
+the same methods.
+
+| Method                                     | Arguments                                           | Result                                      | Who may call  | Asks the person                        |
+| ------------------------------------------ | --------------------------------------------------- | ------------------------------------------- | ------------- | -------------------------------------- |
+| `pageReady`                                |                                                     | `ready`                                     | any app page  |                                        |
+| `status`                                   |                                                     | `keys`, `identity`, `pending`, `protection` | any app page  |                                        |
+| `create`                                   |                                                     | `sign`, `enc`, `didKey`, `protection`       | identity page |                                        |
+| `join`                                     | `link`, `hint?`                                     | `did`, `matchCode`, `progress`              | identity page |                                        |
+| `waitJoined`                               | `seconds?` (60, at most 600)                        | `progress`                                  | identity page |                                        |
+| `signSession`                              | `purpose`, `executor`, `url`, `challenge`, `grant?` | `statement`, `sig`                          | any app page  | the address; biometric or passcode     |
+| `identityStatus`                           |                                                     | the identity view, `biometrics`             | any app page  |                                        |
+| `takeMaster`                               |                                                     | `taken`                                     | identity page | biometric; weak-protection question    |
+| `askForMaster`                             |                                                     | `requestId`, `keyId`, `fingerprint`, `code` | identity page |                                        |
+| `masterWaiting`                            |                                                     | `waiting`, `owed`                           | any app page  |                                        |
+| `requests`                                 |                                                     | `requests`                                  | any app page  |                                        |
+| `answer`                                   | `id`                                                | `kind`, `device`, `note`                    | identity page | biometric                              |
+| `devices`                                  |                                                     | `devices`                                   | any app page  |                                        |
+| `rename`                                   | `keyId`, `name`                                     | nothing                                     | identity page | the two names; biometric or passcode   |
+| `revoke`                                   | `keyIds`                                            | `note`                                      | identity page | biometric, when the master key is used |
+| `scanDevice`                               |                                                     | `link`                                      | identity page | camera                                 |
+| `linkNext`                                 | `link`                                              | the link's step                             | identity page |                                        |
+| `linkConfirm`                              | `link`, `name?`, `keepMaster?`                      | nothing                                     | identity page | the match code; biometric for the key  |
+| `linkCancel`                               | `link`                                              | nothing                                     | identity page |                                        |
+| `startMake`, `startRestore`, `startRotate` |                                                     | `flow`, `screen`, `ended`                   | identity page | weak-protection question               |
+| `identityStep`                             | `flow`, `input`                                     | `screen`, `ended`                           | identity page | biometric, when the key is kept        |
+| `identityCancel`                           | `flow`                                              | nothing                                     | identity page |                                        |
+| `pendingIdentity`                          |                                                     | `did`                                       | any app page  |                                        |
+| `finishPending`                            |                                                     | `did`                                       | identity page |                                        |
+| `retryMasterPushes`                        |                                                     | `note`                                      | identity page |                                        |
+| `setSecure`                                | `on`                                                | nothing                                     | identity page |                                        |
+| `scanCode`                                 | `prefix` (`coasys:…`), `title?`                     | `text`                                      | identity page | camera                                 |
+
+Refusal codes: Rust's (`NoKeys`, `KeysExist`, `NoIdentity`, `AlreadyJoined`, `NoClaim`, `Sealer`,
+`Mismatch`, `Damaged`, `Invalid`, `Io`, `Unavailable`, `Refused`, `Cancelled`, `NoBiometrics`,
+`KeyInvalidated`, `WeakProtection`, `NoMasterKey`, `NotAKeeper`, `NeedsWords`, `Ended`,
+`WrongInput`) and the plugin's own (`NotAllowed`, `NotClaimed`, `Failed`, `CameraDenied`,
+`NoCamera`).
+
+### Android and Swift, class by class
+
+| Android                                | iOS                                           | What it does                                      |
+| -------------------------------------- | --------------------------------------------- | ------------------------------------------------- |
+| `MainActivity`                         | `AppViewController`                           | Registers the plugin and installs its guards      |
+| `DeviceKeyPlugin`                      | `DeviceKeyPlugin`, `DeviceKeyJson`, `Dialogs` | The methods, their JSON, the dialogs              |
+| `CallerPage`                           | `CallerPage`                                  | Which address is the app's, and the identity page |
+| `CallerDocument`                       | `CallerDocument`                              | Which document is loaded                          |
+| `CallerWebViewClient`                  | `CallerNavigation`                            | Feeds it from real navigations                    |
+| `TransportWebView`, `BridgeTransport`  | `BridgeGate`                                  | Only the app's main frame reaches the plugin      |
+| `KeystoreKey`, `MasterKeystoreKey`     | `SeedKeyStore`                                | The sealing keys                                  |
+| `AesGcmSealer`                         | `AesGcmSealer`, `SeedBox`, `HandedOut`        | Seals the device and enc seeds                    |
+| `BiometricMasterSealer`                | `BiometricMasterSealer`, `DeviceUnlock`       | Seals the master seed, one biometric per use      |
+| `ActionPrompt`                         | `ActionPrompt`, `PromptHost`                  | The person's yes to one action                    |
+| `PromptText`, `MatchCode`, `UnreadEnd` | the same names                                | Wording, code compare, unread link results        |
+| `IdentityStepsJson`, `StoreHttp`       | the same names                                | The flows' JSON, the store's HTTP                 |
+| `ScanActivity`                         | `ScanViewController`, `ScanCode`              | The camera (AVFoundation)                         |
+| `FLAG_SECURE`                          | `ScreenCover`                                 | `setSecure`                                       |
+| `BuildConfig` fields                   | `StoreBuildConfig`, `Info.plist`              | The identity store                                |
+
+### Where iOS differs
+
+- **The app's origin** is `capacitor://localhost`.
+- **Who may call.** Capacitor on iOS hands a plugin any frame's message and does not say whose, and
+  lets a message load a plugin by its class name. `BridgeGate` takes the place of Capacitor's
+  message handler and drops what names `DeviceKey` from anything but the app's main frame. Until it
+  is installed the plugin refuses every call.
+- **The sealing keys** are P-256 key agreement keys, in the Secure Enclave, reported as `tee`; each
+  sealed seed is an ephemeral key agreement and AES-GCM bound to its label. Without a Secure Enclave
+  (the Simulator) the private key is a Keychain item, reported as `software`.
+- **Keychain items outlive the app.** Deleting the app deletes the sealed files and leaves the keys.
+- **Face ID** shows no words and matches at once, so a phone without Touch ID shows the words in an
+  alert first.
+- **Screenshots** cannot be blocked. `setSecure` covers the app switcher's snapshot, screen
+  recording and mirroring. The cover also comes off when the page that asked for it is gone;
+  Android's `FLAG_SECURE` stays until a page clears it.
+- **The store's HTTP** has no separate connect timeout.
+- **Wiping.** The sealers zero the plaintexts they returned when Rust calls `wipe`. The plaintext
+  `seal` is given cannot be zeroed from Swift.
+
+### Not yet confirmed on a Simulator or phone
+
+The XCTests and the app have not been run under Xcode. Face ID, Touch ID, the Secure Enclave, the
+camera and `setSecure` need a phone: a Simulator test cannot enrol a biometric.
+
 ## The WebView floor
 
 `MIN_WEBVIEW_MAJOR` in `src/webViewFloor.ts`: **121**. Capacitor reads it as
@@ -635,6 +767,10 @@ WebView version, not an Android version. `minSdk` stays 30.
 | `android/app/src/test/…/UnreadEndJvmTest.kt`                                    | How long an ended device link keeps its unread result, on the JVM                                                         |
 | `android/app/src/androidTest/…/KeystoreSealerTest.kt`                           | The Keystore half, on a device or emulator                                                                                |
 | `rust/`                                                                         | The wrapper over ad4m's `ad4m-phone-custody` (keys, claim and session statements, in Rust)                                |
+| `scripts/build-ios-rust.sh`                                                     | The same for iOS: the XCFramework, the Swift bindings and the tests' origin vectors                                       |
+| `ios/App/App/DeviceKey/`                                                        | The `DeviceKey` plugin on iOS (the table under "iOS")                                                                     |
+| `ios/App/AppTests/`                                                             | The iOS plugin's XCTests: sealing, the caller checks, the Rust library, the message gate                                  |
+| `tests/iosContract.test.ts`                                                     | What the two plugins and WE's page must agree on, from the sources                                                        |
 | ad4m `ad4m-phone-custody/src/{ports,identity,vault,holder,checkpoint}.rs`       | The store over the phone's ports, the identity flows, the master key's vault, adding a device, checkpoints                |
 | ad4m `ad4m-phone-custody/src/steps.rs`                                          | Make, restore and rotate with the words                                                                                   |
 | ad4m `ad4m-identity-steps/`                                                     | The steps of make, restore and rotate, and the publish driver, shared with the desktop's `ad4m-custody`                   |

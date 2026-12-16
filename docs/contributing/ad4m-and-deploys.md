@@ -17,7 +17,8 @@ not say "ad4m builds" describes this pipeline.
 **ad4m also builds the Coasys app, and only that.** ad4m pins one WE commit in its `we.ref` file,
 fetches WE in the jobs that build it, and builds it with `seeds/coasys.seed.json` against the SDK,
 connect, executor and custody service of its own commit: the Coasys desktop app, the Android APK and
-the web app on the Coasys app's own Netlify site (not WE's `coasys-we` site). ad4m publishes its own GitHub release. A WE change reaches the Coasys app once
+the iOS TestFlight build, and the web app on the Coasys app's own Netlify site (not WE's
+`coasys-we` site). ad4m publishes its own GitHub release. A WE change reaches the Coasys app once
 ad4m's bump PR moves `we.ref` to a commit that has it.
 
 The two share no release, tag or Netlify site. WE only offers the inputs ad4m's build sets
@@ -86,10 +87,10 @@ against — the kind of pin, and its commit. The page logs the same line to the 
    target from it and runs WE's live tests against the executor it built, and the change ships with
    ad4m's next staging release (a push to ad4m's `staging`), then production with ad4m's `main`.
 
-| Pipeline | Built by        | From                  | Seed                     | Goes to                                                                |
-| -------- | --------------- | --------------------- | ------------------------ | ---------------------------------------------------------------------- |
-| WE       | this repository | the PR, `dev`, `main` | `we-seed.json`           | WE's Netlify site (previews, dev, production) and WE's GitHub releases |
-| Coasys   | ad4m            | `we.ref`              | `seeds/coasys.seed.json` | the Coasys app's own Netlify site and ad4m's GitHub release            |
+| Pipeline | Built by        | From                  | Seed                     | Goes to                                                                 |
+| -------- | --------------- | --------------------- | ------------------------ | ----------------------------------------------------------------------- |
+| WE       | this repository | the PR, `dev`, `main` | `we-seed.json`           | WE's Netlify site (previews, dev, production) and WE's GitHub releases  |
+| Coasys   | ad4m            | `we.ref`              | `seeds/coasys.seed.json` | the Coasys app's own Netlify site, ad4m's GitHub release and TestFlight |
 
 ## What ad4m's Coasys build sets
 
@@ -110,13 +111,15 @@ sync and Gradle). Everything it supplies comes through the environment:
 `WE_NETWORK` is the one input for the app's identity, and ad4m's `scripts/build-we.sh` sets it from the
 network of the seed its executor compiles in, so the app and its executor cannot disagree. A production app
 keeps the seed's names; a staging app is another app on the same machine: product name + " Staging",
-application id + `.staging` (Electron `appId`, Tauri identifier, Android `applicationId`),
+application id + `.staging` (Electron `appId`, Tauri identifier, Android `applicationId`, iOS bundle id),
 and its executor's data folder gets `-staging` (`~/.ad4m-staging`). Its `userData` follows the product name,
 so it is separate too. So is its desktop custody service (`ad4m-custody --network`, which both desktop apps
 pass): a production app keeps its sealed master keys and pending incepts in `coasys-production/custody`
 beside staging's `coasys/custody`, and its keychain / Secret Service items start with `production:`.
 Staging keeps the folder and names of the builds made before the split, which were staging builds, so a
-production app never sees their keys. The apps of the two
+production app never sees their keys. A direct iOS
+build (`cap sync`, `xcodebuild`, no ad4m script) is a staging app: the Xcode project's `APP_BUNDLE_ID` and
+`APP_DISPLAY_NAME` default to staging's, and `build-we.sh` overrides them for production. The apps of the two
 networks share no data folder, custody folder or secret-store item; they run the same machine's other
 services (ports, the OS keychain itself) side by side. There is no switch in the app: a build uses the identity store of its network and
 refuses the other's (ad4m `runtime_service::Network`).
