@@ -116,9 +116,31 @@ jobs:
         working-directory: apps/we-mobile
         run: pnpm exec cap sync android
 
+      # Gradle itself and the libraries it downloads, which Maven Central sometimes refuses a runner
+      # (429, too many requests). Only the downloads: what Gradle derives from them is far larger and is
+      # made again. The key is taken from the restore below, so a file generated since cannot change it.
+      - name: Restore the Gradle downloads
+        id: gradle
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: phone-gradle-${{ runner.os }}-${{ hashFiles('apps/we-mobile/android/*.gradle', 'apps/we-mobile/android/app/build.gradle', 'apps/we-mobile/android/gradle/wrapper/gradle-wrapper.properties', 'apps/we-mobile/package.json') }}
+          restore-keys: phone-gradle-${{ runner.os }}-
+
       - name: Run the JVM tests and build the APK
         working-directory: apps/we-mobile/android
         run: ./gradlew :app:testDebugUnitTest assembleDebug
+
+      - name: Save the Gradle downloads
+        if: github.ref == 'refs/heads/dev' && steps.gradle.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle.outputs.cache-primary-key }}
 
       - uses: actions/upload-artifact@v7
         with:
