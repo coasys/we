@@ -29,7 +29,7 @@ it does while an operand has no value yet, is that system's own (for WE's templa
 ### Unknown keys
 
 A key this spec does not define, at any depth of a query, MUST be refused ([Refusal](#refusal)),
-never ignored. So MUST a key whose value has the wrong JSON type.
+never ignored. A key it defines that a backend or host does not answer is refused the same way. So MUST a key whose value has the wrong JSON type.
 
 > **Why refuse.** A query with a key its reader ignores answers a wider question than its writer
 > asked, and the answer looks right. A key spelled for another version, or another backend's dialect,
@@ -37,12 +37,11 @@ never ignored. So MUST a key whose value has the wrong JSON type.
 
 ---
 
-Implemented by: [`queryCompiler.ts`](../../../packages/query/src/queryCompiler.ts) (`compileQuery`),
+Implemented by: [`queryProblems.ts`](../../../packages/query/src/queryProblems.ts),
+[`queryCompiler.ts`](../../../packages/query/src/queryCompiler.ts) (`compileQuery`),
 [`queryIRSchema.ts`](../../../packages/backend-system/shared/src/queryIRSchema.ts),
 [`entities.ts`](../../../packages/backend-system/inmemory/src/entities.ts) (`unreadKeys`).
-Pinned by: `query.core.*`; `query-compile.json` family `q`. WE does not refuse every unknown key yet:
-`compileQuery` drops one at the top of a query (`after` and `count` among them) or inside `include`
-or `scope`, without reporting it.
+Pinned by: `query.core.*`; `query-compile.json` family `q`.
 
 ## The where-object
 
@@ -73,9 +72,9 @@ For a field `f` holding a condition `c`:
 | `{ "exists": false }`             | has no value. `{ "exists": true }`: has a value.                                                                    |
 
 A condition object is read by the first operator it holds, in this order: `some`, `none`,
-`contains`, `startsWith`, `endsWith`, `exists`, the range bounds, `not`, `eq`. An object holding none of
-them, `{}` included, makes a query invalid ([Refusal](#refusal)); in the expression functions, where
-nothing is refused, it matches nothing.
+`contains`, `startsWith`, `endsWith`, `exists`, the range bounds, `not`, `eq`. An object holding a key
+that is none of them, or no key at all, makes a query invalid ([Refusal](#refusal)); in the expression
+functions, where nothing is refused, an object holding none of them matches nothing.
 
 **Comparing.** Numbers compare as numbers. Text compares by UTF-16 code units, so `'B'` comes before
 `'a'`, and ISO 8601 dates and times written in one form (`YYYY-MM-DD`, `YYYY-MM-DDTHH:mm`) compare
@@ -163,9 +162,7 @@ Pinned by: `query.core.where-*`; `query-compile.json` (`q.where`, `q.where-in`, 
 [`whereMatch.test.ts`](../../../packages/query/src/whereMatch.test.ts); the backend
 conformance suite's empty-value cases.
 
-**Not yet right in WE.** `{ "eq": v }` compares with the object and matches nothing, as does an
-unknown operator, which is not refused. An empty `{}` inside `OR` or `NOT` is dropped rather than
-matching every record. A to-many relation compared with an id matches nothing: write
+**Not yet right in WE.** A to-many relation compared with an id matches nothing: write
 `{ "some": { "id": … } }`.
 
 ## Order

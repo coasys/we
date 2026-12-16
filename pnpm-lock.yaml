@@ -2613,6 +2613,9 @@ importers:
       '@we/expressions':
         specifier: workspace:*
         version: link:../expressions
+      '@we/query':
+        specifier: workspace:*
+        version: link:../../query
       '@we/reactivity':
         specifier: workspace:*
         version: link:../../reactivity-system/shared

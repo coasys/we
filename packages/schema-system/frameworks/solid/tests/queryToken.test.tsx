@@ -679,6 +679,33 @@ describe('$query token', () => {
     );
   });
 
+  it('drops an OR branch whose operand has no value before the query is compiled, so it widens nothing', async () => {
+    // The compiler reads an empty branch as one every record satisfies. An absent value must never
+    // reach it as that: the branches that did resolve are still the question.
+    const builder = createMockBuilder();
+    const MockEntity = { query: vi.fn(() => builder), findAll: vi.fn() };
+    const stores = {
+      $currentDataset: () => ({ uuid: 'p1' }),
+      $getEntity: () => MockEntity,
+      navigation: { params: {} },
+    };
+    const absent = { $: 'navigation.params.owner' };
+    const query = (where: Record<string, unknown>) =>
+      ({ type: 'DataDisplay', props: { data: { $query: { entity: 'Post', where } } } }) as SchemaNode;
+
+    for (const where of [
+      { OR: [{ owner: absent }, { status: 'open' }] },
+      { OR: [{ owner: { not: absent } }, { status: 'open' }] },
+      { OR: [{ NOT: { owner: absent } }, { status: 'open' }] },
+      { OR: [absent, { status: 'open' }] },
+    ]) {
+      MockEntity.query.mockClear();
+      render(() => <RenderSchema node={query(where)} stores={asStores(stores)} registry={registry} />);
+      await tick();
+      expect(MockEntity.query).toHaveBeenCalledWith({ uuid: 'p1' }, { where: { OR: [{ status: 'open' }] } });
+    }
+  });
+
   // ---- Missing $getEntity ----
 
   it('is quietly empty without $getEntity, then goes live when the binding arrives', async () => {

@@ -319,6 +319,88 @@
       ]
     },
     {
+      "id": "validate.query.unknown-key",
+      "note": "a key the query language does not have is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$each",
+            "props": {
+              "items": {
+                "$query": {
+                  "entity": "TaskBlock",
+                  "wheer": {}
+                }
+              }
+            },
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["a"]
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "items", "$query", "wheer"],
+          "message": "\"wheer\" is not a key of a query (entity, where, order, limit, offset, include, select, scope, subscribe)"
+        }
+      ]
+    },
+    {
+      "id": "validate.query.unknown-operator",
+      "note": "an operator the query language does not have is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$each",
+            "props": {
+              "items": {
+                "$query": {
+                  "entity": "TaskBlock",
+                  "where": {
+                    "state": {
+                      "in": ["open"]
+                    }
+                  }
+                }
+              }
+            },
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["a"]
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "items", "$query", "where", "state", "in"],
+          "message": "\"in\" is not an operator (some, none, contains, startsWith, endsWith, exists, lt, lte, gt, gte, not, eq)"
+        }
+      ]
+    },
+    {
       "id": "validate.if.children",
       "note": "$if draws then or else and never children, so children on it are an error",
       "document": {
