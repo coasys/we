@@ -18,6 +18,8 @@ import {
   type Expr,
   go,
   icon,
+  introOf,
+  ME,
   menu,
   PEOPLE_QUERIES,
   popover,
@@ -34,6 +36,7 @@ import {
   TOPIC_QUERIES,
   topicDot,
   topicOf,
+  topicTone,
   when,
 } from './ui.ts';
 
@@ -55,10 +58,33 @@ export const POST_QUERIES = {
   votes: { entity: 'Vote' },
   pinned: { entity: 'SpaceLandmark', where: { name: 'pinned' } },
   events: { entity: 'CollectionBlock', where: { kind: 'event' }, include: EVENT_INCLUDE },
+  whens: { entity: 'EventBlock', order: { startDate: 'asc' } },
+};
+
+type LocalState = NonNullable<SchemaNode['$localState']>;
+
+/** What a post card keeps while its author edits it. */
+export const POST_STATE: LocalState = {
+  editing: { type: 'string', initial: '' },
+  editText: { type: 'string', initial: '' },
+};
+
+/** What the composer holds until it is posted. */
+export const COMPOSER_STATE: LocalState = {
+  draft: { type: 'string', initial: '' },
+  images: { type: 'array', initial: [] },
+  attach: { type: 'string', initial: '' },
+  linkUrl: { type: 'string', initial: '' },
+  pollOptions: { type: 'string', initial: '' },
+  shareEvent: { type: 'string', initial: '' },
+  topic: { type: 'string', initial: '' },
+  topicName: { type: 'string', initial: '' },
 };
 
 /** The when and where of an event, from its `EventBlock`. */
 export const whenOf = (event: string) => `first(${event}.children.filter(c, c.startDate))`;
+/** Events still to come, soonest first: sorted by the start of each one's `EventBlock`. */
+export const UPCOMING = `local.whens.filter(w, w.startDate >= ${TODAY}).map(w, local.events.find(e, e.children.exists(c, c == w.id || c.id == w.id))).filter(e, e)`;
 export const coverOf = (event: string) => `first(${event}.children.filter(c, c.src))`;
 
 // ============================================================================ a byline
@@ -154,11 +180,11 @@ function linkPreview(post: string): SchemaNode {
         hoverProps: { borderColor: 'border-hover' },
       },
       col(
-        { width: '112px', flex: '0 0 auto', height: '100%' },
-        {
+        { width: '112px', flex: '0 0 auto', height: '100%', ax: 'center', ay: 'center' },
+        when(`!${link}.thumbnail`, icon('link', { size: 'lg', color: 'text-faint' }), {
           type: 'we-image',
           props: { src: $(`${link}.thumbnail`), alt: '', fit: 'cover', width: '100%', height: '100%' },
-        },
+        }),
       ),
       col(
         { flex: '1', minWidth: '0', px: '400', py: '300', gap: '100', ay: 'center' },
@@ -296,12 +322,15 @@ function eventEmbed(post: string): SchemaNode {
         hoverProps: { borderColor: 'border-hover' },
       },
       [
-        col(
-          { height: '140px', overflow: 'hidden' },
-          {
-            type: 'we-image',
-            props: { src: $(`${coverOf(event)}.src`), alt: '', fit: 'cover', width: '100%', height: '100%' },
-          },
+        when(
+          `${coverOf(event)}.src`,
+          col(
+            { height: '140px', overflow: 'hidden' },
+            {
+              type: 'we-image',
+              props: { src: $(`${coverOf(event)}.src`), alt: '', fit: 'cover', width: '100%', height: '100%' },
+            },
+          ),
         ),
         row(
           { gap: '300', p: '400', ay: 'center' },
@@ -367,7 +396,7 @@ const pinsOf = (record: string) => `local.pinned.filter(l, l.node == ${record}.i
 
 /**
  * What can be done to a post from its corner: the author edits or deletes it, anyone pins it for
- * the commons or copies its words. A delete the commons has built on (replies, reactions) is
+ * the space. A delete others have built on (replies, reactions) is
  * refused by the operation itself, which says why.
  */
 export function postMenu(post: string): SchemaNode {
@@ -472,7 +501,7 @@ export function postCard(post = 'post', opts: { open?: boolean } = {}): SchemaNo
       row(
         { gap: '6px', ay: 'center', mb: '-8px' },
         icon('push-pin', { size: 'xs', color: 'accent-text' }),
-        t({ fontSize: '100', fontWeight: 'semibold', color: 'accent-text' }, 'Pinned by stewards'),
+        t({ fontSize: '100', fontWeight: 'semibold', color: 'accent-text' }, 'Pinned'),
       ),
     ),
     row(
@@ -616,20 +645,112 @@ function attachTray(): SchemaNode {
       row(
         { gap: '200', wrap: true },
         each(
-          `slice(local.events.filter(e, ${whenOf('e')}.startDate >= ${TODAY}), 0, 6)`,
+          `slice(${UPCOMING}, 0, 6)`,
           'ev',
           chip($('ev.title'), 'local.shareEvent == ev.id', {
             $setLocal: 'shareEvent',
             value: $("local.shareEvent == ev.id ? '' : ev.id"),
           }),
         ),
+        when(
+          `count(${UPCOMING}) == 0`,
+          t({ fontSize: '200', color: 'text-muted' }, 'No events coming up yet. Plan one on the Events page.'),
+        ),
       ),
     ),
   );
 }
 
+/** The palette families new topics take in turn, so the first few are told apart at a glance. */
+const TOPIC_TONES = "['blue', 'orange', 'pink', 'teal', 'purple', 'yellow']";
+
+/**
+ * What something is about, chosen from the space's topics or named on the spot. The choice is the
+ * topic's id in `local.topic`; `sayAbout` writes it once the post or event exists.
+ */
+export function topicPicker(): SchemaNode {
+  const chosen = 'find(local.topics, { id: local.topic })';
+  return popover(
+    row(
+      { gap: '6px', ay: 'center', height: '32px', px: '200', r: 'pill', hoverProps: { bg: 'item-hover' } },
+      when(
+        chosen,
+        topicDot(chosen),
+        row(
+          { gap: '6px', ay: 'center' },
+          icon('tag', { color: 'accent-text', size: 'sm' }),
+          t({ fontSize: '200', fontWeight: 'medium', color: 'text-muted' }, 'Topic'),
+        ),
+      ),
+    ),
+    col(
+      {
+        gap: '200',
+        p: '300',
+        width: '260px',
+        bg: 'surface-raised',
+        r: 'surface',
+        shadow: 'lg',
+        border: '1px solid border',
+      },
+      row(
+        { gap: '200', wrap: true, maxHeight: '200px', overflowY: 'auto' },
+        each(
+          'local.topics',
+          'topic',
+          chip($('topic.name'), 'local.topic == topic.id', {
+            $setLocal: 'topic',
+            value: $("local.topic == topic.id ? '' : topic.id"),
+          }),
+        ),
+      ),
+      {
+        type: 'we-input',
+        props: {
+          size: 'sm',
+          placeholder: 'A new topic, then Enter',
+          value: $('local.topicName'),
+          onInput: { $setLocal: 'topicName', value: $('arg.detail') },
+          onKeyDown: {
+            $if: {
+              condition: $("arg.detail.key == 'Enter' && trim(local.topicName ?? '') != ''"),
+              then: {
+                $invoke: 'ops.core.createRecord',
+                args: [
+                  $(
+                    `{ entity: 'Topic', fields: { name: trim(local.topicName), color: ${TOPIC_TONES}[count(local.topics) % 6] } }`,
+                  ),
+                ],
+                onSuccess: [
+                  { $setLocal: 'topic', value: $('result') },
+                  { $setLocal: 'topicName', value: '' },
+                ],
+              },
+            },
+          },
+        },
+      },
+    ),
+    { label: 'Choose a topic' },
+  );
+}
+
+/** Links what was just made (`result`) to the topic chosen for it, when one was. */
+export const sayAbout = {
+  $if: {
+    condition: $('local.topic'),
+    then: {
+      $invoke: 'ops.core.connectRecords',
+      args: [
+        $(
+          "merge({ source: result, sourceType: 'CollectionBlock', target: local.topic, targetType: 'Topic', fields: { label: 'About' } }, count(local.aboutTypes) > 0 ? { kind: first(local.aboutTypes).id } : {})",
+        ),
+      ],
+    },
+  },
+};
+
 export function composer(): SchemaNode {
-  const me = 'first(identity.ownDids)';
   const reset = [
     { $setLocal: 'draft', value: '' },
     { $setLocal: 'images', value: [] },
@@ -637,20 +758,19 @@ export function composer(): SchemaNode {
     { $setLocal: 'linkUrl', value: '' },
     { $setLocal: 'pollOptions', value: '' },
     { $setLocal: 'shareEvent', value: '' },
+    { $setLocal: 'topic', value: '' },
   ];
   return card(
     { p: '400', pb: '300', gap: '300' },
     row(
       { gap: '300', ay: 'start' },
-      avatar(me, 'md'),
+      avatar(ME, 'md'),
       col(
         { flex: '1', minWidth: '0', pt: '100' },
         {
           type: 'we-textarea',
           props: {
-            placeholder: $(
-              "local.attach == 'poll' ? 'Ask the commons a question…' : 'Share something with the commons…'",
-            ),
+            placeholder: $("local.attach == 'poll' ? 'Ask everyone a question…' : 'Share something…'"),
             autoGrow: true,
             rows: 2,
             bg: 'transparent',
@@ -698,16 +818,14 @@ export function composer(): SchemaNode {
           },
           children: [icon(a.icon, { color: 'accent-text', size: 'sm' })],
         })),
+        topicPicker(),
       ),
       row(
         { gap: '300', ay: 'center' },
         row(
-          { gap: '100', ay: 'center', display: 'none', smUpProps: { display: 'flex' } },
+          { gap: '100', ay: 'center', display: 'none', mdUpProps: { display: 'flex' } },
           icon('user', { size: 'xs', color: 'text-muted' }),
-          t(
-            { fontSize: '100', color: 'text-muted' },
-            $("'Everyone in ' + first(split(spaceSettings.currentSpace.name, ' '))"),
-          ),
+          t({ fontSize: '100', color: 'text-muted' }, $("'Everyone in ' + spaceSettings.currentSpace.name")),
         ),
         {
           type: 'we-button',
@@ -723,58 +841,12 @@ export function composer(): SchemaNode {
                     `{ root: { kind: 'post', mode: 'document', textContent: trim(local.draft ?? '') }, blocks: ${COMPOSED_BLOCKS}, container: spaceSettings.currentSpace.root }`,
                   ),
                 ],
-                onSuccess: reset,
+                onSuccess: [sayAbout, ...reset],
               },
             ],
           },
           children: ['Post'],
         },
-      ),
-    ),
-  );
-}
-
-// ============================================================================ the almanac
-
-/** The garden's week: the season's headline, the frost, the light, and what to sow. */
-export function almanacCard(a = 'first(local.almanac)'): SchemaNode {
-  return col(
-    { width: '100%', bg: 'accent-soft', border: '1px solid accent-border', r: 'surface', p: '400', gap: '300' },
-    row(
-      { ax: 'between', ay: 'baseline' },
-      t({ variant: 'heading-sm', fontSize: '400', color: 'accent-text', letterSpacing: 'tight' }, 'Garden almanac'),
-      t({ fontSize: '100', fontWeight: 'medium', color: 'accent-text', opacity: 0.8 }, $(`'Week ' + ${a}.week`)),
-    ),
-    row(
-      { gap: '200', ay: 'center', p: '300', r: '500', bg: 'surface' },
-      icon('snowflake', { size: 'sm', color: 'blue-text' }),
-      t({ fontSize: '200', fontWeight: 'semibold' }, $(`${a}.frost`)),
-    ),
-    row(
-      { ax: 'between', ay: 'center', px: '100' },
-      row(
-        { gap: '6px', ay: 'center' },
-        icon('sun', { size: 'xs', color: 'text-muted' }),
-        t({ fontSize: '100', color: 'text-muted' }, 'Sunrise'),
-        t({ fontSize: '100', fontWeight: 'semibold' }, $(`${a}.sunrise`)),
-      ),
-      row(
-        { gap: '6px', ay: 'center' },
-        t({ fontSize: '100', color: 'text-muted' }, 'Sunset'),
-        t({ fontSize: '100', fontWeight: 'semibold' }, $(`${a}.sunset`)),
-      ),
-    ),
-    col(
-      { gap: '6px', px: '100' },
-      t({ variant: 'overline', fontSize: '100', color: 'accent-text', fontWeight: 'bold' }, 'Sow & do now'),
-      each(
-        `split(${a}.sow, '\\n')`,
-        'task',
-        row(
-          { gap: '200', ay: 'center' },
-          icon('plant', { size: 'xs', color: 'accent-text' }),
-          t({ fontSize: '200' }, $('task')),
-        ),
       ),
     ),
   );
@@ -787,9 +859,11 @@ export const ON_EVENTS =
   'involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids })';
 export const myAnswer = (event: string) => `${ON_EVENTS}.answers[${event}.id]`;
 export const goingOf = (event: string) =>
-  `distinct(concat(${ON_EVENTS}.byNode[${event}.id].responsible, ${ON_EVENTS}.byNode[${event}.id].committed))`;
+  `distinct(concat(${hostsOf(event)}, ${ON_EVENTS}.byNode[${event}.id].committed))`;
 export const maybeOf = (event: string) => `${ON_EVENTS}.byNode[${event}.id].interested`;
-export const hostsOf = (event: string) => `${ON_EVENTS}.byNode[${event}.id].responsible`;
+/** Whoever started it, and anybody the space has down as responsible for it. */
+export const hostsOf = (event: string) =>
+  `distinct(concat([${event}.author], ${ON_EVENTS}.byNode[${event}.id].responsible))`;
 
 export const EVENT_QUERIES = {
   ...TOPIC_QUERIES,
@@ -798,6 +872,7 @@ export const EVENT_QUERIES = {
     where: { kind: 'event' },
     include: { ...EVENT_INCLUDE, thread: true, responses: true },
   },
+  whens: { entity: 'EventBlock', order: { startDate: 'asc' } },
   involvements: { entity: 'Involvement' },
   places: { entity: 'LocationBlock' },
 };
@@ -825,9 +900,9 @@ export const topicChip = (topic: string): SchemaNode =>
   when(
     topic,
     row(
-      { gap: '6px', ay: 'center', px: '200', height: '22px', r: 'pill', bg: $(`${topic}.color + '-soft'`) },
-      row({ width: '6px', height: '6px', r: 'full', bg: $(`${topic}.color`) }),
-      t({ fontSize: '100', fontWeight: 'medium', color: $(`${topic}.color + '-text'`) }, $(`${topic}.name`)),
+      { gap: '6px', ay: 'center', px: '200', height: '22px', r: 'pill', bg: $(`${topicTone(topic)} + '-soft'`) },
+      row({ width: '6px', height: '6px', r: 'full', bg: $(topicTone(topic)) }),
+      t({ fontSize: '100', fontWeight: 'medium', color: $(`${topicTone(topic)} + '-text'`) }, $(`${topic}.name`)),
     ),
   );
 
@@ -905,9 +980,14 @@ export function eventRow(event = 'event'): SchemaNode {
           { gap: '200', ay: 'center', wrap: true },
           icon('clock', { size: 'xs', color: 'text-muted' }),
           timeRange(at, { fontSize: '200', color: 'text-muted' }),
-          row({ width: '100' }),
-          icon('map-pin', { size: 'xs', color: 'text-muted' }),
-          t({ fontSize: '200', color: 'text-muted', truncate: true }, $(placeOf(at))),
+          when(
+            placeOf(at),
+            row(
+              { gap: '200', ay: 'center', pl: '100', minWidth: '0' },
+              icon('map-pin', { size: 'xs', color: 'text-muted' }),
+              t({ fontSize: '200', color: 'text-muted', truncate: true }, $(placeOf(at))),
+            ),
+          ),
         ),
         row(
           { gap: '200', ay: 'center', pt: '100' },
@@ -933,10 +1013,17 @@ export function eventRow(event = 'event'): SchemaNode {
           display: 'none',
           smUpProps: { display: 'flex' },
         },
-        {
-          type: 'we-image',
-          props: { src: $(`${coverOf(event)}.src`), alt: '', fit: 'cover', width: '100%', height: '100%' },
-        },
+        when(
+          `${coverOf(event)}.src`,
+          {
+            type: 'we-image',
+            props: { src: $(`${coverOf(event)}.src`), alt: '', fit: 'cover', width: '100%', height: '100%' },
+          },
+          row(
+            { width: '100%', height: '100%', bg: 'accent-soft', ax: 'center', ay: 'center' },
+            icon('calendar-blank', { size: 'lg', color: 'accent-text' }),
+          ),
+        ),
         answerBadge(event),
       ),
     ],
@@ -949,7 +1036,7 @@ export function eventRow(event = 'event'): SchemaNode {
  * What can be done to a message, floating at its top right: react, answer in a thread, and from the
  * corner pin it or — the author — delete it.
  */
-function messageActions(message: string): SchemaNode {
+function messageActions(message: string, room: string): SchemaNode {
   const pins = `local.pinned.filter(l, l.node == ${message}.id)`;
   const tool = (name: string): SchemaNode =>
     row(
@@ -973,7 +1060,7 @@ function messageActions(message: string): SchemaNode {
     when(
       '!navigation.params.thread',
       press(
-        go('~/chat', `{ id: navigation.params.id, thread: ${message}.id }`),
+        go('~/chat', `{ id: ${room}, thread: ${message}.id }`),
         { r: '300' },
         [tool('chat-teardrop-text')],
         'Reply in thread',
@@ -1010,9 +1097,9 @@ function messageActions(message: string): SchemaNode {
 /**
  * Messages in a channel: a run from one person within a few minutes is one group, with their face
  * and name once. A message's own reactions and quoted reply hang under its words; a thread under it
- * says how many answered.
+ * says how many answered, and opens in `room`, the channel the messages are in.
  */
-export function messageGroup(message = 'message', prev = 'prev'): SchemaNode {
+export function messageGroup(message = 'message', prev = 'prev', room = 'navigation.params.id'): SchemaNode {
   const quoted = `local.messages.find(q, q.responses.exists(x, x == ${message}.id || x.id == ${message}.id))`;
   const grouped = `(${prev} && ${prev}.author == ${message}.author && !(${quoted}))`;
   return row(
@@ -1033,7 +1120,7 @@ export function messageGroup(message = 'message', prev = 'prev'): SchemaNode {
       // a flag per row: leaving for the reaction picker must not take the picker's trigger away.
       onMouseEnter: { $setLocal: 'hovered', value: $(`${message}.id`) },
     },
-    when(`local.hovered == ${message}.id`, messageActions(message)),
+    when(`local.hovered == ${message}.id`, messageActions(message, room)),
     when(
       grouped,
       col(
@@ -1130,12 +1217,15 @@ export function messageGroup(message = 'message', prev = 'prev'): SchemaNode {
               ay: 'center',
               flex: '0 0 auto',
             },
-            icon('file-pdf', { color: 'danger-text' }),
+            icon($("file.mimeType == 'application/pdf' ? 'file-pdf' : 'file'"), { color: 'danger-text' }),
           ),
           col(
             { flex: '1', minWidth: '0' },
             t({ fontSize: '200', fontWeight: 'semibold', truncate: true }, $('file.name')),
-            t({ fontSize: '100', color: 'text-muted' }, $("'PDF · ' + round(file.size / 1024) + ' KB'")),
+            t(
+              { fontSize: '100', color: 'text-muted' },
+              $("(file.mimeType == 'application/pdf' ? 'PDF · ' : '') + round(file.size / 1024) + ' KB'"),
+            ),
           ),
           icon('download-simple', { size: 'sm', color: 'text-muted' }),
         ),
@@ -1145,7 +1235,7 @@ export function messageGroup(message = 'message', prev = 'prev'): SchemaNode {
       when(
         `${message}.$threadCount > 0`,
         press(
-          go('~/chat', `{ id: navigation.params.id, thread: ${message}.id }`),
+          go('~/chat', `{ id: ${room}, thread: ${message}.id }`),
           { gap: '200', ay: 'center', py: '100', pr: '300', r: '400', hoverProps: { bg: 'surface' } },
           [
             {
@@ -1182,9 +1272,9 @@ export function messageGroup(message = 'message', prev = 'prev'): SchemaNode {
 
 // ============================================================================ a member card
 
-/** A member: their face, name and role, their plot and pronouns, what they grow. */
+/** A member: their face, name and role, their bio, and what they say they are into. */
 export function memberCard(did = 'person'): SchemaNode {
-  const g = `find(local.gardeners, { agent: ${did} })`;
+  const intro = introOf(did);
   return press(
     go('~/profile', `{ id: ${did} }`),
     {
@@ -1210,25 +1300,22 @@ export function memberCard(did = 'person'): SchemaNode {
           t({ fontSize: '300', fontWeight: 'semibold', truncate: true }, $(`${profile(did)}.name`)),
           roleBadge(did),
         ),
-        t(
-          { fontSize: '100', color: 'text-muted', truncate: true },
-          $(`'@' + ${profile(did)}.handle + (${g} ? ' · ' + ${g}.pronouns + ' · Plot ' + ${g}.plot : '')`),
-        ),
+        t({ fontSize: '100', color: 'text-muted', truncate: true }, $(handleLine(did))),
       ),
       when(
-        g,
-        col(
-          { gap: '300', width: '100%', ax: 'start', flex: '1', ay: 'between' },
-          t({ fontSize: '200', color: 'text-muted', lines: 2, textAlign: 'left' }, $(`${profile(did)}.bio`)),
-          row(
-            { gap: '6px', wrap: true },
-            each(
-              `slice(split(${g}.grows, ', '), 0, 3)`,
-              'crop',
-              row(
-                { px: '200', height: '22px', ay: 'center', r: 'pill', bg: 'surface-sunken' },
-                t({ fontSize: '100', color: 'text-muted' }, $('crop')),
-              ),
+        `${profile(did)}.bio`,
+        t({ fontSize: '200', color: 'text-muted', lines: 2, textAlign: 'left' }, $(`${profile(did)}.bio`)),
+      ),
+      when(
+        `${intro}.interests`,
+        row(
+          { gap: '6px', wrap: true },
+          each(
+            `slice(${interestsOf(did)}, 0, 3)`,
+            'interest',
+            row(
+              { px: '200', height: '22px', ay: 'center', r: 'pill', bg: 'surface-sunken' },
+              t({ fontSize: '100', color: 'text-muted' }, $('interest')),
             ),
           ),
         ),
@@ -1236,6 +1323,13 @@ export function memberCard(did = 'person'): SchemaNode {
     ],
   );
 }
+
+/** Their handle and pronouns, whichever of the two there are. */
+export const handleLine = (did: string) =>
+  `join(concat(${profile(did)}.handle ? ['@' + ${profile(did)}.handle] : [], ${introOf(did)}.pronouns ? [${introOf(did)}.pronouns] : []), ' · ')`;
+
+/** What somebody is into, one entry per comma. */
+export const interestsOf = (did: string) => `split(${introOf(did)}.interests ?? '')`;
 
 // ============================================================================ a notification row
 
@@ -1338,7 +1432,7 @@ const part = (
     ...node,
   }) as TemplateSchema & { id: string };
 
-const ME = 'did:preview:me';
+const READER = 'did:preview:me';
 const ROSA = 'did:hollyhock:rosa';
 const AT = '2026-12-11T08:12:00.000Z';
 
@@ -1346,14 +1440,13 @@ const AT = '2026-12-11T08:12:00.000Z';
 const PEOPLE_SAMPLE = {
   grants: [{ id: 'sample-grant', agent: ROSA, role: 'steward' }],
   roles: [{ id: 'sample-role', slug: 'steward', name: 'Steward' }],
-  gardeners: [
+  intros: [
     {
-      id: 'sample-gardener',
+      id: 'sample-intro',
       agent: ROSA,
-      plot: 1,
       pronouns: 'she/her',
       status: 'Checking the frost cloth',
-      grows: 'No-dig beds, Squash, Chillies',
+      interests: 'No-dig beds, Squash, Chillies',
     },
   ],
 };
@@ -1372,9 +1465,11 @@ const listPart = (
   node: SchemaNode,
   queries: Record<string, unknown>,
   props: Record<string, unknown> = { gap: '400' },
+  state?: LocalState,
 ): SchemaNode =>
   ({
     type: 'Column',
+    ...(state ? { $localState: state } : {}),
     props: { width: '100%', ...props },
     $queries: queries,
     children: [each(`local.${query}`, as, node)],
@@ -1400,21 +1495,28 @@ export const parts: Array<TemplateSchema & { id: string }> = [
           title: 'Hard frost tonight — cover your brassicas',
           textContent: 'Forecast says −4° by 2am. The frost cloth is in the long box by the shed.',
           children: [],
-          signals: [{ id: 'sample-signal', signalTypeId: 'sample-thanks', author: ME, value: 1 }],
+          signals: [{ id: 'sample-signal', signalTypeId: 'sample-thanks', author: READER, value: 1 }],
           $replies: 14,
           $repliers: [{ id: 'sample-reply', author: ROSA }],
         },
       ],
     },
-    listPart('posts', 'post', postCard('post'), {
-      ...POST_QUERIES,
-      posts: {
-        entity: 'CollectionBlock',
-        where: { kind: 'post' },
-        include: POST_INCLUDE,
-        order: { createdAt: 'desc' },
+    listPart(
+      'posts',
+      'post',
+      postCard('post'),
+      {
+        ...POST_QUERIES,
+        posts: {
+          entity: 'CollectionBlock',
+          where: { kind: 'post' },
+          include: POST_INCLUDE,
+          order: { createdAt: 'desc' },
+        },
       },
-    }),
+      { gap: '400' },
+      POST_STATE,
+    ),
   ),
   part(
     'poll',
@@ -1436,7 +1538,7 @@ export const parts: Array<TemplateSchema & { id: string }> = [
         },
       ],
       votes: [
-        { id: 'v1', pollId: 'sample-poll', option: 'Cherokee Purple', author: ME },
+        { id: 'v1', pollId: 'sample-poll', option: 'Cherokee Purple', author: READER },
         { id: 'v2', pollId: 'sample-poll', option: 'Painted Lady', author: ROSA },
       ],
     },
@@ -1455,33 +1557,9 @@ export const parts: Array<TemplateSchema & { id: string }> = [
     {
       type: 'Column',
       props: { width: '100%' },
-      $localState: { draft: { type: 'string', initial: '' } },
+      $localState: COMPOSER_STATE,
+      $queries: { ...TOPIC_QUERIES, events: POST_QUERIES.events, whens: POST_QUERIES.whens },
       children: [composer()],
-    },
-  ),
-  part(
-    'almanac',
-    'Garden almanac',
-    'The week in the garden: the frost warning, sunrise and sunset, and what to sow now.',
-    ['Almanac'],
-    {
-      almanac: [
-        {
-          id: 'sample-almanac',
-          week: 50,
-          season: 'Early winter',
-          frost: 'Hard frost likely tonight, −4°',
-          sunrise: '07:58',
-          sunset: '15:53',
-          sow: 'Garlic (last call)\nBroad beans under cloth',
-        },
-      ],
-    },
-    {
-      type: 'Column',
-      props: { width: '100%' },
-      $queries: { almanac: { entity: 'Almanac', order: { week: 'desc' }, limit: 1 } },
-      children: [almanacCard()],
     },
   ),
   part(
@@ -1506,7 +1584,7 @@ export const parts: Array<TemplateSchema & { id: string }> = [
         },
       ],
       places: [{ id: 'sample-place', name: 'Polytunnel' }],
-      involvements: [{ id: 'sample-going', node: 'sample-event', agent: ME, kind: 'going' }],
+      involvements: [{ id: 'sample-going', node: 'sample-event', agent: READER, kind: 'going' }],
     },
     listPart('events', 'event', eventRow('event'), EVENT_QUERIES, { gap: '300' }),
   ),
@@ -1524,7 +1602,7 @@ export const parts: Array<TemplateSchema & { id: string }> = [
           author: ROSA,
           createdAt: '2026-12-11T10:02:00.000Z',
           textContent: '@Iris the cold frame lid would be perfect for the seedling bench.',
-          mentions: [ME],
+          mentions: [READER],
           children: [],
           signals: [],
         },
@@ -1546,6 +1624,8 @@ export const parts: Array<TemplateSchema & { id: string }> = [
       {
         ...PEOPLE_QUERIES,
         ...SIGNAL_QUERIES,
+        pinned: POST_QUERIES.pinned,
+        events: POST_QUERIES.events,
         messages: {
           entity: 'CollectionBlock',
           where: { kind: 'message' },
@@ -1560,15 +1640,16 @@ export const parts: Array<TemplateSchema & { id: string }> = [
         },
       },
       {},
+      { hovered: { type: 'string', initial: '' } },
     ),
   ),
   part(
     'member-card',
     'Member card',
-    'A member: face with presence, name, handle and pronouns, role, a line of their bio, their plot and what they grow.',
-    ['Gardener', 'RoleGrant', 'Role'],
+    'A member: face with presence, name, handle and pronouns, role, a line of their bio and what they are into.',
+    ['Introduction', 'RoleGrant', 'Role'],
     PEOPLE_SAMPLE,
-    listPart('gardeners', 'g', memberCard('g.agent'), PEOPLE_QUERIES, { gap: '300' }),
+    listPart('intros', 'member', memberCard('member.agent'), PEOPLE_QUERIES, { gap: '300' }),
   ),
   part(
     'notification-row',
@@ -1580,7 +1661,7 @@ export const parts: Array<TemplateSchema & { id: string }> = [
         {
           id: 'sample-notice',
           kind: 'mention',
-          recipient: ME,
+          recipient: READER,
           actors: ROSA,
           text: 'mentioned you in',
           target: '#plot-swaps',

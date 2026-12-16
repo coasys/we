@@ -12,18 +12,24 @@ import {
   hostsOf,
   maybeOf,
   myAnswer,
+  sayAbout,
   timeRange,
   topicChip,
+  topicPicker,
+  UPCOMING,
   whenOf,
 } from '../parts.ts';
 import {
   $,
   avatar,
   card,
+  CHANNELS,
   col,
   each,
   go,
   icon,
+  labelled,
+  ME,
   PEOPLE_QUERIES,
   press,
   profile,
@@ -32,15 +38,10 @@ import {
   secondary,
   SIGNAL_QUERIES,
   t,
-  TODAY,
   topicOf,
+  topicTone,
   when,
 } from '../ui.ts';
-
-const UPCOMING = `local.events.filter(e, ${whenOf('e')}.startDate >= ${TODAY})`;
-
-/** Upcoming events in date order: sorted by the start of each one's `EventBlock`. */
-const BY_DATE = `local.whens.filter(w, w.startDate >= ${TODAY}).map(w, local.events.find(e, e.children.exists(c, c == w.id || c.id == w.id))).filter(e, e)`;
 
 /**
  * The event on screen, read by the id in the address. In a handler `event` is what was emitted, which
@@ -99,15 +100,15 @@ const head: SchemaNode = row(
 
 const list: SchemaNode = col(
   { gap: '300' },
-  t({ variant: 'overline', fontSize: '100', color: 'text-muted', px: '100', pt: '300' }, 'December 2026'),
+  t({ variant: 'overline', fontSize: '100', color: 'text-muted', px: '100', pt: '300' }, 'Coming up'),
   when(
-    `count(${BY_DATE}) > 0`,
-    each(BY_DATE, 'event', eventRow('event')),
+    `count(${UPCOMING}) > 0`,
+    each(UPCOMING, 'event', eventRow('event')),
     card(
       { p: '800', ax: 'center', gap: '200' },
       icon('calendar-blank', { size: 'xl', color: 'accent-text' }),
       t({ fontSize: '400', fontWeight: 'semibold' }, 'Nothing planned yet'),
-      t({ fontSize: '200', color: 'text-muted' }, 'When someone plans a work day or a potluck, it shows up here.'),
+      t({ fontSize: '200', color: 'text-muted' }, 'When somebody plans something, it shows up here.'),
     ),
   ),
 );
@@ -209,9 +210,9 @@ const month: SchemaNode = card(
                 py: '100',
                 r: '300',
                 bg: $(
-                  `${myAnswer('event')} == 'going' ? ${topicOf('event')}.color : ${topicOf('event')}.color + '-soft'`,
+                  `${myAnswer('event')} == 'going' ? ${topicTone(topicOf('event'))} : ${topicTone(topicOf('event'))} + '-soft'`,
                 ),
-                borderLeft: $(`'3px solid ' + ${topicOf('event')}.color`),
+                borderLeft: $(`'3px solid ' + ${topicTone(topicOf('event'))}`),
                 hoverProps: { filter: 'brightness(0.97)' },
               },
               [
@@ -223,7 +224,7 @@ const month: SchemaNode = card(
                     minute: '2-digit',
                     hourCycle: 'h23',
                     fontSize: '11px',
-                    color: $(`${myAnswer('event')} == 'going' ? 'white' : ${topicOf('event')}.color + '-text'`),
+                    color: $(`${myAnswer('event')} == 'going' ? 'white' : ${topicTone(topicOf('event'))} + '-text'`),
                   },
                 },
                 t(
@@ -232,7 +233,7 @@ const month: SchemaNode = card(
                     fontWeight: 'semibold',
                     truncate: true,
                     maxWidth: '100%',
-                    color: $(`${myAnswer('event')} == 'going' ? 'white' : ${topicOf('event')}.color + '-text'`),
+                    color: $(`${myAnswer('event')} == 'going' ? 'white' : ${topicTone(topicOf('event'))} + '-text'`),
                   },
                   $('event.title'),
                 ),
@@ -298,7 +299,7 @@ const rsvpCard: SchemaNode = card(
   t(
     { fontSize: '200', color: 'text-muted' },
     $(
-      `${myAnswer('event')} == 'going' ? 'You’re going. ' + first(split(${profile(`first(${hostsOf('event')})`)}.name, ' ')) + ' will message if plans change.' : ${myAnswer('event')} == 'maybe' ? 'You might come. Say when you know.' : 'Let the hosts know if you can make it.'`,
+      `${myAnswer('event')} == 'going' ? 'You’re going. ' + first(split(${profile(`first(${hostsOf('event')})`)}.name, ' ')) + ' will say here if plans change.' : ${myAnswer('event')} == 'maybe' ? 'You might come. Say when you know.' : 'Let the hosts know if you can make it.'`,
     ),
   ),
   row(
@@ -315,28 +316,31 @@ const rsvpCard: SchemaNode = card(
       },
       children: [secondary('Add to calendar', null, 'calendar-plus')],
     },
-    press(
-      [
-        {
-          $invoke: 'ops.core.createPost',
-          args: [
+    when(
+      'count(local.rooms) > 0',
+      press(
+        [
+          {
+            $invoke: 'ops.core.createPost',
+            args: [
+              $(
+                `{ root: { kind: 'message', mode: 'document', textContent: 'Come along to ' + ${HERE}.title + '?' }, blocks: [{ key: 'event', entity: 'EmbedBlock', fields: { target: navigation.params.id, targetType: 'CollectionBlock', label: ${HERE}.title, displayMode: 'card' } }], container: first(local.rooms).id }`,
+              ),
+            ],
+            onSuccess: [{ $setLocal: 'invited', value: $('navigation.params.id') }],
+          },
+        ],
+        { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } },
+        [
+          icon($("local.invited == event.id ? 'check' : 'arrow-up-right'"), { size: 'sm', color: 'text-muted' }),
+          t(
+            { fontSize: '200', fontWeight: 'semibold', color: 'text-muted' },
             $(
-              `{ root: { kind: 'message', mode: 'document', textContent: 'Come along to ' + ${HERE}.title + '?' }, blocks: [{ key: 'event', entity: 'EmbedBlock', fields: { target: navigation.params.id, targetType: 'CollectionBlock', label: ${HERE}.title, displayMode: 'card' } }], container: first(local.rooms.filter(r, r.kind == 'channel')).id }`,
+              "local.invited == event.id ? 'Shared in #' + first(local.rooms).title : 'Invite in #' + first(local.rooms).title",
             ),
-          ],
-          onSuccess: [{ $setLocal: 'invited', value: $('navigation.params.id') }],
-        },
-      ],
-      { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } },
-      [
-        icon($("local.invited == event.id ? 'check' : 'arrow-up-right'"), { size: 'sm', color: 'text-muted' }),
-        t(
-          { fontSize: '200', fontWeight: 'semibold', color: 'text-muted' },
-          $(
-            "local.invited == event.id ? 'Shared in #' + first(local.rooms.filter(r, r.kind == 'channel')).title : 'Invite in #' + first(local.rooms.filter(r, r.kind == 'channel')).title",
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   ),
 );
@@ -521,10 +525,10 @@ const detail: SchemaNode = each(
             t(
               { fontSize: '200', fontWeight: 'semibold' },
               $(
-                `find(local.places, { id: ${whenOf('event')}.location }) ? find(local.places, { id: ${whenOf('event')}.location }).name : ''`,
+                `find(local.places, { id: ${whenOf('event')}.location }) ? find(local.places, { id: ${whenOf('event')}.location }).name : 'Place to be decided'`,
               ),
             ),
-            t({ fontSize: '100', color: 'text-muted' }, $("spaceSettings.currentSpace.name + ', Alder Street'")),
+            t({ fontSize: '100', color: 'text-muted' }, $('spaceSettings.currentSpace.name')),
           ),
           fact(
             'users',
@@ -533,7 +537,7 @@ const detail: SchemaNode = each(
               { fontSize: '200', fontWeight: 'semibold' },
               $(`count(${goingOf('event')}) + ' going · ' + count(${maybeOf('event')}) + ' maybe'`),
             ),
-            t({ fontSize: '100', color: 'text-muted' }, 'Open to everyone, bring a friend'),
+            t({ fontSize: '100', color: 'text-muted' }, 'Open to everyone here'),
           ),
         ),
         t({ fontSize: '400', lineHeight: 'relaxed', whiteSpace: 'pre-line' }, $('event.textContent')),
@@ -604,7 +608,7 @@ const detail: SchemaNode = each(
           ),
           row(
             { gap: '300', ay: 'center' },
-            avatar('first(identity.ownDids)', 'md'),
+            avatar(ME, 'md'),
             col(
               { flex: '1', minWidth: '0' },
               {
@@ -648,13 +652,11 @@ const detail: SchemaNode = each(
   ),
 );
 
-/** Starting an event: what, when, where and a word about it. The person who starts it hosts it. */
-const NEW_RESET = ['newTitle', 'newStart', 'newEnd', 'newWhere', 'newAbout'].map((name) => ({
+/** Starting an event: what, when, where and a word about it. Whoever starts it hosts it. */
+const NEW_RESET = ['newTitle', 'newStart', 'newEnd', 'newWhere', 'newAbout', 'topic'].map((name) => ({
   $setLocal: name,
   value: '',
 }));
-const labelled = (label: string, control: SchemaNode): SchemaNode =>
-  col({ gap: '100', width: '100%' }, t({ fontSize: '200', fontWeight: 'semibold' }, label), control);
 const newEvent: SchemaNode = when('local.creating', {
   type: 'we-modal',
   props: { size: 'md', close: [{ $setLocal: 'creating', value: false }, ...NEW_RESET] },
@@ -665,7 +667,7 @@ const newEvent: SchemaNode = when('local.creating', {
       labelled('What', {
         type: 'we-input',
         props: {
-          placeholder: 'Seed swap, work party, potluck…',
+          placeholder: 'What is happening',
           autofocus: true,
           value: $('local.newTitle'),
           onInput: { $setLocal: 'newTitle', value: $('arg.detail') },
@@ -700,12 +702,12 @@ const newEvent: SchemaNode = when('local.creating', {
       labelled('Where', {
         type: 'we-input',
         props: {
-          placeholder: 'Polytunnel, the shed, Alder St…',
+          placeholder: 'A place, or a link',
           value: $('local.newWhere'),
           onInput: { $setLocal: 'newWhere', value: $('arg.detail') },
         },
       }),
-      labelled('About it', {
+      labelled('More about it', {
         type: 'we-textarea',
         props: {
           rows: 3,
@@ -715,6 +717,7 @@ const newEvent: SchemaNode = when('local.creating', {
           onInput: { $setLocal: 'newAbout', value: $('arg.detail') },
         },
       }),
+      labelled('Topic', topicPicker()),
       row(
         { gap: '200', ax: 'end', width: '100%' },
         {
@@ -745,7 +748,7 @@ const newEvent: SchemaNode = when('local.creating', {
                       ),
                     ],
                   },
-                  { $invoke: 'ops.core.setOwnInvolvement', args: [$("{ node: result, kind: 'host', on: true }")] },
+                  sayAbout,
                   { $setLocal: 'creating', value: false },
                   ...NEW_RESET,
                   { $invoke: 'navigation.navigate', args: ['~/events', $('{ query: { id: result } }')] },
@@ -793,13 +796,14 @@ export const eventsView: TemplateSchema & { id: string } = {
     newEnd: { type: 'string', initial: '' },
     newWhere: { type: 'string', initial: '' },
     newAbout: { type: 'string', initial: '' },
+    topic: { type: 'string', initial: '' },
+    topicName: { type: 'string', initial: '' },
   },
   $queries: {
     ...PEOPLE_QUERIES,
     ...SIGNAL_QUERIES,
     ...EVENT_QUERIES,
-    whens: { entity: 'EventBlock', order: { startDate: 'asc' } },
-    rooms: { entity: 'CollectionBlock', where: { kind: 'channel' }, order: { createdAt: 'asc' } },
+    rooms: CHANNELS,
     comments: {
       entity: 'CollectionBlock',
       where: { kind: 'reply' },

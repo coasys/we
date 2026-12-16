@@ -1,14 +1,17 @@
 /**
- * Chat: a channel or a conversation (`?id=`), its messages grouped by sender with the newest at the
- * bottom, and the box to write in. A message's thread (`&thread=`) opens beside it. With nothing
- * chosen a phone lists the channels and conversations; a wider screen opens the first channel.
+ * Chat: a channel (`?id=`), its messages grouped by sender with the newest at the bottom, and the box
+ * to write in. A message's thread (`&thread=`) opens beside it. With nothing chosen a phone lists the
+ * channels; a wider screen opens the first. Only the open channel's messages are read, the newest
+ * first and a page at a time, so a busy space costs no more here than a quiet one.
  */
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
-import { EVENT_QUERIES, messageGroup } from '../parts.ts';
+import { EVENT_INCLUDE, messageGroup } from '../parts.ts';
 import {
   $,
+  addChannel,
   avatar,
+  CHANNELS,
   col,
   each,
   go,
@@ -19,18 +22,22 @@ import {
   profile,
   reactions,
   row,
+  secondary,
   SIGNAL_QUERIES,
   t,
   when,
 } from '../ui.ts';
 
-/** The conversation on screen: the one asked for, or the first channel. */
-const ROOM = `navigation.params.id ? find(local.rooms, { id: navigation.params.id }) : first(local.rooms.filter(r, r.kind == 'channel'))`;
-const OTHERS = 'room.participants.filter(p, !(p in identity.ownDids))';
-const ROOM_NAME = `room.kind == 'channel' ? room.title : join(${OTHERS}.map(p, ${profile('p')}.name), ', ')`;
+/** The channel on screen: the one asked for, or the first. */
+const ROOM = `navigation.params.id ? find(local.rooms, { id: navigation.params.id }) : first(local.rooms)`;
+const ROOM_ID = `navigation.params.id ? navigation.params.id : first(local.rooms).id`;
+
+/** How many messages are read at first, and again each time somebody asks for earlier ones. */
+const PAGE = 100;
+
+/** The page read, newest first, turned to read downwards. */
 const MESSAGES =
-  'local.messages.filter(m, room.children.exists(c, c == m.id || c.id == m.id)' +
-  " && (!local.searching || trim(local.find ?? '') == '' || contains(m.textContent, trim(local.find)))" +
+  "reverse(local.messages).filter(m, (!local.searching || trim(local.find ?? '') == '' || contains(m.textContent, trim(local.find)))" +
   ' && (!local.pinnedOnly || local.pinned.exists(l, l.node == m.id)))';
 
 /** A header button that turns a boolean local on and off, filled while it is on. */
@@ -65,13 +72,10 @@ const header: SchemaNode = row(
     go('~/chat'),
     { display: 'flex', mdUpProps: { display: 'none' } },
     [icon('caret-left', { color: 'text-muted' })],
-    'All conversations',
+    'All channels',
   ),
-  when("room.kind == 'channel'", t({ fontSize: '500', color: 'text-faint' }, '#'), {
-    type: 'AvatarStack',
-    props: { avatars: $(`${OTHERS}.map(p, { image: ${profile('p')}.avatar, hash: p })`), size: 'sm', max: 2 },
-  }),
-  t({ fontSize: '400', fontWeight: 'bold', truncate: true }, $(ROOM_NAME)),
+  t({ fontSize: '500', color: 'text-faint' }, '#'),
+  t({ fontSize: '400', fontWeight: 'bold', truncate: true }, $('room.title')),
   when(
     'room.description',
     row(
@@ -106,10 +110,7 @@ const header: SchemaNode = row(
         max: 3,
       },
     },
-    t(
-      { fontSize: '200', fontWeight: 'semibold', color: 'text-muted' },
-      $("room.kind == 'channel' ? count(identity.memberDids) : count(room.participants)"),
-    ),
+    t({ fontSize: '200', fontWeight: 'semibold', color: 'text-muted' }, $('count(identity.memberDids)')),
   ),
   when(
     'local.searching',
@@ -120,7 +121,7 @@ const header: SchemaNode = row(
         props: {
           size: 'sm',
           autofocus: true,
-          placeholder: 'Search this conversation',
+          placeholder: 'Search this channel',
           value: $('local.find'),
           onInput: { $setLocal: 'find', value: $('arg.detail') },
           onKeyDown: {
@@ -157,9 +158,6 @@ const SEND = [
   },
 ];
 const CAN_SEND = "trim(local.draft ?? '') != '' || count(local.images ?? []) > 0";
-
-/** Who can be named in this room: everyone in a channel, the others in a conversation. */
-const MENTIONABLE = `room.kind == 'channel' ? identity.memberDids : room.participants`;
 
 const composer = (placeholder: string): SchemaNode =>
   col(
@@ -264,7 +262,7 @@ const composer = (placeholder: string): SchemaNode =>
           type: 'we-menu',
           props: { maxHeight: '320px', overflowY: 'auto' },
           children: [
-            each(`${MENTIONABLE}.filter(d, !(d in identity.ownDids))`, 'who', {
+            each('identity.memberDids.filter(d, !(d in identity.ownDids))', 'who', {
               type: 'we-menu-item',
               props: {
                 dismiss: true,
@@ -287,6 +285,7 @@ const composer = (placeholder: string): SchemaNode =>
           { width: '32px', height: '32px', ax: 'center', ay: 'center', r: 'full', hoverProps: { bg: 'item-hover' } },
           icon('smiley', { size: 'sm', color: 'text-muted' }),
         ),
+        // Only the reactions drawn as an emoji: one drawn as a glyph has a name, which is not a character.
         {
           type: 'Grid',
           props: {
@@ -299,7 +298,7 @@ const composer = (placeholder: string): SchemaNode =>
             border: '1px solid border',
           },
           children: [
-            each('local.signalTypes', 'kind', {
+            each('local.signalTypes.filter(s, !s.retired && lower(s.icon) == upper(s.icon))', 'kind', {
               type: 'we-button',
               props: {
                 variant: 'ghost',
@@ -335,30 +334,34 @@ const timeline: SchemaNode = col(
   { flex: '1', minHeight: '0', overflowY: 'auto', reverse: true, pb: '300' },
   col(
     { width: '100%', pt: '500' },
-    // Where the conversation starts.
-    col(
-      { px: '500', pb: '500', gap: '200' },
+    // Where the channel starts, or a way back towards it.
+    when(
+      'count(local.messages) >= local.size',
       row(
-        { width: '56px', height: '56px', r: '600', bg: 'accent-soft', ax: 'center', ay: 'center' },
-        when(
-          "room.kind == 'channel'",
+        { ax: 'center', pb: '400' },
+        {
+          type: 'we-button',
+          props: { variant: 'outline', size: 'sm', onClick: { $setLocal: 'size', value: $(`local.size + ${PAGE}`) } },
+          children: ['Earlier messages'],
+        },
+      ),
+      col(
+        { px: '500', pb: '500', gap: '200' },
+        row(
+          { width: '56px', height: '56px', r: '600', bg: 'accent-soft', ax: 'center', ay: 'center' },
           t({ fontSize: '700', color: 'accent-text', fontWeight: 'bold' }, '#'),
-          icon('chat-circle', { size: 'lg', color: 'accent-text' }),
         ),
-      ),
-      t(
-        { variant: 'heading-md', fontSize: '600' },
-        $(`room.kind == 'channel' ? 'Welcome to #' + room.title : ${ROOM_NAME}`),
-      ),
-      t(
-        { fontSize: '200', color: 'text-muted' },
-        $("room.description ? room.description : 'The start of your conversation.'"),
+        t({ variant: 'heading-md', fontSize: '600' }, $("'Welcome to #' + room.title")),
+        t(
+          { fontSize: '200', color: 'text-muted' },
+          $("room.description ? room.description : 'This is where it starts. Say something.'"),
+        ),
       ),
     ),
     {
       type: '$each',
       props: { items: $(MESSAGES), as: 'message' },
-      children: [messageGroup('message', 'prev')],
+      children: [messageGroup('message', 'prev', 'room.id')],
     },
   ),
 );
@@ -398,7 +401,7 @@ const threadPanel: SchemaNode = col(
         {
           type: '$each',
           props: { items: $('[root]'), as: 'message' },
-          children: [messageGroup('message', 'prev')],
+          children: [messageGroup('message', 'prev', 'room.id')],
         },
         row(
           { px: '500', gap: '300', ay: 'center' },
@@ -411,7 +414,7 @@ const threadPanel: SchemaNode = col(
       ),
     ),
     each(
-      'local.answers.filter(a, local.messages.find(m, m.id == navigation.params.thread).thread.exists(x, x == a.id || x.id == a.id))',
+      'local.answers',
       'a',
       row(
         { gap: '300', px: '500', py: '300', ay: 'start', hoverProps: { bg: 'surface-hover' } },
@@ -482,15 +485,18 @@ const threadPanel: SchemaNode = col(
   ),
 );
 
-/** A phone with no conversation chosen: every channel and conversation as a list. */
+/** A phone with no channel chosen: every channel as a list. */
 const roomList: SchemaNode = col(
   { width: '100%', p: '400', gap: '400' },
-  t({ variant: 'heading-lg', fontSize: '600', tag: 'h1', mdUpProps: { fontSize: '700' } }, 'Chat'),
-  t({ variant: 'overline', fontSize: '100', color: 'text-faint' }, 'Channels'),
+  row(
+    { ax: 'between', ay: 'center' },
+    t({ variant: 'heading-lg', fontSize: '600', tag: 'h1', mdUpProps: { fontSize: '700' } }, 'Channels'),
+    addChannel((open) => secondary('Add', open, 'plus')),
+  ),
   col(
     { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
     each(
-      "local.rooms.filter(r, r.kind == 'channel')",
+      'local.rooms',
       'r',
       press(
         go('~/chat', '{ id: r.id }'),
@@ -524,40 +530,24 @@ const roomList: SchemaNode = col(
       ),
     ),
   ),
-  t({ variant: 'overline', fontSize: '100', color: 'text-faint' }, 'Direct'),
-  col(
-    { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
-    each(
-      "local.rooms.filter(r, r.kind == 'dm')",
-      'r',
-      press(
-        go('~/chat', '{ id: r.id }'),
-        {
-          width: '100%',
-          gap: '300',
-          px: '400',
-          py: '300',
-          borderBottom: '1px solid border',
-          hoverProps: { bg: 'surface-hover' },
-        },
-        [
-          {
-            type: 'AvatarStack',
-            props: {
-              avatars: $(
-                `r.participants.filter(p, !(p in identity.ownDids)).map(p, { image: ${profile('p')}.avatar, hash: p })`,
-              ),
-              size: 'sm',
-              max: 2,
-            },
-          },
-          t(
-            { fontSize: '300', fontWeight: 'semibold', flex: '1' },
-            $(`join(r.participants.filter(p, !(p in identity.ownDids)).map(p, ${profile('p')}.name), ', ')`),
-          ),
-        ],
-      ),
-    ),
+);
+
+/** A space with no channel yet. */
+const noRooms: SchemaNode = col(
+  { width: '100%', height: '100%', ax: 'center', ay: 'center', gap: '300', p: '600' },
+  icon('hash', { size: 'xl', color: 'accent-text' }),
+  t({ fontSize: '400', fontWeight: 'semibold' }, 'No channels yet'),
+  t(
+    { fontSize: '200', color: 'text-muted', textAlign: 'center' },
+    'A channel is a place to talk about one thing. Add the first.',
+  ),
+  addChannel(
+    (open) =>
+      ({
+        type: 'we-button',
+        props: { variant: 'solid', size: 'sm', onClick: open },
+        children: [icon('plus', { size: 'sm' }), 'Add a channel'],
+      }) as unknown as SchemaNode,
   ),
 );
 
@@ -566,12 +556,7 @@ const room: SchemaNode = each(
   'room',
   row(
     { width: '100%', height: '100%', minHeight: '0' },
-    col(
-      { flex: '1', minWidth: '0', height: '100%' },
-      header,
-      timeline,
-      composer(`room.kind == 'channel' ? 'Message #' + room.title : 'Message ' + ${ROOM_NAME}`),
-    ),
+    col({ flex: '1', minWidth: '0', height: '100%' }, header, timeline, composer("'Message #' + room.title")),
     when('navigation.params.thread', threadPanel),
   ),
 );
@@ -579,7 +564,13 @@ const room: SchemaNode = each(
 export const chatView: TemplateSchema & { id: string } = {
   schemaVersion: 2,
   id: 'hollyhock-chat',
-  meta: { name: 'Chat', description: 'Channels and conversations', icon: 'chat-circle', role: 'view', segment: 'chat' },
+  meta: {
+    name: 'Chat',
+    description: 'Channels and what is said in them',
+    icon: 'chat-circle',
+    role: 'view',
+    segment: 'chat',
+  },
   type: 'Column',
   props: { width: '100%', height: '100%', minHeight: '0' },
   $localState: {
@@ -591,46 +582,51 @@ export const chatView: TemplateSchema & { id: string } = {
     searching: { type: 'boolean', initial: false },
     find: { type: 'string', initial: '' },
     pinnedOnly: { type: 'boolean', initial: false },
+    size: { type: 'number', initial: PAGE },
   },
   $queries: {
     ...PEOPLE_QUERIES,
     ...SIGNAL_QUERIES,
     pinned: { entity: 'SpaceLandmark', where: { name: 'pinned' } },
-    ...EVENT_QUERIES,
-    rooms: {
-      entity: 'CollectionBlock',
-      where: { kind: ['channel', 'dm'] },
-      include: { children: { select: ['id'] } },
-      order: { createdAt: 'asc' },
-    },
+    // A message can share an event, drawn as the feed draws one.
+    events: { entity: 'CollectionBlock', where: { kind: 'event' }, include: EVENT_INCLUDE },
+    rooms: CHANNELS,
     messages: {
       entity: 'CollectionBlock',
       where: { kind: 'message' },
+      scope: { anchor: 'CollectionBlock', via: 'children', anchorId: $(ROOM_ID) },
       include: {
         children: true,
         signals: true,
         responses: { select: ['id'] },
-        thread: { select: ['id'] },
         $threadCount: { from: 'thread', count: true },
         $threadPeople: { from: 'thread' },
       },
-      order: { createdAt: 'asc' },
+      order: { createdAt: 'desc' },
+      limit: $('local.size'),
+      when: $(ROOM_ID),
     },
     answers: {
       entity: 'CollectionBlock',
       where: { kind: 'reply' },
+      scope: { anchor: 'CollectionBlock', via: 'thread', anchorId: $('navigation.params.thread') },
       include: { signals: true },
       order: { createdAt: 'asc' },
+      when: $('navigation.params.thread'),
     },
   },
   children: [
     when(
-      'navigation.params.id',
-      room,
-      col(
-        { width: '100%', height: '100%' },
-        col({ width: '100%', mdUpProps: { display: 'none' } }, roomList),
-        col({ width: '100%', height: '100%', display: 'none', mdUpProps: { display: 'flex' } }, room),
+      'answered(local.roomsStatus) && count(local.rooms) == 0',
+      noRooms,
+      when(
+        'navigation.params.id',
+        room,
+        col(
+          { width: '100%', height: '100%' },
+          col({ width: '100%', mdUpProps: { display: 'none' } }, roomList),
+          col({ width: '100%', height: '100%', display: 'none', mdUpProps: { display: 'flex' } }, room),
+        ),
       ),
     ),
   ],

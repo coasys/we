@@ -14,26 +14,60 @@ export const $ = (expression: string): Expr => ({ $: expression });
 /** A member's profile, by the DID an expression names. */
 export const profile = (did: string) => `find(identity.profiles, { did: ${did} })`;
 
-/** The role somebody holds here, by slug (steward, organiser, member, new). */
-export const roleOf = (did: string) => `find(local.grants, { agent: ${did} }).role`;
+/**
+ * The reader, by the DID they are listed under: among the members, on a profile, beside a face. A
+ * record they wrote may name another of their devices, so "is this mine" is `in identity.ownDids`.
+ */
+export const ME = 'last(identity.ownDids)';
 
-/** The tone each role is drawn in. */
-export const ROLE_TONE = `{ steward: 'accent', organiser: 'orange', new: 'purple', member: 'neutral' }`;
+/** Everybody here now, the reader first and once: `presence.online` may list them too. */
+export const HERE_NOW = `concat([${ME}], distinct(presence.online.map(p, p.did)).filter(d, !(d in identity.ownDids)))`;
+
+/** The role somebody holds here, by slug. Being muted is a restriction, not something to wear. */
+export const roleOf = (did: string) =>
+  `first(local.grants.filter(held, held.agent == ${did} && held.role != 'muted')).role`;
+
+/** A role's own name. The host's administrator role has no `Role` record of its own. */
+export const roleName = (slug: string) =>
+  `(find(local.roles, { slug: ${slug} }) ? find(local.roles, { slug: ${slug} }).name : ${slug} == 'admin' ? 'Admin' : ${slug})`;
+
+/** The tone of the roles most spaces have; any other role a community names is drawn neutral. */
+export const ROLE_TONE = `{ admin: 'accent', steward: 'accent', moderator: 'orange', organiser: 'orange', new: 'purple' }`;
+const roleTone = (did: string) => `(${ROLE_TONE}[${roleOf(did)}] ?? 'neutral')`;
+
+/** How somebody introduces themselves to this space, if they have. */
+export const introOf = (did: string) => `find(local.intros, { agent: ${did} })`;
+
+/**
+ * The space's channels: the ones filed straight into its own collection. That collection is itself a
+ * channel with no name, so asking for every channel would list it too.
+ */
+export const CHANNELS = {
+  entity: 'CollectionBlock',
+  where: { kind: 'channel' },
+  scope: { anchor: 'CollectionBlock', via: 'children', anchorId: $('spaceSettings.currentSpace.root') },
+  order: { createdAt: 'asc' },
+  when: $('spaceSettings.currentSpace.root'),
+};
 
 /** The space's own queries a page that draws people and posts needs. */
 export const PEOPLE_QUERIES = {
   grants: { entity: 'RoleGrant' },
   roles: { entity: 'Role' },
-  gardeners: { entity: 'Gardener' },
+  intros: { entity: 'Introduction' },
 };
 export const TOPIC_QUERIES = {
   topics: { entity: 'Topic' },
   about: { entity: 'Relationship', where: { targetType: 'Topic' } },
+  aboutTypes: { entity: 'RelationshipType', where: { slug: 'about' } },
 };
 export const SIGNAL_QUERIES = { signalTypes: { entity: 'SignalType', subscribe: true } };
 
 /** Today, as the calendar sees it: `YYYY-MM-DD`. */
 export const TODAY = 'calendarMonth({ offset: 0 }).find(d, d.isToday).date';
+
+/** A topic's palette family; one made without a colour takes the theme's accent. */
+export const topicTone = (topic: string) => `(${topic}.color ? ${topic}.color : 'accent')`;
 
 /** The topic a record is about, from its `about` relationship. */
 export const topicOf = (record: string) =>
@@ -113,17 +147,17 @@ export const roleBadge = (did: string): SchemaNode =>
         height: '18px',
         ay: 'center',
         r: 'pill',
-        bg: $(`${ROLE_TONE}[${roleOf(did)}] + '-soft'`),
+        bg: $(`${roleTone(did)} == 'neutral' ? 'surface-sunken' : ${roleTone(did)} + '-soft'`),
         flex: '0 0 auto',
       },
       t(
         {
           fontSize: '11px',
           fontWeight: 'semibold',
-          color: $(`${ROLE_TONE}[${roleOf(did)}] + '-text'`),
+          color: $(`${roleTone(did)} == 'neutral' ? 'text-muted' : ${roleTone(did)} + '-text'`),
           lineHeight: 'none',
         },
-        $(`find(local.roles, { slug: ${roleOf(did)} }).name`),
+        $(roleName(roleOf(did))),
       ),
     ),
   );
@@ -134,8 +168,8 @@ export const topicDot = (topic: string): SchemaNode =>
     topic,
     row(
       { gap: '100', ay: 'center' },
-      row({ width: '7px', height: '7px', r: 'full', bg: $(`${topic}.color`) }),
-      t({ fontSize: '100', fontWeight: 'medium', color: $(`${topic}.color + '-text'`) }, $(`${topic}.name`)),
+      row({ width: '7px', height: '7px', r: 'full', bg: $(topicTone(topic)) }),
+      t({ fontSize: '100', fontWeight: 'medium', color: $(`${topicTone(topic)} + '-text'`) }, $(`${topic}.name`)),
     ),
   );
 
@@ -224,6 +258,103 @@ export const secondary = (label: string | Expr, onClick: unknown = null, iconNam
 /** A faint middle dot between two pieces of metadata. */
 export const dot: SchemaNode = t({ color: 'text-faint', fontSize: '100' }, '·');
 
+// --------------------------------------------------------------------------------- the space itself
+
+/** The space's own cover, or a quiet band of the accent while it has none. */
+export const spaceCover = (): SchemaNode =>
+  when(
+    'spaceSettings.currentSpace.coverImage',
+    {
+      type: 'we-image',
+      props: { src: $('spaceSettings.currentSpace.coverImage'), alt: '', fit: 'cover', width: '100%', height: '100%' },
+    },
+    row({ width: '100%', height: '100%', bg: 'accent-soft' }),
+  );
+
+/** The space's own picture, or the first letter of its name on the accent. */
+export const spaceMark = (fontSize: string): SchemaNode =>
+  when(
+    'spaceSettings.currentSpace.avatar',
+    {
+      type: 'we-image',
+      props: { src: $('spaceSettings.currentSpace.avatar'), alt: '', fit: 'cover', width: '100%', height: '100%' },
+    },
+    row(
+      { width: '100%', height: '100%', bg: 'accent', ax: 'center', ay: 'center' },
+      t(
+        { fontSize, fontWeight: 'bold', color: 'on-accent', lineHeight: 'none' },
+        $("upper(first(split(trim(spaceSettings.currentSpace.name), '')))"),
+      ),
+    ),
+  );
+
+/** A label over the control it names. */
+export const labelled = (label: string, control: SchemaNode): SchemaNode =>
+  col({ gap: '100', width: '100%' }, t({ fontSize: '200', fontWeight: 'semibold' }, label), control);
+
+/**
+ * Whatever is pressed to add a channel, with the dialog it opens: a name and what it is for. The new
+ * channel opens once it is made.
+ */
+export function addChannel(trigger: (open: unknown) => SchemaNode): SchemaNode {
+  const close = [
+    { $setLocal: 'addingChannel', value: false },
+    { $setLocal: 'channelName', value: '' },
+    { $setLocal: 'channelAbout', value: '' },
+  ];
+  const input = (local: string, placeholder: string, extra: Record<string, unknown> = {}): SchemaNode => ({
+    type: 'we-input',
+    props: { placeholder, value: $(`local.${local}`), onInput: { $setLocal: local, value: $('arg.detail') }, ...extra },
+  });
+  return {
+    type: 'Column',
+    props: { flex: '0 0 auto' },
+    $localState: {
+      addingChannel: { type: 'boolean', initial: false },
+      channelName: { type: 'string', initial: '' },
+      channelAbout: { type: 'string', initial: '' },
+    },
+    children: [
+      trigger({ $setLocal: 'addingChannel', value: true }),
+      when('local.addingChannel', {
+        type: 'we-modal',
+        props: { size: 'sm', close },
+        children: [
+          col(
+            { gap: '400', width: '100%' },
+            t({ variant: 'heading-md' }, 'New channel'),
+            labelled('Name', input('channelName', 'What it is called', { autofocus: true })),
+            labelled('What it is for', input('channelAbout', 'Optional')),
+            row(
+              { gap: '200', ax: 'end', width: '100%' },
+              { type: 'we-button', props: { variant: 'ghost', onClick: close }, children: ['Cancel'] },
+              {
+                type: 'we-button',
+                props: {
+                  variant: 'solid',
+                  disabled: $("trim(local.channelName) == ''"),
+                  onClick: [
+                    {
+                      $invoke: 'ops.core.createRecord',
+                      args: [
+                        $(
+                          "{ entity: 'CollectionBlock', fields: { kind: 'channel', mode: 'feed', title: trim(local.channelName), description: trim(local.channelAbout) }, home: spaceSettings.currentSpace.root }",
+                        ),
+                      ],
+                      onSuccess: [go('~/chat', '{ id: result }'), ...close],
+                    },
+                  ],
+                },
+                children: ['Add channel'],
+              },
+            ),
+          ),
+        ],
+      }),
+    ],
+  } as unknown as SchemaNode;
+}
+
 // --------------------------------------------------------------------------------- reactions
 
 /** The viewer's own reaction of one type on a record. */
@@ -266,7 +397,7 @@ export function reactions(record: string, opts: { size?: 'sm' | 'xs'; add?: bool
             },
           },
         },
-        t({ fontSize: small ? '13px' : '15px', lineHeight: 'none' }, $('kind.icon')),
+        icon($('kind.icon'), { size: small ? '13px' : '15px' }),
         t(
           {
             fontSize: small ? '100' : '200',
@@ -383,7 +514,7 @@ export function reactionPicker(record: string): SchemaNode {
       border: '1px solid border',
     },
     children: [
-      each('local.signalTypes', 'kind', {
+      each("local.signalTypes.filter(s, s.mode == 'toggle' && !s.retired)", 'kind', {
         type: 'we-button',
         props: {
           variant: 'ghost',
@@ -402,7 +533,7 @@ export function reactionPicker(record: string): SchemaNode {
             },
           },
         },
-        children: [t({ fontSize: '18px', lineHeight: 'none' }, $('kind.icon'))],
+        children: [icon($('kind.icon'), { size: '18px' })],
       }),
     ],
   };
