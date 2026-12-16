@@ -16,9 +16,9 @@ Authentic NASA star catalog with 2.4 million stars plotted with accurate positio
 
 **Available resolutions:**
 
-- `tycho2-1k/` - 1024×1024 per face (~6MB total, default)
-- `tycho2-2k/` - 2048×2048 per face (~24MB total)
-- `tycho2-4k/` - 4096×4096 per face (~96MB total)
+- `tycho2-1k/` - 1024×1024 per face (about 2.4 MB total, default)
+- `tycho2-2k/` - 2048×2048 per face (about 6 MB total)
+- `tycho2-4k/` - 4096×4096 per face (about 21 MB total)
 
 ## Adding New Texture Sets
 
@@ -67,10 +67,17 @@ assets/
 
 ### Using New Texture Sets
 
-After adding files, update the TypeScript interface in `index.ts`:
+The app loads these textures from a CDN address pinned to one commit, so adding files here changes nothing
+until that address moves.
+
+1. Commit the new files and push them.
+2. In a second commit, set the SHA in `SKYBOX_CDN_BASE` (`../index.ts`) to the first one. Check the URL
+   answers before you do; the command is in the comment above it.
+3. Add the set's name to the type in `../index.ts`:
 
 ```typescript
 textureSet?: 'tycho2-1k' | 'tycho2-2k' | 'tycho2-4k' | 'your-new-set' | 'custom';
 ```
 
-And add handling in the onMount function.
+4. Add its branch in the `cesium` renderer there, beside the other sets, and its name to the
+   `textureSet` option in `packages/module-system/globe/module/src/catalog.ts`.

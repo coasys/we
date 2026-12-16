@@ -374,85 +374,12 @@
     {
       "id": "involvements.involvement.1",
       "note": "involvement, from the involvements catalog",
-      "catalog": "involvements",
-      "fn": "involvement",
-      "options": {
-        "rows": [
-          {
-            "id": "i:1",
-            "nodeId": "r:1",
-            "did": "did:a",
-            "kind": "assignee"
-          },
-          {
-            "id": "i:2",
-            "nodeId": "r:1",
-            "did": "did:b",
-            "kind": "reviewer"
-          },
-          {
-            "id": "i:3",
-            "nodeId": "r:2",
-            "did": "did:c",
-            "kind": "interested"
-          }
-        ],
-        "types": [
-          {
-            "id": "it:1",
-            "semantic": "assignee",
-            "icon": "pin",
-            "color": "orange"
-          },
-          {
-            "id": "it:2",
-            "semantic": "reviewer"
-          }
-        ],
-        "me": "did:a"
-      },
-      "result": {
-        "byNode": {},
-        "answers": {},
-        "dids": []
-      }
+      "retired": "its rows and kinds named fields an involvement does not have, so every answer was empty: the cases after it pin the same with the real ones"
     },
     {
       "id": "involvements.involvement.2",
       "note": "involvement, from the involvements catalog",
-      "catalog": "involvements",
-      "fn": "involvement",
-      "options": {
-        "rows": [
-          {
-            "id": "i:1",
-            "nodeId": "r:1",
-            "did": "did:a",
-            "kind": "going",
-            "answer": "going"
-          },
-          {
-            "id": "i:2",
-            "nodeId": "r:1",
-            "did": "did:b",
-            "kind": "going",
-            "answer": "maybe"
-          }
-        ],
-        "types": [
-          {
-            "id": "it:1",
-            "semantic": "going"
-          }
-        ],
-        "me": "did:a",
-        "nodes": ["r:1"]
-      },
-      "result": {
-        "byNode": {},
-        "answers": {},
-        "dids": []
-      }
+      "retired": "its rows and kinds named fields an involvement does not have, so every answer was empty: the cases after it pin the same with the real ones"
     },
     {
       "id": "involvements.involvement.3",
@@ -473,23 +400,7 @@
     {
       "id": "involvements.involvement.4",
       "note": "involvement, from the involvements catalog",
-      "catalog": "involvements",
-      "fn": "involvement",
-      "options": {
-        "rows": [
-          {
-            "nodeId": "r:1",
-            "did": "did:a",
-            "kind": "declined"
-          }
-        ],
-        "types": []
-      },
-      "result": {
-        "byNode": {},
-        "answers": {},
-        "dids": []
-      }
+      "retired": "its rows and kinds named fields an involvement does not have, so every answer was empty: the cases after it pin the same with the real ones"
     },
     {
       "id": "involvements.involvement.5",
@@ -506,69 +417,554 @@
       }
     },
     {
-      "id": "involvements.involvementMenu.1",
-      "note": "involvementMenu, from the involvements catalog",
+      "id": "involvements.involvement.6",
+      "note": "involvement, from the involvements catalog",
       "catalog": "involvements",
-      "fn": "involvementMenu",
+      "fn": "involvement",
       "options": {
-        "node": "r:1",
-        "entity": "TaskBlock",
         "rows": [
           {
             "id": "i:1",
-            "nodeId": "r:1",
-            "did": "did:a",
-            "kind": "assignee"
+            "node": "r:1",
+            "agent": "did:b",
+            "kind": "reviewer"
+          },
+          {
+            "id": "i:2",
+            "node": "r:1",
+            "agent": "did:a",
+            "kind": "owner"
+          },
+          {
+            "id": "i:3",
+            "node": {
+              "id": "r:2"
+            },
+            "agent": "did:c",
+            "kind": "watching"
+          },
+          {
+            "id": "i:4",
+            "node": "r:2",
+            "agent": "did:a",
+            "kind": "no-such-kind"
           }
         ],
         "types": [
           {
-            "id": "it:1",
-            "semantic": "assignee",
-            "label": "Assignee"
-          }
-        ],
-        "members": ["did:a", "did:me"],
-        "profiles": [
-          {
-            "did": "did:a",
-            "name": "Ada"
+            "slug": "owner",
+            "name": "Shepherd",
+            "semantic": "responsible",
+            "icon": "user",
+            "color": "blue"
           },
           {
-            "did": "did:me",
-            "name": "Me"
+            "slug": "reviewer",
+            "name": "Reviewing",
+            "semantic": "reviewing",
+            "appliesTo": ["TaskBlock"]
+          },
+          {
+            "slug": "watching",
+            "name": "Watching",
+            "semantic": "interested",
+            "retired": true
+          },
+          {
+            "slug": "going",
+            "name": "Going",
+            "semantic": "committed",
+            "reflexive": true
+          },
+          {
+            "slug": "not-going",
+            "name": "Not going",
+            "semantic": "declined",
+            "reflexive": true
+          }
+        ],
+        "me": "did:a"
+      },
+      "result": {
+        "byNode": {
+          "r:1": {
+            "people": [
+              {
+                "did": "did:a",
+                "person": "did:a",
+                "kind": "owner",
+                "name": "Shepherd",
+                "semantic": "responsible",
+                "reflexive": false,
+                "icon": "user",
+                "color": "blue",
+                "tone": ""
+              },
+              {
+                "did": "did:b",
+                "person": "did:b",
+                "kind": "reviewer",
+                "name": "Reviewing",
+                "semantic": "reviewing",
+                "reflexive": false,
+                "icon": "",
+                "color": "",
+                "tone": "warning"
+              }
+            ],
+            "dids": ["did:b", "did:a"],
+            "responsible": ["did:a"],
+            "reviewing": ["did:b"],
+            "committed": [],
+            "interested": [],
+            "declined": [],
+            "pairs": ["did:b|reviewer", "did:a|owner"]
+          },
+          "r:2": {
+            "people": [
+              {
+                "did": "did:a",
+                "person": "did:a",
+                "kind": "no-such-kind",
+                "name": "no-such-kind",
+                "semantic": "responsible",
+                "reflexive": false,
+                "icon": "",
+                "color": "",
+                "tone": ""
+              },
+              {
+                "did": "did:c",
+                "person": "did:c",
+                "kind": "watching",
+                "name": "Watching",
+                "semantic": "interested",
+                "reflexive": false,
+                "icon": "",
+                "color": "",
+                "tone": ""
+              }
+            ],
+            "dids": ["did:c", "did:a"],
+            "responsible": ["did:a"],
+            "reviewing": [],
+            "committed": [],
+            "interested": ["did:c"],
+            "declined": [],
+            "pairs": ["did:c|watching", "did:a|no-such-kind"]
+          }
+        },
+        "answers": {},
+        "dids": ["did:a", "did:b", "did:c"]
+      }
+    },
+    {
+      "id": "involvements.involvement.7",
+      "note": "involvement, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvement",
+      "options": {
+        "rows": [
+          {
+            "id": "i:1",
+            "node": "r:1",
+            "agent": "did:me",
+            "kind": "going",
+            "createdAt": "2026-08-01T10:00:00.000Z"
+          },
+          {
+            "id": "i:2",
+            "node": "r:1",
+            "agent": "did:me",
+            "kind": "not-going",
+            "createdAt": "2026-08-02T10:00:00.000Z"
+          },
+          {
+            "id": "i:3",
+            "node": "r:1",
+            "agent": "did:b",
+            "kind": "going",
+            "createdAt": "2026-08-01T10:00:00.000Z"
+          }
+        ],
+        "types": [
+          {
+            "slug": "owner",
+            "name": "Shepherd",
+            "semantic": "responsible",
+            "icon": "user",
+            "color": "blue"
+          },
+          {
+            "slug": "reviewer",
+            "name": "Reviewing",
+            "semantic": "reviewing",
+            "appliesTo": ["TaskBlock"]
+          },
+          {
+            "slug": "watching",
+            "name": "Watching",
+            "semantic": "interested",
+            "retired": true
+          },
+          {
+            "slug": "going",
+            "name": "Going",
+            "semantic": "committed",
+            "reflexive": true
+          },
+          {
+            "slug": "not-going",
+            "name": "Not going",
+            "semantic": "declined",
+            "reflexive": true
           }
         ],
         "me": "did:me"
       },
-      "result": []
+      "result": {
+        "byNode": {
+          "r:1": {
+            "people": [
+              {
+                "did": "did:b",
+                "person": "did:b",
+                "kind": "going",
+                "name": "Going",
+                "semantic": "committed",
+                "reflexive": true,
+                "icon": "",
+                "color": "",
+                "tone": ""
+              },
+              {
+                "did": "did:me",
+                "person": "did:me",
+                "kind": "not-going",
+                "name": "Not going",
+                "semantic": "declined",
+                "reflexive": true,
+                "icon": "",
+                "color": "",
+                "tone": ""
+              }
+            ],
+            "dids": ["did:b"],
+            "responsible": [],
+            "reviewing": [],
+            "committed": ["did:b"],
+            "interested": [],
+            "declined": ["did:me"],
+            "pairs": ["did:me|not-going", "did:b|going"]
+          }
+        },
+        "answers": {
+          "r:1": "not-going"
+        },
+        "dids": ["did:b"]
+      }
+    },
+    {
+      "id": "involvements.involvement.8",
+      "note": "involvement, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvement",
+      "options": {
+        "rows": [
+          {
+            "id": "i:1",
+            "node": "r:1",
+            "agent": "did:b",
+            "kind": "owner"
+          },
+          {
+            "id": "i:2",
+            "node": "r:1",
+            "agent": "did:b",
+            "kind": "owner"
+          },
+          {
+            "id": "i:3",
+            "node": "r:1",
+            "agent": "did:me",
+            "kind": "reviewer"
+          },
+          {
+            "id": "i:4",
+            "node": "r:2",
+            "agent": "did:c",
+            "kind": "owner"
+          }
+        ],
+        "types": [
+          {
+            "slug": "owner",
+            "name": "Shepherd",
+            "semantic": "responsible",
+            "icon": "user",
+            "color": "blue"
+          },
+          {
+            "slug": "reviewer",
+            "name": "Reviewing",
+            "semantic": "reviewing",
+            "appliesTo": ["TaskBlock"]
+          },
+          {
+            "slug": "watching",
+            "name": "Watching",
+            "semantic": "interested",
+            "retired": true
+          },
+          {
+            "slug": "going",
+            "name": "Going",
+            "semantic": "committed",
+            "reflexive": true
+          },
+          {
+            "slug": "not-going",
+            "name": "Not going",
+            "semantic": "declined",
+            "reflexive": true
+          }
+        ],
+        "me": "did:me",
+        "nodes": ["r:1"]
+      },
+      "result": {
+        "byNode": {
+          "r:1": {
+            "people": [
+              {
+                "did": "did:b",
+                "person": "did:b",
+                "kind": "owner",
+                "name": "Shepherd",
+                "semantic": "responsible",
+                "reflexive": false,
+                "icon": "user",
+                "color": "blue",
+                "tone": ""
+              },
+              {
+                "did": "did:me",
+                "person": "did:me",
+                "kind": "reviewer",
+                "name": "Reviewing",
+                "semantic": "reviewing",
+                "reflexive": false,
+                "icon": "",
+                "color": "",
+                "tone": "warning"
+              }
+            ],
+            "dids": ["did:b", "did:me"],
+            "responsible": ["did:b"],
+            "reviewing": ["did:me"],
+            "committed": [],
+            "interested": [],
+            "declined": [],
+            "pairs": ["did:b|owner", "did:me|reviewer"]
+          },
+          "r:2": {
+            "people": [
+              {
+                "did": "did:c",
+                "person": "did:c",
+                "kind": "owner",
+                "name": "Shepherd",
+                "semantic": "responsible",
+                "reflexive": false,
+                "icon": "user",
+                "color": "blue",
+                "tone": ""
+              }
+            ],
+            "dids": ["did:c"],
+            "responsible": ["did:c"],
+            "reviewing": [],
+            "committed": [],
+            "interested": [],
+            "declined": [],
+            "pairs": ["did:c|owner"]
+          }
+        },
+        "answers": {},
+        "dids": ["did:me", "did:b"]
+      }
+    },
+    {
+      "id": "involvements.involvement.9",
+      "note": "involvement, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvement",
+      "options": {
+        "rows": [
+          {
+            "id": "i:1",
+            "node": "r:1",
+            "agent": "did:a-laptop",
+            "kind": "owner"
+          },
+          {
+            "id": "i:2",
+            "node": "r:1",
+            "agent": "did:a-phone",
+            "kind": "reviewer"
+          }
+        ],
+        "types": [
+          {
+            "slug": "owner",
+            "name": "Shepherd",
+            "semantic": "responsible",
+            "icon": "user",
+            "color": "blue"
+          },
+          {
+            "slug": "reviewer",
+            "name": "Reviewing",
+            "semantic": "reviewing",
+            "appliesTo": ["TaskBlock"]
+          },
+          {
+            "slug": "watching",
+            "name": "Watching",
+            "semantic": "interested",
+            "retired": true
+          },
+          {
+            "slug": "going",
+            "name": "Going",
+            "semantic": "committed",
+            "reflexive": true
+          },
+          {
+            "slug": "not-going",
+            "name": "Not going",
+            "semantic": "declined",
+            "reflexive": true
+          }
+        ],
+        "me": ["did:a-phone", "did:a-laptop", "did:a"]
+      },
+      "host": {
+        "persons": {
+          "did:a-laptop": "did:a",
+          "did:a-phone": "did:a"
+        }
+      },
+      "result": {
+        "byNode": {
+          "r:1": {
+            "people": [
+              {
+                "did": "did:a-laptop",
+                "person": "did:a",
+                "kind": "owner",
+                "name": "Shepherd",
+                "semantic": "responsible",
+                "reflexive": false,
+                "icon": "user",
+                "color": "blue",
+                "tone": ""
+              },
+              {
+                "did": "did:a-phone",
+                "person": "did:a",
+                "kind": "reviewer",
+                "name": "Reviewing",
+                "semantic": "reviewing",
+                "reflexive": false,
+                "icon": "",
+                "color": "",
+                "tone": "warning"
+              }
+            ],
+            "dids": ["did:a"],
+            "responsible": ["did:a-laptop"],
+            "reviewing": ["did:a-phone"],
+            "committed": [],
+            "interested": [],
+            "declined": [],
+            "pairs": ["did:a-laptop|owner", "did:a-phone|reviewer"]
+          }
+        },
+        "answers": {},
+        "dids": ["did:a"]
+      }
+    },
+    {
+      "id": "involvements.involvement.10",
+      "note": "involvement, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvement",
+      "options": {
+        "rows": [
+          {
+            "agent": "did:a",
+            "kind": "owner"
+          },
+          {
+            "node": "r:1",
+            "kind": "owner"
+          },
+          {
+            "node": "r:1",
+            "agent": "did:a"
+          },
+          null
+        ],
+        "types": [
+          {
+            "slug": "owner",
+            "name": "Shepherd",
+            "semantic": "responsible",
+            "icon": "user",
+            "color": "blue"
+          },
+          {
+            "slug": "reviewer",
+            "name": "Reviewing",
+            "semantic": "reviewing",
+            "appliesTo": ["TaskBlock"]
+          },
+          {
+            "slug": "watching",
+            "name": "Watching",
+            "semantic": "interested",
+            "retired": true
+          },
+          {
+            "slug": "going",
+            "name": "Going",
+            "semantic": "committed",
+            "reflexive": true
+          },
+          {
+            "slug": "not-going",
+            "name": "Not going",
+            "semantic": "declined",
+            "reflexive": true
+          }
+        ]
+      },
+      "result": {
+        "byNode": {},
+        "answers": {},
+        "dids": []
+      }
+    },
+    {
+      "id": "involvements.involvementMenu.1",
+      "note": "involvementMenu, from the involvements catalog",
+      "retired": "its rows and kinds named fields an involvement does not have, so every answer was empty: the cases after it pin the same with the real ones"
     },
     {
       "id": "involvements.involvementMenu.2",
       "note": "involvementMenu, from the involvements catalog",
-      "catalog": "involvements",
-      "fn": "involvementMenu",
-      "options": {
-        "node": "r:1",
-        "entity": "TaskBlock",
-        "rows": [],
-        "types": [
-          {
-            "id": "it:1",
-            "semantic": "assignee"
-          }
-        ],
-        "members": ["did:me"],
-        "profiles": [
-          {
-            "did": "did:me",
-            "name": "Me"
-          }
-        ],
-        "me": "did:me",
-        "said": "Me"
-      },
-      "result": []
+      "retired": "its rows and kinds named fields an involvement does not have, so every answer was empty: the cases after it pin the same with the real ones"
     },
     {
       "id": "involvements.involvementMenu.3",
@@ -604,6 +1000,575 @@
         "$undefined": true
       },
       "result": []
+    },
+    {
+      "id": "involvements.involvementMenu.6",
+      "note": "involvementMenu, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvementMenu",
+      "options": {
+        "node": "r:1",
+        "entity": "TaskBlock",
+        "rows": [
+          {
+            "id": "i:1",
+            "node": "r:1",
+            "agent": "did:c",
+            "kind": "owner"
+          }
+        ],
+        "types": [
+          {
+            "slug": "owner",
+            "name": "Shepherd",
+            "semantic": "responsible",
+            "icon": "user",
+            "color": "blue"
+          },
+          {
+            "slug": "reviewer",
+            "name": "Reviewing",
+            "semantic": "reviewing",
+            "appliesTo": ["TaskBlock"]
+          },
+          {
+            "slug": "watching",
+            "name": "Watching",
+            "semantic": "interested",
+            "retired": true
+          },
+          {
+            "slug": "going",
+            "name": "Going",
+            "semantic": "committed",
+            "reflexive": true
+          },
+          {
+            "slug": "not-going",
+            "name": "Not going",
+            "semantic": "declined",
+            "reflexive": true
+          }
+        ],
+        "members": ["did:b", "did:c", "did:me"],
+        "profiles": [
+          {
+            "did": "did:me",
+            "name": "Mia"
+          },
+          {
+            "did": "did:c",
+            "name": "Cleo",
+            "avatar": "cleo.png"
+          },
+          {
+            "did": "did:b",
+            "name": "Ben Ode"
+          }
+        ],
+        "me": "did:me"
+      },
+      "result": [
+        {
+          "id": "did:me",
+          "kind": "owner",
+          "label": "Assign to me",
+          "icon": "user-circle-plus"
+        },
+        {
+          "type": "group",
+          "id": "owner",
+          "label": "Shepherd",
+          "collapsible": true,
+          "collapsed": false,
+          "items": [
+            {
+              "type": "toggle",
+              "id": "did:c",
+              "kind": "owner",
+              "label": "Cleo",
+              "checked": true,
+              "avatar": {
+                "image": "cleo.png",
+                "hash": "did:c",
+                "tone": ""
+              }
+            },
+            {
+              "type": "toggle",
+              "id": "did:me",
+              "kind": "owner",
+              "label": "Mia (you)",
+              "checked": false,
+              "avatar": {
+                "image": "",
+                "hash": "did:me",
+                "tone": ""
+              }
+            },
+            {
+              "type": "toggle",
+              "id": "did:b",
+              "kind": "owner",
+              "label": "Ben Ode",
+              "checked": false,
+              "avatar": {
+                "image": "",
+                "hash": "did:b",
+                "tone": ""
+              }
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "id": "reviewer",
+          "label": "Reviewing",
+          "collapsible": true,
+          "collapsed": false,
+          "items": [
+            {
+              "type": "toggle",
+              "id": "did:me",
+              "kind": "reviewer",
+              "label": "Mia (you)",
+              "checked": false,
+              "avatar": {
+                "image": "",
+                "hash": "did:me",
+                "tone": "warning"
+              }
+            },
+            {
+              "type": "toggle",
+              "id": "did:b",
+              "kind": "reviewer",
+              "label": "Ben Ode",
+              "checked": false,
+              "avatar": {
+                "image": "",
+                "hash": "did:b",
+                "tone": "warning"
+              }
+            },
+            {
+              "type": "toggle",
+              "id": "did:c",
+              "kind": "reviewer",
+              "label": "Cleo",
+              "checked": false,
+              "avatar": {
+                "image": "cleo.png",
+                "hash": "did:c",
+                "tone": "warning"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "involvements.involvementMenu.7",
+      "note": "involvementMenu, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvementMenu",
+      "options": {
+        "node": "r:1",
+        "entity": "TaskBlock",
+        "rows": [],
+        "types": [
+          {
+            "slug": "owner",
+            "name": "Shepherd",
+            "semantic": "responsible",
+            "icon": "user",
+            "color": "blue"
+          },
+          {
+            "slug": "reviewer",
+            "name": "Reviewing",
+            "semantic": "reviewing",
+            "appliesTo": ["TaskBlock"]
+          },
+          {
+            "slug": "watching",
+            "name": "Watching",
+            "semantic": "interested",
+            "retired": true
+          },
+          {
+            "slug": "going",
+            "name": "Going",
+            "semantic": "committed",
+            "reflexive": true
+          },
+          {
+            "slug": "not-going",
+            "name": "Not going",
+            "semantic": "declined",
+            "reflexive": true
+          }
+        ],
+        "members": ["did:b", "did:c", "did:me"],
+        "profiles": [
+          {
+            "did": "did:me",
+            "name": "Mia"
+          },
+          {
+            "did": "did:c",
+            "name": "Cleo",
+            "avatar": "cleo.png"
+          },
+          {
+            "did": "did:b",
+            "name": "Ben Ode"
+          }
+        ],
+        "me": "did:me",
+        "said": "ben"
+      },
+      "result": [
+        {
+          "id": "did:b",
+          "kind": "owner",
+          "label": "Assign Ben Ode — named in the conversation",
+          "avatar": {
+            "image": "",
+            "hash": "did:b",
+            "tone": ""
+          }
+        },
+        {
+          "id": "did:me",
+          "kind": "owner",
+          "label": "Assign to me",
+          "icon": "user-circle-plus"
+        },
+        {
+          "type": "group",
+          "id": "owner",
+          "label": "Shepherd",
+          "collapsible": true,
+          "collapsed": false,
+          "items": [
+            {
+              "type": "toggle",
+              "id": "did:me",
+              "kind": "owner",
+              "label": "Mia (you)",
+              "checked": false,
+              "avatar": {
+                "image": "",
+                "hash": "did:me",
+                "tone": ""
+              }
+            },
+            {
+              "type": "toggle",
+              "id": "did:b",
+              "kind": "owner",
+              "label": "Ben Ode",
+              "checked": false,
+              "avatar": {
+                "image": "",
+                "hash": "did:b",
+                "tone": ""
+              }
+            },
+            {
+              "type": "toggle",
+              "id": "did:c",
+              "kind": "owner",
+              "label": "Cleo",
+              "checked": false,
+              "avatar": {
+                "image": "cleo.png",
+                "hash": "did:c",
+                "tone": ""
+              }
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "id": "reviewer",
+          "label": "Reviewing",
+          "collapsible": true,
+          "collapsed": false,
+          "items": [
+            {
+              "type": "toggle",
+              "id": "did:me",
+              "kind": "reviewer",
+              "label": "Mia (you)",
+              "checked": false,
+              "avatar": {
+                "image": "",
+                "hash": "did:me",
+                "tone": "warning"
+              }
+            },
+            {
+              "type": "toggle",
+              "id": "did:b",
+              "kind": "reviewer",
+              "label": "Ben Ode",
+              "checked": false,
+              "avatar": {
+                "image": "",
+                "hash": "did:b",
+                "tone": "warning"
+              }
+            },
+            {
+              "type": "toggle",
+              "id": "did:c",
+              "kind": "reviewer",
+              "label": "Cleo",
+              "checked": false,
+              "avatar": {
+                "image": "cleo.png",
+                "hash": "did:c",
+                "tone": "warning"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "involvements.involvementMenu.8",
+      "note": "involvementMenu, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvementMenu",
+      "options": {
+        "node": "r:1",
+        "entity": "EventBlock",
+        "rows": [
+          {
+            "id": "i:1",
+            "node": "r:1",
+            "agent": "did:me",
+            "kind": "owner"
+          }
+        ],
+        "types": [
+          {
+            "slug": "owner",
+            "name": "Shepherd",
+            "semantic": "responsible",
+            "icon": "user",
+            "color": "blue"
+          },
+          {
+            "slug": "reviewer",
+            "name": "Reviewing",
+            "semantic": "reviewing",
+            "appliesTo": ["TaskBlock"]
+          },
+          {
+            "slug": "watching",
+            "name": "Watching",
+            "semantic": "interested",
+            "retired": true
+          },
+          {
+            "slug": "going",
+            "name": "Going",
+            "semantic": "committed",
+            "reflexive": true
+          },
+          {
+            "slug": "not-going",
+            "name": "Not going",
+            "semantic": "declined",
+            "reflexive": true
+          }
+        ],
+        "members": ["did:me"],
+        "profiles": [
+          {
+            "did": "did:me",
+            "name": "Mia"
+          },
+          {
+            "did": "did:c",
+            "name": "Cleo",
+            "avatar": "cleo.png"
+          },
+          {
+            "did": "did:b",
+            "name": "Ben Ode"
+          }
+        ],
+        "me": "did:me"
+      },
+      "result": [
+        {
+          "type": "group",
+          "id": "owner",
+          "label": "Shepherd",
+          "collapsible": true,
+          "collapsed": false,
+          "items": [
+            {
+              "type": "toggle",
+              "id": "did:me",
+              "kind": "owner",
+              "label": "Mia (you)",
+              "checked": true,
+              "avatar": {
+                "image": "",
+                "hash": "did:me",
+                "tone": ""
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "involvements.involvementMenu.9",
+      "note": "involvementMenu, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvementMenu",
+      "options": {
+        "node": "r:1",
+        "entity": "TaskBlock",
+        "rows": [
+          {
+            "id": "i:1",
+            "node": "r:1",
+            "agent": "did:gone",
+            "kind": "owner"
+          }
+        ],
+        "types": [
+          {
+            "slug": "owner",
+            "name": "Shepherd",
+            "semantic": "responsible",
+            "icon": "user",
+            "color": "blue"
+          },
+          {
+            "slug": "reviewer",
+            "name": "Reviewing",
+            "semantic": "reviewing",
+            "appliesTo": ["TaskBlock"]
+          },
+          {
+            "slug": "watching",
+            "name": "Watching",
+            "semantic": "interested",
+            "retired": true
+          },
+          {
+            "slug": "going",
+            "name": "Going",
+            "semantic": "committed",
+            "reflexive": true
+          },
+          {
+            "slug": "not-going",
+            "name": "Not going",
+            "semantic": "declined",
+            "reflexive": true
+          }
+        ],
+        "members": ["did:me"],
+        "profiles": [
+          {
+            "did": "did:me",
+            "name": "Mia"
+          },
+          {
+            "did": "did:c",
+            "name": "Cleo",
+            "avatar": "cleo.png"
+          },
+          {
+            "did": "did:b",
+            "name": "Ben Ode"
+          }
+        ],
+        "me": "did:me"
+      },
+      "result": [
+        {
+          "id": "did:me",
+          "kind": "owner",
+          "label": "Assign to me",
+          "icon": "user-circle-plus"
+        },
+        {
+          "type": "group",
+          "id": "owner",
+          "label": "Shepherd",
+          "collapsible": true,
+          "collapsed": false,
+          "items": [
+            {
+              "type": "toggle",
+              "id": "did:gone",
+              "kind": "owner",
+              "label": "Someone",
+              "checked": true,
+              "avatar": {
+                "image": "",
+                "hash": "did:gone",
+                "tone": ""
+              }
+            },
+            {
+              "type": "toggle",
+              "id": "did:me",
+              "kind": "owner",
+              "label": "Mia (you)",
+              "checked": false,
+              "avatar": {
+                "image": "",
+                "hash": "did:me",
+                "tone": ""
+              }
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "id": "reviewer",
+          "label": "Reviewing",
+          "collapsible": true,
+          "collapsed": false,
+          "items": [
+            {
+              "type": "toggle",
+              "id": "did:me",
+              "kind": "reviewer",
+              "label": "Mia (you)",
+              "checked": false,
+              "avatar": {
+                "image": "",
+                "hash": "did:me",
+                "tone": "warning"
+              }
+            },
+            {
+              "type": "toggle",
+              "id": "did:gone",
+              "kind": "reviewer",
+              "label": "Someone",
+              "checked": false,
+              "avatar": {
+                "image": "",
+                "hash": "did:gone",
+                "tone": "warning"
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "permissions.can.1",

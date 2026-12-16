@@ -25,34 +25,6 @@ export const rules = `
 - To make a block of content clickable **without any button appearance**, use \`we-button\` with \`variant: 'bare'\` — never a \`Column\`/\`Row\` with an \`onClick\`. \`bare\` is the appearance-free variant: no background, no hover, no padding, no radius, inherited colour — but still a real \`<button>\`, so it keeps keyboard activation, the \`disabled\` prop, and the accessibility role that a clickable \`Column\` silently loses. Do not use \`ghost\` for this: ghost's hover background is deliberate, and it paints a rectangle over content that supplies its own affordance. Example: \`{ type: 'we-button', props: { variant: 'bare', disabled: { $: 'someStore.busy' }, onClick }, children: [{ type: 'Column', props: { gap: '100', ax: 'center' }, children: [...] }] }\`.
 - For card-like layouts, compose from \`Column\` with DS props (bg, r, border, p, gap). This gives full control over spacing and appearance.
 - When rendering lists of similar items (posts, cards, users, etc.), ALWAYS use \`$each\` with a single template child — never duplicate the same node structure multiple times. Use literal arrays in \`items\` for static data, or a store read/\`$query\` for dynamic data.
-
-### Icon Names (Phosphor Icons)
-
-we-icon uses **Phosphor Icons** (v2.1). Do NOT use Heroicons, Material, or FontAwesome names.
-Phosphor names are lowercase-kebab-case. The \`weight\` prop controls style: "regular" (default), "bold", "fill", "light", "thin", "duotone".
-
-Common Phosphor icon names (use these, NOT Heroicons equivalents):
-- Navigation: house, arrow-left, arrow-right, caret-left, caret-right, caret-down, caret-up, arrows-clockwise
-- Actions: plus, minus, x, check, pencil-simple, trash, copy, download, upload, share, link, magnifying-glass, funnel, sliders-horizontal
-- Communication: chat-circle, chat-dots, envelope-simple, paper-plane-tilt, bell, megaphone
-- Social: heart, thumbs-up, thumbs-down, star, share-network, users, user, user-plus
-- Media: image, camera, play, pause, stop, microphone, speaker-high, video-camera
-- Files: file, file-text, folder, folder-open, clipboard-text, note
-- UI: list, squares-four, gear, dots-three, dots-three-vertical, warning, info, question, check-circle, x-circle, eye, eye-slash
-- Misc: lightning, rocket, globe, map-pin, calendar, clock, tag, bookmark, flag, lock, shield-check
-
-WRONG icon names (Heroicons/Material — do NOT use):
-- "chat-bubble-left" → use "chat-circle"
-- "chevron-right" → use "caret-right"
-- "cog" / "settings" → use "gear"
-- "trash-can" → use "trash"
-- "magnifying-glass-circle" → use "magnifying-glass"
-- "home" → use "house"
-- "favorite" → use "heart"
-- "delete" → use "trash"
-- "search" → use "magnifying-glass"
-- "close" → use "x"
-- "menu" → use "list"
 - All schemas must be valid JSON with property names and string values in double quotes.
 - The meta property at the root is required: { "meta": { "name": "...", "description": "...", "icon": "..." } }
 - Always set \`bg: 'page'\` on root-level schema nodes (templates, pages). Without a background, dark mode renders white. Use the role, not \`neutral-50\`: the role is what a theme redefines, and a theme that wants a page darker than its cards cannot say so through a scale position.
@@ -91,12 +63,37 @@ other than an image, audio or video — it is dropped, whether written out or bu
 srcdoc is dropped everywhere, and a lowercase on… prop such as onerror is dropped from a native
 element: handlers are written onError and hold a handler token, never a string.
 
+### Icon Names (Phosphor Icons)
+
+we-icon uses **Phosphor Icons** (v2.1). Do NOT use Heroicons, Material, or FontAwesome names.
+Phosphor names are lowercase-kebab-case. The \`weight\` prop controls style: "regular" (default), "bold", "fill", "light", "thin", "duotone".
+
+Common Phosphor icon names (use these, NOT Heroicons equivalents):
+- Navigation: house, arrow-left, arrow-right, caret-left, caret-right, caret-down, caret-up, arrows-clockwise
+- Actions: plus, minus, x, check, pencil-simple, trash, copy, download, upload, share, link, magnifying-glass, funnel, sliders-horizontal
+- Communication: chat-circle, chat-dots, envelope-simple, paper-plane-tilt, bell, megaphone
+- Social: heart, thumbs-up, thumbs-down, star, share-network, users, user, user-plus
+- Media: image, camera, play, pause, stop, microphone, speaker-high, video-camera
+- Files: file, file-text, folder, folder-open, clipboard-text, note
+- UI: list, squares-four, gear, dots-three, dots-three-vertical, warning, info, question, check-circle, x-circle, eye, eye-slash
+- Misc: lightning, rocket, globe, map-pin, calendar, clock, tag, bookmark, flag, lock, shield-check
+
+WRONG icon names (Heroicons/Material — do NOT use):
+- "chat-bubble-left" → use "chat-circle"
+- "chevron-right" → use "caret-right"
+- "cog" / "settings" → use "gear"
+- "trash-can" → use "trash"
+- "magnifying-glass-circle" → use "magnifying-glass"
+- "home" → use "house"
+- "favorite" → use "heart"
+- "delete" → use "trash"
+- "search" → use "magnifying-glass"
+- "close" → use "x"
+- "menu" → use "list"
+
 ## Schema Validation
 
-Run \`we-validate-schemas\` (or \`node packages/schema-system/shared/dist/cli/we-validate-schemas.js\`) from the monorepo root to validate all \`.schema.ts\` files.
-For a specific file: \`we-validate-schemas packages/app-shell/src/shared/schemas/MyTemplate.schema.ts\`
-
-After creating or modifying a \`.schema.ts\` file, always run validation to catch:
+Validation catches:
 - Unknown component types (typos, missing registry entries)
 - A \`$ref\` naming no definition in the root's \`$defs\`, or a definition that contains itself
 - Children on \`$if\` (it draws \`then\` or \`else\`), and a \`$slot\` in a template (it is module chrome only)

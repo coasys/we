@@ -13,7 +13,7 @@ A **record type** says what its records hold. Record types are declared in a doc
       "properties": {
         "title": { "type": "string", "required": true },
         "status": { "type": "string", "options": ["todo", "doing", "done"], "default": "todo" },
-        "dueDate": { "type": "date" }
+        "dueDate": { "type": "datetime" }
       },
       "relations": {
         "assignee": { "target": "Person", "cardinality": "one" },
@@ -261,3 +261,10 @@ An implementation MUST refuse a document, writing none of it, that:
 Implemented by: [`manifest.ts`](../../../packages/backend-system/shared/src/manifest.ts)
 (`EntitySchema`, `PropertySchema`, `RelationSchema`, `validateManifest`, `resolvesPolymorphically`).
 Pinned by: [`manifest.test.ts`](../../../packages/backend-system/shared/src/manifest.test.ts).
+
+**Not yet in WE.** `validateManifest` refuses the types `integer`, `date` and `file`: a file is
+`"type": "string"` with `"format": "file"`. It does not read interfaces or `annotations`: it drops
+`implements`, `annotations` and any key it does not know, where this spec keeps the annotations and
+refuses the rest. It does not yet refuse a cycle of `extends`, a field that repeats an inherited one, a
+name used by both a property and a relation, a relation named like record metadata, a field named
+`type`, or, where there are no `options`, a `default` of the wrong type.

@@ -2,7 +2,7 @@
 
 A node whose `type` starts with `$` is a block type: structure the renderer provides, rather than a
 component it looks up. The set is closed. This version defines `$each`, `$if`, `$single`, `$animate`,
-`$routes`, `$surface`, `$slot`, `$part`, `$panels` and `$agent`, and `$ref`
+`$routes`, `$surface`, `$slot`, `$part`, `$panels`, `$page`, `$viewSlot` and `$agent`, and `$ref`
 ([Shared shapes](nodes.md#shared-shapes-defs-and-ref)). Any other `$`-type is unknown and draws the
 [missing marker](degradation-and-versioning.md#the-missing-marker).
 
@@ -50,6 +50,8 @@ a `$query` are always identified by `id`.
 
 Implemented by: [`SchemaRenderer.tsx`](../../../packages/schema-system/frameworks/solid/src/SchemaRenderer.tsx)
 (the `$each` branch), [`keptRows.ts`](../../../packages/schema-system/frameworks/solid/src/keptRows.ts).
+WE does not yet redraw a row of an inline `$query` when its `index` or `prev` changes; rows read
+through `$queries` are redrawn.
 Pinned by: render vectors `render.each.items`, `render.each.default-as`, `render.each.index-prev`,
 `render.each.prev-plain`, `render.each.empty`, `render.each.only-first-child`,
 `render.each.several-children-keyed`, `render.each.several-children-plain`, `render.each.nested`,
@@ -96,19 +98,23 @@ Pinned by: render vectors `render.if.then`, `render.if.else`, `render.if.no-else
 { "type": "$single", "props": { "item": { "$query": { … } }, "as": "profile" }, "children": [ … ] }
 ```
 
-| Prop   | Value                                             |
-| ------ | ------------------------------------------------- |
-| `item` | REQUIRED. A `$query` token ([Queries](query.md)). |
-| `as`   | The name the record is bound to. Default `item`.  |
+| Prop   | Value                                                                                    |
+| ------ | ---------------------------------------------------------------------------------------- |
+| `item` | REQUIRED. A `$query` token ([Queries](query.md)), or an expression answering one object. |
+| `as`   | The name the record is bound to. Default `item`.                                         |
 
-Draws all of its children, in order, with the query's first row bound, and draws nothing while the
-query has no row. The row follows the record: a change to it updates what is drawn in place.
+Draws all of its children, in order, with the query's first row bound, or the object the expression
+answers, and draws nothing while there is none: no row, no value, or anything that is not one object,
+a list included. A row follows its record: a change to it updates what is drawn in place.
 
 ---
 
 Implemented by: [`SchemaRenderer.tsx`](../../../packages/schema-system/frameworks/solid/src/SchemaRenderer.tsx)
 (the `$single` branch).
-Pinned by: render vector `render.single.no-backend`.
+Pinned by: render vector `render.single.no-backend`;
+[`boundValues.test.tsx`](../../../packages/schema-system/frameworks/solid/tests/boundValues.test.tsx)
+(an expression), [`queryToken.test.tsx`](../../../packages/schema-system/frameworks/solid/tests/queryToken.test.tsx)
+(a query's [`when`](query.md#unresolved-operands-and-when)).
 
 > **Planned.** Vectors for `$single` with an answer, which need a data source in the renderer suite.
 
@@ -223,6 +229,9 @@ The part's node is drawn where the `$part` stands, with its declared subject exp
 `subject` wherever it appears as a whole token, and each input bound for the part's subtree. It is
 drawn inside a box-less frame that names the part, so a tool can tell what was placed.
 
+A part MAY declare its inputs, each with a default. A value the placement gives wins, and an input it
+leaves out takes its default; one with no default is no value.
+
 A part the host does not have (its module not installed, or no such part) MUST draw the
 [missing marker](degradation-and-versioning.md#the-missing-marker) naming it, and its siblings still
 draw. A `$part` with no `id` is invalid and draws nothing. Which parts exist is the module catalogs'
@@ -250,6 +259,82 @@ node. See [Home lanes](panels.md#home-lanes).
 Implemented by: [`moduleParts.ts`](../../../packages/app-shell/src/shared/registries/moduleParts.ts)
 (rewritten to the host's lane), [`PanelLane.tsx`](../../../packages/app-shell/src/frameworks/solid/components/PanelLane.tsx).
 Pinned by: render vector `render.panels.outlet`.
+
+## `$page`
+
+```json
+{ "type": "$page", "props": { "path": { "$": "panel.inputs.path" } } }
+```
+
+A page of the template's own routes, drawn inside a panel at an address of its own, so it stays where
+it is put while the main view goes elsewhere.
+
+| Prop    | Value                                                                                                          |
+| ------- | -------------------------------------------------------------------------------------------------------------- |
+| `path`  | REQUIRED. The address the page opens at: text, or an expression answering it.                                  |
+| `query` | An object of name to value: the query parameters it opens with. One with no value, `null` or `''` is left out. |
+
+The address is the page's alone: inside it, the [navigation contract](../host-contracts/members.md#navigation)'s
+`navigation.params`, its relative paths and [`syncParam`](handlers.md#persistence-syncparam-and-persist) read and
+write the page's address, and a link moves the page, never the address on screen.
+`navigation.spacePath` is the space's still. `path` and `query` are read once, when the page is
+mounted, and the address is not kept after it is unmounted. An address matching no route draws nothing.
+
+**A `$page` belongs in a panel's node only**; anywhere else it is invalid. In the template's own flow
+a page is a [route](routing.md).
+
+---
+
+Implemented by: [`PageOutlet.tsx`](../../../packages/app-shell/src/frameworks/solid/components/PageOutlet.tsx),
+[`semanticValidation.ts`](../../../packages/schema-system/shared/src/semanticValidation.ts).
+
+Pinned by: render vector `render.page.own-address`.
+
+## `$viewSlot`
+
+```json
+{
+  "type": "$viewSlot",
+  "props": {
+    "id": "flow",
+    "label": "Flow",
+    "accepts": { "subject": "record", "entity": "Workflow" },
+    "subject": { "$": "{ type: 'record', entity: 'Workflow', id: navigation.params.flow }" },
+    "default": { … }
+  }
+}
+```
+
+A place in a space template where one view is drawn, which another view that fits can take.
+
+| Prop      | Value                                                                                                                                            |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`      | REQUIRED. The slot's name in this template: lower-case letters, digits and dashes, starting with a letter. Choices are kept under it.            |
+| `label`   | What the slot is called where a view is chosen for it. Default: the `id`.                                                                        |
+| `accepts` | REQUIRED. What the slot hands its view: `{ subject: "space" }`, `{ subject: "agent" }` (a person), or `{ subject: "record", entity?, kind? }`.   |
+| `subject` | REQUIRED. An expression answering what is handed over: `{ type, id, … }`, with `entity` and `kind` for a record.                                 |
+| `default` | What is drawn when nothing is chosen: a node, or the id of a view.                                                                               |
+| `byShape` | `true`, for a slot that takes any record: before `default`, the view that draws the record's entity and says it suits a panel (`meta.contexts`). |
+
+The view is drawn with `subject` bound for its subtree, and drawn afresh only when the subject's `id`
+changes. A view **fits** when its `meta.draws` names what the slot accepts. Of these, the first that
+names a view that fits is drawn:
+
+1. the reader's choice, in the address parameter `view-<id>`;
+2. the community's choice for the slot, the space's `slotViews`: kept under the slot's `id`, or, for
+   a slot that takes any record, under `<id>:<entity>` or `<id>:<entity>:<kind>`;
+3. with `byShape`, the view of the record's entity;
+4. `default`.
+
+With none, the slot draws nothing. A host lists the slots and the views that fit each in
+[`spaceSettings.viewSlots`](../host-contracts/members.md#space-settings).
+
+---
+
+Implemented by: [`viewSlots.ts`](../../../packages/schema-system/shared/src/viewSlots.ts),
+[`semanticValidation.ts`](../../../packages/schema-system/shared/src/semanticValidation.ts).
+
+Pinned by: render vectors `render.view-slot.default` and `render.view-slot.choices`.
 
 ## `$agent`
 

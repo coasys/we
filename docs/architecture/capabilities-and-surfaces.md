@@ -37,9 +37,9 @@ Work down the list and stop at the first that fits.
 the contract, and `@we/module-transcribe`'s is the largest store in the repo. "It has a lot of
 state" is not an argument for the host. Nor is "it needs a device" or "it needs the model": those
 are **kernels** (`packages/module-system/shared/src/kernels.ts`), which a module asks for by name
-in its manifest and the host hands to its store — `records`, `presence`, `view`, `ephemeral`,
-`media`, `peerConnection`, `transcription`, `languageModel`, `interpretation`, `secrets`. A capability
-that is only a kernel plus a declaration is a module.
+in its manifest and the host hands to its store: `records`, `presence` and `media`, for example
+(`KERNEL_NAMES` is the whole list). A capability that is only a kernel plus a declaration is a
+module.
 
 **Neither does how core it feels.** Calls are as central to WE as anything and are a module, because
 a deployment can ship without them and nothing else calls them.
@@ -167,8 +167,8 @@ Three things it can be, and it is always one of them. The rule that forbids a mo
 module is what forces the question, and answering it has produced better structure every time:
 
 1. **A port is missing.** The capability is really the backend's, and both modules want it. WebRTC is
-   the case: the call module owns the peer connections, so nothing else can carry data between agents,
-   and the answer is a port in `@we/backend-shared` plus a kernel — not code moving sideways into
+   the case: the call module owned the peer connections, so nothing else could work with a call's
+   session, and the answer was a port in `@we/backend-shared` (`CallPort`) plus the `call` kernel — not code moving sideways into
    another module.
 2. **A medium is missing.** They want to _meet_, and there is nowhere to do it. Live cursors wanted to
    know where somebody is looking; the answer was the `view` kernel, not a reference to whatever
@@ -338,7 +338,9 @@ drawn with chrome grants, though the app around it is drawn at the narrower app 
   trigger: records changed. Anything periodic — a digest, a nightly re-index — has no medium.
 - **Declared shapes.** The media are typed by convention: `type: 'call'` on an activity, `kind:
 'call'` on a collection, an anchor string. `anchors` is declared and a contribution to an anchor
-  nobody opened is reported; records and activities have no equivalent. Wires need this, or an
+  nobody opened is reported, and a module declares the `activities` it publishes; records have no
+  equivalent. A module cannot say "I produce collections of this kind" or "I consume them", so two
+  capabilities agreeing about a record agree by copying each other's guesses. Wires need this, or an
   unmatched wire fails as silence — the failure this codebase keeps meeting.
 - **Consent for wires.** A wire is shared, so joining a space inherits its automations, and one
   spends an LLM budget on whichever peer runs it. `autoInterpret` already has this property; a wire
@@ -358,19 +360,16 @@ drawn with chrome grants, though the app around it is drawn at the narrower app 
   and intents are in Android, and it is the biggest single lever on composability here. Unbuilt
   because nothing in the repo has yet wanted one badly enough to pin the shape down, and an
   extension point with no consumer is the globe's catalogue again.
-- **Declared record kinds.** `type: 'call'` on an activity now has a declaration to check against;
-  `kind: 'call'` on a collection does not. A module cannot say "I produce collections of this kind" or
-  "I consume them", so two capabilities agreeing about a record agree by copying each other's guesses —
-  and an unmatched consumer fails as silence, which is the failure this codebase keeps meeting.
 - **A vocabulary rung.** The globe family shares packages at build time and it works, but nothing
   names it as a legitimate way for two modules to agree on a shape. Naming it is most of what stops
   the next author reaching for a runtime dependency instead.
 - **Soft `uses`.** A module declaring which others it works better with, for the install screen and
   the linter only — never a requirement and never a runtime call. It would let a settings screen say
   "polls works with calls" without turning a toggle into a dependency graph.
-- **Space presets.** A space's setup is already a bundle of records — template, theme, enabled
-  modules and views, shapes, signal types — with no name, so every space is assembled by hand. Seed
-  is to deployment as preset would be to space. Worth naming once wires exist and not before.
+
+A space's setup as a whole does have a name: a **space starter**, which a seed or an app offers when
+somebody makes a space. See [Apps as data](apps-as-data.md) and
+[`spaceStarters`](../getting-started/seed-system.md#spacestarters).
 
 A template must **not** carry wires. It is the thing you install from a stranger, and the worst an
 installed template can do today is name capabilities you granted; carrying wires would let one start

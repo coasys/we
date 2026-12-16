@@ -23,7 +23,7 @@ Anything with behaviour. `SchemaTests` stays in `app-shell` for exactly this rea
 and mutation actions are real code driving models and signals, so it is a developer surface rather
 than content.
 
-The only dependency is `@we/schema-shared`, for the types.
+It depends on `@we/schema-shared`, for the types, and `@we/template-kit`, for shared fragments.
 
 ## Consumed as source, not as a bundle
 

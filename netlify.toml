@@ -1,7 +1,7 @@
 # Netlify builds for the `coasys-we` site: `apps/we-web` for production (`main`), for the `dev`
-# branch, and as a preview per pull request. This file exists so those settings are reviewable in the repo rather than living
-# only in the Netlify UI, where nobody reading the codebase can see them and no change to
-# them shows up in a diff.
+# and `staging` branches, and as a preview per pull request. This file exists so those settings are
+# reviewable in the repo rather than living only in the Netlify UI, where nobody reading the codebase
+# can see them and no change to them shows up in a diff.
 #
 # NOTE: this file overrides the UI only for the fields it actually declares. Anything it
 # does not mention keeps whatever the UI holds, so a setting is not removed by being left
@@ -29,7 +29,9 @@
 # header, and docs/contributing/ad4m-and-deploys.md.
 #
 #   production     `main`, at coasys-we.netlify.app. A published version.
-#   branch-deploy  `dev`, at dev--coasys-we.netlify.app. A snapshot of ad4m `dev`.
+#   branch-deploy  `dev`, at dev--coasys-we.netlify.app. A snapshot of ad4m `dev`, or a version
+#                  around a release.
+#                  `staging`, at staging--coasys-we.netlify.app. The version the staging server runs.
 #   deploy-preview a pull request. Whatever it pins.
 [context.production]
   command = "bash scripts/netlify-build.sh"
@@ -48,6 +50,6 @@
   # resolves it, so there is nothing to pin here.
 
 # No [[redirects]] here on purpose. Client-side routing already works via
-# apps/we-web/public/_redirects, which Netlify reads and which ships inside the built output
-# so the same rule applies on any other static host. Restating it here would be a second
+# apps/we-web/public/_redirects, which Netlify reads and which ships inside the built output.
+# A host that does not read that file needs its own rule serving index.html for every path. Restating it here would be a second
 # place to change it and a first opportunity for the two to disagree.

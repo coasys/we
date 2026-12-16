@@ -1,9 +1,10 @@
 # Views — the swappable parts of a space, as their own unit
 
-A **view** is a template that renders one part of a space rather than the whole interface.
-A **space template** owns the chrome, the arrangement and the route table, and says where its views
-go. Both are `TemplateSchema`; `meta.role` (`'space'` or `'view'`) is the difference, and absent
-means a space template.
+A **view** is a template that renders one part of a space rather than the whole interface. A **space
+template** owns the chrome, the arrangement and the route table, and says where its views go. Both are
+`TemplateSchema`; `meta.role` (`'space'` or `'view'`) is the difference, and absent means a space
+template. The other roles (`app`, `page`, `part`, `base`) are not this page's subject; `TemplateMeta` in
+`packages/schema-system/shared/src/types.ts` describes them.
 
 ## Which one do I use?
 
@@ -41,11 +42,11 @@ intent is "we want a different feed", not "we want a different application".
 
 The same shape modules already use, one tier up:
 
-| Layer      | Where                         | Who decides                   | Semantics                                                |
-| ---------- | ----------------------------- | ----------------------------- | -------------------------------------------------------- |
-| Deployment | `we-seed.json`'s `views` list | whoever builds the app        | which views exist at all; **order is the default order** |
-| Community  | `Space.enabledViews`          | whoever administers the space | which views this space _has_, and in what order          |
-| Agent      | `SpacePreference.hiddenViews` | each member, privately        | which of those they bother to see                        |
+| Layer      | Where                         | Who decides                                                                | Semantics                                                |
+| ---------- | ----------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Deployment | `we-seed.json`'s `views` list | whoever builds the app                                                     | which views exist at all; **order is the default order** |
+| Community  | `Space.enabledViews`          | whoever the space's policy lets edit the space (admins, under `community`) | which views this space _has_, and in what order          |
+| Agent      | `SpacePreference.hiddenViews` | each member, privately                                                     | which of those they bother to see                        |
 
 Two rules carry across from modules, and both exist because of what their opposite would do:
 
@@ -101,8 +102,8 @@ versioning. `Template.role` is a queryable mirror of `meta.role`, written at eve
 site the way `Template.themeId` mirrors `meta.themeId` — a marketplace listing cannot filter on a
 field it would have to parse every record to read.
 
-**Absent means a space template**, so the templates shelf asks for `role: { not: 'view' }`. Asking for `'space'`
-would empty it of everything published before this existed.
+**Absent means a space template**, so the templates shelf asks for `role: { not: ['view', 'part'] }`.
+Asking for `'space'` would empty it of everything published before this existed.
 
 They get separate shelves because they answer different questions. "What should this space look
 like" and "what should this space have in it" are not alternatives.
@@ -177,7 +178,12 @@ record's address:
 
 ```ts
 // The record's page: says what it draws, and reads the record it was handed.
-meta: { role: 'view', draws: [{ subject: 'record', entity: 'WorkItem' }], … },
+meta: {
+  role: 'view',
+  draws: [{ subject: 'record', entity: 'WorkItem' }],
+  contexts: ['page', 'panel'],   // it suits a page and the inspector
+  …
+},
 $queries: { item: { entity: 'WorkItem', where: { id: { $: 'subject.id' } }, when: { $: 'subject.id' }, limit: 1 } },
 
 // A row in the list: goes to the record's address.
@@ -199,6 +205,16 @@ onClick: {
 - **`draws` says what the view is handed, and nothing else.** A page for one record does not draw the
   space. Saying it does, so that a slot showing the space will offer it, puts a page with no record in
   that slot's switcher.
+- **In the inspector.** A `$viewSlot` that takes any record and says `byShape` shows, when nothing is
+  chosen, the view that draws the record's entity (and kind) and says `contexts` has `'panel'`. The order
+  is the reader's choice in the address, the community's per-type choice, the view of the shape, then the
+  slot's own default. A view that does not say `'panel'` (a call's page) is still chosen explicitly in
+  the inspector and never takes it over.
+- **In the tree.** The sidebar lists the page under its shape in Social DNA: the Goal view under the Goal
+  shape, the Work item view under Work item. The row is for finding the view and editing it (its pencil),
+  not for opening a page that has no record. The host offers these views to the tree as
+  `ViewSlotRow.recordOptions`: on a slot that takes any record, the views that draw one type of record,
+  each with its `entity`. They are not in `options`, because they are not choices for the slot.
 
 The kit's `recordLink` is a button with a real `href` to the same page, for a list that is also drawn
 outside the space's own router, in Settings. It writes the id into the address as it is, so an id holding
@@ -219,10 +235,10 @@ different flow builder installs a view rather than forking the space template:
     default: { /* the template's own flow page */ } } }
 ```
 
-**Which view shows**, most specific first: the reader's choice in the address
-(`?view-<slot>=<view id>`, so a shared link opens the same view and nobody's default changes), the
-community's (`Space.slotViews`, chosen under Settings → a space → Views → Default views, written by
-`core.setSlotView`), then the template's `default`.
+**Which view shows**, most specific first: the reader's choice in the address (`?view-<slot>=<view id>`,
+so a shared link opens the same view and nobody's default changes), the community's (`Space.slotViews`,
+chosen under Settings → Spaces & data → a space → Views → Default views, written by `core.setSlotView`),
+then the template's `default`.
 
 **Where they are listed.** The Coasys sidebar lists every view under Social DNA. A view a bundle brings
 sits under that bundle's row, in its Views list (`InstalledBundleView.views`, the ids as they land,
@@ -255,44 +271,6 @@ them, and every `view-<slot>` choice, on each navigation inside the space. No li
 `expandViewSlots` (`packages/schema-system/shared/src/viewSlots.ts`) turns each slot into ordinary
 `$if` and `$each` nodes, at the three places a host expands a template: its routes, its root node and
 its panels. The host's record page is a slot too (`registries/recordSlot.ts`).
-
-## A page for one record, opened from a list
-
-Some views are lists of one kind of record: Goals, the Backlog, the Board. Each record in them
-deserves a page of its own: a goal, a work item. That page is a view that draws a record. Nothing
-about it is a new mechanism, and a list needs to declare nothing to reach it.
-
-```ts
-// The Work item view:
-meta: {
-  role: 'view',
-  draws: [{ subject: 'record', entity: 'WorkItem' }],  // what it is handed: the record
-  contexts: ['page', 'panel'],                          // it suits a page and the inspector
-}
-```
-
-The pattern: the page reads `subject`, never the address. The list navigates: the record gets an
-address to share, and Back returns to the list. `draws` says what the view is handed, and nothing else.
-
-- **The list opens the record at the address it already has.** A row calls
-  `navigation.navigate('~/record/WorkItem', { query: { id: item.id } })`. The record page picks a
-  view by the entity it draws (`recordViewCandidates`) and hands it the record as `subject`. Do not
-  use `navigation.setParam` for this: it changes a parameter and not the path, so it does nothing on
-  a page that has no slot for the view, and it replaces the history entry, so Back skips the list.
-- **The page reads `subject.id` only.** It does not read `?item=` or any other parameter, and it
-  does not say it draws the space: a page for one record does not draw the space. The same body
-  works on the record page and in the inspector.
-- **In the inspector.** A `$viewSlot` that takes any record and says `byShape` shows, when nothing is
-  chosen, the view that draws the record's entity (and kind) and says `contexts` has `'panel'`. The
-  order is the reader's choice in the address, the community's per-type choice, the view of the
-  shape, then the slot's own default. A view that does not say `'panel'` (a call's page) is still
-  chosen explicitly in the inspector and never takes it over.
-- **In the tree.** The sidebar lists the page under its shape in Social DNA: the Goal view under the
-  Goal shape, the Work item view under Work item. The row is for finding the view and editing it
-  (its pencil), not for opening a page that has no record. The host offers these views to the tree
-  as `ViewSlotRow.recordOptions`: on a slot that takes any record, the views that draw one type of
-  record, each with its `entity`. They are not in `options`, because they are not choices for the
-  slot.
 
 ## Where to look
 

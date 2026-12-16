@@ -1,79 +1,42 @@
 # @we/themes
 
-Official CSS themes for the WE design system.
+What a theme is in WE, the built-in themes, and the code that applies one.
 
-## Overview
+A theme is a small object of settings, not a stylesheet. It usually names a preset to start from and
+says what differs:
 
-`@we/themes` provides a set of ready-to-use, customizable CSS themes for the WE design system. Each theme is built on top of the design tokens from `@we/tokens` and is designed to be consumed by any frontend framework or plain HTML.
+```ts
+import { applyThemeVars } from '@we/themes/presets';
 
-- **Multiple themes:** Includes `dark`, `black`, `retro`, `cyberpunk`, and more.
-- **Composable:** Import only the themes you need.
-- **Framework-agnostic:** Works with any frontend stack.
-- **Easy to extend:** Create your own themes by copying and modifying the provided CSS.
-
-## Installation
-
-```sh
-pnpm add @we/themes
-# or
-yarn add @we/themes
-# or
-npm install @we/themes
+applyThemeVars(document.documentElement, { themeName: 'dark', accentHue: 160 });
 ```
 
-## Usage
+`applyThemeVars` writes the theme's variables onto the element it is given, measures the result, and
+corrects text and fills that would be hard to read. Give it the document for the whole window, or any
+other element to theme only what is inside it. In the app, the theme store calls it for you.
 
-### In CSS
+## What is here
 
-```css
-/* Import base tokens first */
-@import '@we/tokens/css';
+- **The presets.** `light`, `dark`, `black`, `retro` and `cyberpunk`, in `THEME_PRESETS`.
+- **The vocabulary.** `ThemeOverrides` is the type of everything a theme may set.
+- **A stylesheet per preset**, for the few effects settings cannot express. `@we/themes` is all of
+  them, and `@we/themes/dark` is one. Their rules apply under `[data-we-theme='dark']`, and **they do
+  not make a theme on their own**: the settings come from `applyThemeVars`.
 
-/* Then import a theme */
-@import '@we/themes/dark';
+The token variables must be loaded first: see [`@we/tokens`](../1-tokens/README.md).
+
+## Where to read more
+
+- [THEME_AUTHORING.md](./THEME_AUTHORING.md): how to write a theme, and how to add a built-in one.
+- [Theming](../../../docs/architecture/theming.md): how the system works and how to extend it.
+- [AGENTS.md](./AGENTS.md): every setting, generated from the source.
+
+## Working on it
+
+```bash
+pnpm --filter @we/themes build
+pnpm --filter @we/themes test
 ```
-
-### In HTML
-
-```html
-<link rel="stylesheet" href="node_modules/@we/tokens/dist/css/index.css" />
-<link rel="stylesheet" href="node_modules/@we/themes/dist/dark/index.css" />
-```
-
-### In JavaScript/TypeScript (Vite, Webpack, etc.)
-
-```js
-import '@we/tokens/css';
-import '@we/themes/dark';
-```
-
-## Available Themes
-
-- `@we/themes/light` – Light theme (near-empty by design: light is the parametric default)
-- `@we/themes/dark` – Dark theme
-- `@we/themes/black` – Pure-black theme
-- `@we/themes/black` – High-contrast black theme
-- `@we/themes/retro` – Retro/vintage theme
-- `@we/themes/cyberpunk` – Cyberpunk neon theme
-- `@we/themes/presets` – The JS entry: `THEME_PRESETS`, the `ThemeOverrides` vocabulary, and the `themeToStyle`/`applyThemeVars` mapping
-- `@we/themes` – Base theme (default)
-
-## How It Works
-
-- Each theme overrides the CSS variables defined in `@we/tokens/css`.
-- You can switch themes at runtime by swapping the imported CSS or toggling `<link>` tags.
-- Themes are pure CSS—no JavaScript required.
-
-## Customization
-
-- To create your own theme, copy one of the theme folders in `src/`, modify the variables, and build.
-- You can also override variables in your app’s CSS after importing a theme.
-
-## Contributing
-
-- Themes are located in `src/` (one folder per theme).
-- Run `pnpm build` to generate the distributable CSS in `dist/`.
-- Add new themes by creating a new folder and `index.css`.
 
 ## License
 
