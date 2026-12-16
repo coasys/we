@@ -7,7 +7,7 @@
 //
 //   judge(policy, request, who) → refusal | null      (or a promise of one)
 //
-// `policy` is a stored policy document exactly as the file holds it, to be read leniently; `request`
+// `policy` is a stored policy document exactly as the file holds it, to be read as `format.md` says; `request`
 // and `who` are the request and the facts about the writer, as the file holds them. The answer is
 // `null` for an allowed write, or the refusal as a JSON object.
 //

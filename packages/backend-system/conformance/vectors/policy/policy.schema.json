@@ -19,7 +19,7 @@
     "about": { "type": "string" },
     "compare": { "$ref": "#/$defs/compare" },
     "policies": {
-      "description": "Named policy documents, as stored. Deliberately not held to the policy format: some carry permissions a lenient reader drops, and one is in a newer format. judge reads each one leniently.",
+      "description": "Named policy documents, as stored. Deliberately not held to the policy format: some carry permissions that are not well formed, which a reader closes, and one is in a newer format.",
       "type": "object",
       "minProperties": 1,
       "additionalProperties": {

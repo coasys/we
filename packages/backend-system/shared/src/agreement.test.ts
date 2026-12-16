@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { agreementProblems, agreementWorkflow, agreementWorkflowName } from './agreement';
+import { agreementCovered, agreementProblems, agreementWorkflow, agreementWorkflowName, ruleCovers } from './agreement';
+import type { ConsensusRule } from './consensus';
 import type { OperationDefinition } from './manifest';
 import { validateWorkflowDefinition, type WorkflowCapabilities } from './workflows';
 
@@ -62,5 +63,38 @@ describe('an operation needing agreement, as the workflow it is short for', () =
     expect(agreementProblems({ ...VOTE, agreement: { count: 2, rule: { majority: true } } }, 'polls.vote')).toEqual([
       'polls.vote asks for agreement by both a count and a rule; a rule says who counts and how many.',
     ]);
+  });
+});
+
+describe('ruleCovers', () => {
+  const lead = { role: 'lead' };
+  const yes: [string, ConsensusRule, ConsensusRule][] = [
+    ['the same count', { atLeast: 3 }, { atLeast: 3 }],
+    ['a higher count', { atLeast: 4 }, { atLeast: 3 }],
+    ['a count of some for a count of anybody', { atLeast: 3, of: lead }, { atLeast: 3, of: 'members' }],
+    ['any rule for one ask', { noVeto: true }, { atLeast: 1 }],
+    ['one part of an allOf', { allOf: [{ atLeast: 3 }, { noVeto: true }] }, { atLeast: 2 }],
+    ['every part of an asked allOf', { allOf: [{ atLeast: 3 }, { noVeto: true }] }, { allOf: [{ noVeto: true }] }],
+    ['every branch of an anyOf', { anyOf: [{ atLeast: 3 }, { atLeast: 2, of: lead }] }, { atLeast: 2 }],
+    ['one branch of an asked anyOf', { atLeast: 2, of: lead }, { anyOf: [{ atLeast: 5 }, { atLeast: 1, of: lead }] }],
+    ['everybody for a share', { every: true, of: lead }, { ratio: 0.5, of: lead }],
+    ['a larger share', { ratio: 0.75, of: lead }, { ratio: 0.5, of: lead }],
+  ];
+  it.each(yes)('%s', (_name, rule, asked) => expect(ruleCovers(rule, asked)).toBe(true));
+
+  const no: [string, ConsensusRule, ConsensusRule][] = [
+    ['a lower count', { atLeast: 2 }, { atLeast: 3 }],
+    ['anybody for a role', { atLeast: 3 }, { atLeast: 1, of: lead }],
+    ['another role', { atLeast: 3, of: { role: 'cook' } }, { atLeast: 1, of: lead }],
+    ['a branch of an anyOf that asks less', { anyOf: [{ atLeast: 3 }, { atLeast: 1 }] }, { atLeast: 3 }],
+    ['everybody, who may be nobody, for a count', { every: true, of: lead }, { atLeast: 1, of: lead }],
+    ['a count for no veto', { atLeast: 3 }, { noVeto: true }],
+  ];
+  it.each(no)('not %s', (_name, rule, asked) => expect(ruleCovers(rule, asked)).toBe(false));
+
+  it('a rule that is not one, or none, covers no operation needing agreement', () => {
+    expect(agreementCovered(VOTE, undefined)).toBe(false);
+    expect(agreementCovered(VOTE, 'two' as never)).toBe(false);
+    expect(agreementCovered({ ...VOTE, agreement: undefined }, undefined)).toBe(true);
   });
 });

@@ -38,7 +38,7 @@
       "title": "Operations",
       "layer": "data core",
       "file": "operations/README.md",
-      "status": "1.5",
+      "status": "1.6",
       "summary": "Declared operations: named, parameterised compound writes over records, the steps they are built from, how they run, and the expression subset they compute with.",
       "buildsOn": ["records"],
       "takes": {

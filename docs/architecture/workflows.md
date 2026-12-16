@@ -55,7 +55,8 @@ backend enforces it:
   invoking it opens a run of the one-step workflow it is short for (`proposed` → `agreed`, named from
   the operation, `operation` set on the definition) holding the invoker's args, and answers `pending`;
   the agreement that makes the rule hold completes the run, which calls the operation with those args
-  as any completion does. An ask straight on a record of such a workflow is refused. The in-memory
+  as any completion does. Another workflow may call that operation on completion only where its state asks
+  for at least as much, judged at install and again as each run completes. An ask straight on a record of such a workflow is refused. The in-memory
   engine declares the level; the graph backend refuses a definition naming an `operation`, and so an
   operation needing agreement, at install. `docs/spec/operations/format.md`, "Agreement".
 - **`withdraw`** takes back only the caller's own votes on moves still waiting — never a move that

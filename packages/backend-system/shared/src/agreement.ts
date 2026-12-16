@@ -11,9 +11,9 @@
  * The workflow is derived from the declaration alone, so every host derives the same one, under the
  * same name, and whoever installs it first installs what anybody else would.
  */
-import { type ConsensusRule, isWho, ruleProblems } from './consensus';
+import { type ConsensusRule, isWho, ruleProblems, type Who } from './consensus';
 import type { OperationAgreement, OperationDefinition } from './manifest';
-import type { WorkflowDefinition } from './workflows';
+import { resolveWho, type WorkflowDefinition } from './workflows';
 
 /** The state a run of an operation needing agreement starts in. */
 export const PROPOSED = 'proposed';
@@ -66,6 +66,57 @@ export function agreementWorkflow(operation: string, definition: OperationDefini
     transitions: [{ from: PROPOSED, to: AGREED }],
     hint: definition.description,
   };
+}
+
+/** A value as text with every object's keys in one order, so two written differently compare equal. */
+const canonical = (value: unknown): string =>
+  JSON.stringify(value, (_key, entry: unknown) =>
+    entry && typeof entry === 'object' && !Array.isArray(entry)
+      ? Object.fromEntries(Object.entries(entry).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : entry,
+  );
+
+/** Whether two rules count the same people: a role and the query of its holders are one. */
+const sameWho = (a: Who | undefined, b: Who | undefined) => canonical(resolveWho(a)) === canonical(resolveWho(b));
+
+/**
+ * Whether a rule asks at least what another does: whatever votes meet `rule` meet `asked` too. Read
+ * from the two rules alone, whoever holds a role now, so it answers `true` only where that follows
+ * from their forms, and `false` where it does not or cannot be told: a role counted in place of
+ * another, or a slot in place of the role it happens to be wired to, is a different agreement.
+ */
+export function ruleCovers(rule: ConsensusRule, asked: ConsensusRule): boolean {
+  if ('allOf' in asked) return asked.allOf.every((part) => ruleCovers(rule, part));
+  if ('anyOf' in rule) return rule.anyOf.every((part) => ruleCovers(part, asked));
+  if ('allOf' in rule && rule.allOf.some((part) => ruleCovers(part, asked))) return true;
+  if ('anyOf' in asked) return asked.anyOf.some((part) => ruleCovers(rule, part));
+  if ('allOf' in rule) return false;
+  // Fewer people named is a stricter count, so a count of some people covers the same count of anybody.
+  if ('atLeast' in asked) {
+    const anybody = resolveWho(asked.of) === null;
+    // Every move takes one person's ask, whatever its rule.
+    if (anybody && asked.atLeast <= 1) return true;
+    const reaches = anybody || sameWho(rule.of, asked.of);
+    if ('atLeast' in rule) return rule.atLeast >= asked.atLeast && reaches;
+    // More for than against is at least one for.
+    return 'majority' in rule && asked.atLeast <= 1 && reaches;
+  }
+  if (!sameWho(rule.of, asked.of)) return false;
+  if ('ratio' in asked) return 'every' in rule || ('ratio' in rule && rule.ratio >= asked.ratio);
+  if ('noVeto' in asked) return 'noVeto' in rule || 'every' in rule;
+  return 'every' in asked ? 'every' in rule : 'majority' in rule;
+}
+
+/**
+ * Whether an operation may run as the completion of a move `agreed` let happen: it needs no agreement,
+ * or the rule the move met asks at least what the operation does ({@link agreementWorkflow} asks exactly
+ * that). `agreed` absent is a move that says nothing of what it took, which is no agreement.
+ */
+export function agreementCovered(definition: OperationDefinition, agreed: ConsensusRule | undefined): boolean {
+  if (!definition.agreement) return true;
+  if (agreed === undefined) return false;
+  const asked = agreementRule(definition.agreement);
+  return canonical(agreed) === canonical(asked) || (!ruleProblems(agreed, '').length && ruleCovers(agreed, asked));
 }
 
 /** What is wrong with an operation's `agreement`, as sentences — empty when nothing is. `at` names the operation. */

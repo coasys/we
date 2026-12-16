@@ -452,6 +452,7 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
             ...(subject !== undefined && entity ? { record: subject, entity } : {}),
             args: completion.args ?? {},
             receipt,
+            agreed: rule,
             ...(item.opened?.params ? { params: item.opened.params } : {}),
           },
         });
@@ -485,7 +486,9 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
       for (const state of definition.states) {
         const completion = completionOf(state);
         if (completion && typeof completion.call === 'string')
-          problems.push(...completionProblems(completion, getOperation).map((p) => `"${state.name}": ${p}`));
+          problems.push(
+            ...completionProblems(completion, getOperation, consensusOf(state)).map((p) => `"${state.name}": ${p}`),
+          );
       }
       if (problems.length) throw new Error(`workflows: ${problems.join(' ')}`);
       const store = storeFor(dataset);
