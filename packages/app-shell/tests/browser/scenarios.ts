@@ -4000,7 +4000,12 @@ const hostingSettings = (
   };
   // Exercise the real URL invalidation/probe state, not a second implementation of that gate.
   const connectivityPort = {} as HostingAdminPort; // Probe does not invoke an operator RPC.
-  const connectivity = createHosting({ reactivity: solidReactivity, desktop: true, port: () => connectivityPort });
+  const connectivity = createHosting({
+    reactivity: solidReactivity,
+    desktop: true,
+    timers: globalThis,
+    port: () => connectivityPort,
+  });
   const runtimeStore = {
     hostingPublicUrlChanged: connectivity.hostingPublicUrlChanged,
     hostingVerifyReachability: connectivity.hostingVerifyReachability,
@@ -4147,7 +4152,7 @@ const hostingBlocked = (legacyRefusal = true): Scenario => {
     models: unexpected,
     sendHot: unexpected,
   };
-  const flow = createHosting({ reactivity: solidReactivity, desktop: true, port: () => port });
+  const flow = createHosting({ reactivity: solidReactivity, desktop: true, timers: globalThis, port: () => port });
   const runtimeStore: Record<string, unknown> = { ...flow };
   // The host normally unwraps accessors for the schema. Keep actions callable, state reactive.
   for (const key of [

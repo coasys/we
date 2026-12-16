@@ -17,6 +17,7 @@ import {
   isEmailUnverifiedError,
 } from '../../hosting/indexClient';
 import { verifyHostingReachability } from '../../hosting/reachability';
+import type { PlatformTimers } from '../../platform/port';
 import type { RuntimeStore } from '../RuntimeStore';
 import { summarizeEarnings } from './hostingEarnings';
 import { formatHostingHistory, formatHostingWallet } from './hostingLedgerFormat';
@@ -118,6 +119,8 @@ export interface HostingDeps {
   port: () => HostingAdminPort | undefined;
   /** Separate UI gate: a web connection never acquires the desktop's operator area. */
   desktop: boolean;
+  /** The platform's timers, for the reachability probe's time limits. */
+  timers: PlatformTimers;
   credential?: Credential;
   index?: HostingIndexClient;
 }
@@ -350,7 +353,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         setReachabilityStatus('Checking HTTPS and WSS…');
         const attempt = ++probeGeneration;
         try {
-          const result = await verifyHostingReachability(input);
+          const result = await verifyHostingReachability(input, { timers: deps.timers });
           if (!current() || attempt !== probeGeneration || publicUrl() !== input) return;
           setVerifiedUrl(input);
           setReachabilityStatus(

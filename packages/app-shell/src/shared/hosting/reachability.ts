@@ -1,3 +1,5 @@
+import type { PlatformTimers } from '../platform/port';
+
 /** Credential-free connectivity probe. This browser's view is not an independent internet check. */
 export interface HostingPublicEndpoint {
   https: string;
@@ -51,17 +53,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export interface HostingProbeOptions {
+  /** The platform's timers: a store reads no runtime clock of its own. */
+  timers: PlatformTimers;
   fetch?: typeof globalThis.fetch;
   openSocket?: (url: string) => WebSocket;
   timeoutMs?: number;
 }
 
 /** No admin/index/user token is ever sent to the operator-entered endpoint. */
-export async function verifyHostingReachability(input: string, options: HostingProbeOptions = {}) {
+export async function verifyHostingReachability(input: string, options: HostingProbeOptions) {
+  const { timers } = options;
   const endpoint = hostingPublicEndpoint(input);
   const timeoutMs = options.timeoutMs ?? 10000;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = timers.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await (options.fetch ?? globalThis.fetch)(`${endpoint.https}/`, {
       credentials: 'omit',
@@ -79,16 +84,19 @@ export async function verifyHostingReachability(input: string, options: HostingP
       `HTTPS check failed. Check certificate, DNS, firewall and browser CORS access. ${error instanceof Error ? error.message : ''}`,
     );
   } finally {
-    clearTimeout(timer);
+    timers.clearTimeout(timer);
   }
   await new Promise<void>((resolve, reject) => {
     const socket = (options.openSocket ?? ((url) => new WebSocket(url)))(endpoint.wss);
-    const timer = setTimeout(() => finish(new Error('WSS check timed out. Enable WebSocket forwarding.')), timeoutMs);
+    const timer = timers.setTimeout(
+      () => finish(new Error('WSS check timed out. Enable WebSocket forwarding.')),
+      timeoutMs,
+    );
     let done = false;
     function finish(error?: Error) {
       if (done) return;
       done = true;
-      clearTimeout(timer);
+      timers.clearTimeout(timer);
       socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
       socket.close();
       if (error) reject(error);
@@ -108,5 +116,5 @@ export async function verifyHostingReachability(input: string, options: HostingP
     socket.onclose = () =>
       finish(new Error('WSS closed before an RPC answer. Check anonymous access and proxy settings.'));
   });
-  return { ...endpoint, checkedAt: Date.now(), scope: 'this-browser' as const };
+  return { ...endpoint, scope: 'this-browser' as const };
 }

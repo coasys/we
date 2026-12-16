@@ -268,7 +268,7 @@ export interface RuntimeStoreDeps {
   reactivity: ReactivityPort;
   toasts: Pick<Toasts, 'success' | 'error'>;
   /** The host's hold on the backend it starts, where it starts one, and the clipboard. */
-  platform: Pick<PlatformAdapter, 'executor' | 'copyText'> & Partial<Pick<PlatformAdapter, 'platform'>>;
+  platform: Pick<PlatformAdapter, 'executor' | 'copyText' | 'timers'> & Partial<Pick<PlatformAdapter, 'platform'>>;
   credential?: Credential;
   sessionStore: RuntimeSession;
   shellStore: RuntimeShell;
@@ -321,6 +321,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     reactivity,
     port: () => runtime()?.hosting,
     desktop: platform.platform === 'electron' || platform.platform === 'tauri',
+    timers: platform.timers,
     credential: deps.credential,
   });
   const consent = createRuntimeConsent({ reactivity, calls, runtime, prompts, access });

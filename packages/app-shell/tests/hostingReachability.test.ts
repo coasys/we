@@ -57,7 +57,7 @@ describe('actual HTTPS + WSS verification', () => {
     const fetch = fetchOk();
     let ws: WebSocket;
     const openSocket = vi.fn(() => (ws = socket(answer)));
-    const result = await verifyHostingReachability('https://host.example', { fetch, openSocket });
+    const result = await verifyHostingReachability('https://host.example', { timers: globalThis, fetch, openSocket });
     expect(result.scope).toBe('this-browser');
     expect(fetch).toHaveBeenCalledWith(
       'https://host.example/',
@@ -73,6 +73,7 @@ describe('actual HTTPS + WSS verification', () => {
     const openSocket = vi.fn();
     await expect(
       verifyHostingReachability('https://host.example', {
+        timers: globalThis,
         fetch: vi.fn(async () => new Response('{}')),
         openSocket,
       }),
@@ -82,6 +83,7 @@ describe('actual HTTPS + WSS verification', () => {
   it('reports certificate/network/CORS failure', async () => {
     await expect(
       verifyHostingReachability('https://host.example', {
+        timers: globalThis,
         fetch: vi.fn(async () => {
           throw new Error('Failed to fetch');
         }),
@@ -91,6 +93,7 @@ describe('actual HTTPS + WSS verification', () => {
   it('does not mistake upgrade followed by immediate rejection for success', async () => {
     await expect(
       verifyHostingReachability('https://host.example', {
+        timers: globalThis,
         fetch: fetchOk(),
         openSocket: () => socket('close'),
       }),
@@ -101,6 +104,7 @@ describe('actual HTTPS + WSS verification', () => {
     try {
       let ws: WebSocket;
       const result = verifyHostingReachability('https://host.example', {
+        timers: globalThis,
         fetch: fetchOk(),
         openSocket: () => (ws = socket('silent')),
         timeoutMs: 20,

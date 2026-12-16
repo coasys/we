@@ -85,7 +85,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     let flow!: ReturnType<typeof createHosting>;
     cleanups.push(
       r.root(() => {
-        flow = createHosting({ reactivity: r, port: active, desktop, credential, index });
+        flow = createHosting({ reactivity: r, port: active, desktop, timers: globalThis, credential, index });
       }),
     );
     return { flow, node, index, credential, setActive };
@@ -95,7 +95,6 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     const probe = vi.spyOn(reachability, 'verifyHostingReachability').mockResolvedValue({
       https: 'https://host.example',
       wss: 'wss://host.example/api/v1/ws',
-      checkedAt: 1,
       scope: 'this-browser',
     });
     await flow.hostingSetEnabled(true);
@@ -103,7 +102,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     flow.hostingWizardContinue();
     expect(flow.hostingWizardStep()).toBe('reachability');
     await flow.hostingVerifyReachability('https://host.example');
-    expect(probe).toHaveBeenCalledWith('https://host.example');
+    expect(probe).toHaveBeenCalledWith('https://host.example', { timers: globalThis });
     expect(flow.hostingWizardStep()).toBe('reachability');
     flow.hostingWizardContinue();
     expect(flow.hostingWizardStep()).toBe('dashboard');
@@ -129,7 +128,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingSetFreeAccess(true);
     const pending = flow.hostingVerifyReachability('https://old.example');
     flow.hostingPublicUrlChanged('https://new.example');
-    complete({ https: 'https://old.example', wss: 'wss://old.example/api/v1/ws', checkedAt: 1, scope: 'this-browser' });
+    complete({ https: 'https://old.example', wss: 'wss://old.example/api/v1/ws', scope: 'this-browser' });
     await pending;
     expect(flow.hostingReachabilityVerified()).toBe(false);
     expect(flow.hostingWizardStep()).toBe('reachability');
@@ -142,7 +141,6 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     vi.spyOn(reachability, 'verifyHostingReachability').mockResolvedValue({
       https: 'https://host.example',
       wss: 'wss://host.example/api/v1/ws',
-      checkedAt: 1,
       scope: 'this-browser',
     });
     await flow.hostingVerifyReachability('https://host.example');
