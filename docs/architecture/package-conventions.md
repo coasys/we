@@ -44,6 +44,8 @@ packages/
 ├── block-system/     ← @we/block-shared, @we/block-solid
 ├── backend-system/   ← @we/backend-shared, @we/backend-ad4m, @we/backend-inmemory, @we/backend-conformance
 ├── module-system/    ← @we/module-shared, @we/module-globe, @we/module-call, …
+├── graph-system/     ← @we/graph-protocol, @we/graph-core, @we/graph-solid, …
+├── vis-system/       ← @we/vis-core, @we/vis-solid
 ├── reactivity-system/ ← @we/reactivity, @we/reactivity-solid
 ├── templates/        ← @we/template-shell, @we/template-default  (data, no build step)
 ```
@@ -63,11 +65,15 @@ module-system/
 └── globe/             a feature family:
     ├── module/        @we/module-globe       shell integration
     ├── protocol/      @we/globe-protocol     the extension contract (pure types)
+    ├── core/          @we/globe-core         the neutral logic
     ├── layers/        @we/globe-layers       first-party plugins
     └── widget/        @we/globe-widget       the renderer
 ```
 
-When `GraphWidget` grows plugins it becomes `module-system/graph/` the same way. This is also why
+**An engine with framework adapters of its own is a platform system.** The graph and the charts are
+each a top-level system (`graph-system/`, `vis-system/`) with a thin module beside the others
+(`module-system/graph`, `module-system/vis`) that contributes the component: the engine is used
+without the module, and needs a `frameworks/` directory of its own. This is also why
 `design-system/5-widgets` holds only _generic_ widgets — a feature's widget belongs to its family,
 and moving the globe out of the design system is what took `cesium` out of the design system's
 dependency graph.
@@ -91,8 +97,9 @@ _implementation_, content directories vary by _what they say_.
 `backend-system/ad4m/`, `@we/template-default` in `templates/default/` — the parent directory
 supplies what the npm name has to spell out, because npm names have no parent.
 
-Every `-system` has a `shared/` holding its contract. **Look for `shared/` to find the contract** is
-the one navigation rule worth memorising.
+**Look for `shared/` to find a system's contract** is the one navigation rule worth memorising. Where
+there is none, look for `protocol/` (`graph-system`, the globe family) or `core/` (`vis-system`).
+`design-system` is a numbered stack of layers and has no contract package.
 
 ### Package names
 
@@ -104,7 +111,7 @@ Use the **shortest unambiguous** name within the `@we/` scope.
 | `backend-system/ad4m`        | `@we/backend-ad4m`  | Needs prefix — "ad4m" alone says nothing about its role |
 | `design-system/1-tokens`     | `@we/tokens`        | Standalone identity — unambiguous without prefix        |
 | `design-system/3-primitives` | `@we/primitives`    | Standalone identity                                     |
-| `models`                     | `@we/entities`      | Standalone package                                      |
+| `entities`                   | `@we/entities`      | Standalone package                                      |
 
 ### The shipped product's name — `WE` or `we`
 
@@ -125,13 +132,14 @@ Concretely, in `apps/we-tauri/src-tauri/tauri.conf.json` `productName` is `WE` a
 `we`; in `apps/we-electron/electron-builder.config.js` `productName` is `WE` and `executableName` is
 `we`. Tauri's `mainBinaryName` must match the crate name in `Cargo.toml.template`, so both are `we`.
 
-**Identifiers are product-then-runtime**: `io.weco.we.electron` and `io.weco.we.tauri`. Both hosts are
-shipped, and an identifier is what macOS and Windows install _by_ — two apps sharing one cannot be
+**Identifiers are product-then-runtime**: `io.weco.we.electron` and `io.weco.we.tauri`. The Tauri
+app is maintained, but not fully tested or offered to users; Electron is the supported desktop app.
+Both can still be installed on one computer, and an identifier is what macOS and Windows install _by_ — two apps sharing one cannot be
 installed side by side. The runtime is the qualifier because the product is the same either way.
 
-**Artifact filenames match across hosts**, since a release can hold one from each:
+**Artifact filenames match across hosts**, so that the two can sit side by side:
 `WE-<version>-linux-x86_64.AppImage` from Electron and `WE-<version>-tauri-linux-x86_64.AppImage`
-from Tauri. Electron carries no qualifier — it is the primary download, and choosing a file should not
+from Tauri. Electron carries no qualifier — it is the supported download, and choosing a file should not
 require knowing what a runtime is. Electron gets this from its `artifactName` template; Tauri has no
 equivalent, so `apps/we-tauri/scripts/rename-bundle.cjs` does it after the build.
 
@@ -155,7 +163,8 @@ directory becomes a grab-bag.
 The cost is one extra `pnpm-workspace.yaml` glob per grouped system. Legibility while reading beats
 brevity while globbing.
 
-**Current state:** `frameworks/` in `schema-system`, `block-system` and `reactivity-system`; flat in `backend-system` and
+**Current state:** `frameworks/` in `schema-system`, `block-system`, `reactivity-system`,
+`graph-system` and `vis-system`; flat in `backend-system` and
 `module-system`. If `backend-system` ever needs framework-specific bindings, `frameworks/` appears
 then, beside the flat backends — which is what the rule predicts.
 
@@ -197,23 +206,28 @@ Consumers use subpath exports: `@we/components/solid`. `app-shell` is Pattern B 
 
 ## Dependency direction
 
-The invariant everything else rests on, and the one a lint rule can enforce.
+The invariant everything else rests on. An arrow means "depends on":
 
 ```
-templates ──▶ shell ──▶ backend-shared ◀── backend-ad4m
-modules ──▶ shell ──▶ backend-shared ◀── backend-inmemory
-     │                    ▲      │
-     └──▶ schema-kit ──▶ schema-shared
-                                 ▼
-                               query ◀── graph-protocol (types only)
+app-shell ──▶ templates ──▶ template-kit ──▶ schema-kit ──▶ schema-shared ──▶ backend-shared ──▶ query
+app-shell ──▶ modules ──▶ module-shared ──▶ schema-shared, entities, backend-shared
+              modules ──▶ schema-kit
+
+backend-ad4m, backend-inmemory ──▶ backend-shared, entities, query
+graph-protocol ──▶ query (types only)
 ```
 
+- **The shell is the outermost package.** `@we/app-shell` depends on the templates and modules it
+  bundles; no template and no module imports the shell. What a module needs from the host is handed
+  to it (see "Peer dependencies and injection").
 - **Dependencies point inward** toward the contract packages.
 - **`@we/query` is the innermost**: the query language, depending on nothing. Everything that speaks it imports it from there, the
   backend contract included, which re-exports none of it. A package that describes reads without
   needing a backend depends on it alone: `@we/graph-protocol` names its query type, type-only, so it
   still has nothing at run time.
 - **No sideways edges.** No `templates → modules`, no `modules → modules`, no `backend-* → shell`.
+  A library package such as `@we/messages` lives under `module-system/` and is not a module, so the
+  feed and transcribe modules may both depend on it.
   `@we/schema-kit` exists because of this rule rather than despite it: a module wanting a fragment the
   kit already had could only reach it through `modules → templates`, so the portable half moved inward
   to where both families point instead of an exception being carved for one of them. Its WE-store half
@@ -221,13 +235,31 @@ modules ──▶ shell ──▶ backend-shared ◀── backend-inmemory
   surface — which is the coupling the edge was protecting against in the first place. Where such an
   edge existed it was inverted rather than tolerated: `installSpaceSdna` takes the module-owned models
   as an argument instead of reading the host's registry.
-- `@we/shell-*`, `@we/schema-shared`, `@we/backend-shared`, `@we/module-shared` and `@we/*-solid`
-  **must not import `@coasys/*`**. A package under `module-system/` may, **iff** its `defineModule`
-  declares `backends: ['ad4m']` — that enforces the documented escape hatch rather than pretending it
-  does not exist.
 
-`@we/schema-shared` re-exports `@we/backend-shared`; the reverse would be circular, so
-`@we/module-shared` (which depends on both) is where anything genuinely straddling them belongs.
+### Who may import `@coasys/*`
+
+Only these:
+
+- `@we/backend-ad4m`;
+- an app's platform connector (`apps/*/src/platform/`), which opens the connection the backend is
+  given;
+- tests, and the tooling that drives a real executor (`@we/e2e`, the apps' `e2e/` journeys);
+- a package under `module-system/` whose manifest declares `requires: { backends: ['ad4m'] }`, as
+  `@we/module-flux` does. A host running another backend then refuses the module rather than
+  failing inside it.
+
+Everything else, the shell's source, `@we/entities`, the contract packages, the renderer and the
+design system included, reaches the backend through the ports in `@we/backend-shared`.
+
+`pnpm lint` checks this (`we/coasys-imports` in [`eslint.config.js`](../../eslint.config.js)), type-only
+imports included. It does not see a dynamic `import()`, which is left to review. The rule names the
+modules it allows, so a new AD4M-only module is added to its list.
+
+### The contract packages
+
+`@we/schema-shared` depends on `@we/backend-shared` and re-exports none of it; the reverse would be
+circular, so `@we/module-shared` (which depends on both) is where anything genuinely straddling them
+belongs.
 
 `@we/expressions` sits between them: it depends on `@we/query` alone (for the where-object matcher)
 and `@we/schema-shared` depends on it and re-exports it. It must not import the schema side, because
@@ -260,7 +292,8 @@ adapter itself is WE's to fix, not a backend gap.
 ## Packages that carry assets are consumed as source
 
 A package whose source imports assets (`.jpg`, `.glb`, `.svg`) must export `src/` and have **no build
-step** — the two packages under `templates/` are the current examples.
+step** that bundles it. The packages under `templates/` are the examples: all export `src/`. (The
+`build` script in `templates/cartridges` writes bundle files; it does not compile the package.)
 
 Pre-bundling such a package resolves its asset imports at _package_ build time, emitting the files
 into that package's `dist/` and freezing plain relative strings into the JS. The consuming app's
@@ -277,8 +310,8 @@ Load-bearing, and previously written nowhere.
 > **A package that must share a single instance with the host declares it `peer` and receives it by
 > injection, never by import.**
 
-`@we/module-globe` peer-depends on `@we/widgets` and takes `CesiumGlobe` as a constructor argument;
-`@we/entities` peer-depends on `@coasys/ad4m`; every module peer-depends on `@we/module-shared`. The
+`@we/module-globe` is handed `CesiumGlobe` by the host (`host.components`) and never imports
+`@we/globe-widget`; `@we/backend-ad4m` peer-depends on `@coasys/ad4m`; every module peer-depends on `@we/module-shared`. The
 failure this prevents is documented in `docs/guides/writing-a-module.md`: a bundle carrying its own
 reactive runtime gets a _second_ one, and reactivity silently stops crossing the boundary. It is
 also why a module store is built from injected `deps.signal` / `deps.effect` rather than importing a
@@ -384,12 +417,9 @@ the first, and the shape the rest copy:
   three engines, calls an action from a press and redraws only when what was read changed. The host
   state and the live template document are the rest of a second host's bill (`plainLiveTemplates`
   serves any engine).
-- A store with several jobs is one factory per job, composed back into one store. `SpaceStore`,
-  `ShellStore`, `LayoutStore`, `PolicyStore`, `RecordStore`, `TemplateStore` and `RuntimeStore` are
-  each an interface and a composition in `shared/stores/`, with their parts in `stores/space/`,
-  `stores/shell/`, `stores/layout/`, `stores/policy/`, `stores/records/`, `stores/template/` and
-  `stores/runtime/` (model administration is a store of its own, `ModelAdminStore`, beside the
-  runtime's); `WorkflowStore` and `InterpretationStore` are composed over `stores/workflow/` and `stores/interpretation/`. A part is a factory
+- A store with several jobs is one factory per job, composed back into one store: an interface and a
+  composition in `shared/stores/`, with its parts in a subdirectory of the same name. `composeStores`
+  shows which stores are made this way. A part is a factory
   (`createPolicyRoles(deps)`, `createLayoutDocks(deps)`, `createRecordCanvas(deps)`) returning the store
   members it owns, typed as a `Pick` of the store's interface, and what later parts read; the
   composition builds them in order and spreads their members, so a template still reads one
@@ -427,7 +457,8 @@ the first, and the shape the rest copy:
 ### Kernels
 
 A **kernel** here is a pure algorithm a host needs to agree on with every other host: data in, data
-out, no store, no backend, no framework. Each one has recorded vectors beside it, so a second host
+out, no store, no backend, no framework. Each one has recorded vectors, beside it or, for the record
+form, among the function-catalog vectors, so a second host
 (another framework, or another language) either reimplements it and replays the vectors, or runs
 the same code compiled to WASM. Sharing one implementation is fine for these because they are pure;
 what must stay separately implementable is the spec and anything stateful. (Not the same thing as a
@@ -437,23 +468,25 @@ Not every kernel binds. Board arrangement and tree ranks answer with data other 
 cards a column shows, where a card sits — so every host that draws a board or a tree must give the
 same answers, and their vectors are a contract. The dock kernel is WE's reference arrangement: what a
 template may ask of a host about panels is the `layout` host contract
-(`docs/spec/host-contracts/`), and a host conforms to that without adopting WE's docks. Its twenty-five
-entry points and their vectors are for a host that wants WE's arrangement, not a rule for one that
+(`docs/spec/host-contracts/`), and a host conforms to that without adopting WE's docks. Its entry
+points and their vectors are for a host that wants WE's arrangement, not a rule for one that
 does not.
 
-| Kernel            | Where                                                  | What it answers                                                                                                                                                                           | Vectors                                  |
-| ----------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Board arrangement | `app-shell/src/shared/kernels/boardArrangement.ts`     | which cards each column of a board shows, in what order, and what is left over                                                                                                            | `kernels/vectors/boardArrangement.json`  |
-| Tree ranks        | `app-shell/src/shared/kernels/treeRanks.ts`            | where a card sits in a tree read as arranged (`seatInRow`), and whether a drop would put it inside itself (`isUnder`)                                                                     | `kernels/vectors/treeRanks.json`         |
-| Connection key    | `app-shell/src/shared/kernels/connectionKey.ts`        | the key a drawn connection is deduplicated by, which an interpretation pass matches                                                                                                       | `kernels/vectors/connectionKey.json`     |
-| Dock layout       | `app-shell/src/shared/kernels/dockLayout.ts`           | what `DOCK_LAYOUT_ENTRY_POINTS` names: where a panel is placed, the seated layout, a drag's targets, what a drop writes                                                                   | `kernels/vectors/dockLayout.json`        |
-| Vocabulary order  | `app-shell/src/shared/kernels/vocabularyOrder.ts`      | a space's task states and kinds of involvement, normalised and in one order, and which of them are offered                                                                                | `kernels/vectors/vocabularyOrder.json`   |
-| Record catalog    | `app-shell/src/shared/kernels/recordCatalog.ts`        | the kinds of record a space can make and show, how each is shown, the classes it declares and what may be extracted                                                                       | `kernels/vectors/recordCatalog.json`     |
-| Workflow lanes    | `app-shell/src/shared/kernels/workflowLanes.ts`        | a stored workflow read back as lanes and compiled to a definition, its final steps, and a record's walk through it                                                                        | `kernels/vectors/workflowLanes.json`     |
-| Task status write | `app-shell/src/shared/kernels/taskStatusWrite.ts`      | whether a write may set a record's state where the space's states ask for agreement, beside the policy in the write check                                                                 | `kernels/vectors/taskStatusWrite.json`   |
-| Block flattening  | `flattenBlocks` in `@we/block-shared` (`src/kernels/`) | a composed document as the ordered rows a post is written as, each keyed to its parent                                                                                                    | `src/kernels/vectors/flattenBlocks.json` |
-| Unread containers | `app-shell/src/shared/kernels/unreadContainers.ts`     | which of a space's containers hold something newer than this person's read marker for them, a reply credited to its subject's container                                                   | `kernels/vectors/unreadContainers.json`  |
-| Space order       | `app-shell/src/shared/kernels/spaceOrder.ts`           | which rows the person's list of spaces has and in what order: their stored order, then the rest as listed, never the host's own datasets or the marketplace, a global space to join first | `kernels/vectors/spaceOrder.json`        |
+| Kernel            | Where                                                  | What it answers                                                                                                                                                                           | Vectors                                       |
+| ----------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Board arrangement | `app-shell/src/shared/kernels/boardArrangement.ts`     | which cards each column of a board shows, in what order, and what is left over                                                                                                            | `kernels/vectors/boardArrangement.json`       |
+| Tree ranks        | `app-shell/src/shared/kernels/treeRanks.ts`            | where a card sits in a tree read as arranged (`seatInRow`), and whether a drop would put it inside itself (`isUnder`)                                                                     | `kernels/vectors/treeRanks.json`              |
+| Connection key    | `app-shell/src/shared/kernels/connectionKey.ts`        | the key a drawn connection is deduplicated by, which an interpretation pass matches                                                                                                       | `kernels/vectors/connectionKey.json`          |
+| Dock layout       | `app-shell/src/shared/kernels/dockLayout.ts`           | what `DOCK_LAYOUT_ENTRY_POINTS` names: where a panel is placed, the seated layout, a drag's targets, what a drop writes                                                                   | `kernels/vectors/dockLayout.json`             |
+| Vocabulary order  | `app-shell/src/shared/kernels/vocabularyOrder.ts`      | a space's task states and kinds of involvement, normalised and in one order, and which of them are offered                                                                                | `kernels/vectors/vocabularyOrder.json`        |
+| Record catalog    | `app-shell/src/shared/kernels/recordCatalog.ts`        | the kinds of record a space can make and show, how each is shown, the classes it declares and what may be extracted                                                                       | `kernels/vectors/recordCatalog.json`          |
+| Workflow lanes    | `app-shell/src/shared/kernels/workflowLanes.ts`        | a stored workflow read back as lanes and compiled to a definition, its final steps, and a record's walk through it                                                                        | `kernels/vectors/workflowLanes.json`          |
+| Task status write | `app-shell/src/shared/kernels/taskStatusWrite.ts`      | whether a write may set a record's state where the space's states ask for agreement, beside the policy in the write check                                                                 | `kernels/vectors/taskStatusWrite.json`        |
+| Block flattening  | `flattenBlocks` in `@we/block-shared` (`src/kernels/`) | a composed document as the ordered rows a post is written as, each keyed to its parent                                                                                                    | `src/kernels/vectors/flattenBlocks.json`      |
+| Post edit         | `planPostEdit` in `@we/block-shared` (`src/kernels/`)  | what an edit to a post changes, adds, reorders and removes, against the blocks stored now                                                                                                 | `src/kernels/vectors/planPostEdit.json`       |
+| Record form       | `app-shell/src/shared/kernels/recordForm.ts`           | the rows a form for a kind of record draws, from its declaration, and the arguments worked out from what was typed                                                                        | `function-catalogs.json`, the `records` cases |
+| Unread containers | `app-shell/src/shared/kernels/unreadContainers.ts`     | which of a space's containers hold something newer than this person's read marker for them, a reply credited to its subject's container                                                   | `kernels/vectors/unreadContainers.json`       |
+| Space order       | `app-shell/src/shared/kernels/spaceOrder.ts`           | which rows the person's list of spaces has and in what order: their stored order, then the rest as listed, never the host's own datasets or the marketplace, a global space to join first | `kernels/vectors/spaceOrder.json`             |
 
 The vectors are recorded from the code (`pnpm --filter @we/app-shell record:kernels`,
 `pnpm --filter @we/block-shared record:kernels`) and a test replays each file, so changing a kernel's
