@@ -287,7 +287,12 @@ function walk(
   sort?: SortKey[],
 ): Row[] {
   const inward = scope.direction === 'in';
-  const keyIn = (type: string) => data.relations?.[type]?.[scope.via]?.foreignKey;
+  // A to-one's key is on the row holding it and a to-many's on the rows held, so a relation of the same
+  // name kept the other way round from the first step's would be read backwards. It is not followed.
+  const keyIn = (type: string) => {
+    const relation = data.relations?.[type]?.[scope.via];
+    return relation?.cardinality === first.cardinality ? relation.foreignKey : undefined;
+  };
   const typeOf = new Map<Row, string>(rows.map((r) => [r, entity]));
   const own = new Set(rows.map((r) => String(r.id)));
   for (const [type, table] of Object.entries(data.tables)) {

@@ -105,6 +105,12 @@ export function queryProblems(query: Json, { templated = false }: QueryProblemOp
     if (query.scope.transitive === true && query.scope.levels !== undefined) {
       report(['scope', 'levels'], 'a walk is bounded by `levels` or goes all the way with `transitive`, never both');
     }
+    if (query.scope.limitPerAnchor !== undefined && (query.scope.transitive === true || query.scope.levels)) {
+      report(
+        ['scope', 'limitPerAnchor'],
+        '`limitPerAnchor` bounds a walk of one step; bound a longer one with `levels`',
+      );
+    }
   }
   return problems;
 }

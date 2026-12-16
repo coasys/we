@@ -2886,6 +2886,42 @@
       }
     },
     {
+      "id": "query.traversal.scope-transitive-and-limit-per-anchor",
+      "level": "traversal",
+      "note": "limitPerAnchor goes with a one-step walk only",
+      "query": {
+        "entity": "Section",
+        "scope": {
+          "anchor": "Section",
+          "via": "subsections",
+          "anchorId": "urn:example:root",
+          "transitive": true,
+          "limitPerAnchor": 1
+        }
+      },
+      "expect": {
+        "refused": true
+      }
+    },
+    {
+      "id": "query.traversal.scope-levels-and-limit-per-anchor",
+      "level": "traversal",
+      "note": "nor does it go with levels, which bounds every step itself",
+      "query": {
+        "entity": "Section",
+        "scope": {
+          "anchor": "Section",
+          "via": "subsections",
+          "anchorId": "urn:example:root",
+          "levels": [2, 2],
+          "limitPerAnchor": 1
+        }
+      },
+      "expect": {
+        "refused": true
+      }
+    },
+    {
       "id": "query.aggregates.count",
       "level": "aggregates",
       "note": "a count projection is how many records the relation holds",

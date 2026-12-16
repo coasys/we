@@ -53,6 +53,14 @@ describe('queryProblems', () => {
     expect(at({ scope: { via: 'r', anchorId: 'x', transitive: true, levels: [1] } })).toEqual(['scope.levels']);
   });
 
+  it('finds a per-anchor bound on a walk of more than one step', () => {
+    const scope = { via: 'r', anchorId: 'x', limitPerAnchor: 1 };
+    expect(at({ scope })).toEqual([]);
+    expect(at({ scope: { ...scope, transitive: false } })).toEqual([]);
+    expect(at({ scope: { ...scope, transitive: true } })).toEqual(['scope.limitPerAnchor']);
+    expect(at({ scope: { ...scope, levels: [2] } })).toEqual(['scope.limitPerAnchor']);
+  });
+
   it('finds a clause that is not one', () => {
     expect(at({ where: 'x' })).toEqual(['where']);
     expect(at({ where: { OR: 'x' } })).toEqual(['where.OR']);

@@ -513,6 +513,34 @@ describe('executeQueryIR — bounded traversal', () => {
     it('counts them in what each level may keep, in the order of the query', () => {
       expect(jobs({ levels: [1, 1] }, [{ by: 'rank', dir: 'asc' }])).toEqual(['j2']);
     });
+
+    it('ends where the records lead back to one another', () => {
+      const looped = structuredClone(sections);
+      looped.tables.Section[0].inSection = 's2';
+      const scope = { via: 'holds', anchorId: 's0', anchor: 'Section', transitive: true };
+      const rows = executeQueryIR({ irVersion: 1, entity: 'Job', scope }, looped);
+      expect(ids(rows).sort()).toEqual(['j1', 'j2', 'j3']);
+    });
+
+    it('does not follow a relation of the same name that another type keeps on its own rows', () => {
+      // A Note `holds` one job and names it itself, so the row naming a note in `held` is not below it.
+      const mixed: InMemoryDataset = {
+        tables: {
+          Section: [{ id: 's0' }],
+          Note: [{ id: 'n1', inSection: 's0' }],
+          Job: [
+            { id: 'j1', inSection: 's0' },
+            { id: 'j9', held: 'n1' },
+          ],
+        },
+        relations: {
+          Section: { holds: { target: '', cardinality: 'many', foreignKey: 'inSection' } },
+          Note: { holds: { target: 'Job', cardinality: 'one', foreignKey: 'held' } },
+        },
+      };
+      const scope = { via: 'holds', anchorId: 's0', anchor: 'Section', transitive: true };
+      expect(ids(executeQueryIR({ irVersion: 1, entity: 'Job', scope }, mixed))).toEqual(['j1']);
+    });
   });
 
   it('stays one step when not transitive', () => {
