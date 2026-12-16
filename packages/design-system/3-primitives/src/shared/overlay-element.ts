@@ -3,6 +3,7 @@ import type { LitElement } from 'lit';
 
 import { DesignSystemElement } from './design-system-element';
 import { DS_LAYER_ORDER } from './helpers';
+import { pressedKey } from './pressed-key';
 
 /**
  * Base class for overlay components (modals, drawers, dropdowns) that have:
@@ -256,17 +257,18 @@ export abstract class OverlayElement extends DesignSystemElement {
       e.preventDefault();
       return true;
     }
+    const { shiftKey } = pressedKey(e);
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     // `deepActiveElement`, because the focused thing is usually inside a component's shadow root and
     // `document.activeElement` reports the host — under which every comparison here is false.
     const active = deepActiveElement();
-    if (e.shiftKey && (active === first || !focusable.includes(active as HTMLElement))) {
+    if (shiftKey && (active === first || !focusable.includes(active as HTMLElement))) {
       e.preventDefault();
       last.focus();
       return true;
     }
-    if (!e.shiftKey && (active === last || !focusable.includes(active as HTMLElement))) {
+    if (!shiftKey && (active === last || !focusable.includes(active as HTMLElement))) {
       e.preventDefault();
       first.focus();
       return true;
