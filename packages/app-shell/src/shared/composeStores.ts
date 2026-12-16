@@ -740,6 +740,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     platform,
     prompts,
     files,
+    openCreateSpace: (starterId) => shellStore.openCreateSpace(starterId),
     // Read only when somebody exports the space on screen.
     spaceFacts: () =>
       spaceFactsOf({
@@ -753,6 +754,9 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         policyStore,
       }),
   });
+
+  // A new space started from an installed design is set up by the store that knows what its install wrote.
+  spaceLends.provideDesignSetUp((bundleId, spaceId) => bundleStore.setUpNewSpace(bundleId, spaceId));
 
   /*
     Every hand-over, once every store exists: what a store lends one composed before it, and what the

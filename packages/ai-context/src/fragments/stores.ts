@@ -623,6 +623,7 @@ export const storeEntries: StoreEntry[] = [
     state: {
       activeView: { type: 'string' },
       createSpaceOpen: { type: 'boolean' },
+      createSpaceStarter: { type: 'string' },
       joinSpaceOpen: { type: 'boolean' },
       joinSpaceLink: { type: 'string' },
       pendingScreenSources: { type: 'array' },
@@ -1166,7 +1167,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(entity: string): opens the host's editor for how AI interprets one kind of record in this space — a recordTypes.hintable name or one of the space's own record types. Needs a press",
       deleteRecordType:
         '(id: string): takes a record type definition out of the space, by its recordTypes.spaceDefined id. Existing records keep their data; only the definition goes. The host raises its own confirmation first. Needs a press',
-      openCreateSpace: "(): opens the host's dialog for making a space; the person fills it in. Needs a press",
+      openCreateSpace:
+        "(starterId?: string): opens the host's dialog for making a space, on a starting choice when one is given; the person fills it in. Needs a press",
       openJoinSpace:
         "(link?: string): opens the host's dialog for joining a space, holding the address given; the person presses Join. Needs a press",
       reorderSpaces:
@@ -1689,7 +1691,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       firstScreenOpen:
         "boolean — the first screen after boot is up: the Feed's first page drawn, or the screen drawn with no Feed on it. True from then on. Put it as the `when` of a $queries read the opening screen does not draw (a sidebar's list) so the read starts after that screen rather than beside it — { when: { $: 'weApp.spaces.firstScreenOpen' } }",
       starterChoices:
-        "{ id, name, description, icon, includes, app? }[] — what a space made now can start with, the default first: the app's kit when the app in use came built in and brings one (app is its name), otherwise the deployment's own starter, then id '$none' (an empty space: no task states, reactions, canvas or board, drawn with the agent's own default template and theme). includes is what it writes, counted from its records (\"3 task states · a canvas · a board\"), empty for an empty space. Pass an id to createSpace; show the default as chosen while nothing is — { $: \"local.starter ? find(weApp.spaces.starterChoices, { id: local.starter }) : first(weApp.spaces.starterChoices)\" }. Installed apps' starters are never listed",
+        "{ id, name, description, icon, includes, app? }[] — what a space made now can start with, the default first: the app's kit when the app in use came built in and brings one (app is its name), otherwise the deployment's own starters followed by one for each design installed in this agent's library (app is the design's name; a space made from it is given its template, theme, views and modules), then id '$none' (an empty space: no task states, reactions, canvas or board, drawn with the agent's own default template and theme). includes is what it writes, counted from its records (\"3 task states · a canvas · a board\"), empty for an empty space. Pass an id to createSpace; show the default as chosen while nothing is — { $: \"local.starter ? find(weApp.spaces.starterChoices, { id: local.starter }) : first(weApp.spaces.starterChoices)\" }. Installed apps' starters are never listed",
       spaceModuleSettings:
         "SettingRow[] — what each capability that declares settings is set to FOR THIS COMMUNITY, as rows a screen renders directly: { group, groupLabel, key, label, description, type, options, value, source, set, locked, lockedBy }. `value` is already resolved across every level that had an opinion; `source` names the level that decided it ('default' when nobody did); `set` says whether THIS level holds an opinion, so a reset has something to undo; `locked` says a level that BINDS this one has forced it and the control must be disabled rather than springing back — a member's private refusal does not bind the community, so it never locks this list. Built from what modules declare, so a module that adds a setting gets a control with nothing to register",
       agentModuleSettings:
@@ -1962,6 +1964,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ message } | null — a navigation the router is holding because a mounted node's leaveGuard says there is work to lose, waiting on the person's answer; message is what the guard said, or '' for the prompt's own words. Host chrome draws the prompt; nothing a template draws may read or answer it, since a template that could would make its own guard's question disappear",
       createSpaceOpen:
         'boolean — the create-space modal is open. Shell state because more than one place opens it; bind the modal’s open prop to this and close it with setCreateSpaceOpen. A template opens it with shell.openCreateSpace',
+      createSpaceStarter:
+        "string — the starting choice the create-space dialog opens on (an id from weApp.spaces.starterChoices), or '' for the default. Set by shell.openCreateSpace",
       joinSpaceOpen:
         'boolean — the join-a-space dialog is open, where somebody pastes an address they were sent. Shell state for createSpaceOpen’s reason, opened from the same two places. It exists because a share link only opens itself on the web: a desktop build has no address bar and registers no protocol handler, so an address arriving by any other route needs somewhere to go',
       pendingScreenSources:
@@ -1983,7 +1987,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(id: string, path?: string): opens a view above everything by id, optionally at a route inside it — the overlay keeps its own memory router, so this never touches the browser URL. An id that is neither the host\u2019s view nor one of the app\u2019s pages opens nothing. A template calls it as shell.openView, with the id alone',
       setCreateSpaceOpen:
         '(open: boolean): opens or closes the create-space modal — what the dialog closes itself by. Shell state rather than a page\u2019s $localState because more than one place opens it — the settings page and the sidebar\u2019s spaces group — and a page-scoped flag could only be set from inside that page',
-      openCreateSpace: '(): opens the create-space modal. A template calls it as shell.openCreateSpace',
+      openCreateSpace:
+        '(starterId?: string): opens the create-space modal, on a starting choice when one is given. A template calls it as shell.openCreateSpace',
       setJoinSpaceOpen:
         '(open: boolean): opens or closes the join-a-space dialog, where somebody pastes an address they were sent — what the dialog closes itself by. Asking for the dialog is not joining anything — navigation.joinSpace is where that decision is taken and keeps its own grant',
       openJoinSpace:
@@ -2333,7 +2338,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   bundleStore: {
     state: {
       pendingInstall:
-        '{ name, icon, version, author, fileName, updates, unchanged, newInVersion, adds, capabilities, blocked, modulesToTurnOn, modulesNotInBuild, recordTypes, needsSpace, display } | null — the app an install prompt is asking about, everything already in the words a person reads. `author` is what the file claims and nothing attests to it; `updates` is the version already installed, empty for a first install; `unchanged` says the file is the one the installed version came from, by content rather than version, so installing it would change nothing and the prompt offers nothing to press; `newInVersion` ({ capabilities, modules, recordTypes }) is, on an update, what this version asks for that the installed one was never agreed to — each empty when nothing is, and null on a first install or where no agreement was recorded; `needsSpace` says it brings record types or sections, so the prompt lists spaceChoices; `display` is `ours` (every space opens in the app’s template while it is in use) or `theirs`. Host chrome only: an app must never draw the prompt vouching for it',
+        '{ name, icon, version, author, fileName, updates, unchanged, newInVersion, adds, capabilities, blocked, modulesToTurnOn, modulesNotInBuild, recordTypes, needsSpace, bringsLook, startsSpace, display } | null — the app an install prompt is asking about, everything already in the words a person reads. `author` is what the file claims and nothing attests to it; `updates` is the version already installed, empty for a first install; `unchanged` says the file is the one the installed version came from, by content rather than version, so installing it would change nothing and the prompt asks only where to use it; `newInVersion` ({ capabilities, modules, recordTypes }) is, on an update, what this version asks for that the installed one was never agreed to — each empty when nothing is, and null on a first install or where no agreement was recorded; `needsSpace` says it has something to put into a space (record types, views, workflows or a space template), so the prompt asks where to use it (installTo) and lists spaceChoices; `bringsLook` says it has a space template, so a space can open in it; `startsSpace` says a new space can be started from it here; `display` is `ours` (every space opens in the app’s template while it is in use) or `theirs`. Host chrome only: an app must never draw the prompt vouching for it',
       installed:
         '{ id, name, icon, version, from, setUp }[] — the apps this agent has installed (`from: file`) and those built into the deployment (`from: deployment`, which cannot be removed). `setUp` says whether the spaces this agent may set up for an app have the record types and sections the app needs: `done` (all of them), `available` (offer openSetUp) or `none` (it needs nothing, or this agent may set up no space)',
       busy: 'boolean — an install, a set-up or a removal is in flight',
@@ -2341,6 +2346,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '{ id, name, avatar, chosen, done, here }[] — the spaces whose rules let this agent set them up for an app (Bundle.install; admins under the presets), for the app the install prompt or the set-up picker is about; empty with neither open. A checklist: `chosen` is ticked (toggleSpace), `done` is already set up and has nothing to tick, `here` is the space on screen — ticked to start with, since that is where somebody asked from',
       setUpPicker:
         '{ id, name, icon } | null — the app the set-up picker is open for. Its non-nullness is what mounts the picker',
+      installTo:
+        "'library' | 'space' | 'new' — where the install prompt's app goes beyond the library, which it always goes into: nowhere, into the spaces ticked in spaceChoices, or into a new space, which confirmInstall opens the create dialog for",
+      makeLook:
+        'boolean — whether the ticked spaces are to open in the app for everyone: its template and theme their defaults, and its views the only ones shown (the others switched off, not removed). Suggested true where nobody has used the ticked spaces yet, until setMakeLook answers',
+      pickerBringsLook:
+        'boolean — whether the app the prompt or the set-up picker is about brings a space template, so makeLook means something',
       marketplaceLoading:
         "string | null — what a marketplace action is doing: 'publish-marketplace', 'marketplace-install:<listing id>' for the row whose install prompt is being raised, or 'example-install:<example id>'. Compare to the row's own key so one spinner does not appear on every card",
       examples:
@@ -2354,14 +2365,20 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       installFromFile:
         '(file): reads an app from a file — pass a we-file-upload’s change event detail, the token it reports for the picked file — and raises the install prompt, or a toast saying why it cannot be installed. Writes nothing',
       confirmInstall:
-        '(): installs what the prompt is showing — its app, templates and theme into this agent’s library, the modules it needs turned on, its record types and sections into every space ticked in spaceChoices — and makes its app the one in use. The prompt stays up until it is done, so give its button `loading: weApp.bundles.busy`. Host chrome only',
+        '(): installs what the prompt is showing — its app, templates and theme into this agent’s library, the modules it needs turned on, and, as installTo says, into every space ticked in spaceChoices (opening them in it when makeLook) or on to the create-space dialog — and makes its app the one in use. For an app already installed it does only the part about spaces. The prompt stays up until it is done, so give its button `loading: weApp.bundles.busy`. Host chrome only',
       cancelInstall: '(): closes the install prompt without installing. Does nothing while an install is running',
       toggleSpace: '(spaceId: string): ticks or unticks one space in spaceChoices',
+      setInstallTo: "(target: 'library' | 'space' | 'new'): answers where the app goes — see installTo",
+      setMakeLook: '(on: boolean): answers whether the ticked spaces open in the app for everyone — see makeLook',
+      useTemplateInSpace:
+        '(templateId: string, spaceId: string): makes a template from this agent’s library what everybody opens that space to. The space gets its own copy, with the themes it names — and, for one an installed app brought, the rest of that app: views, record types and modules',
+      useThemeInSpace:
+        '(themeId: string, spaceId: string): makes a theme from this agent’s library that space’s default, as a copy in the space',
       openSetUp:
         '(bundleId: string): opens the set-up picker for an app, with the space on screen ticked when this agent may set it up',
       closeSetUp: '(): closes the set-up picker without setting anything up',
       confirmSetUp:
-        '(): adds the picker’s app’s record types to every ticked space, copies its views in and switches them on — for everybody in each. Only spaces whose rules let this agent set them up are ever offered, and each is judged again at the press',
+        '(): adds the picker’s app’s record types to every ticked space, copies its template, themes and views in, turns on the modules it uses and switches its views on — for everybody in each, and opens each in it when makeLook. Only spaces whose rules let this agent set them up are ever offered, and each is judged again at the press',
       removeBundle:
         '(bundleId: string): removes an installed app: its app, templates and theme. Never its record types, which hold the records people made with it',
       publishSpace:

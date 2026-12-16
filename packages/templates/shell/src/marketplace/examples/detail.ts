@@ -347,7 +347,7 @@ const stage: SchemaNode = {
 
 const installing = "weApp.bundles.marketplaceLoading == 'example-install:' + example.id";
 
-const useIt = (props: Record<string, SchemaProp> = {}): SchemaNode => ({
+const installIt = (props: Record<string, SchemaProp> = {}): SchemaNode => ({
   type: 'we-button',
   props: {
     variant: 'solid',
@@ -356,7 +356,7 @@ const useIt = (props: Record<string, SchemaProp> = {}): SchemaNode => ({
     onClick: { $invoke: 'weApp.bundles.installExample', args: [{ $: 'example.id' }] },
     ...props,
   },
-  children: [{ type: 'we-icon', props: { name: 'download-simple', slot: 'start' } }, 'Use in this space'],
+  children: [{ type: 'we-icon', props: { name: 'download-simple', slot: 'start' } }, 'Install'],
 });
 
 export const askToAdapt = (
@@ -378,22 +378,17 @@ const actions: SchemaNode = {
   type: 'Column',
   props: { bg: 'surface', border: '1px solid border', r: '700', p: '400', gap: '300' },
   children: [
-    useIt({ width: '100%' }),
-    {
-      type: 'we-button',
-      props: {
-        variant: 'outline',
-        width: '100%',
-        disabled: true,
-        title: 'Starting a space with its sample content is not offered yet',
+    installIt({ width: '100%' }),
+    text(
+      [
+        'Keep it in your library, add it to a space, or start a new one from it. The sample people and posts stay here.',
+      ],
+      {
+        variant: 'footnote',
+        color: 'text-faint',
+        textAlign: 'center',
       },
-      children: [{ type: 'we-icon', props: { name: 'plus-square', slot: 'start' } }, 'Start a space from it'],
-    },
-    text(['Installs the design only. Starting a space with its sample people and posts is not offered yet.'], {
-      variant: 'footnote',
-      color: 'text-faint',
-      textAlign: 'center',
-    }),
+    ),
     { type: 'we-divider', props: { my: '100' } },
     askToAdapt({ width: '100%' }),
   ],
@@ -733,7 +728,7 @@ const narrowActions: SchemaNode = {
     smUpProps: { display: 'none' },
   },
   children: [
-    useIt({ flex: '1', size: 'md' }),
+    installIt({ flex: '1', size: 'md' }),
     askToAdapt({ square: true, 'aria-label': 'Ask the assistant to adapt it' }, ''),
   ],
 };

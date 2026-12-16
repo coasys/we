@@ -20,9 +20,9 @@
  * empty space; the first is chosen unless somebody changes it — see `bundleStarter.ts` in the app
  * shell. The app's win because a space made inside Coasys is meant to be a Coasys space.
  *
- * Only a built-in bundle's starters are offered. One installed from a file is somebody else's, and
- * its starter would write into the space for everyone in it; until choosing it says so, it is left
- * out. Here because `readBundle` checks a bundle's starters with the rules a seed's get, and the
+ * A bundle somebody installed has its starters offered too, after the deployment's and never as the
+ * default: what one writes is for everyone in the space, so the install prompt names it and only
+ * choosing it applies it. An app with starters of its own offers only those. Here because `readBundle` checks a bundle's starters with the rules a seed's get, and the
  * bundle format lives beside it.
  *
  * ## Records are records

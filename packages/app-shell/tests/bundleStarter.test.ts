@@ -2,7 +2,13 @@
  * What a new space can start with: the app's starters when it came in a bundle the seed builds in,
  * otherwise the deployment's, then an empty space — and what each one writes, counted from its records.
  */
-import { NO_STARTER, spaceStarterChoices, starterIncludes } from '@shared/bundles/bundleStarter';
+import {
+  type InstalledDesign,
+  NO_STARTER,
+  spaceStarterChoices,
+  starterIncludes,
+  startingChoiceOf,
+} from '@shared/bundles/bundleStarter';
 import type { SpaceStarter } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
@@ -35,9 +41,50 @@ describe('what a new space can start with', () => {
     expect(ids({ app: inApp('plain'), builtIn, seed: [seedStarter] })).toEqual(['seed', NO_STARTER]);
   });
 
-  it('leaves out an installed app’s starter — it is somebody else’s, and not asked about yet', () => {
-    // An installed app's bundle is never among the seed's, whatever starters it carries.
-    expect(ids({ app: inApp('stranger'), builtIn, seed: [seedStarter] })).toEqual(['seed', NO_STARTER]);
+  const design = (more: Partial<InstalledDesign> = {}): InstalledDesign => ({
+    id: 'commons',
+    name: 'Commons',
+    icon: 'plant',
+    spaceTemplates: ['commons--commons'],
+    recordTypes: [],
+    ...more,
+  });
+
+  it('offers an installed design after the deployment’s own, never as the default', () => {
+    const installed = [design({ starters: [{ id: 'kit', name: 'Commons kit' }] })];
+    const choices = spaceStarterChoices({ app: inApp(), builtIn, seed: [seedStarter], installed });
+    expect(choices.map((c) => c.id)).toEqual(['seed', 'commons:kit', NO_STARTER]);
+    expect(choices[1]).toMatchObject({ bundleId: 'commons', app: 'Commons' });
+    expect(startingChoiceOf(installed[0])).toBe('commons:kit');
+  });
+
+  it('starts a design with no kit as this deployment starts a space, less the look, which is the design’s', () => {
+    const seed: SpaceStarter = {
+      id: 'seed',
+      template: 'blank',
+      policy: 'community',
+      settings: { defaultThemeId: 'dark', autoInterpret: true },
+      records: [{ entity: 'SignalType' }],
+    };
+    const made = spaceStarterChoices({ app: inApp(), builtIn, seed: [seed], installed: [design()] });
+    expect(made.find((c) => c.bundleId === 'commons')?.starter).toEqual({
+      id: 'commons:commons',
+      name: 'Commons',
+      description: '',
+      icon: 'plant',
+      policy: 'community',
+      settings: { autoInterpret: true },
+      records: [{ entity: 'SignalType' }],
+    });
+  });
+
+  it('leaves installed designs out where the app in use brings its own kit, and any with no interface', () => {
+    expect(ids({ app: inApp('coasys'), builtIn, seed: [seedStarter], installed: [design()] })).toEqual([
+      'app',
+      NO_STARTER,
+    ]);
+    const bare = design({ spaceTemplates: undefined });
+    expect(ids({ app: inApp(), builtIn, seed: [seedStarter], installed: [bare] })).toEqual(['seed', NO_STARTER]);
   });
 
   it('says which app a kit came with, so a space made from it is set up for that app', () => {

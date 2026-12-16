@@ -220,10 +220,10 @@ export const createSpaceModal = {
       ],
     },
     /*
-      The starter chosen: '' for the default, read through `chosenStarter`, for the same reason as
+      The starter chosen: whichever the dialog was opened on, '' for the default, read through `chosenStarter`, for the same reason as
       `sharing` — what the store offers may not have settled when the modal opens.
     */
-    starter: { type: 'string', initial: '' },
+    starter: { type: 'string', initial: { $: 'weApp.chrome.createSpaceStarter' } },
     choosingStarter: { type: 'boolean', initial: false },
     submitting: { type: 'boolean', initial: false },
     ...guard.localState,

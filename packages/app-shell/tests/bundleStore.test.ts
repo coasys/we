@@ -55,6 +55,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let written: string[];
   let writtenTemplates: TemplateSchema[];
   let refreshes: string[];
+  /** What was written into spaces, and where the person was taken, in order. */
+  let inSpace: string[];
+  let went: string[];
   let settingsWrites: unknown[];
   let platform: TestPlatform;
   let files: FileTable;
@@ -119,6 +122,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             ownDids: () => [DID],
           },
           spaceFacts: () => options.space ?? null,
+          openCreateSpace: (starter) => void went.push(`new:${starter}`),
           datasetStore: {
             marketplaceDataset: () => (options.marketplace ? ({ handle: options.marketplace } as never) : null),
             agentSettings: settings as never,
@@ -132,13 +136,16 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           },
           templateStore: {
             loading,
+            appTemplate: () => ({ meta: {} }) as never,
             allTemplates: library,
             async writeLibraryTemplates(templates) {
               written.push(...templates.map((t) => `template:${t.id}`));
               writtenTemplates.push(...templates);
               writeLibrary([...reactivity.untrack(library), ...templates]);
             },
-            writeSpaceTemplates: async () => {},
+            async writeSpaceTemplates(templates, _origin, id) {
+              inSpace.push(...templates.map((t) => `${id}:${t.id}:${t.meta.themeId ?? ''}`));
+            },
             setAppTemplate: async () => true,
             async deleteTemplate(id) {
               written.push(`delete:${id}`);
@@ -146,7 +153,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           },
           themeStore: {
             installedThemes: () => [],
-            writeLibraryTheme: async (theme) => theme.id,
+            writeLibraryTheme: async (theme) => `library-${theme.id}`,
+            copyThemeToSpace: async (id, space) => `${space}-copy-of-${id}`,
             deleteTheme: async () => {},
           },
           shapeStore: { spaceDefined: () => [], addRecordTypes: async () => [] },
@@ -155,7 +163,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             spaceFeatures: () => ({}),
             installedModules: () => [],
             setModuleInstalled: async () => {},
-            setViewEnabled: async () => {},
+            setViewEnabled: async (view, _on, id) => void inSpace.push(`${id}:on:${view}`),
+            enableModules: async (ids, id) => void (ids.length && inSpace.push(`${id}:modules:${ids.join()}`)),
+            setSpaceLook: async (look, id) => void inSpace.push(`${id}:look:${JSON.stringify(look)}`),
+            navigateToSpace: async (id, view) => void went.push(`${id}/${view ?? ''}`),
           },
         });
       }),
@@ -178,6 +189,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     written = [];
     writtenTemplates = [];
     refreshes = [];
+    inSpace = [];
+    went = [];
     settingsWrites = [];
     platform = createTestPlatform();
     files = createFileTable(platform);
@@ -208,7 +221,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       fileName: 'garden.bundle.json',
       updates: '',
       unchanged: false,
-      needsSpace: false,
+      // A space template is something a space can open in, so the prompt asks where it goes.
+      needsSpace: true,
     });
     expect(store.pendingInstall()?.adds[0]).toContain('Garden shell');
     store.cancelInstall();
@@ -324,6 +338,92 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     store.toggleSpace('changed');
     await store.confirmInstall();
     expect(toasts.at(-1)).toContain('rules do not let you set it up for an app');
+  });
+
+  /** A whole design: a template drawn by its own view, in its own theme. */
+  const DESIGN = {
+    ...GARDEN,
+    id: 'commons',
+    name: 'Commons',
+    templates: [
+      { ...shell('commons', 'Commons'), meta: { ...shell('', 'Commons').meta, themeId: 'leaf' } },
+      { ...shell('feed', 'Feed'), meta: { ...shell('', 'Feed').meta, role: 'view', segment: 'home' } },
+    ],
+    theme: { id: 'leaf', name: 'Leaf', overrides: {} },
+  };
+  const ours = {
+    spaces: [{ id: 'ours', name: 'Ours', avatar: '', kind: 'shared' }],
+    mayInstall: { ours: { offered: true, now: true } },
+    onScreen: 'ours',
+  };
+
+  it('makes a design a space’s look when asked: its copy of the template and theme, and only its pages', async () => {
+    const store = mount(ours);
+    await store.installFromFile(fileOf(DESIGN));
+    expect(store.pendingInstall()).toMatchObject({ bringsLook: true, startsSpace: true, needsSpace: true });
+    expect(store.installTo()).toBe('space');
+    // A space that cannot be read is taken for one in use, so nothing is suggested for it.
+    expect(store.makeLook()).toBe(false);
+    store.setMakeLook(true);
+    await store.confirmInstall();
+    const theme = 'ours-copy-of-library-commons--leaf';
+    expect(inSpace).toEqual([
+      `ours:commons--commons:${theme}`,
+      'ours:commons--feed:',
+      `ours:look:${JSON.stringify({ template: 'commons--commons', theme, views: ['commons--feed'] })}`,
+    ]);
+    expect(went).toEqual(['ours/home']);
+  });
+
+  it('adds a design to a space without changing what everyone sees, unless asked', async () => {
+    const store = mount(ours);
+    await store.installFromFile(fileOf(DESIGN));
+    await store.confirmInstall();
+    expect(inSpace.filter((line) => line.includes(':look:'))).toEqual([]);
+    expect(inSpace).toContain('ours:on:commons--feed');
+    expect(went).toEqual([]);
+  });
+
+  it('puts nothing in a space when only saving to the library, and opens the create dialog for a new one', async () => {
+    const store = mount(ours);
+    await store.installFromFile(fileOf(DESIGN));
+    store.setInstallTo('library');
+    await store.confirmInstall();
+    expect(inSpace).toEqual([]);
+    expect(went).toEqual([]);
+
+    // The same file again: nothing to install, and still somewhere to use it.
+    const before = written.length;
+    await store.installFromFile(fileOf(DESIGN));
+    expect(store.pendingInstall()?.unchanged).toBe(true);
+    store.setInstallTo('new');
+    await store.confirmInstall();
+    expect(written).toHaveLength(before);
+    expect(went).toEqual(['new:commons:commons']);
+    expect(store.pendingInstall()).toBeNull();
+  });
+
+  it('adds an app already installed to a space from the same prompt', async () => {
+    const store = mount(ours);
+    await store.installFromFile(fileOf(DESIGN));
+    store.setInstallTo('library');
+    await store.confirmInstall();
+    await store.installFromFile(fileOf(DESIGN));
+    expect(store.installTo()).toBe('space');
+    store.setMakeLook(true);
+    await store.confirmInstall();
+    expect(inSpace.at(-1)).toContain('ours:look:');
+    expect(toasts.at(-1)).toBe('“Ours” is set up for “Commons”');
+  });
+
+  it('gives a space a library template with the rest of the app it came in', async () => {
+    const store = mount(ours);
+    await store.installFromFile(fileOf(DESIGN));
+    store.setInstallTo('library');
+    await store.confirmInstall();
+    await store.useTemplateInSpace('commons--commons', 'ours');
+    expect(inSpace).toHaveLength(3);
+    expect(inSpace.at(-1)).toContain('"views":["commons--feed"]');
   });
 
   it('wires an app’s slots as a space is set up, and says which wait to be wired', async () => {

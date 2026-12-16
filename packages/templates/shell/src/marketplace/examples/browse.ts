@@ -525,10 +525,7 @@ const hero: SchemaNode = {
                             loading: { $: "weApp.bundles.marketplaceLoading == 'example-install:' + featured.id" },
                             onClick: { $invoke: 'weApp.bundles.installExample', args: [{ $: 'featured.id' }] },
                           },
-                          children: [
-                            { type: 'we-icon', props: { name: 'download-simple', slot: 'start' } },
-                            'Use in this space',
-                          ],
+                          children: [{ type: 'we-icon', props: { name: 'download-simple', slot: 'start' } }, 'Install'],
                         },
                       ],
                     },

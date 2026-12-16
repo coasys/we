@@ -107,8 +107,13 @@ export interface ShellStore {
    */
   createSpaceOpen: Accessor<boolean>;
   setCreateSpaceOpen: (open: boolean) => void;
-  /** Open the create-space dialog. Asking for it makes nothing; the person fills it in. */
-  openCreateSpace: () => void;
+  /** Which starting choice the create-space dialog opens on: one its opener passed, or `''` for the default. */
+  createSpaceStarter: Accessor<string>;
+  /**
+   * Open the create-space dialog, on a starting choice when one is given (`weApp.spaces.starterChoices`).
+   * Asking for it makes nothing; the person fills it in.
+   */
+  openCreateSpace: (starterId?: string) => void;
   /**
    * Whether the join-a-space dialog is open.
    *

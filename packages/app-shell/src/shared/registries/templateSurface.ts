@@ -890,6 +890,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     setViewEnabled: WIRING,
     reorderViews: WIRING,
+    // Setting a space up for an app: its modules turned on, and what everybody opens the space to.
+    enableModules: WIRING,
+    setSpaceLook: WIRING,
 
     // ── agent: this agent's own preferences, private to them ──
     installedModules: WIRING,
@@ -1136,6 +1139,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     deleteTheme: destructive('library'),
     installFromMarketplace: action('library'),
     writeLibraryTheme: WIRING,
+    copyThemeToSpace: WIRING,
     // Into the space rather than into your account, which is why it sits a tier below its neighbour.
     installToSpace: action('space-settings'),
     deleteMarketplaceTheme: destructive('library'),
@@ -1298,6 +1302,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Where the view up stands, which the policy store reads to know whose settings page is open.
     viewPath: WIRING,
     createSpaceOpen: state('space-admin'),
+    createSpaceStarter: state('space-admin'),
     // The dialog's own open state, which the dialog closes itself by: chrome's.
     setCreateSpaceOpen: ambient('space-admin'),
     /*
@@ -1649,6 +1654,15 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     confirmInstall: action('library'),
     cancelInstall: ambient('library'),
     toggleSpace: ambient('library'),
+    installTo: state('library'),
+    setInstallTo: ambient('library'),
+    makeLook: state('library'),
+    setMakeLook: ambient('library'),
+    pickerBringsLook: state('library'),
+    // Each names the space it changes, which only a surface holding every space may.
+    useTemplateInSpace: action('library'),
+    useThemeInSpace: action('library'),
+    setUpNewSpace: WIRING,
     openSetUp: ambient('library'),
     closeSetUp: ambient('library'),
     confirmSetUp: action('library'),
@@ -2293,6 +2307,13 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'confirmInstall',
       'cancelInstall',
       'toggleSpace',
+      'installTo',
+      'setInstallTo',
+      'makeLook',
+      'setMakeLook',
+      'pickerBringsLook',
+      'useTemplateInSpace',
+      'useThemeInSpace',
       'openSetUp',
       'closeSetUp',
       'confirmSetUp',
@@ -2310,6 +2331,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
   'weApp.chrome': {
     shellStore: [
       'createSpaceOpen',
+      'createSpaceStarter',
       'setCreateSpaceOpen',
       'joinSpaceOpen',
       'joinSpaceLink',

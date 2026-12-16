@@ -1,17 +1,19 @@
 /**
  * What a new space can start with: the app's starters, when the app in use came in a bundle the seed
- * builds in and brings some, otherwise the deployment's — and an empty space either way. The first is
- * what a space gets unless somebody chooses otherwise in the create dialog. See `spaceStarter.ts` in `@we/schema-shared` for why the
- * app's come first.
+ * builds in and brings some, otherwise the deployment's, then one for each design this agent
+ * installed — and an empty space either way. The first is what a space gets unless somebody chooses
+ * otherwise in the create dialog. See `spaceStarter.ts` in `@we/schema-shared` for why the app's come
+ * first.
  *
- * Only built-in bundles are asked, which is what keeps an installed bundle's starter out: an app
- * installed from a file is in the agent's library, never among the seed's bundles, so the lookup by
- * its bundle id finds nothing. Its starter would write into the space for everyone in it, and no
- * install asks about that yet.
+ * An installed design is never the default: its starter writes into the space for everyone in it, so
+ * it is named and counted in the install prompt, and applied only when somebody chooses it. And it is
+ * not offered at all where the app in use brings a kit of its own: a space made in that app is meant
+ * to be one of its spaces.
  */
 import type { SpaceStarter, TemplateSchema } from '@we/schema-shared';
 
 import type { BundlePieces } from './bundlePieces';
+import type { InstalledBundle } from './installedBundles';
 
 export interface StarterFacts {
   /** The app in use — its `source` says which bundle it came in, if any. */
@@ -20,6 +22,49 @@ export interface StarterFacts {
   builtIn: readonly Pick<BundlePieces, 'bundleId' | 'name' | 'brand' | 'starters' | 'recordTypes' | 'workflows'>[];
   /** The seed's own starters. */
   seed: readonly SpaceStarter[] | undefined;
+  /** The designs this agent installed, from their install records. */
+  installed?: readonly InstalledDesign[];
+}
+
+/** What an install record says that a starting choice needs. */
+export type InstalledDesign = Pick<
+  InstalledBundle,
+  'id' | 'name' | 'icon' | 'description' | 'spaceTemplates' | 'starters' | 'recordTypes' | 'workflows'
+>;
+
+/**
+ * What a design that brings no starter begins a space with: what this deployment begins one with —
+ * its reactions, task states and rules — less the template and theme, which are the design's.
+ */
+function plainStarter(design: InstalledDesign, seed: readonly SpaceStarter[] | undefined): SpaceStarter {
+  const { template: _template, settings, ...base } = seed?.[0] ?? { id: design.id };
+  const { defaultTemplateId: _drawn, defaultThemeId: _look, ...kept } = settings ?? {};
+  return {
+    ...base,
+    id: design.id,
+    name: design.name,
+    description: design.description ?? '',
+    icon: design.icon,
+    ...(Object.keys(kept).length ? { settings: kept } : {}),
+  };
+}
+
+/** The starters an installed design is offered by, under ids no other choice can have. */
+function designStarters(design: InstalledDesign, seed: readonly SpaceStarter[] | undefined): SpaceStarter[] {
+  if (!design.spaceTemplates?.length) return [];
+  const starters = design.starters?.length ? design.starters : [plainStarter(design, seed)];
+  return starters.map((starter) => ({ ...starter, id: `${design.id}:${starter.id}` }));
+}
+
+/** Whether the app in use brings starters of its own, which take the place of every other. */
+export function appBringsStarters(facts: Pick<StarterFacts, 'app' | 'builtIn'>): boolean {
+  const bundleId = facts.app?.source?.bundle;
+  return !!bundleId && !!facts.builtIn.find((pieces) => pieces.bundleId === bundleId)?.starters.length;
+}
+
+/** The choice a space started from an installed design makes: its first. Undefined for one with no interface. */
+export function startingChoiceOf(design: InstalledDesign): string | undefined {
+  return designStarters(design, undefined)[0]?.id;
 }
 
 /** The id of the choice that applies no starter. */
@@ -37,20 +82,20 @@ export interface StarterChoice {
   starter: SpaceStarter | undefined;
   /** The app it came with, by name — absent for the deployment's own and for none. */
   app?: string;
-  /** The built-in bundle it came with, whose record types and workflows a space made from it gets. */
+  /** The bundle it came with, built in or installed, whose record types and workflows a space made from it gets. */
   bundleId?: string;
 }
 
 /**
  * Everything a new space can start with, the one it gets by default first: the app's starters when
- * the app in use came in a built-in bundle that brings some, otherwise the deployment's, then an
- * empty space — unless one of them already starts the space on a blank template of its own.
+ * the app in use came in a built-in bundle that brings some, otherwise the deployment's and then the
+ * installed designs', then an empty space — unless one of them already starts the space on a blank template of its own.
  */
 export function spaceStarterChoices(facts: StarterFacts): StarterChoice[] {
   const bundleId = facts.app?.source?.bundle;
   const bundle = bundleId ? facts.builtIn.find((pieces) => pieces.bundleId === bundleId) : undefined;
-  const app = bundle && (bundle.brand?.name ?? bundle.name);
-  const choice = (starter: SpaceStarter, from?: typeof bundle): StarterChoice => ({
+  type Source = Pick<BundlePieces, 'bundleId' | 'name' | 'brand' | 'recordTypes' | 'workflows'>;
+  const choice = (starter: SpaceStarter, from?: Source): StarterChoice => ({
     id: starter.id,
     name: starter.name ?? starter.id,
     description: starter.description ?? '',
@@ -60,13 +105,25 @@ export function spaceStarterChoices(facts: StarterFacts): StarterChoice[] {
       .filter(Boolean)
       .join(' · '),
     starter,
-    ...(from ? { app: app ?? from.name, bundleId: from.bundleId } : {}),
+    ...(from ? { app: from.brand?.name ?? from.name, bundleId: from.bundleId } : {}),
   });
   // An app's kit takes the deployment's place rather than sitting beside it: the deployment's is an
   // earlier take on the same records, and listed together they differed mostly in their look.
   const kits = bundle?.starters?.length
     ? bundle.starters.map((starter) => choice(starter, bundle))
-    : (facts.seed ?? []).map((starter) => choice(starter));
+    : [
+        ...(facts.seed ?? []).map((starter) => choice(starter)),
+        ...(facts.installed ?? []).flatMap((design) =>
+          designStarters(design, facts.seed).map((starter) =>
+            choice(starter, {
+              bundleId: design.id,
+              name: design.name,
+              recordTypes: design.recordTypes ?? [],
+              workflows: design.workflows ?? [],
+            }),
+          ),
+        ),
+      ];
   /*
     A starter that opens on the space's own blank template is already the empty space, and one
     somebody can say something to; offered beside it, "Empty space" is the same choice without the

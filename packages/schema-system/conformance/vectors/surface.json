@@ -1308,6 +1308,12 @@
     "spaceStore.reorderViews": {
       "wiring": true
     },
+    "spaceStore.enableModules": {
+      "wiring": true
+    },
+    "spaceStore.setSpaceLook": {
+      "wiring": true
+    },
     "spaceStore.installedModules": {
       "wiring": true
     },
@@ -1898,6 +1904,9 @@
     "themeStore.writeLibraryTheme": {
       "wiring": true
     },
+    "themeStore.copyThemeToSpace": {
+      "wiring": true
+    },
     "themeStore.installToSpace": {
       "group": "space-settings",
       "kind": "action"
@@ -2231,6 +2240,10 @@
       "wiring": true
     },
     "shellStore.createSpaceOpen": {
+      "group": "space-admin",
+      "kind": "state"
+    },
+    "shellStore.createSpaceStarter": {
       "group": "space-admin",
       "kind": "state"
     },
@@ -2770,6 +2783,39 @@
       "group": "library",
       "kind": "action",
       "ambient": true
+    },
+    "bundleStore.installTo": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.setInstallTo": {
+      "group": "library",
+      "kind": "action",
+      "ambient": true
+    },
+    "bundleStore.makeLook": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.setMakeLook": {
+      "group": "library",
+      "kind": "action",
+      "ambient": true
+    },
+    "bundleStore.pickerBringsLook": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.useTemplateInSpace": {
+      "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.useThemeInSpace": {
+      "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.setUpNewSpace": {
+      "wiring": true
     },
     "bundleStore.openSetUp": {
       "group": "library",

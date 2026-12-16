@@ -239,6 +239,12 @@ export interface ThemeStore {
    */
   writeLibraryTheme: (theme: BundleTheme) => Promise<string>;
   /**
+   * Give a space its own copy of a library theme, by dataset id, answering the copy's id — what the
+   * space and its templates then name. Host code only: a template asks for one to be used in its space
+   * through the bundle store.
+   */
+  copyThemeToSpace: (themeId: string, datasetId: string) => Promise<string>;
+  /**
    * Copy a marketplace theme into the current space, so every member gets it — as opposed to
    * installing it for yourself. The counterpart to `templateStore.installToSpace`.
    */
@@ -515,7 +521,16 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
   const { library, choice } = deps.parts;
   const { appearance, templateStore, appTheme } = deps;
   const { allThemes, builtInThemes, installedThemes, setInstalledThemes, spaceThemes, setSpaceThemes } = library;
-  const { themesLoaded, visibleThemeIds, setVisibleThemeIds, themeRecord, wroteTheme, forgetTheme, flow } = library;
+  const {
+    themesLoaded,
+    spaceThemesRead,
+    visibleThemeIds,
+    setVisibleThemeIds,
+    themeRecord,
+    wroteTheme,
+    forgetTheme,
+    flow,
+  } = library;
   const { currentThemeId, setCurrentThemeId, chosenDefaultThemeId, setDefaultTheme } = choice;
 
   /*
@@ -804,7 +819,7 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
 
   effect(() => {
     const theme = documentTheme();
-    if (!themesLoaded() && !canResolveTheme(documentThemeId())) return;
+    if (!(themesLoaded() && spaceThemesRead()) && !canResolveTheme(documentThemeId())) return;
     writeTheme(theme);
   });
 
@@ -1434,7 +1449,8 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
   const reportedMissingThemes = new Set<string>();
   effect(() => {
     if (!useTemplateTheme()) return;
-    if (!datasetStore.currentDataset()) return;
+    // Not before the space has said which themes it holds: entering it, its own theme is not missing.
+    if (!datasetStore.currentDataset() || !spaceThemesRead()) return;
     const themes = allThemes();
     if (!themes.length) return;
     const suggested = themeOfTemplate(templateStore.currentTemplate?.meta);

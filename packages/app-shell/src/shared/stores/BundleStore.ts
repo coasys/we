@@ -43,6 +43,7 @@ import { selectBootSnapshot, writeBootSnapshot } from '../bundles/bootSnapshot';
 import { currentProductName } from '../bundles/brand';
 import { syncBundleOperations } from '../bundles/bundleOperations';
 import { bundlePieces } from '../bundles/bundlePieces';
+import { appBringsStarters, starterIncludes, startingChoiceOf } from '../bundles/bundleStarter';
 import { type BundleGrant, grantOf, whatIsNew } from '../bundles/consent';
 import { bundleIdOf, type SpaceFacts, spaceToBundle } from '../bundles/exportSpace';
 import { liveHostNames } from '../bundles/hostNames';
@@ -50,6 +51,7 @@ import {
   type InstalledAuthorship,
   installedEntry,
   installedThemes,
+  mainFirst,
   readInstalledBundles,
   withInstalled,
   withoutInstalled,
@@ -57,6 +59,7 @@ import {
 import { installBundleWorkflows } from '../bundles/installWorkflows';
 import { judgeBundle, modulesNamedBy } from '../bundles/judgeBundle';
 import { setUpForApp } from '../bundles/setUpForApp';
+import { isUntouchedSpace } from '../bundles/untouchedSpace';
 import { distinctSignal } from '../distinctSignal';
 import { type FileTable, isFileToken, type PickedFile } from '../fileTable';
 import type { PlatformPort } from '../platform/port';
@@ -80,6 +83,12 @@ import type { WorkflowStore } from './WorkflowStore';
 /** Bigger than any app has reason to be, small enough that reading one cannot hang the page. */
 const MAX_BUNDLE_BYTES = 5 * 1024 * 1024;
 
+/**
+ * Where an install puts what it brings, beyond this agent's library, where it always goes: nowhere,
+ * into spaces already there, or into a new one made from it.
+ */
+export type InstallTarget = 'library' | 'space' | 'new';
+
 /** What the install prompt shows: everything already in the words a person reads. */
 export interface PendingBundleInstall {
   name: string;
@@ -97,7 +106,7 @@ export interface PendingBundleInstall {
   updates: string;
   /**
    * The file is the one the installed version came from, so installing it would change nothing: the
-   * prompt says so and offers nothing to press. Decided by content, not by version.
+   * prompt says so, and offers only the spaces it could go into. Decided by content, not by version.
    */
   unchanged: boolean;
   /**
@@ -119,8 +128,12 @@ export interface PendingBundleInstall {
   /** "Works only in WE: …" where it names members no other host has; empty otherwise. Never a refusal. */
   weOnly: string;
   recordTypes: string[];
-  /** Whether the app needs a space set up for it — it brings record types or sections. */
+  /** Whether it has something to put into a space: record types, sections, workflows or a template. */
   needsSpace: boolean;
+  /** Whether it brings a whole interface a space can open in, so it can be made a space's look. */
+  bringsLook: boolean;
+  /** Whether a new space can be started from it here. */
+  startsSpace: boolean;
   /** `ours` — every space opens in the app's own template while it is the app in use; `theirs` — spaces keep theirs. */
   display: 'ours' | 'theirs' | '';
 }
@@ -174,6 +187,25 @@ export interface BundleStore {
   confirmInstall: () => Promise<void>;
   cancelInstall: () => void;
   toggleSpace: (spaceId: string) => void;
+  /** Where the install goes, beyond the library — the person's answer in the prompt. */
+  installTo: Accessor<InstallTarget>;
+  setInstallTo: (target: InstallTarget) => void;
+  /**
+   * Whether the ticked spaces are to open in it, for everyone: its template and theme their default,
+   * and its sections the ones shown. Suggested for a space nobody has used yet, and not for one in use.
+   */
+  makeLook: Accessor<boolean>;
+  setMakeLook: (on: boolean) => void;
+  /** Whether the app the set-up picker is about brings a whole interface, so the choice above applies. */
+  pickerBringsLook: Accessor<boolean>;
+  /**
+   * Make a template, or a theme, from this agent's library what everybody opens a space to: a copy of
+   * it goes into the space, with the rest of the app it came in when an app brought it.
+   */
+  useTemplateInSpace: (templateId: string, spaceId: string) => Promise<void>;
+  useThemeInSpace: (themeId: string, spaceId: string) => Promise<void>;
+  /** Set a space just made up for an installed design, answering with what did not go in. Host code only. */
+  setUpNewSpace: (bundleId: string, spaceId: string) => Promise<string[]>;
   openSetUp: (bundleId: string) => void;
   closeSetUp: () => void;
   confirmSetUp: () => Promise<void>;
@@ -226,6 +258,18 @@ interface SetUpSource {
    * app's live in one person's library; a deployment's are built in for every member already.
    */
   copyViews: boolean;
+  /** Its space templates, the one a space opens in first. None for a deployment's, which every space has. */
+  spaceTemplates: string[];
+  /** The library themes it wrote, its default first. */
+  themes: string[];
+  /** The modules its templates use. */
+  modules: string[];
+}
+
+/** What went wrong setting a space up, what waits to be wired, and where in the space to open it. */
+interface SetUpOutcome {
+  problems: string[];
+  unwired: string[];
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -273,11 +317,20 @@ function fileOf(input: unknown, files: Pick<FileTable, 'take'>): PickedFile | nu
 /** What the bundle store writes through in the template library: an app's templates, and its choice. */
 export type BundleTemplates = Pick<
   TemplateStore,
-  'loading' | 'allTemplates' | 'writeLibraryTemplates' | 'writeSpaceTemplates' | 'setAppTemplate' | 'deleteTemplate'
+  | 'loading'
+  | 'appTemplate'
+  | 'allTemplates'
+  | 'writeLibraryTemplates'
+  | 'writeSpaceTemplates'
+  | 'setAppTemplate'
+  | 'deleteTemplate'
 >;
 
 /** What it writes through in the theme library. */
-export type BundleThemes = Pick<ThemeStore, 'installedThemes' | 'writeLibraryTheme' | 'deleteTheme'>;
+export type BundleThemes = Pick<
+  ThemeStore,
+  'installedThemes' | 'writeLibraryTheme' | 'copyThemeToSpace' | 'deleteTheme'
+>;
 
 /** A space this agent has, as the set-up list reads it. */
 export interface BundleSpaceRow {
@@ -295,6 +348,10 @@ export interface BundleSpaces {
   installedModules: Accessor<string[]>;
   setModuleInstalled: (moduleId: string, installed: boolean) => Promise<void>;
   setViewEnabled: (viewId: string, enabled: boolean, spaceUuid?: string) => Promise<void>;
+  /** Its modules turned on for the space, and what everybody opens the space to. */
+  enableModules: (moduleIds: readonly string[], spaceUuid: string) => Promise<void>;
+  setSpaceLook: (look: { template?: string; theme?: string; views?: string[] }, spaceUuid: string) => Promise<void>;
+  navigateToSpace: (spaceId: string, view?: string) => Promise<void>;
 }
 
 export interface BundleStoreDeps {
@@ -326,6 +383,8 @@ export interface BundleStoreDeps {
   prompts: Pick<HostPrompts, 'cell'>;
   /** The composition's held files, where the file an app is installed from is taken from. */
   files: Pick<FileTable, 'take'>;
+  /** Opens the create-space dialog on a starting choice, for a new space made from an app just installed. */
+  openCreateSpace: (starterId?: string) => void;
   /** The space on screen, read for an export. Absent: nothing can be exported. */
   spaceFacts?: () => SpaceFacts | null;
 }
@@ -357,9 +416,13 @@ export function provenanceOf(input: {
   updates: string;
   check: AuthorshipCheck;
   newAuthor: boolean;
+  /** One of this deployment's own examples, which came with the app rather than in a file. */
+  served?: boolean;
 }): string {
   const says = input.author ? ` It says it is by ${input.author}.` : '';
   const had = input.updates ? ` You have version ${input.updates}.` : '';
+  // It came with the app, so who made the file is not in question; it still gets no more than any template.
+  if (input.served) return `One of the examples that come with ${currentProductName()}.${had}`;
   const from = `From the file ${input.fileName}.`;
   if (input.check.level === 'signed') {
     const changed = input.newAuthor
@@ -435,6 +498,10 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       workflows: pieces.workflows,
       slots: pieces.slots,
       copyViews: false,
+      // Built in, so every space has them already, and what a space opens in is its starter's to say.
+      spaceTemplates: [],
+      themes: [],
+      modules: [],
     })),
     ...installedList().map((entry) => ({
       id: entry.id,
@@ -445,11 +512,19 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       workflows: entry.workflows ?? [],
       slots: entry.slots ?? [],
       copyViews: true,
+      spaceTemplates: entry.spaceTemplates ?? [],
+      themes: installedThemes(entry),
+      modules: entry.modules ?? [],
     })),
   ];
 
   const [chosen, setChosen] = signal<string[]>([]);
   const [pickerFor, setPickerFor] = distinctSignal<string | null>(reactivity, null);
+  const [installTo, setInstallTo] = distinctSignal<InstallTarget>(reactivity, 'library');
+  /** The person's answer to whether the spaces open in it; null until they give one. */
+  const [lookAnswer, setLookAnswer] = distinctSignal<boolean | null>(reactivity, null);
+  /** The spaces nobody has used yet, as far as has been asked: what the answer is suggested from. */
+  const [untouched, setUntouched] = signal<Record<string, boolean>>({});
 
   const candidates = memo(() => spaceStore.spaces().filter((row) => row.kind === 'personal' || row.kind === 'shared'));
   /**
@@ -471,8 +546,13 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
         void deps.policyStore.governance(row.id).catch(() => undefined);
   });
 
-  const needsSpace = (source: Pick<SetUpSource, 'recordTypes' | 'views'> & { workflows?: unknown[] }) =>
-    source.recordTypes.length > 0 || source.views.length > 0 || (source.workflows?.length ?? 0) > 0;
+  const needsSpace = (
+    source: Pick<SetUpSource, 'recordTypes' | 'views'> & { workflows?: unknown[]; spaceTemplates?: string[] },
+  ) =>
+    source.recordTypes.length > 0 ||
+    source.views.length > 0 ||
+    (source.workflows?.length ?? 0) > 0 ||
+    (source.spaceTemplates?.length ?? 0) > 0;
 
   /**
    * Whether one space has what a bundle needs. Its sections switched on is the sign, since set-up
@@ -521,7 +601,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   ]);
 
   /** What the list is about: the app being installed, or the one the picker was opened for. */
-  const subject = (): Pick<SetUpSource, 'recordTypes' | 'views' | 'workflows'> | null => {
+  const subject = (): Pick<SetUpSource, 'recordTypes' | 'views' | 'workflows' | 'spaceTemplates'> | null => {
     const request = pending();
     if (request) {
       const pieces = bundlePieces(request.bundle);
@@ -530,6 +610,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
         recordTypes: request.bundle.recordTypes ?? [],
         views: pieces.views.map((view) => view.id ?? ''),
         workflows: pieces.workflows,
+        spaceTemplates: mainFirst(pieces),
       };
     }
     const id = pickerFor();
@@ -561,11 +642,43 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   };
 
   const toggleSpace = (spaceId: string) => {
+    // Ticking a space is the answer to where it goes.
+    setInstallTo('space');
     const list = untrack(chosen);
     setChosen(list.includes(spaceId) ? list.filter((id) => id !== spaceId) : [...list, spaceId]);
   };
 
   const settingUp = () => spaceChoices().filter((choice) => choice.chosen);
+
+  /*
+    Whether each ticked space has been used, asked as it is ticked: one read of a space somebody is
+    about to change, and never of one they are not.
+  */
+  effect(() => {
+    if (!subject()) return;
+    for (const id of chosen()) {
+      if (untrack(untouched)[id] !== undefined) continue;
+      const handle = datasetStore.datasets().find((dataset) => dataset.id === id)?.handle;
+      if (!handle) continue;
+      setUntouched({ ...untrack(untouched), [id]: false });
+      void isUntouchedSpace(handle).then((is) => is && setUntouched({ ...untrack(untouched), [id]: true }));
+    }
+  });
+  const makeLook = memo(() => {
+    const answer = lookAnswer();
+    if (answer !== null) return answer;
+    const ticked = settingUp();
+    return ticked.length > 0 && ticked.every((space) => untouched()[space.id] === true);
+  });
+
+  /** A prompt or a picker just opened: nothing answered yet, and every space asked about afresh. */
+  const startChoosing = () => {
+    const here = startingChoice();
+    setChosen(here);
+    setLookAnswer(null);
+    setUntouched({});
+    return here;
+  };
 
   async function installFromFile(input: unknown): Promise<void> {
     const file = fileOf(input, deps.files);
@@ -649,6 +762,11 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     if (judged.adds.brand) adds.push(`Its own name and look: it calls itself “${judged.adds.brand}”`);
     if (judged.adds.bootScreen) adds.push('Its own sign-in screen, around the app’s password field');
     if (judged.adds.base) adds.push('Its own screens before sign-in, shown only in a build that includes this app');
+    const starters = bundle.starters ?? [];
+    if (starters.length) {
+      const brings = starterIncludes(starters[0]);
+      adds.push(`A kit for a new space started from it${brings ? `: ${brings}` : ''}`);
+    }
     if (judged.adds.spaceGate) adds.push('Its own screen for a space you have not joined or set up yet');
 
     const recordTypes = judged.adds.recordTypes;
@@ -693,6 +811,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
           updates: previous?.version ?? '',
           check,
           newAuthor,
+          served,
         }),
         updates: previous?.version ?? '',
         unchanged: !!previous?.digest && previous.digest === digest,
@@ -708,21 +827,40 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
         modulesNotInBuild: judged.modulesNotInBuild,
         weOnly: judged.weOnly ?? '',
         recordTypes,
-        needsSpace: recordTypes.length > 0 || judged.adds.views.length > 0 || judged.adds.workflows.length > 0,
+        needsSpace:
+          recordTypes.length > 0 ||
+          judged.adds.views.length > 0 ||
+          judged.adds.workflows.length > 0 ||
+          judged.adds.spaceTemplates.length > 0,
+        bringsLook: judged.adds.spaceTemplates.length > 0,
+        // An app with starters of its own offers only those, so a space made there cannot start from this.
+        startsSpace:
+          judged.adds.spaceTemplates.length > 0 &&
+          !appBringsStarters({ app: untrack(() => templateStore.appTemplate()), builtIn: seedBundlePieces }),
         display: bundle.display?.spaces ?? '',
       },
     });
     setPickerFor(null);
-    setChosen(startingChoice());
+    const here = startChoosing();
+    /*
+      Into the space somebody asked from, when they may. An update starts as just that: the spaces
+      already set up for it are brought up to date either way.
+    */
+    const alreadyHad = !!previous?.digest && previous.digest === digest;
+    setInstallTo((here.length && !previous) || alreadyHad ? 'space' : 'library');
   }
 
   async function confirmInstall(): Promise<void> {
     const request = pending();
-    // A file the same as the one installed would rewrite everything to what it already is.
-    if (!request || busy() || request.view.unchanged) return;
+    if (!request || busy()) return;
+    // A file the same as the one installed would rewrite everything to what it already is, so only
+    // what it is put into is done.
+    if (request.view.unchanged) return confirmUse(request.bundle.id, request.view.name);
+    const target = installTo();
+    const look = request.view.bringsLook && makeLook();
     // Read at the press: the list is about the app the prompt is showing, and goes on changing as
     // the spaces it ticked are set up.
-    const spaces = settingUp();
+    const spaces = target === 'space' ? settingUp() : [];
     // An update also refreshes the spaces already set up for it, which nobody can tick again.
     const alreadySetUp = request.view.updates ? spaceChoices().filter((choice) => choice.done) : [];
     const { bundle, view } = request;
@@ -777,6 +915,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       const entry = installedEntry(pieces, {
         name: bundle.name,
         icon: view.icon,
+        description: bundle.description,
+        modules: modulesOf(bundle),
         at: new Date(platform.now()).toISOString(),
         granted: request.grant,
         digest: request.digest,
@@ -790,7 +930,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       });
 
       if (pieces.app) await templateStore.setAppTemplate(pieces.app.id);
-      const { problems: unset, unwired } = await setUpSpaces(bundle.id, spaces);
+      const { problems: unset, unwired } = await setUpSpaces(bundle.id, spaces, look);
       /*
         The views a space was set up with are copies, so without this an update reached the
         installer's own library and no one else: every other member of a space set up for the old
@@ -800,7 +940,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       const source = sources().find((s) => s.id === bundle.id);
       for (const space of source ? alreadySetUp : []) {
         try {
-          await copySectionsInto(source!, space.id);
+          await copyPiecesInto(source!, space.id);
+          await spaceStore.enableModules(source!.modules, space.id);
         } catch (error) {
           unset.push(explain(error, `“${space.name}” still has the previous version`));
         }
@@ -812,6 +953,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
           spaces.length ? `${done}, and ${spacesAre(spaces)} set up for it${unwired ? ` — ${unwired}` : ''}` : done,
         );
       else toasts.error(`${done}, but ${unset[0]}`);
+      setPending(null);
+      await goOn(bundle.id, target, unset.length ? [] : spaces, look);
     } catch (error) {
       toasts.error(explain(error, `Could not install “${bundle.name}”`));
     } finally {
@@ -822,11 +965,61 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
 
   /** Modules to turn on, asked again at the moment of confirming rather than remembered from the prompt. */
   function judgeModulesToTurnOn(bundle: Bundle): string[] {
+    return modulesOf(bundle).filter((id) => !spaceStore.installedModules().includes(id));
+  }
+
+  /** The modules its templates use, of those this deployment has. */
+  function modulesOf(bundle: Bundle): string[] {
     const ids = new Set<string>();
     for (const template of [...(bundle.app ? [bundle.app] : []), ...(bundle.templates ?? [])]) {
       for (const id of [...moduleRegistry.requiredBy(template), ...modulesNamedBy(template)]) ids.add(id);
     }
-    return [...ids].filter((id) => moduleRegistry.has(id) && !spaceStore.installedModules().includes(id));
+    return [...ids].filter((id) => moduleRegistry.has(id));
+  }
+
+  /**
+   * Once an app is in: where the person asked to go with it. A new space opens the create dialog on
+   * its kit, where they name it; one space made to open in it is gone to, at its first section. Left
+   * where they were otherwise, with the toast saying what was done.
+   */
+  async function goOn(
+    bundleId: string,
+    target: InstallTarget,
+    spaces: readonly BundleSpaceChoice[],
+    look: boolean,
+  ): Promise<void> {
+    if (target === 'new') {
+      const entry = installedList().find((e) => e.id === bundleId);
+      const choice = entry && startingChoiceOf(entry);
+      if (choice) deps.openCreateSpace(choice);
+      return;
+    }
+    if (!look || spaces.length !== 1) return;
+    const first = sources().find((s) => s.id === bundleId)?.views[0];
+    const view = templateStore.allTemplates().find((t) => t.id === first);
+    await spaceStore.navigateToSpace(spaces[0].id, view ? (view.meta.segment ?? first) : undefined);
+  }
+
+  /** Put an app already in the library where the prompt says: into the ticked spaces, or a new one. */
+  async function confirmUse(bundleId: string, name: string): Promise<void> {
+    const target = installTo();
+    const spaces = target === 'space' ? settingUp() : [];
+    if (target === 'space' && !spaces.length) return;
+    const look = makeLook();
+    setBusy(true);
+    let went = true;
+    try {
+      const { problems, unwired } = await setUpSpaces(bundleId, spaces, look);
+      went = !problems.length;
+      if (problems.length) toasts.error(problems[0]);
+      else if (spaces.length)
+        toasts.success(`${spacesAre(spaces)} set up for “${name}”${unwired ? ` — ${unwired}` : ''}`);
+    } finally {
+      setBusy(false);
+      setPending(null);
+      setPickerFor(null);
+    }
+    await goOn(bundleId, target, went ? spaces : [], look);
   }
 
   /** “Garden” is, or 3 spaces are — the subject of a sentence about what was set up. */
@@ -840,6 +1033,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   async function setUpSpaces(
     bundleId: string,
     spaces: readonly BundleSpaceChoice[],
+    look: boolean,
   ): Promise<{ problems: string[]; unwired: string }> {
     const source = sources().find((s) => s.id === bundleId);
     if (!source) return { problems: [], unwired: '' };
@@ -847,7 +1041,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     const left: { space: string; slots: string[] }[] = [];
     for (const space of spaces) {
       try {
-        const set = await setUpSpace(source, space.id);
+        const set = await setUpSpace(source, space.id, { look });
         if (set.problems.length) problems.push(`“${space.name}” was not set up: ${set.problems[0]}`);
         else if (set.unwired.length) left.push({ space: space.name, slots: set.unwired });
       } catch (error) {
@@ -858,26 +1052,55 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   }
 
   /*
-    A section switched on is a section every member is shown, so every member has to have it: an
-    installed app's views are copied into the space, as a space's own templates are stored. From
-    this agent's library, which holds the version they installed — so a set-up after an update, or
-    the update itself, replaces the copy.
+    What every member is shown, every member has to have: an installed app's sections, the space
+    template that draws them and the themes they name are copied into the space, as a space's own are
+    stored. From this agent's library, which holds the version they installed — so a set-up after an
+    update, or the update itself, replaces the copy.
+
+    The themes first, and the templates pointed at the copies: a theme is named by its record, and
+    the library's is one nobody else has. Answers each library theme's copy in the space.
   */
-  async function copySectionsInto(source: SetUpSource, spaceId: string): Promise<void> {
-    if (!source.copyViews) return;
-    const wanted = new Set(source.views);
-    const views = templateStore
+  async function copyPiecesInto(source: SetUpSource, spaceId: string): Promise<Map<string, string>> {
+    const copies = new Map<string, string>();
+    if (!source.copyViews) return copies;
+    for (const theme of source.themes) copies.set(theme, await themeStore.copyThemeToSpace(theme, spaceId));
+    const wanted = new Set([...source.spaceTemplates, ...source.views]);
+    const templates = templateStore
       .allTemplates()
-      .filter((template) => !template._fromSpace && wanted.has(template.id ?? ''));
-    if (views.length) await templateStore.writeSpaceTemplates(views, 'bundle', spaceId);
+      .filter((template) => !template._fromSpace && wanted.has(template.id ?? ''))
+      .map((template) => withThemes(template, copies));
+    if (templates.length) await templateStore.writeSpaceTemplates(templates, 'bundle', spaceId);
+    return copies;
+  }
+
+  /** A template with each theme it names that has another id here named by that one. */
+  function withThemes(template: TemplateSchema, ids: ReadonlyMap<string, string>): TemplateSchema {
+    const { themeId, themeIds } = template.meta;
+    if (!ids.size || (!themeId && !themeIds)) return template;
+    const here = (id: string) => ids.get(id) ?? id;
+    return {
+      ...template,
+      meta: {
+        ...template.meta,
+        ...(themeId ? { themeId: here(themeId) } : {}),
+        ...(themeIds ? { themeIds: themeIds.map(here) } : {}),
+      },
+    };
   }
 
   /**
    * Add a bundle's record types and workflows to one space, copy its sections in, and switch them on —
    * when the space's rules let this agent set it up for an app (`Bundle.install`). Its workflows go in
    * as the space wires the app's slots (`wireApp`); what is left unwired is said back, by slot.
+   *
+   * With `look`, the space then opens in it for everyone: `template`, or its main one, with that
+   * template's theme, and its sections the only ones shown. The others are switched off, not removed.
    */
-  async function setUpSpace(source: SetUpSource, spaceId: string): Promise<{ problems: string[]; unwired: string[] }> {
+  async function setUpSpace(
+    source: SetUpSource,
+    spaceId: string,
+    { look, template }: { look: boolean; template?: string },
+  ): Promise<SetUpOutcome> {
     // Judged at the press, under the rules as they stand, whatever the list offered.
     if (!(await deps.policyStore.may(spaceId, BUNDLE_INSTALL)))
       return { problems: ['this space’s rules do not let you set it up for an app'], unwired: [] };
@@ -903,7 +1126,19 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
         );
       },
       finish: async () => {
-        await copySectionsInto(source, spaceId);
+        const themes = await copyPiecesInto(source, spaceId);
+        // Before anything is shown: a section drawn with its module off has holes in it.
+        await spaceStore.enableModules(source.modules, spaceId);
+        const main = look ? (template ?? source.spaceTemplates[0]) : undefined;
+        if (main) {
+          const named = templateStore.allTemplates().find((t) => t.id === main && !t._fromSpace)?.meta.themeId;
+          const theme = named ?? source.themes[0];
+          await spaceStore.setSpaceLook(
+            { template: main, ...(theme ? { theme: themes.get(theme) ?? theme } : {}), views: source.views },
+            spaceId,
+          );
+          return;
+        }
         const views = spaceStore.spaceFeatures()[spaceId]?.views ?? [];
         const enabled = new Set(views.filter((view) => view.enabled).map((view) => view.id));
         for (const section of source.views)
@@ -921,20 +1156,65 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     if (!sources().some((s) => s.id === bundleId)) return;
     setPending(null);
     setPickerFor(bundleId);
-    setChosen(startingChoice());
+    setInstallTo('space');
+    startChoosing();
   }
 
   async function confirmSetUp(): Promise<void> {
     const bundleId = pickerFor();
     const source = sources().find((s) => s.id === bundleId);
-    const spaces = settingUp();
-    setPickerFor(null);
-    if (!source || !spaces.length) return;
+    if (!source || busy()) return;
+    if (!settingUp().length) return setPickerFor(null);
+    // The picker stays up, its button spinning, until the spaces are ready, as the install prompt does.
+    await confirmUse(source.id, source.name);
+  }
+
+  async function setUpNewSpace(bundleId: string, spaceId: string): Promise<string[]> {
+    const source = sources().find((s) => s.id === bundleId);
+    if (!source) return ['what it was started from is no longer installed'];
+    const { problems, unwired } = await setUpSpace(source, spaceId, { look: true });
+    return problems.length || !unwired.length
+      ? problems
+      : [unwiredSentence([{ space: 'the new space', slots: unwired }])];
+  }
+
+  async function useTemplateInSpace(templateId: string, spaceId: string): Promise<void> {
+    const template = templateStore.allTemplates().find((t) => t.id === templateId && !t._fromSpace);
+    if (!template || busy()) return;
     setBusy(true);
     try {
-      const { problems, unwired } = await setUpSpaces(source.id, spaces);
-      if (problems.length) toasts.error(problems[0]);
-      else toasts.success(`${spacesAre(spaces)} set up for “${source.name}”${unwired ? ` — ${unwired}` : ''}`);
+      // One an app brought needs the rest of that app: its sections, kinds of record and modules.
+      const source = sources().find((s) => s.id === template.source?.bundle && s.spaceTemplates.includes(templateId));
+      if (source) {
+        const { problems } = await setUpSpace(source, spaceId, { look: true, template: templateId });
+        if (problems.length) throw new Error(problems[0]);
+      } else {
+        const named = [template.meta.themeId, ...(template.meta.themeIds ?? [])].filter((id): id is string => !!id);
+        const own = new Set(themeStore.installedThemes().map((theme) => theme.id));
+        const copies = new Map<string, string>();
+        for (const id of new Set(named))
+          if (own.has(id)) copies.set(id, await themeStore.copyThemeToSpace(id, spaceId));
+        const origin = template._fromStranger ? 'marketplace' : 'custom';
+        await templateStore.writeSpaceTemplates([withThemes(template, copies)], origin, spaceId);
+        await spaceStore.setSpaceLook({ template: templateId }, spaceId);
+      }
+      toasts.success(`Everyone opens this space in “${template.meta.name}”`);
+    } catch (error) {
+      toasts.error(explain(error, `Could not use “${template.meta.name}” here`));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function useThemeInSpace(themeId: string, spaceId: string): Promise<void> {
+    const name = themeStore.installedThemes().find((theme) => theme.id === themeId)?.name;
+    if (!name || busy()) return;
+    setBusy(true);
+    try {
+      await spaceStore.setSpaceLook({ theme: await themeStore.copyThemeToSpace(themeId, spaceId) }, spaceId);
+      toasts.success(`“${name}” is this space’s theme`);
+    } catch (error) {
+      toasts.error(explain(error, `Could not use “${name}” here`));
     } finally {
       setBusy(false);
     }
@@ -1132,8 +1412,18 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       if (!busy()) setPending(null);
     },
     toggleSpace,
+    installTo,
+    setInstallTo,
+    makeLook,
+    setMakeLook: setLookAnswer,
+    pickerBringsLook: () => (subject()?.spaceTemplates.length ?? 0) > 0,
+    useTemplateInSpace,
+    useThemeInSpace,
+    setUpNewSpace,
     openSetUp,
-    closeSetUp: () => setPickerFor(null),
+    closeSetUp: () => {
+      if (!busy()) setPickerFor(null);
+    },
     confirmSetUp,
     removeBundle,
     exportSpace,

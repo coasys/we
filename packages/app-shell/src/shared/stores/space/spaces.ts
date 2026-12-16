@@ -37,6 +37,7 @@ import type { LivePage, LiveQuery } from '@we/query';
 import { applyStarterRecords, linkSpaceRelations, type SpaceStarter, starterSettings } from '@we/schema-shared';
 
 import { spaceStarterChoices } from '../../bundles/bundleStarter';
+import { readInstalledBundles } from '../../bundles/installedBundles';
 import { installBundleWorkflows } from '../../bundles/installWorkflows';
 import { setUpForApp } from '../../bundles/setUpForApp';
 import { datasetAddressedBy, datasetOfHandle, handleDatasetId } from '../../datasetIdentity';
@@ -129,6 +130,12 @@ export function createSpaceList(deps: SpaceListDeps) {
     this one and lends the switch back through `provideViewSwitch`, reached only at a create press.
   */
   const viewSwitch = hostSlot<(viewId: string, spaceId: string) => Promise<void>>();
+
+  /*
+    Setting a new space up for a design this agent installed, answering with what did not go in. The
+    bundle store's, which is composed after this one, so the composition lends it back.
+  */
+  const designSetUp = hostSlot<(bundleId: string, spaceId: string) => Promise<string[]>>();
 
   /*
     Going to a space, which the navigation part does — built after this one, so lent back through
@@ -360,6 +367,7 @@ export function createSpaceList(deps: SpaceListDeps) {
       app: templateStore.appTemplate(),
       builtIn: seedBundlePieces,
       seed: getSeed()?.spaceStarters,
+      installed: readInstalledBundles(datasetStore.agentSettings()?.installedBundles),
     }),
   );
   // The starters themselves stay in the store: a template chooses one by id and never handles records.
@@ -376,11 +384,19 @@ export function createSpaceList(deps: SpaceListDeps) {
    * A space made from an app's starter is set up for that app, as "Set up a space…" would: its record
    * types, then the workflows they move through, then its sections. Choosing the app's kit is choosing
    * the app; an empty space gets none of it. A built-in bundle's sections are built in, so nothing is
-   * copied. What does not go in is reported and leaves the space as it is: the space exists.
+   * copied for one; an installed design's are copied in. What does not go in is reported and leaves the space as it is: the space exists.
    */
   async function setUpNewSpaceForApp(bundleId: string, spaceId: string, handle: DatasetHandle): Promise<void> {
     const pieces = seedBundlePieces.find((bundle) => bundle.bundleId === bundleId);
-    if (!pieces) return;
+    /*
+      An installed design's pieces are in this agent's library, so the space is given copies of them
+      and opened to them — the bundle store's job, since it knows what an install wrote.
+    */
+    if (!pieces) {
+      const left = await designSetUp.need('SpaceStore: the design set-up (provideDesignSetUp)')(bundleId, spaceId);
+      if (left.length) toasts.warning(`The space was made, but not set up whole: ${left[0]}`, 8000);
+      return;
+    }
     const problems = await setUpForApp({
       addRecordTypes: async () =>
         pieces.recordTypes.length || Object.keys(pieces.requiredRecordTypes).length
@@ -1211,6 +1227,18 @@ export function createSpaceList(deps: SpaceListDeps) {
   /** The listed `Space` row for a dataset — what a setter writes through, without reading it again. */
   const heldSpace = (ds: AppDataset): Space | undefined => mySpaces().find((s) => isSpaceSelf(s, ds));
 
+  /**
+   * The space's record, read when the list is not holding it: a dataset whose record types just
+   * changed has its part read again, and for that moment the list has no row for it. For a write that
+   * cannot be dropped because of when it was asked for.
+   */
+  async function spaceRecord(ds: AppDataset): Promise<Space | undefined> {
+    const held = untrack(() => heldSpace(ds));
+    if (held) return held;
+    const id = domains.get(ds.id) ?? (await spaceRecordId(ds));
+    return id ? ((await Space.findOne(ds.handle, { where: { id } })) ?? undefined) : undefined;
+  }
+
   /** The collection of the space a dataset is — see `spaceRootIn`. */
   const rootOf = (handle: unknown): Promise<string> =>
     spaceRootIn(handle, untrack(datasetStore.datasets), untrack(mySpaces));
@@ -1300,6 +1328,7 @@ export function createSpaceList(deps: SpaceListDeps) {
   return {
     members,
     heldSpace,
+    spaceRecord,
     spaceForUuid,
     listedRow,
     rootOf,
@@ -1307,6 +1336,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     onRemoved,
     provideViewSwitch: viewSwitch.provide,
     provideSpaceFocus: spaceFocus.provide,
+    provideDesignSetUp: designSetUp.provide,
     identityDomain,
   };
 }
