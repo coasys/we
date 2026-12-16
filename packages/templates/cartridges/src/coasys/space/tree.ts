@@ -1,5 +1,6 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import {
+  type Choice,
   chooseTemplate,
   chooseTheme,
   closeWhenCompact,
@@ -13,14 +14,19 @@ import {
   peopleRow,
   peopleTooltip,
   type RowAction,
+  SPACE_TEMPLATE_CHOICES,
+  SPACE_THEME_CHOICES,
   spaceFace,
+  templateChoice,
+  themeChoice,
   TREE_LEAD,
   treeRow,
 } from '@we/template-kit';
 
-import { CAN_EDIT_FLOWS, FLOW_DEFINITIONS, MODEL, SPACE_CLASSES } from './dna.ts';
+import { BUNDLES, CAN_EDIT_FLOWS, FLOW_DEFINITIONS, MODEL, SPACE_CLASSES } from './dna.ts';
 import { countPill, liveDot } from './marks.ts';
 import {
+  BUNDLE_PARAM,
   callPath,
   channelPath,
   DNA_PARAM,
@@ -135,8 +141,10 @@ const feedRow = treeRow({
   Knowledge: the space's shared second brain, as a tree. Its first row is the space itself — the same
   node as the centre of the canvas, so choosing either lights both. Under it, the cards on the space's
   canvas (its `Placement`s), each with a dot in its kind's colour. A connection drawn between two
-  cards (a `Relationship`, source → target) puts the source under the target: a line from a task to a
-  goal reads "this task is part of that goal". A card that points at no other card sits at the top.
+  cards (a `Relationship` with no type, source → target) puts the target under the source, as a tree
+  is drawn: a line from a goal to a task reads "this goal breaks down into that task". It is one tree: `spanningForest` keeps the
+  oldest link of each card as its place, and its other links show as dim "also here" rows under the
+  other card. A typed connection never builds the tree. Cards with no such link do not show.
   Choosing a row goes
   to the canvas with that card chosen and open in the inspector. The tree is the canvas's minimap.
 */
@@ -158,63 +166,118 @@ const KNOWLEDGE_QUERIES = {
     subscribe: true,
     when: { $: SPACE_CANVAS },
   },
-  knowledgeLinks: { entity: 'Relationship', select: ['source', 'target'], limit: 1000, subscribe: true },
+  knowledgeLinks: {
+    entity: 'Relationship',
+    select: ['source', 'target', 'relationshipTypeId', 'createdAt'],
+    limit: 1000,
+    subscribe: true,
+  },
   // The canvases somebody made, a row each under the space's own.
   madeCanvases: MADE_CANVASES,
 };
 
 /**
- * Placements whose card loaded. A call, a channel or a canvas is a place rather than a card: one that
- * holds a placement from before (a call card dragged on the canvas) is left out, else it reads as
- * the kind's bare name, "Collection".
+ * Placements whose card loaded, one for each card. A call, a channel or a canvas is a place rather than a
+ * card: one that holds a placement from before (a call card dragged on the canvas) is left out, else it
+ * reads as the kind's bare name, "Collection".
+ *
+ * A card can hold more than one placement on a canvas — two people placing it before either synced, or
+ * one for another breakpoint — and each would be a row of its own, the same record twice in the same
+ * place. The first placement of each card is the one that stands, as `drawnAmong` picks one to draw.
  */
-const PLACED =
-  "local.knowledgePlacements.filter(p, p.node && p.node.id && !(p.node.kind in ['call', 'channel', 'board', 'canvas']))";
+const PLACED = [
+  "local.knowledgePlacements.filter(p, p.node && p.node.id && !(p.node.kind in ['call', 'channel', 'board', 'canvas']))",
+  '.filter(p, indexOf(local.knowledgePlacements.map(q, q.node.id), p.node.id) == indexOf(local.knowledgePlacements, p))',
+].join('');
 
-/** Truthy when `id` has a connection to another card on the canvas, so it sits under that card. */
-const POINTS_ON = (id: string) =>
-  `local.knowledgeLinks.exists(l, l.source == ${id} && l.target != ${id} && ${PLACED}.exists(q, q.node.id == l.target))`;
+/**
+ * The one tree, decided once by `spanningForest` (see it for the rule): the placed cards, each with its
+ * own id as `id`, and the connections read for them. The rows below read `forest.roots`,
+ * `forest.children`, `forest.references` and `forest.descendants`, and `forest.cards` for a card's record.
+ */
+const FOREST = `spanningForest(${PLACED}.map(p, put(p, 'id', p.node.id)), local.knowledgeLinks)`;
 
-/** The cards with a connection to `id`. */
-const UNDER = (id: string) =>
-  `${PLACED}.filter(c, c.node.id != ${id} && local.knowledgeLinks.exists(l, l.target == ${id} && l.source == c.node.id))`;
+/** The placements for a list of card ids, in that order. */
+const CARDS = (ids: string) => `(${ids}).map(i, forest.cards[i])`;
 
-/** How deep the tree nests: a cycle of connections stops here. */
-const KNOWLEDGE_DEPTH = 5;
+/** The card ids `forest.<part>` holds for a card; none for a card that has none. */
+const OF = (part: 'children' | 'references' | 'descendants', card: string) => `(forest.${part}[${card}.node.id] ?? [])`;
+
+/**
+ * How many levels of rows nest in the tree. A row's own children are nested rows, and a template is
+ * written to a fixed depth (a `$ref` cannot lead back to itself), so a branch deeper than this lists
+ * everything below its last nested row flat, in tree order, under that row. Nothing is dropped.
+ */
+const KNOWLEDGE_DEPTH = 6;
 
 /** A card's name: its title, else its name, else its text (a note's is `textContent`), else its kind's. */
 const cardLabel = (p: string) =>
   `${p}.node.title ? ${p}.node.title : ${p}.node.name ? ${p}.node.name : ${p}.node.text ? ${p}.node.text : ${p}.node.textContent ? ${p}.node.textContent : (recordTypes.displays[${p}.nodeType].label ?? ${p}.nodeType)`;
 
-/** One card's row, and the cards under it down to `KNOWLEDGE_DEPTH`. */
+const cardValue = (p: string) => `'item|' + ${p}.nodeType + '|' + ${p}.node.id`;
+
+/**
+ * A card that sits under `parent` by a link that did not make it a child there: its place is
+ * elsewhere in the tree. Drawn dim, with no caret, as a row of its own whose value ends in the parent,
+ * so it is never the row that lights. Pressing it goes to the card, as pressing its real row does.
+ */
+function referenceRows(parent: string, depth: number): SchemaNode {
+  const r = `r${depth}`;
+  return {
+    type: '$each',
+    props: { items: { $: CARDS(OF('references', parent)) }, as: r },
+    children: [
+      treeRow({
+        nested: true,
+        value: { $: `${cardValue(r)} + '|' + ${parent}.node.id` },
+        label: { $: cardLabel(r) },
+        icon: 'circle',
+        iconColor: { $: kindGlyph(`${r}.nodeType`) },
+        dim: true,
+        hint: 'Also here. Its own place is elsewhere in the tree.',
+      }),
+    ],
+  };
+}
+
+/**
+ * `items`' rows, and under each its children, then the cards that point at it as references, down to
+ * `KNOWLEDGE_DEPTH`. At the last level a card's children are everything below it, listed flat.
+ */
 function cardRows(items: string, depth: number): SchemaNode {
   const p = `k${depth}`;
-  const value = `'item|' + ${p}.nodeType + '|' + ${p}.node.id`;
-  const deeper = depth + 1 < KNOWLEDGE_DEPTH;
+  const flat = depth > KNOWLEDGE_DEPTH;
+  const last = depth === KNOWLEDGE_DEPTH;
+  const below = OF(last ? 'descendants' : 'children', p);
   return {
     type: '$each',
     props: { items: { $: items }, as: p },
     children: [
       treeRow({
         nested: true,
-        value: { $: value },
+        value: { $: cardValue(p) },
         label: { $: cardLabel(p) },
         icon: 'circle',
         iconColor: { $: kindGlyph(`${p}.nodeType`) },
-        ...(deeper
-          ? {
-              open: { $: `!((${value}) in local.closedRows)` },
-              onOpenChange: { $toggleLocalIn: 'closedRows', value: { $: value } },
-              expandable: { $: `${UNDER(`${p}.node.id`)}.length > 0` },
-              children: [cardRows(UNDER(`${p}.node.id`), depth + 1)],
-            }
-          : {}),
+        ...(flat
+          ? {}
+          : {
+              open: { $: `!((${cardValue(p)}) in local.closedRows)` },
+              onOpenChange: { $toggleLocalIn: 'closedRows', value: { $: cardValue(p) } },
+              expandable: { $: `${below}.length > 0 || ${OF('references', p)}.length > 0` },
+              children: [cardRows(CARDS(below), depth + 1), ...(last ? [] : [referenceRows(p, depth)])],
+            }),
       }),
     ],
   };
 }
 
-const knowledgeItems = cardRows(`${PLACED}.filter(p, !(${POINTS_ON('p.node.id')}))`, 0);
+/** The forest, bound once as `forest` for every row below. */
+const knowledgeItems: SchemaNode = {
+  type: '$each',
+  props: { items: { $: `[${FOREST}]` }, as: 'forest' },
+  children: [cardRows(CARDS('forest.roots'), 0)],
+};
 
 const knowledgeRoot = treeRow({
   value: KNOWLEDGE_ROOT,
@@ -223,6 +286,7 @@ const knowledgeRoot = treeRow({
   open: { $: `!('${KNOWLEDGE_ROOT}' in local.closedRows)` },
   onOpenChange: { $toggleLocalIn: 'closedRows', value: KNOWLEDGE_ROOT },
   expandable: true,
+  badge: { type: 'we-badge', props: { tone: 'success', size: 'xs' }, children: ['root'] },
   children: [knowledgeItems],
 });
 
@@ -381,6 +445,15 @@ const bundleViews = (bundle: string) =>
   `${EVERY_VIEW}.filter(e, e.slot.id == '${BUNDLE_VIEW_SLOT}' && e.option.id in ${bundle}.views)`;
 
 /**
+ * The pages for one record of a shape, as `{ slot, option }`, for the shape's row to list under it: the
+ * views that draw that type of record (a goal's page, a work item's), which a slot for any record
+ * offers as its `recordOptions`. They are listed to be found and edited. Pressing one opens nothing,
+ * since a page for a record needs a record.
+ */
+const recordPages = (shape: string) =>
+  `flat(spaceSettings.viewSlots.map(s, (s.recordOptions ?? []).filter(o, o.entity == ${shape}).map(o, { slot: s, option: o })))`;
+
+/**
  * The views the space has placed in its Space list, in its order, each as `{ slot, option }`. The list
  * holds `<slot id>|<view id>`; one whose view is gone is left out, not shown.
  */
@@ -390,7 +463,8 @@ const PLACED_VIEWS = [
 ].join('');
 
 /** A view row's pair, `<slot id>|<view id>`: what the Space list stores and a drag carries. */
-const VIEW_PAIR = "entry.slot.id + '|' + entry.option.id";
+const viewPair = (entry: string) => `${entry}.slot.id + '|' + ${entry}.option.id`;
+const VIEW_PAIR = viewPair('entry');
 
 /** The zone the Space list's rows sit in, and the group it shares with every list of views to place from. */
 const PLACED_ZONE = 'placed';
@@ -408,24 +482,38 @@ const placeDropped: SchemaProp = {
  * editing needs the host's editor (`shell`). In the Space list it is taken out again, by whoever runs the
  * space. Both are pressed to show the view in its part. Reads the entry as `entry`.
  */
-const viewRow = (opts: { placed?: boolean; nested?: boolean; grab?: boolean; bare?: boolean }): SchemaNode =>
-  treeRow({
+const viewRow = (opts: {
+  placed?: boolean;
+  nested?: boolean;
+  grab?: boolean;
+  bare?: boolean;
+  /** The name the entry is bound to; a page's row sits inside its shape's, so it needs its own. */
+  as?: string;
+  /** A page for one record, listed under its shape: edited where it is, and not opened (it needs a record). */
+  page?: boolean;
+}): SchemaNode => {
+  const entry = opts.as ?? 'entry';
+  const pair = viewPair(entry);
+  const key = `'${opts.placed ? 'placed' : opts.page ? 'page' : 'view'}|' + ${pair}`;
+  return treeRow({
     ...(opts.nested ? { nested: true } : {}),
     ...(opts.grab ? { grab: true } : {}),
     // Its own prefix in the Space list, so a view placed there lights that row and not also its row under Views.
-    value: { $: `'${opts.placed ? 'placed' : 'view'}|' + ${VIEW_PAIR}` },
+    value: { $: key },
     // Under a bundle's row every view is in the one part the bundle's views are listed in, so its name says enough.
-    label: { $: opts.placed || opts.bare ? 'entry.option.name' : "entry.option.name + ' · ' + entry.slot.label" },
-    icon: { $: 'entry.option.icon' },
+    label: {
+      $: opts.placed || opts.bare ? `${entry}.option.name` : `${entry}.option.name + ' · ' + ${entry}.slot.label`,
+    },
+    icon: { $: `${entry}.option.icon` },
     actions: opts.placed
       ? [
           {
-            icon: 'x',
-            tooltip: 'Remove from Space',
+            icon: 'push-pin-slash',
+            tooltip: 'Unpin from space',
             when: { $: 'spaceSettings.canAdministerCurrentSpace' },
             onClick: {
               $invoke: 'ops.core.removePlacedView',
-              args: [{ $: `{ space: spaceSettings.currentSpace.id, view: ${VIEW_PAIR} }` }],
+              args: [{ $: `{ space: spaceSettings.currentSpace.id, view: ${pair} }` }],
             },
           },
         ]
@@ -434,15 +522,24 @@ const viewRow = (opts: { placed?: boolean; nested?: boolean; grab?: boolean; bar
             icon: 'pencil-simple',
             tooltip: 'Edit this view',
             when: {
-              $: 'shell && entry.option.editable && (!entry.option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
+              $: `shell && ${entry}.option.editable && (!${entry}.option.fromSpace || spaceSettings.canAdministerCurrentSpace)`,
             },
             onClick: [
-              ...showViewIn('entry.slot.id', 'entry.option.id'),
-              { $invoke: 'shell.editView', args: [{ $: 'entry.option.id' }] },
+              // A page for a record is not shown in a slot first: it needs a record, and the editor opens on the view itself.
+              ...(opts.page ? [] : showViewIn(`${entry}.slot.id`, `${entry}.option.id`)),
+              { $invoke: 'shell.editView', args: [{ $: `${entry}.option.id` }] },
             ],
           },
         ],
   });
+};
+
+/** The rows of the pages for one record of a shape, one level in under the shape's row. */
+const recordPageRows = (shape: string): SchemaNode => ({
+  type: '$each',
+  props: { items: { $: recordPages(shape) }, as: 'page' },
+  children: [viewRow({ nested: true, bare: true, as: 'page', page: true })],
+});
 
 /**
  * A list of view rows. For whoever runs the space they are dragged: a row's glyph and label are its
@@ -521,8 +618,6 @@ const chooseView: SchemaProp[] = showViewIn(VIEW_SLOT_OF, VIEW_OF);
   shape is a leaf opening its page (`dna|model|<name>`), a flow opens the flows page with it chosen
   (`workflow|<name>`). WE's vocabulary classes and the policy are on the Social DNA page, as before.
 */
-
-const BUNDLES = 'weApp.bundles.installed';
 
 /** The flows the space has, by name. */
 const FLOW_NAMES = `${FLOW_DEFINITIONS}.map(f, f.name)`;
@@ -626,6 +721,11 @@ const bundleRow = (opts: {
             label: { $: 'recordTypes.displays[shape].label ?? shape' },
             icon: { $: SHAPE_ICON },
             iconColor: { $: kindGlyph('shape') },
+            // Under it, the pages for one record of this shape: found here, and edited by their pencil.
+            expandable: { $: `count(${recordPages('shape')}) > 0` },
+            open: { $: `('dna|${MODEL}|' + shape) in ${OPEN}` },
+            onOpenChange: { $toggleLocalIn: 'openRows', value: { $: `'dna|${MODEL}|' + shape` } },
+            children: [recordPageRows('shape')],
           }),
         ],
       },
@@ -684,6 +784,8 @@ const newCanvas = newButton('New canvas', {
 });
 
 const socialDnaRows: SchemaNode[] = [
+  // Every bundle's graph at once, with the links between bundles.
+  treeRow({ value: 'bundle|all', label: 'All', icon: 'dna' }),
   {
     type: '$each',
     props: {
@@ -755,7 +857,7 @@ export const ROW_PAGE = [
   `: startsWith(event.detail.value, 'canvas|') ? { path: navigation.spacePath + '/canvas', query: { canvas: ${ROW_ID} } }`,
   `: startsWith(event.detail.value, 'item|') ? { path: navigation.spacePath + '/canvas', query: { card: split(event.detail.value, '|')[2], cardType: split(event.detail.value, '|')[1] } }`,
   `: event.detail.value in [${GROUP_PAGES.map((p) => `'group|${p}'`).join(', ')}] ? { path: navigation.spacePath + '/' + ${ROW_ID} }`,
-  `: startsWith(event.detail.value, 'bundle|') ? { path: navigation.spacePath + '/dna', query: { ${DNA_PARAM}: 'all' } }`,
+  `: startsWith(event.detail.value, 'bundle|') ? { path: navigation.spacePath + '/dna', query: { ${DNA_PARAM}: 'all', ${BUNDLE_PARAM}: ${ROW_ID} } }`,
   `: startsWith(event.detail.value, 'dna|') ? { path: navigation.spacePath + '/dna', query: { ${DNA_PARAM}: ${DEF_KIND} + '|' + ${DEF_ID} } }`,
   `: startsWith(event.detail.value, 'channel|') ? { path: ${channelPath(ROW_ID)} }`,
   `: startsWith(event.detail.value, 'call|') ? { path: ${callPath(ROW_ID)} }`,
@@ -795,13 +897,13 @@ const onSelect: SchemaProp = [
       then: { $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } },
     },
   },
-  // A bundle opens and closes on a press, as a group does, and opens the Social DNA page: the graph of the space's shapes, flows and templates.
+  // A bundle opens and closes on a press, as a group does, and opens the Social DNA page: the graph of that bundle's shapes and flows (All: every bundle's, and the links between them).
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'bundle|')" },
       then: [
         { $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } },
-        revealOr(dnaPage("'all'")),
+        revealOr(dnaPage("'all'", ROW_ID)),
         shutOnPhone,
       ],
     },
@@ -1113,6 +1215,46 @@ export const CALLS = {
  */
 export const LATEST_CALLS = { ...CALLS, limit: 12, when: { $: 'weApp.spaces.firstScreenOpen' } };
 
+/*
+  Look: how the space is dressed — the templates and the themes somebody would switch between here.
+  What a row is (the one in use, the space's default, what pressing and its actions do) is the template
+  kit's `templateChoice` and `themeChoice`, shared with the rail's pickers; this draws it as a tree row.
+  Pressing a row wears it (see `onSelect`); its pencil opens the same editor the pickers open.
+*/
+
+/** A template or theme as a row of the tree: the one in use is ticked, and its actions are the pickers'. */
+const lookRow = (kind: 'template' | 'theme', choice: Choice): SchemaNode =>
+  treeRow({
+    value: { $: `'${kind}|' + ${kind}.id` },
+    label: choice.label,
+    icon: choice.icon,
+    isDefault: choice.isDefault,
+    badge: {
+      type: '$if',
+      props: { condition: choice.selected, then: { type: 'we-icon', props: { name: 'check', color: 'accent-text' } } },
+    },
+    actions: choice.actions,
+  });
+
+/** A quiet heading over the rows that follow. */
+const lookHeading = (value: string, label: string): SchemaNode =>
+  treeRow({ value: `lookpart|${value}`, label, heading: true });
+
+const lookRows: SchemaNode[] = [
+  lookHeading('templates', 'Templates'),
+  {
+    type: '$each',
+    props: { items: { $: SPACE_TEMPLATE_CHOICES }, as: 'template' },
+    children: [lookRow('template', templateChoice())],
+  },
+  lookHeading('themes', 'Themes'),
+  {
+    type: '$each',
+    props: { items: { $: SPACE_THEME_CHOICES }, as: 'theme' },
+    children: [lookRow('theme', themeChoice())],
+  },
+];
+
 /**
  * One section of the sidebar: a quiet heading, with an action at its end where it has one, over a tree
  * of its rows. Every tree shares one choice (`SELECTED_EXPR`) and one way of pressing and dragging a row.
@@ -1154,12 +1296,12 @@ const section = (title: string, icon: string, label: string, rows: SchemaNode[],
 
 /**
  * The tree section, as the space template's left lane holds it — the lane paints the chrome behind it.
- * `zoom` draws the whole lane at 70%: its text, glyphs, padding and gaps shrink together, so the
- * lane holds more rows and keeps its proportions.
+ * `zoom` draws the whole lane at 77%: its text, glyphs, padding and gaps shrink together, so the
+ * lane holds more rows and keeps its proportions. It is the one control of the lane's size.
  */
 export const treeSection: SchemaNode = {
   type: 'Column',
-  props: { width: '100%', height: '100%', zoom: '0.7' },
+  props: { width: '100%', height: '100%', zoom: '0.77' },
   $localState: {
     openRows: {
       type: 'array',
@@ -1182,6 +1324,7 @@ export const treeSection: SchemaNode = {
         section('Knowledge', 'graph', 'Knowledge', [knowledgeRoot, canvasRows], newCanvas),
         section('Space', 'squares-four', 'This space', [feedRow, calls, placedViewList]),
         section('Social DNA', 'dna', 'Social DNA', socialDnaRows, addBundle),
+        section('Look', 'paint-brush', 'Look', lookRows),
       ],
     },
     callButton,

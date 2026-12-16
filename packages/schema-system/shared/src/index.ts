@@ -118,6 +118,9 @@ export type {
 
 // The renderer's own `formatJson`, which store code that lays out the same text calls too.
 export { formatJson } from './rendererFunctions';
+// The rule that turns connections into one tree, which the renderer's `spanningForest()` calls.
+export { spanningForest } from './spanningForest';
+export type { SpanningForest } from './spanningForest';
 
 // Functions a host lends to expressions, in named, versioned catalogs — see `catalogs/functions.ts`.
 export { CATALOG_OF_FUNCTION, FUNCTION_CATALOG_OF, FUNCTION_CATALOGS, renderFunctionCatalogSpec } from './catalogs';

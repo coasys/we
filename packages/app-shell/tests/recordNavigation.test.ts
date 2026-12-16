@@ -39,6 +39,25 @@ describe('a record', () => {
   });
 });
 
+describe('an interpreted record', () => {
+  // The id of a record the interpreter made holds its conversation address, percent-encoded:
+  // `we://interpreted/ad4m%3A%2F%2Fobj%2Fx/StateOfAffair/<uuid>`.
+  const INTERPRETED = 'we://interpreted/ad4m%3A%2F%2Fobj%2Fabc/StateOfAffair/1b4e28ba';
+
+  it('keeps its own percent signs through the address', () => {
+    // A `%` pasted raw after `?id=` is read back as an escape, and the page asks for a different
+    // id than the one the link named: "This isn't here".
+    const view = recordView('StateOfAffair', INTERPRETED);
+    const id = new URLSearchParams(view.split('?')[1]).get('id');
+    expect(id).toBe(INTERPRETED);
+  });
+
+  it('round-trips from a reference too', () => {
+    const { view } = resolveRecordRef(`we:n:QmDesign/StateOfAffair/${INTERPRETED}`, '')!;
+    expect(new URLSearchParams(view!.split('?')[1]).get('id')).toBe(INTERPRETED);
+  });
+});
+
 describe('a dataset alone', () => {
   it('opens the space itself, with no section named', () => {
     // What a gathered space is: its identity *is* its dataset, so there is no record to open.

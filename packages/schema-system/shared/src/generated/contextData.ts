@@ -1479,6 +1479,7 @@ export const contextData: ContextData = {
         },
         { name: 'onUndo', type: '(() => void)', optional: true },
         { name: 'onRedo', type: '(() => void)', optional: true },
+        { name: 'onEscape', type: '(() => void)', optional: true },
         { name: 'onPointerAt', type: '((at: { x: number; y: number; } | null) => void)', optional: true },
         { name: 'onViewport', type: '((region: GraphRegion) => void)', optional: true },
         { name: 'region', type: 'GraphRegion | null', optional: true },

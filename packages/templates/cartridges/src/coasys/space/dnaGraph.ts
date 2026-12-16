@@ -7,8 +7,8 @@ import {
   workflowPane,
 } from '@we/template-kit';
 
-import { CAN_EDIT_FLOWS, FLOW_DEFINITIONS } from './dna.ts';
-import { dnaPage } from './paths.ts';
+import { BUNDLES, CAN_EDIT_FLOWS, FLOW_DEFINITIONS } from './dna.ts';
+import { BUNDLE_ALL, BUNDLE_AT, dnaPage } from './paths.ts';
 
 /**
  * The space's flows, shapes and templates as one graph, in three bands, edited from the graph.
@@ -22,23 +22,46 @@ import { dnaPage } from './paths.ts';
  * kit's flow editor, whose modals are mounted on the route.
  */
 
+/*
+  Which bundle's graph is drawn (`?bundle=`, see `BUNDLE_AT`): one bundle's shapes and flows, "This space"'s
+  own (`space`), or every bundle's together (`all`). A bundle's membership is what the bundle says it
+  brings (`shapes`, `flows`); what no bundle brings is the space's own. A shape or flow of the bundle that
+  links to one outside it still draws that one, as a locked reference. Under `all` each card says its
+  bundle, and a line between two bundles is drawn heavier (`data.across`).
+*/
+const ALL = `${BUNDLE_AT} == '${BUNDLE_ALL}'`;
+const SPACE = `${BUNDLE_AT} == 'space'`;
+/** `name` (an expression) is one of what the bundle on screen brings (`part`: `shapes` or `flows`). */
+export const inBundle = (part: 'shapes' | 'flows', name: string) =>
+  `(${ALL} || (${SPACE} ? !${BUNDLES}.exists(b, ${name} in b.${part}) : ${BUNDLES}.exists(b, b.id == ${BUNDLE_AT} && ${name} in b.${part})))`;
+/** Which bundle `name` is from, said only where the graph shows more than one. */
+export const bundleOf = (part: 'shapes' | 'flows', name: string) =>
+  `(${ALL} ? (${BUNDLES}.exists(b, ${name} in b.${part}) ? first(${BUNDLES}.filter(b, ${name} in b.${part}).map(b, b.name)) : 'This space') : '')`;
+
+/** The classes the bundle on screen brings, that the space can make, as the seed lists a shape. */
+const BUNDLE_MODELS = `flat(${BUNDLES}.filter(b, ${ALL} || b.id == ${BUNDLE_AT}).map(b, b.shapes)).filter(n, n in recordTypes.creatable.map(k, k.value)).map(n, { id: n, name: n, label: recordTypes.displays[n].label ?? n, icon: recordTypes.displays[n].icon })`;
+
 /** The seed's lists, each from the contract that holds it. */
-const SEED_OPTIONS = {
+export const SEED_OPTIONS = {
   flows: {
     // A task-state flow is the one kind whose moves write a field of its records: their status.
-    $: `${FLOW_DEFINITIONS}.map(f, { name: f.name, label: f.label, entities: f.entities, steps: f.steps, moves: f.moves, field: f.name == vocabulary.taskFlow ? 'status' : '' })`,
+    $: `${FLOW_DEFINITIONS}.filter(f, ${inBundle('flows', 'f.name')}).map(f, { name: f.name, label: f.label, entities: f.entities, steps: f.steps, moves: f.moves, field: f.name == vocabulary.taskFlow ? 'status' : '', bundle: ${bundleOf('flows', 'f.name')} })`,
   },
-  // The space's own shapes first, then another app's: the order the band is drawn in.
+  // The space's own shapes first, then another app's, then the bundle's: the order the band is drawn in.
   models: {
     $: [
       'distinct(recordTypes.spaceDefined.map(s, { id: s.name, name: s.name, label: recordTypes.displays[s.name].label ?? s.name, icon: s.icon, version: s.version }),',
-      `${OTHER_APP_CLASS_NAMES}.map(n, { id: n, name: n, label: recordTypes.displays[n].label ?? n }))`,
+      `${OTHER_APP_CLASS_NAMES}.map(n, { id: n, name: n, label: recordTypes.displays[n].label ?? n }),`,
+      `${BUNDLE_MODELS})`,
+      `.filter(m, ${inBundle('shapes', 'm.name')}).map(m, { id: m.id, name: m.name, label: m.label, icon: m.icon, version: m.version, bundle: ${bundleOf('shapes', 'm.name')} })`,
     ].join(' '),
   },
-  templates: { $: SPACE_TEMPLATE_CHOICES },
+  // Templates are the space's own, not a bundle's.
+  templates: { $: `(${ALL} || ${SPACE}) ? (${SPACE_TEMPLATE_CHOICES}) : []` },
   known: { $: 'recordTypes.creatable.map(k, { name: k.value, label: k.label, icon: k.icon })' },
   add: {
-    $: `${CAN_EDIT_FLOWS} ? { flows: 'New flow', models: 'New shape' } : { models: 'New shape' }`,
+    // A new one is the space's own, so it is offered where the space's own is drawn.
+    $: `(${ALL} || ${SPACE}) ? (${CAN_EDIT_FLOWS} ? { flows: 'New flow', models: 'New shape' } : { models: 'New shape' }) : {}`,
   },
 };
 
@@ -83,17 +106,34 @@ const legend: SchemaNode = {
     bg: 'surface',
     border: '1px solid border',
   },
-  children: EDGES.map((edge) => ({
-    type: 'Row',
-    props: { gap: '200', ay: 'center' },
-    children: [
-      {
-        type: 'Row',
-        props: { width: '28px', borderTop: `2px ${edge.dashed ? 'dashed' : 'solid'} ${edge.color}` },
+  children: [
+    ...EDGES.map((edge): SchemaNode => ({
+      type: 'Row',
+      props: { gap: '200', ay: 'center' },
+      children: [
+        {
+          type: 'Row',
+          props: { width: '28px', borderTop: `2px ${edge.dashed ? 'dashed' : 'solid'} ${edge.color}` },
+        },
+        { type: 'we-text', props: { variant: 'footnote', whiteSpace: 'nowrap' }, children: [edge.label] },
+      ],
+    })),
+    {
+      // Only where the graph shows more than one bundle.
+      type: '$if',
+      props: {
+        condition: { $: ALL },
+        then: {
+          type: 'Row',
+          props: { gap: '200', ay: 'center' },
+          children: [
+            { type: 'Row', props: { width: '28px', borderTop: '4px solid text-muted' } },
+            { type: 'we-text', props: { variant: 'footnote', whiteSpace: 'nowrap' }, children: ['between bundles'] },
+          ],
+        },
       },
-      { type: 'we-text', props: { variant: 'footnote', whiteSpace: 'nowrap' }, children: [edge.label] },
-    ],
-  })),
+    },
+  ],
 };
 
 const graph: SchemaNode = {
@@ -129,14 +169,18 @@ const graph: SchemaNode = {
       { when: { type: 'dna-add' }, style: { borderColor: 'border', dashed: true } },
       { when: { 'data.builtIn': true }, style: { borderColor: 'border' } },
     ],
-    edgeStyle: EDGES.map((edge) => ({
-      when: { type: edge.type },
-      style: {
-        color: edge.color,
-        // The one line labelled: which field of which model the flow writes.
-        ...(edge.dashed ? { dashed: true, showLabel: true, labelPlate: true } : {}),
-      },
-    })),
+    edgeStyle: [
+      ...EDGES.map((edge) => ({
+        when: { type: edge.type },
+        style: {
+          color: edge.color,
+          // The one line labelled: which field of which model the flow writes.
+          ...(edge.dashed ? { dashed: true, showLabel: true, labelPlate: true } : {}),
+        },
+      })),
+      // A line from one bundle to another, last so it keeps its kind's colour and only gets heavier.
+      { when: { 'data.across': true }, style: { width: 4 } },
+    ],
     controls: ['zoom-in', 'zoom-out', 'fit'],
     behaviours: ['pan-zoom', 'select'],
     onNodeClick: NODE_CLICK,

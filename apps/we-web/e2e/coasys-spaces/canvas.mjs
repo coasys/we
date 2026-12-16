@@ -124,8 +124,10 @@ export async function openOnCanvas(page, title, { carrying, type, timeout = SLOW
   // The canvas's surface lies over its cards and finds the card under the pointer itself, so the press
   // lands on the surface at the card's place, as a person's does. At a point the floating call window
   // does not cover: the window stays up over a canvas in a call, and a person presses what they see.
+  // A double-click: a single press only selects a card, and it is the double-click that opens it in
+  // the inspector.
   const { x, y } = await pointOnCard(page, card, title);
-  await page.mouse.click(x, y);
+  await page.mouse.dblclick(x, y);
 }
 
 /**

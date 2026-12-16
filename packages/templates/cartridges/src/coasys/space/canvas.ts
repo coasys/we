@@ -11,6 +11,7 @@ import {
   connectNew,
   focusDimWhere,
   heldRecordForm,
+  hideSuggestedShapes,
   KIND_CARD_RULES,
   KIND_STYLES_QUERY,
   kindGlyph,
@@ -20,6 +21,7 @@ import {
   newThingChooser,
   PLACED_CARD_STYLE,
   SUGGESTION_STYLES,
+  suggestionShapeFilter,
   TREE_BEHAVIOURS,
   TREE_CARD_STYLE,
   TREE_EDGE_RULES,
@@ -39,7 +41,16 @@ import {
 
 import { type Crumb, viewBar } from './bar.ts';
 import { BUCKET, bucketOf, CLASS_QUERIES, DNA_AT, dnaCrumbs, dnaFocusOf, editDna, onFocus, onMapModel } from './dna.ts';
-import { DNA_FOCUS, DNA_PARAM, IN_CANVAS, inspect, MADE_CANVASES, PAGE_EXPR, viewSlot } from './paths.ts';
+import {
+  CLOSE_INSPECTOR,
+  DNA_FOCUS,
+  DNA_PARAM,
+  IN_CANVAS,
+  inspect,
+  MADE_CANVASES,
+  PAGE_EXPR,
+  viewSlot,
+} from './paths.ts';
 
 /**
  * The space's canvas: a page of the space at `/canvas`, which the tree's Canvas row opens, and which
@@ -75,10 +86,6 @@ export const CALL = `(${PAGE_EXPR}) == 'record' && navigation.params.kind == 'ca
 const CANVAS_EXPR = `${landmark('canvas')} ?? ''`;
 export const CANVAS = { $: CANVAS_EXPR };
 
-/** A record's own page, which a double-click opens. */
-const RECORD_PAGE = "navigation.spacePath + '/record/' + event.recordType + '?id=' + event.recordId";
-const OPEN_RECORD: SchemaProp = { $invoke: 'navigation.navigate', args: [{ $: RECORD_PAGE }, { keep: false }] };
-
 /**
  * Which canvas is drawn, said in the address: `?canvas=space` (or none) for the space's own, `call` for
  * the call being held, else the id of a canvas record somebody made.
@@ -98,18 +105,6 @@ const ACTIVE_EXPR = `(${USER_CANVAS}) ? ${USER_CANVAS} : (${CANVAS_EXPR})`;
 const ACTIVE = { $: ACTIVE_EXPR };
 /** Where a record made on the canvas is filed: inside a made canvas, else in the space. */
 const HOME = { $: `(${USER_CANVAS}) ? ${USER_CANVAS} : spaceSettings.currentSpace.root` };
-/** On the space's canvas a canvas card opens that canvas, any other its record's page. */
-const OPEN_RECORD_OR_CANVAS: SchemaProp = {
-  $if: {
-    condition: { $: "event.data.kind == 'canvas'" },
-    // A fresh address, so the card chosen on the canvas left behind does not follow into this one.
-    then: {
-      $invoke: 'navigation.navigate',
-      args: [{ $: "navigation.spacePath + '/canvas'" }, { $: '{ query: { canvas: event.recordId } }' }],
-    },
-    else: OPEN_RECORD,
-  },
-};
 
 /** Places, not records: a call, a channel, a board or a canvas is never a card, though it may hold a placement from before. */
 const PLACES = ['call', 'channel', 'board', 'canvas'].map((kind) => ({ type: 'CollectionBlock', 'data.kind': kind }));
@@ -171,6 +166,27 @@ const openInInspector = (canvas?: string): SchemaProp => ({
 });
 
 /**
+ * A double-click on the space's canvas: a canvas card opens that canvas, any other card its record in
+ * the inspector. The record's full page is the inspector's "Open the full page".
+ */
+const OPEN_INSPECTOR_OR_CANVAS: SchemaProp = {
+  $if: {
+    condition: { $: "event.data.kind == 'canvas'" },
+    // A fresh address, so the card chosen on the canvas left behind does not follow into this one.
+    then: {
+      $invoke: 'navigation.navigate',
+      args: [{ $: "navigation.spacePath + '/canvas'" }, { $: '{ query: { canvas: event.recordId } }' }],
+    },
+    else: openInInspector(),
+  },
+};
+
+/** Escape on the canvas puts the inspector away, when one is open. */
+const ESCAPE_INSPECTOR: SchemaProp = {
+  $if: { condition: { $: 'navigation.params.card' }, then: CLOSE_INSPECTOR },
+};
+
+/**
  * The vocabulary map with the Social DNA in focus, drawn over the canvas — how the
  * definitions connect, where the Social DNA page (`socialDna.ts`) draws flows, models and templates in bands.
  */
@@ -191,18 +207,19 @@ const dnaMap: SchemaNode = vocabularyMap({
   /*
     Pressing a bucket, a definition, a model or a rule moves the focus to it, as choosing its row in the
     tree does — the map lights it and dims the rest, and the tree lights its row. It used to only open
-    the inspector, so the map stayed lit for whatever the tree had chosen before. A definition, or one
-    of its uses, opens in the inspector as well; a model is not a record it reads.
+    the inspector, so the map stayed lit for whatever the tree had chosen before. Pressing only selects,
+    as on the canvas; a double-click opens a definition, or one of its uses, in the inspector (a model
+    is not a record it reads). That takes the double-click the map gave to opening or closing a node,
+    which its caret still does.
   */
-  onNodeClick: [
-    {
-      $if: {
-        condition: { $: dnaFocusOf('event') },
-        then: { $invoke: 'navigation.setParam', args: [DNA_PARAM, { $: dnaFocusOf('event') }] },
-      },
+  onNodeClick: {
+    $if: {
+      condition: { $: dnaFocusOf('event') },
+      then: { $invoke: 'navigation.setParam', args: [DNA_PARAM, { $: dnaFocusOf('event') }] },
     },
-    openInInspector(),
-  ],
+  },
+  // The definition opens in the inspector on a double-click, as a card does on the canvas.
+  onNodeDoubleClick: openInInspector(),
   focusRules: [focusDimWhere(`${DNA_AT} != 'all'`, OTHER_KINDS), focusDimWhere(ONE_CHOSEN, SIBLINGS)],
 });
 
@@ -238,7 +255,8 @@ const callGraph: SchemaNode = {
         neighbours: true,
         // Not the space's own record, which every find is filed under.
         hidden: [{ $: 'spaceSettings.currentSpace.root' }],
-        hideWhere: PLACES,
+        // Places are never cards; and the unaccepted finds of the shapes the bar switched off.
+        hideWhere: hideSuggestedShapes(PLACES),
       },
     },
     layout: {
@@ -280,9 +298,11 @@ const callGraph: SchemaNode = {
       canvas: { $: CALL_ID },
       contained: true,
       onReview: inspect('event.recordId', { $: 'event.recordType' }, CALL_ID),
+      onInspect: inspect('event.recordId', { $: 'event.recordType' }, CALL_ID),
+      onEscape: ESCAPE_INSPECTOR,
     }),
-    onNodeClick: openInInspector(CALL_ID),
-    onNodeDoubleClick: OPEN_RECORD,
+    // Pressing a card selects it. It opens in the inspector on a double-click.
+    onNodeDoubleClick: openInInspector(CALL_ID),
     focus: { $: 'navigation.params.card' },
     // Whoever's sidebar row is a card's record, as small faces on it. See `peopleOnRecords`.
     presence: { $: 'modules.live.peopleOnRecords' },
@@ -300,6 +320,8 @@ const feedEditing = (made: boolean) =>
     treeOn: TREE_ON,
     // Read old against new in the inspector beside the canvas, as the workshop does.
     onReview: inspect('event.recordId', { $: 'event.recordType' }, made ? USER_CANVAS : undefined),
+    onInspect: inspect('event.recordId', { $: 'event.recordType' }, made ? USER_CANVAS : undefined),
+    onEscape: ESCAPE_INSPECTOR,
   });
 
 /**
@@ -329,7 +351,7 @@ const contentGraph = (made: boolean): SchemaNode => ({
         ),
         ...(made ? { neighbours: true } : {}),
         // The space's canvas draws the canvases as cards, which open on a double-click; none draws itself.
-        hideWhere: made ? PLACES : PLACES.filter((place) => place['data.kind'] !== 'canvas'),
+        hideWhere: hideSuggestedShapes(made ? PLACES : PLACES.filter((place) => place['data.kind'] !== 'canvas')),
         ...(made ? {} : { hidden: [CANVAS] }),
         /*
           What each card weighs, whenever the tree is shown or the order is a reaction — read
@@ -409,10 +431,9 @@ const contentGraph = (made: boolean): SchemaNode => ({
     onCanvasDoubleClick: askWhatGoesHere(ACTIVE),
     // A line let go on empty canvas: the same chooser, and what is made is connected to its card.
     onEdgeDrop: askWhatGoesHere(ACTIVE),
-    // Out of the canvas onto the page of the record, leaving the canvas's view choice behind.
-    onNodeDoubleClick: made ? OPEN_RECORD : OPEN_RECORD_OR_CANVAS,
-    // A card opens in the inspector beside the canvas, which selects what the inspector shows.
-    onNodeClick: openInInspector(made ? USER_CANVAS : undefined),
+    // Pressing a card only selects it. A double-click opens it in the inspector beside the canvas,
+    // and a canvas card opens that canvas (on the space's own canvas).
+    onNodeDoubleClick: made ? openInInspector(USER_CANVAS) : OPEN_INSPECTOR_OR_CANVAS,
     focus: { $: 'navigation.params.card' },
     // Whoever's sidebar row is a card's record, as small faces on it. See `peopleOnRecords`.
     presence: { $: 'modules.live.peopleOnRecords' },
@@ -453,6 +474,20 @@ export const canvasPane: SchemaNode = {
   },
   children: [
     viewBar(CRUMBS, { $: `(${ON_DNA}) ? 'dna' : 'squares-four'` }, [
+      /*
+        Which shapes of unaccepted finds the canvas shows. On "This call" the call's own, anywhere else
+        every call's, since a find of any call may be drawn on a canvas of the space. The choice is in the
+        address (`hideShapes`), so it is per canvas.
+      */
+      {
+        type: '$if',
+        props: {
+          condition: { $: `!(${ON_DNA})` },
+          then: suggestionShapeFilter({
+            proposals: `((${ON_CALL}) ? modules.transcribe.proposalsFor[${CALL_ID}] : modules.transcribe.pendingProposals)`,
+          }),
+        },
+      },
       {
         type: '$if',
         props: {

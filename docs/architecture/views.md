@@ -227,9 +227,9 @@ community's (`Space.slotViews`, chosen under Settings → a space → Views → 
 **Where they are listed.** The Coasys sidebar lists every view under Social DNA. A view a bundle brings
 sits under that bundle's row, in its Views list (`InstalledBundleView.views`, the ids as they land,
 `<bundle>--<piece>`); every other view sits under "This space", after its Shapes and Flows. Only the
-views of the `plan` slot are listed under a bundle: the project-management bundle brings four. A view
-that draws the space fits every slot that shows the space, so the four say `{ subject: 'space', slot: 'plan' }`
-in `draws` and are offered in the switcher of the `plan` slot alone. Pressing one shows it
+views of the `plan` slot are listed under a bundle: the project-management bundle brings five. A view
+that draws the space fits every slot that shows the space, so each says `{ subject: 'space', slot: 'plan' }`
+in `draws` and is offered in the switcher of the `plan` slot alone. Pressing one shows it
 in its part, and its pencil edits it. An admin drags a row from there into the Space list under the
 Feed and Calls, which is the space's own, ordered list of placed views: `Space.placedViews`, a list of
 `<slot id>|<view id>` pairs written by `core.placeView` and `core.removePlacedView`. It is not
@@ -255,6 +255,44 @@ them, and every `view-<slot>` choice, on each navigation inside the space. No li
 `expandViewSlots` (`packages/schema-system/shared/src/viewSlots.ts`) turns each slot into ordinary
 `$if` and `$each` nodes, at the three places a host expands a template: its routes, its root node and
 its panels. The host's record page is a slot too (`registries/recordSlot.ts`).
+
+## A page for one record, opened from a list
+
+Some views are lists of one kind of record: Goals, the Backlog, the Board. Each record in them
+deserves a page of its own: a goal, a work item. That page is a view that draws a record. Nothing
+about it is a new mechanism, and a list needs to declare nothing to reach it.
+
+```ts
+// The Work item view:
+meta: {
+  role: 'view',
+  draws: [{ subject: 'record', entity: 'WorkItem' }],  // what it is handed: the record
+  contexts: ['page', 'panel'],                          // it suits a page and the inspector
+}
+```
+
+The pattern: the page reads `subject`, never the address. The list navigates: the record gets an
+address to share, and Back returns to the list. `draws` says what the view is handed, and nothing else.
+
+- **The list opens the record at the address it already has.** A row calls
+  `navigation.navigate('~/record/WorkItem', { query: { id: item.id } })`. The record page picks a
+  view by the entity it draws (`recordViewCandidates`) and hands it the record as `subject`. Do not
+  use `navigation.setParam` for this: it changes a parameter and not the path, so it does nothing on
+  a page that has no slot for the view, and it replaces the history entry, so Back skips the list.
+- **The page reads `subject.id` only.** It does not read `?item=` or any other parameter, and it
+  does not say it draws the space: a page for one record does not draw the space. The same body
+  works on the record page and in the inspector.
+- **In the inspector.** A `$viewSlot` that takes any record and says `byShape` shows, when nothing is
+  chosen, the view that draws the record's entity (and kind) and says `contexts` has `'panel'`. The
+  order is the reader's choice in the address, the community's per-type choice, the view of the
+  shape, then the slot's own default. A view that does not say `'panel'` (a call's page) is still
+  chosen explicitly in the inspector and never takes it over.
+- **In the tree.** The sidebar lists the page under its shape in Social DNA: the Goal view under the
+  Goal shape, the Work item view under Work item. The row is for finding the view and editing it
+  (its pencil), not for opening a page that has no record. The host offers these views to the tree
+  as `ViewSlotRow.recordOptions`: on a slot that takes any record, the views that draw one type of
+  record, each with its `entity`. They are not in `options`, because they are not choices for the
+  slot.
 
 ## Where to look
 

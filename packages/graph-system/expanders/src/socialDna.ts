@@ -15,6 +15,9 @@
  * name and icon, marked `data.builtIn`, with no fields and no lines of its own. A model nothing links
  * to is not drawn.
  *
+ * Where the lists come from several bundles, a flow or model says its `bundle`: its card names it, and a line
+ * between what two different bundles brought is marked `data.across`, so a style rule can draw it apart.
+ *
  * Each node says its band (`data.band`, for the `bands` layout), its box (`data.width`, `data.height`)
  * and its rows (`data.rows`, JSON of {@link SocialDnaRow}), for the host's `definition` node content.
  */
@@ -55,9 +58,11 @@ export interface SocialDnaSeedOptions {
     moves?: { from: string; to: string }[];
     /** The field of those models its moves write, where they write one. */
     field?: string;
+    /** The bundle it comes from, where the graph shows several: a line to a model of another is drawn across. */
+    bundle?: string;
   }[];
   /** The models to draw in full. */
-  models?: { name: string; label?: string; icon?: string; version?: number }[];
+  models?: { name: string; label?: string; icon?: string; version?: number; bundle?: string }[];
   templates?: { id: string; name: string; icon?: string; renders?: string[] }[];
   /** What to call, and draw beside, a model that is here only because something links to it. */
   known?: { name: string; label?: string; icon?: string }[];
@@ -185,9 +190,19 @@ export function socialDnaSeed(): SeedSource {
           source: 'social-dna',
         });
       };
-      const addEdge = (source: string, type: string, target: string, label?: string) => {
-        edges.push({ id: edgeId(source, type, target), source, target, type, ...(label ? { label } : {}) });
+      // A line is `across` when it joins what two different bundles brought, drawn so the links between bundles show.
+      const addEdge = (source: string, type: string, target: string, label?: string, across = false) => {
+        edges.push({
+          id: edgeId(source, type, target),
+          source,
+          target,
+          type,
+          ...(label ? { label } : {}),
+          ...(across ? { data: { across: true } } : {}),
+        });
       };
+      const apart = (a?: string, b?: string) => !!a && !!b && a !== b;
+      const noteWith = (note: string, bundle?: string) => (bundle ? `${note} · ${bundle}` : note);
 
       for (const flow of flows) {
         const moves = flow.moves ?? [];
@@ -201,7 +216,7 @@ export function socialDnaSeed(): SeedSource {
         const box = pillBox(steps);
         addNode(DNA_FLOW_TYPE, 'flows', flow.name, flow.label ?? flow.name, {
           icon: 'flow-arrow',
-          note: `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`,
+          note: noteWith(`${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`, flow.bundle),
           rows: steps.length ? [{ steps }] : [],
           width: box.width,
           height: HEADER + (steps.length ? box.lines * PILL_ROW + PADDING : 0),
@@ -213,6 +228,7 @@ export function socialDnaSeed(): SeedSource {
             flow.field ? 'changes' : 'applies',
             idOf(DNA_MODEL_TYPE, entity),
             flow.field ? `${labelOf(entity)}.${flow.field}` : undefined,
+            apart(flow.bundle, own.get(entity)?.bundle),
           );
         }
       }
@@ -230,7 +246,7 @@ export function socialDnaSeed(): SeedSource {
         const listed = capped(rows);
         addNode(DNA_MODEL_TYPE, 'models', name, labelOf(name), {
           icon: model.icon || 'cube',
-          note: 'shape',
+          note: noteWith('shape', model.bundle),
           rows: listed,
           width: CARD_WIDTH,
           height: HEADER + (listed.length ? listed.length * ROW + PADDING : 0),
@@ -244,7 +260,13 @@ export function socialDnaSeed(): SeedSource {
           targets.set(relation.target, [...(targets.get(relation.target) ?? []), relation.name]);
         }
         for (const [target, fields] of targets) {
-          addEdge(idOf(DNA_MODEL_TYPE, name), 'refers', idOf(DNA_MODEL_TYPE, target), fields.join(', '));
+          addEdge(
+            idOf(DNA_MODEL_TYPE, name),
+            'refers',
+            idOf(DNA_MODEL_TYPE, target),
+            fields.join(', '),
+            apart(model.bundle, own.get(target)?.bundle),
+          );
         }
       }
 

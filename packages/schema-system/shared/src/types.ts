@@ -259,6 +259,15 @@ export type TemplateMeta = {
    * travel inside a model every other reader of the space carries.
    */
   draws?: ViewDraws[];
+
+  /**
+   * Where the view suits being drawn: `'page'` is a page of its own (the record page), `'panel'` is a
+   * panel beside something else (the inspector). Absent means a page. A slot that says `byShape` shows,
+   * for a record, the view that draws its entity and says `'panel'`. A call's page does not say it, so
+   * it never takes the inspector over. See `viewSlots.ts` and docs/architecture/views.md.
+   */
+  contexts?: ('page' | 'panel')[];
+
   /**
    * How this template draws one record, by type: `'Entity'` or `'Entity:kind'` to a view node, or to
    * the id of a view available here. The record page asks this first, before any view that says it

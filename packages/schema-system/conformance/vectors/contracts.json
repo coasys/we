@@ -11589,7 +11589,25 @@
             "chosen": "",
             "id": "inspector",
             "label": "Inspector",
-            "options": []
+            "options": [],
+            "recordOptions": [
+              {
+                "editable": false,
+                "entity": "StateOfAffair",
+                "fromSpace": false,
+                "icon": "flag",
+                "id": "project-management--goal",
+                "name": "Goal"
+              },
+              {
+                "editable": false,
+                "entity": "WorkItem",
+                "fromSpace": false,
+                "icon": "check-square",
+                "id": "project-management--item",
+                "name": "Work item"
+              }
+            ]
           },
           {
             "accepts": {
@@ -11677,13 +11695,6 @@
                 "icon": "kanban",
                 "id": "project-management--board",
                 "name": "Board"
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "check-square",
-                "id": "project-management--item",
-                "name": "Work item"
               }
             ]
           },
