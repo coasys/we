@@ -64,7 +64,9 @@ when there is no `args`.
 - A path naming nothing in the bag (no such store, no such action, or one the bag does not grant)
   does nothing, and nothing else breaks. A validator reports an unknown store or action.
 
-**How an action ends.** Every `$invoke` ends one of three ways, whatever the action: a record write,
+### How an action ends
+
+Every `$invoke` ends one of three ways, whatever the action: a record write,
 a declared operation, a workflow move, a host action. Each has a list of handlers:
 
 | Ends      | Means                                                                | Runs        | `result` is                                   |
