@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 
 import { designSystemKeys } from '@we/design-utils';
-import type { FunctionDeclaration, JSDoc, Type } from 'ts-morph';
+import type { FunctionDeclaration, JSDoc, Symbol as TsSymbol, Type } from 'ts-morph';
 import { Node, Project } from 'ts-morph';
 
 import type { ComponentEntry, PropEntry } from '../types.js';
@@ -56,6 +56,7 @@ function extractFromDir(project: Project, dir: string, source: 'components' | 'w
       seen.add(name);
 
       const props: PropEntry[] = [];
+      const shapes: Record<string, string> = {};
       for (const sym of paramType.getProperties()) {
         const decl = sym.getDeclarations()[0];
         if (!decl) continue;
@@ -67,18 +68,13 @@ function extractFromDir(project: Project, dir: string, source: 'components' | 'w
         let typeText = sym.getTypeAtLocation(decl).getText(decl);
         const optional = !!(sym.getFlags() & 16777216); // ts.SymbolFlags.Optional
         if (optional) typeText = typeText.replace(/ \| undefined$/, '');
-        const deprecated = sym
-          .getJsDocTags()
-          .find((tag) => tag.getName() === 'deprecated')
-          ?.getText()
-          .map((part) => part.text)
-          .join('')
-          .trim();
+        const deprecated = docTag(sym, 'deprecated');
+        collectShapes(sym.getTypeAtLocation(decl), decl, shapes);
         props.push({
           name: sym.getName(),
           type: typeText,
           optional,
-          default: undefined,
+          default: docTag(sym, 'default'),
           ...(deprecated !== undefined ? { deprecated } : {}),
         });
       }
@@ -99,11 +95,65 @@ function extractFromDir(project: Project, dir: string, source: 'components' | 'w
         superclass: superclassTag || undefined,
         props: ownProps,
         source,
+        ...(Object.keys(shapes).length ? { shapes } : {}),
       });
     }
   }
 
   return entries;
+}
+
+/** The text of one JSDoc tag on a prop; empty where the tag says nothing, absent where there is none. */
+function docTag(sym: TsSymbol, name: string): string | undefined {
+  return sym
+    .getJsDocTags()
+    .find((tag) => tag.getName() === name)
+    ?.getText()
+    .map((part) => part.text)
+    .join('')
+    .trim();
+}
+
+/** A type with more fields than this has a page of its own, and one line would not say it. */
+const MAX_SHAPE_FIELDS = 20;
+
+/**
+ * The fields of the workspace types a prop takes, by the name its type is printed with, so a reader
+ * can write the value. Types of data only: a callback's parameters are handed over, not written.
+ */
+function collectShapes(type: Type, at: Node, shapes: Record<string, string>): void {
+  const text = (part: Type) => part.getText(at).replace(/import\("[^"]*"\)\./g, '');
+  const element = type.getArrayElementType();
+  if (element) return collectShapes(element, at, shapes);
+
+  const symbol = type.getAliasSymbol() ?? type.getSymbol();
+  const declared = symbol?.getDeclarations()[0];
+  const ours = !!declared && !declared.getSourceFile().getFilePath().includes('/node_modules/');
+
+  if (type.isUnion()) {
+    const alias = ours ? type.getAliasSymbol()?.getName() : undefined;
+    const parts = type.getUnionTypes();
+    const objects = parts.filter(
+      (part) => (part.isObject() || part.isIntersection()) && !part.getCallSignatures().length,
+    );
+    if (alias && objects.length > 1 && !(alias in shapes)) shapes[alias] = parts.map(text).join(' | ');
+    for (const part of objects) collectShapes(part, at, shapes);
+    return;
+  }
+  if (!(type.isObject() || type.isIntersection()) || type.getCallSignatures().length) return;
+  if (!symbol || !ours) return;
+  if (!Node.isInterfaceDeclaration(declared) && !Node.isTypeAliasDeclaration(declared)) return;
+
+  const fields = type.getProperties();
+  if (symbol.getName() in shapes || !fields.length || fields.length > MAX_SHAPE_FIELDS) return;
+  const written = fields.flatMap((field) => {
+    const fieldType = field.getTypeAtLocation(at);
+    const data = !fieldType.getNonNullableType().getCallSignatures().length;
+    const optional = field.isOptional();
+    const name = text(fieldType).replace(optional ? / \| undefined$/ : /$^/, '');
+    return data ? [`${field.getName()}${optional ? '?' : ''}: ${name}`] : [];
+  });
+  if (written.length) shapes[symbol.getName()] = `{ ${written.join(', ')} }`;
 }
 
 /** Look for an @ai JSDoc tag on the function, then fall back to the Props type declaration. */

@@ -210,7 +210,7 @@ symptoms worth recognising, all of which have happened here:
 To find what is stale rather than guessing:
 
 ```sh
-for d in $(find packages -name dist -maxdepth 3 -type d | grep -v node_modules); do
+for d in $(find packages -name dist -maxdepth 4 -type d | grep -v node_modules); do
   p=$(dirname $d)
   [ -f "$d/index.js" ] && [ -n "$(find $p/src -newer $d/index.js -name '*.ts*' 2>/dev/null | head -1)" ] && echo "STALE: $p"
 done

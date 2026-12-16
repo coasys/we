@@ -302,7 +302,7 @@ symptoms worth recognising, all of which have happened here:
 To find what is stale rather than guessing:
 
 \`\`\`sh
-for d in $(find packages -name dist -maxdepth 3 -type d | grep -v node_modules); do
+for d in $(find packages -name dist -maxdepth 4 -type d | grep -v node_modules); do
   p=$(dirname $d)
   [ -f "$d/index.js" ] && [ -n "$(find $p/src -newer $d/index.js -name '*.ts*' 2>/dev/null | head -1)" ] && echo "STALE: $p"
 done
@@ -316,15 +316,15 @@ export named X" for something that plainly is exported is the tell.
 export const schemaValidation = `
 ### Running Schema Validation (no build needed)
 
-During codebase work, use the \`pnpm validate\` script in \`schema-system/shared\` — it runs
-the validator directly from TypeScript source via \`tsx\`, so no build step is required:
+During codebase work, run this from the repository root, as CI does. It runs the validator directly
+from TypeScript source via \`tsx\`, so no build step is required:
 
 \`\`\`sh
-pnpm --filter @we/schema-shared validate
+pnpm validate:schemas
 \`\`\`
 
 This validates every \`.schema.ts\` under \`packages/app-shell/src/shared/schemas/\`,
-\`packages/templates/\` (shell, default, views and showcase) and \`packages/module-system/\`. Route and
+\`packages/templates/\` and \`packages/module-system/\`, and the bundles in \`bundles/\`. Route and
 section files that are not named \`.schema.ts\` are still covered, because the template that composes
 them is — the walk descends into whatever a validated schema imports.
 
@@ -438,8 +438,7 @@ That is the whole reason for the split: the accretion pressure that produced for
 lands where a docblock and a registry entry absorb it.
 
 **Common mistake:** rebuilding a library function out of operators. \`count(filter(arr, { id: val })) > 0\`
-is \`val in arr\` — hmm, no: it is \`arr.exists(x, x.id == val)\`; \`val in arr\` tests the values
-themselves. Read the library table in the schema reference before composing.
+is \`arr.exists(x, x.id == val)\`; \`val in arr\` tests the values themselves. Read the library table in the schema reference before composing.
 
 **Common mistake:** \`count(local.items) > 0\` as a \`$if\` condition. Conditions use truthiness; \`0\`
 is falsy, so \`count(local.items)\` alone is the condition. Keep the comparison where a prop wants a
@@ -458,7 +457,7 @@ export const packageConventions = `
 Each package may have a \`CONVENTIONS.md\` at its root with package-specific rules.
 Always read \`CONVENTIONS.md\` before creating or modifying files in that package.
 
-Key packages with conventions files:
+\`docs/contributing/surfaces.md\` links every conventions file. The ones most often needed:
 - \`packages/design-system/2-themes/THEME_AUTHORING.md\` — **read this before writing or editing a
   theme.** A theme is an object of numbers, not a stylesheet: polarity plus a lightness range, hues
   as OKLCH angles (blue is 263, not 220), saturation as a fraction of what the hue can hold, and
@@ -485,7 +484,7 @@ const space = await Space.create(perspective, {
   uuid: crypto.randomUUID(),
   name: 'My Space',
   description: 'A description',
-  visibility: 'public',
+  discovery: 'listed',
 });
 \`\`\`
 
@@ -526,7 +525,7 @@ await space.removeTaskStates(taskState);     // remove<RelationName>(instance or
 await space.setTaskStates([first, second]);  // set<RelationName>(list) — replaces the whole relation
 \`\`\`
 
-Accessor names derive from the \`@HasMany\` property name: e.g. \`taskStates\` → \`addTaskStates\` / \`removeTaskStates\` / \`setTaskStates\`. There is no \`get\` accessor: the property holds the ids, and \`include\` (below) loads the records.
+Accessor names derive from the to-many relation's name in the manifest, for the relations its \`methodRelations\` lists: e.g. \`taskStates\` → \`addTaskStates\` / \`removeTaskStates\` / \`setTaskStates\`. There is no \`get\` accessor: the property holds the ids, and \`include\` (below) loads the records.
 
 **Anti-pattern — do not use:**
 \`\`\`ts
@@ -544,7 +543,7 @@ const space = await Space.create(perspective, { uuid: crypto.randomUUID(), name:
 
 ### Include / Projection Patterns
 
-Relations declared with \`@HasMany\` or \`@HasOne\` can be eagerly loaded or counted
+Relations declared in an entity's manifest can be eagerly loaded or counted
 in the same query using the \`include\` option on \`findAll\` / \`findOne\`.
 
 **Eager-load a relation (full instances)**
@@ -596,7 +595,7 @@ include: {
     from: 'signals',
     where: {
       signalTypeId: { $: "find(local.signalTypes, { slug: 'like' }).id" },
-      author: { $: 'me.did' },
+      author: { $: 'identity.ownDids' },
     },
     limit: 1,
   },
@@ -732,7 +731,7 @@ The \`on:eventname\` syntax is Solid's escape hatch for adding a direct \`addEve
   <we-text>{opt.label}</we-text>
 </we-menu-item>
 
-// ❌ Wrong — 'on:click' is not in the generated type (TypeScript error)
+// ❌ Wrong — a press is not a choice: \`select\` is the item's own event, and it also fires from the keyboard
 <we-menu-item value={opt.value} on:click={() => handleSelect(opt)}>
 
 // ❌ Unreliable — onClick uses Solid delegation which may not reach elements

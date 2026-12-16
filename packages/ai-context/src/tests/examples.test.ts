@@ -2,35 +2,36 @@
  * The reference's examples are copied, so each is held to what the code it describes does.
  */
 import { CORE_DEFS, CORE_MANIFEST } from '@we/entities/manifest';
-import { buildValidationContext, type ContextData, validateSemantic } from '@we/schema-shared';
+import {
+  buildValidationContext,
+  type ContextData,
+  validateSemantic,
+  validateStructure,
+  withEntities,
+} from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
 import contextJson from '../../context.json';
+import { referenceSections } from '../assembler.js';
+import { contributionSurfaces } from '../fragments/contribution-surfaces.js';
 import { designSystemProps } from '../fragments/design-system-props.js';
 import * as devPatterns from '../fragments/dev-patterns.js';
+import { panels } from '../fragments/panels.js';
 import { patterns } from '../fragments/patterns.js';
+import { routing } from '../fragments/routing.js';
+import { rules } from '../fragments/rules.js';
 import { schemaOperators } from '../fragments/schema-operators.js';
 import { storePatterns } from '../fragments/store-patterns.js';
 import { generateStoresText } from '../fragments/stores.js';
-
-type Json = Record<string, unknown>;
+import type { AssembledContext } from '../types.js';
+import { asNode, examplesIn, isShorthand, type Json, objectAt } from './jsonExamples.js';
 
 /** The first JSON object written after `heading` — braces matched outside strings. */
 function exampleAfter(fragment: string, heading: string): Json {
   const from = fragment.indexOf(heading);
   if (from < 0) throw new Error(`no "${heading}" in the fragment`);
-  const start = fragment.indexOf('{', from);
-  let depth = 0;
-  let inString = false;
-  for (let i = start; i < fragment.length; i++) {
-    const char = fragment[i];
-    if (inString) {
-      if (char === '\\') i++;
-      else if (char === '"') inString = false;
-    } else if (char === '"') inString = true;
-    else if (char === '{') depth++;
-    else if (char === '}' && --depth === 0) return JSON.parse(fragment.slice(start, i + 1)) as Json;
-  }
+  const written = objectAt(fragment, fragment.indexOf('{', from));
+  if (written) return JSON.parse(written) as Json;
   throw new Error(`unterminated example after "${heading}"`);
 }
 
@@ -119,5 +120,145 @@ describe('prose examples', () => {
     const named = /fontWeight: '(\w+)'` \(normal\)/.exec(designSystemProps)?.[1] ?? '';
     const weights = contextJson.tokens.find((category) => category.name === 'font.weight');
     expect((weights?.values as Record<string, string> | undefined)?.[named]).toBe('400');
+  });
+});
+
+/**
+ * Every JSON example in the reference, run through the validator.
+ *
+ * An author copies these, so one the validator refuses is a mistake taught. Warnings count: a prop or
+ * a member that does not exist is only a warning, and it is still wrong to teach.
+ *
+ * What this cannot see: an example that validates and does the wrong thing (a path that leaves the
+ * space, a record type the template never meets), an example written as TypeScript, and prose.
+ */
+describe('every JSON example in the reference', () => {
+  /** Names an example uses for something of the author's own. */
+  const STAND_INS = {
+    entities: ['EntityName', 'MyBlock', 'Sighting'],
+    components: ['SomeCard'],
+    stores: ['store', 'myStore', 'listStore'],
+  };
+
+  /**
+   * Examples that are part of something, and are not checked as they stand: each is found by how it
+   * starts, with why. An example that is wrong on purpose is marked in the text instead, with WRONG
+   * on its own line or the line above.
+   */
+  const FRAGMENTS: [starts: string, why: string][] = [
+    ['{ "theme": { "$": "theme.overrides" } }', 'a prop'],
+    ['{ "en": { "opening"', 'a message table'],
+    ['{ "one": "{count} entry"', "one message's plural forms"],
+    ['{ "contracts": { "navigation"', 'the value of meta.requires'],
+    ['{ "host.sidebar"', 'the value of meta.requires.parts'],
+    ['{ "core": "^1" }', 'the value of meta.requires.catalogs'],
+    ['{ "path": "$views" }', 'a route'],
+    ['{ "subject": "record"', 'an entry of meta.draws'],
+    ['{ "subject": "space"', 'an entry of meta.draws'],
+    ['{ "dataset": { "$": "currentDataset" } }', 'a component prop, which takes the dataset itself'],
+    ['{ "author": { "$"', 'a where clause'],
+    ['{ "respondsTo": true }', 'an include'],
+    ['{ "$replies":', 'an include'],
+    ['{ "$descendants":', 'an include'],
+    ['{ "thread": true }', 'an include'],
+    ['{ "messages": { "include"', 'an include'],
+    ['{ "name": "type", "push"', 'the value of syncParam'],
+    ['{ "when": { "$": "local.draft', 'the value of leaveGuard'],
+    ['{ "anchorId": { "$"', 'part of a scope'],
+    ['{ "condition": { "$": "count(local.signalTypes)', 'a prop of $if'],
+    ['{ "$if": { "condition", "then", "else" } }', 'the key names alone'],
+    ['{ "Sighting": "https:', 'the value of meta.requires.recordTypes'],
+    ['{ "dataset": "weApp.spaces.rootDataset" }', "an operation's second argument"],
+    ['{ "preview":', "an operation's second argument"],
+    ['{ "replacesPreview":', "an operation's second argument"],
+    ['{ "history":', "an operation's second argument"],
+    ['{ "bg":', 'a prop'],
+    ['{ "width":', 'a size'],
+    ['{ "id": "key", "node"', 'an entry of meta.panels'],
+    ['{ "id": "settings", "module"', 'an entry of meta.panels'],
+    ['{ "id": "page", "closable"', 'an entry of meta.panels'],
+    ['{ "right": { "frame"', 'the value of meta.edges'],
+    [
+      '{ "$queries": { "produced": { "entity": { "$": "recordTypes.interpretable" }, "scope"',
+      'its local is declared above it',
+    ],
+    [
+      '{ "type": "we-modal", "props": { "size": "lg", "close": { "$setLocal": "composeOpen"',
+      'its local is declared above it',
+    ],
+    ['{ "type": "$if", "props": { "condition": { "$": "local.display.mediaRelation', 'its local is declared above it'],
+    ['{ "$invoke": "ops.core.example"', 'an operation that does not exist, for the shape of a call'],
+    ['{ "type": "we-drop-zone"', "the Pocket's own panel, which may call an action its module keeps private"],
+  ];
+
+  const live = contextJson as unknown as ContextData;
+  const sections = referenceSections({
+    ...(contextJson as unknown as AssembledContext),
+    fragments: {
+      schemaOperators: schemaOperators([], []),
+      designSystemProps,
+      stores: generateStoresText(live.storeEntries),
+      storePatterns,
+      patterns,
+      routing,
+      panels,
+      rules,
+    },
+  });
+  const texts: Record<string, string> = {
+    ...Object.fromEntries(Object.entries(sections).filter(([, text]) => typeof text === 'string')),
+    contributionSurfaces,
+    ...devPatterns,
+  } as Record<string, string>;
+
+  const oneLine = (text: string) => text.replace(/\s+/g, ' ');
+  const examples = Object.entries(texts).flatMap(([section, text]) =>
+    examplesIn(text).map((example) => ({ ...example, section, line: oneLine(example.text) })),
+  );
+  const fragmentOf = (line: string) => FRAGMENTS.find(([starts]) => line.startsWith(starts));
+  const complete = examples.filter(
+    (example) => !example.lead.includes('WRONG') && !isShorthand(example) && !fragmentOf(example.line),
+  );
+  const known = {
+    ...withEntities(context, STAND_INS.entities),
+    storeNames: new Set([...context.storeNames, ...STAND_INS.stores]),
+    componentNames: new Set([...context.componentNames, ...STAND_INS.components]),
+  };
+
+  const faultsIn = (node: Json) => {
+    const found = [...validateStructure(node).errors, ...validateSemantic(node, known).errors];
+    return found.map((fault) => `${fault.path}: ${fault.message}`);
+  };
+
+  it('is JSON', () => {
+    expect(complete.filter((example) => !example.value).map(({ section, line }) => `${section}: ${line}`)).toEqual([]);
+  });
+
+  it('is something a template can hold, or is marked as a fragment', () => {
+    const unplaced = complete.filter((example) => example.value && !asNode(example.value));
+    expect(unplaced.map(({ section, line }) => `${section}: ${line}`)).toEqual([]);
+  });
+
+  it('passes the validator', () => {
+    const refused = complete.flatMap(({ section, line, value }) => {
+      const node = value && asNode(value);
+      const faults = node ? faultsIn(node) : [];
+      return faults.length ? [{ section, example: line, faults }] : [];
+    });
+    expect(refused).toEqual([]);
+    expect(complete.length).toBeGreaterThan(100);
+  });
+
+  it('marks no fragment that is not there', () => {
+    const unused = FRAGMENTS.filter(([starts]) => !examples.some((example) => example.line.startsWith(starts)));
+    expect(unused).toEqual([]);
+  });
+
+  it('refuses what the validator does, when written as an example', () => {
+    const faults = (text: string) => examplesIn(text).flatMap((example) => faultsIn(asNode(example.value!)!));
+    expect(faults('{ "$query": { "entity": "Channel", "dataset": { "$": "currentDataset" } } }')).not.toEqual([]);
+    expect(faults('{ "type": "we-text", "props": { "size": "600" } }')).not.toEqual([]);
+    expect(faults('{ "$": "spaceSettings.notAMember" }')).not.toEqual([]);
+    expect(faults('{ "type": "we-text", "props": { "fontSize": "600" } }')).toEqual([]);
   });
 });

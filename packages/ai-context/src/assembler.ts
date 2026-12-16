@@ -162,41 +162,28 @@ function formatComponentRegistry(primitives: PrimitiveEntry[], components: Compo
     }
   }
 
-  // Components
-  const comps = components.filter((c) => c.source === 'components');
-  if (comps.length > 0) {
-    lines.push('');
-    lines.push('@we/components:');
-    for (const comp of comps) {
-      const desc = comp.description ? ` — ${demoteHeadings(comp.description)}` : '';
-      const superHint = comp.superclass ? ` (${comp.superclass})` : '';
-      lines.push(`- ${comp.name}${superHint}${desc}`);
-      if (comp.props.length > 0) {
-        const propList = comp.props.map((p) => {
-          const opt = p.optional ? '?' : '';
-          return `${p.name}${opt}: ${p.type}`;
-        });
-        lines.push(`  Props: ${propList.join(', ')}`);
-      }
-    }
+  // Components, under the package each is imported from.
+  const packages = new Map<string, ComponentEntry[]>();
+  for (const component of components) {
+    const name = component.package ?? `@we/${component.source}`;
+    packages.set(name, [...(packages.get(name) ?? []), component]);
   }
-
-  // Widgets
-  const widgets = components.filter((c) => c.source === 'widgets');
-  if (widgets.length > 0) {
-    lines.push('');
-    lines.push('@we/widgets:');
-    for (const w of widgets) {
-      const desc = w.description ? ` — ${demoteHeadings(w.description)}` : '';
-      const superHint = w.superclass ? ` (${w.superclass})` : '';
-      lines.push(`- ${w.name}${superHint}${desc}`);
-      if (w.props.length > 0) {
-        const propList = w.props.map((p) => {
+  for (const [name, list] of packages) {
+    lines.push('', `${name}:`);
+    for (const component of list) {
+      const desc = component.description ? ` — ${demoteHeadings(component.description)}` : '';
+      const superHint = component.superclass ? ` (${component.superclass})` : '';
+      lines.push(`- ${component.name}${superHint}${desc}`);
+      if (component.props.length > 0) {
+        const propList = component.props.map((p) => {
           const opt = p.optional ? '?' : '';
-          return `${p.name}${opt}: ${p.type}`;
+          const def = p.default ? ` = ${p.default}` : '';
+          return `${p.name}${opt}: ${p.type}${def}`;
         });
         lines.push(`  Props: ${propList.join(', ')}`);
       }
+      // Beside the component rather than in one list, since two components may name different types alike.
+      for (const [shape, fields] of Object.entries(component.shapes ?? {})) lines.push(`  ${shape}: ${fields}`);
     }
   }
 
@@ -274,7 +261,7 @@ function formatEntities(models: EntityEntry[]): string {
     */
     'A `json` field holds a structured value — a list or an object, read and written as one, never as',
     'text to parse — and is not a queryable value. The space settings among them (`Space.enabledViews`,',
-    '`Space.moduleSettings`, …) are read through the spaceStore members that resolve them. `TextBlock.marks` is the',
+    '`Space.moduleSettings`, …) are read through the members that resolve them (`navigation.viewNav`, `spaceSettings.myModuleSettings`). `TextBlock.marks` is the',
     'one worth knowing: it holds inline structure over `text` as standoff annotations — a list of',
     '`{ start, end, type, ...data }` ranges, offsets in Unicode **code points** — with types `strong`,',
     '`em`, `underline`, `strike`, `code`, `link` (`href`), `nodeLink` and `mention` (`did`). A block',
@@ -353,13 +340,13 @@ function formatOperations(operations: OperationEntry[]): string {
     '(said for the person) and result.why (notFound, not-permitted, a check the operation names, …), and',
     'the person is told in a toast either way.',
     '',
-    'An operation that writes is a write for the rule above: it runs only when somebody asked for it.',
+    'An operation that writes runs only when somebody asked for it: from a handler, never on load.',
     'One that deletes or takes records out of a relation is confirmed by the host first, as',
     'record.delete is — do not put a confirmation of your own in front of it. A template reaches an',
     'operation only where it could make the same writes one at a time. One that writes a record of a',
     'type chosen when it is called (any record type, any block type) is judged on each call by the',
     'record it is handed: the same call may delete a post and be refused a task state, failing with',
-    'result.code notGranted.',
+    'result.why notGranted.',
     '',
     'To show what an operation would write while somebody is still choosing (a colour under the',
     'pointer, a value while a slider moves), PREVIEW it: the same call with { "preview": "<key>" } as',
