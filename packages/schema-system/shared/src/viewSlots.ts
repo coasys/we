@@ -114,8 +114,10 @@ export function drawsOf(view: Pick<TemplateSchema, 'meta'> | undefined): ViewDra
  * always does, and a test of the subject's entity or kind where the slot takes any record and the
  * view draws one entity.
  */
-export function fitOf(draws: ViewDraws, accepts: ViewDraws, subject: string): string | null {
+export function fitOf(draws: ViewDraws, accepts: ViewDraws, subject: string, slot?: string): string | null {
   if (draws.subject !== accepts.subject) return null;
+  // A view made for one slot is offered by that slot alone; asked with no slot, only the type is compared.
+  if (draws.slot && slot !== undefined && draws.slot !== slot) return null;
   if (draws.subject !== 'record') return '';
   const tests: string[] = [];
   if (draws.entity) {
@@ -134,11 +136,12 @@ export function slotCandidates(
   accepts: ViewDraws,
   views: readonly SlotView[],
   subject = 'subject',
+  slot?: string,
 ): { view: SlotView; when: string }[] {
   const out: { view: SlotView; when: string }[] = [];
   for (const view of views) {
     const fits = drawsOf(view.schema)
-      .map((draws) => fitOf(draws, accepts, subject))
+      .map((draws) => fitOf(draws, accepts, subject, slot))
       .filter((when): when is string => when !== null);
     if (!fits.length) continue;
     // Any entry that fits outright makes the view fit outright.
@@ -298,7 +301,7 @@ function expandSlot(
   // Inside the `$each`, so every condition below reads the bound name rather than the expression again.
   const own = slotOwnView(props);
   const candidates = [
-    ...slotCandidates(props.accepts, views, 'subject').filter(({ view }) => view.id !== own?.id),
+    ...slotCandidates(props.accepts, views, 'subject', props.id).filter(({ view }) => view.id !== own?.id),
     ...(own ? [{ view: own, when: '' }] : []),
   ];
   const byId = new Map(candidates.map((candidate) => [candidate.view.id, candidate]));
@@ -382,7 +385,7 @@ export function describeDraws(draws: ViewDraws): string {
  * what the slot is showing now, for a slot that takes any record, where fit depends on it.
  */
 export function refusedChoice(
-  slot: Pick<ViewSlotInfo, 'label' | 'accepts'>,
+  slot: Pick<ViewSlotInfo, 'label' | 'accepts'> & Partial<Pick<ViewSlotInfo, 'id'>>,
   views: readonly SlotView[],
   viewId: string,
   subject?: { entity?: string; kind?: string },
@@ -392,12 +395,15 @@ export function refusedChoice(
   const name = view.schema.meta?.name ?? view.id;
   const draws = drawsOf(view.schema);
   const fits = draws.some((entry) => {
-    const when = fitOf(entry, slot.accepts, 'subject');
+    const when = fitOf(entry, slot.accepts, 'subject', slot.id);
     if (when === null) return false;
     if (!when || !subject) return true;
     return (!entry.entity || entry.entity === subject.entity) && (!entry.kind || entry.kind === subject.kind);
   });
   if (fits) return null;
+  // Made for another part: it draws what this one shows, and is not offered here.
+  if (draws.some((entry) => entry.slot && entry.slot !== slot.id && fitOf(entry, slot.accepts, 'subject') !== null))
+    return `“${name}” is made for another part of the space, so ${slot.label} shows its own view.`;
   const shown = subject?.entity
     ? describeDraws({ subject: 'record', entity: subject.entity, ...(subject.kind ? { kind: subject.kind } : {}) })
     : describeDraws(slot.accepts);

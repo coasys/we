@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 
 import { createSpace } from '../steps/space.mjs';
-import { openCall, showCanvas } from './canvas.mjs';
+import { showCanvas } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical } from './context.mjs';
 import { DNA, installDnaThroughUi, expectWorkflows, spacePerspective } from './dna.mjs';
 import { untilItem } from './flows.mjs';
@@ -18,6 +18,7 @@ import {
   openOnCanvas,
   openSpacePath,
   recordOf,
+  treeRow,
 } from './steps.mjs';
 import { V4_CALL } from './stub-llm.mjs';
 
@@ -44,15 +45,18 @@ vertical('V4 decide flow: two approvals', (v) => {
       perspective,
     );
     await expectWorkflows(alice.ports, perspective);
-    // Loaded, not reached through the tree: the app reads a space's flows when the space opens
-    // and after its own writes, so flows another client installed show on the next load.
-    // Each flow has a page of its own, which names it. No page lists them: the sidebar does.
+    // Loaded first: the app reads a space's flows when the space opens and after its own writes, so
+    // flows another client installed show on the next load. Each flow is a row under Social DNA, in the
+    // bundle that brings it, and opens a page of its own, which names it.
+    await openSpacePath(alice.page, shared);
+    await treeRow(alice.page, new RegExp(`^${DNA.name}\\b`), 'Social DNA')
+      .first()
+      .press('ArrowRight', { timeout: 60_000 });
     for (const flow of DNA.workflows) {
-      await openSpacePath(alice.page, shared, `/workflows?flow=${encodeURIComponent(flow.name)}`);
-      await alice.page
-        .getByText(flow.label ?? flow.name, { exact: true })
+      await treeRow(alice.page, new RegExp(`^${flow.label ?? flow.name}$`), 'Social DNA')
         .first()
-        .waitFor({ timeout: 60_000 });
+        .click({ timeout: 60_000 });
+      await alice.page.waitForURL((url) => url.searchParams.get('flow') === flow.name, { timeout: 60_000 });
     }
   });
 
@@ -171,10 +175,10 @@ vertical('V4 decide flow: two approvals', (v) => {
     // The record's card on the canvas names its workflow and the state it is in: "Decide · Decided".
     await openSpacePath(alice.page, shared);
     await showCanvas(alice.page);
-    // The Feed's canvas draws the call as one node; what it found is in the call's own view.
-    const canvas = await openCall(alice.page);
-    if (STUB) await canvas.getByText(question.title).first().waitFor({ timeout: 60_000 });
-    await canvas.getByText(`${FLOW.name} · ${GATED}`).first().waitFor({ timeout: 60_000 });
+    // The space's canvas holds what the call found, in its tray until somebody places it. A call is
+    // not a card there.
+    await alice.page.getByText(question.title).first().waitFor({ timeout: 60_000 });
+    await alice.page.getByText(`${FLOW.name} · ${GATED}`).first().waitFor({ timeout: 60_000 });
   });
 
   v.todo('the ring diagram of the flow, with "YOU ARE HERE" on the current step');

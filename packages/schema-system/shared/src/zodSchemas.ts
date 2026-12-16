@@ -545,6 +545,7 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
               .regex(/^[A-Z][A-Za-z0-9]*$/)
               .optional(),
             kind: z.string().optional(),
+            slot: z.string().optional(),
           })
           .strict(),
       )
@@ -598,7 +599,7 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
         parts: versionedIds.optional(),
         optionalParts: versionedIds.optional(),
         catalogs: versionedIds.optional(),
-        models: z.record(z.string(), z.string()).optional(),
+        recordTypes: z.record(z.string(), z.string()).optional(),
         workflows: z.record(z.string(), z.string()).optional(),
         operations: z.record(z.string(), z.string()).optional(),
       })

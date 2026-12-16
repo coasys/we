@@ -89,19 +89,20 @@ function pageHtml(cards) {
   const drawn = cards.map((spec, at) => card({ ...spec, at })).join('');
   return `<!doctype html>
 <style>
-  /* The rules that decide whether Playwright calls a card visible. Copied from GraphView.scss:
-     the node is a zero-size anchor; the card drawn on it is the box. The real cards are inert and
-     the canvas surface hit-tests them; here the card takes the press, so the test can see which
-     box was asked for. */
+  /* The rules that decide whether Playwright calls a card visible, and where a press lands. Copied
+     from GraphView.scss: the node is a zero-size anchor; the card drawn on it is the box. The cards
+     are inert, and the canvas surface over them takes the press and hit-tests the cards itself. */
   .we-graph__node { position: absolute; top: 0; left: 0; width: 0; height: 0; pointer-events: none; }
   .we-graph__card {
     position: absolute; left: 0; top: 0; transform: translate(-50%, -50%);
     width: var(--node-width, 200px); height: var(--node-height, 140px);
-    pointer-events: auto;
   }
+  .we-graph__surface { position: fixed; inset: 0; }
+  /* The sidebar is beside the canvas, not under it. */
+  we-tree { position: relative; z-index: 1; display: inline-block; }
 </style>
-<we-tree><div role="tree" aria-label="This space"><div role="treeitem">Canvas</div></div></we-tree>
-<div class="we-graph"><div class="we-graph__nodes">${drawn}</div></div>`;
+<we-tree><div role="tree" aria-label="Knowledge"><div role="treeitem">Coasys team</div></div></we-tree>
+<div class="we-graph"><div class="we-graph__nodes">${drawn}</div><div class="we-graph__surface"></div></div>`;
 }
 
 /** Job 85044's canvas, in the order the trace's DOM held the cards. */
@@ -189,7 +190,17 @@ describe('openOnCanvas on the canvas the graph draws', () => {
       document.addEventListener(
         'click',
         (event) => {
-          const node = event.target instanceof Element ? event.target.closest('.we-graph__node') : null;
+          // As the surface does: the card whose box holds the press. A press on anything else (the
+          // call window over the canvas) reaches no card.
+          const onSurface = event.target instanceof Element && event.target.matches('.we-graph__surface');
+          const hit = [...document.querySelectorAll('.we-graph__card')].find((box) => {
+            if (!onSurface) return false;
+            const r = box.getBoundingClientRect();
+            return (
+              event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom
+            );
+          });
+          const node = hit?.closest('.we-graph__node');
           document.documentElement.dataset.opened = node ? `${node.dataset.type}|${node.dataset.id}` : 'miss';
         },
         true,
@@ -219,6 +230,15 @@ describe('openOnCanvas on the canvas the graph draws', () => {
 
   it('opens the stub tier’s Task, not another card under the same title (V5)', async () => {
     expect(await opened(stubCanvas(), TASK, { type: 'Task', carrying: OWNER })).toBe('Task|task-taken');
+  });
+
+  // The floating call window stays up over a canvas in a call. The Task's card (centre 280, 440) is
+  // under it at its centre and upper third; the press goes to the part a person can see.
+  it('opens a card the floating call window partly covers', async () => {
+    const window =
+      '<div class="we-call-stage" style="position: fixed; left: 230px; top: 380px; width: 370px; height: 220px; z-index: 2"></div>';
+    const html = stubCanvas().replace('<div class="we-graph">', `${window}<div class="we-graph">`);
+    expect(await opened(html, TASK, { type: 'Task', carrying: OWNER })).toBe('Task|task-taken');
   });
 
   // A snapshot that lost nodes would call a canvas unmoved while one of them moved.

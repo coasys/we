@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createSpace } from '../steps/space.mjs';
 import { until, vertical, world } from './context.mjs';
 import { shaclNames, spacePerspective } from './dna.mjs';
-import { joinButton, openSpacePath, openSpaceSettings, treeRow } from './steps.mjs';
+import { joinButton, openSpacePath, openSpaceSettings, spaceTree, treeRow } from './steps.mjs';
 
 const SPACE = 'Coasys team';
 
@@ -25,10 +25,15 @@ vertical('V1 space: create, invite, join', (v) => {
     await page.getByText('Feed', { exact: true }).first().waitFor({ timeout: 120_000 });
     await page.getByText('A space starts with a conversation').first().waitFor();
     await page.getByText('Nothing said here yet.', { exact: false }).first().waitFor();
-    // Flows at the top is what is running; the flows written are under Social DNA, which has no count.
-    for (const row of [/^Feed/, /^Canvas$/, /^Calls/, /^Flows/, /^Social DNA$/]) {
+    // Three trees: Knowledge, whose first row is the space itself (it opens the canvas); the Space list
+    // (the Feed and the calls); and Social DNA, with a row for "This space".
+    for (const row of [/^Feed/, /^Calls/]) {
       await treeRow(page, row).first().waitFor({ timeout: 30_000 });
     }
+    await treeRow(page, /\S/, 'Knowledge').first().waitFor({ timeout: 30_000 });
+    await treeRow(page, /^This space\b/, 'Social DNA')
+      .first()
+      .waitFor({ timeout: 30_000 });
     // The members are a strip of faces above the search, not a group of the tree.
     await page.getByRole('button', { name: 'People', exact: true }).first().waitFor({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Send to the space' }).waitFor();
@@ -64,11 +69,17 @@ vertical('V1 space: create, invite, join', (v) => {
     // keyboard, as the tree is.
     const { page } = alice;
     await openSpacePath(page, shared, '/dna');
-    for (const group of [/^Social DNA$/, /^This space\b/]) {
-      await treeRow(page, group).first().press('ArrowRight', { timeout: 60_000 });
-    }
-    for (const row of [/^Shapes$/, /^Flows$/, /^Views$/]) {
-      await treeRow(page, row).first().waitFor({ timeout: 30_000 });
+    await treeRow(page, /^This space\b/, 'Social DNA')
+      .first()
+      .press('ArrowRight', { timeout: 60_000 });
+    // The headings are labels over rows, not rows: they are not tree items, so they are found by text.
+    for (const heading of ['Shapes', 'Flows', 'Views']) {
+      // Every bundle holds the same headings; the visible one is under the row that was opened.
+      await spaceTree(page, 'Social DNA')
+        .getByText(heading, { exact: true })
+        .filter({ visible: true })
+        .first()
+        .waitFor({ timeout: 30_000 });
     }
     // WE's vocabulary classes are not in the tree; the page of one is opened by its address.
     await openSpacePath(page, shared, '/dna?dna=model%7CTaskState');

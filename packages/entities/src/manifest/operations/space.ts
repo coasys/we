@@ -156,16 +156,23 @@ const ADMIN_ONLY_INTERPRETING = {
   notAdmin: 'Only whoever administers this space can change how its own conversation is interpreted.',
 };
 
+/** An `admin` grant no revocation names: one that stands. */
+const STANDS = '!revocations.exists(r, r.grant == g.id)';
+
 /** Whether the invoker administers the space, from its standing `admin` grants and its own record. */
 const ADMINISTERS =
-  'adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || ' +
-  '(!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)';
+  `adminGrants.exists(g, ${STANDS} && g.agent == last(invokerDids)) || ` +
+  `(!adminGrants.exists(g, ${STANDS}) && count(administered) > 0 && first(administered).author in invokerDids)`;
 
-/** The space's `admin` grants and its own record, and the check refusing an invoker who does not administer it. */
+/**
+ * The space's `admin` grants, the revocations taking any back, and its own record, and the check
+ * refusing an invoker who does not administer it.
+ */
 const adminOnly = (when?: string): OperationStep[] => {
   const only = when ? { when: { $: when } } : {};
   return [
     { find: { as: 'adminGrants', entity: 'RoleGrant', where: { role: 'admin' } }, ...only },
+    { find: { as: 'revocations', entity: 'RoleRevocation' }, ...only },
     { find: { as: 'administered', entity: 'Space' }, ...only },
     { check: { condition: { $: ADMINISTERS }, error: 'notAdmin' }, ...only },
   ];

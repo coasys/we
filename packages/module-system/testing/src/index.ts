@@ -366,14 +366,17 @@ export function fakePresence(options: { self?: string } = {}) {
   const peers = new Map<string, Peer>();
   const published: Activity[] = [];
   const cleared: { type: string; id?: string }[] = [];
+  /** The types published with `pins: false`: what follows focus rather than holding the tab. */
+  const unpinned = new Set<string>();
   const peer = (agentId: string): Peer =>
     peers.get(agentId) ??
     (peers.set(agentId, { agentId, liveness: 'active', activities: [] } as unknown as Peer), peers.get(agentId)!);
 
   const kernel: PresenceKernel = {
     peers: () => [...peers.values()],
-    setActivity: (activity) => {
+    setActivity: (activity, options) => {
       published.push(activity);
+      if (options?.pins === false) unpinned.add(activity.type);
       const me = peer(self) as unknown as { activities: Activity[] };
       const idOf = (a: Activity) => (a as { id?: string }).id;
       me.activities = [
@@ -394,6 +397,7 @@ export function fakePresence(options: { self?: string } = {}) {
     kernel,
     published,
     cleared,
+    unpinned,
     /** Put an activity on a peer, as if it had arrived. */
     publish: (agentId: string, activity: Activity) => {
       const row = peer(agentId) as unknown as { activities: Activity[] };

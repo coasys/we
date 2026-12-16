@@ -7,7 +7,7 @@
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
-import { getEntity, RoleGrant, Space, TaskState } from '@we/entities';
+import { getEntity, RoleGrant, RoleRevocation, Space, TaskState } from '@we/entities';
 import type { LiveQuery } from '@we/query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -266,7 +266,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     // Somebody else made admin, and every grant of this person's taken away: having made the space no longer counts.
     await RoleGrant.create(handle, { role: 'admin', agent: 'did:test:somebody' });
     for (const grant of (await RoleGrant.findAll(handle)) as RoleGrant[])
-      if (grant.agent !== 'did:test:somebody') await RoleGrant.delete(handle, grant.id);
+      if (grant.agent !== 'did:test:somebody') await RoleRevocation.create(handle, { grant: grant.id });
     // A form sends every field it shows; the approvals left as they were are not a change of them.
     await built.op('updateTaskState', { slug: 'review', name: 'In review', approvals: 2, approverKind: '' });
     expect(built.vocabulary.members.taskStates()).toMatchObject([{ slug: 'review', name: 'In review', approvals: 2 }]);

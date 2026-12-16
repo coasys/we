@@ -2642,14 +2642,15 @@ const coasysBar = (): Scenario => {
 };
 
 /**
- * A running call's bar: Live, the way to the interpretation panel and the transcript export at its end,
- * in Glow.
+ * A running call's bar: Live, the Interpretation drawer's button and the transcript export at its end,
+ * in Glow. The drawer's state is the call page's own local, so the bar is drawn inside one here.
  */
 const coasysCallBar = (live = true): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
   return {
     node: {
       type: 'Column',
+      $localState: { drawer: { type: 'string', initial: '' } },
       theme: glow,
       props: { width: '900px', bg: 'page' },
       children: [
@@ -2667,14 +2668,10 @@ const coasysCallBar = (live = true): Scenario => {
       modules: {
         call: { liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [] },
         transcribe: {
-          interpretationOpen: false,
           exportTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id),
         },
       },
-      spaceStore: {
-        activeModules: ['call', 'transcribe'],
-        launchModule: (id: string) => ((globalThis as { __launched?: string }).__launched = id),
-      },
+      spaceStore: { activeModules: ['call', 'transcribe'] },
     },
   };
 };
@@ -3693,8 +3690,9 @@ const spacePeople = (): Scenario => ({
     RoleGrant: [
       { id: 'g1', role: 'admin', agent: 'did:test:ann' },
       { id: 'g2', role: 'moderator', agent: 'did:test:ann' },
-      { id: 'g3', role: 'moderator', agent: 'did:test:ben', revokedAt: '2026-11-01T00:00:00.000Z' },
+      { id: 'g3', role: 'moderator', agent: 'did:test:ben' },
     ],
+    RoleRevocation: [{ id: 'v1', grant: 'g3' }],
   },
   stores: {
     datasetStore: { currentDataset: { id: 'space-1' } },

@@ -28,6 +28,7 @@ import {
   GROUP_PAGES,
   IN_CANVAS,
   INSPECTOR_PANEL,
+  MADE_CANVASES,
   ROW_ID,
   SELECTED_EXPR,
   showDna,
@@ -158,10 +159,17 @@ const KNOWLEDGE_QUERIES = {
     when: { $: SPACE_CANVAS },
   },
   knowledgeLinks: { entity: 'Relationship', select: ['source', 'target'], limit: 1000, subscribe: true },
+  // The canvases somebody made, a row each under the space's own.
+  madeCanvases: MADE_CANVASES,
 };
 
-/** Placements whose card loaded. */
-const PLACED = 'local.knowledgePlacements.filter(p, p.node && p.node.id)';
+/**
+ * Placements whose card loaded. A call, a channel or a canvas is a place rather than a card: one that
+ * holds a placement from before (a call card dragged on the canvas) is left out, else it reads as
+ * the kind's bare name, "Collection".
+ */
+const PLACED =
+  "local.knowledgePlacements.filter(p, p.node && p.node.id && !(p.node.kind in ['call', 'channel', 'board', 'canvas']))";
 
 /** Truthy when `id` has a connection to another card on the canvas, so it sits under that card. */
 const POINTS_ON = (id: string) =>
@@ -217,6 +225,19 @@ const knowledgeRoot = treeRow({
   expandable: true,
   children: [knowledgeItems],
 });
+
+/** The canvases somebody made, a row each, by title: pressed, one opens (`ROW_PAGE`). Not nodes of the space's tree. */
+const canvasRows: SchemaNode = {
+  type: '$each',
+  props: { items: { $: `local.madeCanvases.filter(c, c.id != (${SPACE_CANVAS}))` }, as: 'madeCanvas' },
+  children: [
+    treeRow({
+      value: { $: "'canvas|' + madeCanvas.id" },
+      label: { $: "madeCanvas.title ? madeCanvas.title : 'Untitled canvas'" },
+      icon: 'squares-four',
+    }),
+  ],
+};
 
 /** A call still running carries a Live tag, so the way back into it is on the row. */
 export const LIVE = 'find(modules.call.liveCalls, { recordId: call.id })';
@@ -316,7 +337,7 @@ const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => ({
  * part, named in the host's dialog and edited where it is drawn. See `viewSlot` in `paths.ts`.
  */
 /** Where each part of the space that has a page of its own is, for a view row to go to. */
-const SLOT_PAGES = `{ canvas: '/canvas', channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }`;
+const SLOT_PAGES = `{ canvas: '/canvas', channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows', plan: '/plan' }`;
 
 /** Show a view in its part, for this reader, and go to that part — `slot` and `view` are expressions. */
 const showViewIn = (slot: string, view: string): SchemaProp[] => [
@@ -340,10 +361,24 @@ const VIEW_OF = "split(event.detail.value, '|')[2]";
 
 /**
  * Every view of every slot, as `{ slot, option }`: what a view row draws. They are listed under Social DNA,
- * where they are edited; a view a bundle brings would sit under its bundle, but a bundle does not say
- * which views it brings, so they all sit under "This space".
+ * where they are edited. A view a bundle brings sits under its bundle (`bundleViews`); the rest, the
+ * space's own, sit under "This space".
  */
-const ALL_VIEWS = 'flat(spaceSettings.viewSlots.map(s, s.options.map(o, { slot: s, option: o })))';
+const EVERY_VIEW = 'flat(spaceSettings.viewSlots.map(s, s.options.map(o, { slot: s, option: o })))';
+
+/** The views no bundle brought: the space's own. */
+const ALL_VIEWS = `${EVERY_VIEW}.filter(e, !weApp.bundles.installed.exists(b, e.option.id in b.views))`;
+
+/**
+ * The part of the space a bundle's views are shown in: the plan. A view that draws the space fits every
+ * part that shows the space, so a bundle's views would be listed once per part; they are listed in this
+ * one, where the bundle's row opens them.
+ */
+const BUNDLE_VIEW_SLOT = 'plan';
+
+/** A bundle's views, as `{ slot, option }`, for its row to list. */
+const bundleViews = (bundle: string) =>
+  `${EVERY_VIEW}.filter(e, e.slot.id == '${BUNDLE_VIEW_SLOT}' && e.option.id in ${bundle}.views)`;
 
 /**
  * The views the space has placed in its Space list, in its order, each as `{ slot, option }`. The list
@@ -373,13 +408,14 @@ const placeDropped: SchemaProp = {
  * editing needs the host's editor (`shell`). In the Space list it is taken out again, by whoever runs the
  * space. Both are pressed to show the view in its part. Reads the entry as `entry`.
  */
-const viewRow = (opts: { placed?: boolean; nested?: boolean; grab?: boolean }): SchemaNode =>
+const viewRow = (opts: { placed?: boolean; nested?: boolean; grab?: boolean; bare?: boolean }): SchemaNode =>
   treeRow({
     ...(opts.nested ? { nested: true } : {}),
     ...(opts.grab ? { grab: true } : {}),
     // Its own prefix in the Space list, so a view placed there lights that row and not also its row under Views.
     value: { $: `'${opts.placed ? 'placed' : 'view'}|' + ${VIEW_PAIR}` },
-    label: { $: opts.placed ? 'entry.option.name' : "entry.option.name + ' · ' + entry.slot.label" },
+    // Under a bundle's row every view is in the one part the bundle's views are listed in, so its name says enough.
+    label: { $: opts.placed || opts.bare ? 'entry.option.name' : "entry.option.name + ' · ' + entry.slot.label" },
     icon: { $: 'entry.option.icon' },
     actions: opts.placed
       ? [
@@ -415,7 +451,7 @@ const viewRow = (opts: { placed?: boolean; nested?: boolean; grab?: boolean }): 
  * list takes them. Everyone else gets plain rows. `entries` is an expression for the `{ slot, option }`
  * list, and `under` says the rows go under a bundle's row, in its `children` slot.
  */
-const viewList = (entries: string, under: boolean): SchemaNode => {
+const viewList = (entries: string, under: boolean, bare = false): SchemaNode => {
   const placed = !under;
   const rows = (drag: boolean): SchemaNode => ({
     type: '$each',
@@ -426,9 +462,9 @@ const viewList = (entries: string, under: boolean): SchemaNode => {
             type: 'div',
             // A native box: `we-sortable` reads `data-we-id` from the DOM. Not a tab stop of its own: the tree's rows are.
             props: { 'data-we-id': { $: VIEW_PAIR }, tabindex: -1, style: { width: '100%' } },
-            children: [viewRow({ placed, grab: true })],
+            children: [viewRow({ placed, grab: true, bare })],
           }
-        : viewRow({ placed, nested: under }),
+        : viewRow({ placed, nested: under, bare }),
     ],
   });
   return {
@@ -619,7 +655,7 @@ const bundleRow = (opts: {
                   type: '$if',
                   props: { condition: { $: `count(${opts.views}) > 0` }, then: partHeading(opts.key, 'Views') },
                 },
-            viewList(opts.views, true),
+            viewList(opts.views, true, !opts.own),
           ]
         : []),
     ],
@@ -629,6 +665,22 @@ const bundleRow = (opts: {
 const addBundle = newButton('Add a bundle', {
   $invoke: 'shell.openView',
   args: ['marketplace', { $: "weApp.spaces.marketplaceConfigured ? '/templates' : '/examples'" }],
+});
+
+/** Knowledge's +: make a canvas in the space and open it. */
+const newCanvas = newButton('New canvas', {
+  $invoke: 'record.create',
+  args: [
+    'CollectionBlock',
+    { kind: 'canvas', title: 'Untitled canvas' },
+    { parent: { id: { $: 'spaceSettings.currentSpace.root' }, relation: 'children', entity: 'CollectionBlock' } },
+  ],
+  onSuccess: [
+    {
+      $invoke: 'navigation.navigate',
+      args: [{ $: "navigation.spacePath + '/canvas'" }, { $: '{ query: { canvas: result.id } }' }],
+    },
+  ],
 });
 
 const socialDnaRows: SchemaNode[] = [
@@ -645,6 +697,7 @@ const socialDnaRows: SchemaNode[] = [
         version: 'bundle.version',
         shapes: bundleShapes('bundle'),
         flows: bundleFlows('bundle'),
+        views: bundleViews('bundle'),
       }),
     ],
   },
@@ -698,7 +751,8 @@ const shutOnPhone = closeWhenCompact(
  * page was lit.
  */
 export const ROW_PAGE = [
-  `event.detail.value == '${KNOWLEDGE_ROOT}' ? { path: navigation.spacePath + '/canvas' }`,
+  `event.detail.value == '${KNOWLEDGE_ROOT}' ? { path: navigation.spacePath + '/canvas', query: { canvas: 'space' } }`,
+  `: startsWith(event.detail.value, 'canvas|') ? { path: navigation.spacePath + '/canvas', query: { canvas: ${ROW_ID} } }`,
   `: startsWith(event.detail.value, 'item|') ? { path: navigation.spacePath + '/canvas', query: { card: split(event.detail.value, '|')[2], cardType: split(event.detail.value, '|')[1] } }`,
   `: event.detail.value in [${GROUP_PAGES.map((p) => `'group|${p}'`).join(', ')}] ? { path: navigation.spacePath + '/' + ${ROW_ID} }`,
   `: startsWith(event.detail.value, 'bundle|') ? { path: navigation.spacePath + '/dna', query: { ${DNA_PARAM}: 'all' } }`,
@@ -706,6 +760,8 @@ export const ROW_PAGE = [
   `: startsWith(event.detail.value, 'channel|') ? { path: ${channelPath(ROW_ID)} }`,
   `: startsWith(event.detail.value, 'call|') ? { path: ${callPath(ROW_ID)} }`,
   `: startsWith(event.detail.value, 'workflow|') ? { path: ${FLOWS_PAGE}, query: { flow: ${ROW_ID} } }`,
+  // A view placed in the Space list: its part's page, showing that view (`view-<slot>`), as pressing it does.
+  `: startsWith(event.detail.value, 'placed|') && ${SLOT_PAGES}[${VIEW_SLOT_OF}] ? { path: navigation.spacePath + ${SLOT_PAGES}[${VIEW_SLOT_OF}], query: put({}, 'view-' + ${VIEW_SLOT_OF}, ${VIEW_OF}) }`,
   `: ''`,
 ].join(' ');
 
@@ -1079,7 +1135,18 @@ const section = (title: string, icon: string, label: string, rows: SchemaNode[],
         The caret at the end: a row is a place, pressed to go there, and the caret beside its count
         is the one thing that folds. Guides drop from each row's glyph, so a lead's width is given.
       */
-      props: { label, selected: { $: SELECTED_EXPR }, onSelect, onRowDrag, caret: 'end', lead: TREE_LEAD },
+      props: {
+        label,
+        selected: { $: SELECTED_EXPR },
+        // Others' faces on the rows they are on, and where this person is told to them: every section
+        // says the same row, and the module publishes it only when it changes.
+        presence: { $: 'modules.live.peopleAt' },
+        onSelectedChange: { $invoke: 'modules.live.setWhere', args: [{ $: 'event.detail.value' }] },
+        onSelect,
+        onRowDrag,
+        caret: 'end',
+        lead: TREE_LEAD,
+      },
       children: rows,
     },
   ],
@@ -1112,7 +1179,7 @@ export const treeSection: SchemaNode = {
       type: 'Column',
       props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '200', gap: '300' },
       children: [
-        section('Knowledge', 'graph', 'Knowledge', [knowledgeRoot]),
+        section('Knowledge', 'graph', 'Knowledge', [knowledgeRoot, canvasRows], newCanvas),
         section('Space', 'squares-four', 'This space', [feedRow, calls, placedViewList]),
         section('Social DNA', 'dna', 'Social DNA', socialDnaRows, addBundle),
       ],

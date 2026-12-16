@@ -39,6 +39,26 @@ describe('a template session', () => {
     expect(words(session.current())).toEqual(['Hello', 'World']);
   });
 
+  it('lists every name an edit makes the template use in its requires, at the IRI the host gives it', () => {
+    const declaring = starter();
+    (declaring as { meta: Record<string, unknown> }).meta.requires = { contracts: {}, catalogs: { core: '^1' } };
+    const session = createTemplateSession({ schema: declaring, validationContext });
+    const batch = session.apply([
+      call('c1', [
+        insert({
+          type: 'we-button',
+          props: { onClick: { $invoke: 'record.create', args: ['TaskBlock', { title: 'x' }] } },
+          children: ['Add'],
+        }),
+      ]),
+    ]);
+
+    expect(batch.refused).toBeUndefined();
+    expect((batch.candidate as { meta: { requires: Record<string, unknown> } }).meta.requires.recordTypes).toEqual({
+      TaskBlock: 'we://TaskBlock',
+    });
+  });
+
   it('tells the model what became of the template ahead of what its patches did', () => {
     const session = createTemplateSession({ schema: starter(), validationContext });
     const batch = session.apply([call('c1', [insert({ type: 'we-text', children: ['World'] })])]);

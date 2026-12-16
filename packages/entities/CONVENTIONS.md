@@ -272,21 +272,28 @@ why it is not a declared relation. `RelationshipType` and `SignalType` are the m
 
 ---
 
-## Type Discriminators (`@Flag`)
+## What a record is: its type statement
 
-Every model must have a `@Flag` as its first property. The `@Flag` decorator writes a constant triple that uniquely identifies the model type — essential for filtering mixed graph results.
+Every record says what it is with one statement, `rdf:type` and its record type's IRI, as the Records
+spec's RDF reading has it (`docs/spec/records/rdf.md`). A manifest declares nothing for it: the type's
+IRI is its namespace followed by its name (`we://TaskBlock` for a core type), and the generated class
+writes it with the graph SDK's `@Flag`, which takes any predicate and value:
 
 ```ts
-@Flag({ through: 'we://flag', value: 'we://location_block' })
-flag: string = '';
+@Model({ name: 'LocationBlock', namespace: 'we://' })
+export class LocationBlock extends WeNode {
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://LocationBlock' })
+  flag: string = '';
 ```
 
 Rules:
 
-- Always use `we://flag` as the `through` predicate — **never `we://type`** (that is a content property on some models)
-- The `value` follows the pattern `we://<snake_case_model_name>`
-- The TypeScript property must be named `flag` to avoid clashing with content `type` properties
-- Always the **first property** in the class, before any `@Property` or `@HasMany`
+- Never write it by hand: `pnpm --filter @we/backend-ad4m generate:classes` emits it from the manifest,
+  and the manifest compiler writes the same statement for a module's or a space's types.
+- An abstract type has none (it has no records of its own). A type from a vocabulary outside WE whose
+  records carry no type statement says `typed: false`, and is then known by its required fields.
+- The class names its namespace (`@Model({ namespace })`), or the SDK would take the type
+  statement's `http://www.w3.org/…` for it.
 
 ---
 
@@ -360,7 +367,7 @@ invoker`: a post written on the person's other computer would be somebody else's
 - **Ids.** A created record's id is derived from the invocation and the step (`deriveRecordId`), a
   `forEach` contributing each item's key (the loop's `key` expression when it has one, else
   `item.id`, else `item.key`), never its position. Give every list item a stable key.
-- **What it may not do:** write `Policy`, `Role` or `RoleGrant`, call itself through any chain of
+- **What it may not do:** write `Policy`, `Role`, `RoleGrant` or `RoleRevocation`, call itself through any chain of
   calls, or reach a host function. What stays code is listed in the operations format: uploads,
   derived fields, diffs and merges, service calls, optimistic holds and undo.
 - **Checking.** `validateOperations(manifest, { namespace, external, operations })` is the static

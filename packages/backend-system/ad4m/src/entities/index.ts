@@ -32,6 +32,7 @@ export * from './Relationship';
 export * from './RelationshipType';
 export * from './Role';
 export * from './RoleGrant';
+export * from './RoleRevocation';
 export * from './Shape';
 export * from './Signal';
 export * from './SignalType';
@@ -49,6 +50,7 @@ export * from './Theme';
 export * from './Topic';
 export * from './TypeStyle';
 export * from './VideoBlock';
+export * from './Wiring';
 export { WeNode } from './WeNode';
 
 // Type-only, and load-bearing: importing the conformance assertions is what places them in every

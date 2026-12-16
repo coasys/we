@@ -21,9 +21,9 @@ import { FILE_STORAGE_LANGUAGE } from '@we/entities';
  *
  * Append only. A restore is a new save and so a new version; nothing here is ever rewritten.
  */
-@Model({ name: 'TemplateVersion' })
+@Model({ name: 'TemplateVersion', namespace: 'we://' })
 export class TemplateVersion extends Ad4mModel {
-  @Flag({ through: 'we://flag', value: 'we://template_version' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://TemplateVersion' })
   flag: string = '';
 
   /** The id of the template this is a version of: its `slug`, which is what a template is addressed by. */

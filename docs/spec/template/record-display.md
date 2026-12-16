@@ -56,6 +56,10 @@ type settles it (`boolean`, `number`, `date`, `datetime`, `json`, `file`), and `
 > form replaced the editing code for any declared type; the display replaces the showing code. With
 > both, a type is declaration and templates all the way down, and can be shared as data.
 
+> **Label.** A manifest entity MAY set `display.label`, the name people read for a type whose class name
+> is not the word they use (`StateOfAffair` shown as "Goal"). It decides `label`; the class name stays the
+> type's identity. Hosts derive it in one place, `typeLabel`.
+
 > **Pending.** WE's own record types carry `label`, `icon`, the name property and `display.fields` as
 > keys of its manifest rather than as `we:` annotations. Reading both, with the annotation winning,
 > comes with the record-types document export.
