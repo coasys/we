@@ -84,3 +84,6 @@ packages/app-shell/eval/results/
 .seed-build/
 # The seed's product name, identifier and icons for Tauri, merged in with --config on every build.
 apps/we-tauri/src-tauri/tauri.seed.conf.json
+
+# Rust build output, wherever a crate is built: gigabytes, and left behind when a crate moves out.
+target/
