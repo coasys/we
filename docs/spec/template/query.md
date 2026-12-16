@@ -75,8 +75,9 @@ as `local.<name>Status`: the one shape every read has
 ([Host contracts: read status](../host-contracts/README.md#read-status)). It reads `loading` until
 the first answer, `ready` with it, `stale` while the query is asked again over the rows it holds (an
 operand changed; those rows stand until the new ones arrive), and `error`, with `why`, when the first
-read of the question asked failed. Rows held from the question before it then go, since they answer
-something else: the result is `[]`. `answered(local.<name>Status)` is true from the first answer or failure on, which is
+read of the question asked failed, or the query was refused (over several entities, when every one of
+them was). Rows held from the question before it then go, since they answer something else: the result
+is `[]`. `answered(local.<name>Status)` is true from the first answer or failure on, which is
 when an empty list may say "none". Both are read-only: a handler that writes one does nothing.
 
 `$queries` and `$localState` share the `local` names, and a node MUST NOT declare one name in both.
@@ -89,9 +90,8 @@ back through `local`.
 ---
 
 Implemented by: [`SchemaRenderer.tsx`](../../../packages/schema-system/frameworks/solid/src/SchemaRenderer.tsx)
-(`$queries`, `createQuerySignal`). Two statuses are not right in WE yet: a query its backend refuses
-stays `loading` rather than `error`, and one whose dataset or record type stops resolving keeps its
-last status over `[]`.
+(`$queries`, `createQuerySignal`). One status is not right in WE yet: a
+query whose dataset or record type stops resolving keeps its last status over `[]`.
 Pinned by: [`semanticValidation.test.ts`](../../../packages/schema-system/shared/tests/semanticValidation.test.ts),
 [`queryToken.test.tsx`](../../../packages/schema-system/frameworks/solid/tests/queryToken.test.tsx) (a hoisted
 query's read status).

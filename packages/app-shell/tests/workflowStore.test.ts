@@ -81,6 +81,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
+    vi.restoreAllMocks();
   });
 
   /** Builds the store with a workflow over `record` started. */
@@ -174,6 +175,50 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const store = mount();
       expect(store.listLoaded()).toBe(false);
       await vi.waitFor(() => expect(store.listLoaded()).toBe(true));
+      expect(store.listRead()).toEqual({ state: 'ready' });
+    });
+
+    it('reads error, with why, when the first read fails, and ready once one answers', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await workflowPort.install(dataset, { ...REVIEW, name: 'Review' });
+      const list = vi.spyOn(workflowPort, 'list').mockRejectedValue(new Error('node unreachable'));
+      const store = mount();
+      expect(store.listRead()).toEqual({ state: 'loading' });
+      await vi.waitFor(() => expect(store.listRead()).toEqual({ state: 'error', why: 'node unreachable' }));
+
+      // Still no answer the second time, so still an error and not an earlier list that stands.
+      await store.refreshWorkflows();
+      expect(store.listRead().state).toBe('error');
+
+      list.mockRestore();
+      await store.refreshWorkflows();
+      expect(store.listRead()).toEqual({ state: 'ready' });
+      expect(store.list()).toHaveLength(1);
+    });
+
+    it('keeps the list it holds when a later read fails, as stale', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await workflowPort.install(dataset, { ...REVIEW, name: 'Review' });
+      const store = mount();
+      await vi.waitFor(() => expect(store.list()).toHaveLength(1));
+
+      vi.spyOn(workflowPort, 'list').mockRejectedValue(new Error('node unreachable'));
+      await store.refreshWorkflows();
+      expect(store.listRead()).toEqual({ state: 'stale', why: 'node unreachable' });
+      expect(store.list()).toHaveLength(1);
+    });
+
+    it('does not answer a space whose list failed with the list of the space before it', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await workflowPort.install(dataset, { ...REVIEW, name: 'Review' });
+      const store = mount();
+      await vi.waitFor(() => expect(store.list()).toHaveLength(1));
+
+      vi.spyOn(workflowPort, 'list').mockRejectedValue(new Error('node unreachable'));
+      setSpace({ id: 'space-2' });
+      await store.refreshWorkflows();
+      expect(store.listRead().state).toBe('error');
+      expect(store.list()).toEqual([]);
     });
   });
 

@@ -113,8 +113,8 @@ Implemented by: [`SchemaRenderer.tsx`](../../../packages/schema-system/framework
 (the `$single` branch).
 Pinned by: render vector `render.single.no-backend`;
 [`boundValues.test.tsx`](../../../packages/schema-system/frameworks/solid/tests/boundValues.test.tsx)
-(an expression). WE does not honour a query's [`when`](query.md#unresolved-operands-and-when) in a
-`$single` yet: it asks at once.
+(an expression), [`queryToken.test.tsx`](../../../packages/schema-system/frameworks/solid/tests/queryToken.test.tsx)
+(a query's [`when`](query.md#unresolved-operands-and-when)).
 
 > **Planned.** Vectors for `$single` with an answer, which need a data source in the renderer suite.
 
@@ -349,11 +349,11 @@ Pinned by: render vectors `render.view-slot.default` and `render.view-slot.choic
 
 Asks the host for the profile of the person `did` names, and draws all of its children, in order,
 with it bound once it has arrived. Draws nothing while `did` is not text or the profile has not
-arrived. What a profile holds is the [identity profile](../host-contracts/members.md#identity)'s.
+arrived, including when `did` changes from a person already drawn: one person's profile MUST NOT
+stand in for another's. What a profile holds is the [identity profile](../host-contracts/members.md#identity)'s.
 
 ---
 
 Implemented by: [`SchemaRenderer.tsx`](../../../packages/schema-system/frameworks/solid/src/SchemaRenderer.tsx)
-(the `$agent` branch). When `did` changes, WE goes on drawing the last person's profile until the
-new one arrives.
-Pinned by: render vector `render.agent.profile`.
+(the `$agent` branch).
+Pinned by: render vectors `render.agent.profile` and `render.agent.person-changes`.

@@ -262,9 +262,10 @@ app and call the executor. An app listed in the seed's `apps` may share the scre
 iframe's `allow`, and `main.js` grants the permission to the seed apps' own ports. Other embedded
 pages are refused.
 
-The permission covers the ports a packaged build gives the apps, not their dev servers. In
-development an app loaded from `paths.devServer` on another port is therefore refused the camera, the
-microphone and the screen, and the terminal logs `[we] refused …`. Test those in a packaged build.
+The permission covers the ports a packaged build gives the apps. In development it also covers each
+`paths.devServer` the seed names, and only on `localhost`: an app served from any other address,
+`127.0.0.1` included, loads without the camera, the microphone and the screen, and the terminal logs
+`[we] refused …`.
 
 ## Troubleshooting
 
@@ -323,7 +324,7 @@ node scripts/ensure-electron.cjs
 ### Screen Sharing Not Working
 
 - Look for `[we] refused …` in the terminal: the page asking is not WE or one of the seed's apps, or
-  it is an app on its dev server (see [Screen sharing](#screen-sharing))
+  it is an app on a dev server that is not on `localhost` (see [Screen sharing](#screen-sharing))
 - Closing the picker without choosing counts as a cancelled share
 
 ### Build Fails

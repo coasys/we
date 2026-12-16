@@ -5945,6 +5945,111 @@
       ]
     },
     {
+      "id": "render.agent.person-changes",
+      "note": "$agent draws nobody once `did` names a person whose profile has not arrived, or nobody at all, and the person again once it names them",
+      "template": {
+        "type": "Column",
+        "children": [
+          {
+            "type": "$agent",
+            "props": {
+              "did": {
+                "$": "app.author"
+              },
+              "as": "who"
+            },
+            "children": [
+              {
+                "type": "we-text",
+                "children": [
+                  {
+                    "$": "who.name"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "data": {
+        "app": {
+          "author": "did:ann"
+        }
+      },
+      "identities": {
+        "did:ann": {
+          "did": "did:ann",
+          "name": "Ann"
+        }
+      },
+      "steps": [
+        {
+          "op": "data",
+          "store": "app",
+          "member": "author",
+          "value": "did:unknown"
+        },
+        {
+          "op": "data",
+          "store": "app",
+          "member": "author",
+          "value": "did:ann"
+        },
+        {
+          "op": "data",
+          "store": "app",
+          "member": "author",
+          "value": null
+        }
+      ],
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "we-text",
+                  "children": ["Ann"]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column"
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "we-text",
+                  "children": ["Ann"]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column"
+            }
+          ],
+          "actions": []
+        }
+      ]
+    },
+    {
       "id": "render.panels.outlet",
       "note": "a $panels outlet is handed to the host as a lane, its props untouched",
       "template": {
