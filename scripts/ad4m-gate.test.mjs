@@ -205,7 +205,7 @@ describe('the waiting-on-ad4m label', () => {
 describe('the lockfile integrity check', () => {
   const url = (name) => `https://pkg.pr.new/coasys/ad4m/@coasys/${name}@${UNMERGED}`;
   const lock = (integrity) =>
-    ['ad4m', 'ad4m-connect']
+    ['ad4m']
       .map((name) =>
         integrity
           ? `    resolution: {integrity: sha512-x, tarball: ${url(name)}}`

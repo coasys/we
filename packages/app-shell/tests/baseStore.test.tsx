@@ -393,7 +393,7 @@ describe('baseStore, the connection', () => {
   /*
     A browser already signed in before the app asked anything before a session: it has chosen, though
     nothing is remembered here. Without this, every such browser (and WE's live end-to-end suites,
-    which sign a browser in as ad4m-connect leaves it) would be asked where to connect.
+    which sign a browser in as the Coasys Connect page leaves it) would be asked where to connect.
   */
   it('goes straight to the place the device is already signed in to, when none was chosen here', async () => {
     const { store, handedOff, platform } = make(host({ signedInTo: () => 'server:a' }));

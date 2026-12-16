@@ -245,13 +245,13 @@ The executor's log (`executor.log`) is written there at the end of every run.
 The job runs only after that PR merges. Until then, no nightly runs this suite. The job does two
 things:
 
-1. It overrides `@coasys/ad4m` and `@coasys/ad4m-connect` with tarballs packed from the ad4m commit under
-   test. To do this, it replaces the `pnpm.overrides` entries in the root `package.json` with
-   `file:` paths to the `.tgz` files, and then runs `pnpm install` and `pnpm build:web`.
+1. It overrides `@coasys/ad4m` with a tarball packed from the ad4m commit under
+   test. To do this, it replaces the `pnpm.overrides` entry in the root `package.json` with
+   a `file:` path to the `.tgz` file, and then runs `pnpm install` and `pnpm build:web`.
 2. It sets `AD4M_EXECUTOR` to the executor built from that same commit. The suite then runs that
    binary instead of downloading the pinned one.
 
-The client, the app's connect UI and the executor then all come from the same commit. The job gives
+The client and the executor then both come from the same commit. The job gives
 the real tier a model endpoint on its runner (see the PR for the model and its context window).
 The job's `test` step does not pass a speech server, so its transcript comes from the stub server
 unless `COASYS_SPACES_TRANSCRIPTION_BASE_URL` is set in the job's environment. The stub tier needs
