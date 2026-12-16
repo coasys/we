@@ -1505,6 +1505,13 @@ function RenderNode(
             return;
           }
 
+          // A query that waits, as in `createQuerySignal`: asked while its operands have no value, the
+          // pruned `where` would match every record and the first of them would be drawn.
+          if (descriptor.when !== undefined && !deepResolveTokens(descriptor.when, stores, effectiveContext)) {
+            setHasItem(false);
+            return;
+          }
+
           const resolvedParams = deepResolveTokens(descriptor.params, stores, effectiveContext) as Record<
             string,
             unknown

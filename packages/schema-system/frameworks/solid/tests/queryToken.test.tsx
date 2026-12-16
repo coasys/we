@@ -1056,6 +1056,56 @@ describe('a hoisted query’s read status', () => {
   });
 });
 
+describe('$single over a query that waits', () => {
+  /*
+    An operand with no value is pruned, so a `$single` asked before its subject is chosen asks for
+    every record and draws whichever comes first. `when` is how the template says not to ask yet.
+  */
+  it('asks nothing and draws nothing until `when` is truthy, and again once it is not', async () => {
+    const [chosen, setChosen] = createSignal<string | null>(null);
+    const findAll = vi.fn((_dataset: unknown, _options: unknown) => Promise.resolve([{ id: 't1', title: 'Chosen' }]));
+    const stores = {
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
+      $getEntity: () => ({ query: vi.fn(), findAll }),
+      navigation: {
+        get chosen() {
+          return chosen();
+        },
+      },
+    };
+    const node = {
+      type: '$single',
+      props: {
+        item: {
+          $query: {
+            entity: 'Task',
+            subscribe: false,
+            where: { id: { $: 'navigation.chosen' } },
+            when: { $: 'navigation.chosen' },
+          },
+        },
+        as: 'task',
+      },
+      children: [{ type: 'span', children: [{ $: 'task.title' }] }],
+    } as unknown as SchemaNode;
+    const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
+    await tick();
+    expect(findAll).not.toHaveBeenCalled();
+    expect(container.textContent).toBe('');
+
+    setChosen('t1');
+    await tick();
+    expect(findAll).toHaveBeenCalledTimes(1);
+    expect(findAll.mock.calls[0][1]).toMatchObject({ where: { id: 't1' } });
+    expect(container.textContent).toBe('Chosen');
+
+    setChosen(null);
+    await tick();
+    expect(findAll).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toBe('');
+  });
+});
+
 describe('$query over several entities', () => {
   /*
     `entity: ['TaskBlock', 'EventBlock']` — one question over records of more than one kind. Backends
