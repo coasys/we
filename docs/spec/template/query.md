@@ -75,7 +75,7 @@ as `local.<name>Status`: the one shape every read has
 ([Host contracts: read status](../host-contracts/README.md#read-status)). It reads `loading` until
 the first answer, `ready` with it, `stale` while the query is asked again over the rows it holds (an
 operand changed; those rows stand until the new ones arrive), and `error`, with `why`, when the first
-read failed or the query was refused. `answered(local.<name>Status)` is true from the first answer or failure on, which is
+read failed or the query was refused (over several entities, when every one of them was). `answered(local.<name>Status)` is true from the first answer or failure on, which is
 when an empty list may say "none". Both are read-only: a handler that writes one does nothing.
 
 `$queries` and `$localState` share the `local` names, and a node MUST NOT declare one name in both.

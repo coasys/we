@@ -42,10 +42,14 @@ export function trustedOrigins({
 
   // In development an app that names its own server is loaded from there instead: the same address
   // `resolveAppUrl` builds in `@we/app-shell`'s desktop platform. An entry with no port is skipped,
-  // since `http://localhost` alone is an origin nobody named.
+  // since `http://localhost` alone is an origin nobody named. So is one on any other host: whatever
+  // the seed says, this list decides who holds the camera and may take over the window, and only this
+  // machine's own servers may. Read from the parsed address, so a port cannot smuggle a host in.
   if (development) {
     for (const server of appDevServers) {
-      if (server?.port) add(`http://${server.host || 'localhost'}:${server.port}`);
+      if (!server?.port) continue;
+      const url = `http://${server.host || 'localhost'}:${server.port}`;
+      if (isLocalhost(url)) add(url);
     }
   }
 
@@ -75,6 +79,15 @@ export function safeOrigin(url) {
     return url ? new URL(url).origin : null;
   } catch {
     return null;
+  }
+}
+
+/** Whether a URL is on `localhost` itself, by that name: not a name that merely contains it. */
+function isLocalhost(url) {
+  try {
+    return new URL(url).hostname === 'localhost';
+  } catch {
+    return false;
   }
 }
 

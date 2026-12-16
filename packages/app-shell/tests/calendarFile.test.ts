@@ -21,4 +21,9 @@ describe('calendarFile', () => {
     expect(lines).toContain('LOCATION:Hall\\; left \\\\ right');
     expect(lines).toContain('DESCRIPTION:One\\;\\ntwo');
   });
+
+  it('leaves no line break of any kind in a value, a lone carriage return included', () => {
+    const url = calendarFile({ title: 'One\rtwo\r\nthree\nfour', start: '2026-12-13T10:30:00Z' });
+    expect(linesOf(url)).toContain('SUMMARY:One\\ntwo\\nthree\\nfour');
+  });
 });

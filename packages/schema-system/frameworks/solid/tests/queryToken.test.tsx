@@ -1006,6 +1006,16 @@ describe('a hoisted query’s read status', () => {
       /Model "Nope" is not available/,
     ],
     ['the backend cannot run it', { entity: 'Task' }, { $queryAdapter: undefined }, /no \$queryAdapter/],
+    [
+      'none of several entities is one this dataset has',
+      { entity: ['Nope'] },
+      {
+        $getEntity: () => {
+          throw new Error('unknown');
+        },
+      },
+      /Model "Nope" is not available/,
+    ],
     ['it pages over several entities', { entity: ['Task', 'Event'], offset: 10 }, {}, /cannot take an offset/],
   ])('reads error, with why, when %s', async (_name, query, bindings, why) => {
     const onError = vi.fn();
@@ -1053,6 +1063,37 @@ describe('a hoisted query’s read status', () => {
     setPending(false);
     await tick();
     expect(state()).toBe('error');
+  });
+
+  it('reads loading, not the old error, while a refused query is asked of a dataset that has the entity', async () => {
+    const [dataset, setDataset] = createSignal('without');
+    let answer: (rows: unknown[]) => void = () => {};
+    const findAll = () => new Promise((resolve) => (answer = resolve));
+    const stores = {
+      $currentDataset: () => ({ uuid: dataset() }),
+      $getEntity: () => {
+        if (dataset() === 'without') throw new Error('unknown');
+        return { query: vi.fn(), findAll };
+      },
+      $onError: vi.fn(),
+    };
+    const node: SchemaNode = {
+      type: 'DataDisplay',
+      $queries: { tasks: { entity: 'Sighting', subscribe: false } },
+      props: { data: { $: 'local.tasksStatus.state' } },
+    };
+    const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
+    const state = () => JSON.parse(container.querySelector('[data-testid="data"]')?.textContent ?? 'null');
+    await tick();
+    expect(state()).toBe('error');
+
+    setDataset('with');
+    await tick();
+    expect(state()).toBe('loading');
+
+    answer([{ id: 's1' }]);
+    await tick();
+    expect(state()).toBe('ready');
   });
 });
 

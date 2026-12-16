@@ -98,6 +98,19 @@ describe('a seed app on its own development server', () => {
     expect(camera('http://localhost:8080/', packaged)).toBe(true);
   });
 
+  it('trusts no host but localhost, whatever the seed says', () => {
+    for (const server of [
+      { port: 3030, host: 'attacker.example' },
+      { port: 3030, host: '192.168.1.20' },
+      { port: 3030, host: 'localhost.attacker.example' },
+      { port: 80, host: 'attacker.example/' },
+      { port: '3030@attacker.example' },
+    ]) {
+      const origins = trustedOrigins({ appUrl: 'http://localhost:3002', development: true, appDevServers: [server] });
+      expect([...origins].sort(), JSON.stringify(server)).toEqual(['http://localhost:3002', 'http://localhost:9080']);
+    }
+  });
+
   it('trusts nothing for an entry with no port', () => {
     const none = trustedOrigins({ appUrl: 'http://localhost:3002', development: true, appDevServers: [{}, null] });
     expect(camera('http://localhost/', none)).toBe(false);

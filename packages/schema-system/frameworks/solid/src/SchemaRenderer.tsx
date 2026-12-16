@@ -435,6 +435,8 @@ function runQuery(request: {
   }
 
   const plans: { entity: string; Model: EntityClass; queryOptions: Record<string, unknown> }[] = [];
+  // Why the last entity of a union was refused: the answer when every one of them was.
+  let refusal: { refused: string } | null = null;
   for (const entity of names) {
     // Dataset-scoped model lookup: prefer a dataset-specific dynamic model, fall back to the global
     // registry. The dataset stays opaque here: the host derives whatever key its per-dataset model
@@ -449,15 +451,17 @@ function runQuery(request: {
       if (stores.$modelsPending?.(dataset)) return 'waiting';
       const missing = `Model "${entity}" is not available in this dataset`;
       stores.$onError?.(missing);
+      refusal = { refused: missing };
       if (union) continue;
-      return { refused: missing };
+      return refusal;
     }
     // Every query goes through the neutral IR and the backend's own adapter. Fail loud: a gap renders
     // nothing and reports, rather than handing the backend a dialect its adapter never agreed to read.
     const routed = routeForBackend(entity, options, stores.$queryAdapter, stores);
     if ('refused' in routed) {
+      refusal = routed;
       if (union) continue;
-      return routed;
+      return refusal;
     }
     plans.push({ entity, Model, queryOptions: routed.options });
   }
@@ -508,8 +512,10 @@ function runQuery(request: {
     take(entity, []);
   };
 
-  // Several entities of which none could be asked — or a list that named none — have answered.
+  // Several entities of which none could be asked are refused, as one is. A list that named none has
+  // answered: there is nothing in it.
   if (plans.length === 0) {
+    if (refusal) return refusal;
     request.onRows([]);
     return 'started';
   }
@@ -657,7 +663,10 @@ function createQuerySignal(
     };
 
     // Asked again over an answer it already holds: those rows stand until the new ones arrive.
-    if (untrack(status).state === 'ready') setStatus({ state: 'stale' });
+    // After an error there are none, and what went wrong was about the question asked before.
+    const held = untrack(status).state;
+    if (held === 'ready') setStatus({ state: 'stale' });
+    else if (held === 'error') setStatus(LOADING);
     const started = runQuery({
       ...entities,
       dataset: p,
