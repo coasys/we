@@ -29,6 +29,12 @@ view moved, and `change` covers everything else. `throttle` delivers `change` at
 frame. The `ClockStore` publishes each clock to templates through `throttle`. Something that draws
 directly, such as a globe layer, follows the raw clock.
 
+### Charts and the view
+
+A `VisChart` whose spec has `time: { clock }` draws the clock's range in view as its x axis and moves
+it when dragged or zoomed, so it is a timeline any other follower of the clock scrolls with. With
+`time.calendar`, its ticks are the calendar's units. See [`visualisation.md`](visualisation.md).
+
 ### Globe layers and the view
 
 A globe data layer that names a `time` field draws the rows up to the moment. With `window` set, it

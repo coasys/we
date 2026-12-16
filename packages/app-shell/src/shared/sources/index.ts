@@ -30,6 +30,7 @@ import {
 } from './calendarSystem';
 import { can, canAt, why } from './can';
 import { entryFor } from './entryFor';
+import { inArea } from './inArea';
 import { involvement } from './involvement';
 import { involvementMenu } from './involvementMenu';
 import { reactors } from './reactors';
@@ -97,6 +98,8 @@ export const catalogFunctions: Readonly<Record<string, Implementation>> = {
   placeEntry,
   // messages
   t,
+  // places
+  inArea,
 };
 
 /** The graph module's functions, as the host answers them. */

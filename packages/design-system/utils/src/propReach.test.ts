@@ -57,6 +57,7 @@ const SAMPLE: Record<string, unknown> = {
   maxWidth: '100px',
   maxHeight: '100px',
   aspectRatio: '16 / 9',
+  containerUnits: true,
   position: 'absolute',
   top: '400',
   right: '400',

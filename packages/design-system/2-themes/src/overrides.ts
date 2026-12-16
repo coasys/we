@@ -66,6 +66,8 @@ export interface TypeStyle {
   /** `'1.2'`, or a token name: `'snug'`. */
   lineHeight?: string;
   textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
+  /** A width-axis face's width, as `font-stretch` takes it: `'118%'`, `'condensed'`. */
+  stretch?: string;
   /** A colour role, kebab-case: `'accent-text'`. */
   color?: string;
 }

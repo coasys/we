@@ -122,6 +122,14 @@ export const inMemoryConnector: BackendConnector = {
         // again from the `Shape` records on entry, as it would any space's.
         declareShape: (manifest, moduleId) =>
           ports.schemas.declareInDataset(dataset.handle, manifest as never, { moduleId }),
+        ...(ports.workflows
+          ? {
+              workflows: {
+                install: (definition) => ports.workflows!.install(dataset.handle, definition as never),
+                start: (workflow, record, opts) => ports.workflows!.start(dataset.handle, workflow, record, opts),
+              },
+            }
+          : {}),
       },
       fixture,
     );

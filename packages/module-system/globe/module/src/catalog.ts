@@ -72,7 +72,14 @@ export const GLOBE_LAYER_CATALOG: PluginCatalog = {
     'viewState.clocks.<name> — playing, progress (0–1), atIso for a we-timestamp, canPlay — and calling ' +
     'viewState.toggle and viewState.seekProgress. Until somebody plays or scrubs, the clock has no moment and every row is drawn. ' +
     'Statistics a style scales across the rows (a heat, a height) are relative to the rows drawn at that moment; give the ' +
-    'metric min and max to hold its scale still while it plays.',
+    'metric min and max to hold its scale still while it plays. ' +
+    'The globe itself takes base: "streets" for a flat street map (roads and names, north up, no tilt) instead of the ' +
+    'globe — always drawn by MapLibre, from the street style the deployment or person sets; the same layers draw on it. ' +
+    'controls: { zoom: true } puts zoom buttons on it. onView runs whenever it stops moving, and once as it opens, with ' +
+    '{ west, south, east, north, longitude, latitude, zoom } — keep it in local state ({ "$setLocal": "view", "value": { "$": "event" } }) ' +
+    "and filter a list beside the map with the places catalog's inArea: " +
+    'rows.filter(r, local.view ? inArea({ latitude: r.location.latitude, longitude: r.location.longitude, area: local.view }) : true). ' +
+    'view (where it opens; { longitude, latitude, zoom } or { west, south, east, north }) and fit (frame the data once it arrives) place the camera.',
   placements: [
     { prop: 'planetLayers', key: 'factory', categories: ['planet'] },
     { prop: 'backgroundLayers', key: 'factory', categories: ['background'] },
@@ -155,7 +162,7 @@ export const GLOBE_LAYER_CATALOG: PluginCatalog = {
       id: 'areasLayer',
       category: 'planet',
       description:
-        'Filled shapes. Either each row carries its own (GeoJSON), or the rows name countries and are grouped into them: rows naming the same country become one shaded country, with how many rows (or the sum, mean, least or greatest of a field) as data.value — shaded green to red by it when no style is given. For choropleths: members per country, posts per country, a region somebody drew.',
+        'Filled shapes. Each row carries its own (GeoJSON), or a distance drawn as a circle around its place, or the rows name countries and are grouped into them: rows naming the same country become one shaded country, with how many rows (or the sum, mean, least or greatest of a field) as data.value — shaded green to red by it when no style is given. For choropleths: members per country, posts per country, a region somebody drew, how near a sighting was.',
       options: [
         { name: 'data', type: 'object[]', description: 'The rows.' },
         {
@@ -184,6 +191,22 @@ export const GLOBE_LAYER_CATALOG: PluginCatalog = {
           type: 'string',
           description:
             'Without area: the field holding each row\'s shape as a GeoJSON Polygon or MultiPolygon. Default "geometry".',
+        },
+        {
+          name: 'radius',
+          type: 'string',
+          description:
+            "Instead of geometry: the field holding a distance in metres, drawn as a circle that far around the row's latitude and longitude — a place known only roughly, a delivery radius. Rows with no distance above 0 draw nothing.",
+        },
+        {
+          name: 'latitude',
+          type: 'string',
+          description: 'With radius: field path to the latitude. Default "latitude".',
+        },
+        {
+          name: 'longitude',
+          type: 'string',
+          description: 'With radius: field path to the longitude. Default "longitude".',
         },
         {
           name: 'style',
