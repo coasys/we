@@ -80,34 +80,56 @@ function generatedPath(checkedIn, packageDir) {
   return path.join(dir, path.basename(checkedIn));
 }
 
-const NETWORKS = ['staging', 'production'];
+/**
+ * What each network adds to what a build is called and where it keeps things. Production keeps the
+ * plain names; every other network is its own app, so copies on one machine share nothing.
+ *
+ * - `name`: appended to the product name (` Staging`).
+ * - `id`: appended to the application id (macOS, Windows, Android and iOS install by it).
+ * - `data`: appended to the executor's data folder.
+ * - `port`: the Electron app's own address, `http://localhost:<port>`, which is also its
+ *   localStorage origin. Production's is the one every earlier install already has.
+ */
+const NETWORK_TABLE = {
+  production: { name: '', id: '', data: '', port: 9080 },
+  staging: { name: ' Staging', id: '.staging', data: '-staging', port: 9081 },
+  development: { name: ' Dev', id: '.dev', data: '-dev', port: 9082 },
+};
+
+const NETWORKS = ['development', 'staging', 'production'];
 
 /**
- * The network this build belongs to, `WE_NETWORK`: `staging` or `production`. Unset means staging, so
- * a build nobody labelled (a developer's, a pull request's) is never taken for a release. The release
- * script (ad4m's scripts/build-we.sh) sets it from the network of the seed the ad4m executor of the
- * same release compiles in, so the app and the executor in it cannot disagree.
+ * The network this build belongs to, `WE_NETWORK`: `development`, `staging` or `production`. Unset
+ * means development, so a build nobody labelled (a developer's, a pull request's) is never taken for
+ * a release. The release script (ad4m's scripts/build-we.sh) sets it from the network of the seed
+ * the ad4m executor of the same release compiles in, so the app and the executor in it cannot disagree.
  *
- * A production app keeps the plain names. A staging app is its own app: another name, another
- * application id (macOS, Windows, Android and iOS install by it) and another executor data folder, so
- * a staging and a production app on one machine share nothing. There is no switch at run time.
+ * A production app keeps the plain names. A staging or a development app is its own app: another
+ * name, another application id, another executor data folder and another Electron port, so the
+ * development copy, the installed staging app and the installed production app on one machine share
+ * nothing. There is no switch at run time.
  */
 function networkOf(env = process.env) {
-  const network = env.WE_NETWORK || 'staging';
+  const network = env.WE_NETWORK || 'development';
   if (!NETWORKS.includes(network)) {
-    throw new Error(`WE_NETWORK is ${JSON.stringify(network)}: it is staging or production`);
+    throw new Error(`WE_NETWORK is ${JSON.stringify(network)}: it is development, staging or production`);
   }
   return network;
 }
 
-/** `value` as production has it, or with `suffix` on a staging build. */
-function onNetwork(value, network, suffix) {
-  return network === 'production' ? value : `${value}${suffix}`;
+/** `value` with the network's suffix of `part` (`name`, `id` or `data`) on it. */
+function onNetwork(value, network, part) {
+  return `${value}${NETWORK_TABLE[network][part]}`;
+}
+
+/** The port the Electron app serves its own UI on, per network. */
+function launcherPortOf(network = networkOf()) {
+  return NETWORK_TABLE[network].port;
 }
 
 /** Where the executor of a desktop app keeps its data when `WE_AD4M_DATA_PATH` is not set. */
 function ad4mDataPathOf(seed) {
-  return onNetwork(seed.ad4m?.dataPath || '~/.ad4m', networkOf(), '-staging');
+  return onNetwork(seed.ad4m?.dataPath || '~/.ad4m', networkOf(), 'data');
 }
 
 /**
@@ -118,8 +140,8 @@ function desktopOf(seed) {
   const desktop = seed.desktop ?? {};
   const network = networkOf();
   return {
-    productName: onNetwork(desktop.productName ?? 'WE', network, ' Staging'),
-    appId: onNetwork(desktop.appId ?? 'io.weco.we', network, '.staging'),
+    productName: onNetwork(desktop.productName ?? 'WE', network, 'name'),
+    appId: onNetwork(desktop.appId ?? 'io.weco.we', network, 'id'),
     icon: desktop.icon ? path.resolve(REPO_ROOT, desktop.icon) : null,
   };
 }
@@ -134,7 +156,7 @@ function tauriOf(seed) {
   const network = networkOf();
   const desktop = desktopOf(seed);
   const usual = `${desktop.appId}.tauri`;
-  const identifier = seed.desktop?.tauriId ? onNetwork(seed.desktop.tauriId, network, '.staging') : usual;
+  const identifier = seed.desktop?.tauriId ? onNetwork(seed.desktop.tauriId, network, 'id') : usual;
   return {
     productName: desktop.productName,
     identifier,
@@ -142,7 +164,7 @@ function tauriOf(seed) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, ''),
-    // A staging app has no earlier identifier whose folders there is anything to move.
+    // Only production has an earlier identifier whose folders there is anything to move.
     formerIdentifier: network === 'production' && identifier !== usual ? usual : null,
   };
 }
@@ -156,8 +178,8 @@ function mobileOf(seed) {
   const network = networkOf();
   const icon = seed.mobile?.icon;
   return {
-    productName: onNetwork(seed.mobile?.productName ?? seed.desktop?.productName ?? 'WE', network, ' Staging'),
-    appId: onNetwork(seed.mobile?.appId ?? 'io.weco.we', network, '.staging'),
+    productName: onNetwork(seed.mobile?.productName ?? seed.desktop?.productName ?? 'WE', network, 'name'),
+    appId: onNetwork(seed.mobile?.appId ?? 'io.weco.we', network, 'id'),
     icon: icon ? path.resolve(REPO_ROOT, icon) : desktopOf(seed).icon,
   };
 }
@@ -179,6 +201,7 @@ module.exports = {
   NETWORKS,
   networkOf,
   ad4mDataPathOf,
+  launcherPortOf,
   desktopOf,
   tauriOf,
   mobileOf,
