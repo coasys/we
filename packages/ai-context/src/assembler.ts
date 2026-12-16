@@ -282,6 +282,19 @@ function formatEntities(models: EntityEntry[]): string {
     'well-formed block without knowing marks exist. Render from it; never filter on it — anything',
     'queryable is written beside it as a relation (a mention is also a `we://mention` link on the root,',
     'which is where "who is named in this post" is answered).',
+    '',
+    /*
+      Names by IRI. Every model below is WE's built-in, the class `we://<Name>`, and a template names
+      it with no declaration. A type the space or another app provides is listed in
+      `meta.requires.recordTypes`, so the template says what it means before it is installed anywhere.
+    */
+    'Every model is a class with an IRI: its namespace followed by its name. These built-ins are `we://<Name>`,',
+    'and a template names them freely. A type the template expects the space or another app to provide is',
+    'listed by the IRI it means: `meta.requires.recordTypes: { "Sighting": "https://birds.example/#Sighting" }`. The',
+    "name must be the IRI's last segment, and an install into a space without that type is refused with a",
+    'reason. A model a bundle brings needs no entry; give its manifest a `namespace` (an IRI prefix such as',
+    '"https://birds.example/#") so its types mean the same thing in every space, and reuse an existing',
+    "vocabulary's IRI as a field's `predicate` (`https://schema.org/name`) where the meaning really matches.",
   ];
 
   for (const model of models) {
@@ -334,10 +347,10 @@ function formatOperations(operations: OperationEntry[]): string {
     '',
     'Invoke one as ops.<namespace>.<name>, with ONE argument, its params as an object:',
     '{ "$invoke": "ops.core.example", "args": [{ "title": { "$": "local.title" } }] }',
-    'A second argument { "dataset": "datasetStore.rootDataset" } targets another dataset, exactly as',
+    'A second argument { "dataset": "weApp.spaces.rootDataset" } targets another dataset, exactly as',
     'record.create takes one; without it the operation runs in the space on screen, as the signed-in',
-    'person. onSuccess reads what it returns as result. A failure reaches onError with result.message',
-    '(said for the person) and result.code (notFound, refused, a check the operation names, …), and',
+    'person. onSuccess reads what it returns as result. A refusal reaches onRefused with result.message',
+    '(said for the person) and result.why (notFound, not-permitted, a check the operation names, …), and',
     'the person is told in a toast either way.',
     '',
     'An operation that writes is a write for the rule above: it runs only when somebody asked for it.',

@@ -63,6 +63,8 @@ export {
   withoutHiddenSuggestions,
 } from './we/suggestions.ts';
 export type { SuggestedChangesOptions, SuggestionsToggleOptions } from './we/suggestions.ts';
+export { HIDDEN_SHAPES, hideSuggestedShapes, SHAPES_PARAM, suggestionShapeFilter } from './we/suggestionShapes.ts';
+export type { ShapeFilterOptions } from './we/suggestionShapes.ts';
 export { BRAND_NAME } from './we/brand.ts';
 export { holdThenReact, REACTION_ORDER, REACTIONS_BY_USE } from './we/reactionOrder.ts';
 export { GENERATED_BY } from './we/generatedBy.ts';
@@ -77,18 +79,26 @@ export { installedList } from './we/installedList.ts';
 export type { InstalledListOptions } from './we/installedList.ts';
 export { RECORD_ROUTE_PATH, recordLink } from './we/recordLink.ts';
 export { profileEditor, profilePage } from './we/profile.ts';
+export { modelEditorModals } from './we/modelEditor.ts';
 export {
   ADDRESS_FLOW,
   type FlowChoice,
   FLOWS_LOCALS,
   LOCAL_FLOW,
+  newFlowButton,
+  NEW_FLOW_TITLE,
+  startFlowButton,
+  workflowModals,
+  workflowPane,
   workflowsPage,
   workflowsSection,
 } from './we/workflows.ts';
 export { WORKFLOW, WORKFLOW_LANES, WORKFLOW_MOVES } from './we/workflowView.ts';
 export {
+  canvasDelete,
   canvasEditing,
   canvasUndo,
+  canvasUndoButtons,
   canvasUndoKey,
   CANVAS_CARDS_PER_KIND,
   CANVAS_MAX_CARDS,
@@ -121,6 +131,7 @@ export {
   treeLayout,
   treeStrip,
 } from './we/canvasTree.ts';
+export { CARD_ON_PARAM } from './we/cardOnParam.ts';
 export { fieldEditor, inspectorPanel, kindIcon, kindLabel, openRecord, vocabularyEditLink } from './we/inspector.ts';
 export type { InspectorPanelOptions } from './we/inspector.ts';
 export {
@@ -140,7 +151,14 @@ export {
   vocabularyMap,
 } from './we/vocabularyMap.ts';
 export type { VocabularyMapOptions } from './we/vocabularyMap.ts';
-export { askWhatGoesHere, BACK_TO_CHOOSER, CARD_LOCALS, newNoteModal, newThingChooser } from './we/canvasCards.ts';
+export {
+  askWhatGoesHere,
+  BACK_TO_CHOOSER,
+  CARD_LOCALS,
+  connectNew,
+  newNoteModal,
+  newThingChooser,
+} from './we/canvasCards.ts';
 export {
   KIND_CARD_RULES,
   KIND_STYLES_QUERY,
@@ -158,6 +176,10 @@ export { peopleFilter } from './we/peopleFilter.ts';
 export type { PeopleFilterOptions } from './we/peopleFilter.ts';
 export { peopleAtPath } from './we/peopleAtPath.ts';
 export { peopleRow } from './we/peopleRow.ts';
+export { GUEST_LOGOUT_FLAG, railAccount, railAddSpace } from './we/accountRail.ts';
+export { spaceFace, spaceFaceEdit } from './we/spaceFace.ts';
+export type { SpaceFaceOptions } from './we/spaceFace.ts';
+export type { RailAccountOptions } from './we/accountRail.ts';
 export { typePicker, typePickerLists } from './we/typePicker.ts';
 export type { TypePickerOptions } from './we/typePicker.ts';
 export {
@@ -177,7 +199,7 @@ export type { SignalDisplayOptions } from './we/signalDisplay.ts';
 export { createSignalTypeModal, newSignalTypeButton } from './we/signalTypeForm.ts';
 export type { CreateSignalTypeModalOptions } from './we/signalTypeForm.ts';
 export { discussionSection } from './we/discussion.ts';
-export { deletePost, postParts } from './we/posts.ts';
+export { deletePost, MAY_DELETE_ANY_POST, postParts } from './we/posts.ts';
 export type { DiscussionSectionOptions } from './we/discussion.ts';
 export {
   fillForSemantic,
@@ -195,3 +217,5 @@ export { linkedRecords } from './we/linkedRecords.ts';
 export type { LinkedRecordsOptions } from './we/linkedRecords.ts';
 export { cancelRecordForm, heldRecordForm, openRecordForm, recordFormLocals } from './we/heldRecordForm.ts';
 export type { HeldRecordFormOptions, RecordFormTarget } from './we/heldRecordForm.ts';
+export { signInStepLocals, signInSteps, type SignInStepsOptions } from './we/signInSteps.ts';
+export { viewSwitcher } from './we/viewSwitcher.ts';

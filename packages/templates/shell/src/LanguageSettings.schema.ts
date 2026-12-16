@@ -54,7 +54,7 @@ const languageRow: SchemaNode = {
           props: {
             variant: 'ghost',
             size: 'sm',
-            onClick: { $invoke: 'runtimeStore.removeLanguage', args: [{ $: 'language.address' }] },
+            onClick: { $invoke: 'weApp.runtime.removeLanguage', args: [{ $: 'language.address' }] },
           },
           children: [{ type: 'we-icon', props: { name: 'trash' } }],
         },
@@ -66,23 +66,23 @@ const languageRow: SchemaNode = {
 export const languagesSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'runtimeStore.canManageLanguages' },
+    condition: { $: 'weApp.runtime.canManageLanguages' },
     then: adminSection({
       title: 'Languages',
       icon: 'code',
-      refresh: 'runtimeStore.loadLanguages',
+      refresh: 'weApp.runtime.loadLanguages',
       children: [
         {
           type: '$if',
           props: {
-            condition: { $: 'count(runtimeStore.languages)' },
+            condition: { $: 'count(weApp.runtime.languages)' },
             then: {
               type: 'Column',
               props: { gap: '200' },
               children: [
                 {
                   type: '$each',
-                  props: { items: { $: 'runtimeStore.languages' }, as: 'language' },
+                  props: { items: { $: 'weApp.runtime.languages' }, as: 'language' },
                   children: [languageRow],
                 },
               ],
@@ -112,10 +112,10 @@ export const languagesSection: SchemaNode = {
                 variant: 'soft',
                 // The backend fetches the bundle over the network, so this is the one runtime action
                 // that can take long enough to need a spinner rather than just finishing.
-                loading: { $: "'installLanguage' in runtimeStore.pending" },
+                loading: { $: "'installLanguage' in weApp.runtime.pending" },
                 disabled: { $: '!local.newLanguageAddress' },
                 onClick: {
-                  $invoke: 'runtimeStore.installLanguage',
+                  $invoke: 'weApp.runtime.installLanguage',
                   args: [{ $: 'local.newLanguageAddress' }],
                   onSuccess: [{ $setLocal: 'newLanguageAddress', value: '' }],
                 },

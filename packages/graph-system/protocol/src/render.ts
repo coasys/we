@@ -18,12 +18,32 @@ import type { CardShape, NodeStyle } from './style';
  * possible later without rewriting the plugins that produce these.
  */
 export interface NodeVisual {
-  shape: 'circle' | 'rect' | 'card' | 'template';
+  shape: 'circle' | 'rect' | 'card' | 'chip' | 'template';
   /** Radius for a mark; half-height for a box. A card uses `width`/`height` instead. */
   size: number;
-  /** Card geometry, in world units. Present only for `shape: 'card'`. */
+  /** Box geometry, in world units. Present only for `shape: 'card'` and `shape: 'chip'`. */
   width?: number;
   height?: number;
+  /** What a chip draws before its label. See `NodeStyle.lead`. Absent is nothing. */
+  lead?: 'dot' | 'initials' | 'mark';
+  /** The letters a chip's `initials` lead shows. */
+  initials?: string;
+  /** The glyph a `mark` lead draws. See `NodeStyle.mark`. */
+  mark?: string;
+  /** How a chip is filled. See `NodeStyle.fill`. Absent is `tint`. */
+  fill?: 'tint' | 'solid' | 'surface';
+  /** A chip's second line. See `NodeStyle.detail`. */
+  detail?: string;
+  /** Quiet text after a chip's label. See `NodeStyle.meta`. */
+  meta?: string;
+  /** Letters at a chip's trailing end. See `NodeStyle.badge`. */
+  trailing?: string;
+  /** First letters of a chip's people. See `NodeStyle.avatars`. */
+  avatars?: string[];
+  /** See `NodeStyle.accent`. */
+  accent?: 'edge';
+  /** See `NodeStyle.labelWeight`. */
+  labelWeight?: number;
   color: string;
   borderColor?: string;
   borderWidth?: number;
@@ -36,6 +56,12 @@ export interface NodeVisual {
   scaleLabelWithZoom?: boolean;
   icon?: string;
   image?: string;
+  /** Drawn, never picked. See `NodeStyle.passive`. */
+  passive?: boolean;
+  /** See `NodeStyle.labelAlign`. Absent is `top`. */
+  labelAlign?: 'top' | 'center';
+  /** See `NodeStyle.fade`. Absent is a fade. */
+  fade?: boolean;
   /** Registered node-content renderer to draw inside a card — see `NodeStyle.content`. */
   content?: string;
   /** Zoom below which the content is hidden and the label stands in for it. */
@@ -276,6 +302,13 @@ export type GraphEvent =
    */
   | { type: 'edgeCreate'; source: GraphNode; target: GraphNode }
   /**
+   * The user dragged a line from a node and let go on empty canvas, at this point in world space.
+   *
+   * Intent, as `edgeCreate` is: "connect this to something new, made here". A canvas asks what goes
+   * there and connects what is made; a consumer that does not listen gets nothing, as before.
+   */
+  | { type: 'edgeDrop'; source: GraphNode; at: Point }
+  /**
    * The user double-clicked empty canvas, at this point in world space.
    *
    * Intent again, and the position is the whole of it: "make something here" is a different request
@@ -283,6 +316,12 @@ export type GraphEvent =
    * gets made is the consumer's business — a canvas creates a card, an outline might do nothing.
    */
   | { type: 'canvasDoubleClick'; at: Point }
+  /**
+   * A click that landed on nothing: no card, no line. Emitted by `select`, beside the selection it
+   * clears; separate because a selection already empty clears nothing and says nothing, and a reader
+   * who pressed a line and then the background still means "put that away".
+   */
+  | { type: 'canvasClick'; at: Point }
   /**
    * The user dragged a card to somewhere else in a hierarchy.
    *

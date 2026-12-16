@@ -736,6 +736,101 @@
       "result": false
     },
     {
+      "id": "permissions.why.1",
+      "note": "why, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "why",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": true,
+          "permissions": [
+            {
+              "action": "CollectionBlock.delete",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ],
+          "me": "did:me",
+          "roles": []
+        },
+        "action": "CollectionBlock.delete",
+        "record": {
+          "id": "p:1",
+          "author": "did:me"
+        }
+      },
+      "result": null
+    },
+    {
+      "id": "permissions.why.2",
+      "note": "why, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "why",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": true,
+          "permissions": [
+            {
+              "action": "CollectionBlock.delete",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ],
+          "me": "did:me",
+          "roles": []
+        },
+        "action": "CollectionBlock.delete",
+        "record": {
+          "author": ""
+        }
+      },
+      "result": {
+        "why": "not-permitted",
+        "message": "This space's rules do not let you do that (CollectionBlock.delete)."
+      }
+    },
+    {
+      "id": "permissions.why.3",
+      "note": "why, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "why",
+      "options": {
+        "policy": {
+          "loaded": false
+        },
+        "action": "CollectionBlock.delete"
+      },
+      "result": {
+        "why": "pending",
+        "message": "This space's rules have not arrived yet, so this cannot be judged."
+      }
+    },
+    {
+      "id": "permissions.why.4",
+      "note": "why, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "why",
+      "options": {
+        "$undefined": true
+      },
+      "result": {
+        "why": "unknown-action",
+        "message": "No action was named to judge."
+      }
+    },
+    {
       "id": "permissions.can.7",
       "note": "can, from the permissions catalog",
       "catalog": "permissions",
@@ -800,6 +895,1297 @@
         }
       },
       "result": false
+    },
+    {
+      "id": "permissions.canAt.1",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "record": {
+          "id": "t:1",
+          "author": "did:them",
+          "status": "todo"
+        },
+        "entity": "TaskBlock",
+        "recordType": {
+          "relations": ["mentions"]
+        }
+      },
+      "result": {
+        "at": "t:1",
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [
+          {
+            "name": "TaskBlock.edit",
+            "kind": "edit",
+            "send": {
+              "invoke": "record.update",
+              "args": ["TaskBlock", "t:1"],
+              "params": [
+                {
+                  "name": "fields",
+                  "type": "object",
+                  "rules": [
+                    {
+                      "only": ["status"]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "TaskBlock.mentions.add",
+            "kind": "add",
+            "relation": "mentions",
+            "send": {
+              "invoke": "record.update",
+              "args": ["TaskBlock", "t:1"],
+              "params": [
+                {
+                  "name": "fields",
+                  "type": "object",
+                  "rules": [
+                    {
+                      "only": ["mentions"]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "TaskBlock.mentions.remove",
+            "kind": "remove",
+            "relation": "mentions",
+            "send": {
+              "invoke": "record.update",
+              "args": ["TaskBlock", "t:1"],
+              "params": [
+                {
+                  "name": "fields",
+                  "type": "object",
+                  "rules": [
+                    {
+                      "only": ["mentions"]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "closed": [
+          {
+            "name": "TaskBlock.delete",
+            "kind": "delete",
+            "why": "not-permitted",
+            "message": "This space's rules do not let you do that (TaskBlock.delete)."
+          }
+        ],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.2",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "record": {
+          "id": "t:1",
+          "author": "did:me"
+        },
+        "workflows": [
+          {
+            "definition": {
+              "name": "review",
+              "entities": [],
+              "states": [
+                {
+                  "name": "draft"
+                },
+                {
+                  "name": "done",
+                  "requires": [
+                    {
+                      "kind": "approvals",
+                      "count": 2,
+                      "from": {
+                        "entity": "Reviewer",
+                        "agentField": "agent",
+                        "recordField": "task"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "shipped",
+                  "requires": [
+                    {
+                      "kind": "evidence",
+                      "entity": "Release",
+                      "via": {
+                        "field": "of"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "transitions": [
+                {
+                  "from": "draft",
+                  "to": "done"
+                },
+                {
+                  "from": "draft",
+                  "to": "shipped"
+                }
+              ]
+            },
+            "item": {
+              "record": "t:1",
+              "state": "draft",
+              "waiting": [
+                {
+                  "to": "done",
+                  "approvers": ["did:them"]
+                }
+              ],
+              "stalled": false
+            }
+          }
+        ],
+        "related": {
+          "Reviewer": [
+            {
+              "agent": "did:me",
+              "task": "t:1"
+            }
+          ],
+          "Release": []
+        }
+      },
+      "result": {
+        "at": "t:1",
+        "status": {
+          "state": "ready"
+        },
+        "states": [
+          {
+            "workflow": "review",
+            "state": "draft",
+            "label": "draft"
+          }
+        ],
+        "actions": [
+          {
+            "name": "review.done.vote",
+            "kind": "vote",
+            "workflow": "review",
+            "to": "done",
+            "label": "done",
+            "send": {
+              "invoke": "workflows.move",
+              "args": ["review", "t:1", "done"],
+              "params": [
+                {
+                  "name": "note",
+                  "type": "string",
+                  "optional": true
+                }
+              ]
+            },
+            "counts": {
+              "yes": true,
+              "agreed": 0,
+              "need": 2
+            }
+          },
+          {
+            "name": "review.done.vote",
+            "kind": "reject",
+            "workflow": "review",
+            "to": "done",
+            "label": "done",
+            "send": {
+              "invoke": "workflows.reject",
+              "args": ["review", "t:1", "done"],
+              "params": []
+            }
+          }
+        ],
+        "closed": [
+          {
+            "name": "review.shipped.propose",
+            "kind": "propose",
+            "workflow": "review",
+            "to": "shipped",
+            "label": "shipped",
+            "why": "unmet",
+            "message": "Not yet — what that step asks for is not there."
+          }
+        ],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.3",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "record": {
+          "id": "t:1",
+          "author": "did:me"
+        },
+        "workflows": [
+          {
+            "definition": {
+              "name": "review",
+              "entities": [],
+              "states": [
+                {
+                  "name": "draft"
+                }
+              ],
+              "transitions": []
+            },
+            "item": null
+          }
+        ]
+      },
+      "result": {
+        "at": "t:1",
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [
+          {
+            "name": "review.start",
+            "kind": "start",
+            "workflow": "review",
+            "label": "review",
+            "send": {
+              "invoke": "workflows.start",
+              "args": ["review", "t:1"],
+              "params": []
+            }
+          }
+        ],
+        "closed": [],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.4",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "record": {
+          "id": "g:1",
+          "author": "did:me"
+        },
+        "entity": "RoleGrant",
+        "recordType": {
+          "relations": [],
+          "appendOnly": true
+        }
+      },
+      "result": {
+        "at": "g:1",
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [],
+        "closed": [
+          {
+            "name": "RoleGrant.edit",
+            "kind": "edit",
+            "why": "append-only",
+            "message": "This kind of record is kept as it was written: it cannot be changed or removed (RoleGrant.edit)."
+          },
+          {
+            "name": "RoleGrant.delete",
+            "kind": "delete",
+            "why": "append-only",
+            "message": "This kind of record is kept as it was written: it cannot be changed or removed (RoleGrant.delete)."
+          }
+        ],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.5",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": false
+        },
+        "record": {
+          "id": "t:1",
+          "author": "did:me"
+        },
+        "entity": "TaskBlock"
+      },
+      "result": {
+        "at": "t:1",
+        "status": {
+          "state": "loading",
+          "why": "This space's rules have not arrived yet, so this cannot be judged."
+        },
+        "states": [],
+        "actions": [],
+        "closed": [],
+        "pending": [
+          {
+            "name": "TaskBlock.edit",
+            "kind": "edit",
+            "why": "pending",
+            "message": "This space's rules have not arrived yet, so this cannot be judged."
+          },
+          {
+            "name": "TaskBlock.delete",
+            "kind": "delete",
+            "why": "pending",
+            "message": "This space's rules have not arrived yet, so this cannot be judged."
+          }
+        ]
+      }
+    },
+    {
+      "id": "permissions.canAt.6",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "records": [
+          {
+            "id": "t:1",
+            "author": "did:me"
+          },
+          {
+            "id": "t:2",
+            "author": "did:them"
+          },
+          {
+            "title": "no id"
+          }
+        ],
+        "entity": "TaskBlock"
+      },
+      "result": {
+        "t:1": {
+          "at": "t:1",
+          "status": {
+            "state": "ready"
+          },
+          "states": [],
+          "actions": [
+            {
+              "name": "TaskBlock.edit",
+              "kind": "edit",
+              "send": {
+                "invoke": "record.update",
+                "args": ["TaskBlock", "t:1"],
+                "params": [
+                  {
+                    "name": "fields",
+                    "type": "object",
+                    "rules": []
+                  }
+                ]
+              }
+            },
+            {
+              "name": "TaskBlock.delete",
+              "kind": "delete",
+              "send": {
+                "invoke": "record.delete",
+                "args": ["TaskBlock", "t:1"],
+                "params": []
+              }
+            }
+          ],
+          "closed": [],
+          "pending": []
+        },
+        "t:2": {
+          "at": "t:2",
+          "status": {
+            "state": "ready"
+          },
+          "states": [],
+          "actions": [
+            {
+              "name": "TaskBlock.edit",
+              "kind": "edit",
+              "send": {
+                "invoke": "record.update",
+                "args": ["TaskBlock", "t:2"],
+                "params": [
+                  {
+                    "name": "fields",
+                    "type": "object",
+                    "rules": [
+                      {
+                        "only": ["status"]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "closed": [
+            {
+              "name": "TaskBlock.delete",
+              "kind": "delete",
+              "why": "not-permitted",
+              "message": "This space's rules do not let you do that (TaskBlock.delete)."
+            }
+          ],
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "permissions.canAt.7",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "actions": ["TaskBlock.create", "Policy.edit"]
+      },
+      "result": {
+        "at": null,
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [
+          {
+            "name": "TaskBlock.create",
+            "kind": "create",
+            "send": {
+              "invoke": "record.create",
+              "args": ["TaskBlock"],
+              "params": [
+                {
+                  "name": "fields",
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        ],
+        "closed": [
+          {
+            "name": "Policy.edit",
+            "kind": "edit",
+            "why": "not-permitted",
+            "message": "This space's rules do not let you do that (Policy.edit)."
+          }
+        ],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.8",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "entity": "TaskBlock"
+      },
+      "result": {
+        "at": null,
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [],
+        "closed": [],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.9",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "$undefined": true
+      },
+      "result": {
+        "at": null,
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [],
+        "closed": [],
+        "pending": []
+      }
     },
     {
       "id": "reactions.signalTypesByUse.6",
@@ -2841,6 +4227,1149 @@
       "result": "2026"
     },
     {
+      "id": "calendar.calendarFile.1",
+      "note": "calendarFile, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarFile",
+      "options": {
+        "title": "Seed swap, Hall; bring jars",
+        "start": "2026-12-13T10:30:00Z",
+        "end": "2026-12-13T12:00:00Z",
+        "location": "Polytunnel",
+        "description": "Line one\nline two",
+        "uid": "ev:1"
+      },
+      "result": "data:text/calendar;charset=utf-8,BEGIN%3AVCALENDAR%0D%0AVERSION%3A2.0%0D%0APRODID%3A-%2F%2FWE%2F%2FCalendar%20file%2F%2FEN%0D%0ABEGIN%3AVEVENT%0D%0AUID%3Aev%3A1%0D%0ADTSTAMP%3A20261213T103000Z%0D%0ADTSTART%3A20261213T103000Z%0D%0ADTEND%3A20261213T120000Z%0D%0ASUMMARY%3ASeed%20swap%5C%2C%20Hall%3B%20bring%20jars%0D%0ALOCATION%3APolytunnel%0D%0ADESCRIPTION%3ALine%20one%5Cnline%20two%0D%0AEND%3AVEVENT%0D%0AEND%3AVCALENDAR"
+    },
+    {
+      "id": "calendar.calendarFile.2",
+      "note": "calendarFile, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarFile",
+      "options": {
+        "title": "No end",
+        "start": "2026-12-13T10:30:00Z"
+      },
+      "result": "data:text/calendar;charset=utf-8,BEGIN%3AVCALENDAR%0D%0AVERSION%3A2.0%0D%0APRODID%3A-%2F%2FWE%2F%2FCalendar%20file%2F%2FEN%0D%0ABEGIN%3AVEVENT%0D%0AUID%3A20261213T103000Z-No%20end%0D%0ADTSTAMP%3A20261213T103000Z%0D%0ADTSTART%3A20261213T103000Z%0D%0ADTEND%3A20261213T103000Z%0D%0ASUMMARY%3ANo%20end%0D%0AEND%3AVEVENT%0D%0AEND%3AVCALENDAR"
+    },
+    {
+      "id": "calendar.calendarFile.3",
+      "note": "calendarFile, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarFile",
+      "options": {
+        "title": "No start"
+      },
+      "result": ""
+    },
+    {
+      "id": "calendar.calendarFile.4",
+      "note": "calendarFile, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarFile",
+      "options": {
+        "$undefined": true
+      },
+      "result": ""
+    },
+    {
+      "id": "calendar.calendarPlace.1",
+      "note": "calendarPlace, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarPlace",
+      "options": {
+        "calendar": "mementer",
+        "at": "2021-12-05T12:00:00+01:00"
+      },
+      "result": {
+        "before": false,
+        "units": {
+          "game": {
+            "id": "game",
+            "index": 2,
+            "name": "Game 2",
+            "start": 1609455600000,
+            "end": 1640991600000,
+            "startIso": "2020-12-31T23:00:00.000Z",
+            "endIso": "2021-12-31T23:00:00.000Z"
+          },
+          "spin": {
+            "id": "spin",
+            "index": 13,
+            "name": "Festival Spin",
+            "start": 1638486000000,
+            "end": 1640905200000,
+            "startIso": "2021-12-02T23:00:00.000Z",
+            "endIso": "2021-12-30T23:00:00.000Z"
+          },
+          "play": {
+            "id": "play",
+            "index": 3,
+            "name": "Play 3",
+            "start": 1638658800000,
+            "end": 1638745200000,
+            "startIso": "2021-12-04T23:00:00.000Z",
+            "endIso": "2021-12-05T23:00:00.000Z"
+          },
+          "movement": {
+            "id": "movement",
+            "index": 3,
+            "name": "Movement 3",
+            "start": 1638702000000,
+            "end": 1638723600000,
+            "startIso": "2021-12-05T11:00:00.000Z",
+            "endIso": "2021-12-05T17:00:00.000Z"
+          },
+          "move": {
+            "id": "move",
+            "index": 9,
+            "name": "Move 9",
+            "start": 1638702000000,
+            "end": 1638707400000,
+            "startIso": "2021-12-05T11:00:00.000Z",
+            "endIso": "2021-12-05T12:30:00.000Z"
+          },
+          "point": {
+            "id": "point",
+            "index": 1,
+            "name": "Point 1",
+            "start": 1638702000000,
+            "end": 1638703800000,
+            "startIso": "2021-12-05T11:00:00.000Z",
+            "endIso": "2021-12-05T11:30:00.000Z"
+          },
+          "moment": {
+            "id": "moment",
+            "index": 1,
+            "name": "moment 1",
+            "start": 1638702000000,
+            "end": 1638702090000,
+            "startIso": "2021-12-05T11:00:00.000Z",
+            "endIso": "2021-12-05T11:01:30.000Z"
+          }
+        },
+        "groups": {
+          "monument": {
+            "id": "monument",
+            "index": 1,
+            "name": "Monument 1",
+            "start": 1577833200000,
+            "end": 2145913200000,
+            "startIso": "2019-12-31T23:00:00.000Z",
+            "endIso": "2037-12-31T23:00:00.000Z"
+          }
+        },
+        "rest": null,
+        "spans": [],
+        "label": "Game 2, Festival Spin, Play 3"
+      }
+    },
+    {
+      "id": "calendar.calendarPlace.2",
+      "note": "calendarPlace, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarPlace",
+      "options": {
+        "calendar": "mementer",
+        "at": "2021-12-31T12:00:00Z"
+      },
+      "result": {
+        "before": false,
+        "units": {
+          "game": {
+            "id": "game",
+            "index": 2,
+            "name": "Game 2",
+            "start": 1609455600000,
+            "end": 1640991600000,
+            "startIso": "2020-12-31T23:00:00.000Z",
+            "endIso": "2021-12-31T23:00:00.000Z"
+          },
+          "play": {
+            "id": "play",
+            "index": 1,
+            "name": "Play 1",
+            "start": 1640905200000,
+            "end": 1640991600000,
+            "startIso": "2021-12-30T23:00:00.000Z",
+            "endIso": "2021-12-31T23:00:00.000Z"
+          },
+          "movement": {
+            "id": "movement",
+            "index": 3,
+            "name": "Movement 3",
+            "start": 1640948400000,
+            "end": 1640970000000,
+            "startIso": "2021-12-31T11:00:00.000Z",
+            "endIso": "2021-12-31T17:00:00.000Z"
+          },
+          "move": {
+            "id": "move",
+            "index": 9,
+            "name": "Move 9",
+            "start": 1640948400000,
+            "end": 1640953800000,
+            "startIso": "2021-12-31T11:00:00.000Z",
+            "endIso": "2021-12-31T12:30:00.000Z"
+          },
+          "point": {
+            "id": "point",
+            "index": 3,
+            "name": "Point 3",
+            "start": 1640952000000,
+            "end": 1640953800000,
+            "startIso": "2021-12-31T12:00:00.000Z",
+            "endIso": "2021-12-31T12:30:00.000Z"
+          },
+          "moment": {
+            "id": "moment",
+            "index": 1,
+            "name": "moment 1",
+            "start": 1640952000000,
+            "end": 1640952090000,
+            "startIso": "2021-12-31T12:00:00.000Z",
+            "endIso": "2021-12-31T12:01:30.000Z"
+          }
+        },
+        "groups": {
+          "monument": {
+            "id": "monument",
+            "index": 1,
+            "name": "Monument 1",
+            "start": 1577833200000,
+            "end": 2145913200000,
+            "startIso": "2019-12-31T23:00:00.000Z",
+            "endIso": "2037-12-31T23:00:00.000Z"
+          }
+        },
+        "rest": {
+          "id": "out-of-time",
+          "index": 1,
+          "name": "day out of time 1",
+          "start": 1640905200000,
+          "end": 1640991600000,
+          "startIso": "2021-12-30T23:00:00.000Z",
+          "endIso": "2021-12-31T23:00:00.000Z"
+        },
+        "spans": [],
+        "label": "Game 2, day out of time 1"
+      }
+    },
+    {
+      "id": "calendar.calendarPlace.3",
+      "note": "calendarPlace, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarPlace",
+      "options": {
+        "calendar": "sprints",
+        "at": 0
+      },
+      "result": {
+        "before": true,
+        "units": {},
+        "groups": {},
+        "rest": null,
+        "spans": [],
+        "label": "Before the epoch"
+      }
+    },
+    {
+      "id": "calendar.calendarPlace.4",
+      "note": "calendarPlace, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarPlace",
+      "options": {
+        "calendar": "no-such",
+        "at": 0
+      },
+      "result": null
+    },
+    {
+      "id": "calendar.calendarPlace.5",
+      "note": "calendarPlace, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarPlace",
+      "options": {
+        "$undefined": true
+      },
+      "result": null
+    },
+    {
+      "id": "calendar.calendarBoundaries.1",
+      "note": "calendarBoundaries, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarBoundaries",
+      "options": {
+        "calendar": "mementer",
+        "unit": "spin",
+        "from": "2026-11-01T00:00:00.000Z",
+        "to": "2027-01-10T00:00:00.000Z"
+      },
+      "result": [
+        {
+          "id": "spin",
+          "index": 11,
+          "name": "Spin 11",
+          "start": 1791414000000,
+          "end": 1793833200000,
+          "rest": false,
+          "startIso": "2026-10-07T23:00:00.000Z",
+          "endIso": "2026-11-04T23:00:00.000Z",
+          "startFraction": 0,
+          "endFraction": 0.05654761904761905
+        },
+        {
+          "id": "spin",
+          "index": 12,
+          "name": "Spin 12",
+          "start": 1793833200000,
+          "end": 1796252400000,
+          "rest": false,
+          "startIso": "2026-11-04T23:00:00.000Z",
+          "endIso": "2026-12-02T23:00:00.000Z",
+          "startFraction": 0.05654761904761905,
+          "endFraction": 0.45654761904761904
+        },
+        {
+          "id": "spin",
+          "index": 13,
+          "name": "Festival Spin",
+          "start": 1796252400000,
+          "end": 1798671600000,
+          "rest": false,
+          "startIso": "2026-12-02T23:00:00.000Z",
+          "endIso": "2026-12-30T23:00:00.000Z",
+          "startFraction": 0.45654761904761904,
+          "endFraction": 0.856547619047619
+        },
+        {
+          "id": "out-of-time",
+          "index": 1,
+          "name": "day out of time 1",
+          "start": 1798671600000,
+          "end": 1798758000000,
+          "rest": true,
+          "startIso": "2026-12-30T23:00:00.000Z",
+          "endIso": "2026-12-31T23:00:00.000Z",
+          "startFraction": 0.856547619047619,
+          "endFraction": 0.8708333333333333
+        },
+        {
+          "id": "spin",
+          "index": 1,
+          "name": "Spin 1",
+          "start": 1798758000000,
+          "end": 1801177200000,
+          "rest": false,
+          "startIso": "2026-12-31T23:00:00.000Z",
+          "endIso": "2027-01-28T23:00:00.000Z",
+          "startFraction": 0.8708333333333333,
+          "endFraction": 1
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarBoundaries.2",
+      "note": "calendarBoundaries, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarBoundaries",
+      "options": {
+        "calendar": "mementer",
+        "unit": "wheel",
+        "from": "2026-06-01",
+        "to": "2027-04-01"
+      },
+      "result": [
+        {
+          "id": "wheel",
+          "index": 2,
+          "name": "Wheel 2",
+          "start": 1774479600000,
+          "end": 1781737200000,
+          "rest": false,
+          "startIso": "2026-03-25T23:00:00.000Z",
+          "endIso": "2026-06-17T23:00:00.000Z",
+          "startFraction": 0,
+          "endFraction": 0.05578399122807018
+        },
+        {
+          "id": "wheel",
+          "index": 3,
+          "name": "Wheel 3",
+          "start": 1781737200000,
+          "end": 1788994800000,
+          "rest": false,
+          "startIso": "2026-06-17T23:00:00.000Z",
+          "endIso": "2026-09-09T23:00:00.000Z",
+          "startFraction": 0.05578399122807018,
+          "endFraction": 0.3320997807017544
+        },
+        {
+          "id": "wheel",
+          "index": 4,
+          "name": "Wheel 4",
+          "start": 1788994800000,
+          "end": 1796252400000,
+          "rest": false,
+          "startIso": "2026-09-09T23:00:00.000Z",
+          "endIso": "2026-12-02T23:00:00.000Z",
+          "startFraction": 0.3320997807017544,
+          "endFraction": 0.6084155701754386
+        },
+        {
+          "id": "wheel",
+          "index": 1,
+          "name": "Wheel 1",
+          "start": 1798758000000,
+          "end": 1806015600000,
+          "rest": false,
+          "startIso": "2026-12-31T23:00:00.000Z",
+          "endIso": "2027-03-25T23:00:00.000Z",
+          "startFraction": 0.7038103070175439,
+          "endFraction": 0.9801260964912281
+        },
+        {
+          "id": "wheel",
+          "index": 2,
+          "name": "Wheel 2",
+          "start": 1806015600000,
+          "end": 1813273200000,
+          "rest": false,
+          "startIso": "2027-03-25T23:00:00.000Z",
+          "endIso": "2027-06-17T23:00:00.000Z",
+          "startFraction": 0.9801260964912281,
+          "endFraction": 1
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarBoundaries.3",
+      "note": "calendarBoundaries, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarBoundaries",
+      "options": {
+        "$undefined": true
+      },
+      "result": []
+    },
+    {
+      "id": "calendar.calendarSpan.1",
+      "note": "calendarSpan, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarSpan",
+      "options": {
+        "calendar": "mementer",
+        "position": {
+          "game": 7,
+          "spin": 10
+        }
+      },
+      "result": {
+        "start": 1788994800000,
+        "end": 1791414000000,
+        "startIso": "2026-09-09T23:00:00.000Z",
+        "endIso": "2026-10-07T23:00:00.000Z"
+      }
+    },
+    {
+      "id": "calendar.calendarSpan.2",
+      "note": "calendarSpan, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarSpan",
+      "options": {
+        "calendar": "mementer",
+        "position": {
+          "game": 1,
+          "out-of-time": 2
+        }
+      },
+      "result": {
+        "start": 1609369200000,
+        "end": 1609455600000,
+        "startIso": "2020-12-30T23:00:00.000Z",
+        "endIso": "2020-12-31T23:00:00.000Z"
+      }
+    },
+    {
+      "id": "calendar.calendarSpan.3",
+      "note": "calendarSpan, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarSpan",
+      "options": {
+        "calendar": "mementer",
+        "position": {
+          "game": 2,
+          "spin": 14
+        }
+      },
+      "result": null
+    },
+    {
+      "id": "calendar.calendarSpan.4",
+      "note": "calendarSpan, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarSpan",
+      "options": {
+        "$undefined": true
+      },
+      "result": null
+    },
+    {
+      "id": "calendar.calendarLabel.1",
+      "note": "calendarLabel, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarLabel",
+      "options": {
+        "calendar": "mementer",
+        "at": "2021-01-01T12:00:00+01:00"
+      },
+      "result": "Game 2, Wheel 1, Spin 1, Play 1"
+    },
+    {
+      "id": "calendar.calendarLabel.2",
+      "note": "calendarLabel, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarLabel",
+      "options": {
+        "calendar": "thirteen-moon",
+        "at": "2026-07-25T12:00:00Z"
+      },
+      "result": "Year 1, Day out of time 1"
+    },
+    {
+      "id": "calendar.calendarLabel.3",
+      "note": "calendarLabel, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarLabel",
+      "options": {
+        "calendar": "mementer",
+        "at": "2021-01-01T12:00:00+01:00",
+        "units": ["spin", "play"]
+      },
+      "result": "Spin 1, Play 1"
+    },
+    {
+      "id": "calendar.calendarLabel.4",
+      "note": "calendarLabel, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarLabel",
+      "options": {
+        "$undefined": true
+      },
+      "result": ""
+    },
+    {
+      "id": "calendar.calendarGloss.1",
+      "note": "calendarGloss, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarGloss",
+      "options": {
+        "calendar": "mementer",
+        "unit": "play",
+        "index": 11
+      },
+      "result": "Play 11 is the eleventh day of this Spin."
+    },
+    {
+      "id": "calendar.calendarGloss.2",
+      "note": "calendarGloss, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarGloss",
+      "options": {
+        "calendar": "mementer",
+        "unit": "moment"
+      },
+      "result": "A moment is ninety seconds."
+    },
+    {
+      "id": "calendar.calendarGloss.3",
+      "note": "calendarGloss, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarGloss",
+      "options": {
+        "$undefined": true
+      },
+      "result": ""
+    },
+    {
+      "id": "calendar.calendarProblems.1",
+      "note": "calendarProblems, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarProblems",
+      "options": {
+        "calendar": {
+          "format": 1,
+          "id": "x",
+          "name": "X",
+          "epoch": "2026-02-30",
+          "units": []
+        }
+      },
+      "result": ["`epoch` is a real day, written YYYY-MM-DD.", "A calendar has at least one unit in `units`."]
+    },
+    {
+      "id": "calendar.calendarProblems.2",
+      "note": "calendarProblems, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarProblems",
+      "options": {
+        "calendar": "academic-terms"
+      },
+      "result": []
+    },
+    {
+      "id": "calendar.calendarProblems.3",
+      "note": "calendarProblems, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarProblems",
+      "options": {
+        "$undefined": true
+      },
+      "result": ["A calendar is an object."]
+    },
+    {
+      "id": "calendar.calendarExamples.1",
+      "note": "calendarExamples, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarExamples",
+      "options": {},
+      "result": [
+        {
+          "id": "mementer",
+          "name": "Mementer time",
+          "description": "A solar year of thirteen lunar Spins of 28 days, then the days out of time.",
+          "calendar": {
+            "format": 1,
+            "id": "mementer",
+            "name": "Mementer time",
+            "description": "A solar year of thirteen lunar Spins of 28 days, then the days out of time.",
+            "epoch": "2020-01-01",
+            "zone": 60,
+            "whole": "the tale",
+            "before": "Before genesis",
+            "units": [
+              {
+                "id": "game",
+                "one": "Game",
+                "many": "Games",
+                "plain": "a year of the tale",
+                "noun": "year",
+                "length": {
+                  "years": 1
+                },
+                "count": 13,
+                "rest": {
+                  "id": "out-of-time",
+                  "one": "day out of time",
+                  "many": "Days out of time",
+                  "in": "play"
+                }
+              },
+              {
+                "id": "spin",
+                "one": "Spin",
+                "many": "Spins",
+                "plain": "a month of 28 days",
+                "noun": "month",
+                "count": 28,
+                "names": {
+                  "13": "Festival Spin"
+                }
+              },
+              {
+                "id": "play",
+                "one": "Play",
+                "many": "Plays",
+                "plain": "a day",
+                "noun": "day",
+                "count": 4
+              },
+              {
+                "id": "movement",
+                "one": "Movement",
+                "many": "Movements",
+                "plain": "six hours",
+                "noun": "quarter",
+                "count": 4
+              },
+              {
+                "id": "move",
+                "one": "Move",
+                "many": "Moves",
+                "plain": "an hour and a half",
+                "noun": "stretch",
+                "count": 3,
+                "numberedWithin": "play"
+              },
+              {
+                "id": "point",
+                "one": "Point",
+                "many": "Points",
+                "plain": "half an hour",
+                "count": 20
+              },
+              {
+                "id": "moment",
+                "one": "moment",
+                "many": "moments",
+                "plain": "ninety seconds",
+                "length": {
+                  "ms": 90000
+                }
+              }
+            ],
+            "groups": [
+              {
+                "id": "wheel",
+                "one": "Wheel",
+                "many": "Wheels",
+                "plain": "three Spins",
+                "of": "spin",
+                "size": 3,
+                "count": 4
+              },
+              {
+                "id": "monument",
+                "one": "Monument",
+                "many": "Monuments",
+                "plain": "eighteen Games",
+                "of": "game",
+                "size": 18
+              }
+            ],
+            "label": ["game", "wheel", "spin", "play"]
+          }
+        },
+        {
+          "id": "thirteen-moon",
+          "name": "Thirteen moons",
+          "description": "Thirteen moons of 28 days from 26 July, then the day out of time.",
+          "calendar": {
+            "format": 1,
+            "id": "thirteen-moon",
+            "name": "Thirteen moons",
+            "description": "Thirteen moons of 28 days from 26 July, then the day out of time.",
+            "epoch": "2025-07-26",
+            "units": [
+              {
+                "id": "year",
+                "one": "Year",
+                "many": "Years",
+                "length": {
+                  "years": 1
+                },
+                "count": 13,
+                "rest": {
+                  "id": "day-out-of-time",
+                  "one": "Day out of time",
+                  "many": "Days out of time",
+                  "in": "day"
+                }
+              },
+              {
+                "id": "moon",
+                "one": "Moon",
+                "many": "Moons",
+                "plain": "twenty-eight days",
+                "count": 4
+              },
+              {
+                "id": "week",
+                "one": "Week",
+                "many": "Weeks",
+                "count": 7
+              },
+              {
+                "id": "day",
+                "one": "Day",
+                "many": "Days",
+                "length": {
+                  "days": 1
+                },
+                "numberedWithin": "moon"
+              }
+            ],
+            "label": ["year", "moon", "day"]
+          }
+        },
+        {
+          "id": "sprints",
+          "name": "Two-week sprints",
+          "description": "Sprints of two weeks, counted from the first.",
+          "calendar": {
+            "format": 1,
+            "id": "sprints",
+            "name": "Two-week sprints",
+            "description": "Sprints of two weeks, counted from the first.",
+            "epoch": "2026-01-05",
+            "units": [
+              {
+                "id": "sprint",
+                "one": "Sprint",
+                "many": "Sprints",
+                "plain": "two weeks",
+                "count": 2
+              },
+              {
+                "id": "week",
+                "one": "Week",
+                "many": "Weeks",
+                "count": 7
+              },
+              {
+                "id": "day",
+                "one": "Day",
+                "many": "Days",
+                "length": {
+                  "days": 1
+                },
+                "numberedWithin": "sprint"
+              }
+            ],
+            "label": ["sprint", "week"]
+          }
+        },
+        {
+          "id": "academic-terms",
+          "name": "Academic year 2026–27",
+          "description": "Three terms, dated, over weeks counted from the start of the year.",
+          "calendar": {
+            "format": 1,
+            "id": "academic-terms",
+            "name": "Academic year 2026–27",
+            "description": "Three terms, dated, over weeks counted from the start of the year.",
+            "epoch": "2026-09-07",
+            "units": [
+              {
+                "id": "week",
+                "one": "Week",
+                "many": "Weeks",
+                "count": 7
+              },
+              {
+                "id": "day",
+                "one": "Day",
+                "many": "Days",
+                "length": {
+                  "days": 1
+                }
+              }
+            ],
+            "spans": [
+              {
+                "id": "autumn",
+                "name": "Autumn term",
+                "from": "2026-09-07",
+                "to": "2026-12-18",
+                "kind": "term"
+              },
+              {
+                "id": "winter-break",
+                "name": "Winter break",
+                "from": "2026-12-19",
+                "to": "2027-01-04",
+                "kind": "break"
+              },
+              {
+                "id": "spring",
+                "name": "Spring term",
+                "from": "2027-01-05",
+                "to": "2027-03-26",
+                "kind": "term"
+              },
+              {
+                "id": "spring-break",
+                "name": "Spring break",
+                "from": "2027-03-27",
+                "to": "2027-04-11",
+                "kind": "break"
+              },
+              {
+                "id": "summer",
+                "name": "Summer term",
+                "from": "2027-04-12",
+                "to": "2027-07-16",
+                "kind": "term"
+              }
+            ],
+            "label": ["week", "day"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarExamples.2",
+      "note": "calendarExamples, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarExamples",
+      "options": {
+        "$undefined": true
+      },
+      "result": [
+        {
+          "id": "mementer",
+          "name": "Mementer time",
+          "description": "A solar year of thirteen lunar Spins of 28 days, then the days out of time.",
+          "calendar": {
+            "format": 1,
+            "id": "mementer",
+            "name": "Mementer time",
+            "description": "A solar year of thirteen lunar Spins of 28 days, then the days out of time.",
+            "epoch": "2020-01-01",
+            "zone": 60,
+            "whole": "the tale",
+            "before": "Before genesis",
+            "units": [
+              {
+                "id": "game",
+                "one": "Game",
+                "many": "Games",
+                "plain": "a year of the tale",
+                "noun": "year",
+                "length": {
+                  "years": 1
+                },
+                "count": 13,
+                "rest": {
+                  "id": "out-of-time",
+                  "one": "day out of time",
+                  "many": "Days out of time",
+                  "in": "play"
+                }
+              },
+              {
+                "id": "spin",
+                "one": "Spin",
+                "many": "Spins",
+                "plain": "a month of 28 days",
+                "noun": "month",
+                "count": 28,
+                "names": {
+                  "13": "Festival Spin"
+                }
+              },
+              {
+                "id": "play",
+                "one": "Play",
+                "many": "Plays",
+                "plain": "a day",
+                "noun": "day",
+                "count": 4
+              },
+              {
+                "id": "movement",
+                "one": "Movement",
+                "many": "Movements",
+                "plain": "six hours",
+                "noun": "quarter",
+                "count": 4
+              },
+              {
+                "id": "move",
+                "one": "Move",
+                "many": "Moves",
+                "plain": "an hour and a half",
+                "noun": "stretch",
+                "count": 3,
+                "numberedWithin": "play"
+              },
+              {
+                "id": "point",
+                "one": "Point",
+                "many": "Points",
+                "plain": "half an hour",
+                "count": 20
+              },
+              {
+                "id": "moment",
+                "one": "moment",
+                "many": "moments",
+                "plain": "ninety seconds",
+                "length": {
+                  "ms": 90000
+                }
+              }
+            ],
+            "groups": [
+              {
+                "id": "wheel",
+                "one": "Wheel",
+                "many": "Wheels",
+                "plain": "three Spins",
+                "of": "spin",
+                "size": 3,
+                "count": 4
+              },
+              {
+                "id": "monument",
+                "one": "Monument",
+                "many": "Monuments",
+                "plain": "eighteen Games",
+                "of": "game",
+                "size": 18
+              }
+            ],
+            "label": ["game", "wheel", "spin", "play"]
+          }
+        },
+        {
+          "id": "thirteen-moon",
+          "name": "Thirteen moons",
+          "description": "Thirteen moons of 28 days from 26 July, then the day out of time.",
+          "calendar": {
+            "format": 1,
+            "id": "thirteen-moon",
+            "name": "Thirteen moons",
+            "description": "Thirteen moons of 28 days from 26 July, then the day out of time.",
+            "epoch": "2025-07-26",
+            "units": [
+              {
+                "id": "year",
+                "one": "Year",
+                "many": "Years",
+                "length": {
+                  "years": 1
+                },
+                "count": 13,
+                "rest": {
+                  "id": "day-out-of-time",
+                  "one": "Day out of time",
+                  "many": "Days out of time",
+                  "in": "day"
+                }
+              },
+              {
+                "id": "moon",
+                "one": "Moon",
+                "many": "Moons",
+                "plain": "twenty-eight days",
+                "count": 4
+              },
+              {
+                "id": "week",
+                "one": "Week",
+                "many": "Weeks",
+                "count": 7
+              },
+              {
+                "id": "day",
+                "one": "Day",
+                "many": "Days",
+                "length": {
+                  "days": 1
+                },
+                "numberedWithin": "moon"
+              }
+            ],
+            "label": ["year", "moon", "day"]
+          }
+        },
+        {
+          "id": "sprints",
+          "name": "Two-week sprints",
+          "description": "Sprints of two weeks, counted from the first.",
+          "calendar": {
+            "format": 1,
+            "id": "sprints",
+            "name": "Two-week sprints",
+            "description": "Sprints of two weeks, counted from the first.",
+            "epoch": "2026-01-05",
+            "units": [
+              {
+                "id": "sprint",
+                "one": "Sprint",
+                "many": "Sprints",
+                "plain": "two weeks",
+                "count": 2
+              },
+              {
+                "id": "week",
+                "one": "Week",
+                "many": "Weeks",
+                "count": 7
+              },
+              {
+                "id": "day",
+                "one": "Day",
+                "many": "Days",
+                "length": {
+                  "days": 1
+                },
+                "numberedWithin": "sprint"
+              }
+            ],
+            "label": ["sprint", "week"]
+          }
+        },
+        {
+          "id": "academic-terms",
+          "name": "Academic year 2026–27",
+          "description": "Three terms, dated, over weeks counted from the start of the year.",
+          "calendar": {
+            "format": 1,
+            "id": "academic-terms",
+            "name": "Academic year 2026–27",
+            "description": "Three terms, dated, over weeks counted from the start of the year.",
+            "epoch": "2026-09-07",
+            "units": [
+              {
+                "id": "week",
+                "one": "Week",
+                "many": "Weeks",
+                "count": 7
+              },
+              {
+                "id": "day",
+                "one": "Day",
+                "many": "Days",
+                "length": {
+                  "days": 1
+                }
+              }
+            ],
+            "spans": [
+              {
+                "id": "autumn",
+                "name": "Autumn term",
+                "from": "2026-09-07",
+                "to": "2026-12-18",
+                "kind": "term"
+              },
+              {
+                "id": "winter-break",
+                "name": "Winter break",
+                "from": "2026-12-19",
+                "to": "2027-01-04",
+                "kind": "break"
+              },
+              {
+                "id": "spring",
+                "name": "Spring term",
+                "from": "2027-01-05",
+                "to": "2027-03-26",
+                "kind": "term"
+              },
+              {
+                "id": "spring-break",
+                "name": "Spring break",
+                "from": "2027-03-27",
+                "to": "2027-04-11",
+                "kind": "break"
+              },
+              {
+                "id": "summer",
+                "name": "Summer term",
+                "from": "2027-04-12",
+                "to": "2027-07-16",
+                "kind": "term"
+              }
+            ],
+            "label": ["week", "day"]
+          }
+        }
+      ]
+    },
+    {
       "id": "boards.arrangedBoard.1",
       "note": "arrangedBoard, from the boards catalog",
       "catalog": "boards",
@@ -4826,7 +7355,7 @@
           "states": {}
         },
         "saved": null,
-        "refused": "There is no such lane."
+        "refused": "There is no such line."
       }
     },
     {
@@ -5165,7 +7694,7 @@
           "states": {}
         },
         "saved": null,
-        "refused": "A workflow needs at least one step on its main line."
+        "refused": "A flow needs at least one step on its main line."
       }
     },
     {
@@ -6872,7 +9401,7 @@
           }
         },
         "saved": null,
-        "refused": "Both ends of a move must be steps of this workflow."
+        "refused": "A next step must go between two steps of this flow."
       }
     },
     {
@@ -6959,7 +9488,7 @@
           }
         },
         "saved": null,
-        "refused": "A move from a step to itself goes nowhere."
+        "refused": "A step cannot lead to itself."
       }
     },
     {
@@ -13453,6 +15982,839 @@
           "title": ""
         }
       }
+    },
+    {
+      "id": "messages.t.1",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome",
+        "args": {
+          "name": "Ada"
+        }
+      },
+      "host": {
+        "languages": ["cy", "en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Croeso nôl, Ada"
+    },
+    {
+      "id": "messages.t.2",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome",
+        "args": {
+          "name": "Ada"
+        }
+      },
+      "host": {
+        "languages": ["fr", "cy"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Croeso nôl, Ada"
+    },
+    {
+      "id": "messages.t.3",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome",
+        "args": {
+          "name": "Ada"
+        }
+      },
+      "host": {
+        "languages": ["cy-GB"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Croeso nôl, Ada"
+    },
+    {
+      "id": "messages.t.4",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "colour"
+      },
+      "host": {
+        "languages": ["EN-gb"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Colour"
+    },
+    {
+      "id": "messages.t.5",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "onlyEn"
+      },
+      "host": {
+        "languages": ["cy"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Only in English"
+    },
+    {
+      "id": "messages.t.6",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome",
+        "args": {
+          "name": "Ada"
+        }
+      },
+      "host": {
+        "languages": [],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Welcome back, Ada"
+    },
+    {
+      "id": "messages.t.7",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "entries",
+        "args": {
+          "count": 1
+        }
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "1 entry"
+    },
+    {
+      "id": "messages.t.8",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "entries",
+        "args": {
+          "count": 1200
+        }
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "1,200 entries"
+    },
+    {
+      "id": "messages.t.9",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "entries",
+        "args": {
+          "count": 2
+        }
+      },
+      "host": {
+        "languages": ["cy"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "2 gofnod"
+    },
+    {
+      "id": "messages.t.10",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "entries",
+        "args": {
+          "count": 0
+        }
+      },
+      "host": {
+        "languages": ["cy"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "0 cofnod"
+    },
+    {
+      "id": "messages.t.11",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "entries"
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "{count} entries"
+    },
+    {
+      "id": "messages.t.12",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "braces",
+        "args": {
+          "name": "x"
+        }
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Write {name} for x"
+    },
+    {
+      "id": "messages.t.13",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome"
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Welcome back, {name}"
+    },
+    {
+      "id": "messages.t.14",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "missing"
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "missing"
+    },
+    {
+      "id": "messages.t.15",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": 3
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": ""
+    },
+    {
+      "id": "messages.t.16",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "$undefined": true
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": ""
+    },
+    {
+      "id": "messages.t.17",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome"
+      },
+      "result": "welcome"
+    },
+    {
+      "id": "places.inArea.1",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "latitude": 51.5,
+        "longitude": -0.12,
+        "area": {
+          "west": -1,
+          "south": 51,
+          "east": 1,
+          "north": 52
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "places.inArea.2",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "latitude": 48.85,
+        "longitude": 2.35,
+        "area": {
+          "west": -1,
+          "south": 51,
+          "east": 1,
+          "north": 52
+        }
+      },
+      "result": false
+    },
+    {
+      "id": "places.inArea.3",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "latitude": "51",
+        "longitude": "1",
+        "area": {
+          "west": -1,
+          "south": 51,
+          "east": 1,
+          "north": 52
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "places.inArea.4",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "latitude": -17.7,
+        "longitude": 178.1,
+        "area": {
+          "west": 170,
+          "south": -30,
+          "east": -170,
+          "north": 0
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "places.inArea.5",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "latitude": -14.3,
+        "longitude": -170.7,
+        "area": {
+          "west": 170,
+          "south": -30,
+          "east": -170,
+          "north": 0
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "places.inArea.6",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "latitude": -14.3,
+        "longitude": 0,
+        "area": {
+          "west": 170,
+          "south": -30,
+          "east": -170,
+          "north": 0
+        }
+      },
+      "result": false
+    },
+    {
+      "id": "places.inArea.7",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "latitude": 51.5,
+        "longitude": -0.12
+      },
+      "result": false
+    },
+    {
+      "id": "places.inArea.8",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "latitude": 91,
+        "longitude": 0,
+        "area": {
+          "west": -180,
+          "south": -90,
+          "east": 180,
+          "north": 90
+        }
+      },
+      "result": false
+    },
+    {
+      "id": "places.inArea.9",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "longitude": 0,
+        "area": {
+          "west": -180,
+          "south": -90,
+          "east": 180,
+          "north": 90
+        }
+      },
+      "result": false
+    },
+    {
+      "id": "places.inArea.10",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "$undefined": true
+      },
+      "result": false
     }
   ]
 }

@@ -256,6 +256,32 @@ describe('the functions a declared operation builds its writes with', () => {
   const aAgain = { id: 'a', n: 99 };
   const b = { id: 'b', n: 2 };
 
+  it('hash: the same number for the same value, and a record by its id', () => {
+    const at = (source: string, roots: Record<string, unknown>) =>
+      evaluateExpression(parseExpression(source), env(roots));
+    expect(at('hash(x)', { x: 'post-1' })).toBe(at('hash(x)', { x: 'post-1' }));
+    expect(at('hash(x)', { x: 'post-1' })).not.toBe(at('hash(x)', { x: 'post-2' }));
+    expect(at('hash(r)', { r: a })).toBe(at('hash(r)', { r: aAgain }));
+    const picks = Array.from({ length: 60 }, (_, i) => at('hash(x, 3)', { x: `id-${i}` }) as number);
+    expect(picks.every((p) => p >= 0 && p < 3 && Number.isInteger(p))).toBe(true);
+    // Spread: every choice is taken by some of sixty ids.
+    expect(new Set(picks)).toEqual(new Set([0, 1, 2]));
+  });
+
+  it('time, iso and abs: arithmetic on instants, and back to a datetime', () => {
+    const at = (source: string, roots: Record<string, unknown> = {}) =>
+      evaluateExpression(parseExpression(source), env(roots));
+    expect(at("time('2026-12-13T22:26:00+01:00')")).toBe(Date.UTC(2026, 11, 13, 21, 26));
+    expect(at("time('nope')")).toBeNull();
+    // A week after a moment, written as a datetime field takes it.
+    expect(at("iso(time('2026-12-13T21:26:00Z') + 7 * 86400000)")).toBe('2026-12-20T21:26:00.000Z');
+    // How far apart two records are, either way round.
+    const rows = { a: { at: '2026-12-13T10:00:00Z' }, b: { at: '2026-12-13T12:30:00Z' } };
+    expect(at('abs(time(a.at) - time(b.at))', rows)).toBe(9_000_000);
+    expect(at('abs(time(b.at) - time(a.at))', rows)).toBe(9_000_000);
+    expect(at("iso('')")).toBe('');
+  });
+
   it('slug: the rule the stores name types by, to the character', () => {
     // The same steps as the app's slug derivation, so a converted store write stores the same slug.
     const stores = (name: string) =>
@@ -282,6 +308,32 @@ describe('the functions a declared operation builds its writes with', () => {
     expect(run('slug(12)')).toBe('12');
     expect(run('slug(t)', { t: { name: 'x' } })).toBe('');
     expect(run('slug(t)', {})).toBe('');
+  });
+
+  it('flat: one level of lists laid end to end, non-lists contributing nothing', () => {
+    expect(run('flat([[1, 2], [], [3, [4]], 5, missing])', {})).toEqual([1, 2, 3, [4]]);
+    expect(
+      run('distinct(flat(posts.map(p, p.tags)))', { posts: [{ tags: ['a', 'b'] }, { tags: ['b', 'c'] }, {}] }),
+    ).toEqual(['a', 'b', 'c']);
+    expect(run('flat(missing)', {})).toEqual([]);
+  });
+
+  it('runs: stretches joined where they meet, within a gap, with what fell in each', () => {
+    const takes = [
+      { id: 'c', at: 50, to: 55 },
+      { id: 'a', at: 0, to: 10 },
+      { id: 'b', at: 12, to: 20 },
+      { id: 'd', at: 'no' },
+      { id: 'e', at: 21 },
+    ];
+    expect(run("runs(takes, 'at', 'to', 2)", { takes })).toEqual([
+      { start: 0, end: 21, items: [takes[1], takes[2], takes[4]] },
+      { start: 50, end: 55, items: [takes[0]] },
+    ]);
+    // No gap: 10 and 12 do not meet.
+    expect(run("count(runs(takes, 'at', 'to'))", { takes })).toBe(4);
+    expect(run("runs(missing, 'at', 'to')", {})).toEqual([]);
+    expect(run("runs([{ at: 5, to: 1 }], 'at', 'to')", {})).toEqual([{ start: 5, end: 5, items: [{ at: 5, to: 1 }] }]);
   });
 
   it('concat: every list in order, repeats kept, non-lists contributing nothing', () => {

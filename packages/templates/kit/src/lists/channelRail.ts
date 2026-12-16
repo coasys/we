@@ -132,7 +132,7 @@ export function channelRail(opts: ChannelRailOptions): SchemaNode {
           ...(!opts.categories && {
             else: {
               type: '$if',
-              props: { condition: { $: 'local.channelRowsLoaded' }, then: opts.empty },
+              props: { condition: { $: 'answered(local.channelRowsStatus)' }, then: opts.empty },
             },
           }),
         },

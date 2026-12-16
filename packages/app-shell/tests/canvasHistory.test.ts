@@ -50,10 +50,13 @@ vi.mock('../src/shared/bringIn', () => ({
 
 const sessionStub = { me: () => ({ did: 'did:key:z6Mk' }) };
 const shapeStub = {
-  spaceShapes: () => [],
+  spaceDefined: () => [],
   shapesLoaded: () => true,
 };
 
+import { canvasDelete, canvasEditing, canvasUndoKey, inspectorPanel } from '@we/template-kit';
+
+import { createHistoryStore } from '../src/shared/stores/HistoryStore';
 import { createRecordStore, type RecordStore } from '../src/shared/stores/RecordStore';
 import { reactivityPorts } from './support/engines';
 import { runTestOperationsAs, testOperations } from './support/operations';
@@ -110,27 +113,95 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   describe('deleting records', () => {
+    /** A delete as every caller makes one, with the record store's work around it registered. */
+    const deleteAll = (store: ReturnType<typeof mount>, records: { entity: string; id: string }[]) => {
+      for (const [name, steps] of Object.entries(store.hostSteps))
+        disposers.push(testOperations.hostSteps(name, steps));
+      return testOperations.invoke('core.deleteRecords', { records }, { dataset: handle });
+    };
+
     it('deletes every record in the list', async () => {
       const store = mount();
       await model('TaskBlock').create(handle, { title: 'One' }, { id: 'r1' });
       await model('EventBlock').create(handle, { title: 'Two', startDate: '2026-11-24' }, { id: 'r2' });
 
-      await store.deleteRecords([
-        { recordId: 'r1', recordType: 'TaskBlock' },
-        { recordId: 'r2', recordType: 'EventBlock' },
+      await deleteAll(store, [
+        { id: 'r1', entity: 'TaskBlock' },
+        { id: 'r2', entity: 'EventBlock' },
       ]);
 
       expect(await model('TaskBlock').findOne(handle, { where: { id: 'r1' } })).toBeNull();
       expect(await model('EventBlock').findOne(handle, { where: { id: 'r2' } })).toBeNull();
     });
+  });
+});
 
-    it('ignores rows that name no record', async () => {
-      const store = mount();
-      await model('TaskBlock').create(handle, { title: 'One' }, { id: 'r1' });
+/*
+  The canvas's undo is a key in the history contract (`canvas:<id>`), recorded by the operations its
+  gestures invoke. Deleting a card is not undoable, so the delete must leave that key empty: an entry
+  about the card it deleted would be popped by the next undo, refused, and nothing would change.
+*/
+describe('deleting from a canvas, and its undo', () => {
+  const editing = canvasEditing({ canvas: CANVAS, onReview: [] });
+  const KEY = `canvas:${CANVAS}`;
 
-      await store.deleteRecords([{ recordId: '', recordType: 'TaskBlock' }, { recordType: 'TaskBlock' }, undefined!]);
+  it('deletes under the canvas’s own undo key', () => {
+    const press = JSON.stringify(editing.onDeleteSelection);
+    expect(press).toContain('"$invoke":"ops.core.deleteRecords"');
+    expect(press).toContain(`history: ${canvasUndoKey(CANVAS)}`);
+    expect(press).not.toContain('recordStore.deleteRecords');
+    expect(JSON.stringify(editing.onSelectionAction)).toContain(`history: ${canvasUndoKey(CANVAS)}, label: 'delete'`);
+  });
 
-      expect(await model('TaskBlock').findAll(handle)).toHaveLength(1);
+  it('deletes a card from its own menu under the same key', () => {
+    const menu = JSON.stringify(editing.onNodeAction);
+    expect(menu).toContain(`history: ${canvasUndoKey(CANVAS)}, label: 'delete'`);
+    expect(menu).not.toContain('record.delete');
+  });
+
+  it('deletes from an inspector beside the canvas under its key, when given the canvas’s delete', () => {
+    const beside = JSON.stringify(inspectorPanel({ deleteRecords: canvasDelete(CANVAS) }));
+    expect(beside).toContain(`history: ${canvasUndoKey(CANVAS)}, label: 'delete'`);
+    expect(beside).not.toContain('"$invoke":"record.delete"');
+    // An inspector on its own still deletes the record directly.
+    expect(JSON.stringify(inspectorPanel())).toContain('"$invoke":"record.delete"');
+  });
+
+  it('deletes through the one operation while the canvas is a tree too, whose undo the host forgets after it', () => {
+    const tree = JSON.stringify(
+      canvasEditing({ canvas: CANVAS, onReview: [], treeOn: 'local.tree' }).onDeleteSelection,
+    );
+    expect(tree).not.toContain('recordStore.deleteRecords');
+    expect(tree).toContain('ops.core.deleteRecords');
+  });
+
+  it('leaves nothing to undo once a card a move named is deleted', async () => {
+    const reactivity = reactivityPorts[0][1]();
+    let history!: ReturnType<typeof createHistoryStore>;
+    const dispose = reactivity.root(() => {
+      history = createHistoryStore({
+        reactivity,
+        operations: testOperations,
+        toasts: { info: () => undefined },
+        datasetStore: {
+          datasets: () => [{ id: 'ds', handle }] as never,
+          currentDataset: () => ({ id: 'ds', handle }) as never,
+        },
+        sessionStore: sessionStub as never,
+      });
     });
+    const run = async (name: string, params: Record<string, unknown>) => {
+      const recordUndo = history.recorder({ owner: 'template:t', key: KEY }, { dataset: handle }, name);
+      await testOperations.invoke(name, params, { dataset: handle, ...(recordUndo ? { recordUndo } : {}) });
+    };
+    const full = history.fullKey('template:t', KEY, handle);
+    await model('TaskBlock').create(handle, { title: 'One' }, { id: 'card-1' });
+
+    await run('core.placeCards', { canvas: CANVAS, cards: [{ node: 'card-1', nodeType: 'TaskBlock', x: 10, y: 20 }] });
+    expect(history.of()[full]?.canUndo).toBe(true);
+
+    await run('core.deleteRecords', { records: [{ entity: 'TaskBlock', id: 'card-1' }] });
+    expect(history.of()[full]?.canUndo ?? false).toBe(false);
+    dispose();
   });
 });

@@ -30,6 +30,12 @@ export type NavigateOptions = {
    * a different query is a different place. For going to what a page draws with nothing in its query.
    */
   fresh?: boolean;
+  /**
+   * `false` leaves behind the parameters the space keeps across navigation (`meta.keepParams`, a
+   * reader's view choices) — for a link that means to change how the space is looked at, such as one
+   * out of a canvas onto a record's own page. See `withKeptParams`.
+   */
+  keep?: boolean;
 } & Record<string, unknown>;
 
 /** `to` resolved from `here`, for a router whose template root is `root` segments deep. */
@@ -81,13 +87,16 @@ export function navigationTarget(
   options: NavigateOptions | undefined,
   here: string,
   root: number,
-): { path: string; fresh: boolean; routerOptions: Record<string, unknown> | undefined } {
-  const { query, base, fresh, ...routerOptions } = options ?? {};
+): { path: string; fresh: boolean; stated: boolean; routerOptions: Record<string, unknown> | undefined } {
+  const { query, base, fresh, keep: _keep, ...routerOptions } = options ?? {};
   const resolved = resolveNavigation(to, here, root, base);
   const written = query && typeof query === 'object' ? queryString(query) : '';
   return {
     path: written ? `${resolved}${resolved.includes('?') ? '&' : '?'}${written}` : resolved,
     fresh: Boolean(fresh),
+    // A `query` passed at all states the query, even one whose values are all empty: `{ q: '' }`
+    // clears `q`, and must not read as a bare path that brings back the query last seen there.
+    stated: Boolean(query && typeof query === 'object') || resolved.includes('?'),
     routerOptions: Object.keys(routerOptions).length ? routerOptions : undefined,
   };
 }
@@ -134,4 +143,41 @@ export function createRouterState(
   }
 
   return { currentPath, setCurrentPath, params, setParams, segments, page, provideNavigate, go };
+}
+
+/**
+ * A navigation inside one space, carrying the address parameters that space keeps.
+ *
+ * A space template names parameters that describe how its reader is looking rather than what at —
+ * a reading mode, say — in `meta.keepParams`, and every reader's choice of a view for a
+ * view slot (`view-<slot>`) is kept as well. Each was carried by hand before, on every link the
+ * template wrote, and a link written without it — a navigation from outside the template — dropped
+ * the reader back to the default.
+ *
+ * Only within the space: leaving it is leaving how it was being looked at. A parameter the target
+ * names itself, even empty, is the target's.
+ */
+export function withKeptParams(
+  path: string,
+  here: string,
+  params: Record<string, string>,
+  kept: readonly string[],
+): string {
+  const [pathname, search = ''] = path.split('?');
+  const space = (at: string) => {
+    const [first, second] = at.split('/').filter(Boolean);
+    return first === 'space' && second ? `/space/${second}` : null;
+  };
+  const from = space(here);
+  if (!from || space(pathname) !== from) return path;
+  const query = new URLSearchParams(search);
+  let added = false;
+  for (const [name, value] of Object.entries(params)) {
+    if (!value || query.has(name)) continue;
+    if (!kept.includes(name) && !name.startsWith('view-')) continue;
+    query.set(name, value);
+    added = true;
+  }
+  if (!added) return path;
+  return `${pathname}?${queryString(query)}`;
 }

@@ -150,6 +150,27 @@ describe('a live read with predictions', () => {
     expect(ids(live)).toEqual([]);
   });
 
+  it('says nothing unhandled when it is disposed before it answers', async () => {
+    const unhandled: unknown[] = [];
+    const note = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', note);
+    try {
+      const never = createLiveQuery<LivePage<Record<string, unknown>>>({
+        read: () => new Promise<LivePage<Record<string, unknown>>>(() => undefined),
+        watch: () => () => undefined,
+      });
+      const shape = readShapeOf(['Involvement'], {});
+      // Two layers, as a read with previews over predictions has.
+      const live = withPredictedPages(predictions, withPredictedPages(predictions, never, DS, shape), DS, shape);
+      live.dispose();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(unhandled).toEqual([]);
+      await expect(live.first).rejects.toThrow('disposed before it answered');
+    } finally {
+      process.off('unhandledRejection', note);
+    }
+  });
+
   it('stops drawing a failed prediction', async () => {
     const data = source([]);
     const live = withPredictedPages(predictions, data.live, DS, readShapeOf(['Involvement'], {}));

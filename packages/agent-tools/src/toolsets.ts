@@ -3,8 +3,8 @@
  * entities its tools work on, so a host can tell which records a call may name.
  */
 import type { RecordToolset } from './core/toolset';
-import { templateToolset } from './templates/templateToolset';
-import { themeToolset } from './themes/themeToolset';
+import { templateToolset } from './records/template/templateToolset';
+import { themeToolset } from './records/theme/themeToolset';
 
 export const toolsets: Record<string, RecordToolset> = {
   template: templateToolset,

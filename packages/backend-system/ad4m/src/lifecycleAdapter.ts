@@ -6,10 +6,12 @@
  */
 import { Ad4mClient, Perspective, type PerspectiveProxy, PerspectiveState } from '@coasys/ad4m';
 import {
+  AgentExistsError,
   type AgentSessionPort,
   type DatasetChangeHandlers,
   type DatasetLifecyclePort,
   type DatasetRef,
+  type DatasetSyncState,
   parseServerUrl,
   SessionTimeoutError,
   type SharingOption,
@@ -17,6 +19,7 @@ import {
 
 import { ensureFileStorageLanguage } from './agentHelpers';
 import { rpcStatus } from './rpcStatus';
+import { createStoreFormatCheck, OlderStoreError } from './storeFormat';
 
 const SCHEME = 'neighbourhood://';
 
@@ -77,11 +80,30 @@ const SERVER_LINK_LANGUAGE_META = {
  */
 const SESSION_SETTLE_MS = 150_000;
 
+/**
+ * Each perspective state, as the contract names where a dataset's sync stands. Keyed by the states'
+ * values, which the type checks: the SDK's constant for the second is misspelt
+ * (`NeighboudhoodCreationInitiated`), so a key read through it would be `undefined`.
+ */
+const SYNC_STATE: Record<PerspectiveState, DatasetSyncState> = {
+  PRIVATE: 'local',
+  NEIGHBOURHOOD_CREATION_INITIATED: 'creating',
+  NEIGHBOURHOOD_JOIN_INITIATED: 'joining',
+  LINK_LANGUAGE_FAILED_TO_INSTALL: 'failed',
+  LINK_LANGUAGE_INSTALLED_BUT_NOT_SYNCED: 'syncing',
+  SYNCED: 'synced',
+};
+
+/** A state this build does not know yet counts as still syncing: neither done nor failed. */
+const syncStateOf = (state: PerspectiveState): DatasetSyncState => SYNC_STATE[state] ?? 'syncing';
+
 function toRef(p: PerspectiveProxy): DatasetRef {
   return {
     id: p.uuid,
     name: p.name,
     ...(p.sharedUrl ? { sharedUri: p.sharedUrl, sharedId: p.sharedUrl.replace(SCHEME, '') } : {}),
+    // A proxy that has not heard its state yet says nothing of it.
+    ...(p.state ? { syncState: syncStateOf(p.state) } : {}),
     handle: p,
   };
 }
@@ -91,6 +113,12 @@ export function createAd4mDatasetLifecycle(
   options: Ad4mLifecycleOptions = {},
 ): DatasetLifecyclePort {
   const client = backendClient as Ad4mClient;
+
+  /**
+   * Asked before any dataset leaves this adapter: every write needs the handle it gives out, so none
+   * reaches an executor whose store is older than this build writes for. See `storeFormat.ts`.
+   */
+  const checkStore = createStoreFormatCheck();
 
   /** The SDK's handle for one perspective. The SDK keeps one per uuid and brings it up to date in place. */
   const listed = async (uuid: string): Promise<PerspectiveProxy | undefined> =>
@@ -238,16 +266,28 @@ export function createAd4mDatasetLifecycle(
   return {
     sharedIdOf: (uri) => uri.replace(SCHEME, ''),
     async list() {
-      return toRefs(await client.perspective.all());
+      const perspectives = await client.perspective.all();
+      await checkStore(perspectives);
+      return toRefs(perspectives);
     },
 
     async get(id) {
       const p = await listed(id);
-      return p ? toRef(p) : null;
+      if (!p) return null;
+      await checkStore([p]);
+      return toRef(p);
     },
 
     async create(name) {
-      return toRef(await client.perspective.add(name));
+      const made = await client.perspective.add(name);
+      try {
+        await checkStore([made]);
+      } catch (error) {
+        // Nothing is in it yet, and nobody was told of it.
+        if (error instanceof OlderStoreError) await client.perspective.remove(made.uuid);
+        throw error;
+      }
+      return toRef(made);
     },
 
     async remove(id) {
@@ -291,9 +331,11 @@ export function createAd4mDatasetLifecycle(
     async join(idOrUri) {
       // Accept a bare shared id: this backend's URIs carry the neighbourhood scheme.
       const uri = idOrUri.includes('://') ? idOrUri : SCHEME + idOrUri;
+      await checkStore(await client.perspective.all());
       const { uuid } = await client.neighbourhood.joinFromUrl(uri);
       const joined = await listed(uuid);
       if (!joined) throw new Error(`join: no dataset handle after joining ${uri}`);
+      await checkStore([joined]);
       return toRef(joined);
     },
 
@@ -325,6 +367,22 @@ export function createAd4mDatasetLifecycle(
       return client.neighbourhood.otherAgents(id);
     },
 
+    async status(id) {
+      const { uuid, state, ...rest } = await client.perspective.status(id);
+      return { id: uuid, state: syncStateOf(state), ...rest };
+    },
+
+    /** A refusal (the executor answers 403, or 404 to an agent that may not see the log) is null. */
+    async languageLog(id, options) {
+      try {
+        return await client.perspective.languageLog(id, options);
+      } catch (error) {
+        const status = rpcStatus(error);
+        if (status === 403 || status === 404) return null;
+        throw error;
+      }
+    },
+
     /**
      * Announces how each value of the SDK's perspective list differs from the one before. The SDK
      * keeps that list current from the executor's events and reads it again after a reconnect, so what
@@ -348,7 +406,9 @@ export function createAd4mDatasetLifecycle(
         for (const [id, ref] of now) {
           const was = before.get(id);
           if (!was) handlers.onAdded?.(ref);
-          else if (was.name !== ref.name || was.sharedUri !== ref.sharedUri) handlers.onUpdated?.(ref);
+          else if (was.name !== ref.name || was.sharedUri !== ref.sharedUri || was.syncState !== ref.syncState) {
+            handlers.onUpdated?.(ref);
+          }
         }
       }
 
@@ -487,9 +547,17 @@ export function createAd4mAgentSession(
      * `agent.generate` returns an already-unlocked status, so there is no unlock step after it —
      * the executor holds the freshly derived keys in memory. Holochain is started as part of the
      * same call, matching what `unlock(password, true)` does on the returning-agent path.
+     *
+     * The executor refuses to generate over an agent already made, with 409: translated here, and
+     * nowhere above, into the contract's `AgentExistsError`.
      */
     async signUp(credentials) {
-      await settleSessionCall(() => client.agent.generate(credentials.password));
+      try {
+        await settleSessionCall(() => client.agent.generate(credentials.password));
+      } catch (err) {
+        if (rpcStatus(err) === 409) throw new AgentExistsError(err instanceof Error ? err.message : String(err));
+        throw err;
+      }
       passphrase = credentials.password;
       await ensureFileStorage();
     },

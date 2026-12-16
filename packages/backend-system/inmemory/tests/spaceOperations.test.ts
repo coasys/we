@@ -100,6 +100,15 @@ describe('task states', () => {
     expect((await all('TaskState'))[0]?.approvals ?? 1).toBe(1);
   });
 
+  it('passes over a check whose error is waived, and judges every other', async () => {
+    await model('TaskState').create(dataset, { name: 'Doing', slug: 'doing', semantic: 'active' });
+    const waiving = (args: Record<string, unknown>) =>
+      runOperation('core.updateTaskState', args, { dataset, invoker: ME, waive: ['notAdmin'] });
+    await waiving({ slug: 'doing', approvals: 2 });
+    expect(await all('TaskState')).toMatchObject([{ slug: 'doing', approvals: 2 }]);
+    expect(await errorOf(waiving({ slug: 'nope', approvals: 2 }))).toBe('precondition:unknownState');
+  });
+
   it('adds and removes evidence requirements, and stores none as nothing', async () => {
     await administer();
     await run('createTaskState', { space: SPACE_RECORD, name: 'Done', semantic: 'done' });
@@ -250,6 +259,53 @@ describe('the space’s settings', () => {
     await run('setViewEnabled', { space: id, view: 'feed', on: false });
     await run('reorderViews', { space: id, order: ['cards', 'map', 'future'] });
     expect((await stored()).enabledViews).toEqual(['cards', 'future']);
+  });
+
+  it('chooses a view for a slot, keeps the other slots, and clears back to the template’s own', async () => {
+    await run('setSlotView', { space: space.id, slot: 'flow', view: 'flowchart' });
+    await run('setSlotView', { space: space.id, slot: 'record:CollectionBlock:call', view: 'call-room' });
+    expect((await stored()).slotViews).toEqual({ flow: 'flowchart', 'record:CollectionBlock:call': 'call-room' });
+    await run('setSlotView', { space: space.id, slot: 'flow', view: '' });
+    expect((await stored()).slotViews).toEqual({ 'record:CollectionBlock:call': 'call-room' });
+  });
+
+  it('keeps a calendar under its id, replaces it, keeps the others, and removes it', async () => {
+    const sprints = { format: 1, id: 'sprints', name: 'Sprints', epoch: '2026-01-05', units: [] };
+    await run('setSpaceCalendar', { space: space.id, id: 'sprints', calendar: sprints });
+    await run('setSpaceCalendar', { space: space.id, id: 'terms', calendar: { ...sprints, id: 'terms' } });
+    await run('setSpaceCalendar', { space: space.id, id: 'sprints', calendar: { ...sprints, name: 'Two weeks' } });
+    expect((await stored()).calendars).toEqual({
+      sprints: { ...sprints, name: 'Two weeks' },
+      terms: { ...sprints, id: 'terms' },
+    });
+    await run('setSpaceCalendar', { space: space.id, id: 'sprints' });
+    expect(Object.keys((await stored()).calendars as object)).toEqual(['terms']);
+  });
+
+  it('lists views in the Space list: last without a position, moved where one is given, taken out', async () => {
+    const id = space.id;
+    await run('placeView', { space: id, view: 'flows|flowchart' });
+    await run('placeView', { space: id, view: 'canvas|map' });
+    await run('placeView', { space: id, view: 'people|ring' });
+    expect((await stored()).placedViews).toEqual(['flows|flowchart', 'canvas|map', 'people|ring']);
+    // Listed already: moved, never twice.
+    expect(await run('placeView', { space: id, view: 'people|ring', index: 0 })).toEqual([
+      'people|ring',
+      'flows|flowchart',
+      'canvas|map',
+    ]);
+    await run('placeView', { space: id, view: 'flows|flowchart', index: 2 });
+    expect((await stored()).placedViews).toEqual(['people|ring', 'canvas|map', 'flows|flowchart']);
+    await run('removePlacedView', { space: id, view: 'canvas|map' });
+    await run('removePlacedView', { space: id, view: 'canvas|map' });
+    expect((await stored()).placedViews).toEqual(['people|ring', 'flows|flowchart']);
+    // Not enabledViews: the sections are left alone.
+    expect((await stored()).enabledViews).toBeUndefined();
+  });
+
+  it('refuses a view that is not a slot and a view', async () => {
+    await expect(run('placeView', { space: space.id, view: 'flowchart' })).rejects.toThrow();
+    expect((await stored()).placedViews).toBeUndefined();
   });
 
   it('archives a workflow once, and brings it back', async () => {

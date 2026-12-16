@@ -9,6 +9,7 @@
 import { getEntity, Role, RoleGrant, Space } from '@we/entities';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { getSeed, provideSeed } from '../src/shared/seedRegistry';
 import { ADMIN_ROLE } from '../src/shared/spaceRoles';
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { reactivityPorts } from './support/engines';
@@ -18,7 +19,7 @@ const NO_DETAILS = () => ({
   canAdminister: false,
   modules: [],
   views: [],
-  usesSections: true,
+  usesViews: true,
   templateOverride: '',
   themeOverride: '',
 });
@@ -29,13 +30,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     for (const dispose of disposers.splice(0)) dispose();
   });
 
-  function build(h: SpaceHarness) {
+  function build(h: SpaceHarness, segments: string[] = []) {
     let spaces!: SpaceList;
     disposers.push(
       h.reactivity.root(() => {
         spaces = createSpaceList({
           ...h.ctx,
-          routeStore: { segments: () => [], navigate: () => {} },
+          routeStore: { segments: () => segments, navigate: () => {} },
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
@@ -224,6 +225,48 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(spaces.members.joinError()).toBeNull();
   });
 
+  it('moves into a space it joins from another space’s page, so an app whose address names the space follows', async () => {
+    const h = await seeded();
+    const spaces = build(h, ['space', 'ds-a', 'about']);
+    const focus = vi.fn(() => Promise.resolve());
+    spaces.provideSpaceFocus(focus);
+    h.ports.lifecycle.seedShared({ id: 'ds-c', name: 'Choir', sharedUri: 'inmemory://choir' });
+
+    await spaces.members.joinSpace('choir');
+
+    expect(focus).toHaveBeenCalledWith('ds-c');
+    // And for a space already joined, which a second invite link reaches.
+    focus.mockClear();
+    await spaces.members.joinSpace('ds-b');
+    expect(focus).toHaveBeenCalledWith('ds-b');
+  });
+
+  it('keeps the address when it already names the joined space, as the space gate’s does', async () => {
+    const h = await seeded();
+    const spaces = build(h, ['space', 'choir', 'canvas']);
+    const focus = vi.fn(() => Promise.resolve());
+    spaces.provideSpaceFocus(focus);
+    h.ports.lifecycle.seedShared({ id: 'ds-c', name: 'Choir', sharedUri: 'inmemory://choir' });
+
+    await spaces.members.joinSpace('choir');
+
+    expect(focus).not.toHaveBeenCalled();
+    expect(h.datasets.switched).toEqual(['ds-c']);
+  });
+
+  it('joins without moving when asked to', async () => {
+    const h = await seeded();
+    const spaces = build(h, ['space', 'ds-a']);
+    const focus = vi.fn(() => Promise.resolve());
+    spaces.provideSpaceFocus(focus);
+    h.ports.lifecycle.seedShared({ id: 'ds-c', name: 'Choir', sharedUri: 'inmemory://choir' });
+
+    await spaces.members.joinSpace('choir', false);
+
+    expect(focus).not.toHaveBeenCalled();
+    expect(h.datasets.switched).toEqual([]);
+  });
+
   it('makes a space with its collection and its creator as its first admin', async () => {
     const h = await seeded();
     const spaces = build(h);
@@ -240,5 +283,42 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(made).toMatchObject({ name: 'Garden', description: 'Beds and paths' });
     expect(made?.root).toBeTruthy();
     expect(spaces.members.creatingSpace()).toBe(false);
+  });
+
+  it('lists a new space with the copy of the template its starter gave it, before the create resolves', async () => {
+    const seed = getSeed();
+    provideSeed({ ...seed, spaceStarters: [{ id: 'blank', name: 'Blank slate', template: 'blank-slate' }] });
+    disposers.push(() => provideSeed(seed));
+    const h = await seeded();
+    let spaces!: SpaceList;
+    disposers.push(
+      h.reactivity.root(() => {
+        spaces = createSpaceList({
+          ...h.ctx,
+          routeStore: { segments: () => [], navigate: () => {} },
+          templateStore: {
+            appTemplate: () => null,
+            preloadSpaceTemplates: () => Promise.resolve(),
+            forkIntoSpace: () => Promise.resolve('blank-slate-copy'),
+          } as never,
+          shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
+        });
+      }),
+    );
+    await spaces.members.loadSpaces();
+    const id = await spaces.members.createSpace(
+      'D',
+      '',
+      'personal',
+      'hidden',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'blank',
+    );
+    // Not on screen yet, so read once: what the space opens with is what that read found.
+    expect(spaces.members.mySpaces().find((space) => space.uuid === id)?.defaultTemplateId).toBe('blank-slate-copy');
   });
 });

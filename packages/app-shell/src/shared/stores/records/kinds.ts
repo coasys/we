@@ -22,7 +22,7 @@ import type { AnyEntity, RecordContext } from './context';
 
 export interface RecordKindsDeps extends RecordContext {
   /** The space's own models, which it offers forms and displays for beside WE's, and whether they have answered. */
-  shapeStore: Pick<ShapeStore, 'spaceShapes' | 'shapesLoaded'>;
+  shapeStore: Pick<ShapeStore, 'spaceDefined' | 'shapesLoaded'>;
 }
 
 /** The members templates read, and what the other parts ask of the kinds. */
@@ -62,7 +62,7 @@ const spaceTypeStyles = (spaceId: string) => ({ id: spaceId, relation: 'typeStyl
 export function createRecordKinds(deps: RecordKindsDeps): RecordKinds {
   const { reactivity, toasts, datasetStore, shapeStore, runOp } = deps;
 
-  const schemaFor = (entity: string) => kindSchemaOf(CORE_CATALOG, shapeStore.spaceShapes(), entity);
+  const schemaFor = (entity: string) => kindSchemaOf(CORE_CATALOG, shapeStore.spaceDefined(), entity);
 
   function entityClass(entity: string, handle: unknown): AnyEntity {
     // The same reading of the registry's loose entries as `entityNamed`.

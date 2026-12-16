@@ -39,7 +39,7 @@ const datasetStub = {
 };
 const sessionStub = { me: () => ({ did: 'did:key:z6Mk' }) };
 const shapeStub = {
-  spaceShapes: () => [],
+  spaceDefined: () => [],
   shapesLoaded: () => true,
 };
 
@@ -78,6 +78,16 @@ const toasts = {
   warning: (_message: string) => undefined as unknown,
   error: (_message: string) => undefined as unknown,
 };
+
+/** The record store's work around an operation, registered as `wireHost` does, for the test's length. */
+function withHostSteps(store: RecordStore): RecordStore {
+  for (const [name, steps] of Object.entries(store.hostSteps)) disposers.push(testOperations.hostSteps(name, steps));
+  return store;
+}
+
+/** A change to one field, through the operation every caller edits a record with. */
+const editField = (entity: string, id: string, field: string, value: unknown) =>
+  testOperations.invoke('core.editRecord', { entity, id, fields: { [field]: value } }, { dataset: handle });
 
 function mount(): RecordStore {
   let store!: RecordStore;
@@ -272,16 +282,16 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('follows a relabel', async () => {
-      const store = mount();
-      await store.updateRecordField('Relationship', 'pb', 'label', 'blocks');
+      withHostSteps(mount());
+      await editField('Relationship', 'pb', 'label', 'blocks');
       expect((await linkOf('pb')).connection).toBe('p \u2192 b: blocks');
     });
 
     it('follows a record it joins being renamed', async () => {
       await card('q', 'Old name');
       await peer('qx', { sourceType: 'TaskBlock' });
-      const store = mount();
-      await store.updateRecordField('TaskBlock', 'q', 'title', 'New name');
+      withHostSteps(mount());
+      await editField('TaskBlock', 'q', 'title', 'New name');
       expect((await linkOf('qx')).connection).toBe('New name \u2192 x');
     });
   });

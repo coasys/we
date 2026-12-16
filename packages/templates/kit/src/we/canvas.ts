@@ -25,12 +25,12 @@
  * a call's finds, a note, a task — can be placed without being moved, the same record can sit on two
  * canvases in two places, and the placements never mix into what a feed reads from the space.
  */
-import type { SchemaProp } from '@we/schema-shared';
+import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { CHANGED, UNCONFIRMED } from './suggestions.ts';
 
 /** The kinds of record extraction can make — what an unplaced card on a canvas can be. */
-export const INTERPRETABLE = 'entities.interpretable';
+export const INTERPRETABLE = 'recordTypes.interpretable';
 
 /**
  * How many cards a space's canvas draws at most — its graph's `expansion.maxNodes`, placed and
@@ -52,16 +52,23 @@ export const CANVAS_CARDS_PER_KIND = 1000;
 export interface CanvasSeedOptions {
   /** The canvas record — its placements are its own. */
   canvas: SchemaProp;
-  /** Where its cards come from: the space collection's children, as a rule. */
-  members: { id: SchemaProp; via: string };
+  /**
+   * Where its cards come from: the space collection's children, as a rule. Left out, a canvas draws
+   * what it was given: its placements and what is filed inside it.
+   */
+  members?: { id: SchemaProp; via: string };
+  /** Kinds read for the tray beside the interpretable ones: the space's canvas reads `CollectionBlock`, so the canvases filed in it are cards. */
+  also?: string[];
 }
 
 /** The `canvas` seed's options for a space's canvas — see the module comment. */
-export function canvasSeedOptions({ canvas, members }: CanvasSeedOptions): Record<string, SchemaProp> {
+export function canvasSeedOptions({ canvas, members, also }: CanvasSeedOptions): Record<string, SchemaProp> {
   return {
     canvas,
-    members,
-    contains: { $: INTERPRETABLE },
+    ...(members ? { members } : {}),
+    contains: {
+      $: also?.length ? `distinct(${INTERPRETABLE}, [${also.map((kind) => `'${kind}'`).join(', ')}])` : INTERPRETABLE,
+    },
     // Where each card came from, for a badge or a lens by conversation.
     origin: 'extractedFrom',
     // Which run made each card, for its "by AI" mark — see `GENERATED_BY`.
@@ -196,6 +203,16 @@ export interface CanvasEditingOptions {
    * to read old against new — an inspector, the record's own page — not on a clipped card.
    */
   onReview: SchemaProp;
+  /**
+   * What "Inspect" on a card's toolbar does — the card's menu entry for what a double-click does, for
+   * a reader who would rather press a button. Absent, the toolbar has no such entry.
+   */
+  onInspect?: SchemaProp;
+  /**
+   * What Escape does while the canvas has focus and nothing in it is being typed into: put the
+   * inspector away. Absent, the canvas leaves the key alone.
+   */
+  onEscape?: SchemaProp;
   /** What follows a line being drawn: `result` is the new connection's id, empty if it failed. */
   afterConnect?: SchemaProp[];
   /** What follows a colour being chosen for a card — the workshop turns its lenses off. */
@@ -205,6 +222,12 @@ export interface CanvasEditingOptions {
    * store's (`arrangeOnTree`) and kept in its own undo, so undo there presses that one.
    */
   treeOn?: string;
+  /**
+   * A canvas that only arranges what it holds, as one call's graph does: nothing is dropped in or
+   * carried off, and no line is routed by hand. Every gesture it offers is a contract's, so a portable
+   * template can draw it beside another canvas.
+   */
+  contained?: boolean;
 }
 
 /** A schema value as an expression's text: an expression's own, or a literal quoted. */
@@ -228,13 +251,12 @@ export function canvasUndo(canvas: SchemaProp, treeOn?: string) {
   const press = (direction: 'undo' | 'redo'): SchemaProp => {
     const keyed = { $invoke: `history.${direction}`, args: [{ $: key }] };
     if (!treeOn) return keyed;
-    const store = { $invoke: `recordStore.${direction}Canvas`, args: [canvas] };
+    const store = { $invoke: `weApp.content.${direction}Canvas`, args: [canvas] };
     return { $if: { condition: { $: treeOn }, then: store, else: keyed } };
   };
+  // What the buttons show reads the keyed history alone: the tree's own stack is pressed, not read.
   const state = (field: 'canUndo' | 'canRedo' | 'undoLabel' | 'redoLabel', empty: string) =>
-    treeOn
-      ? `(${treeOn} ? recordStore.canvasHistory.${field} : (history.of[${key}].${field} ?? ${empty}))`
-      : `(history.of[${key}].${field} ?? ${empty})`;
+    `(history.of[${key}].${field} ?? ${empty})`;
   return {
     undo: press('undo'),
     redo: press('redo'),
@@ -245,6 +267,68 @@ export function canvasUndo(canvas: SchemaProp, treeOn?: string) {
   };
 }
 
+/**
+ * Undo and redo as two buttons, for a canvas's bar or toolbar beside the keys.
+ *
+ * The keys work only while the canvas has focus: a click into the inspector moves focus away, and the
+ * key press after it goes nowhere. The buttons work wherever focus is, and they show that the canvas
+ * remembers. Disabled rather than hidden, and titled with what a press puts back: a control that
+ * comes and goes as you work is harder to aim at than one that greys.
+ */
+export function canvasUndoButtons(undo: ReturnType<typeof canvasUndo>, size?: 'sm'): SchemaNode[] {
+  const button = (word: 'Undo' | 'Redo', label: string, can: string, press: SchemaProp, icon: string): SchemaNode => ({
+    type: 'we-tooltip',
+    props: {
+      placement: 'bottom',
+      content: { $: `${label} ? '${word} ' + ${label} : 'Nothing to ${word.toLowerCase()}'` },
+    },
+    children: [
+      {
+        type: 'we-button',
+        props: {
+          ...(size ? { size } : {}),
+          variant: 'ghost',
+          square: true,
+          label: word,
+          disabled: { $: `!${can}` },
+          onClick: press,
+        },
+        children: [{ type: 'we-icon', props: { name: icon } }],
+      },
+    ],
+  });
+  return [
+    button('Undo', undo.undoLabel, undo.canUndo, undo.undo, 'arrow-counter-clockwise'),
+    button('Redo', undo.redoLabel, undo.canRedo, undo.redo, 'arrow-clockwise'),
+  ];
+}
+
+/**
+ * Deleting records on a canvas, for everyone, as one act: `ops.core.deleteRecords`, destructive, so
+ * the host asks once for the whole selection rather than a dialog per card. `records` is an
+ * expression for a list of `{ recordId, recordType }`.
+ *
+ * Under the canvas's undo key. A delete is not undoable, and a run that deletes what it cannot put
+ * back forgets the key it was asked to record under, since an older entry there names a card that is
+ * gone. Deleted any other way (`record.delete`), the canvas's undo kept its entries, and "undo move
+ * card" moved the placement of a card nobody could see. So every delete a canvas offers goes through
+ * here, the inspector's beside it included (`InspectorPanelOptions.deleteRecords`). While the canvas
+ * is read as a tree its drops are undone by the host's own stack, which the host forgets after any
+ * delete.
+ */
+export function canvasDelete(canvas: SchemaProp): (records: string) => SchemaProp {
+  const key = canvasUndoKey(canvas);
+  return (records) => ({
+    $invoke: 'ops.core.deleteRecords',
+    args: [
+      {
+        $: `{ records: ${records}.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }`,
+      },
+      { $: `{ history: ${key}, label: 'delete' }` },
+    ],
+  });
+}
+
 /** A connection drawn on a canvas, as `ops.core.connectRecords` takes it: its ends, and their titles for its key. */
 const CONNECT_NOW =
   '{ source: event.sourceId, sourceType: event.sourceType, target: event.targetId, targetType: event.targetType, sourceTitle: event.sourceLabel, targetTitle: event.targetLabel }';
@@ -253,10 +337,20 @@ const CONNECT_NOW =
 const STYLE_FIELDS = "['color', 'cardShape', 'contentScale']";
 
 /** Every gesture that changes the canvas or what is on it — see the module comment. */
-export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour = [], treeOn }: CanvasEditingOptions) {
+export function canvasEditing({
+  canvas,
+  onReview,
+  onInspect,
+  onEscape,
+  afterConnect = [],
+  afterColour = [],
+  treeOn,
+  contained,
+}: CanvasEditingOptions) {
   const C = expressionOf(canvas);
   const KEY = canvasUndoKey(canvas);
   const undo = canvasUndo(canvas, treeOn);
+  const deleteNow = canvasDelete(canvas);
   /** A card's look, previewed while a control moves and written once it settles, under one key per card and field. */
   const STYLE_FIELDS_OF = (nodes: string, field: string, value: string) =>
     `{ canvas: ${C}, nodes: ${nodes}, fields: put({}, ${field}, ${value} ? ${value} : null) }`;
@@ -302,50 +396,54 @@ export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour
     },
     /*
       A size, with the position that travels with it: resizing from one edge holds the other still,
-      which moves the centre a card is drawn from.
+      which moves the centre a card is drawn from. A card nobody has placed is placed by it, as by a
+      drop — `styleCards` would refuse it.
     */
     onNodeResize: {
       $if: {
         condition: { $: 'event.recordId && event.width && event.height' },
         then: {
-          $invoke: 'ops.core.styleCards',
+          $invoke: 'ops.core.placeCard',
           args: [
             {
-              $: `{ canvas: ${C}, nodes: [event.recordId], fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }`,
+              $: `{ canvas: ${C}, node: event.recordId, nodeType: event.recordType, fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }`,
             },
             { $: `{ history: ${KEY}, label: 'resize card' }` },
           ],
         },
       },
     },
+    ...(contained
+      ? {}
+      : {
+          /*
+            Routing a line by hand: which side of a card an end attaches to, and the points it is bent
+            through. Both land on an `EdgeRoute` parented to this canvas — how a claim is drawn is a fact
+            about a view. Dropping an end on another card re-attaches the line, which changes the claim.
+          */
+          onEdgeAnchor: { $invoke: 'weApp.content.anchorOnCanvas', args: [canvas, { $: 'event' }] },
+          onEdgeReroute: { $invoke: 'weApp.content.rerouteOnCanvas', args: [canvas, { $: 'event' }] },
+          onEdgeRetarget: { $invoke: 'weApp.content.retargetOnCanvas', args: [canvas, { $: 'event' }] },
+          // Something dragged in from the Pocket, or from anywhere else, lands where it was dropped.
+          onDrop: { $invoke: 'weApp.content.dropOnCanvas', args: [canvas, { $: 'event' }] },
+          // Cards can be carried off the canvas — into the Pocket, and from there into any other space.
+          carry: true,
+        }),
     /*
-      Routing a line by hand: which side of a card an end attaches to, and the points it is bent
-      through. Both land on an `EdgeRoute` parented to this canvas — how a claim is drawn is a fact
-      about a view. Dropping an end on another card re-attaches the line, which changes the claim.
-    */
-    onEdgeAnchor: { $invoke: 'recordStore.anchorOnCanvas', args: [canvas, { $: 'event' }] },
-    onEdgeReroute: { $invoke: 'recordStore.rerouteOnCanvas', args: [canvas, { $: 'event' }] },
-    onEdgeRetarget: { $invoke: 'recordStore.retargetOnCanvas', args: [canvas, { $: 'event' }] },
-    // Something dragged in from the Pocket, or from anywhere else, lands where it was dropped.
-    onDrop: { $invoke: 'recordStore.dropOnCanvas', args: [canvas, { $: 'event' }] },
-    /*
-      Delete on whatever is selected. Cards through `deleteRecords`, which asks once for the whole
-      selection rather than a dialog per card; a line the same way, so it vanishes on the press.
+      Delete on whatever is selected — see `deleteNow`. A line the same way, so it vanishes on the
+      press.
     */
     onDeleteSelection: [
       {
         $if: {
           condition: { $: 'count(event.records)' },
-          then: { $invoke: 'recordStore.deleteRecords', args: [{ $: 'event.records' }] },
+          then: deleteNow('event.records'),
         },
       },
       {
         $if: {
           condition: { $: "event.kind == 'edge' && event.recordId" },
-          then: {
-            $invoke: 'recordStore.deleteRecords',
-            args: [{ $: '[{ recordId: event.recordId, recordType: event.recordType }]' }],
-          },
+          then: deleteNow('[{ recordId: event.recordId, recordType: event.recordType }]'),
         },
       },
     ],
@@ -353,10 +451,9 @@ export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour
       Undo over this canvas's arrangement — a move, a resize, a colour, a card taken off — replayed as
       new forward writes, whole or not at all, so a peer rearranging the same canvas loses nothing.
     */
+    ...(onEscape ? { onEscape } : {}),
     onUndo: undo.undo,
     onRedo: undo.redo,
-    // Cards can be carried off the canvas — into the Pocket, and from there into any other space.
-    carry: true,
     // What a selection of several offers: recolour them, or delete them.
     selectionActions: [
       { id: 'color', control: 'color', title: 'Colour', value: { from: 'data.canvasColor' } },
@@ -366,7 +463,7 @@ export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour
       {
         $if: {
           condition: { $: "event.action == 'delete'" },
-          then: { $invoke: 'recordStore.deleteRecords', args: [{ $: 'event.records' }] },
+          then: deleteNow('event.records'),
         },
       },
       // Previewed as the colour is browsed and written once on Apply — never a write per card per frame.
@@ -403,8 +500,13 @@ export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour
       looks — colour, shape, content size, as host controls reading the placement — and Delete, which a
       suggestion does not: discarding resolves a suggestion, deleting would leave its staged overlay
       behind. `{ exists: false }` because the seed writes `pending` only on the cards it applies to.
+      A node standing for a group of cards (`kind: 'cluster'`, see the seed's `group`) offers neither
+      content size nor Delete: it draws no content, and Delete would delete the record behind it.
     */
     nodeActions: [
+      ...(onInspect
+        ? [{ id: 'inspect', icon: 'sidebar-simple', title: 'Inspect', when: { kind: { not: 'cluster' } } }]
+        : []),
       { id: 'accept', icon: 'check', title: 'Accept', when: { 'data.pending': true }, tone: 'positive' },
       { id: 'reject', icon: 'x', title: 'Reject', when: { 'data.pending': true }, tone: 'danger' },
       { id: 'review', icon: 'pencil-simple-line', title: 'Review pending change', when: { 'data.changed': true } },
@@ -427,31 +529,27 @@ export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour
         control: 'scale',
         title: 'Content size',
         value: { from: 'data.canvasContentScale' },
-        when: { 'data.pending': { exists: false } },
+        when: { 'data.pending': { exists: false }, kind: { not: 'cluster' } },
       },
-      { id: 'delete', icon: 'trash', title: 'Delete', when: { 'data.pending': { exists: false } }, tone: 'danger' },
+      {
+        id: 'delete',
+        icon: 'trash',
+        title: 'Delete',
+        when: { 'data.pending': { exists: false }, kind: { not: 'cluster' } },
+        tone: 'danger',
+      },
     ],
     onNodeAction: [
       { $if: { condition: { $: "event.action == 'review'" }, then: onReview } },
+      ...(onInspect ? [{ $if: { condition: { $: "event.action == 'inspect'" }, then: onInspect } }] : []),
       {
         $if: {
           condition: { $: "event.action == 'accept'" },
           /*
-            Kept, and pinned where it is drawn. A suggestion is parked rather than placed — nobody had
-            agreed to the record — so keeping it is the moment it joins the arrangement.
+            Kept, and only that. Accepting says the record is agreed; where it sits is a separate act:
+            a card nobody placed stays in the tray until somebody drags it onto the canvas.
           */
-          then: [
-            { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'event.recordId' }] },
-            {
-              $invoke: 'ops.core.placeCard',
-              args: [
-                {
-                  $: `{ canvas: ${C}, node: event.recordId, nodeType: event.recordType, fields: { x: event.x, y: event.y } }`,
-                },
-                { $: `{ history: ${KEY}, label: 'place card' }` },
-              ],
-            },
-          ],
+          then: { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'event.recordId' }] },
         },
       },
       {
@@ -460,11 +558,16 @@ export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour
           then: { $invoke: 'modules.transcribe.rejectProposal', args: [{ $: 'event.recordId' }] },
         },
       },
-      // Through `record.delete`, guarded by the host's own confirmation like every destructive call.
+      /*
+        Under the canvas's undo key, as a selection's delete is (`canvasDelete`). Always the keyed
+        delete, even while the canvas is read as a tree: a card's menu never forgot the tree's undo
+        (it was `record.delete`), and the store's delete is a WE-only member the template would
+        otherwise use once more.
+      */
       {
         $if: {
           condition: { $: "event.action == 'delete'" },
-          then: { $invoke: 'record.delete', args: [{ $: 'event.recordType' }, { $: 'event.recordId' }] },
+          then: canvasDelete(canvas)('[{ recordId: event.recordId, recordType: event.recordType }]'),
         },
       },
       // The three presentation controls: a moving control previews without writing; a settled one writes.

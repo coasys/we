@@ -39,7 +39,7 @@ import {
 
 import { kindHue } from '../kindHue';
 import { type TypePresentation, withPresentation } from '../shapes/presentation';
-import { displayFor, modelLabel, type RecordDisplay } from '../shapes/recordDisplay';
+import { displayFor, modelLabel, type RecordDisplay, typeLabel } from '../shapes/recordDisplay';
 import { type CreationPath, creationPath, type DeclaredField, type FormDeclaration } from './recordForm';
 
 /** WE's own models, and the glyph each is drawn with where it has one of its own. */
@@ -151,12 +151,15 @@ export const WE_PLUMBING_CLASSES: readonly string[] = [
   'SpaceTemplatePreference',
   'Template',
   'Theme',
+  'BundleListing',
   'ReadMarker',
   'MutedAgent',
   // Who may do what
   'Policy',
   'Role',
   'RoleGrant',
+  'RoleRevocation',
+  'Wiring',
   // A community's vocabularies — the kinds, not the things
   'SignalType',
   'TaskState',
@@ -215,7 +218,7 @@ export function coreCreatables(core: CatalogCore): CreatableEntity[] {
       if (!via) return [];
       return [
         {
-          label: modelLabel(name),
+          label: typeLabel(name, entity),
           value: name,
           icon: coreIcon(core, name),
           hue: kindHue(name),
@@ -233,7 +236,7 @@ export function shapeCreatables(shapes: readonly CatalogShape[]): CreatableEntit
   return shapes
     .filter((shape) => shape.manifest && !shape.problems.length)
     .map((shape) => ({
-      label: shape.name,
+      label: typeLabel(shape.name, shape.manifest?.entities[shape.name], true),
       value: shape.name,
       icon: shape.icon || 'cube',
       hue: kindHue(shape.name),
@@ -275,7 +278,7 @@ export function displayableKinds(core: CatalogCore, creatable: CreatableEntity[]
   const extra = [...new Set([...DISPLAY_ONLY, ...blocks])]
     .filter((name) => !named.has(name) && core.entities[name])
     .map((name) => ({
-      label: modelLabel(name),
+      label: typeLabel(name, core.entities[name]),
       value: name,
       icon: coreIcon(core, name),
       hue: kindHue(name),
@@ -307,10 +310,16 @@ export function kindSchemaOf(
 ): KindSchema | undefined {
   const shape = shapes.find((row) => row.name === entity && row.manifest);
   const fromShape = shape?.manifest?.entities[entity];
-  if (fromShape) return { schema: fromShape, authorable: true, icon: shape?.icon || 'cube', label: entity };
+  if (fromShape)
+    return {
+      schema: fromShape,
+      authorable: true,
+      icon: shape?.icon || 'cube',
+      label: typeLabel(entity, fromShape, true),
+    };
 
   const own = core.entities[entity];
-  if (own) return { schema: own, authorable: false, icon: coreIcon(core, entity), label: modelLabel(entity) };
+  if (own) return { schema: own, authorable: false, icon: coreIcon(core, entity), label: typeLabel(entity, own) };
   return undefined;
 }
 
@@ -412,7 +421,7 @@ export function foreignInterpretationCandidates(
  */
 export function interpretationCandidatesOf(
   core: CatalogCore,
-  shapes: readonly { name: string; manifest: EntityManifest | null }[],
+  shapes: readonly { name: string; manifest: EntityManifest | null; problems?: readonly string[] }[],
   foreign: readonly { name: string; interpretationHint?: string }[],
   registered: readonly string[],
 ): { candidates: string[]; shadowed: string[] } {
@@ -424,7 +433,11 @@ export function interpretationCandidatesOf(
     candidates: [
       ...new Set([
         ...interpretableEntities({ version: '', entities: core.entities }),
-        ...shapes.flatMap((shape) => (shape.manifest ? interpretableEntities(shape.manifest) : [])),
+        // Not one that could not be adopted: the space has no model of it, so nothing could be read
+        // or written as it — the rule `shapeCreatables` and `declaredClasses` keep.
+        ...shapes.flatMap((shape) =>
+          shape.manifest && !shape.problems?.length ? interpretableEntities(shape.manifest) : [],
+        ),
         ...offered,
       ]),
     ],
@@ -506,13 +519,13 @@ function declaredClasses(input: RecordCatalogInput): DeclaredClass[] {
   const add = (
     source: DeclaredClass['source'],
     entries: [string, EntitySchema][],
-    look: (name: string) => ClassLook,
+    look: (name: string, schema: EntitySchema) => ClassLook,
   ) => {
     for (const [name, schema] of entries.sort(([a], [b]) => byCodePoint(a, b))) {
       if (named.has(name)) continue;
       named.add(name);
       const shapeId = source === 'space' ? shapeIds.get(name) : undefined;
-      out.push({ ...declaredClass(name, source, schema, look(name)), ...(shapeId ? { shapeId } : {}) });
+      out.push({ ...declaredClass(name, source, schema, look(name, schema)), ...(shapeId ? { shapeId } : {}) });
     }
   };
   const shapeIcons = new Map((input.shapes ?? []).map((shape) => [shape.name, shape.icon]));
@@ -524,10 +537,14 @@ function declaredClasses(input: RecordCatalogInput): DeclaredClass[] {
       const schema = shape.manifest && !shape.problems.length ? shape.manifest.entities[shape.name] : undefined;
       return schema ? [[shape.name, schema]] : [];
     }),
-    (name) => ({ label: name, icon: shapeIcons.get(name) || 'cube', authorable: true }),
+    (name, schema) => ({
+      label: typeLabel(name, schema, true),
+      icon: shapeIcons.get(name) || 'cube',
+      authorable: true,
+    }),
   );
-  const builtIn = (name: string): ClassLook => ({
-    label: modelLabel(name),
+  const builtIn = (name: string, schema: EntitySchema): ClassLook => ({
+    label: typeLabel(name, schema),
     icon: coreIcon(core, name),
     authorable: false,
   });

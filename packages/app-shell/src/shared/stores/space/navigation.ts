@@ -24,6 +24,7 @@ import { moduleRegistry } from '../../registries/moduleRegistry';
 import { landmarksByName, readSpaceLandmarks } from '../../spaceLandmarks';
 import { relationId, spaceRowQuery } from '../../spaceSync';
 import { canonicalSpaceId } from '../DatasetStore';
+import { queryString } from '../routerState';
 import type { RouteStore } from '../RouteStore';
 import type { ShellStore } from '../ShellStore';
 import type { SpaceStore } from '../SpaceStore';
@@ -45,7 +46,7 @@ export interface SpaceNavigationDeps extends SpaceContext {
   /** The space on screen, which this part fills: from the list's row, then from the live read. */
   onScreen: Pick<SpaceOnScreen, 'currentSpace' | 'showRead' | 'showSeeded'>;
   /** The sections a space has, from the modules-and-views part — read when somebody goes somewhere. */
-  modules: Pick<SpaceModules, 'usesSectionsFor' | 'installedModules'> & {
+  modules: Pick<SpaceModules, 'usesViewsFor' | 'installedModules'> & {
     members: Pick<SpaceModules['members'], 'routableViews' | 'spaceViews'>;
   };
 }
@@ -69,7 +70,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
   const sections = {
     routableViews: modules.members.routableViews,
     spaceViews: modules.members.spaceViews,
-    usesSectionsFor: modules.usesSectionsFor,
+    usesViewsFor: modules.usesViewsFor,
   };
 
   /*
@@ -261,7 +262,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       A named `view` is always taken: a caller that asked for one knows what it is asking for, and
       `openRecordRef`'s is a host route rather than a section.
     */
-    const section = view ?? (ds && !sections.usesSectionsFor(ds.id) ? '' : carried);
+    const section = view ?? (ds && !sections.usesViewsFor(ds.id) ? '' : carried);
     shellStore.closeView();
     /*
       Back where you were in it, when you have been in it this session and are arriving from somewhere
@@ -534,6 +535,30 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
         spaceIdOf: sharedIdOf,
       });
       if (value) routeStore.setParam('call', value);
+    },
+    /*
+      The call whose own page is on screen: the record route, of kind call. Not `callOnScreen`, which a
+      canvas with the call's graph open names as well — there the call is not drawn, so its floating
+      stage has to stay.
+    */
+    callPageOnScreen: () => {
+      const segs = routeStore.segments();
+      const params = routeStore.params();
+      return segs[0] === 'space' && segs[2] === 'record' && params.kind === 'call' ? params.id || null : null;
+    },
+    /*
+      The call's own page, in the call's space — so starting, joining or going back to a call lands on
+      the full-page call. Switches space first where the call is in another one.
+    */
+    showCallPage: (recordId, datasetUri) => {
+      if (!recordId) return;
+      const segs = routeStore.segments();
+      const space = datasetUri ? sharedIdOf(datasetUri) : segs[0] === 'space' ? (segs[1] ?? '') : '';
+      if (!space) return;
+      void navigateToSpace(
+        space,
+        `record/CollectionBlock?${queryString({ kind: 'call', id: recordId, call: recordId })}`,
+      );
     },
     /*
       A module's part, on the page of this space that draws it: the template as written, and the

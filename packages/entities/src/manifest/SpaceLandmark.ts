@@ -31,7 +31,6 @@ import type { CoreEntityDef } from './defs';
 export const SpaceLandmark: CoreEntityDef = {
   base: 'Ad4mModel',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://space_landmark' },
     properties: {
       /** The landmark's name — `canvas`. Lower camel case, as a starter's `landmarks` keys are. */
       name: { type: 'string', predicate: 'we://landmark_name', default: '' },

@@ -29,12 +29,12 @@ import { ContentEditor } from './ContentEditor';
 import {
   acceptsParts,
   CopiedPartNote,
-  EditingSectionBar,
+  EditingViewBar,
   OwnerCard,
   PartCard,
   PartsPalette,
-  SectionOnItsOwnBar,
   SuppliedPanelNote,
+  ViewOnItsOwnBar,
 } from './OwnerCard';
 import { ValueEditor } from './ValueEditor';
 
@@ -517,8 +517,8 @@ export function InspectorPanel() {
       <Row ax="between" ay="center" px="300" py="300" flexShrink="0">
         <we-text {...weProps(PANEL_TITLE_PROPS)}>Visual Inspector</we-text>
       </Row>
-      <SectionOnItsOwnBar />
-      <EditingSectionBar />
+      <ViewOnItsOwnBar />
+      <EditingViewBar />
 
       {/* Layer tree */}
       <Column flex="none" height={`${treeHeight()}px`} overflow="hidden">

@@ -50,9 +50,9 @@ export type TaskStateSemantic = 'open' | 'active' | 'blocked' | 'done' | 'cancel
  * through `Space.taskStates`, which is an ordered relation and converges; this is the reading order
  * for a state nobody has positioned.
  */
-@Model({ name: 'TaskState' })
+@Model({ name: 'TaskState', namespace: 'we://' })
 export class TaskState extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://task_state' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://TaskState' })
   flag: string = '';
 
   @Property({ through: 'we://name', required: true })
@@ -109,7 +109,7 @@ export class TaskState extends WeNode {
   semantic: TaskStateSemantic = 'open';
 
   /** Withdrawn from use without stranding the work in it — see `SignalType.retired`. */
-  @Property({ through: 'we://retired', datatype: 'xsd://boolean' })
+  @Property({ through: 'we://retired', datatype: 'http://www.w3.org/2001/XMLSchema#boolean' })
   retired: boolean = false;
 
   /**
@@ -123,7 +123,7 @@ export class TaskState extends WeNode {
    * On the state rather than on a move between two states, because what a community means is
    * "nothing is Done until two of us say so" — whichever column it came from.
    */
-  @Property({ through: 'we://approvals', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://approvals', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   approvals: number = 1;
 
   /**
@@ -151,6 +151,6 @@ export class TaskState extends WeNode {
   @Property({ through: 'we://evidence' })
   evidence?: unknown;
 
-  @Property({ through: 'we://schema_version', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://schema_version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   schemaVersion: number = 1;
 }

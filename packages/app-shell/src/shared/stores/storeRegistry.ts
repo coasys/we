@@ -15,6 +15,7 @@ import type { Operations } from '../invokeOperation';
 import type { LeaveGuards } from '../leaveGuards';
 import type { AccountStore } from './AccountStore';
 import type { AppStore } from './AppStore';
+import type { AssistantStore } from './AssistantStore';
 import type { BundleStore } from './BundleStore';
 import type { ChatStore } from './ChatStore';
 import type { ClockStore } from './ClockStore';
@@ -45,6 +46,7 @@ export interface StoreRegistry {
   accountStore: AccountStore;
   appStore: AppStore;
   bundleStore: BundleStore;
+  assistantStore: AssistantStore;
   chatStore: ChatStore;
   clockStore: ClockStore;
   datasetStore: DatasetStore;

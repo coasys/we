@@ -50,6 +50,7 @@ const COMMUNITY: SpacePolicyView = {
   me: ME,
   roles: [],
   sentences: [],
+  rules: [],
 };
 
 beforeAll(() => registerCoreBlocks());

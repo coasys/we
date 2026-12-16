@@ -5,6 +5,7 @@
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
+import type { InMemoryDatasetSeed } from '@we/backend-inmemory';
 import { describeRefusal } from '@we/backend-shared';
 import {
   CollectionBlock,
@@ -18,6 +19,7 @@ import {
 import type { Setter } from '@we/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { canFrom } from '../src/shared/spacePolicy';
 import { ADMIN_ROLE, ADMIN_ROLE_RECORD, cannotRevoke } from '../src/shared/spaceRoles';
 import { writeAdminGrant } from '../src/shared/stores/policy/roles';
 import { composeWriteCheck } from '../src/shared/stores/policy/writeCheck';
@@ -43,8 +45,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     dispose: () => void;
   }
 
-  async function build(): Promise<Built> {
+  async function build(
+    extra: InMemoryDatasetSeed[] = [],
+    seed: (h: SpaceHarness) => Promise<void> = () => Promise.resolve(),
+  ): Promise<Built> {
     const h = await spaceHarness(makePort(), [
+      ...extra,
       { id: 'ds-a', name: 'Allotment' },
       { id: 'ds-p', name: 'Notebook' },
       // Open here, but holding no space record: not known to be a space.
@@ -56,6 +62,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       url: 'inmemory://allotment',
     });
     await Space.create((await h.datasets.get('ds-p')).handle, { uuid: 'ds-p', name: 'My notebook' });
+    await seed(h);
     const { reactivity } = h;
     let spaces!: SpaceList;
     let roles!: PolicyStoreWithCheck;
@@ -96,9 +103,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(roles.store.canAdministerSpace('ds-a')).toBe(null);
     expect(roles.store.canAdministerSpace('ds-unknown')).toBe(false);
     expect(roles.store.canAdministerCurrentSpace()).toBe(false);
+    // Any action, answered the same way: by the rules as last read, and not before.
+    expect(roles.store.mayOffer('ds-p', 'Bundle.install')).toBe(true);
+    expect(roles.store.mayOffer('ds-a', 'Bundle.install')).toBe(null);
+    expect(roles.store.mayOffer('ds-unknown', 'Bundle.install')).toBe(false);
     await enter(built, 'ds-a');
     expect(roles.store.rolesLoaded()).toBe(true);
     expect(roles.store.canAdministerCurrentSpace()).toBe(true);
+    expect(roles.store.mayOffer('ds-a', 'Bundle.install')).toBe(true);
   });
 
   it('answers a space not on screen once its rules are read, and reads them again only after a few seconds', async () => {
@@ -116,8 +128,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const read = vi.spyOn(getEntity('Policy') as unknown as { findAll: () => Promise<unknown> }, 'findAll');
     await roles.store.governance('ds-a');
     expect(read).toHaveBeenCalledTimes(1);
-    // Somebody else holds `admin`, so its maker does not run it.
+    // Somebody else holds `admin`, so its maker does not run it, nor set it up for an app.
     expect(roles.store.canAdministerSpace('ds-a')).toBe(false);
+    expect(roles.store.mayOffer('ds-a', 'Bundle.install')).toBe(false);
+    expect(roles.store.mayOffer('ds-a', 'TaskStates.done.propose')).toBe(true);
     // Asked again within the write check's few seconds: no second read.
     now += 4_000;
     await roles.store.governance('ds-a');
@@ -165,6 +179,30 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.canAdministerSpace('ds-a')).toBe(null);
     open('ds-a');
     await vi.waitFor(() => expect(store.canAdministerSpace('ds-a')).toBe(true));
+  });
+
+  /*
+    A space's record carries the id of the dataset on its creator's device, synced as it is. Everywhere
+    else — a member who joined, or the creator's second device — the dataset has an id of its own, so
+    the roles have to be found by the dataset and not by what the record says.
+  */
+  it('gives a granted admin the controls where the dataset id is not the one on the record', async () => {
+    const built = await build([{ id: 'ds-j', name: 'Orchard', sharedUri: 'inmemory://orchard' }], async (h) => {
+      const handle = (await h.datasets.get('ds-j')).handle;
+      await h.as(SOMEBODY, async () => {
+        await Space.create(handle, { uuid: 'the-creators-id', name: 'The Orchard', url: 'orchard' });
+        await Role.create(handle, { ...ADMIN_ROLE_RECORD });
+        await RoleGrant.create(handle, { role: ADMIN_ROLE, agent: ME });
+      });
+    });
+    const { roles } = built;
+    await enter(built, 'ds-j');
+    await later();
+    await flush();
+    expect(roles.store.rolesLoaded()).toBe(true);
+    expect(roles.store.canAdministerCurrentSpace()).toBe(true);
+    // The spaces list asks by the id of its row, which is the dataset's.
+    expect(roles.store.canAdministerSpace('ds-j')).toBe(true);
   });
 
   it('follows the roles live: somebody else made the admin takes the controls', async () => {
@@ -321,6 +359,34 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
   });
 
+  it('refuses a write to a joined space not yet listed or on screen, as still arriving, until its record is in', async () => {
+    const built = await build();
+    const { h, spaces } = built;
+    await enter(built, 'ds-p');
+    // Joined and nothing of its record synced: not in the spaces list, and not the one on screen.
+    h.datasets.track({ ...(await h.datasets.get('ds-x')), sharedUri: 'inmemory://scratch', sharedId: 'scratch' });
+    const handle = (await h.datasets.get('ds-x')).handle;
+    expect(spaces.members.mySpaces().map((space) => space.uuid)).not.toContain('ds-x');
+
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'CollectionBlock.create', arriving: true },
+    });
+    expect(h.toasts.said).toEqual(['error: This space is still arriving. Try again in a moment.']);
+    // With no backend ports to tell another app's dataset, still arriving too.
+    const noPorts = vi.spyOn(h.ctx.sessionStore, 'backendPorts').mockReturnValue(null);
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'CollectionBlock.create', arriving: true },
+    });
+    noPorts.mockRestore();
+
+    // Its creator's record arrives: the same write is now judged by the space's policy, which allows it.
+    await h.as(SOMEBODY, () => Space.create(handle, { uuid: 'ds-theirs', name: 'Scratch', url: 'scratch' }));
+    const policyRead = vi.spyOn(getEntity('Policy') as unknown as { findAll: () => Promise<unknown> }, 'findAll');
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
+    expect(policyRead).toHaveBeenCalled();
+    policyRead.mockRestore();
+  });
+
   it('lets the creator write a just-shared space its address, though the record does not match by it yet', async () => {
     const h = await spaceHarness(makePort(), [{ id: 'ds-s', name: 'Orchard', sharedUri: 'inmemory://orchard' }]);
     const ds = await h.datasets.get('ds-s');
@@ -376,13 +442,85 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     empty.mockRestore();
   });
 
-  it('does not judge a write to a dataset not known to be a space when its record cannot be read', async () => {
+  it('refuses a write to a dataset whose own record cannot be read, since it may be a space', async () => {
     const built = await build();
     const { h } = built;
     await enter(built, 'ds-p');
     const handle = (await h.datasets.get('ds-x')).handle;
     const failing = failRead('Space');
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'CollectionBlock.create' },
+    });
+    failing.mockRestore();
     await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
+  });
+
+  it('judges no write to another app’s dataset, whose Space read fails for want of the shape', async () => {
+    const built = await build();
+    const { h } = built;
+    await enter(built, 'ds-p');
+    const handle = (await h.datasets.get('ds-x')).handle;
+    const schemas = h.ctx.sessionStore.backendPorts()!.schemas!;
+    const foreign = [
+      vi.spyOn(schemas, 'hasCoreSchema').mockResolvedValue(false),
+      vi.spyOn(schemas, 'hasAnySchema').mockResolvedValue(true),
+    ];
+    const failing = failRead('Space');
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
+    // A schema check that fails cannot tell it from a space: refused.
+    foreign[0].mockRejectedValue(new Error('backend unreachable'));
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'CollectionBlock.create' },
+    });
+    // With no backend ports nothing is confirmed foreign: refused too.
+    foreign[0].mockResolvedValue(false);
+    const noSchemas = vi.spyOn(h.ctx.sessionStore, 'backendPorts').mockReturnValue(null);
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'CollectionBlock.create' },
+    });
+    noSchemas.mockRestore();
+    failing.mockRestore();
+    foreign.forEach((spy) => spy.mockRestore());
+  });
+
+  it('holds nobody to the rules where the backend does not enforce them, and still keeps and shows them', async () => {
+    const built = await build();
+    const { h, roles } = built;
+    const handle = (await h.datasets.get('ds-a')).handle;
+    // Somebody else administers it, and only members' own posts may be deleted.
+    await Role.create(handle, { ...ADMIN_ROLE_RECORD });
+    await RoleGrant.create(handle, { role: ADMIN_ROLE, agent: SOMEBODY });
+    await enter(built, 'ds-a');
+    expect(roles.store.canAdministerCurrentSpace()).toBe(false);
+    expect(canFrom(roles.store.policy(), 'Policy.edit')).toBe(false);
+    await expect(RoleGrant.create(handle, { role: ADMIN_ROLE, agent: ME })).rejects.toMatchObject({
+      refusal: { reason: 'not-permitted' },
+    });
+
+    h.ports.enforcesSpaceRules = undefined;
+    await enter(built, 'ds-p');
+    // On screen or not, read or not: everybody may do anything.
+    expect(roles.store.canAdministerSpace('ds-a')).toBe(true);
+    expect(roles.store.mayOffer('ds-a', 'Bundle.install')).toBe(true);
+    expect(await roles.store.may('ds-a', 'Policy.edit')).toBe(true);
+    expect(roles.store.canAdministerSpace('ds-unknown')).toBe(false);
+    await enter(built, 'ds-a');
+    expect(roles.store.canAdministerCurrentSpace()).toBe(true);
+    // Kept and shown as they are, and the roles still say whose app does the space's shared work.
+    expect(roles.store.policy().enforced).toBe(false);
+    expect(roles.store.policy().sentences.length).toBeGreaterThan(0);
+    expect(roles.store.myRoles()).toEqual([]);
+    expect(roles.store.administersCurrentSpace()).toBe(false);
+
+    await expect(RoleGrant.create(handle, { role: 'moderator', agent: ME })).resolves.toBeTruthy();
+    // The rules they choose are the ones shown, though they administer nothing.
+    const other = roles.store.policy().preset === 'community' ? 'open' : 'community';
+    await roles.store.setPolicyPreset(other);
+    expect(roles.store.policy().preset).toBe(other);
+    // Rules that cannot be read refuse nothing either: they are not asked.
+    const failing = failRead('Policy');
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
+    expect(failing).not.toHaveBeenCalled();
     failing.mockRestore();
   });
 

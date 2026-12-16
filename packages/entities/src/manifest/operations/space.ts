@@ -156,16 +156,23 @@ const ADMIN_ONLY_INTERPRETING = {
   notAdmin: 'Only whoever administers this space can change how its own conversation is interpreted.',
 };
 
+/** An `admin` grant no revocation names: one that stands. */
+const STANDS = '!revocations.exists(r, r.grant == g.id)';
+
 /** Whether the invoker administers the space, from its standing `admin` grants and its own record. */
 const ADMINISTERS =
-  'adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || ' +
-  '(!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)';
+  `adminGrants.exists(g, ${STANDS} && g.agent == last(invokerDids)) || ` +
+  `(!adminGrants.exists(g, ${STANDS}) && count(administered) > 0 && first(administered).author in invokerDids)`;
 
-/** The space's `admin` grants and its own record, and the check refusing an invoker who does not administer it. */
+/**
+ * The space's `admin` grants, the revocations taking any back, and its own record, and the check
+ * refusing an invoker who does not administer it.
+ */
 const adminOnly = (when?: string): OperationStep[] => {
   const only = when ? { when: { $: when } } : {};
   return [
     { find: { as: 'adminGrants', entity: 'RoleGrant', where: { role: 'admin' } }, ...only },
+    { find: { as: 'revocations', entity: 'RoleRevocation' }, ...only },
     { find: { as: 'administered', entity: 'Space' }, ...only },
     { check: { condition: { $: ADMINISTERS }, error: 'notAdmin' }, ...only },
   ];
@@ -205,6 +212,9 @@ function spaceList(field: string, next: string): Pick<OperationDefinition, 'step
     returns: { $: next },
   };
 }
+
+/** The Space list with one view put at a position among the others, once. */
+const PLACED = 'insertAt(without(record.placedViews ?? [], view), index ?? count(record.placedViews ?? []), view)';
 
 const stateFields = {
   icon: { type: 'string', description: 'A glyph; empty clears it.' },
@@ -669,6 +679,70 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
       fallback: fallbackParam,
     },
     ...spaceList('enabledViews', `order.filter(v, v in (${decided('enabledViews')}))`),
+  },
+  setSlotView: {
+    description:
+      'Choose the view a view slot shows in this space when a reader has chosen none, for every member; an empty view goes back to the template’s own.',
+    params: {
+      space: spaceParam,
+      slot: {
+        type: 'string',
+        required: true,
+        description: 'The slot’s id, or `<slot>:<Entity>[:<kind>]` for a slot that takes any record.',
+      },
+      view: { type: 'string', required: true, description: 'The view’s id; empty clears the choice.' },
+    },
+    // Two choices before the first has landed: the second is what the space keeps.
+    serial: { $: "'slot view ' + space + ' ' + slot" },
+    ...spaceList(
+      'slotViews',
+      'view ? put(record.slotViews ?? {}, slot, view) : pick(record.slotViews ?? {}, without(keys(record.slotViews ?? {}), slot))',
+    ),
+  },
+  setSpaceCalendar: {
+    description:
+      'Keep a calendar in this space under its id, replacing the one kept there; no calendar removes it. Templates read the space’s calendars as spaceSettings.currentSpace.calendars.',
+    params: {
+      space: spaceParam,
+      id: { type: 'string', required: true, description: 'The calendar’s id: what a template names it by.' },
+      calendar: {
+        type: 'object',
+        description:
+          'The calendar document (format, id, name, epoch, units, …). Absent: remove the calendar kept under id.',
+      },
+    },
+    // Two edits before the first has landed: the second is what the space keeps.
+    serial: { $: "'calendar ' + space + ' ' + id" },
+    ...spaceList(
+      'calendars',
+      'calendar ? put(record.calendars ?? {}, id, calendar) : pick(record.calendars ?? {}, without(keys(record.calendars ?? {}), id))',
+    ),
+  },
+  placeView: {
+    description:
+      'Put a view in the space’s Space list at a position, or move it there if it is already listed — for every member. Without a position it goes last.',
+    params: {
+      space: spaceParam,
+      view: { type: 'string', required: true, description: 'The view’s row: `<slot id>|<view id>`.' },
+      index: { type: 'number', description: 'Its position among the other listed views, from 0.' },
+    },
+    errors: { notAView: 'That is not a view of a slot.' },
+    // Two drops before the first has landed: the second is what the space keeps.
+    serial: { $: "'placed views ' + space" },
+    steps: [
+      { check: { condition: { $: "count(split(view, '|')) == 2" }, error: 'notAView' } },
+      ...spaceList('placedViews', PLACED).steps,
+    ],
+    returns: { $: PLACED },
+  },
+  removePlacedView: {
+    description: 'Take a view out of the space’s Space list, for every member. The view itself stays.',
+    params: {
+      space: spaceParam,
+      view: { type: 'string', required: true, description: 'The view’s row: `<slot id>|<view id>`.' },
+    },
+    serial: { $: "'placed views ' + space" },
+    ...spaceList('placedViews', 'without(record.placedViews ?? [], view)'),
   },
   setWorkflowArchived: {
     description: 'Put a workflow away, or bring it back: the records in it still show and can still finish.',

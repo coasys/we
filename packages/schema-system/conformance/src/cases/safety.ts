@@ -122,15 +122,15 @@ export const SAFETY_CASES: RenderCase[] = [
     },
   ),
   C(
-    'safety.gesture.on-error-continuation',
-    'onError counts as part of the press that started it, so a write there runs',
+    'safety.gesture.on-refused-continuation',
+    'onRefused counts as part of the press that started it, so a write there runs',
     {
       type: 'Column',
       children: [
         button('press', {
           $invoke: 'record.update',
           args: ['Post', 'p1', { title: 'x' }],
-          onError: [{ $invoke: 'record.create', args: ['Post', { title: { $: 'result.message' } }] }],
+          onRefused: [{ $invoke: 'record.create', args: ['Post', { title: { $: 'result.message' } }] }],
         }),
       ],
     },

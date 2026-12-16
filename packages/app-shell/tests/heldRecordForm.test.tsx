@@ -1,5 +1,5 @@
 /**
- * The kit's template-held record form: a form for any kind, worked out from `entities.declared` by
+ * The kit's template-held record form: a form for any kind, worked out from `recordTypes.declared` by
  * the `records` catalog, its values in the template's own locals, saved through `ops.core.*`.
  *
  * Rendered with the real renderer, the real catalog functions and a bag holding only what the form
@@ -77,7 +77,7 @@ function mount(createRecord = vi.fn(async (_args: unknown) => 'made:1')) {
   };
   const stores = {
     $sources: hostSourceBag(),
-    entities: { declared, displays: {}, creatable: [] },
+    recordTypes: { declared, displays: {}, creatable: [] },
     spaceSettings: { currentSpace: { root: 'root:1' } },
     ops: { core: { createRecord, connectRecords: vi.fn() } },
   };
@@ -220,7 +220,7 @@ describe('the RecordForm component', () => {
     };
     const stores = {
       $sources: hostSourceBag(),
-      entities: { declared: [...declared, relationship], displays: {}, creatable: [] },
+      recordTypes: { declared: [...declared, relationship], displays: {}, creatable: [] },
       spaceSettings: { currentSpace: { root: 'root:1' } },
       ...(ops ? { ops } : {}),
     };
@@ -254,7 +254,7 @@ describe('the RecordForm component', () => {
     const stores = {
       $sources: hostSourceBag(),
       // As the bag holds a contract member: the store's accessor.
-      entities: { declared, displays: {}, creatable: kinds },
+      recordTypes: { declared, displays: {}, creatable: kinds },
       spaceSettings: { currentSpace: { root: 'root:1' } },
       ops: { core: { createRecord } },
     };

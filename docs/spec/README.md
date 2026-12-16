@@ -44,25 +44,30 @@ EXISTING STANDARDS (cited, never rewritten)
 - **The data core and behaviour are the shared centre.** They are the specs every engine
   implements: an interface engine and a data engine meet there, and depend on
   each other only through them.
-- **The interface and the identity and sync layer never depend on each other**, only on the core. A template
-  needs no identity system or network; a data engine needs no renderer. Each can be adopted alone.
+- **The interface and the identity and sync layer never depend on each other**, only on the shared
+  centre. A template needs no identity system or network; a data engine needs no renderer. Each can be
+  adopted alone.
 - **A bridge connects a system that is not an engine**: a database, another network, a peer-to-peer
   application. Written once, as a mapping and a small driver, it runs in every engine that implements
   the family, so the same system is never mapped twice.
 
 ## The specs
 
-| Spec                                            | Layer     | What it covers                                                                                                                                                                                                                                                                                              | Status           |
-| ----------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| [Query](query/README.md)                        | data core | Asking for records: the where-object, order and paging, include and select, traversal, counts, live reads, provenance conditions, refusal, by level.                                                                                                                                                        | Draft 0.1        |
-| [Records](records/README.md)                    | data core | Record types (fields, types, relations, inheritance, interfaces), records and their metadata, writes, the clearing rule, order.                                                                                                                                                                             | Draft 0.1        |
-| [Operations](operations/README.md)              | data core | Declared operations: named, parameterised compound writes over records, the steps they are built from, how they run, and the expression subset they compute with.                                                                                                                                           | 1.3              |
-| [Bridges](bridges/README.md)                    | data core | How a system's own data becomes records and back: the contract every bridge meets, and the declarative mapping.                                                                                                                                                                                             | Draft 0.1        |
-| [Workflows](workflows/README.md)                | behaviour | States a record moves through, what entering one requires, approvals, and the outcome of a move.                                                                                                                                                                                                            | Draft 0.1        |
-| [Policy](policy/README.md)                      | behaviour | Who may write what in a space, as a profile of ODRL, and the one judgement every engine makes the same way.                                                                                                                                                                                                 | Draft 0.1        |
-| [Host contracts](host-contracts/README.md)      | interface | The host state and actions a template relies on beyond records, queries and operations: eleven named, versioned contracts (navigation, view state, layout, presence, identity, space settings, appearance, vocabulary, entities, workflows, shell), their members and change events, and what is host-only. | 1.1              |
-| [Function catalogs](host-functions/catalogs.md) | interface | The computation a host lends to template expressions beyond the core library, in named, versioned catalogs (calendar, reactions, involvements, boards, requirements, permissions): each function's options and what it answers.                                                                             | Each catalog 0.1 |
-| [Template format, core](template/README.md)     | interface | The template format's stable core: nodes and their child positions, block types, values, the template expression language, queries, handlers and local state, routing, panels, degradation and versioning, the safety rules, catalogs, and the renderer vectors.                                            | 1.1              |
+| Spec                                            | Layer     | What it covers                                                                                                                                                                                                                                                                                                   | Status           |
+| ----------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| [Query](query/README.md)                        | data core | Asking for records: the where-object, order and paging, include and select, traversal, counts, live reads, provenance conditions, refusal, by level.                                                                                                                                                             | Draft 0.1        |
+| [Records](records/README.md)                    | data core | Record types (fields, types, relations, inheritance, interfaces), records and their metadata, writes, the clearing rule, order.                                                                                                                                                                                  | Draft 0.1        |
+| [Operations](operations/README.md)              | data core | Declared operations: named, parameterised compound writes over records, the steps they are built from, how they run, and the expression subset they compute with.                                                                                                                                                | 1.3              |
+| [Bridges](bridges/README.md)                    | data core | How a system's own data becomes records and back: the contract every bridge meets, and the declarative mapping.                                                                                                                                                                                                  | Draft 0.1        |
+| [Workflows](workflows/README.md)                | behaviour | States a record moves through, what entering one requires, approvals, and the outcome of a move.                                                                                                                                                                                                                 | Draft 0.1        |
+| [Policy](policy/README.md)                      | behaviour | Who may write what in a space, as a profile of ODRL, and the one judgement every engine makes the same way.                                                                                                                                                                                                      | Draft 0.1        |
+| [Host contracts](host-contracts/README.md)      | interface | The host state and actions a template relies on beyond records, queries and operations: eleven named, versioned contracts (navigation, view state, layout, presence, identity, space settings, appearance, vocabulary, entities, workflows, shell), their members and change events, and a host's own contracts. | 1.2              |
+| [Function catalogs](host-functions/catalogs.md) | interface | The computation a host lends to template expressions beyond the core library, in named, versioned catalogs (calendar, reactions, involvements, boards, requirements, permissions): each function's options and what it answers.                                                                                  | Each catalog 0.1 |
+| [Templates](template/README.md)                 | interface | The template format's stable core: nodes and their child positions, block types, values, the template expression language, queries, handlers and local state, routing, panels, degradation and versioning, the safety rules, catalogs, and the renderer vectors.                                                 | 1.3              |
+
+The same list as data, with what each spec builds on and the standards it reuses, is
+[`family.json`](family.json): what a map of the family is drawn from. A test holds it to this table and
+to each spec's own "Reuses" section.
 
 ## Rules for the family
 
@@ -135,5 +140,16 @@ outputs a conforming implementation produces from them. The suite is authoritati
 and the suite disagree, and a disagreement is a bug in one of them, to be fixed in whichever is
 wrong rather than lived with. An implementation conforms when it passes every vector of the suite
 for the spec version it claims, and does what the prose requires where no vector reaches.
+
+**Vector sets.** A suite's files are a versioned set. Each file names the JSON Schema it is valid
+against, beside it (`$schema`), and carries the set's version as semver (`version`), the spec version
+it pins (`spec`), and how an answer is compared with what the file expects (`compare`: the JSON
+Pointers left out of the comparison, and the lists compared as sets). Everything a case needs is in
+the file or in a file beside it, never in an implementation's source. A major version changes a file's
+shape or an answer a case expects, a minor one adds cases, a patch changes only wording, and the set's
+`CHANGELOG.md` says what each version changed. **An implementation states the version of each set it
+passes**, as in "policy vectors 1.1.0". A suite's conformance page names the one function an
+implementation writes to run it. So far the policy, operations and workflow suites are sets in this
+sense.
 
 **Terms.** The words in [Terms](#terms) mean the same in every spec.

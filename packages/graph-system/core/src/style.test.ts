@@ -6,7 +6,7 @@
  * readable rules instead of one nested condition. Get the merge wrong and the last rule silently wins
  * everything.
  */
-import type { GraphNode, GraphValue, NodeVisual } from '@we/graph-protocol';
+import type { GraphNode, GraphValue, NodeStyleRules, NodeVisual } from '@we/graph-protocol';
 import { PALETTE_HUES } from '@we/tokens';
 import { describe, expect, it } from 'vitest';
 
@@ -90,6 +90,23 @@ describe('style resolution', () => {
     // A suggestion nobody has kept is drawn dashed on a canvas, as it is on a board.
     expect(nodeVisual(belief, { borderStyle: 'dashed', borderWidth: 1 }, NO_METRICS).borderStyle).toBe('dashed');
     expect(nodeVisual(belief, {}, NO_METRICS).borderStyle).toBeUndefined();
+  });
+
+  it('reads an icon off the node, and keeps the earlier rule where the node carries none', () => {
+    const withIcon = { ...belief, data: { ...belief.data, icon: 'database' } };
+    const rules: NodeStyleRules = [{ style: { icon: 'circle' } }, { style: { icon: { from: 'data.icon' } } }];
+    expect(nodeVisual(withIcon, resolveStyle(withIcon, rules), NO_METRICS).icon).toBe('database');
+    expect(nodeVisual(belief, resolveStyle(belief, rules), NO_METRICS).icon).toBe('circle');
+    expect(nodeVisual(belief, {}, NO_METRICS).icon).toBeUndefined();
+  });
+
+  it('carries a centred label and no fade through to what is drawn, and says nothing when unset', () => {
+    const visual = nodeVisual(belief, { shape: 'card', labelAlign: 'center', fade: false }, NO_METRICS);
+    expect(visual.labelAlign).toBe('center');
+    expect(visual.fade).toBe(false);
+    const plain = nodeVisual(belief, { shape: 'card' }, NO_METRICS);
+    expect(plain.labelAlign).toBeUndefined();
+    expect(plain.fade).toBeUndefined();
   });
 
   it('falls back to the type when a node has no label', () => {

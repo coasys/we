@@ -8,6 +8,21 @@ Framework-free, so the editor's AI panel and any host that runs an agent use the
   themes.
 - **`@we/schema-shared`** holds the rules both use: validation, the catalogue, tree utilities.
 
+## Where things are
+
+The source is laid out by where a tool can run, since that decides whether it can move to a
+backend that runs the agent:
+
+| Folder                | Holds                                                                                                | Runs                                |
+| --------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `src/core/`           | the shapes every tool takes; `runAgentConversation`, WE's own loop                                   | anywhere                            |
+| `src/records/<kind>/` | record toolsets (`template`, `theme`): handed the stored record, they answer the properties to write | anywhere; what the bundle exports   |
+| `src/space/`          | a space's records through the app's own write path (`createDataToolset`)                             | only where WE runs the conversation |
+| `src/session/`        | tools only the person's screen can carry out (`show`)                                                | declared here, done by the client   |
+
+A new kind of record with a WE format (a flow, a policy, a record type) is a record toolset. A
+write with rules but no format of its own is a space tool, over the operation that holds the rules.
+
 ## Two ways in
 
 **A host runs the agent** (the AD4M executor, an MCP server): `toolsets`. A host offers a

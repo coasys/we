@@ -33,13 +33,13 @@ function conditions(node: unknown, out: string[] = []): string[] {
 }
 
 const IN_SPACE = 'currentDataset';
-const TEMPLATE_ON_SCREEN = '!appStore.activeAppId && !shell.activeView';
+const TEMPLATE_ON_SCREEN = '!weApp.apps.activeAppId && !shell.activeView';
 
 describe('the rail is gated on having contents', () => {
   it('waits for boot, as it always did', () => {
     // The half that was already here: nothing means anything before the app is up, and the boot
     // screen owns the whole window.
-    expect(condition(chromeRail)).toContain("sessionStore.bootState == 'ready'");
+    expect(condition(chromeRail)).toContain("weApp.session.bootState == 'ready'");
   });
 
   it('and appears only when a section will', () => {
@@ -84,7 +84,7 @@ describe('no divider is stray', () => {
 describe('putting every panel away from the rail', () => {
   it('is offered inside a space, while there is a panel to put away or the panels are away', () => {
     const all = conditions(chromeRail);
-    expect(all).toContain(`${IN_SPACE} && (layoutStore.hasPanels || layoutStore.panelsHidden)`);
-    expect(JSON.stringify(chromeRail)).toContain('layoutStore.togglePanelsHidden');
+    expect(all).toContain(`${IN_SPACE} && (weApp.layout.hasPanels || weApp.layout.panelsHidden)`);
+    expect(JSON.stringify(chromeRail)).toContain('weApp.layout.togglePanelsHidden');
   });
 });

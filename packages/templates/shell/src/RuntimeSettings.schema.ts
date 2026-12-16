@@ -36,11 +36,11 @@ const LOG_LEVEL_OPTIONS = [
 export const runtimeError: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'runtimeStore.error' },
+    condition: { $: 'weApp.runtime.error' },
     then: {
       type: 'we-alert',
       props: { tone: 'danger' },
-      children: [{ $: 'runtimeStore.error' }],
+      children: [{ $: 'weApp.runtime.error' }],
     },
   },
 };
@@ -49,11 +49,11 @@ export const runtimeError: SchemaNode = {
 export const connectedApps: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'runtimeStore.canManageApps' },
+    condition: { $: 'weApp.runtime.canManageApps' },
     then: adminSection({
       title: 'Connections',
       icon: 'plugs-connected',
-      refresh: 'runtimeStore.loadAuthorizedApps',
+      refresh: 'weApp.runtime.loadAuthorizedApps',
       children: [
         {
           type: 'we-text',
@@ -63,14 +63,14 @@ export const connectedApps: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'count(runtimeStore.authorizedApps)' },
+            condition: { $: 'count(weApp.runtime.authorizedApps)' },
             then: {
               type: 'Column',
               props: { gap: '200' },
               children: [
                 {
                   type: '$each',
-                  props: { items: { $: 'runtimeStore.authorizedApps' }, as: 'app' },
+                  props: { items: { $: 'weApp.runtime.authorizedApps' }, as: 'app' },
                   children: [
                     {
                       type: 'Card',
@@ -132,7 +132,7 @@ export const connectedApps: SchemaNode = {
                                         text: 'Revoke',
                                         variant: 'ghost',
                                         size: 'sm',
-                                        onClick: { $invoke: 'runtimeStore.revokeApp', args: [{ $: 'app.id' }] },
+                                        onClick: { $invoke: 'weApp.runtime.revokeApp', args: [{ $: 'app.id' }] },
                                       },
                                     },
                                   },
@@ -142,7 +142,7 @@ export const connectedApps: SchemaNode = {
                                   props: {
                                     variant: 'ghost',
                                     size: 'sm',
-                                    onClick: { $invoke: 'runtimeStore.removeApp', args: [{ $: 'app.id' }] },
+                                    onClick: { $invoke: 'weApp.runtime.removeApp', args: [{ $: 'app.id' }] },
                                   },
                                   children: [{ type: 'we-icon', props: { name: 'trash' } }],
                                 },
@@ -168,23 +168,23 @@ export const connectedApps: SchemaNode = {
 export const trustedAgents: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'runtimeStore.canManageTrust' },
+    condition: { $: 'weApp.runtime.canManageTrust' },
     then: adminSection({
       title: 'Trusted agents',
       icon: 'shield-check',
-      refresh: 'runtimeStore.loadTrustedAgents',
+      refresh: 'weApp.runtime.loadTrustedAgents',
       children: [
         {
           type: '$if',
           props: {
-            condition: { $: 'count(runtimeStore.trustedAgents)' },
+            condition: { $: 'count(weApp.runtime.trustedAgents)' },
             then: {
               type: 'Column',
               props: { gap: '200' },
               children: [
                 {
                   type: '$each',
-                  props: { items: { $: 'runtimeStore.trustedAgents' }, as: 'did' },
+                  props: { items: { $: 'weApp.runtime.trustedAgents' }, as: 'did' },
                   children: [
                     {
                       type: 'Row',
@@ -208,7 +208,7 @@ export const trustedAgents: SchemaNode = {
                           props: {
                             variant: 'ghost',
                             size: 'sm',
-                            onClick: { $invoke: 'runtimeStore.untrustAgent', args: [{ $: 'did' }] },
+                            onClick: { $invoke: 'weApp.runtime.untrustAgent', args: [{ $: 'did' }] },
                           },
                           children: [{ type: 'we-icon', props: { name: 'x' } }],
                         },
@@ -243,7 +243,7 @@ export const trustedAgents: SchemaNode = {
                 variant: 'soft',
                 disabled: { $: '!local.newTrustedAgent' },
                 onClick: {
-                  $invoke: 'runtimeStore.trustAgent',
+                  $invoke: 'weApp.runtime.trustAgent',
                   args: [{ $: 'local.newTrustedAgent' }],
                   onSuccess: [{ $setLocal: 'newTrustedAgent', value: '' }],
                 },
@@ -269,7 +269,7 @@ export const trustedAgents: SchemaNode = {
 export const mcpServer: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'runtimeStore.canConfigureExecutor' },
+    condition: { $: 'weApp.runtime.canConfigureExecutor' },
     then: {
       type: 'Column',
       props: { gap: '300' },
@@ -296,8 +296,8 @@ export const mcpServer: SchemaNode = {
             {
               type: 'we-switch',
               props: {
-                checked: { $: 'runtimeStore.mcpEnabled' },
-                onChange: { $invoke: 'runtimeStore.setMcpEnabled', args: [{ $: 'event.detail' }] },
+                checked: { $: 'weApp.runtime.mcpEnabled' },
+                onChange: { $invoke: 'weApp.runtime.setMcpEnabled', args: [{ $: 'event.detail' }] },
               },
             },
             { type: 'we-text', props: { variant: 'label' }, children: ['Serve MCP'] },
@@ -314,8 +314,8 @@ export const mcpServer: SchemaNode = {
                 min: 1024,
                 max: 65535,
                 step: 1,
-                value: { $: 'runtimeStore.mcpPort' },
-                onChange: { $invoke: 'runtimeStore.setMcpPort', args: [{ $: 'event.detail' }] },
+                value: { $: 'weApp.runtime.mcpPort' },
+                onChange: { $invoke: 'weApp.runtime.setMcpPort', args: [{ $: 'event.detail' }] },
               },
             },
           ],
@@ -323,7 +323,7 @@ export const mcpServer: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.executorRestartPending' },
+            condition: { $: 'weApp.runtime.executorRestartPending' },
             then: {
               type: 'Row',
               props: { gap: '300', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: '300', py: '200' },
@@ -339,7 +339,7 @@ export const mcpServer: SchemaNode = {
                     text: 'Restart now',
                     size: 'sm',
                     variant: 'soft',
-                    onClick: { $invoke: 'runtimeStore.restartExecutor' },
+                    onClick: { $invoke: 'weApp.runtime.restartExecutor' },
                   },
                 },
               ],
@@ -365,7 +365,7 @@ export const mcpServer: SchemaNode = {
 export const backup: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'runtimeStore.canBackUp' },
+    condition: { $: 'weApp.runtime.canBackUp' },
     then: {
       type: 'Column',
       props: { gap: '300' },
@@ -395,8 +395,8 @@ export const backup: SchemaNode = {
                 text: 'Export',
                 size: 'sm',
                 variant: 'soft',
-                loading: { $: "'exportDatabase' in runtimeStore.pending" },
-                onClick: { $invoke: 'runtimeStore.exportDatabase' },
+                loading: { $: "'exportDatabase' in weApp.runtime.pending" },
+                onClick: { $invoke: 'weApp.runtime.exportDatabase' },
               },
             },
             {
@@ -405,8 +405,8 @@ export const backup: SchemaNode = {
                 text: 'Import',
                 size: 'sm',
                 variant: 'ghost',
-                loading: { $: "'importDatabase' in runtimeStore.pending" },
-                onClick: { $invoke: 'runtimeStore.importDatabase' },
+                loading: { $: "'importDatabase' in weApp.runtime.pending" },
+                onClick: { $invoke: 'weApp.runtime.importDatabase' },
               },
             },
           ],
@@ -414,11 +414,11 @@ export const backup: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.backupStatus' },
+            condition: { $: 'weApp.runtime.backupStatus' },
             then: {
               type: 'we-text',
               props: { variant: 'footnote', color: 'text-muted' },
-              children: [{ $: 'runtimeStore.backupStatus' }],
+              children: [{ $: 'weApp.runtime.backupStatus' }],
             },
           },
         },
@@ -440,7 +440,7 @@ export const backup: SchemaNode = {
 export const logging: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'runtimeStore.canConfigureExecutor' },
+    condition: { $: 'weApp.runtime.canConfigureExecutor' },
     then: {
       type: 'Column',
       props: { gap: '300' },
@@ -461,14 +461,14 @@ export const logging: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'count(runtimeStore.logLevels)' },
+            condition: { $: 'count(weApp.runtime.logLevels)' },
             then: {
               type: 'Column',
               props: { gap: '200' },
               children: [
                 {
                   type: '$each',
-                  props: { items: { $: 'runtimeStore.logLevels' }, as: 'entry' },
+                  props: { items: { $: 'weApp.runtime.logLevels' }, as: 'entry' },
                   children: [
                     {
                       type: 'Row',
@@ -483,7 +483,7 @@ export const logging: SchemaNode = {
                             value: { $: 'entry.level' },
                             options: LOG_LEVEL_OPTIONS,
                             onChange: {
-                              $invoke: 'runtimeStore.setLogLevel',
+                              $invoke: 'weApp.runtime.setLogLevel',
                               args: [{ $: 'entry.crate' }, { $: 'event.detail' }],
                             },
                           },
@@ -493,7 +493,7 @@ export const logging: SchemaNode = {
                           props: {
                             variant: 'ghost',
                             size: 'sm',
-                            onClick: { $invoke: 'runtimeStore.removeLogLevel', args: [{ $: 'entry.crate' }] },
+                            onClick: { $invoke: 'weApp.runtime.removeLogLevel', args: [{ $: 'entry.crate' }] },
                           },
                           children: [{ type: 'we-icon', props: { name: 'x' } }],
                         },
@@ -540,7 +540,7 @@ export const logging: SchemaNode = {
                 variant: 'soft',
                 disabled: { $: '!local.newLogCrate' },
                 onClick: {
-                  $invoke: 'runtimeStore.setLogLevel',
+                  $invoke: 'weApp.runtime.setLogLevel',
                   args: [{ $: 'local.newLogCrate' }, { $: 'local.newLogLevel' }],
                   onSuccess: [{ $setLocal: 'newLogCrate', value: '' }],
                 },
@@ -569,7 +569,7 @@ export const logging: SchemaNode = {
 export const executorSettings: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'runtimeStore.canConfigureExecutor && runtimeStore.executorConfigFile' },
+    condition: { $: 'weApp.runtime.canConfigureExecutor && weApp.runtime.executorConfigFile' },
     then: {
       type: 'Column',
       props: { gap: '300' },
@@ -591,21 +591,21 @@ export const executorSettings: SchemaNode = {
               props: { variant: 'footnote', color: 'text-muted' },
               children: [
                 {
-                  $: "runtimeStore.executorOnServer ? 'This file is on the host. Changes apply when the host restarts.' : `Changes apply when ${appearance.brand.name} restarts.`",
+                  $: "weApp.runtime.executorOnServer ? 'This file is on the host. Changes apply when the host restarts.' : `Changes apply when ${appearance.brand.name} restarts.`",
                 },
               ],
             },
             {
               type: 'we-text',
               props: { variant: 'footnote', fontFamily: 'mono', color: 'text-muted' },
-              children: [{ $: 'runtimeStore.executorConfigFile' }],
+              children: [{ $: 'weApp.runtime.executorConfigFile' }],
             },
           ],
         },
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.executorRestartPending && runtimeStore.canRestartExecutor' },
+            condition: { $: 'weApp.runtime.executorRestartPending && weApp.runtime.canRestartExecutor' },
             then: {
               type: 'Row',
               props: { gap: '300', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: '300', py: '200' },
@@ -621,8 +621,8 @@ export const executorSettings: SchemaNode = {
                     text: 'Restart now',
                     size: 'sm',
                     variant: 'soft',
-                    loading: { $: "'restartExecutor' in runtimeStore.pending" },
-                    onClick: { $invoke: 'runtimeStore.restartExecutor' },
+                    loading: { $: "'restartExecutor' in weApp.runtime.pending" },
+                    onClick: { $invoke: 'weApp.runtime.restartExecutor' },
                   },
                 },
               ],
@@ -635,7 +635,7 @@ export const executorSettings: SchemaNode = {
           children: [
             {
               type: '$each',
-              props: { items: { $: 'runtimeStore.executorConfigRows' }, as: 'row' },
+              props: { items: { $: 'weApp.runtime.executorConfigRows' }, as: 'row' },
               children: [
                 {
                   type: 'Row',
@@ -681,7 +681,7 @@ export const executorSettings: SchemaNode = {
                               { label: 'Off', value: 'off' },
                             ],
                             onChange: {
-                              $invoke: 'runtimeStore.setExecutorConfigValue',
+                              $invoke: 'weApp.runtime.setExecutorConfigValue',
                               args: [{ $: 'row.key' }, { $: 'event.detail' }],
                             },
                           },
@@ -700,7 +700,7 @@ export const executorSettings: SchemaNode = {
                                 value: { $: 'row.value' },
                                 placeholder: 'Default',
                                 onChange: {
-                                  $invoke: 'runtimeStore.setExecutorConfigValue',
+                                  $invoke: 'weApp.runtime.setExecutorConfigValue',
                                   args: [{ $: 'row.key' }, { $: 'event.detail' }],
                                 },
                               },
@@ -730,10 +730,10 @@ export const executorSettings: SchemaNode = {
                 text: { $: "local.showExecutorLog ? 'Refresh log' : 'Show log'" },
                 size: 'sm',
                 variant: 'soft',
-                loading: { $: "'loadExecutorLogTail' in runtimeStore.pending" },
+                loading: { $: "'loadExecutorLogTail' in weApp.runtime.pending" },
                 onClick: [
                   { $setLocal: 'showExecutorLog', value: true },
-                  { $invoke: 'runtimeStore.loadExecutorLogTail' },
+                  { $invoke: 'weApp.runtime.loadExecutorLogTail' },
                 ],
               },
             },
@@ -742,11 +742,11 @@ export const executorSettings: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'local.showExecutorLog && runtimeStore.executorLogTail' },
+            condition: { $: 'local.showExecutorLog && weApp.runtime.executorLogTail' },
             then: {
               type: 'CodeEditor',
               props: {
-                code: { $: 'runtimeStore.executorLogTail' },
+                code: { $: 'weApp.runtime.executorLogTail' },
                 // A record of what happened, not a setting: nothing typed here could be applied.
                 readOnly: true,
                 maxHeight: '50dvh',
@@ -803,11 +803,11 @@ const networkMetricsModal: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.networkMetrics' },
+            condition: { $: 'weApp.runtime.networkMetrics' },
             then: {
               type: 'CodeEditor',
               props: {
-                code: { $: 'runtimeStore.networkMetrics' },
+                code: { $: 'weApp.runtime.networkMetrics' },
                 language: 'json',
                 // A snapshot of the conductor, not a setting: nothing typed here could be applied.
                 readOnly: true,
@@ -823,11 +823,11 @@ const networkMetricsModal: SchemaNode = {
             else: {
               type: '$if',
               props: {
-                condition: { $: "runtimeStore.error && !('loadNetworkMetrics' in runtimeStore.pending)" },
+                condition: { $: "weApp.runtime.error && !('loadNetworkMetrics' in weApp.runtime.pending)" },
                 then: {
                   type: 'we-alert',
                   props: { tone: 'danger' },
-                  children: [{ $: '`Could not get the network metrics: ${runtimeStore.error}`' }],
+                  children: [{ $: '`Could not get the network metrics: ${weApp.runtime.error}`' }],
                 },
                 else: {
                   type: 'Column',
@@ -856,8 +856,8 @@ const networkMetricsModal: SchemaNode = {
                 variant: 'soft',
                 // Disabled rather than spinning: the body already shows the fetch in progress, and a
                 // second spinner in the button said the same thing twice.
-                disabled: { $: "'loadNetworkMetrics' in runtimeStore.pending" },
-                onClick: { $invoke: 'runtimeStore.loadNetworkMetrics' },
+                disabled: { $: "'loadNetworkMetrics' in weApp.runtime.pending" },
+                onClick: { $invoke: 'weApp.runtime.loadNetworkMetrics' },
               },
               children: [{ type: 'we-icon', props: { name: 'arrows-clockwise' } }, 'Refresh'],
             },
@@ -865,8 +865,8 @@ const networkMetricsModal: SchemaNode = {
               type: 'we-button',
               props: {
                 variant: 'solid',
-                disabled: { $: '!runtimeStore.networkMetrics' },
-                onClick: { $invoke: 'runtimeStore.copyNetworkMetrics' },
+                disabled: { $: '!weApp.runtime.networkMetrics' },
+                onClick: { $invoke: 'weApp.runtime.copyNetworkMetrics' },
               },
               children: [{ type: 'we-icon', props: { name: 'copy' } }, 'Copy to clipboard'],
             },
@@ -921,8 +921,8 @@ const peerExchangeModal: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'runtimeStore.error' },
-                then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'runtimeStore.error' }] },
+                condition: { $: 'weApp.runtime.error' },
+                then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'weApp.runtime.error' }] },
               },
             },
             {
@@ -950,8 +950,8 @@ const peerExchangeModal: SchemaNode = {
                       props: {
                         size: 'sm',
                         variant: 'soft',
-                        disabled: { $: '!count(runtimeStore.peerInfos)' },
-                        onClick: { $invoke: 'runtimeStore.copyPeerInfos' },
+                        disabled: { $: '!count(weApp.runtime.peerInfos)' },
+                        onClick: { $invoke: 'weApp.runtime.copyPeerInfos' },
                       },
                       children: [{ type: 'we-icon', props: { name: 'copy' } }, 'Copy all'],
                     },
@@ -960,7 +960,7 @@ const peerExchangeModal: SchemaNode = {
                 {
                   type: '$if',
                   props: {
-                    condition: { $: 'count(runtimeStore.peerInfos)' },
+                    condition: { $: 'count(weApp.runtime.peerInfos)' },
                     /*
                       The decoded records, not the raw ones. A raw record keeps its useful half as a
                       JSON document escaped inside a string — the signature is over those bytes — so
@@ -970,7 +970,7 @@ const peerExchangeModal: SchemaNode = {
                     then: {
                       type: 'CodeEditor',
                       props: {
-                        code: { $: 'runtimeStore.peerInfosReadable' },
+                        code: { $: 'weApp.runtime.peerInfosReadable' },
                         language: 'json',
                         readOnly: true,
                         // Lower than the metrics viewer's: the paste box shares this modal.
@@ -984,7 +984,7 @@ const peerExchangeModal: SchemaNode = {
                     else: {
                       type: '$if',
                       props: {
-                        condition: { $: "'loadPeerInfos' in runtimeStore.pending" },
+                        condition: { $: "'loadPeerInfos' in weApp.runtime.pending" },
                         then: {
                           type: 'Row',
                           props: { gap: '300', ay: 'center', p: '400', ax: 'center' },
@@ -1034,10 +1034,10 @@ const peerExchangeModal: SchemaNode = {
               type: 'we-button',
               props: {
                 variant: 'solid',
-                disabled: { $: "!trim(local.peerInfoText) || 'addPeerInfos' in runtimeStore.pending" },
-                loading: { $: "'addPeerInfos' in runtimeStore.pending" },
+                disabled: { $: "!trim(local.peerInfoText) || 'addPeerInfos' in weApp.runtime.pending" },
+                loading: { $: "'addPeerInfos' in weApp.runtime.pending" },
                 onClick: {
-                  $invoke: 'runtimeStore.addPeerInfos',
+                  $invoke: 'weApp.runtime.addPeerInfos',
                   args: [{ $: 'local.peerInfoText' }],
                   // `result` is whether they were added; a failed attempt keeps the paste to retry.
                   onSuccess: [{ $if: { condition: { $: 'result' }, then: { $setLocal: 'peerInfoText', value: '' } } }],
@@ -1076,7 +1076,7 @@ const peerExchangeModal: SchemaNode = {
 export const executorSupport: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'count(runtimeStore.unsupportedCapabilities)' },
+    condition: { $: 'count(weApp.runtime.unsupportedCapabilities)' },
     then: adminSection({
       title: 'Unsupported by this node',
       icon: 'warning',
@@ -1092,7 +1092,7 @@ export const executorSupport: SchemaNode = {
         },
         {
           type: '$each',
-          props: { items: { $: 'runtimeStore.unsupportedCapabilities' }, as: 'gap' },
+          props: { items: { $: 'weApp.runtime.unsupportedCapabilities' }, as: 'gap' },
           children: [
             {
               type: 'Row',
@@ -1134,7 +1134,7 @@ export const executorSupport: SchemaNode = {
 export const peerNetwork: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'runtimeStore.canManageNetwork' },
+    condition: { $: 'weApp.runtime.canManageNetwork' },
     then: adminSection({
       title: 'Peer network',
       icon: 'globe',
@@ -1158,7 +1158,7 @@ export const peerNetwork: SchemaNode = {
                 variant: 'soft',
                 onClick: [
                   { $setLocal: 'showNetworkMetrics', value: true },
-                  { $invoke: 'runtimeStore.loadNetworkMetrics' },
+                  { $invoke: 'weApp.runtime.loadNetworkMetrics' },
                 ],
               },
               children: [{ type: 'we-icon', props: { name: 'chart-line-up' } }, 'Get network metrics'],
@@ -1171,7 +1171,7 @@ export const peerNetwork: SchemaNode = {
                 onClick: [
                   { $setLocal: 'peerInfoText', value: '' },
                   { $setLocal: 'showPeerExchange', value: true },
-                  { $invoke: 'runtimeStore.loadPeerInfos' },
+                  { $invoke: 'weApp.runtime.loadPeerInfos' },
                 ],
               },
               children: [{ type: 'we-icon', props: { name: 'handshake' } }, 'Exchange peer info'],
@@ -1181,14 +1181,14 @@ export const peerNetwork: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'runtimeStore.canRestartNetwork' },
+                condition: { $: 'weApp.runtime.canRestartNetwork' },
                 then: {
                   type: 'we-button',
                   props: {
                     size: 'sm',
                     variant: 'soft',
-                    loading: { $: "'restartNetwork' in runtimeStore.pending" },
-                    onClick: { $invoke: 'runtimeStore.restartNetwork' },
+                    loading: { $: "'restartNetwork' in weApp.runtime.pending" },
+                    onClick: { $invoke: 'weApp.runtime.restartNetwork' },
                   },
                   children: [{ type: 'we-icon', props: { name: 'arrows-clockwise' } }, 'Restart networking'],
                 },

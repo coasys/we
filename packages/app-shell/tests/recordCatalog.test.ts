@@ -14,6 +14,7 @@ import {
   coreCreatables,
   displayableKinds,
   foreignDisplays,
+  interpretationCandidatesOf,
   kindSchemaOf,
   recordCatalog,
   type RecordCatalogInput,
@@ -21,6 +22,7 @@ import {
 } from '../src/shared/kernels/recordCatalog';
 import { imagePropertyOf, inlineEditorFor } from '../src/shared/kernels/recordForm';
 import { titleFieldOf } from '../src/shared/shapes/recordDisplay';
+import { draftMember, draftToManifest, emptyShapeDraft } from '../src/shared/shapes/shapeDraft';
 import { CORE_CATALOG, type SpaceShapeView } from '../src/shared/shapes/spaceShapes';
 
 const vectors = JSON.parse(
@@ -135,5 +137,29 @@ describe('a class the dataset already had', () => {
     const out = foreignDisplays([entry('Channel'), entry('Space'), entry('Known')], { Known: {} as never });
     expect(Object.keys(out)).toEqual(['Channel']);
     expect(out.Channel.fields.map((field) => field.name)).toEqual(['title', 'url']);
+  });
+});
+
+describe('what can be interpreted', () => {
+  const extractable = (name: string, problems: string[] = []) => {
+    const lowered = draftToManifest(
+      { ...emptyShapeDraft(), name, extractable: true, members: [draftMember({ name: 'title', required: true })] },
+      `${name.toLowerCase()}-uuid`,
+    );
+    if (!lowered.ok) throw new Error(lowered.errors.join('; '));
+    return { name, manifest: lowered.manifest, problems };
+  };
+
+  it('offers a space’s extractable model, and not one that could not be adopted', () => {
+    // A model that failed adoption is not in the space: a query over the candidates asked for it and
+    // was told it is not available.
+    const { candidates } = interpretationCandidatesOf(
+      CORE_CATALOG,
+      [extractable('Sighting'), extractable('Position', ['adoption failed: refused'])],
+      [],
+      [],
+    );
+    expect(candidates).toContain('Sighting');
+    expect(candidates).not.toContain('Position');
   });
 });

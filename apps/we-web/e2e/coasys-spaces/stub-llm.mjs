@@ -25,7 +25,7 @@
  *
  * {@link SCRIPT} maps what the suite says in a call to the records a model should find in it, by the
  * class's role rather than its exact name: a space whose classes are the social DNA package's
- * (`TeamQuestion`, `Tension`, `Decision`, `Task`) gets those, and the Coasys starter's `TaskBlock` gets
+ * (`TeamQuestion`, `Tension`, `Decision`, `Task`) gets those, and the Coasys starter's `ActionItem` gets
  * the task. V4's call is {@link V4_CALL}: it says {@link V4_LINE} instead of the film, and
  * {@link V4_SCRIPT} is what that line yields. It is not part of {@link SCRIPT}. Only classes the
  * prompt offers are answered, only fields the prompt lists are filled, and
@@ -127,7 +127,7 @@ export const V4_CALL = {
 };
 
 /**
- * Which role a class plays, from its name: the package's names, and WE's own task block. The one
+ * Which role a class plays, from its name: the package's names, and the starter's action item. The one
  * mapping: the stub answers by it, and the suite's expectations (`expectedRecords` in steps.mjs) read it.
  */
 export function roleOf(className) {
@@ -136,7 +136,7 @@ export function roleOf(className) {
   if (name === 'teamquestion') return 'question';
   if (name === 'tension') return 'tension';
   if (name === 'decision') return 'decision';
-  if (name === 'task' || name === 'taskblock') return 'task';
+  if (name === 'task' || name === 'actionitem') return 'task';
   return null;
 }
 
@@ -169,7 +169,7 @@ export function answer(input) {
       for (const [name, value] of Object.entries(entry.fields)) {
         if (fields.has(name) && value !== '') record[name] = value;
       }
-      // A class without the package's field names (the starter's TaskBlock) still gets a title.
+      // A class without the package's field names (the starter's ActionItem) still gets a title.
       if (fields.has('title') && !record.title) record.title = Object.values(entry.fields)[0];
       if (!titleOf(cls, record) || existing.has(titleOf(cls, record).toLowerCase())) continue;
       out.push(record);

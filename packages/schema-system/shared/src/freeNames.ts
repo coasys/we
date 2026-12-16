@@ -16,7 +16,7 @@
  */
 import { parseCached, referencedPaths, referencedRoots } from '@we/expressions';
 
-import { CONTRACT_NAMESPACES } from './contracts';
+import { CONTRACT_NAMESPACES, statusName, WE_APP_ROOT } from './contracts';
 
 export interface FreeNames {
   /** Context names read and never bound inside — `tile`, `block`, `item`. */
@@ -27,9 +27,8 @@ export interface FreeNames {
 
 /**
  * Names that are never a dependency on a parent: the host binds them wherever a schema is mounted,
- * or they exist only inside a handler as it fires. A store is recognised by its name, since this
- * package does not know the host's list — `spaceStore`, `editorStore` — and the two stores without
- * the suffix are named.
+ * or they exist only inside a handler as it fires. WE's own app contracts sit under one root,
+ * `weApp`; a name ending `Store` (`consoleStore`) is the host's too.
  */
 const ALWAYS_BOUND = new Set([
   'me',
@@ -41,9 +40,9 @@ const ALWAYS_BOUND = new Set([
   'arg',
   'result',
   'record',
-  'clipboard',
+  WE_APP_ROOT,
 ]);
-// A host store or a host contract's namespace: the host binds both, whatever composes the part.
+// A host contract's namespace or the host's own: the host binds both, whatever composes the part.
 const isGlobal = (name: string) => ALWAYS_BOUND.has(name) || /Store$/.test(name) || CONTRACT_NAMESPACES.has(name);
 
 /** What a binding node calls the name it binds, when it is not told. */
@@ -95,7 +94,7 @@ export function freeNames(subtree: unknown): FreeNames {
     let here = scope;
     const declared = [
       ...Object.keys((record.$localState as object | undefined) ?? {}),
-      ...Object.keys((record.$queries as object | undefined) ?? {}).flatMap((q) => [q, `${q}Loaded`]),
+      ...Object.keys((record.$queries as object | undefined) ?? {}).flatMap((q) => [q, statusName(q)]),
     ];
     if (declared.length) here = { names: scope.names, locals: new Set([...scope.locals, ...declared]) };
 

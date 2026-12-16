@@ -359,6 +359,11 @@ const header: SchemaNode = {
             textDecoration: 'none',
             fontSize: '24px',
             fontWeight: '800',
+            // The name is one word: a phone's column is narrow enough that, free to break anywhere as
+            // text is, it broke inside itself ("coasy / s"). It keeps its width; the row's gap gives.
+            whiteSpace: 'nowrap',
+            overflowWrap: 'normal',
+            flexShrink: '0',
             smUpProps: { fontSize: '34px' },
           },
           children: [
@@ -988,7 +993,7 @@ const layersSection = section('layers', {}, [
 ]);
 
 export const coasysAbout: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'about',
   meta: {
     name: 'About Coasys',

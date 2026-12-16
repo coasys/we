@@ -38,6 +38,16 @@ it. A host MUST build the bag from what the template was granted, and nothing el
 - **Unclassified is ungranted.** A member nobody has classified is in no group and so in no bag.
 - **Grants follow authorship.** What a node may name is decided by who wrote it, not where it is
   drawn: a template's node inside a host frame still has the template's grant.
+- **Embedding only narrows.** Work by one author drawn inside another's (a module's card inside a
+  template's post, a fragment inside a template) is granted the parent's groups ∩ the groups the
+  work asks for, and each further level intersects again. A parent MAY narrow what a slot it embeds
+  into gets, which is one more intersection. Nothing drawn inside a template has more than the
+  template has.
+- **Consent decides anything above the space tier.** A template from outside is drawn at the host's
+  space tier. More is granted only by consent recorded for that work: a person's, at install, for
+  work whose [authorship](authorship.md) is `signed`, or a deployment's, for work it ships. Groups
+  above the space tier are about the person, so a space cannot consent to them on its members'
+  behalf.
 - **Scope is part of the grant.** An action that could act on something other than what is on screen
   (another space than the one the template is in) is pinned to what is on screen unless the grant
   includes acting elsewhere: arguments that would name another target are dropped.
@@ -55,7 +65,7 @@ exactly.
 ---
 
 Implemented by: [`templateSurface.ts`](../../../packages/app-shell/src/shared/registries/templateSurface.ts)
-(`CAPABILITY_GROUPS`, `SPACE_TIER`, `APP_TIER`, `PRE_SIGN_IN_TIER`, `CHROME_TIER`, `buildTemplateBag`),
+(`CAPABILITY_GROUPS`, `SPACE_TIER`, `APP_TIER`, `PRE_SIGN_IN_TIER`, `BASE_TIER`, `CHROME_TIER`, `buildTemplateBag`),
 [`templateAcceptance.ts`](../../../packages/app-shell/src/shared/templateAcceptance.ts).
 Pinned by (the refusals): [`templateSurface.test.ts`](../../../packages/app-shell/tests/templateSurface.test.ts)
 (every member classified; a member outside the tier is absent from the bag; a space action's target
@@ -74,9 +84,9 @@ called when nobody did anything to the part of the template calling it.
   seconds and reaches only the elements on the activation's path.
 - **Not asking** is an event that happens to the element by itself: an image loading or failing, a
   `details` that starts open, a field taking focus on mount, an animation ending, a component reporting
-  its size. Wired there, an action is refused.
+  its size. Wired there, an action is refused, `why` being `no-gesture`.
 - **Continuations count** as part of the press that started them: an `$invoke`'s `onSuccess`,
-  `onError` and `onFinally`, and a blur after the person typed into the field.
+  `onPending`, `onRefused` and `onFinally`, and a blur after the person typed into the field.
 - **Exempt** are actions that change only what this person is looking at: navigating, opening and
   closing the host's own surfaces, reporting a measurement, editing an unsaved draft. A host marks
   these and they run anywhere. Anything stored, anywhere, and anything that leaves or reaches a device
@@ -96,7 +106,7 @@ Implemented by: [`gesture.ts`](../../../packages/schema-system/shared/src/gestur
 (`gated`, `ambient`).
 Pinned by (the refusals): render vectors `render.safety.gesture-refused` (a write on an event nobody causes does
 not run; the same write on a press does), `render.safety.gesture-continuation`; safety vectors
-`safety.gesture.exempt-runs-unasked`, `safety.gesture.on-error-continuation`,
+`safety.gesture.exempt-runs-unasked`, `safety.gesture.on-refused-continuation`,
 `safety.gesture.focus-is-not-asking`;
 [`gesture.test.ts`](../../../packages/schema-system/shared/src/gesture.test.ts);
 [`templateSurface.test.ts`](../../../packages/app-shell/tests/templateSurface.test.ts) ("the gesture
@@ -134,8 +144,9 @@ its mechanism removed.
 
 A host MUST ask the person before every **destructive** action a template calls (one that cannot be
 undone, or only at cost: a delete, a removal, a trust), in a confirmation the host draws in its own
-words, and MUST NOT run the action when the person declines. Declined, the action answers as a
-refused one does: no value, and `onSuccess` does not run.
+words, and MUST NOT run the action when the person declines. Declined, the action ends refused,
+`why` being `declined` ([How an action ends](handlers.md#how-an-action-ends)): `onRefused` runs, and
+`onSuccess` does not.
 
 - The question is written from the request, never from the template: what is deleted, in the
   host's words.
@@ -143,6 +154,10 @@ refused one does: no value, and `onSuccess` does not run.
   ([Operations: permission and confirmation](../operations/execution.md#permission-and-confirmation)).
 - Being destructive is a flag on a member, across groups, so the confirmation holds whatever the
   template was granted.
+- A host MAY skip the question for a delete of records whose types are all in the `content` group
+  (cards, lines, notes, posts): a template granted `content` may already rewrite those records with
+  no question, so a question in front of their delete guards nothing more. A delete that names a type
+  outside `content`, or names no type, is still asked about.
 - A template SHOULD NOT draw a confirmation of its own in front of one: the host's is already there.
 
 The confirmation is one of the [protected pieces](#protected-pieces): the template cannot draw it,
@@ -151,7 +166,9 @@ restyle it or answer it.
 ---
 
 Implemented by: [`templateSurface.ts`](../../../packages/app-shell/src/shared/registries/templateSurface.ts)
-(`destructive`, `onDestructive`), [`destructiveWording.ts`](../../../packages/app-shell/src/shared/destructiveWording.ts).
+(`destructive`, `onDestructive`), [`destructiveWording.ts`](../../../packages/app-shell/src/shared/destructiveWording.ts),
+[`operationGroups.ts`](../../../packages/app-shell/src/shared/registries/operationGroups.ts) (`asksBeforeDestructive`: the
+deletes that skip the question).
 Pinned by (the refusals): safety vectors `safety.confirm.declined`, `safety.confirm.accepted`,
 `safety.confirm.not-for-ordinary-writes`; [`templateSurface.test.ts`](../../../packages/app-shell/tests/templateSurface.test.ts)
 ("destructive actions": refused by the host without the template knowing how),

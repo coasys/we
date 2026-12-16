@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Operations static-check vectors",
+  "description": "Manifests to refuse. The answer a runner produces is check(file, case) -> paths: the places it refuses the case's operations at, registered as one manifest with the file's entities under its namespace. refused is whether paths is non-empty; paths SHOULD match and are left out of the comparison.",
+  "type": "object",
+  "required": [
+    "$schema",
+    "family",
+    "version",
+    "spec",
+    "about",
+    "compare",
+    "namespace",
+    "protectedEntities",
+    "entities",
+    "cases"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "enum": ["./static-checks.schema.json"]
+    },
+    "family": {
+      "const": "operations"
+    },
+    "version": {
+      "$ref": "#/$defs/semver"
+    },
+    "spec": {
+      "description": "The spec, and its version, these cases pin.",
+      "type": "object",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "operations"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "about": {
+      "type": "string"
+    },
+    "compare": {
+      "$ref": "#/$defs/compare"
+    },
+    "namespace": {
+      "type": "string"
+    },
+    "protectedEntities": {
+      "description": "The access-control entities: no operation may write one.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "entities": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/entity"
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "check", "note", "operations", "refused", "paths"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "check": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "note": {
+            "type": "string"
+          },
+          "operations": {
+            "type": "object",
+            "description": "Deliberately not held to the operations format: refusing a malformed one is what some cases test."
+          },
+          "refused": {
+            "type": "boolean"
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "semver": {
+      "description": "The vector set's version: major for a change to the file's shape or to an answer, minor for cases added, patch for wording.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "compare": {
+      "description": "How an answer is compared with expected. Both are read as JSON values (an object's keys in any order, a list in order). Each JSON Pointer in ignore is removed from both first; each list at a JSON Pointer in unordered is compared as a set. A pointer segment * stands for every key or index.",
+      "type": "object",
+      "required": ["ignore", "unordered"],
+      "additionalProperties": false,
+      "properties": {
+        "ignore": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pointer"
+          }
+        },
+        "unordered": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pointer"
+          }
+        }
+      }
+    },
+    "pointer": {
+      "type": "string",
+      "pattern": "^(/[^/]*)*$"
+    },
+    "entity": {
+      "description": "An entity schema in the data model, inheritance applied.",
+      "type": "object",
+      "required": ["properties", "relations"],
+      "additionalProperties": false,
+      "properties": {
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "default": {}
+            }
+          }
+        },
+        "relations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["target", "cardinality"],
+            "additionalProperties": false,
+            "properties": {
+              "target": {
+                "type": "string"
+              },
+              "cardinality": {
+                "enum": ["one", "many"]
+              },
+              "ordered": {
+                "type": "boolean"
+              },
+              "reverseOf": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "abstract": {
+          "type": "boolean"
+        },
+        "blockable": {
+          "type": "boolean"
+        },
+        "appendOnly": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

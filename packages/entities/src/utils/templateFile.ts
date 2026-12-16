@@ -12,6 +12,7 @@
  * agent host editing a template headless has to produce exactly what the app would, or the app
  * stops being able to open it.
  */
+import { decodeJsonFile } from './fileTransforms';
 import type { FileData } from './imageHelpers';
 
 /** What a template's root is, as far as storage cares: a node. The schema types live with the schema system. */
@@ -27,10 +28,16 @@ export const TEMPLATE_FILE_NAME = 'template-schema.json';
  *
  * `savedAt` marks a save of an existing record: it makes the file unique to the moment, which a
  * content-addressed store needs to accept the same schema twice (after an undo, say). A record's
- * first write does without it.
+ * first write does without it. `version` is the save's number, written by a `TemplateVersion`: the
+ * same schema kept for the log is then a different file from the one the template holds, so neither
+ * write is refused as a copy of the other.
  */
-export function encodeTemplateFile(schema: object, options: { savedAt?: number } = {}): FileData {
-  const body = options.savedAt === undefined ? { schema } : { schema, savedAt: options.savedAt };
+export function encodeTemplateFile(schema: object, options: { savedAt?: number; version?: number } = {}): FileData {
+  const body = {
+    schema,
+    ...(options.savedAt === undefined ? {} : { savedAt: options.savedAt }),
+    ...(options.version === undefined ? {} : { version: options.version }),
+  };
   const bytes = new TextEncoder().encode(JSON.stringify(body));
   // UTF-8 first, since btoa takes only Latin-1 and a template is full of em dashes; in chunks,
   // since a large template is hundreds of thousands of bytes.
@@ -48,43 +55,9 @@ export function encodeTemplateFile(schema: object, options: { savedAt?: number }
  * reader's acceptance step — so `T` is the caller's claim, not a check.
  */
 export function decodeTemplateFile<T extends object = StoredSchema>(value: unknown): T | undefined {
-  const parsed = parse(value);
+  const parsed = decodeJsonFile(value);
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
   const record = parsed as Record<string, unknown>;
   const schema = record.schema && typeof record.schema === 'object' ? record.schema : record;
   return typeof (schema as { type?: unknown }).type === 'string' ? (schema as T) : undefined;
-}
-
-function parse(value: unknown): unknown {
-  if (typeof value === 'string') {
-    if (value.startsWith('data:')) {
-      const marker = value.indexOf(';base64,');
-      return marker < 0 ? undefined : json(fromBase64(value.slice(marker + ';base64,'.length)));
-    }
-    return json(value);
-  }
-  if (value && typeof value === 'object' && typeof (value as FileData).data_base64 === 'string') {
-    return json(fromBase64((value as FileData).data_base64));
-  }
-  return value;
-}
-
-function fromBase64(base64: string): string | undefined {
-  try {
-    const binary = atob(base64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    return new TextDecoder('utf-8').decode(bytes);
-  } catch {
-    return undefined;
-  }
-}
-
-function json(text: string | undefined): unknown {
-  if (!text) return undefined;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
 }

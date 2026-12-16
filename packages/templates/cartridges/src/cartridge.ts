@@ -5,9 +5,9 @@
  * needs, before any install flow, consent screen or file format is designed around it. Everything in
  * one is something the host already understands as data:
  *
- * - a **shell** template (chrome, routes, the `$views` outlet),
- * - **sections**: view templates (`meta.role: 'view'`), installed as the space's own `Template`
- *   records, which is how a runtime-installed section already arrives,
+ * - a **space template** (chrome, routes, the `$views` outlet),
+ * - **views** (`meta.role: 'view'`), installed as the space's own `Template` records, which is how
+ *   a runtime-installed view already arrives,
  * - a **theme**: the parameter object a theme is,
  * - **shapes**: the kinds of record the app is about, in the format the model wizard writes,
  * - the **modules** it needs the host to have (it cannot bring any),
@@ -20,17 +20,25 @@ import {
   BUNDLE_FORMAT,
   type BundleBrand,
   bundleFormatVersionFor,
+  bundleNameSources,
   type BundleRecordType,
   type BundleTheme,
   type BundleWorkflow,
+  contextData,
+  hostNames,
+  mergeNameSources,
   type SchemaNode,
   type SpaceStarter,
+  type TemplateMeta,
   type TemplateSchema,
+  withRequiredNames,
+  withRequirement,
 } from '@we/schema-shared';
 import type {
   Fixture,
   FixtureAgent,
   FixtureRecord,
+  FixtureRun,
   FixtureShape,
   FixtureSignalType,
   FixtureTheme,
@@ -42,8 +50,8 @@ export interface Cartridge {
   description: string;
   /** The chrome around every space, when the app brings its own rather than WE's. */
   app?: TemplateSchema & { id: string };
-  shell: TemplateSchema & { id: string };
-  sections: Array<TemplateSchema & { id: string }>;
+  spaceTemplate: TemplateSchema & { id: string };
+  views: Array<TemplateSchema & { id: string }>;
   theme: FixtureTheme;
   /** More themes the app offers beside `theme`, which stays its default. */
   themes?: BundleTheme[];
@@ -53,6 +61,11 @@ export interface Cartridge {
   brand?: BundleBrand;
   /** Its own sign-in screen, around the host's password field. */
   bootScreen?: SchemaNode;
+  /**
+   * The app before a session (`meta.role: 'base'`): the first run, the connection choice and the
+   * offline state, drawn by the base host against `baseStore` before any backend is connected.
+   */
+  base?: TemplateSchema & { id: string };
   shapes: FixtureShape[];
   /** The workflows the app's records move through, installed with its shapes when a space is set up. */
   workflows?: BundleWorkflow[];
@@ -71,6 +84,8 @@ export interface Cartridge {
     /** The reactions the sample's signals are instances of — the space's own vocabulary. */
     signalTypes?: FixtureSignalType[];
     records: FixtureRecord[];
+    /** Where the sample's records stand in the cartridge's {@link Cartridge.workflows}. */
+    runs?: FixtureRun[];
     /** Where a preview should land. */
     route: string;
   };
@@ -84,42 +99,67 @@ export interface Cartridge {
 export function toFixture(cartridge: Cartridge): Fixture {
   return {
     id: cartridge.id,
-    templateId: cartridge.shell.id,
-    space: { ...cartridge.sample.space, enabledViews: cartridge.sections.map((section) => section.id) },
+    templateId: cartridge.spaceTemplate.id,
+    space: { ...cartridge.sample.space, enabledViews: cartridge.views.map((section) => section.id) },
     agents: cartridge.sample.agents,
     signalTypes: cartridge.sample.signalTypes,
     content: [],
     shapes: cartridge.shapes,
     records: cartridge.sample.records,
-    templates: [cartridge.shell, ...cartridge.sections] as Fixture['templates'],
+    templates: [cartridge.spaceTemplate, ...cartridge.views] as Fixture['templates'],
     theme: cartridge.theme,
     modules: cartridge.modules,
     route: cartridge.sample.route,
+    ...(cartridge.workflows?.length ? { workflows: cartridge.workflows } : {}),
+    ...(cartridge.sample.runs?.length ? { runs: cartridge.sample.runs } : {}),
   };
 }
 
 /**
- * A shape, written as `draftToManifest` writes one: an entity extending `WeNode`, flagged and with
+ * A shape, written as `draftToManifest` writes one: an entity extending `WeNode`, typed and with
  * every member under its own predicate, so it is indistinguishable from one a community made in the
  * model wizard.
  */
 export function shape(
   name: string,
   options: {
+    /** What people call the type, when its class name is not the word (`display.label`). */
+    label?: string;
     icon: string;
     description: string;
     hint?: string;
     title?: string;
     summary?: string;
+    /** A model may mint records of this class from a call. */
+    extractable?: boolean;
+    /** A member that sets its own `predicate` keeps it; the others are minted under the namespace. */
     properties: Record<string, Record<string, unknown>>;
-    relations?: Record<string, { target: string; cardinality: 'one' | 'many' }>;
+    relations?: Record<
+      string,
+      {
+        target: string;
+        cardinality: 'one' | 'many';
+        predicate?: string;
+        /** The targets are this record's parts: the one containment WE's trees follow. */
+        containment?: boolean;
+        ordered?: boolean;
+        polymorphic?: boolean;
+        interpretationHint?: string;
+      }
+    >;
+    /** Records of this shape are never edited or deleted once written — see `EntitySchema.appendOnly`. */
+    appendOnly?: boolean;
   },
 ): FixtureShape {
   const base = `we://shape/cartridge-${name.toLowerCase()}`;
   const snake = (member: string) => member.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
   const withPredicate = <T extends Record<string, unknown>>(members: Record<string, T>) =>
     Object.fromEntries(
-      Object.entries(members).map(([member, spec]) => [member, { ...spec, predicate: `${base}/${snake(member)}` }]),
+      Object.entries(members).map(([member, spec]) => [
+        member,
+        // Containment has one predicate on every backend, which the manifest adds itself.
+        spec.containment ? { ...spec } : { predicate: `${base}/${snake(member)}`, ...spec },
+      ]),
     );
   return {
     name,
@@ -130,12 +170,19 @@ export function shape(
       entities: {
         [name]: {
           extends: 'WeNode',
-          flag: { predicate: 'we://flag', value: `${base}/${snake(name)}` },
           ...(options.hint ? { interpretationHint: options.hint } : {}),
+          ...(options.extractable ? { extractable: true } : {}),
+          ...(options.appendOnly ? { appendOnly: true } : {}),
           properties: withPredicate(options.properties),
           relations: withPredicate(options.relations ?? {}),
-          ...(options.title
-            ? { display: { title: options.title, ...(options.summary ? { summary: options.summary } : {}) } }
+          ...(options.title || options.label
+            ? {
+                display: {
+                  ...(options.label ? { label: options.label } : {}),
+                  ...(options.title ? { title: options.title } : {}),
+                  ...(options.summary ? { summary: options.summary } : {}),
+                },
+              }
             : {}),
         },
       },
@@ -153,17 +200,39 @@ export function shape(
  * bundle installs an app, not somebody else's records.
  */
 export function toBundle(cartridge: Cartridge, version = '1.0.0'): Bundle {
+  return withNamesListed(bundleOf(cartridge, version));
+}
+
+/**
+ * The bundle with every template's `meta.requires.recordTypes`, `workflows` and `operations` filled in
+ * from its body: the bundle's own names at the IRIs it gives them, and WE's and the modules' at theirs.
+ * A template lists everything it names, wherever it comes from, so a section that leaves the app still
+ * says what it needs; the cartridge never writes the lists by hand.
+ */
+export function withNamesListed(bundle: Bundle): Bundle {
+  const sources = mergeNameSources(bundleNameSources(bundle), hostNames(contextData));
+  const fill = <T>(template: T): T => withRequiredNames(template, sources);
+  return {
+    ...bundle,
+    ...(bundle.app ? { app: fill(bundle.app) } : {}),
+    ...(bundle.templates ? { templates: bundle.templates.map(fill) } : {}),
+    ...(bundle.pages ? { pages: bundle.pages.map(fill) } : {}),
+    ...(bundle.base ? { base: fill(bundle.base) } : {}),
+  };
+}
+
+function bundleOf(cartridge: Cartridge, version: string): Bundle {
   const piece = (id: string) => (id.startsWith(`${cartridge.id}-`) ? id.slice(cartridge.id.length + 1) : id);
-  const shellId = piece(cartridge.shell.id) === cartridge.id ? 'shell' : piece(cartridge.shell.id);
+  const shellId = piece(cartridge.spaceTemplate.id) === cartridge.id ? 'shell' : piece(cartridge.spaceTemplate.id);
   const shell = {
-    ...cartridge.shell,
+    ...cartridge.spaceTemplate,
     id: shellId,
     meta: {
-      ...cartridge.shell.meta,
-      requires: {
-        ...cartridge.shell.meta.requires,
-        modules: [...new Set([...(cartridge.shell.meta.requires?.modules ?? []), ...cartridge.modules])],
-      },
+      ...cartridge.spaceTemplate.meta,
+      requires: cartridge.modules.reduce<NonNullable<TemplateMeta['requires']>>(
+        (requires, id) => withRequirement(requires, 'modules', id),
+        cartridge.spaceTemplate.meta.requires ?? {},
+      ),
     },
   };
   const theme = { ...cartridge.theme, id: piece(cartridge.theme.id) };
@@ -187,12 +256,12 @@ export function toBundle(cartridge: Cartridge, version = '1.0.0'): Bundle {
     version,
     name: cartridge.name,
     description: cartridge.description,
-    icon: cartridge.shell.meta.icon ?? 'app-window',
+    icon: cartridge.spaceTemplate.meta.icon ?? 'app-window',
     author: { name: 'WE' },
     ...(app ? { app } : {}),
     templates: [
       { ...shell, meta: { ...shell.meta, themeId: theme.id, ...themeIds } },
-      ...cartridge.sections.map((section) => ({ ...section, id: piece(section.id) })),
+      ...cartridge.views.map((section) => ({ ...section, id: piece(section.id) })),
     ],
     ...(cartridge.pages?.length ? { pages: cartridge.pages } : {}),
     ...(extra.length ? { themes: [theme, ...extra] } : { theme }),
@@ -206,6 +275,16 @@ export function toBundle(cartridge: Cartridge, version = '1.0.0'): Bundle {
     display: cartridge.display === 'ours' ? { spaces: 'ours', template: shellId } : { spaces: 'theirs' },
     ...(cartridge.brand ? { brand: cartridge.brand } : {}),
     ...(cartridge.bootScreen ? { bootScreen: cartridge.bootScreen } : {}),
+    // In the app's theme, as the app is: the screens before a session are the same app.
+    ...(cartridge.base
+      ? {
+          base: {
+            ...cartridge.base,
+            id: piece(cartridge.base.id),
+            meta: { ...cartridge.base.meta, themeId: theme.id },
+          },
+        }
+      : {}),
     ...(cartridge.starters?.length ? { starters: cartridge.starters } : {}),
   };
 }

@@ -1,10 +1,12 @@
 /**
  * The renderer's own functions: the form-state readers — `error()`, `valid()`, `touched()`,
- * `formValid()` — and `formatJson()`, registered into the expression library by every renderer.
+ * `formValid()` — `answered()`, `formatJson()` and `spanningForest()`, registered into the expression library by every
+ * renderer.
  *
  * They are not the expression language's core. The form readers answer the renderer's form state,
  * the `$localMeta` a drawn `$localState` scope carries, which exists only where a template is
- * rendered; `formatJson` lays text out for a person to read, which nothing but a drawing needs. An
+ * rendered; `answered` reads a read's status, which only a drawing has; `formatJson` lays text out
+ * for a person to read, which nothing but a drawing needs. An
  * expression that must mean the same on every host (one checked with `functions: 'core'`) cannot
  * call them, and that is the point of keeping them out of the core library. Nor are they in a
  * function catalog: every renderer provides them, so a template never declares them.
@@ -17,6 +19,7 @@
 import { defineFunction } from '@we/expressions';
 
 import type { LocalMetaMap } from './propResolvers/local';
+import { spanningForest } from './spanningForest';
 import type { ValidationRule } from './types';
 import { validateField } from './validation';
 
@@ -108,12 +111,30 @@ export function defineRendererFunctions(): void {
   });
 
   defineFunction({
+    name: 'answered',
+    category: 'display',
+    params: ['status'],
+    doc: "Whether a read has answered: its status (`<name>Status`, beside every query and contract state member) is anything but `loading`. A failed first read has answered, with nothing; tell it apart with `status.state == 'error'`. Anything that is not a status: false.",
+    example: 'answered(local.tasksStatus) && !count(local.tasks)',
+    impl: ([status]) => answered(status),
+  });
+
+  defineFunction({
     name: 'formatJson',
     category: 'display',
     params: ['options'],
     doc: 'A JSON string indented for reading, or the text unchanged when it will not parse, which is the case worth showing rather than swallowing. Options: text. For displaying a stored blob (an extraction pass\u2019s prompt and response); a template has no JSON.stringify of its own.',
     example: 'formatJson({ text: pass.prompt })',
     impl: ([options]) => formatJson(options),
+  });
+
+  defineFunction({
+    name: 'spanningForest',
+    category: 'list',
+    params: ['cards', 'links'],
+    doc: "One tree out of connections, deciding which card sits under which. `cards` are records with an `id`; `links` are connections (`source`, `target`, `relationshipTypeId`, `createdAt`, `id`). Only a link with no `relationshipTypeId` between two given cards counts, and it puts `target` under `source`. Oldest link first: a link makes a card's parent only when the card has none yet and it closes no cycle, so a newer link never moves a placed card. Every other such link is a reference. Answers { roots, children, references, descendants, cards }: ids, except `cards`, which maps each id to its record; `children[id]`, `references[id]` and `descendants[id]` are absent for a card with none. A card with no such link is not in it. Anything that is not a list reads as [].",
+    example: 'spanningForest(local.cards, local.links).children[card.id] ?? []',
+    impl: ([cards, links]) => spanningForest(cards, links),
   });
 }
 
@@ -139,4 +160,11 @@ export function formatJson(options: unknown): string {
   } catch {
     return text;
   }
+}
+
+/** Whether `status` is a read status other than `loading`. See `ReadStatus`. */
+export function answered(status: unknown): boolean {
+  if (status === null || typeof status !== 'object') return false;
+  const state = (status as { state?: unknown }).state;
+  return state === 'ready' || state === 'stale' || state === 'error';
 }

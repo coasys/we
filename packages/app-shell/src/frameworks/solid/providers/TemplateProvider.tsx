@@ -1,39 +1,51 @@
 import { agentDataKernel, documentAccess } from '@shared/agentData';
 import { buildStrangerBag } from '@shared/bundles/appTier';
+import { createCanStanding } from '@shared/canStanding';
 import { createComposerWrites } from '@shared/composerWrites';
 import { datasetAddressedBy } from '@shared/datasetIdentity';
 import { linkNewMentions, type MentionWriter, prepareMentionUpdate } from '@shared/lineMentions';
 import { withPredictedReads } from '@shared/predictedBindings';
 import { findEntityRows, moduleQueryAsOrm, subscribeEntityRows } from '@shared/recordsRead';
 import { BUILT_IN_EXTRA_GROUPS, builtInTemplateGrants, builtInViewGrants } from '@shared/registries/builtInGrants';
+import { moduleCardGrants } from '@shared/registries/grants';
 import { HOST_PART_SLOTS } from '@shared/registries/hostParts';
 import { provideModuleHostServices } from '@shared/registries/moduleHostServices';
 import { resolveParts, resolvePartsInRoutes } from '@shared/registries/moduleParts';
 import { moduleRegistry, moduleStores } from '@shared/registries/moduleRegistry';
-import { ENABLED_SECTIONS, noSectionsNode, notHereNode } from '@shared/registries/sectionRoutes';
+import { asksBeforeDestructive } from '@shared/registries/operationGroups';
+import { RECORD_SLOT, recordSlot } from '@shared/registries/recordSlot';
 import { onSlotRegistryChanged, slotRegistry } from '@shared/registries/slotRegistry';
 import {
   provideBuiltInBag,
   provideChromeBag,
+  provideModuleCardBags,
   provideSignInBag,
   provideTemplateBag,
+  provideTemplatePages,
 } from '@shared/registries/templateBag';
 import {
   buildTemplateBag,
   type CapabilityGroup,
   CHROME_TIER,
+  DATASET_NAMES,
   dropPreviews,
   type OperationHost,
   PRE_SIGN_IN_TIER,
   SPACE_TIER,
 } from '@shared/registries/templateSurface';
+import { ENABLED_VIEWS, notHereNode, noViewsNode } from '@shared/registries/viewGate';
 import { viewRegistry } from '@shared/registries/viewRegistry';
+import { withRunStateReads } from '@shared/runStates';
 import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safeMode';
-import { hostSourceBag } from '@shared/sources';
+import { hostSourceBag, withSite } from '@shared/sources';
+import { viewerLanguages } from '@shared/sources/t';
 import { spaceRootIn } from '@shared/spaceSync';
 import { landsOnRoot } from '@shared/templateLanding';
 import { withInterpretationDefaults } from '@we/entities';
 import { completeResponse, respondsThrough, threadSubject } from '@we/entities';
+import type { CallSite, FunctionHost } from '@we/module-shared';
+
+import { installWindowCover } from '../windowCover';
 
 /** The part of a registered entity class a record write by name uses. */
 interface RecordModel {
@@ -43,8 +55,11 @@ interface RecordModel {
   findAll(dataset: unknown, query?: unknown): Promise<RecordInstance[]>;
 }
 
-/** An entity's registered class by name; the registry answers untyped, but every class implements these. */
-const recordModel = (entity: string) => getEntity(entity) as unknown as RecordModel;
+/**
+ * An entity's class in the dataset written to: WE's own, or one of that space's own models, which
+ * are registered for their space alone. The registry answers untyped, but every class implements these.
+ */
+const recordModel = (entity: string, dataset: unknown) => getEntity(entity, dataset) as unknown as RecordModel;
 
 import { templateRootDepth } from '@shared/stores/RouteStore';
 import type { Stores } from '@shared/stores/storeBag';
@@ -54,19 +69,23 @@ import { manifestEntries, type RecordInstance } from '@we/backend-shared';
 import { BlockDisplayOverrides, BlockHostProvider, colorFor } from '@we/block-solid';
 import { RecordFormHostContext, toastService } from '@we/components/solid';
 import type { DatasetProxy } from '@we/entities';
-import { getEntity, Space } from '@we/entities';
+import { getEntity, isAppendOnlyEntity, Space } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { holdTopLayer, installTopLayerGuard } from '@we/primitives/top-layer';
 import type { ResolvedView, SchemaNode, TemplateSchema } from '@we/schema-shared';
 import {
   EDIT_SURFACE_ATTR,
   expandViewRoutes,
+  expandViewSlots,
   hasViewsMarker,
   installGestureTracking,
   recordRouteBody,
   recordViewCandidates,
+  refusedChoice,
+  slotParam,
   SPACE_ROUTE_PATH,
   TEMPLATE_SCHEMA_VERSION,
+  type ViewDraws,
 } from '@we/schema-shared';
 import type { OwnerRef, VisualEditorContextValue } from '@we/schema-solid';
 import { RenderSchema, VisualEditorProvider } from '@we/schema-solid';
@@ -115,6 +134,7 @@ export default function TemplateProvider() {
   const shellStore = useStore('shellStore');
   const layoutStore = useStore('layoutStore');
   const chatStore = useStore('chatStore');
+  const assistantStore = useStore('assistantStore');
   const presenceStore = useStore('presenceStore');
   const interpretationStore = useStore('interpretationStore');
   const clockStore = useStore('clockStore');
@@ -134,7 +154,17 @@ export default function TemplateProvider() {
   // Both follow the app's frame, which the app template declares (`meta.frame`): a frame with no rail
   // publishes no rail width, so nothing keeps clear of a rail that is not there.
   // The bands the app's chrome holds, as it declares them — what panels dock against.
-  createEffect(() => layoutStore.declareAppFrame(templateStore.appTemplate().meta?.frame));
+  // At phone width an app may hold different bands — its sidebar a bar across the top — so the frame
+  // follows the window across the `sm` breakpoint as well as the app template. And while a cover
+  // asks for the whole window — a phone's thread — it holds none at all, so the surface the cover
+  // stands in reaches every edge and the cover has it (see `windowCover.ts`).
+  createEffect(() =>
+    layoutStore.declareAppFrame(
+      templateStore.appTemplate().meta?.frame,
+      layoutStore.narrowWindow(),
+      layoutStore.chromeCovered(),
+    ),
+  );
   // And how its edges frame the panels pushing the content aside there (`meta.edges`).
   createEffect(() => layoutStore.declareAppEdges(templateStore.appTemplate().meta?.edges));
 
@@ -292,14 +322,18 @@ export default function TemplateProvider() {
     rest: Record<string, unknown>,
   ) {
     const stamped = await withCollectionDefaults(entity, fields, dataset);
-    const created = await recordModel(entity).create(dataset, stamped, Object.keys(rest).length ? rest : undefined);
+    const created = await recordModel(entity, dataset).create(
+      dataset,
+      stamped,
+      Object.keys(rest).length ? rest : undefined,
+    );
     threadResponse(dataset, created, rest);
     return created;
   }
 
   /** The same, for `record.update` — `recordActions` resolves a store *path*, and a module has a handle. */
   function updateInDataset(entity: string, id: string, fields: Record<string, unknown>, dataset: DatasetProxy) {
-    return recordModel(entity).update(dataset, id, fields);
+    return recordModel(entity, dataset).update(dataset, id, fields);
   }
 
   // The same capability schemas get as `record.create`, lent to module stores that must write
@@ -333,7 +367,7 @@ export default function TemplateProvider() {
         // A line written with marks mentions whoever they name — see `lineMentions`.
         if (created?.id) {
           await linkNewMentions(
-            getEntity(entity) as unknown as MentionWriter,
+            getEntity(entity, dataset) as unknown as MentionWriter,
             dataset,
             entity,
             created.id,
@@ -365,9 +399,9 @@ export default function TemplateProvider() {
         create: (handle, entity, fields, options) =>
           createInDataset(entity, fields, handle, options) as Promise<{ id?: string } | undefined>,
         find: async (handle, entity, query) =>
-          (await recordModel(entity).findAll(handle, query)) as unknown as Record<string, unknown>[],
+          (await recordModel(entity, handle).findAll(handle, query)) as unknown as Record<string, unknown>[],
         update: (handle, entity, id, fields) => updateInDataset(entity, id, fields, handle),
-        remove: (handle, entity, id) => recordModel(entity).delete(handle, id),
+        remove: (handle, entity, id) => recordModel(entity, handle).delete(handle, id),
         run: (handle, name, args) => operations.invoke(name, args, { dataset: handle }),
         invoker: () => sessionStore.me()?.did,
       }),
@@ -378,7 +412,7 @@ export default function TemplateProvider() {
       linkEntity: async (entity, id, relation, value, options) => {
         const p = moduleTarget(options?.dataset);
         if (!p) return;
-        const Model = getEntity(entity);
+        const Model = getEntity(entity, p);
         const instance = new (Model as unknown as new (dataset: unknown, base: string) => Record<string, unknown>)(
           p,
           id,
@@ -394,7 +428,7 @@ export default function TemplateProvider() {
       unlinkEntity: async (entity, id, relation, value, options) => {
         const p = moduleTarget(options?.dataset);
         if (!p) return;
-        const Model = getEntity(entity) as unknown as {
+        const Model = getEntity(entity, p) as unknown as {
           removeRelation: (dataset: unknown, id: string, relation: string, targetId: string) => Promise<void>;
         };
         await Model.removeRelation(p, id, relation, value);
@@ -409,7 +443,7 @@ export default function TemplateProvider() {
         if (!p) return;
         // A line's words changing carries its marks over and moves its mentions — see `lineMentions`.
         const mentions = await prepareMentionUpdate(
-          getEntity(entity) as unknown as MentionWriter,
+          getEntity(entity, p) as unknown as MentionWriter,
           p,
           entity,
           id,
@@ -434,7 +468,7 @@ export default function TemplateProvider() {
       removeEntity: async (entity, id, options) => {
         const p = moduleTarget(options?.dataset);
         if (!p) return;
-        await recordModel(entity).delete(p, id);
+        await recordModel(entity, p).delete(p, id);
       },
 
       /*
@@ -490,6 +524,9 @@ export default function TemplateProvider() {
     shellStore,
     layoutStore,
     chatStore,
+    // Its open, close and toggle are the `shell` contract's: without it here no template or chrome bag has
+    // them, and a template's button that opens the assistant reads it as closed and does nothing.
+    assistantStore,
     presenceStore,
     interpretationStore,
     clockStore,
@@ -592,25 +629,31 @@ export default function TemplateProvider() {
   });
   const modelsForBindings = () => [...datasetStore.currentDatasetEntities(), ...coreEntries, ...moduleEntries()];
 
-  // Every read a template makes draws the writes this agent has invoked and not yet seen land.
+  /*
+    Every read a template makes draws the writes this agent has invoked and not yet seen land, over the
+    states of the records a workflow governs, filled from their runs.
+  */
   const boundBindings = createMemo(() =>
     withPredictedReads(
-      sessionStore.backendPorts()?.dataBindings({
-        // The backend's own handle, not the shell's ref — these bindings feed model calls.
-        currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
-        currentDatasetEntities: modelsForBindings,
-        profiles: profileStore.profiles,
-        // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache. A
-        // device's DID is answered with its person's profile; which device signed stays the host's.
-        profileFor: (did: string) => {
-          const profile = profileStore.profileFor(did);
-          if (!profile?.device && !profile?.devices) return profile;
-          const { device: _signer, devices: _keys, ...person } = profile;
-          return person;
-        },
-        fetchProfile: profileStore.fetchProfile,
-        ephemeral: sessionStore.ephemeralPort,
-      }),
+      withRunStateReads(
+        sessionStore.backendPorts()?.dataBindings({
+          // The backend's own handle, not the shell's ref — these bindings feed model calls.
+          currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
+          currentDatasetEntities: modelsForBindings,
+          profiles: profileStore.profiles,
+          // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache. A
+          // device's DID is answered with its person's profile; which device signed stays the host's.
+          profileFor: (did: string) => {
+            const profile = profileStore.profileFor(did);
+            if (!profile?.device && !profile?.devices) return profile;
+            const { device: _signer, devices: _keys, ...person } = profile;
+            return person;
+          },
+          fetchProfile: profileStore.fetchProfile,
+          ephemeral: sessionStore.ephemeralPort,
+        }),
+        spaceStore.runStates,
+      ),
       operations.predictions,
     ),
   );
@@ -628,10 +671,27 @@ export default function TemplateProvider() {
     its id (`lintModule`), so this is a backstop; reported, since a silently ignored contribution is
     the failure this codebase most often meets.
   */
-  // Who each DID speaks for, which every function is lent: a template has no value that says it.
-  const functionHost = { personOf: profileStore.personOf };
+  // Who each DID speaks for, and the space's policy, which every function is lent: `can()` and `why()`
+  // judge under the policy of the space on screen when a template names none.
+  // And the viewer's languages, which `t()` picks a template's table by.
+  // And what the host has read of the space beside its policy, so `canAt()` judges a record's
+  // workflow actions and its kind's rules from data already on screen.
+  const canStanding = createCanStanding({
+    memo: (compute) => createMemo(compute),
+    declared: () => recordStore.declared(),
+    appendOnly: (entity) => isAppendOnlyEntity(entity, datasetStore.currentDataset()?.handle),
+    workflows: () => workflowStore.standing(),
+    agreement: (entity, record) => spaceStore.taskAgreement(entity, record),
+    dids: () => sessionStore.ownDids(),
+  });
+  const functionHost: FunctionHost = {
+    personOf: profileStore.personOf,
+    policy: () => policyStore.policy(),
+    standing: () => canStanding,
+    languages: viewerLanguages,
+  };
   const hostSources = hostSourceBag(functionHost);
-  const moduleSources: Record<string, (options: unknown) => unknown> = {};
+  const moduleSources: Record<string, (options: unknown, site?: CallSite) => unknown> = {};
   for (const fn of moduleRegistry.functions()) {
     if (fn.name in hostSources || fn.name in moduleSources) {
       console.warn(
@@ -639,8 +699,8 @@ export default function TemplateProvider() {
       );
       continue;
     }
-    const call = fn.fn as (options: unknown, host: typeof functionHost) => unknown;
-    moduleSources[fn.name] = (options: unknown) => call(options, functionHost);
+    const call = fn.fn as (options: unknown, host: FunctionHost) => unknown;
+    moduleSources[fn.name] = (options: unknown, site?: CallSite) => call(options, withSite(functionHost, site));
   }
   stores.$sources = { ...hostSources, ...moduleSources };
 
@@ -682,29 +742,23 @@ export default function TemplateProvider() {
    * arbitrary path". So this is the whole vocabulary, and anything else resolves to null — which
    * falls through to the current dataset, exactly as an omitted option does.
    *
-   * Adding a dataset accessor to `DatasetStore` means adding it here. That is the point: a new one
+   * Adding a dataset accessor to `DatasetStore` means adding it to `DATASET_NAMES`. That is the point: a new one
    * is a deliberate widening of what a template may write into, not something that arrives by
    * being reachable.
    */
-  const DATASET_PATHS = new Set([
-    'datasetStore.currentDataset',
-    'datasetStore.rootDataset',
-    'datasetStore.personalDataset',
-    'datasetStore.globalDataset',
-    'datasetStore.marketplaceDataset',
-  ]);
+  const DATASET_PATHS = DATASET_NAMES;
 
-  // Resolves one of the named dataset accessors above. Only called at action-dispatch time, so
-  // `stores` is always fully initialized.
+  // Resolves one of the named dataset accessors above, by the name a template writes, to the
+  // `DatasetStore` accessor behind it. Only called at action-dispatch time, so `stores` is always
+  // fully initialized.
 
   function resolveDataset(path?: string): DatasetProxy | null {
-    if (!path || !DATASET_PATHS.has(path)) {
+    const member = path ? DATASET_PATHS.get(path) : undefined;
+    if (!member) {
       if (path) console.warn(`dataset: "${path}" is not a dataset accessor; using the current one`);
       return null;
     }
-    const [storeName, member] = path.split('.');
-    const store = (stores as Record<string, Record<string, unknown>>)[storeName];
-    const accessor = store?.[member];
+    const accessor = (datasetStore as unknown as Record<string, unknown>)[member];
     // Every entry above is a dataset accessor, so it is a function; guarded anyway rather than
     // assumed, since the assertion this list makes is about *names*, not about shapes.
     let val: unknown = typeof accessor === 'function' ? (accessor as () => unknown)() : accessor;
@@ -716,7 +770,8 @@ export default function TemplateProvider() {
   // Mutations need the raw model class (create/update/delete), not the renderer's read-only
   // handle — resolved through the model layer's own registry.
   function resolve(entityName: string, opts?: { dataset?: string }) {
-    return [recordModel(entityName), resolveDataset(opts?.dataset) ?? datasetStore.currentDataset()!.handle] as const;
+    const dataset = resolveDataset(opts?.dataset) ?? datasetStore.currentDataset()!.handle;
+    return [recordModel(entityName, dataset), dataset] as const;
   }
 
   /*
@@ -768,9 +823,11 @@ export default function TemplateProvider() {
   */
   /*
     The host's confirmation, in front of a destructive action from anything a stranger wrote — a space
-    template, an installed app, its sign-in screen, in the host's own words.
+    template, an installed app, its sign-in screen, in the host's own words. Not in front of a delete
+    of a space's content alone (`asksBeforeDestructive`).
   */
-  const confirmDestructive = (path: string, args: unknown[]) => shellStore.requestDestructive(path, args);
+  const confirmDestructive = (path: string, args: unknown[]) =>
+    asksBeforeDestructive(path, args) ? shellStore.requestDestructive(path, args) : Promise.resolve(true);
   // And before a space a stranger's template asks to join: joining shares who the person is.
   const confirmJoin = (link: string) => shellStore.requestJoin(link);
   const strangerBag = (grants: readonly CapabilityGroup[], owner?: () => string) =>
@@ -815,9 +872,54 @@ export default function TemplateProvider() {
   onCleanup(provideSignInBag(strangerBag(PRE_SIGN_IN_TIER)));
 
   onCleanup(provideTemplateBag(templateBag));
+  /*
+    And what a `$page` draws a page of the template with: the same routes, and this bag over a route
+    store of the page's own. The stores are the host's with that one replaced — and the router binding
+    behind `syncParam` with it, so a page's view state is in its own address and not the window's.
+  */
+  onCleanup(
+    provideTemplatePages({
+      routes: () => routesWithViews(),
+      bag: (pageRoutes) =>
+        buildStrangerBag(
+          {
+            ...stores,
+            routeStore: pageRoutes,
+            $routeParams: {
+              get: (name: string) => pageRoutes.params()[name],
+              set: (name: string, value: string | null, options?: { push?: boolean }) =>
+                pageRoutes.setParam(name, value, options),
+            },
+          },
+          SPACE_TIER,
+          { destructive: confirmDestructive, join: confirmJoin },
+          templateOwner,
+        ),
+      release: dropPreviews,
+    }),
+  );
   onCleanup(provideBuiltInBag(builtInBag));
-  // And the chrome bag, for a module's declared card drawn inside a template's post. See `templateBag.ts`.
+  // And the chrome bag, for WE's own parts an app places. See `templateBag.ts`.
   onCleanup(provideChromeBag(chromeBag));
+  /*
+    A module's declared card, drawn inside a template's post: the template's grants ∩ what the module
+    asks for (`grants.ts`). One bag per module, built the first time a card of it is drawn.
+  */
+  const cardBags = new Map<string, ReturnType<typeof strangerBag>>();
+  onCleanup(
+    provideModuleCardBags((moduleId) => {
+      const held = cardBags.get(moduleId);
+      if (held) return held;
+      const asked = moduleRegistry.get(moduleId)?.definition.manifest.requires?.groups;
+      const bag = strangerBag(moduleCardGrants(asked), templateOwner);
+      cardBags.set(moduleId, bag);
+      return bag;
+    }),
+  );
+  // Built where a card is first drawn, under that card's owner, so let go of here, with the provider.
+  onCleanup(() => {
+    for (const bag of cardBags.values()) dropPreviews(bag);
+  });
 
   /*
     What a drag looks like. Registered from here because it is the same kind of knowledge as
@@ -873,7 +975,18 @@ export default function TemplateProvider() {
   */
   const appSchema: TemplateSchema = {
     schemaVersion: TEMPLATE_SCHEMA_VERSION,
-    meta: { name: 'App', description: 'The app around every space', icon: '' },
+    meta: {
+      name: 'App',
+      description: 'The app around every space',
+      icon: '',
+      // The app's own tables, for `t()` in the nodes drawn here: read by the pass at its root.
+      get messages() {
+        return templateStore.appTemplate().meta?.messages;
+      },
+      get language() {
+        return templateStore.appTemplate().meta?.language;
+      },
+    },
     type: 'Column',
     props: { styles: { display: 'contents' } },
     get children() {
@@ -958,6 +1071,13 @@ export default function TemplateProvider() {
     observer.observe(layer, { childList: true, subtree: true });
     update();
     onCleanup(() => observer.disconnect());
+  });
+  /*
+    And while something of the app's covers the whole window — a phone's menu, open — the rest of
+    the app is inert behind it and Tab stays inside it. See `windowCover.ts`.
+  */
+  onMount(() => {
+    if (appLayer) onCleanup(installWindowCover(appLayer, layoutStore.narrowWindow));
   });
   createEffect(() => {
     if (!asking() || !promptLayer) return;
@@ -1074,9 +1194,17 @@ export default function TemplateProvider() {
     here that says it draws the type, then the generic page — see `recordViews.ts` in the schema
     system. A memo, because both the template and the views available can change.
   */
+  /*
+    And the page is a view slot of its own, for any record: what the record page draws by default
+    is that chain, and a reader or the community can choose another view that draws the record shown
+    (`?view-record=…`, or `Space.slotViews['record:<Entity>[:<kind>]']`). See `viewSlots.ts`.
+  */
   const hostRoutes = createMemo(() => [
     {
-      ...recordRouteBody(recordPage, recordViewCandidates(templateSchema, spaceStore.routableViews())),
+      ...expandViewSlots(
+        recordSlot(recordRouteBody(recordPage, recordViewCandidates(templateSchema, spaceStore.routableViews()))),
+        spaceStore.slotViewPool(),
+      ),
       path: RECORD_ROUTE_PATH,
     },
   ]);
@@ -1090,7 +1218,7 @@ export default function TemplateProvider() {
     copied under another id is drawn as it is, with the template's. Declared before the memo below,
     which reads it as it is created.
   */
-  const grantedSection = (view: ResolvedView): ResolvedView =>
+  const grantedView = (view: ResolvedView): ResolvedView =>
     builtInViewGrants(view.id).length && view.schema === viewRegistry[view.id]
       ? {
           ...view,
@@ -1126,7 +1254,8 @@ export default function TemplateProvider() {
     wrapper anybody can see.
   */
   const routesWithViews = createMemo(() => {
-    const routes = templateSchema.routes ?? [];
+    // A template's own view slots, anywhere in its routes — see `viewSlots.ts`.
+    const routes = expandViewSlots(templateSchema.routes ?? [], spaceStore.slotViewPool());
     const extras = hostRoutes() as unknown as (typeof routes)[number][];
     /*
       `$part` expanded over the whole route table, before the router sees it.
@@ -1144,9 +1273,9 @@ export default function TemplateProvider() {
     */
     if (hasViewsMarker(routes)) {
       return resolvePartsInRoutes(
-        expandViewRoutes(routes, spaceStore.routableViews().map(grantedSection), {
-          activeIds: ENABLED_SECTIONS,
-          notInSpace: noSectionsNode,
+        expandViewRoutes(routes, spaceStore.routableViews().map(grantedView), {
+          activeIds: ENABLED_VIEWS,
+          notInSpace: noViewsNode,
           notHere: notHereNode,
           extraRoutes: extras,
         }),
@@ -1187,7 +1316,15 @@ export default function TemplateProvider() {
     // the address as it stands, which is the link that brought somebody in.
     if (loadingSpaceData()) return LOADING_SPACE_DATA;
     if (templateStore.choosingSpaceTemplate()) return CHOOSING_SPACE_TEMPLATE;
-    const id = templateSchema.id || 'empty';
+    /*
+      The root's own state and queries are in the key too. A node whose `$localState` or `$queries`
+      change is mounted afresh (`findMutations`), since what it holds is set up when it mounts, and the
+      root is mounted by this router's layout: remounting the root alone left the router's outlet
+      behind, and keeping it mounted left a query added at the root reading nothing until the space
+      was opened again. Remounting the router with it is what a template switch already does.
+    */
+    const root = templateSchema as { $localState?: unknown; $queries?: unknown };
+    const id = `${templateSchema.id || 'empty'}:${JSON.stringify([root.$localState ?? null, root.$queries ?? null])}`;
     if (!hasViewsMarker(templateSchema.routes ?? [])) return id;
     const table = spaceStore
       .routableViews()
@@ -1356,6 +1493,56 @@ export default function TemplateProvider() {
   // section that names it paints. Re-run on template switch, since the next one names different ones.
   createEffect(() => themeStore.requestNamedThemes(templateStore.currentTemplate));
 
+  /*
+    A view chosen for a slot in the address that is here and cannot show there is said so, once, and
+    taken out of the address. The expansion falls past it to the community's choice or the template's own, which
+    is right, but silently — and a link that quietly shows something else reads as a broken link.
+    The record page is a slot of the host's, judged by the record it shows. See `viewSlots.ts`.
+  */
+  // What the space template on screen keeps across navigation inside the space — see `withKeptParams`.
+  createEffect(() => routeStore.setKeptParams(templateStore.currentTemplate?.meta?.keepParams ?? []));
+
+  const refusedSlotChoices = new Set<string>();
+  createEffect(() => {
+    const params = routeStore.params();
+    const pool = spaceStore.slotViewPool();
+    const slots: { id: string; label: string; accepts: ViewDraws; subject?: { entity?: string; kind?: string } }[] = [
+      ...spaceStore.viewSlots(),
+      {
+        id: RECORD_SLOT,
+        label: 'this record’s page',
+        accepts: { subject: 'record' },
+        subject: { entity: routeStore.segments()[routeStore.segments().length - 1], kind: params.kind },
+      },
+    ];
+    for (const slot of slots) {
+      const param = slotParam(slot.id);
+      const chosen = params[param];
+      if (!chosen) continue;
+      // The record page's choice only means something on the record page.
+      if (
+        slot.id === RECORD_SLOT &&
+        routeStore.segments()[routeStore.segments().length - 2] !== RECORD_ROUTE_PATH.split('/')[1]
+      )
+        continue;
+      /*
+        Only a view that is here and does not fit. One that is not here may not have arrived yet —
+        a space's own templates and the library load after the page does — and refusing it then took
+        the choice out of the address before the view could answer it, so a reload lost the view the
+        reader had chosen. Until it arrives the slot draws its default, and then the view.
+      */
+      if (!pool.some((view) => view.id === chosen)) continue;
+      const reason = refusedChoice(slot, pool, chosen, slot.subject);
+      if (!reason) continue;
+      const key = `${slot.id}|${chosen}|${slot.subject?.entity ?? ''}|${slot.subject?.kind ?? ''}`;
+      if (!refusedSlotChoices.has(key)) {
+        refusedSlotChoices.add(key);
+        toastService.warning(reason);
+      }
+      untrack(() => routeStore.setParam(param, null));
+    }
+  });
+
   // TemplateLayout receives stores via closure — SolidJS Router requires `root` to be
   // a component type, so we wrap it to pass stores through.
   const Layout = (props: { children?: unknown; gate?: boolean }) => {
@@ -1486,15 +1673,15 @@ export default function TemplateProvider() {
         Every member, not only those whose profile has arrived: `members` drops anybody without a
         cached profile, and an agent — a bot like Data — often has none, so it could never be picked
         and a mention of it could only ever be a name in the text. A member with no profile is offered
-        under a shortened DID until its profile lands.
+        as "Someone" until its profile lands: an identifier is never a name a person reads.
       */
       mentions={() => {
         const profiles = new Map(spaceStore.members().map((m) => [m.did, m]));
         return spaceStore.memberDids().map((did) => {
           const m = profiles.get(did);
           return m
-            ? { did, name: m.name || m.handle || did, avatar: m.avatar || undefined }
-            : { did, name: did.length > 20 ? `${did.slice(0, 12)}…${did.slice(-4)}` : did };
+            ? { did, name: m.name || m.handle || 'Someone', avatar: m.avatar || undefined }
+            : { did, name: 'Someone' };
         });
       }}
       // A live co-editing session rides the ephemeral port of the space on screen — null in a

@@ -38,7 +38,7 @@ it or read it:
   key, and they bubble, so a wrapping node with an `onInput` would read every keystroke. Every input
   and key event stops at the field. A schema cannot attach a capturing listener, and the host's own
   gesture tracking listens in the capture phase, so neither is affected.
-- **No action takes a password.** `sessionStore.unlock()` and `profileStore.completeAccountSetup(name)`
+- **No action takes a password.** `weApp.session.unlock()` and `weApp.profile.completeAccountSetup(name)`
   read the held value. `login(password)` and `createAgent(password)` are host wiring, absent from
   every bag. An action that accepted a password as an argument would accept one a template's own
   field collected.
@@ -85,7 +85,7 @@ more id in `PROTECTED_SLOTS`** and gets all three.
 What each prompt is waiting on is held in one place too: the host's prompts
 (`app-shell/src/shared/stores/prompts.ts`), keyed by the same ids, built first in `composeStores` and
 handed to each store that raises one. The members a dialog reads stay where they were
-(`runtimeStore.pendingConsent`, `templateStore.pendingInstall`, `shellStore.pendingDestructive`, …),
+(`weApp.runtime.pendingConsent`, `weApp.templates.pendingInstall`, `weApp.chrome.pendingDestructive`, …),
 and the store raising a prompt still decides when it is raised and what answering does; none of them
 holds a prompt's state of its own. So the new id also gets its state there, and a test holds the two
 lists to each other.
@@ -145,7 +145,7 @@ somebody leaves it. Nothing is changed or deleted. There are four ways in:
   settings page still lists custom themes, so they can be deleted from safe mode.
 
 **Leaving** goes back to what was chosen, unless the agent picks another app on the way out —
-the banner offers one when there is more than one app to be in (`templateStore.leaveSafeModeInto`).
+the banner offers one when there is more than one app to be in (`weApp.templates.leaveSafeModeInto`).
 An app can be the problem, one that hides every way out or does not finish loading, and leaving into
 it again would only reopen it. The device's reload snapshot is dropped as the choice is written, so
 the first frame after leaving cannot be the app just left.

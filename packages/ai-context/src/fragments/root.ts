@@ -35,7 +35,6 @@ export const workingRules = `
 | \`packages/\` | Everything else: design system, schema system, backend, modules, templates, stores — package map in \`packages/AGENTS.md\` |
 | \`bundles/\` | Whole apps as data |
 | \`we-seed.json\`, \`seeds/\`, \`seed-examples/\` | What a deployment includes and how it is arranged |
-| \`crates/custody\` | The desktop identity custody service (Rust) |
 | \`docs/\` | Architecture, contributing, getting started, testing, spec; generated reference in \`docs/reference/\` |
 | \`scripts/\` | Repository tooling |
 
@@ -84,7 +83,7 @@ export const generatedFiles = `
 ## Auto-generated files — never edit directly
 
 \`pnpm --filter @we/ai-context generate-context\` writes all of these. Edit the source, regenerate and
-commit both together.
+commit both together. \`schemaContext.ts\` and \`context.json\` are gitignored build outputs: regenerate them, never commit them.
 
 | File | Source to edit instead |
 |---|---|

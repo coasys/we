@@ -57,6 +57,12 @@ describe('the box it does not take', () => {
     // And a single token longer than the column — a URL, a DID — breaks rather than pushing past it.
     expect(css()).toContain('overflow-wrap: anywhere');
   });
+  it("rounds its corners no further than 12px under a theme's pill controls", () => {
+    // A pill radius made a bubble holding a list of people an oval.
+    expect(css()).toContain(
+      'border-radius: var(--we-theme-tooltip-radius, min(var(--we-theme-control-radius, 4px), var(--we-radius-500, 12px)))',
+    );
+  });
   it('never takes the pointer, open or closed', () => {
     expect(css()).toContain('pointer-events: none');
     // The open rule must not undo it. Read as the block rather than as a substring of the whole
@@ -215,6 +221,28 @@ describe('what counts as something to say', () => {
     await (el.querySelector('we-text') as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
 
     hover(el);
+    expect(el.open).toBe(false);
+  });
+});
+
+describe('pressing the trigger', () => {
+  const hover = (el: HTMLElement) =>
+    el
+      .querySelector('we-badge')!
+      .dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }));
+
+  it('closes the bubble, so a dialog the press opens is not left under it', async () => {
+    const el = await mount({ content: 'New shape' });
+    hover(el);
+    expect(el.open).toBe(true);
+    el.querySelector('we-badge')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(el.open).toBe(false);
+  });
+
+  it('closes on the press itself, before any click', async () => {
+    const el = await mount({ content: 'Edit this view' });
+    hover(el);
+    el.querySelector('we-badge')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     expect(el.open).toBe(false);
   });
 });

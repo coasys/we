@@ -111,6 +111,10 @@ export interface GraphViewProps {
   backdrop?: GraphBackdrop;
   /** Show the loading/paging/warning strip. Defaults to true. */
   showStatus?: boolean;
+  /** Room a fit leaves round the content, in screen pixels — see `GraphSpec.fitMargin`. */
+  fitMargin?: number;
+  /** Light up the hovered or selected node's neighbourhood — see `GraphSpec.emphasis`. */
+  emphasis?: { on?: 'hover' | 'select'; depth?: number };
   /**
    * What the canvas says when it has nothing on it.
    *
@@ -156,6 +160,17 @@ export interface GraphViewProps {
    * and an action that suits one of them rarely suits the other.
    */
   emptyAction?: JSX.Element;
+  /**
+   * Make each card a button: reached with Tab, pressed with Enter or Space, and named by what it
+   * draws. A press is the click a pointer makes — the node selected, then `onNodeClick`.
+   *
+   * Every card is drawn, in view or not, so that none is missing from the tab order; one out of view
+   * is named by its label alone until it comes into view.
+   *
+   * For a graph whose cards are its content and open something. Not for cards holding controls of
+   * their own, which a button cannot contain, nor for a canvas of thousands.
+   */
+  pressableCards?: boolean;
   /** Show the controls. Defaults to true. Superseded by `controls`, which names them individually. */
   showControls?: boolean;
   /**
@@ -286,12 +301,25 @@ export interface GraphViewProps {
     targetLabel: string;
   }) => void;
   /**
+   * The user dragged a line out of a node and let go on empty canvas: "a new thing here, connected
+   * to this one". The world point, and the node's record id, entity name and label, as
+   * `onEdgeCreate` gives its source end.
+   */
+  onEdgeDrop?: (payload: { x: number; y: number; sourceId: string; sourceType: string; sourceLabel: string }) => void;
+  /**
    * The user double-clicked empty canvas. Requires the `canvas-double-click` behaviour.
    *
    * Carries the world point, which is the whole of the message: on a surface where position is the
    * data, "make something here" is a request that can be acted on and "make something" is not.
    */
   onCanvasDoubleClick?: (payload: { x: number; y: number }) => void;
+  /**
+   * The user clicked empty canvas: no card, no line. Requires the `select` behaviour, listed before
+   * `pan-zoom`. What a page puts away on it is its own: an inspector, a highlight. `onSelectionChange`
+   * cannot stand in, since it says nothing when the selection was already empty, as it is after a line
+   * was pressed.
+   */
+  onCanvasClick?: (payload: { x: number; y: number }) => void;
   onSelectionChange?: (ids: string[]) => void;
   /**
    * Fired when a drag ends, with the world position — what a canvas persists.
@@ -540,6 +568,16 @@ export interface GraphViewProps {
    */
   focusCentre?: boolean;
   /**
+   * Who is looking at which record, as small faces on its card: record id to people. Not a pointer —
+   * a person's place elsewhere (the sidebar row they are on), drawn at the card's top-left corner,
+   * up to three and a count.
+   *
+   * Plain data, read by each card's own face element only: a change redraws the faces of the cards it
+   * names and does not touch the read, the layout or the other cards. Keep it to ids and names; a
+   * value that changes with the view frame would redraw on every pan.
+   */
+  presence?: Record<string, GraphPresence[]>;
+  /**
    * Records whose cards are **folded**: everything hanging off each of them is hidden, and the card
    * says how much.
    *
@@ -735,6 +773,14 @@ export interface GraphViewProps {
   /** Ctrl/Cmd+Shift+Z, and Ctrl+Y — both spellings, because both are in use. */
   onRedo?: () => void;
   /**
+   * Escape, while the graph has focus and nothing in it is being typed into.
+   *
+   * Reported, never performed: what it puts away (an inspector, a menu) is the interface's. Like
+   * `onUndo` it is on the surface rather than the document, so Escape in a text field elsewhere —
+   * a find box, a chat input — is that field's and never reaches it.
+   */
+  onEscape?: () => void;
+  /**
    * The pointer moved, reported in the canvas's **own world coordinates**, or `null` as it leaves.
    *
    * World units rather than screen pixels because that is the frame the canvas's content is stored
@@ -800,6 +846,14 @@ export interface GraphRegion {
   y: number;
   width: number;
   height: number;
+}
+
+/** One person on a card — see {@link GraphViewProps.presence}. */
+export interface GraphPresence {
+  did: string;
+  name: string;
+  /** A picture's URL; empty draws the initials. */
+  image: string;
 }
 
 /**
@@ -886,6 +940,12 @@ export interface NodeAction {
    * one real choice and one placeholder.
    */
   tone?: 'positive' | 'danger';
+  /**
+   * Drawn in the corner of every card it is offered on, selected or not, rather than in the selected
+   * card's bar — for the one press that is the way into what a card stands for. A button only, so not
+   * for a `control`; a shape with no corner keeps it in the bar.
+   */
+  corner?: boolean;
 }
 
 /**

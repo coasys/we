@@ -30,8 +30,10 @@ import {
   forEachNode,
   partForkChanged,
   type SchemaNode,
+  slotOfViewId,
   type TemplatePanel,
   type TemplateSchema,
+  withRequirement,
 } from '@we/schema-shared';
 import { type OwnerRef, useVisualEditor } from '@we/schema-solid';
 import { createEffect, createMemo, createSignal, For, type JSX, Show } from 'solid-js';
@@ -476,15 +478,17 @@ function ViewCard(props: { id: string }) {
   const visualEditor = useVisualEditor();
   const info = createMemo(() => host.owners?.view(props.id) ?? null);
   /** Whether a section can be edited where it is: one this agent may change, a stored copy. */
-  const canChangeHere = (id: string | null) => !!id && !!host.targets?.canEditSection(id);
+  const canChangeHere = (id: string | null) => !!id && !!host.targets?.canEditView(id);
   /** Edit it in this shell, where it is seen. The press that follows selects inside it. */
   const changeHere = (id: string) => {
-    if (host.targets?.enterSection(id)) visualEditor.onSelectOwner(null);
+    if (host.targets?.enterView(id)) visualEditor.onSelectOwner(null);
   };
   /** Asking before replacing a section for everyone — 'ask' once pressed, 'busy' while it saves. */
   const [step, setStep] = createSignal<'idle' | 'ask' | 'busy'>('idle');
   const [made, setMade] = createSignal<string | null>(null);
   const [failed, setFailed] = createSignal(false);
+  /** A slot's own page is never replaced: its copy is a new view beside it. A section's takes its place. */
+  const isPage = () => slotOfViewId(props.id) !== null;
 
   const fork = async () => {
     setStep('busy');
@@ -545,7 +549,7 @@ function ViewCard(props: { id: string }) {
                     when={canChangeHere(made())}
                     fallback={
                       <Route
-                        title="Your copy is in its place"
+                        title={isPage() ? 'Your copy is a new view' : 'Your copy is in its place'}
                         detail="Open it on its own to change it. Switch back to this template from the template menu when you are done."
                         action="Edit it"
                         onPress={() => host.owners?.openTemplate?.(made()!)}
@@ -553,7 +557,7 @@ function ViewCard(props: { id: string }) {
                     }
                   >
                     <Route
-                      title="Your copy is in its place"
+                      title={isPage() ? 'Your copy is a new view' : 'Your copy is in its place'}
                       detail="Change it where it is, in this shell."
                       action="Change it here"
                       onPress={() => changeHere(made()!)}
@@ -568,7 +572,9 @@ function ViewCard(props: { id: string }) {
                       title="Make your own copy"
                       detail={
                         view().forkBlocked ||
-                        `A copy of this section, yours to change, in its place for everyone in this space. It will no longer receive updates to ${view().name}, and its address changes.`
+                        (isPage()
+                          ? `A copy of this page, yours to change, saved as a new view. ${view().name} stays as it is.`
+                          : `A copy of this section, yours to change, in its place for everyone in this space. It will no longer receive updates to ${view().name}, and its address changes.`)
                       }
                       action="Copy"
                       disabled={!!view().forkBlocked}
@@ -578,8 +584,9 @@ function ViewCard(props: { id: string }) {
                 >
                   <Column gap="200" p="300" r="surface" bg="warning-soft">
                     <we-text variant="footnote" color="warning-text">
-                      Replace {view().name} with a copy for everyone here? The copy stops receiving updates to the
-                      original.
+                      {isPage()
+                        ? `Save a copy of ${view().name} as a new view for everyone here?`
+                        : `Replace ${view().name} with a copy for everyone here? The copy stops receiving updates to the original.`}
                     </we-text>
                     <Row gap="200">
                       <we-button size="xs" variant="solid" loading={step() === 'busy'} onClick={() => void fork()}>
@@ -689,7 +696,7 @@ export function SuppliedPanelNote(props: { nodeId: string }) {
  * a section in place, inside its shell, is a change to what the editor edits; until then this says
  * what is happening and offers the way back.
  */
-export function SectionOnItsOwnBar() {
+export function ViewOnItsOwnBar() {
   const host = useEditorHost();
   const state = createMemo(() => host.owners?.sectionOnItsOwn?.() ?? null);
   return (
@@ -734,10 +741,10 @@ export function SectionOnItsOwnBar() {
  * it is not being edited. WE's own app is built in, so the bar offers to fork it straight away rather
  * than only after a change, which is what makes forking the app something you can set out to do.
  */
-export function EditingSectionBar() {
+export function EditingViewBar() {
   const host = useEditorHost();
   const visualEditor = useVisualEditor();
-  const section = createMemo(() => host.targets?.section() ?? null);
+  const section = createMemo(() => host.targets?.view() ?? null);
   const app = createMemo(() => host.targets?.app?.() ?? null);
   const leave = () => {
     host.targets?.leave();
@@ -785,8 +792,14 @@ export function EditingSectionBar() {
 }
 
 /**
- * What the session is editing: the page — the template on screen, and its sections — or the app
- * around it. One at a time, and this is the way across in either direction.
+ * What the session is editing: the page — the template on screen — a view it draws, or the app
+ * around it. One at a time, and this is the way across.
+ *
+ * A view being edited is named here, alone. A session opened on a view is scoped to that view: the
+ * page and the app are other templates, and going across to one would drop the view's draft, so
+ * neither is offered until the view is left (Done, Escape or a press outside it). The name stays
+ * because such a session opens with no page node selected and its inspector closed, and nothing else
+ * on screen says what is edited.
  *
  * In the editor's bar rather than the inspector, so the app can be gone into without a page node
  * selected first, and so the choice is on screen for the whole session. Absent where the host has no
@@ -796,8 +809,10 @@ export function EditTargetSwitch() {
   const host = useEditorHost();
   const visualEditor = useVisualEditor();
   const onApp = () => !!host.targets?.app?.();
+  const onView = () => host.targets?.view() ?? null;
+  const onPage = () => !onApp() && !onView();
   const toPage = () => {
-    if (!onApp()) return;
+    if (onPage()) return;
     host.targets?.leave();
     visualEditor.onSelect(null);
   };
@@ -805,19 +820,34 @@ export function EditTargetSwitch() {
     if (onApp()) return;
     if (host.targets?.enterApp?.()) visualEditor.onSelect(null);
   };
+  // The buttons' own size, as the bar's other clusters use, so this pill stands as tall as theirs.
   return (
     <Show when={host.targets?.enterApp}>
       <Row ay="center" gap="100" data-we-edit-target-switch="">
-        <we-tooltip content="Edit the template on screen" placement="bottom">
-          <we-button size="sm" variant={onApp() ? 'ghost' : 'soft'} onClick={toPage}>
-            Page
-          </we-button>
-        </we-tooltip>
-        <we-tooltip content="Edit the app around every space: the sidebar, the rail" placement="bottom">
-          <we-button size="sm" variant={onApp() ? 'soft' : 'ghost'} onClick={toApp}>
-            App
-          </we-button>
-        </we-tooltip>
+        <Show when={!onView()}>
+          <we-tooltip content="Edit the template on screen" placement="bottom">
+            <we-button variant={onPage() ? 'soft' : 'ghost'} onClick={toPage}>
+              Page
+            </we-button>
+          </we-tooltip>
+        </Show>
+        <Show when={onView()}>
+          {(view) => (
+            <we-tooltip content="The view being edited, where the page draws it" placement="bottom">
+              <we-button variant="soft" data-we-edit-target-view="">
+                <we-icon name="squares-four" />
+                {view().name}
+              </we-button>
+            </we-tooltip>
+          )}
+        </Show>
+        <Show when={!onView()}>
+          <we-tooltip content="Edit the app around every space: the sidebar, the rail" placement="bottom">
+            <we-button variant={onApp() ? 'soft' : 'ghost'} onClick={toApp}>
+              App
+            </we-button>
+          </we-tooltip>
+        </Show>
       </Row>
     </Show>
   );
@@ -1038,11 +1068,7 @@ export function PartsPalette(props: { node: SchemaNode }) {
       if (!found) return false;
       (found.node.children ??= []).push(placed);
       const meta = (template as TemplateSchema).meta;
-      if (meta) {
-        const requires = (meta.requires ??= {});
-        const modules = (requires.modules ??= []);
-        if (!modules.includes(part.moduleId)) modules.push(part.moduleId);
-      }
+      if (meta) meta.requires = withRequirement(meta.requires, 'modules', part.moduleId);
       return true;
     });
     if (written && placed.id) visualEditor.onSelect(placed.id);

@@ -85,6 +85,9 @@ const revealBlock = [
  */
 const FACE = '2rem';
 
+/** What a row's label leaves clear at its end for the row's own control — see `RailItemOptions.action`. */
+const ACTION_ROOM = '2rem';
+
 /** Between the rail's edge and its rows — what keeps a lit row's background off the border. */
 const EDGE = '200';
 
@@ -94,7 +97,7 @@ const EDGE = '200';
  *
  * Fixed padding could only centre the face at one rail width, and only by luck. The kit's 12px row
  * and list padding happened to suit its own 80px default (12 + 12 + 32 + 12 + 12 = 80) and nothing
- * else: at Coasys's 72px a 56px row overflowed the 47px it had, all of it to the right, and every
+ * else: at a 72px rail a 56px row overflowed the 47px it had, all of it to the right, and every
  * face sat four and a half pixels off centre. Derived from the width instead, so any width centres.
  *
  * The same inset holds while the rail opens, so a face never moves; only its label arrives. Centring
@@ -155,6 +158,39 @@ interface RailShellBase {
    * nothing else could see. One set, declared once, is the whole point of holding ids.
    */
   initialCollapsedGroups?: SchemaProp[];
+  /**
+   * While true, the rail is a phone's: a bar across the top of the window, or the whole window.
+   *
+   * A phone has no width to give a rail beside the page, so the rail and the page take turns. Closed,
+   * the rail is a bar `compactHeight` tall that shows only its `header`; open, it covers the window,
+   * every row labelled. Put a control in the `header` carrying `{ $toggleLocal: 'expanded' }` — it is
+   * the one way between the two — and close the rail behind every row that goes somewhere
+   * (`closeWhenCompact`), so choosing a place shows it. The app declares the bar as its narrow
+   * frame (`meta.frame.narrow`), which is what moves the page down to clear it.
+   *
+   * The pointer arriving does not open it either. A tap is reported as the pointer arriving, and
+   * nothing reports it leaving until the next tap lands somewhere else, so a hover rail on a phone
+   * opened under the first press and stayed open over the page it led to.
+   *
+   * An expression, because it is a fact about the window rather than about the rail (WE's sidebar
+   * passes `layoutStore.narrowWindow`; a space's template answers to its own surface's tier instead —
+   * the window is chrome's to read).
+   */
+  compact?: SchemaProp;
+  /** How tall the bar is while `compact` and closed. Defaults to '56px'. */
+  compactHeight?: string;
+  /**
+   * While this holds, the shut bar is not drawn at all — an expression, for the same reason
+   * `compact` is.
+   *
+   * A cover can ask for the *whole* window, the app's chrome with the page (`COVER_ATTR="window"`
+   * in app-shell's `windowCover.ts`), and the host answers by taking the frame's bands away — but
+   * the bar is the rail's own to remove, and a bar left drawn stands over a cover it can no longer
+   * be cleared of. Scoped to `shut`, because the bar is all the rail is then; an open rail is a
+   * cover itself and is never asked to hide. The caller passes the same fact the frame reads
+   * (`layoutStore.chromeCovered`).
+   */
+  barHidden?: SchemaProp;
 }
 
 /**
@@ -201,15 +237,38 @@ export function railShell(opts: RailShellOptions): SchemaNode {
   const persistKey = hoverExpand ? undefined : opts.persistKey;
   const border = opts.border ?? '1px solid neutral-200';
   const collapsedWidth = opts.collapsedWidth ?? '80px';
+  const width = expr`local.expanded ? ${opts.expandedWidth ?? '240px'} : ${collapsedWidth}`;
+  const compact = opts.compact;
+  // Shut to the bar: only the header is drawn. A rail that is never compact is never shut.
+  const shut = compact === undefined ? undefined : expr`${compact} && !local.expanded`;
+  /*
+    Nor is even the bar drawn while the whole window is a cover's — see `barHidden`. Scoped to
+    `shut`: it is the bar the cover must not stand over, and the same `display` trick the shut
+    children use, so `expanded` and every fold survives the cover letting go.
+  */
+  const barGone = shut !== undefined && opts.barHidden !== undefined ? expr`${shut} && ${opts.barHidden}` : undefined;
+  // `display` rather than an `$if`, so what the rail holds (a folded group, a scroll position)
+  // is where it was when the rail opens again.
+  const hiddenWhileShut = shut === undefined ? {} : { display: expr`${shut} ? 'none' : 'flex'` };
+  /*
+    Open and compact, the rail is the whole window, and what it covers must not be reachable behind
+    it: Tab past its last control landed on the covered page, and a screen reader read it out. The
+    host does that part, for any element marked as covering the window (`COVER_ATTR` in app-shell's
+    `windowCover.ts`): everything else is made inert, Tab is kept inside, and focus goes back to
+    what opened it — the Menu button — once it closes. Escape is the rail's, since only the rail
+    holds the flag that closes it.
+  */
+  const covering = compact === undefined ? undefined : expr`${compact} && local.expanded`;
 
   return {
     type: 'Column',
     props: {
-      width: expr`local.expanded ? ${opts.expandedWidth ?? '240px'} : ${collapsedWidth}`,
+      width: compact === undefined ? width : expr`${compact} ? '100%' : ${width}`,
+      ...(shut !== undefined && { height: expr`${shut} ? ${opts.compactHeight ?? '56px'} : '100%'` }),
       // The token, not a number of ms — this is the one duration here that can be a token, and a
       // theme's animationSpeed preset overrides it. See DURATION_MS.
       transition: 'width 300 ease-in-out',
-      height: '100%',
+      ...(shut === undefined && { height: '100%' }),
       // A rail never scrolls sideways: labels truncate and icons are a fixed width. Left to
       // compute, `overflow-x` becomes `auto` the moment `overflow-y` is set, and content caught
       // mid-open is briefly wider than the rail — enough to grow a horizontal scrollbar that takes
@@ -220,8 +279,18 @@ export function railShell(opts: RailShellOptions): SchemaNode {
       position: opts.position ?? 'fixed',
       ...(opts.zIndex !== undefined && { zIndex: opts.zIndex }),
       ...(opts.position !== 'static' && { top: '0', [side]: '0' }),
+      ...(barGone !== undefined && { display: expr`${barGone} ? 'none' : 'flex'` }),
+      ...(covering !== undefined && {
+        'data-we-covers-window': expr`${covering} ? 'true' : 'false'`,
+        onKeyDown: {
+          $if: { condition: expr`${covering} && event.key == 'Escape'`, then: { $setLocal: 'expanded', value: false } },
+        },
+      }),
       ...(hoverExpand && {
-        onMouseEnter: { $setLocal: 'expanded', value: true },
+        onMouseEnter:
+          opts.compact === undefined
+            ? { $setLocal: 'expanded', value: true }
+            : { $if: { condition: expr`!${opts.compact}`, then: { $setLocal: 'expanded', value: true } } },
         onMouseLeave: { $setLocal: 'expanded', value: false },
       }),
     },
@@ -250,14 +319,37 @@ export function railShell(opts: RailShellOptions): SchemaNode {
           ay: 'center',
           overflowY: 'auto',
           overflowX: 'hidden',
+          ...hiddenWhileShut,
         },
         children: opts.children,
       },
       ...(opts.footer
-        ? [{ type: 'Column', props: { width: '100%', gap: '200', px: EDGE, py: '300' }, children: [opts.footer] }]
+        ? [
+            {
+              type: 'Column',
+              props: { width: '100%', gap: '200', px: EDGE, py: '300', ...hiddenWhileShut },
+              children: [opts.footer],
+            },
+          ]
         : []),
     ],
   };
+}
+
+/**
+ * Shut a `compact` rail behind a press — on each row that goes somewhere.
+ *
+ * A compact rail covers the page while it is open, so a row that left it open after somebody chose
+ * where to go would cover the place they chose. On each row rather than once on the rail, because a
+ * press on a group heading folds the group and should leave the rail open to show the fold. Does
+ * nothing while the rail is not compact: there the pointer leaving closes it.
+ *
+ * What shuts defaults to the rail's own `expanded` flag. A caller whose openness lives elsewhere
+ * passes `then` — a space tree drawn as a `PanelLane` on a phone rather than as a compact rail,
+ * whose rows fold the lane (`layout.setLaneCollapsed`) instead of clearing a local here.
+ */
+export function closeWhenCompact(compact: SchemaProp, then?: SchemaProp): SchemaProp {
+  return { $if: { condition: compact, then: then ?? { $setLocal: 'expanded', value: false } } };
 }
 
 export interface RailButtonOptions {
@@ -311,6 +403,9 @@ export function railButton(opts: RailButtonOptions): SchemaNode {
         type: 'we-button',
         props: {
           square: true,
+          // The tooltip's words double as the accessible name: an icon-only button has none
+          // otherwise, and a screen reader would announce an unnamed button.
+          label: opts.tooltip,
           variant: expr`${opts.active ?? false} ? 'soft' : 'ghost'`,
           ...(opts.onClick !== undefined && { onClick: opts.onClick }),
         },
@@ -383,6 +478,61 @@ export interface RailItemOptions {
    * presence mark to be about. Drawn by {@link badgedAvatar}, which owns the geometry.
    */
   live?: { when: SchemaProp; icon: string; tone?: AvatarTone };
+  /**
+   * A second, smaller control at the end of the row, while the rail is open: a way to something about
+   * the row's place without going there first (a space's settings beside the space).
+   *
+   * Beside the row's own button rather than inside it, since a button cannot hold another, and drawn
+   * only while the rail is open: closed there is no room for it, and the row is a face to press.
+   */
+  action?: { icon: string; label: string; onClick: SchemaProp };
+  /**
+   * A dot on the row's face: something new is there that the person has not seen — a reply that came
+   * back while they were elsewhere. `urgent` is something there waits on them (a question to answer),
+   * drawn in the warning colour and a step larger.
+   *
+   * On the face rather than beside the label, for the reason `live` is: a label-side badge is not
+   * drawn while the rail is closed, which is when a cue that something happened elsewhere is worth
+   * most. Unlike `live` it marks icon rows too: a destination can have news as well as a place.
+   */
+  notice?: { when: SchemaProp; urgent?: SchemaProp };
+}
+
+/**
+ * The face with a dot at its top corner while `when` holds. The dot is outside the face's box (a
+ * wrapper the face's size), so a ringed avatar keeps its ring and an icon keeps its centre.
+ */
+function withNotice(face: SchemaNode, notice: NonNullable<RailItemOptions['notice']>): SchemaNode {
+  const urgent = notice.urgent ?? false;
+  return {
+    type: 'Column',
+    props: { position: 'relative', flex: '0 0 auto' },
+    children: [
+      face,
+      {
+        type: '$if',
+        props: {
+          condition: notice.when,
+          then: {
+            type: 'Column',
+            props: {
+              position: 'absolute',
+              top: '-3px',
+              right: '-3px',
+              // The border is inside the box: a 2px ring round an 8px dot, or a 10px one.
+              width: expr`${urgent} ? '14px' : '12px'`,
+              height: expr`${urgent} ? '14px' : '12px'`,
+              r: 'full',
+              bg: expr`${urgent} ? 'warning' : 'accent'`,
+              // A ring of the rail's own ground, so the dot reads against any face it sits on.
+              border: '2px solid chrome',
+              pointerEvents: 'none',
+            },
+          },
+        },
+      },
+    ],
+  };
 }
 
 /** Whether a label can also be an accessible name: a string, or an expression that reads one. */
@@ -455,6 +605,8 @@ export function railItem(opts: RailItemOptions): SchemaNode {
         }
       : face;
 
+  const noticed = opts.notice ? withNotice(mark, opts.notice) : mark;
+
   const button: SchemaNode = {
     type: 'we-button',
     props: {
@@ -503,7 +655,7 @@ export function railItem(opts: RailItemOptions): SchemaNode {
       activeProps: expr`${active} ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-active', color: 'text' }`,
     },
     children: [
-      mark,
+      noticed,
       /*
         The label is mounted only while the rail is open, and arrives by opening sideways from
         nothing rather than by fading in at full width.
@@ -520,7 +672,8 @@ export function railItem(opts: RailItemOptions): SchemaNode {
           exitTransition: revealInline,
           then: {
             type: 'Row',
-            props: { gap: '200', ay: 'center', minWidth: '0' },
+            // Clear of the end control, so a long label truncates before it rather than under it.
+            props: { gap: '200', ay: 'center', minWidth: '0', ...(opts.action && { pr: ACTION_ROOM }) },
             children: [
               // `we-button size="lg"` sets a font-size of its own for slotted content to inherit —
               // right for a label sat directly in the button, wrong for one this size. Pin it back
@@ -566,6 +719,51 @@ export function railItem(opts: RailItemOptions): SchemaNode {
     : button;
 
   /*
+    The end control over the row's right end, so the row keeps its whole width to be pressed and
+    hovered as before; the label leaves it room (above).
+  */
+  const action = opts.action;
+  const row: SchemaNode = action
+    ? {
+        type: 'Row',
+        props: { position: 'relative', width: '100%', ay: 'center' },
+        children: [
+          withTooltip,
+          {
+            type: '$if',
+            props: {
+              condition: { $: 'local.expanded' },
+              then: {
+                type: 'Row',
+                props: { position: 'absolute', right: '200', top: '0', height: '100%', ay: 'center' },
+                children: [
+                  {
+                    type: 'we-tooltip',
+                    props: { content: action.label, placement: 'right' },
+                    children: [
+                      {
+                        type: 'we-button',
+                        props: {
+                          variant: 'ghost',
+                          size: 'xs',
+                          square: true,
+                          color: 'text-muted',
+                          label: action.label,
+                          onClick: action.onClick,
+                        },
+                        children: [{ type: 'we-icon', props: { name: action.icon, size: 'xs' } }],
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      }
+    : withTooltip;
+
+  /*
     `data-we-id` goes on a native div, not on the button.
 
     Two reasons, both firm: a web component's non-event props are assigned as DOM *properties* by
@@ -579,8 +777,8 @@ export function railItem(opts: RailItemOptions): SchemaNode {
     happens to compute.
   */
   return opts.id !== undefined
-    ? { type: 'div', props: { 'data-we-id': opts.id, style: { width: '100%' } }, children: [withTooltip] }
-    : withTooltip;
+    ? { type: 'div', props: { 'data-we-id': opts.id, style: { width: '100%' } }, children: [row] }
+    : row;
 }
 
 /** The short way to describe a heading's action: one icon button with an accessible name. */

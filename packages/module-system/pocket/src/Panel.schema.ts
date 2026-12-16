@@ -20,7 +20,7 @@ import type { SchemaNode } from '@we/schema-shared';
  */
 
 /** The dataset every fragment here reads and writes. Named once so a typo cannot scatter. */
-const PERSONAL = 'datasetStore.personalDataset';
+const PERSONAL = 'weApp.spaces.personalDataset';
 
 /**
  * The folder being looked at, straight from the store.
@@ -568,7 +568,7 @@ const folderContents: SchemaNode = {
       type: '$if',
       props: {
         condition: {
-          $: 'local.foldersLoaded && local.itemsLoaded && !count(local.folders) && !count(local.items)',
+          $: 'answered(local.foldersStatus) && answered(local.itemsStatus) && !count(local.folders) && !count(local.items)',
         },
         then: emptyPocket,
       },
@@ -829,7 +829,7 @@ const panel: SchemaNode = {
   props: {
     // No dataset of your own, nowhere to keep anything. Unlike the notes panel this does **not**
     // check for a current space: the Pocket's whole point is that it outlives the one you are in.
-    condition: { $: 'datasetStore.personalDataset && modules.pocket.open' },
+    condition: { $: 'weApp.spaces.personalDataset && modules.pocket.open' },
     then: {
       type: 'we-drop-zone',
       props: {

@@ -58,26 +58,32 @@ export function TemplateBoundary(props: TemplateBoundaryProps) {
       fallback={(error, reset) => {
         report(props.what, error);
         return (
-          <Column ax="center" ay="center" gap="400" p="600" width="100%" height="100%" bg="page">
-            <we-icon name="warning-circle" size="xl" color="warning" />
-            <we-text variant="heading-md" textAlign="center">
-              {`Something went wrong in ${props.what}`}
-            </we-text>
-            <we-text variant="body" textAlign="center" color="text-muted" maxWidth="var(--we-layout-xs)">
-              {/*
+          // The fallback scrolls on its own: a shell overlay clips its box and scrolls only the
+          // view's surface, which this fallback replaces. The inner column is at least the box's
+          // height, so short content stays centred. It must not shrink: held to the box's height, it
+          // would centre tall content past both ends, and nothing above the top can be scrolled to.
+          <Column width="100%" height="100%" overflowY="auto" bg="page">
+            <Column ax="center" ay="center" gap="400" p="600" minHeight="100%" flexShrink={0}>
+              <we-icon name="warning-circle" size="xl" color="warning" />
+              <we-text variant="heading-md" textAlign="center">
+                {`Something went wrong in ${props.what}`}
+              </we-text>
+              <we-text variant="body" textAlign="center" color="text-muted" maxWidth="var(--we-layout-xs)">
+                {/*
                 The message, not a stack. A template's author is often not the person looking at it,
                 and "Cannot read properties of undefined" tells that person nothing they can act on
                 — but it tells the person who *can* fix it exactly what to look for, which is why it
                 is here rather than hidden, and why the console gets the whole error.
               */}
-              {error instanceof Error ? error.message : String(error)}
-            </we-text>
-            <Row gap="300" ay="center" wrap>
-              <we-button variant="soft" onClick={reset}>
-                Try again
-              </we-button>
-              {props.action}
-            </Row>
+                {error instanceof Error ? error.message : String(error)}
+              </we-text>
+              <Row gap="300" ay="center" wrap>
+                <we-button variant="soft" onClick={reset}>
+                  Try again
+                </we-button>
+                {props.action}
+              </Row>
+            </Column>
           </Column>
         );
       }}

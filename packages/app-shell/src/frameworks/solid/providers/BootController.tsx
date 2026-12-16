@@ -16,7 +16,7 @@ import { onCleanup, type ParentProps } from 'solid-js';
 import { credential } from '../credential';
 import { firstScreen } from '../firstScreen';
 import { startAppBridge } from '../services/appBridge';
-import { spaceHost } from '../stores/hostState';
+import { layoutHost, spaceHost } from '../stores/hostState';
 import { solidLiveTemplates } from '../stores/liveTemplate';
 import { StoreRegistryContext } from '../stores/useStore';
 import { EditorHostAdapter } from './EditorHostAdapter';
@@ -32,6 +32,7 @@ export function BootController(props: ParentProps) {
     firstScreen,
     credential,
     liveTemplates: solidLiveTemplates,
+    layoutHost,
     spaceHost,
   });
 

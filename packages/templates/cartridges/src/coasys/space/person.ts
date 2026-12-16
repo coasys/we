@@ -2,7 +2,7 @@ import type { RouteSchema } from '@we/schema-shared';
 import { profilePage } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
-import { groupPath } from './paths.ts';
+import { groupPath, viewSlot } from './paths.ts';
 
 /** The person on screen: the one the address names. */
 const DID = 'navigation.params.did';
@@ -47,11 +47,11 @@ export const personRoute: RouteSchema = {
             },
           ],
         ),
-        {
+        viewSlot('person', 'Person', { subject: 'agent' }, `{ type: 'agent', did: ${DID}, id: ${DID} }`, {
           type: 'Column',
           props: { flex: '1', minHeight: '0', overflowY: 'auto' },
           children: [profilePage({ as: 'person', editable: false })],
-        },
+        }),
       ],
     },
   ],

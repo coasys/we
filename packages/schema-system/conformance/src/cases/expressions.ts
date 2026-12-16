@@ -49,7 +49,7 @@ export const EXPRESSION_ENVS: Record<string, ExpressionEnvSpec> = {
       },
       identity: { mutedDids: [] },
       spaceSettings: { currentSpace: { id: 'sp:1', name: 'Coasys' } },
-      entities: {
+      recordTypes: {
         creatable: [
           {
             value: 'NoteBlock',
@@ -64,7 +64,7 @@ export const EXPRESSION_ENVS: Record<string, ExpressionEnvSpec> = {
         displays: { TaskBlock: { title: 'name', label: 'Task', icon: 'task' } },
       },
       navigation: {
-        params: { view: 'canvas', id: 'we://a-call', cardType: 'SignalType', card: 'sig:1', channel: 'ch:1' },
+        params: { id: 'we://a-call', cardType: 'SignalType', card: 'sig:1', channel: 'ch:1' },
         templateSegments: ['channels'],
       },
       workflows: {

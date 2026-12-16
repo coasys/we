@@ -1,5 +1,7 @@
 import type { RendererStores } from '@we/backend-shared';
 
+import type { TemplateMessages } from './messages';
+
 // Pure framework-agnostic schema types
 export type SchemaProp = string | number | boolean | Record<string, unknown> | SchemaProp[] | undefined;
 export type StoreDeclaration = Record<string, true | { actions?: string[]; state?: string[] }>;
@@ -144,10 +146,10 @@ export type TemplatePanel = {
   /**
    * Only while one of these segments is in the path. Absent means every route.
    *
-   * What makes a layout change as somebody moves between sections — a graph wants a transcript
-   * beside it and a task list does not. A section that declares its own `meta.panels` needs none of
-   * this; `route` is for a shell that routes itself, which is how every showcase template works and
-   * which has no sections to hang a declaration on.
+   * What makes a layout change as somebody moves between views — a graph wants a transcript
+   * beside it and a task list does not. A view that declares its own `meta.panels` needs none of
+   * this; `route` is for a space template that routes itself, which is how every showcase template
+   * works and which has no views to hang a declaration on.
    *
    * A list because "these two pages, not the third" is an ordinary thing to want and a single
    * segment could not say it. The alternative people reached for — the same `id` declared twice with
@@ -177,16 +179,53 @@ export type TemplatePanel = {
   open?: boolean;
 };
 
-/** What a record view draws: an entity, and optionally one kind of it. */
-export interface RecordViewDraws {
-  entity: string;
+/** What a view can be handed: the space, a record, or a person. */
+export type SubjectType = 'space' | 'record' | 'agent';
+
+/**
+ * What a view says it draws, and what a view slot hands over — the same shape, so whether one fits
+ * the other is a comparison (see `viewSlots.ts`). `entity` and `kind` narrow a record: a
+ * `CollectionBlock` that is a call is `{ subject: 'record', entity: 'CollectionBlock', kind: 'call' }`.
+ */
+export interface ViewDraws {
+  subject: SubjectType;
+  entity?: string;
   kind?: string;
+  /**
+   * Only for a view: the one slot, by its id, that offers it. Absent, every slot handing over this
+   * subject does. A view that draws the space is otherwise offered by every part that shows the
+   * space; one made for the `plan` part says `{ subject: 'space', slot: 'plan' }`. Ignored on what a
+   * slot accepts, and on a record page, which has no slot.
+   */
+  slot?: string;
 }
+
+/**
+ * What a view slot hands its view, read as `subject` in the view's expressions. It always carries an
+ * `id` — the space's, the record's, the person's DID — which is what keeps the view drawn while the
+ * subject stays the same one.
+ */
+export type Subject =
+  | { type: 'space'; id: string }
+  | { type: 'record'; entity: string; id: string; kind?: string }
+  | { type: 'agent'; id: string; did: string };
 
 export type TemplateMeta = {
   name: string;
   description: string;
   icon: string;
+  /**
+   * The language the template's own text is written in, as a BCP 47 tag: the table `t()` falls back
+   * to, and the language of every literal not moved into `messages`. See
+   * `docs/spec/template/messages.md`.
+   */
+  language?: string;
+  /**
+   * The template's own words in more than one language: BCP 47 tag to a table of key to message,
+   * drawn with `t({ key, args })`. Travels with the template, so a community translates it without
+   * the author. See `messages.ts`.
+   */
+  messages?: TemplateMessages;
   /**
    * A theme this template is designed to be seen in — a **suggestion**, never a setting.
    *
@@ -212,66 +251,100 @@ export type TemplateMeta = {
    */
   themeIds?: string[];
   /**
-   * The kind of record this view draws, for a view that is a record's own page — a call's tiles and
-   * transcript, a discussion's steps. The record page uses it when nothing more specific is chosen
-   * (see `recordViews.ts`). `kind` narrows an entity that is several things told apart by a field: a
-   * `CollectionBlock` that is a call. The view says what it draws, never the model: UI does not
+   * What this view can be handed — a view slot offers it where one of these fits what the slot
+   * hands over, and the record page uses it for a record nothing more specific claims (see
+   * `recordViews.ts` and `viewSlots.ts`). A view for a call's own page says
+   * `[{ subject: 'record', entity: 'CollectionBlock', kind: 'call' }]`; a globe that reads the whole
+   * space says `[{ subject: 'space' }]`. The view says what it draws, never the model: UI does not
    * travel inside a model every other reader of the space carries.
    */
-  draws?: RecordViewDraws;
+  draws?: ViewDraws[];
+
+  /**
+   * Where the view suits being drawn: `'page'` is a page of its own (the record page), `'panel'` is a
+   * panel beside something else (the inspector). Absent means a page. A slot that says `byShape` shows,
+   * for a record, the view that draws its entity and says `'panel'`. A call's page does not say it, so
+   * it never takes the inspector over. See `viewSlots.ts` and docs/architecture/views.md.
+   */
+  contexts?: ('page' | 'panel')[];
+
   /**
    * How this template draws one record, by type: `'Entity'` or `'Entity:kind'` to a view node, or to
    * the id of a view available here. The record page asks this first, before any view that says it
    * draws the type, and falls back to the generic page. Nodes here are the template's own, drawn and
-   * judged with it, and are never sections a space switches on.
+   * judged with it, and are never views a space switches on.
    */
   recordViews?: Record<string, SchemaNode | string>;
   /**
-   * What this template *is* — a whole interface, one section inside one, or the app around them all.
+   * What this template *is* — a space's whole interface, one view inside one, or the app around them.
    *
    * An `'app'` is WE's own chrome as a template: the sidebar, the rail and whatever surrounds every
    * space, placed as host parts (`{ type: '$part', props: { id: 'host.sidebar' } }`) beside nodes of
    * its own. It is chosen by the agent, not by a space, and never applied as a space's template.
    *
-   * A `'shell'` (the default, and what every template was before this existed) owns the space's
-   * chrome, its route table and the arrangement everything sits in. A `'view'` owns a single
-   * section: it renders at one segment under the shell's `$views` marker, and knows nothing about
-   * what surrounds it.
+   * A `'space'` template (the default, and what every template was before roles existed) owns the
+   * space's chrome, its route table and the arrangement everything sits in. A `'view'` is a swappable
+   * part of one: it renders at one segment under the space template's `$views` marker, and knows
+   * nothing about what surrounds it.
    *
    * The distinction earns its place because it decides what a fork costs. A community that wants a
-   * seventh section used to fork the whole shell and drift from upstream forever; with views, the
-   * section is the unit — they install one, or write one, and the shell they share with everybody
-   * else keeps improving underneath them.
+   * seventh view used to fork the whole space template and drift from upstream forever; with views,
+   * the view is the unit — they install one, or write one, and the space template they share with
+   * everybody else keeps improving underneath them.
    *
-   * Optional and defaulted rather than required, so every template that predates this keeps working
-   * unchanged and unannotated: absent means shell, which is what they all are.
+   * Optional and defaulted rather than required: absent means a space template, which is what every
+   * template written before roles is.
    *
    * A `'page'` is a page of an app's own — its About page, a guide — opened above everything as the
    * host's settings and profile are, never as a space's template. Only a bundle brings one, in its
    * `pages`; see `Bundle.pages`.
+   *
+   * A `'base'` is the app before a session: the screens a deployment shows before any backend is
+   * connected — making or linking an identity, choosing where to connect, the device being offline.
+   * Only a bundle brings one, in its `base`, and only the base host draws it, against the session-less
+   * `baseStore`; see `Bundle.base`.
    */
-  role?: 'shell' | 'view' | 'app' | 'page';
+  role?: 'space' | 'view' | 'app' | 'page' | 'part' | 'base';
+  /**
+   * For a `'part'`: up to six rows of each query it reads, as they were where it was kept, holding only
+   * the fields it reads. What it is drawn against where it is not in a space — its card in the person's
+   * library or the marketplace — so a post card looks like a post card rather than its empty state.
+   * Never read in a space, where its queries answer.
+   *
+   * A part is a piece of a template kept to use again: a node and the root queries and local state it
+   * reads, hoisted onto it. It is never worn as a space's template; it is put into one.
+   */
+  sample?: Record<string, Record<string, unknown>[]>;
+  /** For a `'part'`: the kinds of record its queries read, by name, which a space it goes into needs. */
+  kinds?: string[];
   /**
    * For a `'view'`: the URL segment it renders at, and the identity a space enables or disables it
-   * by. Ignored on a shell.
+   * by. Ignored on a space template.
    *
-   * The template's own suggestion, not a fixed address — a space's section list pairs a segment
+   * The template's own suggestion, not a fixed address — a space's view list pairs a segment
    * with a view id, so two views can offer the same default segment and a community can put either
    * one at `/cards` without either template knowing. What it must be is *stable*: it is in the URL,
    * so changing it breaks every link anyone has shared.
    */
   segment?: string;
   /**
-   * For a `'view'`: keep this section mounted when the user navigates to a sibling, rather than
-   * unmounting it. Becomes the route's `keepAlive`. Ignored on a shell.
+   * For a space template: address parameters that say how the reader is looking at the space rather
+   * than what at — a reading mode, say — which the host carries on every navigation inside the
+   * space, so no link has to. A reader's choice for a view slot (`view-<slot>`) is kept without being
+   * named here.
+   */
+  keepParams?: string[];
+  /**
+   * For a `'view'`: keep this view mounted when the user navigates to a sibling, rather than
+   * unmounting it. Becomes the route's `keepAlive`. Ignored on a space template.
    *
    * The expensive-to-rebuild case, and it is narrower than it looks — a Cesium globe, a live map, a
-   * running WebGL scene. Ordinary sections should not set it: a kept-alive view holds its
+   * running WebGL scene. Ordinary views should not set it: a kept-alive view holds its
    * subscriptions open for as long as the space is, which is the cost that buys the instant return.
    */
   keepAlive?: boolean;
   /**
-   * Fixed chrome this shell paints over the content, for floating panels to keep clear of.
+   * Fixed chrome this space template paints over the content, for floating panels to keep clear of.
    *
    * A template that pins a nav strip or a toolbar has the same problem a module's call bar does: a
    * panel snapped to that corner opens underneath it. Modules answer it with `chromeReserve` on
@@ -293,16 +366,40 @@ export type TemplateMeta = {
    *
    * Declared, as `chromeReserve` is, so chrome that grows as somebody opens it does not shove every
    * docked panel across the screen. A band left out is empty; an app declaring no frame keeps WE's
-   * own furniture. Ignored on a shell or a view.
+   * own furniture. Ignored on a space template or a view.
+   *
+   * `narrow` is the frame below the `sm` breakpoint (`layoutStore.narrowWindow`), where a phone has no
+   * width to give a sidebar: an app whose sidebar becomes a bar across the top there declares that
+   * band, `{ top: 56 }`. Left out, the frame is the same at every width.
    */
-  frame?: { left?: number; right?: number; top?: number; bottom?: number };
+  frame?: {
+    left?: number;
+    right?: number;
+    top?: number;
+    bottom?: number;
+    narrow?: { left?: number; right?: number; top?: number; bottom?: number };
+  };
   /**
    * For an `'app'`: how a panel pushing the content aside at each window edge is framed, when the
    * panel declares no frame of its own — `'flush'` makes that edge's lanes part of the app around
    * them, as a sidebar is, rather than a stack of windows. An edge left out frames its panels as
-   * windows. See {@link PanelFrame}. Ignored on a shell or a view.
+   * windows. See {@link PanelFrame}. Ignored on a space template or a view.
    */
   edges?: Partial<Record<'left' | 'right' | 'top' | 'bottom', { frame?: PanelFrame }>>;
+  /**
+   * For an `'app'`: the module settings it ships with, `{ [module]: { [key]: value } }`, the shape a
+   * seed's `settings` has. While this is the app in use they are read as part of the deployment's
+   * level, over what the seed says, so an app that has not taken on a module's newer behaviour (cursors
+   * on arrival, say) keeps the earlier one in whichever deployment builds it in. Only settings a module
+   * lets the deployment decide are honoured. Ignored on a space template or a view.
+   */
+  settings?: Record<string, Record<string, unknown>>;
+  /**
+   * For an `'app'`: whether it offers the space's assistant. `false` keeps the assistant closed while
+   * this is the app in use, even over a new space. Absent means it follows the deployment (the seed's
+   * `host.ui.assistant`). Ignored on a space template or a view.
+   */
+  offersAssistant?: boolean;
   /**
    * The panels this interface has, and where each one starts. See {@link TemplatePanel}.
    *
@@ -331,10 +428,11 @@ export type TemplateMeta = {
    * the module off. Only `modules` does those, so a module belongs there only when the template cannot
    * work without it.
    *
-   * `contracts` names the host contracts it reaches, by id (`navigation`, `view-state`), and
-   * writing it is what declares the template portable: it runs on any host providing those contracts
-   * and modules. The validator errs on a contract namespace the template names but does not list, and
-   * warns on every WE-host-only member it uses. Absent, the template is written for WE's host.
+   * `contracts` names the host contracts it reaches, by id (`navigation`, `view-state`, and WE's own
+   * `we://app/<area>`), so a host knows before drawing whether it provides them: a template that lists
+   * only neutral contracts runs on any host providing them and its modules, and one that lists a WE app
+   * contract needs WE. The validator errs on a contract namespace the template names but does not
+   * list. Absent, the template is written for WE's host.
    *
    * `optionalContracts` names, by id, the contracts it uses where a host provides them and does
    * without elsewhere (a shared view's button that opens the host's space settings, from `shell`).
@@ -346,17 +444,47 @@ export type TemplateMeta = {
    * is written here and nowhere else: a function is called by its own name. Wherever `contracts` or
    * `functions` is written, the validator errs on a catalog called and not listed and on an id that
    * is not a catalog; `functions` alone does not declare the template portable.
+   *
+   * `recordTypes`, `workflows` and `operations` are alias lists: the name the body uses, to the IRI it
+   * means. Once `requires` is written they list every record type, workflow and operation the body
+   * names, whoever provides it — the space, another bundle, the template's own bundle or WE — so a view
+   * that leaves its bundle still says what it needs. The bundle or the host satisfies an entry; none is
+   * exempt. Tools fill them from the body (`withRequiredNames`), and a name the body uses that a list
+   * lacks is an error (`unlistedNames`). An install refuses a template whose entries neither the bundle
+   * nor the host provides, and setting up a space refuses one naming a type the space cannot hold
+   * (`requiredRecordTypeProblems`). A name computed at run time is generic over the space's types and
+   * needs no entry.
    */
   requires?: {
-    contracts?: string[];
-    optionalContracts?: string[];
-    functions?: string[];
-    modules?: string[];
-    optionalModules?: string[];
+    contracts?: VersionedIds;
+    optionalContracts?: VersionedIds;
+    functions?: VersionedIds;
+    modules?: VersionedIds;
+    optionalModules?: VersionedIds;
+    /** Host parts it places (`host.sidebar`), at a range of their requirement's version (`HOST_PARTS`). */
+    parts?: VersionedIds;
+    /** Host parts it places where the host has them and does without elsewhere. */
+    optionalParts?: VersionedIds;
+    /** Element catalogs it draws from (`core`, an extension's id), at a range of their versions. */
+    catalogs?: VersionedIds;
+    /** Record type name in the body → its class IRI (`{ "Sighting": "https://birds.example/#Sighting" }`). */
+    recordTypes?: Record<string, string>;
+    /** Workflow name in the body → its IRI. */
+    workflows?: Record<string, string>;
+    /** Operation path in the body (`<namespace>.<name>`) → its IRI. */
+    operations?: Record<string, string>;
   };
   stores?: string[] | StoreDeclaration;
   components?: string[];
 };
+/**
+ * One versioned key of `meta.requires`. Format 2 writes a map of id to a version range (`"^0.5"`), or
+ * to `{ version, depth }` for a contract met at certain depths; format 1 wrote a list of ids, read as
+ * any version. Read either through `normalizeRequires`.
+ */
+export type VersionedIds =
+  string[] | Record<string, string | { version: string; depth?: ('whole' | 'steps' | 'redraw')[] }>;
+
 export type TemplateSchema = SchemaNode & {
   id?: string;
   author?: string;
@@ -390,6 +518,14 @@ export interface TemplateSource {
   bundle: string;
   version: string;
   piece: string;
+  /**
+   * The bundle's content hash, as its install checked it: with `key`, the install lock this piece
+   * carries wherever it is copied, so a space holding it records what it installed. See
+   * `docs/spec/template/authorship.md`, "The install lock".
+   */
+  hash?: string;
+  /** The key the bundle was signed by, for a signed one. */
+  key?: string;
 }
 export type RouteSchema = SchemaNode & { path: string; redirect?: string; keepAlive?: boolean };
 
@@ -408,20 +544,27 @@ export type RouteSchema = SchemaNode & { path: string; redirect?: string; keepAl
  *   in the DS interop stylesheet). Starts once entered, stops on exit. `direction`/
  *   `distance` don't apply.
  */
+/** The transition effects, in the core catalog (`catalog/core.json`, `transitions`). */
+export const TRANSITION_TYPES = ['fade', 'slide', 'scale', 'reveal', 'pulse'] as const;
+/** The directions a `slide` takes. */
+export const TRANSITION_DIRECTIONS = ['left', 'right', 'up', 'down'] as const;
+/** The axes a `reveal` opens along. */
+export const TRANSITION_AXES = ['block', 'inline'] as const;
+
 export type TransitionEffect = {
-  type: 'fade' | 'slide' | 'scale' | 'reveal' | 'pulse';
+  type: (typeof TRANSITION_TYPES)[number];
   duration?: number; // Milliseconds (default: 300; pulse default: 1200)
   easing?: string; // CSS easing function (default: 'ease'; pulse default: 'ease-in-out')
   delay?: number; // Milliseconds (default: 0)
   // slide / scale options
-  direction?: 'left' | 'right' | 'up' | 'down'; // Slide direction (default: 'up')
+  direction?: (typeof TRANSITION_DIRECTIONS)[number]; // Slide direction (default: 'up')
   distance?: string; // Slide/scale distance (default: '40px' for slide, '0.95' for scale)
   // reveal options
   /**
    * Which way the element opens. 'block' (default) is vertical — the accordion case.
    * 'inline' is horizontal, for a label appearing beside an icon.
    */
-  axis?: 'block' | 'inline';
+  axis?: (typeof TRANSITION_AXES)[number];
 };
 
 /**
@@ -464,7 +607,12 @@ export type SchemaNode = {
   routes?: RouteSchema[]; // Routes for routing components
   /** Child nodes, text, and expressions drawn as their value. No other token: a child has no event and no owner for a query. */
   children?: (SchemaNode | string | ExpressionToken)[];
-  theme?: ThemeOverrides; // Scoped theme overrides — applied as CSS custom properties on a display:contents wrapper
+  /**
+   * Scoped theme overrides — applied as CSS custom properties on a display:contents wrapper. Written
+   * out, or an expression answering a theme's parameters (`{ $: 'theme.overrides' }`), so a row can
+   * be drawn in the theme it shows; one answering nothing draws the subtree in the theme around it.
+   */
+  theme?: ThemeOverrides | ExpressionToken;
   styles?: Record<string, string | number>; // Raw CSS escape hatch — applied as inline styles on the node wrapper element
   $localState?: Record<string, LocalStateField>; // Scoped local state — creates signals on mount, discarded on unmount
   $queries?: Record<string, QueryStateField>; // Hoisted reactive query subscriptions — results injected into $local, shared across entire subtree
@@ -529,8 +677,13 @@ export type ExpressionToken = { $: string };
 export type InvokeToken = {
   $invoke: string;
   args?: unknown[];
+  /** When the action is done; `result` is what it answered. */
   onSuccess?: unknown[];
-  onError?: unknown[];
+  /** When it is pending (asked and recorded, happening later); `result` is the outcome, with `why`. */
+  onPending?: unknown[];
+  /** When it is refused (nothing happened); `result` is the outcome, with `why` and `message`. */
+  onRefused?: unknown[];
+  /** After any of the three; `result` is the outcome. */
   onFinally?: unknown[];
 };
 /**
@@ -626,8 +779,8 @@ export type QueryToken = {
     /** Store path to the dataset handle (e.g. '$currentDataset', 'testStore.dataset'). */
     dataset?: string;
     /**
-     * Run only while this expression is truthy. Until then the result is empty and `<name>Loaded`
-     * stays false — the query has not been asked, rather than asked and answered with nothing.
+     * Run only while this expression is truthy. Until then the result is empty and `<name>Status`
+     * reads `loading` — the query has not been asked, rather than asked and answered with nothing.
      *
      * For a query whose shape depends on another's answer. A board's pool narrows to whatever the
      * board record says it gathers; without this the pool ran once unanchored, drew the whole space,

@@ -130,7 +130,7 @@ export function collectionFeed(opts: CollectionFeedOptions): SchemaNode {
       {
         type: '$if',
         props: {
-          condition: { $: `local.${key}Loaded` },
+          condition: { $: `answered(local.${key}Status)` },
           then: rows,
           ...(opts.loading && { else: opts.loading }),
         },

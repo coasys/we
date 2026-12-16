@@ -21,7 +21,7 @@ export const landmarksQuery = (): Record<string, QueryToken['$query']> => ({
 });
 
 /** The landmarks have answered: until then an absent landmark is "not known yet", not "none". */
-export const LANDMARKS_LOADED = `local.${LANDMARKS}Loaded`;
+export const LANDMARKS_LOADED = `answered(local.${LANDMARKS}Status)`;
 
 /**
  * The id of the record a landmark names, as an expression — no value where the space names none.

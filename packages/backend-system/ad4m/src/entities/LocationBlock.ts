@@ -10,11 +10,12 @@ import { WeNode } from './WeNode';
 
 @Model({
   name: 'LocationBlock',
+  namespace: 'we://',
   interpretationHint:
     'A place something happens — a city, a venue, an address, as it was said. Create one only to attach it to something else that needs a where; a place nobody is meeting at is not worth recording. Give the name as spoken and leave the coordinates alone: they are filled in later by geocoding, and a guessed one puts a pin in the wrong country.',
 })
 export class LocationBlock extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://location_block' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://LocationBlock' })
   flag: string = '';
 
   /**
@@ -59,10 +60,10 @@ export class LocationBlock extends WeNode {
    * burden: it was already plotting Null Island for every one of them, and this makes the
    * problem visible rather than creating it.
    */
-  @Property({ through: 'we://latitude', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://latitude', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   latitude?: number;
 
-  @Property({ through: 'we://longitude', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://longitude', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   longitude?: number;
 
   @Property({ through: 'we://address' })
@@ -78,6 +79,6 @@ export class LocationBlock extends WeNode {
   @Property({ through: 'we://country' })
   country?: string;
 
-  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   version: number = 0;
 }

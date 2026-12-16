@@ -5,8 +5,8 @@
  * subset: predicates, scalar types, required/writable, resolveLanguage, typed relations and
  * cardinality), compiled back into a dynamic class through the public decorator API, and the
  * compiled class's own generated shape is projected again — the two projections must be
- * identical. Flags, defaults, and enums are outside the projection by design (the module
- * compile path mints its own type flag; models needing the rest stay decorated).
+ * identical. Type statements, defaults, and enums are outside the projection by design (the
+ * module compile path writes its own; models needing the rest stay decorated).
  */
 import type { Ad4mModel, SHACLShape } from '@coasys/ad4m';
 import { CONTAINMENT_PREDICATE, type EntityManifest } from '@we/backend-shared';
@@ -178,7 +178,7 @@ describe('compileManifest — module-declared entities', () => {
     expect(byName.title).toBe('we://module/notes/title');
     expect(byName.content).toBe('we://module/notes/content');
     expect(byName.pinned).toBe('we://module/notes/pinned');
-    expect(byName.viewCount).toBe('we://module/notes/view_count');
+    expect(byName.viewCount).toBe('we://module/notes/viewCount');
     expect(byName.attachments).toBe('we://module/notes/attachments');
   });
 
@@ -319,15 +319,16 @@ describe('compileManifest — module-declared entities', () => {
     expect(note.properties.find((p) => p.name === 'pinned')!.predicate).toBe('we://module/notes/is_pinned');
   });
 
-  it('compiles installable classes with a type flag and typed relations', () => {
+  it('compiles installable classes with a type statement and typed relations', () => {
     const classes = compileManifest(manifest, { moduleId: 'notes' });
     expect(Object.keys(classes).sort()).toEqual(['Attachment', 'Note']);
 
     const noteShape = (classes.Note as unknown as Shaped).generateSHACL().shape!;
-    // The type flag: fixed-value property under the module subtree.
-    const flag = noteShape.properties.find((p) => p.hasValue !== undefined);
-    expect(flag?.path).toBe('we://flag');
-    expect(flag?.hasValue).toBe('we://module/notes/note');
+    // The type statement: `rdf:type` and the class IRI, under the module subtree.
+    const typeStatement = noteShape.properties.find((p) => p.hasValue !== undefined);
+    expect(typeStatement?.path).toBe('http://www.w3.org/1999/02/22-rdf-syntax-ns#type');
+    expect(typeStatement?.hasValue).toBe('we://module/notes/Note');
+    expect(noteShape.targetClass).toBe('we://module/notes/Note');
 
     // Typed relation carries its target class for include/conformance.
     const attachments = noteShape.properties.find((p) => p.name === 'attachments');
@@ -340,10 +341,13 @@ describe('compileManifest — module-declared entities', () => {
     expect(viewCount?.minCount).toBe(1);
 
     // Every predicate the compiled class writes is inside the module subtree or core vocabulary —
-    // i.e. it would pass the module registry's predicate enforcement.
+    // i.e. it would pass the module registry's predicate enforcement — or is the type statement.
     const predicates = getEntityPredicates(classes.Note);
     for (const predicate of predicates) {
-      const allowed = predicate.startsWith('we://module/notes/') || /^we:\/\/[a-z_]+$/.test(predicate);
+      const allowed =
+        predicate.startsWith('we://module/notes/') ||
+        /^we:\/\/[a-z_]+$/.test(predicate) ||
+        predicate === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
       expect(allowed, `unexpected predicate ${predicate}`).toBe(true);
     }
   });
@@ -450,7 +454,7 @@ describe('extends — the parent as a shape the child names', () => {
     expect(names).toContain('sightings');
   });
 
-  it('names an abstract parent by sh://node, and a second generateSHACL writes that link once', () => {
+  it('names an abstract parent by http://www.w3.org/ns/shacl#node, and a second generateSHACL writes that link once', () => {
     // `implements` still checks the child's names. It writes no link, so the parent's shape URI
     // is added on the compiled shape itself. Sighting is declared before BirdBase; the link does
     // not depend on that order. Calling generateSHACL again must not add a second link.
@@ -461,7 +465,7 @@ describe('extends — the parent as a shape the child names', () => {
     const targets = () =>
       shapeOf(classes.Sighting)
         .toLinks()
-        .filter((l) => l.predicate === 'sh://node')
+        .filter((l) => l.predicate === 'http://www.w3.org/ns/shacl#node')
         .map((l) => l.target);
     expect(targets()).toContain(parent.nodeShapeUri);
     expect(targets().filter((target) => target === parent.nodeShapeUri)).toHaveLength(1);
@@ -544,7 +548,7 @@ describe('extends — the parent as a shape the child names', () => {
     keepsTypedParentRelation(classes, 'BirdBase', 'notes', 'FieldNote', 'Sighting');
   });
 
-  it('extends a concrete parent in the TypeScript sense, so the shape names it by sh://node', () => {
+  it('extends a concrete parent in the TypeScript sense, so the shape names it by http://www.w3.org/ns/shacl#node', () => {
     const classes = compileManifest(
       {
         version: '1',
@@ -561,7 +565,7 @@ describe('extends — the parent as a shape the child names', () => {
     expect(
       kid
         .toLinks()
-        .filter((l) => l.predicate === 'sh://node')
+        .filter((l) => l.predicate === 'http://www.w3.org/ns/shacl#node')
         .map((l) => l.target),
     ).toContain(base.nodeShapeUri);
     // Flattening still stands — the link names the parent on top of carrying its members.
@@ -584,5 +588,15 @@ describe('extends — the parent as a shape the child names', () => {
     const sighting = shapeOf(classes.Sighting);
     const weNode = shapeOf(WeNode);
     expect(sighting.parentShapes).toContain(weNode.nodeShapeUri);
+  });
+});
+
+describe('a class built from its entry alone', () => {
+  it('takes its namespace from the class IRI its records are typed with', () => {
+    const topic = buildEntityFromEntry(
+      { name: 'Topic', properties: [{ name: 'title', predicate: 'flux://title', type: 'string' }] } as never,
+      { classIri: 'flux://Topic' },
+    );
+    expect((topic as unknown as { getTargetClass(): string }).getTargetClass()).toBe('flux://Topic');
   });
 });

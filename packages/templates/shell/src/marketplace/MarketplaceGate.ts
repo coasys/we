@@ -36,7 +36,7 @@ const joinPrompt: SchemaNode = gatePrompt({
             // over that space. The marketplace's own routes name `datasetStore.marketplaceDataset`
             // explicitly, so it never needed to be the current one.
             $invoke: 'navigation.joinSpace',
-            args: [{ $: 'datasetStore.marketplaceId' }, false],
+            args: [{ $: 'weApp.spaces.marketplaceId' }, false],
             onFinally: [{ $setLocal: 'joining', value: false }],
           },
         ],
@@ -49,7 +49,7 @@ const joinPrompt: SchemaNode = gatePrompt({
 export const marketplaceGate: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'datasetStore.marketplaceConfigured' },
+    condition: { $: 'weApp.spaces.marketplaceConfigured' },
     then: joinPrompt,
     else: notConfiguredPrompt,
   },

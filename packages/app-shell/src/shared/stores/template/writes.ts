@@ -11,10 +11,18 @@ import { moduleRegistry } from '@shared/registries/moduleRegistry';
 import { createLibraryFlow, type InstallDestination, type LibraryEntity } from '@shared/stores/libraryFlow';
 import { explain } from '@shared/userMessage';
 import { deepClone } from '@shared/utils';
-import { asFileField, decodeTemplateFile, encodeTemplateFile, runEntityTransaction, Template } from '@we/entities';
-import type { TemplateSchema } from '@we/schema-shared';
-import { ensureNodeIds } from '@we/schema-shared';
+import {
+  asFileField,
+  decodeTemplateFile,
+  encodeTemplateFile,
+  runEntityTransaction,
+  Template,
+  TemplateVersion,
+} from '@we/entities';
+import type { NameSources, TemplateSchema } from '@we/schema-shared';
+import { ensureNodeIds, withRequiredNames } from '@we/schema-shared';
 
+import { hostProvides } from '../../hostProvides';
 import { SPACE_TIER } from '../../registries/templateSurface';
 import {
   acceptTemplate,
@@ -25,10 +33,16 @@ import {
 } from '../../templateAcceptance';
 import type { HostPrompts } from '../prompts';
 import type { RouteStore } from '../RouteStore';
-import type { PendingInstall, TemplateStore } from '../TemplateStore';
+import type {
+  PendingInstall,
+  SpaceDataset,
+  StoredTemplate,
+  TemplateStore,
+  TemplateVersionEntry,
+} from '../TemplateStore';
 import type { TemplateApp } from './app';
 import type { TemplateContext } from './context';
-import { emptyTemplate, savedOrigin, type TemplateLibrary } from './library';
+import { emptyTemplate, savedOrigin, STARTER_ORIGIN, type TemplateLibrary } from './library';
 import type { TemplateScreen } from './screen';
 
 /**
@@ -38,7 +52,14 @@ import type { TemplateScreen } from './screen';
  * written before the field existed — which is what lets the marketplace's template list ask for
  * `not: 'view'` and get both.
  */
-const roleOf = (schema: { meta?: { role?: string } }): string => (schema.meta?.role === 'view' ? 'view' : '');
+const roleOf = (schema: { meta?: { role?: string } }): string =>
+  schema.meta?.role === 'view' || schema.meta?.role === 'part' ? schema.meta.role : '';
+
+/** A record's timestamp as milliseconds: a backend answers a number, a date or its text. */
+const millisOf = (stamp: unknown): number => {
+  const ms = typeof stamp === 'number' ? stamp : new Date(stamp as string | Date).getTime();
+  return Number.isFinite(ms) ? ms : 0;
+};
 
 export interface TemplateWritesDeps extends TemplateContext {
   routeStore: Pick<RouteStore, 'navigate' | 'segments'>;
@@ -71,9 +92,18 @@ export interface TemplateWritesDeps extends TemplateContext {
   app: Pick<TemplateApp, 'setAppTemplate' | 'deploymentAppId'>;
   /** Where a marketplace install waits for a person's answer: the host's install prompt. */
   prompts: Pick<HostPrompts, 'cell'>;
+  /**
+   * What the names a template may use mean here: WE's, the modules', the installed apps' operations and
+   * the space's own types. Every save, fork and export fills the template's `meta.requires` lists from
+   * its body with these (`withRequiredNames`), so nobody keeps them by hand.
+   */
+  names?: () => Partial<NameSources>;
 }
 
 export function createTemplateWrites(deps: TemplateWritesDeps) {
+  /** The template with every name it uses listed in `meta.requires`, where it writes one. */
+  const listed = <T extends TemplateSchema>(template: T): T =>
+    deps.names ? withRequiredNames(template, deps.names()) : template;
   const { reactivity, toasts, platform, routeStore, library, screen, app } = deps;
   const { untrack } = reactivity;
   const session = deps.sessionStore;
@@ -261,7 +291,13 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     const current = datasetStore.currentDataset();
     const dataset = datasetId ? datasetStore.datasets().find((d) => d.id === datasetId) : current;
     if (!dataset) throw new Error(datasetId ? 'That space is not joined here' : 'There is no space open');
-    const onScreen = dataset.id === current?.id;
+    await writeTemplatesInto(templates, origin, dataset);
+  }
+
+  /** {@link writeSpaceTemplates} into a dataset given rather than found: one not on the list yet too. */
+  async function writeTemplatesInto(templates: TemplateSchema[], origin: string, dataset: SpaceDataset): Promise<void> {
+    const current = datasetStore.currentDataset();
+    const onScreen = !!current && dataset.id === current.id;
     // A space not on screen has nothing in the map, so its own records are read to update in place.
     const records = onScreen
       ? spaceTemplateMap
@@ -296,7 +332,25 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     }
     // The next visit to another space reads it afresh rather than from what was cached before.
     spaceTemplateCache.delete(dataset.id);
-    if (onScreen) await loadSpaceTemplates(dataset);
+    if (onScreen) await loadSpaceTemplates(current);
+  }
+
+  /**
+   * Give a space its own copy of a template the app has — what a starter naming a `template` does —
+   * and answer the copy's id. The copy is the space's to change: it keeps nothing that would make it
+   * read as the original (`source`, or where it was read from), and its record says a starter wrote
+   * it (`origin: 'starter'`), which with its first version is how "nothing built yet" is told.
+   */
+  async function forkIntoSpace(templateId: string, dataset: SpaceDataset): Promise<string | undefined> {
+    const original = library.allTemplates().find((t) => t.id === templateId && !t._fromSpace);
+    if (!original) return undefined;
+    const { source: _source, _fromSpace: _space, _fromStranger: _stranger, ...rest } = original;
+    const copy = listed({
+      ...deepClone(rest),
+      id: `${templateId}-${platform.randomId().slice(0, 8)}`,
+    });
+    await writeTemplatesInto([copy], STARTER_ORIGIN, dataset);
+    return copy.id;
   }
 
   /**
@@ -396,9 +450,16 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
       origin: 'the marketplace',
       grants: SPACE_TIER,
       hasModule: (id) => moduleRegistry.has(id),
+      provides: hostProvides(
+        moduleRegistry.all().map((m) => ({ id: m.definition.manifest.id, version: m.definition.manifest.version })),
+      ),
     });
     if (!accepted.schema) {
-      console.warn(describeAcceptance(accepted, 'the marketplace').join('\n'));
+      console.warn(
+        describeAcceptance(accepted, 'the marketplace', { name: listing.name || raw.meta?.name, id: listing.id }).join(
+          '\n',
+        ),
+      );
       // A template that declared a module this deployment lacks says so; anything else is broken.
       return {
         refused: missingRequiredModules(raw, (id) => moduleRegistry.has(id)).length
@@ -471,12 +532,12 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     }
 
     const templateId = reserveTemplateId(name.toLowerCase().replace(/\s+/g, '-'));
-    const schemaToSave: TemplateSchema = {
+    const schemaToSave: TemplateSchema = listed({
       ...deepClone(onScreen()),
       id: templateId,
       author: session.me()?.did,
       meta: { ...onScreen().meta, name },
-    };
+    });
 
     const schemaBlob = encodeTemplateFile(schemaToSave);
 
@@ -512,6 +573,46 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     } catch (error) {
       console.error('TemplateStore: saveTemplate error', error);
     }
+  }
+
+  /**
+   * Append a view's save to its log, in the dataset the view is in. Only a view has a log.
+   *
+   * Said and not thrown when it fails: the view is saved by then, and a save that reports failure
+   * for a template that was written would be the worse lie. The log then misses that one version.
+   */
+  async function logVersion(handle: SpaceDataset['handle'], schema: TemplateSchema, version: number): Promise<void> {
+    if (schema.meta?.role !== 'view' || !schema.id) return;
+    try {
+      await TemplateVersion.create(handle, {
+        template: schema.id,
+        version,
+        schema: asFileField(encodeTemplateFile(schema, { savedAt: platform.now(), version })),
+      });
+    } catch (error) {
+      console.error(`TemplateStore: could not log version ${version} of the view ${schema.id}`, error);
+    }
+  }
+
+  /** See the interface. */
+  async function versionsOf(template: TemplateSchema): Promise<TemplateVersionEntry[]> {
+    const handle = (template._fromSpace ? datasetStore.currentDataset() : datasetStore.rootDataset())?.handle;
+    if (!handle || !template.id) return [];
+    const records = await TemplateVersion.findAll(handle, { where: { template: template.id } });
+    const entries: TemplateVersionEntry[] = [];
+    for (const record of records) {
+      const schema = decodeTemplateFile<TemplateSchema>(record.schema);
+      if (schema) {
+        entries.push({
+          id: record.id,
+          version: record.version,
+          schema,
+          author: record.author,
+          at: millisOf(record.createdAt),
+        });
+      }
+    }
+    return entries.sort((a, b) => b.version - a.version || b.at - a.at);
   }
 
   /**
@@ -552,12 +653,12 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
       the two would never compare equal again — so the next change anybody made anywhere read as a
       change to this one.
     */
-    const schemaToSave: TemplateSchema = {
+    const schemaToSave: TemplateSchema = listed({
       ...(ensureNodeIds(deepClone(schema)) as TemplateSchema),
       id: templateId,
       author: session.me()?.did,
       meta: { ...schema.meta, name },
-    };
+    });
 
     const schemaBlob = encodeTemplateFile(schemaToSave);
 
@@ -570,6 +671,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
         existingTemplate.version = (existingTemplate.version || 1) + 1;
         noteOwnWrite(existingTemplate);
         await existingTemplate.save();
+        await logVersion(handle, schemaToSave, existingTemplate.version);
       } else {
         const data = {
           name: schemaToSave.meta.name,
@@ -583,6 +685,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
         const newTemplate = isSpace ? await Template.create(handle, data) : await createLibraryTemplate(handle, data);
         if (isSpace) noteOwnWrite(newTemplate);
         targetMap.set(templateId, newTemplate);
+        await logVersion(handle, schemaToSave, 1);
 
         changeInstalled((prev) => {
           const next = new Set(prev);
@@ -662,7 +765,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
 
     const cloned = deepClone(template);
     delete cloned._fromSpace;
-    const schemaToSave: TemplateSchema = { ...cloned, author: session.me()?.did };
+    const schemaToSave: TemplateSchema = listed({ ...cloned, author: session.me()?.did });
     // Timestamped, so re-persisting a schema already saved (after an undo, say) is a new file
     // rather than one the content-addressed store refuses as a duplicate.
     const schemaBlob = encodeTemplateFile(schemaToSave, { savedAt: platform.now() });
@@ -680,6 +783,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
       ownSaves.set(existing.id, String(existing.version));
       const dataset = (fromSpace ? datasetStore.currentDataset() : datasetStore.rootDataset())?.handle ?? library;
       await runEntityTransaction(dataset, (tx) => existing.save(tx.batchId));
+      await logVersion(dataset, schemaToSave, existing.version);
     } catch (error) {
       // Content-addressed store returns "Key already exists" when the blob
       // is already stored — this is expected and the data is persisted.
@@ -711,10 +815,12 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
   }
 
   /** See the interface. The same record and dataset `persistTemplate` writes. */
-  function storedAt(template: TemplateSchema): { dataset: unknown; recordId: string } | undefined {
+  function storedAt(template: TemplateSchema): StoredTemplate | undefined {
     const record = recordOfTemplate(template);
     const dataset = (template._fromSpace ? datasetStore.currentDataset() : datasetStore.rootDataset())?.handle;
-    return record && dataset ? { dataset, recordId: record.id } : undefined;
+    return record && dataset
+      ? { dataset, recordId: record.id, version: record.version || 1, origin: record.origin ?? '' }
+      : undefined;
   }
 
   /** See the interface. */
@@ -748,7 +854,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
       name: schema.meta.name,
       slug: templateId,
       content: {
-        schema: asFileField(encodeTemplateFile({ ...deepClone(schema), id: templateId })),
+        schema: asFileField(encodeTemplateFile(listed({ ...deepClone(schema), id: templateId }))),
         role: roleOf(schema),
       },
     });
@@ -771,7 +877,9 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
       icon: options.icon ?? schema.meta?.icon ?? '',
       slug: (options.slug || localId).trim().toLowerCase().replace(/\s+/g, '-'),
       content: {
-        schema: asFileField(encodeTemplateFile({ ...deepClone(schema), id: localId, author: session.me()?.did })),
+        schema: asFileField(
+          encodeTemplateFile(listed({ ...deepClone(schema), id: localId, author: session.me()?.did })),
+        ),
         ...(options.themeId !== undefined ? { themeId: options.themeId } : {}),
       },
       screenshots: options.screenshots,
@@ -792,6 +900,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     deleteTemplate,
     writeLibraryTemplates,
     writeSpaceTemplates,
+    forkIntoSpace,
     deleteRefusedTemplate,
     installTemplate,
     uninstallTemplate,
@@ -809,6 +918,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     publishToMarketplace,
     persistCurrentTemplate,
     persistTemplate,
+    versionsOf,
     storedAt,
     writtenElsewhere,
     operationLoading: flow.operationLoading,

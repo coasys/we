@@ -106,7 +106,7 @@ export function planNotes(plan: LocalAiPlan): string[] {
       `No measurements exist for this class of device (${plan.hardwareClass}), so the plan takes the smallest model for ${kinds}`,
     );
   }
-  if (plan.device) notes.push(`The node's settings hold local AI to ${backendLabel(plan.device)}`);
+  if (plan.device) notes.push(`Settings limit local AI to ${backendLabel(plan.device)}`);
   return notes;
 }
 
@@ -204,7 +204,7 @@ export function runtimeView(runtime: LocalAiRuntimeStatus): LocalAiRuntimeView {
   };
 }
 
-/** Everything the "This device" section shows, from what the backend last said. */
+/** Everything the "Local AI" section shows, from what the backend last said. */
 export interface LocalAiView {
   /** The machine and the plan have been read. */
   loaded: boolean;

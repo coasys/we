@@ -1,18 +1,19 @@
 {
   "version": 1,
   "contracts": {
-    "navigation": "0.4.0",
-    "view-state": "0.2.0",
-    "layout": "0.1.0",
+    "navigation": "0.5.0",
+    "view-state": "0.4.0",
+    "session": "0.2.0",
+    "layout": "0.2.0",
     "presence": "0.1.0",
-    "identity": "0.4.0",
-    "space-settings": "0.3.0",
-    "appearance": "0.3.0",
-    "vocabulary": "0.1.0",
-    "entities": "0.3.0",
-    "workflows": "0.2.0",
+    "identity": "0.5.0",
+    "space-settings": "0.6.0",
+    "appearance": "0.4.0",
+    "vocabulary": "0.2.0",
+    "record-types": "0.6.0",
+    "workflows": "0.6.0",
     "history": "0.1.0",
-    "shell": "0.3.0"
+    "shell": "0.7.0"
   },
   "worlds": {
     "community": {
@@ -1530,10 +1531,6 @@
                       }
                     },
                     "relations": {},
-                    "flag": {
-                      "predicate": "we://flag",
-                      "value": "we://shape/sighting"
-                    },
                     "extractable": true
                   }
                 }
@@ -1693,6 +1690,250 @@
           }
         }
       ]
+    },
+    "prunes": {
+      "me": "did:example:me",
+      "profiles": [
+        {
+          "did": "did:example:me",
+          "firstName": "Mae",
+          "lastName": "Rivers",
+          "handle": "mae"
+        },
+        {
+          "did": "did:example:ada",
+          "firstName": "Ada",
+          "lastName": "Lind",
+          "handle": "ada",
+          "bio": "Grows beans."
+        },
+        {
+          "did": "did:example:bo",
+          "handle": "bo"
+        }
+      ],
+      "spaces": [
+        {
+          "id": "garden",
+          "name": "Garden",
+          "shared": true,
+          "members": ["did:example:ada", "did:example:bo"],
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-garden",
+              "fields": {
+                "name": "Garden",
+                "description": "Plots and seeds",
+                "enabledViews": ["about", "cards", "boards"],
+                "moduleSettings": {
+                  "reader": {
+                    "density": "roomy"
+                  }
+                },
+                "defaultThemeId": "urn:example:theme-moss"
+              }
+            },
+            {
+              "entity": "Theme",
+              "id": "urn:example:theme-moss",
+              "fields": {
+                "name": "Moss",
+                "slug": "moss"
+              }
+            },
+            {
+              "entity": "Template",
+              "id": "urn:example:template-plots",
+              "fields": {
+                "name": "Plots",
+                "icon": "plant",
+                "schema": "{\"schemaVersion\":1,\"id\":\"plots\",\"type\":\"Column\",\"meta\":{\"name\":\"Plots\",\"description\":\"Beds and what is in them\",\"icon\":\"plant\"},\"children\":[]}"
+              }
+            }
+          ],
+          "models": [
+            {
+              "name": "Sighting",
+              "icon": "binoculars",
+              "description": "Something seen in the garden",
+              "manifest": {
+                "version": "1",
+                "entities": {
+                  "Sighting": {
+                    "extends": "WeNode",
+                    "properties": {
+                      "place": {
+                        "type": "string",
+                        "predicate": "we://shape/sighting/place",
+                        "required": true
+                      },
+                      "seenAt": {
+                        "type": "string",
+                        "predicate": "we://shape/sighting/seen_at"
+                      }
+                    },
+                    "relations": {},
+                    "extractable": true
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "orchard",
+          "name": "Orchard",
+          "shared": true,
+          "members": ["did:example:ada"],
+          "records": [
+            {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
+              "entity": "Space",
+              "id": "urn:example:space-orchard",
+              "fields": {
+                "name": "Orchard",
+                "description": "Trees",
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
+              }
+            }
+          ]
+        },
+        {
+          "id": "notebook",
+          "name": "Notebook",
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-notebook",
+              "fields": {
+                "name": "Notebook",
+                "description": "Mine alone",
+                "enabledViews": ["about"]
+              }
+            }
+          ]
+        }
+      ],
+      "own": [
+        {
+          "entity": "MutedAgent",
+          "id": "urn:example:muted-bo",
+          "fields": {
+            "did": "did:example:bo"
+          }
+        },
+        {
+          "entity": "Theme",
+          "id": "urn:example:theme-dusk",
+          "fields": {
+            "name": "Dusk",
+            "slug": "dusk"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-post",
+          "fields": {
+            "nodeId": "urn:example:post",
+            "spaceUuid": "garden",
+            "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
+          }
+        }
+      ],
+      "peers": [
+        {
+          "did": "did:example:ada",
+          "availability": "busy",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/cards"
+          }
+        },
+        {
+          "did": "did:example:bo",
+          "availability": "available",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/about"
+          },
+          "activities": [
+            {
+              "type": "typing",
+              "id": "urn:example:post"
+            }
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "id": "reader",
+          "name": "Reader",
+          "settings": [
+            {
+              "key": "compact",
+              "label": "Compact rows",
+              "type": "boolean",
+              "default": false,
+              "levels": ["agent-in-space"]
+            },
+            {
+              "key": "density",
+              "label": "Density",
+              "type": "enum",
+              "options": [
+                {
+                  "label": "Roomy",
+                  "value": "roomy"
+                },
+                {
+                  "label": "Tight",
+                  "value": "tight"
+                }
+              ],
+              "default": "tight",
+              "levels": ["space", "agent-in-space"]
+            }
+          ]
+        }
+      ],
+      "panels": [
+        {
+          "id": "inspector",
+          "title": "Inspector",
+          "home": "side",
+          "order": 0,
+          "node": {
+            "type": "span"
+          }
+        },
+        {
+          "id": "outline",
+          "title": "Outline",
+          "home": "side",
+          "order": 1,
+          "node": {
+            "type": "span"
+          }
+        }
+      ],
+      "prompts": "accept"
     },
     "workflows": {
       "me": "did:example:me",
@@ -2275,6 +2516,243 @@
       ],
       "app": {
         "pages": ["guide--welcome"]
+      }
+    },
+    "assisted": {
+      "me": "did:example:me",
+      "profiles": [
+        {
+          "did": "did:example:me",
+          "firstName": "Mae",
+          "lastName": "Rivers",
+          "handle": "mae"
+        },
+        {
+          "did": "did:example:ada",
+          "firstName": "Ada",
+          "lastName": "Lind",
+          "handle": "ada",
+          "bio": "Grows beans."
+        },
+        {
+          "did": "did:example:bo",
+          "handle": "bo"
+        }
+      ],
+      "spaces": [
+        {
+          "id": "garden",
+          "name": "Garden",
+          "shared": true,
+          "members": ["did:example:ada", "did:example:bo"],
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-garden",
+              "fields": {
+                "name": "Garden",
+                "description": "Plots and seeds",
+                "enabledViews": ["about", "cards", "boards"],
+                "moduleSettings": {
+                  "reader": {
+                    "density": "roomy"
+                  }
+                },
+                "defaultThemeId": "urn:example:theme-moss"
+              }
+            },
+            {
+              "entity": "Theme",
+              "id": "urn:example:theme-moss",
+              "fields": {
+                "name": "Moss",
+                "slug": "moss"
+              }
+            },
+            {
+              "entity": "Template",
+              "id": "urn:example:template-plots",
+              "fields": {
+                "name": "Plots",
+                "icon": "plant",
+                "schema": "{\"schemaVersion\":1,\"id\":\"plots\",\"type\":\"Column\",\"meta\":{\"name\":\"Plots\",\"description\":\"Beds and what is in them\",\"icon\":\"plant\"},\"children\":[]}"
+              }
+            }
+          ]
+        },
+        {
+          "id": "orchard",
+          "name": "Orchard",
+          "shared": true,
+          "members": ["did:example:ada"],
+          "records": [
+            {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
+              "entity": "Space",
+              "id": "urn:example:space-orchard",
+              "fields": {
+                "name": "Orchard",
+                "description": "Trees",
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
+              }
+            }
+          ]
+        },
+        {
+          "id": "notebook",
+          "name": "Notebook",
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-notebook",
+              "fields": {
+                "name": "Notebook",
+                "description": "Mine alone",
+                "enabledViews": ["about"]
+              }
+            }
+          ]
+        }
+      ],
+      "own": [
+        {
+          "entity": "MutedAgent",
+          "id": "urn:example:muted-bo",
+          "fields": {
+            "did": "did:example:bo"
+          }
+        },
+        {
+          "entity": "Theme",
+          "id": "urn:example:theme-dusk",
+          "fields": {
+            "name": "Dusk",
+            "slug": "dusk"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-post",
+          "fields": {
+            "nodeId": "urn:example:post",
+            "spaceUuid": "garden",
+            "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
+          }
+        }
+      ],
+      "peers": [
+        {
+          "did": "did:example:ada",
+          "availability": "busy",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/cards"
+          }
+        },
+        {
+          "did": "did:example:bo",
+          "availability": "available",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/about"
+          },
+          "activities": [
+            {
+              "type": "typing",
+              "id": "urn:example:post"
+            }
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "id": "reader",
+          "name": "Reader",
+          "settings": [
+            {
+              "key": "compact",
+              "label": "Compact rows",
+              "type": "boolean",
+              "default": false,
+              "levels": ["agent-in-space"]
+            },
+            {
+              "key": "density",
+              "label": "Density",
+              "type": "enum",
+              "options": [
+                {
+                  "label": "Roomy",
+                  "value": "roomy"
+                },
+                {
+                  "label": "Tight",
+                  "value": "tight"
+                }
+              ],
+              "default": "tight",
+              "levels": ["space", "agent-in-space"]
+            }
+          ]
+        },
+        {
+          "id": "sketch",
+          "name": "Sketch",
+          "panels": [
+            {
+              "name": "pad",
+              "title": "Sketch pad",
+              "icon": "pencil"
+            }
+          ],
+          "launchers": [
+            {
+              "key": "tips",
+              "icon": "lightbulb",
+              "label": "Drawing tips"
+            }
+          ]
+        }
+      ],
+      "panels": [
+        {
+          "id": "inspector",
+          "title": "Inspector",
+          "home": "side",
+          "order": 0,
+          "node": {
+            "type": "span"
+          }
+        },
+        {
+          "id": "outline",
+          "title": "Outline",
+          "home": "side",
+          "order": 1,
+          "node": {
+            "type": "span"
+          }
+        }
+      ],
+      "app": {
+        "pages": ["guide--welcome"],
+        "offersAssistant": true
       }
     },
     "declines": {
@@ -4331,8 +4809,14 @@
               "id": "urn:example:grant-mine",
               "fields": {
                 "role": "admin",
-                "agent": "did:example:me",
-                "revokedAt": "2026-01-01T00:00:00.000Z"
+                "agent": "did:example:me"
+              }
+            },
+            {
+              "entity": "RoleRevocation",
+              "id": "urn:example:revocation-mine",
+              "fields": {
+                "grant": "urn:example:grant-mine"
               }
             },
             {
@@ -4881,6 +5365,30 @@
                           "role": "admin"
                         }
                       ]
+                    },
+                    {
+                      "action": "RoleRevocation.create",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleRevocation.edit",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleRevocation.delete",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
                     }
                   ]
                 }
@@ -5187,6 +5695,30 @@
                     },
                     {
                       "action": "RoleGrant.delete",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleRevocation.create",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleRevocation.edit",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleRevocation.delete",
                       "by": [
                         {
                           "role": "admin"
@@ -6269,11 +6801,15 @@
           "type": "string",
           "default": ""
         },
-        "revokedAt": {
+        "role": {
           "type": "string",
           "default": ""
-        },
-        "role": {
+        }
+      }
+    },
+    "RoleRevocation": {
+      "properties": {
+        "grant": {
           "type": "string",
           "default": ""
         }
@@ -6290,6 +6826,9 @@
         },
         "avatar": {
           "type": "string"
+        },
+        "calendars": {
+          "type": "json"
         },
         "coverImage": {
           "type": "string"
@@ -6325,6 +6864,12 @@
         "name": {
           "type": "string",
           "default": ""
+        },
+        "placedViews": {
+          "type": "json"
+        },
+        "slotViews": {
+          "type": "json"
         },
         "taskWorkflowRule": {
           "type": "string",
@@ -7034,9 +7579,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -7105,9 +7647,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -7176,9 +7715,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -7257,10 +7793,7 @@
         "presence": ["roster"],
         "identity": ["members"],
         "space-settings": ["space", "policy"],
-        "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"]
+        "appearance": ["templates", "themes"]
       }
     },
     {
@@ -7489,9 +8022,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -7560,9 +8090,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -7768,6 +8295,55 @@
       }
     },
     {
+      "id": "view-state.drag-panel-unpressed",
+      "contract": "view-state",
+      "note": "A panel is dragged out by a press and opened where the pointer is released: called with none held, it opens no instance and follows no pointer.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["viewState.panelInstances"],
+      "action": "viewState.dragPanel",
+      "args": [
+        "inspector",
+        {
+          "record": "urn:example:post"
+        },
+        {
+          "x": 10,
+          "y": 20,
+          "pointerId": 1
+        }
+      ],
+      "before": {
+        "viewState.panelInstances": []
+      },
+      "after": {
+        "viewState.panelInstances": []
+      },
+      "events": {}
+    },
+    {
+      "id": "view-state.reveal-panel-none",
+      "contract": "view-state",
+      "note": "Revealing a page that is not open opens nothing: a second page is only ever opened by openPanel or a drag.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["viewState.panelInstances"],
+      "action": "viewState.revealPanel",
+      "args": [
+        "inspector",
+        {
+          "record": "urn:example:post"
+        }
+      ],
+      "before": {
+        "viewState.panelInstances": []
+      },
+      "after": {
+        "viewState.panelInstances": []
+      },
+      "events": {}
+    },
+    {
       "id": "view-state.scroll-to-id",
       "contract": "view-state",
       "note": "Scrolling is not state: nothing a contract reads changes.",
@@ -7966,6 +8542,25 @@
       }
     },
     {
+      "id": "layout.focus-in-lane",
+      "contract": "layout",
+      "note": "Moving focus into a lane is not state: nothing a contract reads changes.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["layout.layoutDirty", "layout.collapsedLanes"],
+      "action": "layout.focusInLane",
+      "args": ["side"],
+      "before": {
+        "layout.layoutDirty": false,
+        "layout.collapsedLanes": []
+      },
+      "after": {
+        "layout.layoutDirty": false,
+        "layout.collapsedLanes": []
+      },
+      "events": {}
+    },
+    {
       "id": "layout.reset-template-layout",
       "contract": "layout",
       "note": "Reset puts back every declared panel and unfolds every lane.",
@@ -8041,13 +8636,17 @@
           "main": {
             "at": null,
             "atIso": "",
-            "canPlay": false,
-            "from": null,
+            "canPlay": true,
+            "from": 1767225600000,
             "loop": false,
             "playing": false,
             "progress": 1,
             "speed": 2,
-            "to": null
+            "to": 1767312000000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8087,7 +8686,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8102,7 +8705,11 @@
             "playing": true,
             "progress": 0,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8136,7 +8743,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": null
+            "to": null,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8151,7 +8762,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": null
+            "to": null,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8193,7 +8808,11 @@
             "playing": true,
             "progress": 0,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8208,7 +8827,11 @@
             "playing": false,
             "progress": 0,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8248,7 +8871,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8263,7 +8890,11 @@
             "playing": true,
             "progress": 0,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8303,7 +8934,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8318,7 +8953,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8352,13 +8991,17 @@
           "main": {
             "at": null,
             "atIso": "",
-            "canPlay": false,
-            "from": null,
+            "canPlay": true,
+            "from": 1767225600000,
             "loop": false,
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": null
+            "to": 1798675200000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8367,13 +9010,17 @@
           "main": {
             "at": 1780315200000,
             "atIso": "2026-06-01T12:00:00.000Z",
-            "canPlay": false,
-            "from": null,
+            "canPlay": true,
+            "from": 1767225600000,
             "loop": false,
             "playing": false,
-            "progress": 1,
+            "progress": 0.41620879120879123,
             "speed": 1,
-            "to": null
+            "to": 1798675200000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8417,7 +9064,11 @@
             "playing": false,
             "progress": 0.5,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8432,7 +9083,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8472,7 +9127,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8487,7 +9146,11 @@
             "playing": false,
             "progress": 0.25,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8527,7 +9190,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8542,7 +9209,11 @@
             "playing": false,
             "progress": 1,
             "speed": 4,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8582,7 +9253,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8597,7 +9272,322 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
+          }
+        }
+      },
+      "events": {
+        "view-state": ["clock"]
+      }
+    },
+    {
+      "id": "view-state.set-view",
+      "contract": "view-state",
+      "note": "A range in view, given as ISO dates in either order: not kept inside the playing range, and the moment does not move.",
+      "world": "community",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "viewState.configure",
+          "args": [
+            "main",
+            {
+              "from": 0,
+              "to": 60000
+            }
+          ]
+        },
+        {
+          "action": "viewState.seek",
+          "args": ["main", 30000]
+        }
+      ],
+      "observe": ["viewState.clocks"],
+      "action": "viewState.setView",
+      "args": ["main", "2026-01-03T00:00:00.000Z", "2025-12-31T00:00:00.000Z"],
+      "before": {
+        "viewState.clocks": {
+          "main": {
+            "at": 30000,
+            "atIso": "1970-01-01T00:00:30.000Z",
+            "canPlay": true,
+            "from": 0,
+            "loop": false,
+            "playing": false,
+            "progress": 0.5,
+            "speed": 1,
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
+          }
+        }
+      },
+      "after": {
+        "viewState.clocks": {
+          "main": {
+            "at": 30000,
+            "atIso": "1970-01-01T00:00:30.000Z",
+            "canPlay": true,
+            "from": 0,
+            "loop": false,
+            "playing": false,
+            "progress": 0.5,
+            "speed": 1,
+            "to": 60000,
+            "viewFrom": 1767139200000,
+            "viewFromIso": "2025-12-31T00:00:00.000Z",
+            "viewTo": 1767398400000,
+            "viewToIso": "2026-01-03T00:00:00.000Z"
+          }
+        }
+      },
+      "events": {
+        "view-state": ["clock"]
+      }
+    },
+    {
+      "id": "view-state.set-view-null",
+      "contract": "view-state",
+      "note": "null for either end clears the range in view.",
+      "world": "community",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "viewState.configure",
+          "args": [
+            "main",
+            {
+              "from": 0,
+              "to": 60000
+            }
+          ]
+        },
+        {
+          "action": "viewState.setView",
+          "args": ["main", 0, 86400000]
+        }
+      ],
+      "observe": ["viewState.clocks"],
+      "action": "viewState.setView",
+      "args": ["main", null, 86400000],
+      "before": {
+        "viewState.clocks": {
+          "main": {
+            "at": null,
+            "atIso": "",
+            "canPlay": true,
+            "from": 0,
+            "loop": false,
+            "playing": false,
+            "progress": 1,
+            "speed": 1,
+            "to": 60000,
+            "viewFrom": 0,
+            "viewFromIso": "1970-01-01T00:00:00.000Z",
+            "viewTo": 86400000,
+            "viewToIso": "1970-01-02T00:00:00.000Z"
+          }
+        }
+      },
+      "after": {
+        "viewState.clocks": {
+          "main": {
+            "at": null,
+            "atIso": "",
+            "canPlay": true,
+            "from": 0,
+            "loop": false,
+            "playing": false,
+            "progress": 1,
+            "speed": 1,
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
+          }
+        }
+      },
+      "events": {
+        "view-state": ["clock"]
+      }
+    },
+    {
+      "id": "view-state.zoom-view",
+      "contract": "view-state",
+      "note": "With no view yet, zooming starts from the playing range, around its middle when no moment is set.",
+      "world": "community",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "viewState.configure",
+          "args": [
+            "main",
+            {
+              "from": 0,
+              "to": 60000
+            }
+          ]
+        }
+      ],
+      "observe": ["viewState.clocks"],
+      "action": "viewState.zoomView",
+      "args": ["main", 0.5],
+      "before": {
+        "viewState.clocks": {
+          "main": {
+            "at": null,
+            "atIso": "",
+            "canPlay": true,
+            "from": 0,
+            "loop": false,
+            "playing": false,
+            "progress": 1,
+            "speed": 1,
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
+          }
+        }
+      },
+      "after": {
+        "viewState.clocks": {
+          "main": {
+            "at": null,
+            "atIso": "",
+            "canPlay": true,
+            "from": 0,
+            "loop": false,
+            "playing": false,
+            "progress": 1,
+            "speed": 1,
+            "to": 60000,
+            "viewFrom": 15000,
+            "viewFromIso": "1970-01-01T00:00:15.000Z",
+            "viewTo": 45000,
+            "viewToIso": "1970-01-01T00:00:45.000Z"
+          }
+        }
+      },
+      "events": {
+        "view-state": ["clock"]
+      }
+    },
+    {
+      "id": "view-state.zoom-view-around",
+      "contract": "view-state",
+      "note": "Zooming keeps the moment given where it was.",
+      "world": "community",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "viewState.setView",
+          "args": ["main", 0, 100000]
+        }
+      ],
+      "observe": ["viewState.clocks"],
+      "action": "viewState.zoomView",
+      "args": ["main", 2, 25000],
+      "before": {
+        "viewState.clocks": {
+          "main": {
+            "at": null,
+            "atIso": "",
+            "canPlay": false,
+            "from": null,
+            "loop": false,
+            "playing": false,
+            "progress": 1,
+            "speed": 1,
+            "to": null,
+            "viewFrom": 0,
+            "viewFromIso": "1970-01-01T00:00:00.000Z",
+            "viewTo": 100000,
+            "viewToIso": "1970-01-01T00:01:40.000Z"
+          }
+        }
+      },
+      "after": {
+        "viewState.clocks": {
+          "main": {
+            "at": null,
+            "atIso": "",
+            "canPlay": false,
+            "from": null,
+            "loop": false,
+            "playing": false,
+            "progress": 1,
+            "speed": 1,
+            "to": null,
+            "viewFrom": -25000,
+            "viewFromIso": "1969-12-31T23:59:35.000Z",
+            "viewTo": 175000,
+            "viewToIso": "1970-01-01T00:02:55.000Z"
+          }
+        }
+      },
+      "events": {
+        "view-state": ["clock"]
+      }
+    },
+    {
+      "id": "view-state.pan-view",
+      "contract": "view-state",
+      "note": "Panning by a span moves the view and keeps its length; a negative span is earlier.",
+      "world": "community",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "viewState.setView",
+          "args": ["main", "2026-01-10", "2026-01-20"]
+        }
+      ],
+      "observe": ["viewState.clocks"],
+      "action": "viewState.panView",
+      "args": ["main", "-7d"],
+      "before": {
+        "viewState.clocks": {
+          "main": {
+            "at": null,
+            "atIso": "",
+            "canPlay": false,
+            "from": null,
+            "loop": false,
+            "playing": false,
+            "progress": 1,
+            "speed": 1,
+            "to": null,
+            "viewFrom": 1768003200000,
+            "viewFromIso": "2026-01-10T00:00:00.000Z",
+            "viewTo": 1768867200000,
+            "viewToIso": "2026-01-20T00:00:00.000Z"
+          }
+        }
+      },
+      "after": {
+        "viewState.clocks": {
+          "main": {
+            "at": null,
+            "atIso": "",
+            "canPlay": false,
+            "from": null,
+            "loop": false,
+            "playing": false,
+            "progress": 1,
+            "speed": 1,
+            "to": null,
+            "viewFrom": 1767398400000,
+            "viewFromIso": "2026-01-03T00:00:00.000Z",
+            "viewTo": 1768262400000,
+            "viewToIso": "2026-01-13T00:00:00.000Z"
           }
         }
       },
@@ -10243,6 +11233,49 @@
       }
     },
     {
+      "id": "session.read-signed-in",
+      "contract": "session",
+      "note": "Signed in, the sign-in step is past every screen, and the described step asks for nothing and offers nothing.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["session.signInStep", "session.signIn"],
+      "state": {
+        "session.signInStep": "ready",
+        "session.signIn": {
+          "actions": [],
+          "busy": false,
+          "error": "",
+          "fields": [],
+          "message": "",
+          "part": "",
+          "step": "ready",
+          "title": ""
+        }
+      }
+    },
+    {
+      "id": "session.answer-a-step-that-moved-on",
+      "contract": "session",
+      "note": "Answering a step with an action it no longer offers is refused as no-step, and changes nothing.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["session.signInStep"],
+      "action": "session.submitSignIn",
+      "args": ["unlock", {}],
+      "before": {
+        "session.signInStep": "ready"
+      },
+      "after": {
+        "session.signInStep": "ready"
+      },
+      "answer": {
+        "message": "That is not something this step offers any more.",
+        "status": "refused",
+        "why": "no-step"
+      },
+      "events": {}
+    },
+    {
       "id": "identity.read",
       "contract": "identity",
       "note": "Profiles as people published them, who is in the space, whom this person muted and what they read.",
@@ -10250,7 +11283,7 @@
       "address": "/space/garden",
       "observe": [
         "identity.ownProfile",
-        "identity.ownProfileLoaded",
+        "identity.ownProfileStatus",
         "identity.profiles",
         "identity.memberDids",
         "identity.ownDids",
@@ -10266,7 +11299,9 @@
           "lastName": "Rivers",
           "name": "Mae Rivers"
         },
-        "identity.ownProfileLoaded": true,
+        "identity.ownProfileStatus": {
+          "state": "ready"
+        },
         "identity.profiles": [
           {
             "bio": "Grows beans.",
@@ -10310,7 +11345,7 @@
       "note": "Somebody who published no name is still named: the name is assembled and never empty.",
       "world": "unnamed",
       "address": "/space/notebook",
-      "observe": ["identity.ownProfile", "identity.ownProfileLoaded", "identity.memberDids"],
+      "observe": ["identity.ownProfile", "identity.ownProfileStatus", "identity.memberDids"],
       "state": {
         "identity.ownProfile": {
           "bio": "",
@@ -10320,7 +11355,9 @@
           "lastName": "",
           "name": "Anonymous"
         },
-        "identity.ownProfileLoaded": true,
+        "identity.ownProfileStatus": {
+          "state": "ready"
+        },
         "identity.memberDids": ["did:example:me"]
       }
     },
@@ -10422,9 +11459,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -10459,9 +11493,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -10480,7 +11511,7 @@
           "space": "garden"
         },
         {
-          "dataset": "datasetStore.rootDataset"
+          "dataset": "weApp.spaces.rootDataset"
         }
       ],
       "before": {
@@ -10532,8 +11563,7 @@
       "observe": [
         "spaceSettings.currentSpace",
         "spaceSettings.canAdministerCurrentSpace",
-        "spaceSettings.spaceDefaultTemplateId",
-        "spaceSettings.spaceDefaultThemeId",
+        "spaceSettings.viewSlots",
         "spaceSettings.myModuleSettings"
       ],
       "state": {
@@ -10551,8 +11581,142 @@
           "name": "Garden"
         },
         "spaceSettings.canAdministerCurrentSpace": true,
-        "spaceSettings.spaceDefaultTemplateId": "",
-        "spaceSettings.spaceDefaultThemeId": "urn:example:theme-moss",
+        "spaceSettings.viewSlots": [
+          {
+            "accepts": {
+              "subject": "record"
+            },
+            "chosen": "",
+            "id": "inspector",
+            "label": "Inspector",
+            "options": [],
+            "recordOptions": [
+              {
+                "editable": false,
+                "entity": "StateOfAffair",
+                "fromSpace": false,
+                "icon": "flag",
+                "id": "project-management--goal",
+                "name": "Goal"
+              },
+              {
+                "editable": false,
+                "entity": "WorkItem",
+                "fromSpace": false,
+                "icon": "check-square",
+                "id": "project-management--item",
+                "name": "Work item"
+              }
+            ]
+          },
+          {
+            "accepts": {
+              "entity": "CollectionBlock",
+              "kind": "channel",
+              "subject": "record"
+            },
+            "chosen": "",
+            "id": "channel",
+            "label": "Channel",
+            "options": []
+          },
+          {
+            "accepts": {
+              "subject": "space"
+            },
+            "chosen": "",
+            "id": "flows",
+            "label": "Flows",
+            "options": []
+          },
+          {
+            "accepts": {
+              "entity": "CollectionBlock",
+              "kind": "canvas",
+              "subject": "record"
+            },
+            "chosen": "",
+            "id": "canvas",
+            "label": "Canvas",
+            "options": []
+          },
+          {
+            "accepts": {
+              "subject": "space"
+            },
+            "chosen": "",
+            "id": "channels",
+            "label": "Channels",
+            "options": []
+          },
+          {
+            "accepts": {
+              "subject": "space"
+            },
+            "chosen": "",
+            "id": "calls",
+            "label": "Calls",
+            "options": []
+          },
+          {
+            "accepts": {
+              "subject": "space"
+            },
+            "chosen": "",
+            "id": "people",
+            "label": "People",
+            "options": []
+          },
+          {
+            "accepts": {
+              "subject": "space"
+            },
+            "chosen": "",
+            "id": "plan",
+            "label": "Plan",
+            "options": [
+              {
+                "editable": false,
+                "fromSpace": false,
+                "icon": "tree-structure",
+                "id": "project-management--goals",
+                "name": "Goals"
+              },
+              {
+                "editable": false,
+                "fromSpace": false,
+                "icon": "list-numbers",
+                "id": "project-management--backlog",
+                "name": "Backlog"
+              },
+              {
+                "editable": false,
+                "fromSpace": false,
+                "icon": "kanban",
+                "id": "project-management--board",
+                "name": "Board"
+              }
+            ]
+          },
+          {
+            "accepts": {
+              "subject": "space"
+            },
+            "chosen": "",
+            "id": "dna",
+            "label": "Social DNA",
+            "options": []
+          },
+          {
+            "accepts": {
+              "subject": "agent"
+            },
+            "chosen": "",
+            "id": "person",
+            "label": "Person",
+            "options": []
+          }
+        ],
         "spaceSettings.myModuleSettings": [
           {
             "group": "reader",
@@ -10638,9 +11802,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -10650,17 +11811,11 @@
       "note": "Outside a space there is no space, and nothing to administer.",
       "world": "community",
       "address": "/settings",
-      "observe": [
-        "spaceSettings.currentSpace",
-        "spaceSettings.canAdministerCurrentSpace",
-        "spaceSettings.spaceDefaultTemplateId",
-        "spaceSettings.spaceDefaultThemeId"
-      ],
+      "observe": ["spaceSettings.currentSpace", "spaceSettings.canAdministerCurrentSpace", "spaceSettings.viewSlots"],
       "state": {
         "spaceSettings.currentSpace": null,
         "spaceSettings.canAdministerCurrentSpace": false,
-        "spaceSettings.spaceDefaultTemplateId": "",
-        "spaceSettings.spaceDefaultThemeId": ""
+        "spaceSettings.viewSlots": []
       }
     },
     {
@@ -11143,7 +12298,8 @@
                 "editable": true,
                 "icon": "plant",
                 "id": "plots",
-                "name": "Plots"
+                "name": "Plots",
+                "renders": []
               }
             ]
           },
@@ -11331,6 +12487,7 @@
         "appearance.currentSwitcherId": "plots"
       },
       "events": {
+        "space-settings": ["space"],
         "appearance": ["template", "theme"]
       }
     },
@@ -11364,6 +12521,7 @@
         ]
       },
       "events": {
+        "space-settings": ["space"],
         "appearance": ["template", "theme"]
       }
     },
@@ -11395,6 +12553,7 @@
         "appearance.currentThemeId": "urn:example:theme-moss"
       },
       "events": {
+        "space-settings": ["space"],
         "appearance": ["theme"]
       }
     },
@@ -11529,7 +12688,7 @@
       "note": "The states the community arranged come first, in its order; the rest follow by what each counts as, a withdrawn one listed but not offered.",
       "world": "vocabulary",
       "address": "/space/garden",
-      "observe": ["vocabulary.taskStates", "vocabulary.offeredTaskStates", "vocabulary.vocabularyLoaded"],
+      "observe": ["vocabulary.taskStates", "vocabulary.offeredTaskStates", "vocabulary.taskStatesStatus"],
       "state": {
         "vocabulary.taskStates": [
           {
@@ -11667,7 +12826,9 @@
             "slug": "waiting"
           }
         ],
-        "vocabulary.vocabularyLoaded": true
+        "vocabulary.taskStatesStatus": {
+          "state": "ready"
+        }
       }
     },
     {
@@ -12034,7 +13195,7 @@
       },
       "events": {
         "vocabulary": ["taskStates"],
-        "entities": ["entities"]
+        "record-types": ["recordTypes"]
       }
     },
     {
@@ -12685,7 +13846,7 @@
       },
       "events": {
         "vocabulary": ["taskStates"],
-        "entities": ["entities"]
+        "record-types": ["recordTypes"]
       }
     },
     {
@@ -12870,21 +14031,23 @@
       }
     },
     {
-      "id": "entities.as-declared",
-      "contract": "entities",
+      "id": "record-types.as-declared",
+      "contract": "record-types",
       "note": "A space that defined nothing: the built-in kinds, every class from where it is declared, and what a pass may write.",
       "world": "community",
       "address": "/space/garden",
       "observe": [
-        "entities.displays",
-        "entities.kinds",
-        "entities.creatable",
-        "entities.declared",
-        "entities.interpretable",
-        "entities.entitiesLoaded"
+        "recordTypes.displays",
+        "recordTypes.kinds",
+        "recordTypes.creatable",
+        "recordTypes.declared",
+        "recordTypes.spaceDefined",
+        "recordTypes.hintable",
+        "recordTypes.interpretable",
+        "recordTypes.declaredStatus"
       ],
       "state": {
-        "entities.displays": {
+        "recordTypes.displays": {
           "TaskBlock": {
             "entity": "TaskBlock",
             "fields": [
@@ -12930,7 +14093,7 @@
             "title": "title"
           }
         },
-        "entities.kinds": [
+        "recordTypes.kinds": [
           {
             "group": "Built in",
             "value": "AudioBlock"
@@ -13016,7 +14179,7 @@
             "value": "DividerBlock"
           }
         ],
-        "entities.creatable": [
+        "recordTypes.creatable": [
           {
             "group": "Built in",
             "value": "AudioBlock",
@@ -13088,7 +14251,7 @@
             "via": "form"
           }
         ],
-        "entities.declared": [
+        "recordTypes.declared": [
           {
             "name": "AgentSettings",
             "plumbing": true,
@@ -13102,6 +14265,11 @@
           {
             "name": "AudioBlock",
             "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "BundleListing",
+            "plumbing": true,
             "source": "core"
           },
           {
@@ -13215,6 +14383,11 @@
             "source": "core"
           },
           {
+            "name": "RoleRevocation",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
             "name": "Shape",
             "plumbing": true,
             "source": "core"
@@ -13270,6 +14443,11 @@
             "source": "core"
           },
           {
+            "name": "TemplateVersion",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
             "name": "TextBlock",
             "plumbing": false,
             "source": "core"
@@ -13298,28 +14476,39 @@
             "name": "WeNode",
             "plumbing": false,
             "source": "core"
+          },
+          {
+            "name": "Wiring",
+            "plumbing": true,
+            "source": "core"
           }
         ],
-        "entities.interpretable": ["EventBlock", "Relationship", "TaskBlock"],
-        "entities.entitiesLoaded": true
+        "recordTypes.spaceDefined": [],
+        "recordTypes.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"],
+        "recordTypes.interpretable": ["EventBlock", "Relationship", "TaskBlock"],
+        "recordTypes.declaredStatus": {
+          "state": "ready"
+        }
       }
     },
     {
-      "id": "entities.model-defined",
-      "contract": "entities",
+      "id": "record-types.model-defined",
+      "contract": "record-types",
       "note": "A kind the community defined is made first, drawn from its own declaration, and offered to a pass reading a conversation.",
       "world": "modelled",
       "address": "/space/garden",
       "observe": [
-        "entities.displays",
-        "entities.kinds",
-        "entities.creatable",
-        "entities.declared",
-        "entities.interpretable",
-        "entities.entitiesLoaded"
+        "recordTypes.displays",
+        "recordTypes.kinds",
+        "recordTypes.creatable",
+        "recordTypes.declared",
+        "recordTypes.spaceDefined",
+        "recordTypes.hintable",
+        "recordTypes.interpretable",
+        "recordTypes.declaredStatus"
       ],
       "state": {
-        "entities.displays": {
+        "recordTypes.displays": {
           "Sighting": {
             "entity": "Sighting",
             "fields": [
@@ -13385,7 +14574,7 @@
             "title": "title"
           }
         },
-        "entities.kinds": [
+        "recordTypes.kinds": [
           {
             "group": "This space",
             "value": "Sighting"
@@ -13475,7 +14664,7 @@
             "value": "DividerBlock"
           }
         ],
-        "entities.creatable": [
+        "recordTypes.creatable": [
           {
             "group": "This space",
             "value": "Sighting",
@@ -13552,7 +14741,7 @@
             "via": "form"
           }
         ],
-        "entities.declared": [
+        "recordTypes.declared": [
           {
             "name": "Sighting",
             "plumbing": false,
@@ -13571,6 +14760,11 @@
           {
             "name": "AudioBlock",
             "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "BundleListing",
+            "plumbing": true,
             "source": "core"
           },
           {
@@ -13684,6 +14878,11 @@
             "source": "core"
           },
           {
+            "name": "RoleRevocation",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
             "name": "Shape",
             "plumbing": true,
             "source": "core"
@@ -13739,6 +14938,11 @@
             "source": "core"
           },
           {
+            "name": "TemplateVersion",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
             "name": "TextBlock",
             "plumbing": false,
             "source": "core"
@@ -13767,19 +14971,36 @@
             "name": "WeNode",
             "plumbing": false,
             "source": "core"
+          },
+          {
+            "name": "Wiring",
+            "plumbing": true,
+            "source": "core"
           }
         ],
-        "entities.interpretable": ["EventBlock", "Relationship", "TaskBlock", "Sighting"],
-        "entities.entitiesLoaded": true
+        "recordTypes.spaceDefined": [
+          {
+            "description": "Something seen in the garden",
+            "icon": "binoculars",
+            "name": "Sighting",
+            "problems": [],
+            "version": 1
+          }
+        ],
+        "recordTypes.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"],
+        "recordTypes.interpretable": ["EventBlock", "Relationship", "TaskBlock", "Sighting"],
+        "recordTypes.declaredStatus": {
+          "state": "ready"
+        }
       }
     },
     {
-      "id": "entities.vocabulary-change-redraws-status",
-      "contract": "entities",
+      "id": "record-types.vocabulary-change-redraws-status",
+      "contract": "record-types",
       "note": "A state the community names is one a task’s status offers at once.",
       "world": "vocabulary",
       "address": "/space/garden",
-      "observe": ["entities.displays"],
+      "observe": ["recordTypes.displays"],
       "action": "ops.core.createTaskState",
       "args": [
         {
@@ -13789,7 +15010,7 @@
         }
       ],
       "before": {
-        "entities.displays": {
+        "recordTypes.displays": {
           "TaskBlock": {
             "entity": "TaskBlock",
             "fields": [
@@ -13837,7 +15058,7 @@
         }
       },
       "after": {
-        "entities.displays": {
+        "recordTypes.displays": {
           "TaskBlock": {
             "entity": "TaskBlock",
             "fields": [
@@ -13886,7 +15107,7 @@
       },
       "events": {
         "vocabulary": ["taskStates"],
-        "entities": ["entities"]
+        "record-types": ["recordTypes"]
       }
     },
     {
@@ -13898,7 +15119,7 @@
       "observe": [
         "workflows.workflowsAvailable",
         "workflows.list",
-        "workflows.listLoaded",
+        "workflows.listStatus",
         "workflows.runs",
         "workflows.byRecord",
         "workflows.details"
@@ -13979,7 +15200,9 @@
             ]
           }
         ],
-        "workflows.listLoaded": true,
+        "workflows.listStatus": {
+          "state": "ready"
+        },
         "workflows.runs": {
           "review": [
             {
@@ -14037,6 +15260,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14055,6 +15279,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14134,7 +15359,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -14196,6 +15423,7 @@
                     "mine": true,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -14221,6 +15449,7 @@
                     "mine": false,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -14236,7 +15465,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -14273,7 +15504,7 @@
         "workflows.capabilities": {
           "contention": "first",
           "enforcement": "server",
-          "requirements": ["approvals", "evidence"],
+          "requirements": ["approvals", "evidence", "consensus", "completion", "runs"],
           "sealedEvidence": false
         }
       }
@@ -14345,6 +15576,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14363,6 +15595,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14449,6 +15682,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14475,6 +15709,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14568,6 +15803,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14586,6 +15822,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14666,6 +15903,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14684,6 +15922,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14706,7 +15945,12 @@
           ]
         }
       },
-      "answer": "moved",
+      "answer": {
+        "status": "done",
+        "value": {
+          "outcome": "moved"
+        }
+      },
       "events": {
         "workflows": ["workflows", "runs"]
       }
@@ -14778,6 +16022,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14796,6 +16041,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14887,6 +16133,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14905,6 +16152,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14931,6 +16179,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14943,7 +16192,11 @@
           ]
         }
       },
-      "answer": "waiting",
+      "answer": {
+        "outcome": "waiting",
+        "status": "pending",
+        "why": "approvals"
+      },
       "events": {
         "workflows": ["workflows", "runs"]
       }
@@ -15015,6 +16268,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15033,6 +16287,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15108,6 +16363,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15140,9 +16396,452 @@
           ]
         }
       },
-      "answer": "moved",
+      "answer": {
+        "status": "done",
+        "value": {
+          "outcome": "moved"
+        }
+      },
       "events": {
         "workflows": ["workflows", "runs"]
+      }
+    },
+    {
+      "id": "workflows.reject",
+      "contract": "workflows",
+      "note": "Voting against a move somebody else asked for is recorded beside their ask, and the move still waits.",
+      "world": "workflows",
+      "address": "/space/garden",
+      "observe": ["workflows.runs", "workflows.byRecord"],
+      "action": "workflows.reject",
+      "args": ["signoff", "urn:example:task-t2", "agreed"],
+      "before": {
+        "workflows.runs": {
+          "review": [
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "draft",
+              "waiting": []
+            },
+            {
+              "record": "urn:example:task-t3",
+              "stalled": false,
+              "state": "published",
+              "waiting": []
+            }
+          ],
+          "signoff": [
+            {
+              "record": "urn:example:task-t2",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "to": "agreed"
+                }
+              ]
+            },
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ]
+            }
+          ]
+        },
+        "workflows.byRecord": {
+          "urn:example:task-t1": [
+            {
+              "asks": [],
+              "next": ["published"],
+              "stalled": false,
+              "state": "draft",
+              "waiting": 0,
+              "workflow": "review"
+            },
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:me"],
+                  "mine": true,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t2": [
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "mine": false,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t3": [
+            {
+              "asks": [],
+              "next": [],
+              "stalled": false,
+              "state": "published",
+              "waiting": 0,
+              "workflow": "review"
+            }
+          ]
+        }
+      },
+      "after": {
+        "workflows.runs": {
+          "review": [
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "draft",
+              "waiting": []
+            },
+            {
+              "record": "urn:example:task-t3",
+              "stalled": false,
+              "state": "published",
+              "waiting": []
+            }
+          ],
+          "signoff": [
+            {
+              "record": "urn:example:task-t2",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "rejecters": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ]
+            },
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ]
+            }
+          ]
+        },
+        "workflows.byRecord": {
+          "urn:example:task-t1": [
+            {
+              "asks": [],
+              "next": ["published"],
+              "stalled": false,
+              "state": "draft",
+              "waiting": 0,
+              "workflow": "review"
+            },
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:me"],
+                  "mine": true,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t2": [
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "mine": false,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t3": [
+            {
+              "asks": [],
+              "next": [],
+              "stalled": false,
+              "state": "published",
+              "waiting": 0,
+              "workflow": "review"
+            }
+          ]
+        }
+      },
+      "answer": {
+        "outcome": "already-approved",
+        "status": "pending",
+        "why": "approvals"
+      },
+      "events": {
+        "workflows": ["workflows", "runs"]
+      }
+    },
+    {
+      "id": "workflows.abstain",
+      "contract": "workflows",
+      "note": "Abstaining on a move somebody else asked for is neither for nor against it: the move still waits.",
+      "world": "workflows",
+      "address": "/space/garden",
+      "observe": ["workflows.runs", "workflows.byRecord"],
+      "action": "workflows.abstain",
+      "args": ["signoff", "urn:example:task-t2", "agreed"],
+      "before": {
+        "workflows.runs": {
+          "review": [
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "draft",
+              "waiting": []
+            },
+            {
+              "record": "urn:example:task-t3",
+              "stalled": false,
+              "state": "published",
+              "waiting": []
+            }
+          ],
+          "signoff": [
+            {
+              "record": "urn:example:task-t2",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "to": "agreed"
+                }
+              ]
+            },
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ]
+            }
+          ]
+        },
+        "workflows.byRecord": {
+          "urn:example:task-t1": [
+            {
+              "asks": [],
+              "next": ["published"],
+              "stalled": false,
+              "state": "draft",
+              "waiting": 0,
+              "workflow": "review"
+            },
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:me"],
+                  "mine": true,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t2": [
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "mine": false,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t3": [
+            {
+              "asks": [],
+              "next": [],
+              "stalled": false,
+              "state": "published",
+              "waiting": 0,
+              "workflow": "review"
+            }
+          ]
+        }
+      },
+      "after": {
+        "workflows.runs": {
+          "review": [
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "draft",
+              "waiting": []
+            },
+            {
+              "record": "urn:example:task-t3",
+              "stalled": false,
+              "state": "published",
+              "waiting": []
+            }
+          ],
+          "signoff": [
+            {
+              "record": "urn:example:task-t2",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "abstainers": ["did:example:me"],
+                  "approvers": ["did:example:ada"],
+                  "to": "agreed"
+                }
+              ]
+            },
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ]
+            }
+          ]
+        },
+        "workflows.byRecord": {
+          "urn:example:task-t1": [
+            {
+              "asks": [],
+              "next": ["published"],
+              "stalled": false,
+              "state": "draft",
+              "waiting": 0,
+              "workflow": "review"
+            },
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:me"],
+                  "mine": true,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t2": [
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "mine": false,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t3": [
+            {
+              "asks": [],
+              "next": [],
+              "stalled": false,
+              "state": "published",
+              "waiting": 0,
+              "workflow": "review"
+            }
+          ]
+        }
+      },
+      "answer": {
+        "outcome": "already-approved",
+        "status": "pending",
+        "why": "approvals"
+      },
+      "events": {
+        "workflows": ["runs"]
       }
     },
     {
@@ -15212,6 +16911,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15230,6 +16930,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15315,6 +17016,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15585,7 +17287,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -15647,6 +17351,7 @@
                     "mine": true,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -15672,6 +17377,7 @@
                     "mine": false,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -15687,7 +17393,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -15834,7 +17542,9 @@
             "editable": true,
             "entities": ["TaskBlock"],
             "records": [],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -15914,7 +17624,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -15976,6 +17688,7 @@
                     "mine": true,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -16001,6 +17714,7 @@
                     "mine": false,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -16016,7 +17730,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -16334,6 +18050,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -16352,6 +18069,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -16445,6 +18163,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -16461,6 +18180,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "done"
                 }
               ],
@@ -16481,6 +18201,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -16503,7 +18224,11 @@
           ]
         }
       },
-      "answer": "waiting",
+      "answer": {
+        "outcome": "waiting",
+        "status": "pending",
+        "why": "approvals"
+      },
       "events": {
         "workflows": ["workflows", "runs"]
       }
@@ -16649,6 +18374,90 @@
       },
       "events": {
         "shell": ["spaceSettings"]
+      }
+    },
+    {
+      "id": "shell.open-assistant",
+      "contract": "shell",
+      "note": "Opening the assistant.",
+      "world": "assisted",
+      "address": "/space/garden",
+      "observe": ["shell.assistantOpen"],
+      "action": "shell.openAssistant",
+      "args": [],
+      "before": {
+        "shell.assistantOpen": false
+      },
+      "after": {
+        "shell.assistantOpen": true
+      },
+      "events": {
+        "shell": ["assistant"]
+      }
+    },
+    {
+      "id": "shell.close-assistant",
+      "contract": "shell",
+      "note": "Closing the assistant.",
+      "world": "assisted",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "shell.openAssistant",
+          "args": []
+        }
+      ],
+      "observe": ["shell.assistantOpen"],
+      "action": "shell.closeAssistant",
+      "args": [],
+      "before": {
+        "shell.assistantOpen": true
+      },
+      "after": {
+        "shell.assistantOpen": false
+      },
+      "events": {
+        "shell": ["assistant"]
+      }
+    },
+    {
+      "id": "shell.toggle-assistant",
+      "contract": "shell",
+      "note": "The way into the assistant: open when closed.",
+      "world": "assisted",
+      "address": "/space/garden",
+      "observe": ["shell.assistantOpen"],
+      "action": "shell.toggleAssistant",
+      "args": [],
+      "before": {
+        "shell.assistantOpen": false
+      },
+      "after": {
+        "shell.assistantOpen": true
+      },
+      "events": {
+        "shell": ["assistant"]
+      }
+    },
+    {
+      "id": "shell.assistant-nothing-unseen",
+      "contract": "shell",
+      "note": "With no conversation holding anything unseen, there is no mark for the way in or for any place.",
+      "world": "assisted",
+      "address": "/space/garden",
+      "observe": ["shell.assistantNotice", "shell.assistantNotices"],
+      "action": "shell.openAssistant",
+      "args": [],
+      "before": {
+        "shell.assistantNotice": null,
+        "shell.assistantNotices": {}
+      },
+      "after": {
+        "shell.assistantNotice": null,
+        "shell.assistantNotices": {}
+      },
+      "events": {
+        "shell": ["assistant"]
       }
     },
     {
@@ -16872,6 +18681,113 @@
         ]
       },
       "events": {}
+    },
+    {
+      "id": "shell.open-model-editor",
+      "contract": "shell",
+      "note": "Asking for the host’s model editor makes, changes and removes no model.",
+      "world": "modelled",
+      "address": "/space/garden",
+      "observe": ["shell.activeView", "recordTypes.spaceDefined"],
+      "action": "shell.openRecordTypeEditor",
+      "args": [
+        {
+          "$read": ["recordTypes.spaceDefined", 0, "id"]
+        }
+      ],
+      "before": {
+        "shell.activeView": "",
+        "recordTypes.spaceDefined": [
+          {
+            "description": "Something seen in the garden",
+            "icon": "binoculars",
+            "name": "Sighting",
+            "problems": [],
+            "version": 1
+          }
+        ]
+      },
+      "after": {
+        "shell.activeView": "",
+        "recordTypes.spaceDefined": [
+          {
+            "description": "Something seen in the garden",
+            "icon": "binoculars",
+            "name": "Sighting",
+            "problems": [],
+            "version": 1
+          }
+        ]
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.open-model-hints",
+      "contract": "shell",
+      "note": "Asking for the host’s AI hints dialog changes no model.",
+      "world": "modelled",
+      "address": "/space/garden",
+      "observe": ["shell.activeView", "recordTypes.spaceDefined", "recordTypes.hintable"],
+      "action": "shell.openRecordTypeHints",
+      "args": ["TaskBlock"],
+      "before": {
+        "shell.activeView": "",
+        "recordTypes.spaceDefined": [
+          {
+            "description": "Something seen in the garden",
+            "icon": "binoculars",
+            "name": "Sighting",
+            "problems": [],
+            "version": 1
+          }
+        ],
+        "recordTypes.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"]
+      },
+      "after": {
+        "shell.activeView": "",
+        "recordTypes.spaceDefined": [
+          {
+            "description": "Something seen in the garden",
+            "icon": "binoculars",
+            "name": "Sighting",
+            "problems": [],
+            "version": 1
+          }
+        ],
+        "recordTypes.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"]
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.delete-model",
+      "contract": "shell",
+      "note": "A model the person agrees to delete leaves the community’s own.",
+      "world": "prunes",
+      "address": "/space/garden",
+      "observe": ["recordTypes.spaceDefined"],
+      "action": "shell.deleteRecordType",
+      "args": [
+        {
+          "$read": ["recordTypes.spaceDefined", 0, "id"]
+        }
+      ],
+      "before": {
+        "recordTypes.spaceDefined": [
+          {
+            "description": "Something seen in the garden",
+            "icon": "binoculars",
+            "name": "Sighting",
+            "problems": [],
+            "version": 1
+          }
+        ]
+      },
+      "after": {
+        "recordTypes.spaceDefined": []
+      },
+      "events": {
+        "record-types": ["recordTypes"]
+      }
     },
     {
       "id": "shell.launchers-as-joined",
@@ -17286,7 +19202,7 @@
     {
       "id": "navigation.join-agreed",
       "contract": "navigation",
-      "note": "Agreed to, joining a space the person holds already puts it on screen; going to its pages is the template’s next call.",
+      "note": "Agreed to, joining a space the person holds already goes to it, as navigateToSpace would; going to one of its pages is the template’s next call.",
       "world": "accepts",
       "address": "/space/garden",
       "observe": [
@@ -17354,11 +19270,11 @@
         ]
       },
       "after": {
-        "navigation.currentPath": "/space/garden",
-        "navigation.segments": ["space", "garden"],
+        "navigation.currentPath": "/space/orchard",
+        "navigation.segments": ["space", "orchard"],
         "navigation.templateSegments": [],
         "navigation.params": {},
-        "navigation.spacePath": "/space/garden",
+        "navigation.spacePath": "/space/orchard",
         "shell.spaces": [
           {
             "avatar": "",
@@ -17408,14 +19324,11 @@
         ]
       },
       "events": {
-        "navigation": ["space"],
+        "navigation": ["address", "space"],
         "presence": ["roster"],
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -17758,11 +19671,70 @@
                   "role": "admin"
                 }
               ]
+            },
+            {
+              "action": "RoleRevocation.create",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "RoleRevocation.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "RoleRevocation.delete",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "Wiring.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "Bundle.install",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "Bundle.uninstall",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
             }
           ],
           "preset": "open",
           "roles": ["admin"]
         }
+      }
+    },
+    {
+      "id": "space-settings.wirings",
+      "contract": "space-settings",
+      "note": "Which roles fill each installed app’s slots in the space on screen: none here, since no app in it declares any.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["spaceSettings.wirings"],
+      "state": {
+        "spaceSettings.wirings": []
       }
     },
     {
@@ -17911,6 +19883,49 @@
       "observe": ["shell.activeView"],
       "action": "shell.startFresh",
       "args": [],
+      "before": {
+        "shell.activeView": ""
+      },
+      "after": {
+        "shell.activeView": ""
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.start-view",
+      "contract": "shell",
+      "note": "Asking for the host’s dialog for a new view for a slot makes nothing.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView"],
+      "action": "shell.startView",
+      "args": [
+        {
+          "id": "flow",
+          "label": "Flow",
+          "accepts": {
+            "subject": "record",
+            "entity": "Workflow"
+          }
+        }
+      ],
+      "before": {
+        "shell.activeView": ""
+      },
+      "after": {
+        "shell.activeView": ""
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.edit-view",
+      "contract": "shell",
+      "note": "Asking to edit a view the space does not have opens nothing, and changes nothing a template reads.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView"],
+      "action": "shell.editView",
+      "args": ["no-such-view"],
       "before": {
         "shell.activeView": ""
       },
@@ -18466,6 +20481,7 @@
         "history.of": {}
       },
       "events": {
+        "space-settings": ["space"],
         "appearance": ["template", "theme"],
         "history": ["history"]
       }

@@ -6,14 +6,17 @@
  *
  * A store action that stops telling its readers it changed, or changes the wrong thing, fails the
  * case naming it. So does a case edited in `src/cases/contracts.ts` without re-recording.
+ *
+ * This file runs the first part of the cases; `contracts-2.test.tsx` to `contracts-4.test.tsx` run
+ * the others (`support/contractParts.ts`).
  */
 import { HOST_CONTRACTS } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { runContractCase, worldEntities } from '../../../app-shell/tests/support/contractHost.ts';
-import { solidContractHost } from '../../../app-shell/tests/support/contractHostSolid.ts';
+import { worldEntities } from '../../../app-shell/tests/support/contractHost.ts';
 import { CONTRACT_CASES, CONTRACT_WORLDS, contractWorldEntities } from '../src/cases/contracts';
-import { contractRun, contractVectorInput, contractVectorOutcome, readContractVectors } from '../src/contracts';
+import { contractVectorInput, readContractVectors } from '../src/contracts';
+import { itContractCases } from './support/contractParts';
 
 const file = readContractVectors();
 
@@ -28,15 +31,5 @@ describe('contract vectors re-record to the committed content', () => {
     expect(file.entities).toEqual(worldEntities(contractWorldEntities()));
   });
 
-  for (const vector of file.cases) {
-    it(
-      vector.id,
-      async () => {
-        expect(await runContractCase(contractRun(contractVectorInput(vector), file.worlds), solidContractHost)).toEqual(
-          contractVectorOutcome(vector),
-        );
-      },
-      30_000,
-    );
-  }
+  itContractCases(0);
 });

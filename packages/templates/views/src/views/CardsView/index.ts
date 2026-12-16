@@ -34,7 +34,7 @@ const NON_BLOCK_CONTENT_TYPES = [
 ];
 
 export const cardsView: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Cards',
     description: 'Everything in the space as a filterable, sortable feed — posts, people, calls and the rest',
@@ -55,11 +55,49 @@ export const cardsView: TemplateSchema = {
       them off.
     */
     requires: {
-      contracts: ['navigation', 'view-state', 'presence', 'identity', 'space-settings', 'appearance', 'entities'],
-      optionalContracts: ['shell'],
-      functions: ['reactions', 'permissions'],
-      modules: ['call'],
-      optionalModules: ['transcribe', 'flux'],
+      recordTypes: {
+        AudioBlock: 'we://AudioBlock',
+        CalloutBlock: 'we://CalloutBlock',
+        CodeBlock: 'we://CodeBlock',
+        CollectionBlock: 'we://CollectionBlock',
+        EmbedBlock: 'we://EmbedBlock',
+        EventBlock: 'we://EventBlock',
+        FileBlock: 'we://FileBlock',
+        ImageBlock: 'we://ImageBlock',
+        LinkBlock: 'we://LinkBlock',
+        LocationBlock: 'we://LocationBlock',
+        SignalType: 'we://SignalType',
+        Space: 'we://Space',
+        TagBlock: 'we://TagBlock',
+        TaskBlock: 'we://TaskBlock',
+        Template: 'we://Template',
+        TextBlock: 'we://TextBlock',
+        Theme: 'we://Theme',
+        VideoBlock: 'we://VideoBlock',
+      },
+      operations: {
+        'core.createSignalType': 'we://operations/createSignalType',
+        'core.deletePost': 'we://operations/deletePost',
+        'core.deleteRecords': 'we://operations/deleteRecords',
+        'core.upsertSignal': 'we://operations/upsertSignal',
+        'core.withdrawSignal': 'we://operations/withdrawSignal',
+      },
+      catalogs: { core: '^1' },
+      contracts: {
+        navigation: '^0.5',
+        'view-state': '^0.4',
+        presence: '^0.1',
+        identity: '^0.5',
+        'space-settings': '^0.6',
+        appearance: '^0.4',
+        'record-types': '^0.6',
+        'we://app/content': '^0.1',
+        'we://app/templates': '^0.1',
+      },
+      optionalContracts: { shell: '^0.7' },
+      functions: { reactions: '^0.1', permissions: '^0.6' },
+      modules: { call: '*' },
+      optionalModules: { transcribe: '*', flux: '*' },
     },
   },
   $localState: {

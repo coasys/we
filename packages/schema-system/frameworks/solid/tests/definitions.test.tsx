@@ -24,6 +24,12 @@ const registry: ComponentRegistry = { Stack };
 
 const draw = (node: SchemaNode) => render(() => RenderSchema({ node, stores: {} as any, registry }) as any);
 
+/**
+ * What a tree draws, without the ids its wrappers carry: compaction gives a shape and its uses ids
+ * the plain tree never had, and an id is which node it is, not what is drawn.
+ */
+const drawn = (node: SchemaNode) => draw(node).container.innerHTML.replace(/ data-we-node-id="[^"]*"/g, '');
+
 /** Big enough to clear the hoisting threshold, so the fixtures exercise the real default. */
 const panel = (title: string): SchemaNode => ({
   type: 'Stack',
@@ -40,7 +46,7 @@ describe('rendering a template that carries definitions', () => {
     const { schema, hoisted } = compactDefinitions(plain);
     expect(hoisted).toBe(1); // Otherwise the comparison below proves nothing.
 
-    expect(draw(schema).container.innerHTML).toBe(draw(plain).container.innerHTML);
+    expect(drawn(schema)).toBe(drawn(plain));
   });
 
   it('draws definitions that reference other definitions', () => {
@@ -50,7 +56,7 @@ describe('rendering a template that carries definitions', () => {
     const { schema, hoisted } = compactDefinitions(plain);
     expect(hoisted).toBeGreaterThan(1);
 
-    expect(draw(schema).container.innerHTML).toBe(draw(plain).container.innerHTML);
+    expect(drawn(schema)).toBe(drawn(plain));
   });
 
   it('draws a shape referenced from inside a control-flow branch', () => {
@@ -66,7 +72,7 @@ describe('rendering a template that carries definitions', () => {
     const { schema, hoisted } = compactDefinitions(plain);
     expect(hoisted).toBe(1);
 
-    expect(draw(schema).container.innerHTML).toBe(draw(plain).container.innerHTML);
+    expect(drawn(schema)).toBe(drawn(plain));
   });
 });
 

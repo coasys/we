@@ -8,8 +8,8 @@
  * placement already has (the reader's arrangement, then the template's, then the module's bid):
  *
  * 1. **The template's own map** (`meta.recordViews`): the app's opinion of how its records look.
- * 2. **Any view available here that says it draws the type** (`meta.draws`): one a module, a bundle
- *    or the space brings.
+ * 2. **Any view available here that says it draws the type** (`meta.draws`, a record subject): one a
+ *    module, a bundle or the space brings.
  * 3. **The generic page.**
  *
  * A community choosing a view per type is a rung that would sit between 1 and 2; not yet.
@@ -28,8 +28,15 @@
  * record carries the kind in the address (`?kind=call`), since a route cannot read a field of the
  * record it has not loaded yet. A view for the kind wins over one for the whole entity.
  */
-import type { RecordViewDraws, SchemaNode, TemplateSchema } from './types';
+import type { SchemaNode, TemplateSchema } from './types';
 import type { ResolvedView } from './viewRoutes';
+import { drawsOf, viewBody } from './viewSlots';
+
+/** What a record view draws: an entity, and optionally one kind of it. */
+interface RecordDraws {
+  entity: string;
+  kind?: string;
+}
 
 /** A view that can draw a type, with the type it draws. */
 export interface RecordViewCandidate {
@@ -39,27 +46,10 @@ export interface RecordViewCandidate {
 }
 
 /** `'Entity'` or `'Entity:kind'` — how `meta.recordViews` names a type. */
-export function parseRecordViewKey(key: string): RecordViewDraws | null {
+export function parseRecordViewKey(key: string): RecordDraws | null {
   const [entity, kind, ...rest] = key.split(':');
   if (!entity || rest.length || !/^[A-Z][A-Za-z0-9]*$/.test(entity)) return null;
   return kind ? { entity, kind } : { entity };
-}
-
-const TEMPLATE_ONLY = [
-  'id',
-  'meta',
-  'author',
-  'templateVersion',
-  'schemaVersion',
-  '_fromSpace',
-  '_fromStranger',
-] as const;
-
-/** A view template as the body of a route: its own root, without the template's bookkeeping. */
-function asBody(view: TemplateSchema): SchemaNode {
-  const body = { ...view } as Record<string, unknown>;
-  for (const key of TEMPLATE_ONLY) delete body[key];
-  return body;
 }
 
 /**
@@ -73,7 +63,7 @@ export function recordViewCandidates(
 ): RecordViewCandidate[] {
   const found: RecordViewCandidate[] = [];
   const taken = new Set<string>();
-  const add = (draws: RecordViewDraws, node: SchemaNode) => {
+  const add = (draws: RecordDraws, node: SchemaNode) => {
     const key = `${draws.entity}:${draws.kind ?? ''}`;
     if (taken.has(key)) return;
     taken.add(key);
@@ -85,14 +75,16 @@ export function recordViewCandidates(
     if (!draws) continue;
     if (typeof value === 'string') {
       const view = views.find((candidate) => candidate.id === value);
-      if (view) add(draws, asBody(view.schema));
+      if (view) add(draws, viewBody(view.schema));
     } else if (value && typeof value === 'object') {
       add(draws, value);
     }
   }
   for (const view of views) {
-    const draws = view.schema.meta?.draws;
-    if (draws?.entity) add(draws, asBody(view.schema));
+    for (const draws of drawsOf(view.schema)) {
+      if (draws.subject === 'record' && draws.entity)
+        add({ entity: draws.entity, ...(draws.kind ? { kind: draws.kind } : {}) }, viewBody(view.schema));
+    }
   }
   // A view for a kind is more specific than one for the whole entity, so it is asked first.
   return [...found.filter((c) => c.kind), ...found.filter((c) => !c.kind)];

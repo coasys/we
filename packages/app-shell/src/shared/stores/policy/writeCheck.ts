@@ -7,22 +7,36 @@
  * `administers` in `shared/spaceRoles.ts`: whoever holds `admin`, or whoever made the space while
  * nobody does — applied only to roles that have been read. A space whose rules have not been read
  * this session has no answer yet, rather than a guess.
+ *
+ * All of it holds people only where the backend says so (`rulesHeld`). Where it does not, every answer
+ * here is yes and no write is judged; `administersCurrentSpace` alone still says who the roles name,
+ * for the work one person's app does for everybody.
  */
 import { isPolicyRefusal } from '@we/backend-shared';
-import { type DatasetProxy, type EntityWriteCheck, Role, RoleGrant, Space } from '@we/entities';
+import {
+  type DatasetProxy,
+  type EntityWriteCheck,
+  type FlowActionCheck,
+  Role,
+  RoleGrant,
+  RoleRevocation,
+  Space,
+} from '@we/entities';
 
 import { datasetOfHandle } from '../../datasetIdentity';
 import {
+  createFlowCheck,
   createPolicyCheck,
   type GovernedSpace,
+  mayIn,
   policyInForce,
   SpaceArriving,
   type SpaceStanding,
 } from '../../spacePolicy';
 import { administers, rolesView } from '../../spaceRoles';
-import { isSpaceSelf, spaceSelfWhere, withSpaceAddress } from '../../spaceSync';
+import { isSpaceAwaitingRecord, isSpaceSelf, spaceSelfWhere, withSpaceAddress } from '../../spaceSync';
 import { isSystemDataset } from '../../systemDatasets';
-import type { PolicyContext } from './context';
+import { type PolicyContext, rulesHeld } from './context';
 import { readPolicyVersions, type SpacePolicy } from './policy';
 import { grantRowsOf, myPerson, type PolicyRoles } from './roles';
 
@@ -45,6 +59,24 @@ export function composeWriteCheck(
       for (const rule of rules) await rule(write);
     } catch (error) {
       if (isPolicyRefusal(error) && !write.speculative) toasts.error(error.message);
+      throw error;
+    }
+  };
+}
+
+/**
+ * The flow check as the host registers it: a refusal is said here, as a refused write's is, so a
+ * workflow surface that only reads the outcome still tells the person why nothing happened.
+ */
+export function sayingFlowRefusals(
+  toasts: { error: (message: string) => void },
+  check: FlowActionCheck,
+): FlowActionCheck {
+  return async (action) => {
+    try {
+      await check(action);
+    } catch (error) {
+      if (isPolicyRefusal(error)) toasts.error(error.message);
       throw error;
     }
   };
@@ -78,6 +110,12 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
   */
   const governedElsewhere = new Map<string, { at: number; space: Promise<GovernedSpace | null> }>();
 
+  /** The global discovery space or the marketplace. */
+  function isDirectory(ds: { id: string }): boolean {
+    const directories = [untrack(datasetStore.globalDataset), untrack(datasetStore.marketplaceDataset)];
+    return directories.some((directory) => directory?.id === ds.id);
+  }
+
   /**
    * A dataset this agent already knows is a space: the space on screen, or one it holds a record of.
    *
@@ -85,11 +123,10 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
    * with one open it reads as the space on screen, and a listing written there (`listInGlobal`,
    * `syncSpaceToParent`) was refused as still arriving whenever its record was not there yet. They
    * are directories, not a community this agent belongs to; their records are judged by their own
-   * `Space` where one is read, and otherwise not judged, as for any dataset not known to be a space.
+   * `Space` where one is read, and otherwise not judged, as for any dataset that is not a space.
    */
   function knownSpace(ds: { id: string; sharedId?: string }): boolean {
-    const directories = [untrack(datasetStore.globalDataset), untrack(datasetStore.marketplaceDataset)];
-    if (directories.some((directory) => directory?.id === ds.id)) return false;
+    if (isDirectory(ds)) return false;
     if (ds.id === datasetStore.currentDataset()?.id && datasetStore.isWeSpace()) return true;
     return untrack(mySpaces).some((space) => isSpaceSelf(space, ds));
   }
@@ -97,10 +134,16 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
   /*
     A read that fails here throws, and the check refuses the write as `unreadable`, as it does for the
     policy: no roles means no admins and the creator's word, so a failed read must not count as none.
-    A failed read of the `Space` record refuses too, where the dataset is known to be a space; for any
-    other dataset it cannot be told from one that is not a space, and is not judged, as before. So
-    does a read that answers with no `Space` record for a known space: that is the record still
-    syncing, not a dataset that is not a space, and it is refused as still arriving.
+    A failed read of the `Space` record refuses too: it does not say the dataset is not a space, so
+    only the directories, which are exempt, and a dataset not known as a space that holds another
+    app's schema and none of WE's (`isSpaceAwaitingRecord` false: the read fails there for want of
+    the `Space` shape) are left unjudged by one. A schema check that fails, or no schema port, refuses, here and below. A read that answers with no
+    `Space` record does not say it either: for a known space, or a joined dataset that is not another
+    app's (`isSpaceAwaitingRecord`), it is the record still syncing, and it is refused as still
+    arriving. A joined space may be unlisted and off screen all that time, with its content already
+    in. The dataset on screen as another app's (`isWeSpace` false) is not waiting: WE's schema is in
+    it only once somebody is making it a space, and AD4M checks that space's root while its record is
+    still staged, where no read sees it.
 
     One space is matched by its local id even once it is shared: the creator's own, in the moment
     between publishing it and writing its address onto its record. That write is the one that makes
@@ -110,24 +153,30 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
   */
   async function readGovernedSpace(ds: { id: string; sharedId?: string; handle: DatasetProxy }) {
     const read = (where: ReturnType<typeof spaceSelfWhere>) =>
-      Space.findAll(ds.handle, { where }).catch((error: unknown) => {
-        if (knownSpace(ds)) throw error;
-        return [];
+      Space.findAll(ds.handle, { where }).catch(async (error: unknown) => {
+        if (isDirectory(ds)) return [];
+        // Another app's dataset has no `Space` shape, so the read fails there: it is not a space.
+        if (!knownSpace(ds) && !(await isSpaceAwaitingRecord(session.backendPorts()?.schemas, ds.handle))) return [];
+        throw error;
       }) as Promise<Space[]>;
     let selves = await read(spaceSelfWhere(ds));
     // Found by its local id, the creator's record lacks its address: it is given it (`withSpaceAddress`).
     if (!selves.length && ds.sharedId) selves = (await read({ uuid: ds.id })).map((s) => withSpaceAddress(ds, s));
     const [self] = selves;
     if (!self) {
-      if (knownSpace(ds)) throw new SpaceArriving();
+      const joined = Boolean(ds.sharedId) && !isDirectory(ds);
+      const another = ds.id === datasetStore.currentDataset()?.id && !datasetStore.isWeSpace();
+      const awaited = joined && !another && (await isSpaceAwaitingRecord(session.backendPorts()?.schemas, ds.handle));
+      if (knownSpace(ds) || awaited) throw new SpaceArriving();
       return null;
     }
-    const [roleRecords, grants, versions] = await Promise.all([
+    const [roleRecords, grants, revocations, versions] = await Promise.all([
       Role.findAll(ds.handle) as Promise<Role[]>,
       RoleGrant.findAll(ds.handle) as Promise<RoleGrant[]>,
+      RoleRevocation.findAll(ds.handle) as Promise<RoleRevocation[]>,
       readPolicyVersions(ds.handle, personOf),
     ]);
-    const grantRows = grantRowsOf(grants);
+    const grantRows = grantRowsOf(grants, revocations);
     const standing: SpaceStanding = {
       roles: rolesView(roleRecords, grantRows),
       creator: self.author ? await personOf(self.author) : null,
@@ -164,19 +213,23 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     answer lasts no longer than one visit.
   */
   const [administeredElsewhere, setAdministeredElsewhere] = reactivity.signal<Record<string, boolean>>({});
+  /** The latest read of each space read this session that is not on screen, by dataset id: what `mayOffer` judges by. */
+  const [readElsewhere, setReadElsewhere] = reactivity.signal<Record<string, GovernedSpace>>({});
 
   /**
    * Read a space's rules — the space on screen from its live reads, any other through the write
    * check's own reads and their few seconds — and remember whether this agent administers it.
    */
-  async function governance(uuid: string): Promise<GovernedSpace | null> {
-    const ds = untrack(datasetStore.datasets).find((d) => d.id === uuid);
+  async function governance(datasetId: string): Promise<GovernedSpace | null> {
+    const ds = untrack(datasetStore.datasets).find((d) => d.id === datasetId);
     if (!ds?.handle) return null;
     const space = await governedSpace(ds.handle);
     if (space) {
       const answer = administers(space.roles, myPerson(session), space.creator);
       const was = untrack(administeredElsewhere);
-      if (was[uuid] !== answer) setAdministeredElsewhere({ ...was, [uuid]: answer });
+      if (was[datasetId] !== answer) setAdministeredElsewhere({ ...was, [datasetId]: answer });
+      const read = untrack(readElsewhere);
+      if (read[datasetId] !== space) setReadElsewhere({ ...read, [datasetId]: space });
     }
     return space;
   }
@@ -192,17 +245,24 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
    * and by who made it until they have been read, so its creator's controls are there at first
    * paint. Any other space answers from its latest read (`governance`), and `null` before one.
    */
-  function canAdministerSpace(uuid: string): boolean | null {
-    const space = mySpaces().find((s) => s.uuid === uuid);
+  function canAdministerSpace(datasetId: string): boolean | null {
+    return administersSpace(datasetId, rulesHeld(session));
+  }
+
+  /** The answer above, with the roles held to or not. */
+  function administersSpace(datasetId: string, held: boolean): boolean | null {
+    // Found through the dataset: a record's own `uuid` is the creator's id for it — see `isSpaceSelf`.
+    const ds = datasetStore.datasets().find((d) => d.id === datasetId);
+    const space = ds ? mySpaces().find((s) => isSpaceSelf(s, ds)) : undefined;
     if (!space) return false;
-    if (!space.url) return true;
-    if (uuid === datasetStore.currentDataset()?.id) {
+    if (!space.url || !held) return true;
+    if (datasetId === datasetStore.currentDataset()?.id) {
       if (roles.rolesLoaded())
         return administers(roles.roleViews(), myPerson(session), roles.authorPerson() ?? space.author ?? null);
       // Made from any of my devices.
       return Boolean(space.author && session.ownDids().includes(space.author));
     }
-    return administeredElsewhere()[uuid] ?? null;
+    return administeredElsewhere()[datasetId] ?? null;
   }
 
   /**
@@ -212,17 +272,81 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
    * way, and cheap enough that memoising buys nothing.
    */
   const canAdministerCurrentSpace = (): boolean => {
-    const uuid = currentSpace()?.uuid;
-    return uuid ? canAdministerSpace(uuid) === true : false;
+    const datasetId = datasetStore.currentDataset()?.id;
+    return datasetId && currentSpace() ? canAdministerSpace(datasetId) === true : false;
   };
 
-  const policyCheck = createPolicyCheck({
-    me: () => Promise.resolve(myPerson(session)),
-    personOf,
-    space: governedSpace,
-  });
+  /**
+   * Whether the space's roles name this agent as who administers the space on screen, whether or not
+   * people are held to them. Not for what to offer or allow: for a write that one person's app makes on
+   * everybody's behalf, which every member's app would otherwise make at once.
+   */
+  const administersCurrentSpace = (): boolean => {
+    const datasetId = datasetStore.currentDataset()?.id;
+    return datasetId && currentSpace() ? administersSpace(datasetId, true) === true : false;
+  };
 
-  return { governance, canAdministerSpace, canAdministerCurrentSpace, policyCheck };
+  /**
+   * Whether this agent may take `action` in a space, by its dataset id, as a value something drawn can
+   * read: from the live reads for the space on screen, from its latest read (`governance`) for any
+   * other, and `null` before one — the same answers as `canAdministerSpace`, for any action. A
+   * personal space has nobody else to answer to.
+   *
+   * **Deciding what to offer, not enforcement**: whatever takes the action asks {@link may}, or the
+   * write check judges its writes.
+   */
+  function mayOffer(datasetId: string, action: string): boolean | null {
+    const ds = datasetStore.datasets().find((d) => d.id === datasetId);
+    const space = ds ? mySpaces().find((s) => isSpaceSelf(s, ds)) : undefined;
+    if (!space) return false;
+    if (!space.url || !rulesHeld(session)) return true;
+    const me = myPerson(session);
+    if (datasetId === datasetStore.currentDataset()?.id && policy.policyLoaded() && roles.rolesLoaded())
+      return mayIn({ ...policy.currentStanding(), policy: policy.currentPolicy() }, me, action);
+    const read = readElsewhere()[datasetId];
+    return read ? mayIn(read, me, action) : null;
+  }
+
+  /**
+   * Whether this agent may take `action` in a space, by its dataset id — what something asks before
+   * it offers a change rather than after the write is refused. `record` is the record the action is
+   * on, as read (its `author` a signing key); absent for a create. A dataset that is not a space is
+   * not judged, so anything may be offered there. A space whose rules cannot be read offers nothing.
+   *
+   * **Deciding what to offer, not enforcement**: the write check judges the write when it is made.
+   */
+  async function may(datasetId: string, action: string, record?: Record<string, unknown> | null): Promise<boolean> {
+    const ds = untrack(datasetStore.datasets).find((d) => d.id === datasetId);
+    if (!ds?.handle) return false;
+    if (!rulesHeld(session)) return true;
+    const space = await governedSpace(ds.handle).catch(() => undefined);
+    if (space === undefined) return false;
+    if (space === null) return true;
+    const author = typeof record?.author === 'string' && record.author ? await personOf(record.author) : null;
+    return mayIn(space, myPerson(session), action, record ? { ...record, author } : null);
+  }
+
+  const checkDeps = { me: () => Promise.resolve(myPerson(session)), personOf, space: governedSpace };
+  const judgeWrite = createPolicyCheck(checkDeps);
+  const judgeFlow = createFlowCheck(checkDeps);
+  // Where nobody is held to the rules they are not read either: a rule that cannot be read refuses.
+  const policyCheck: EntityWriteCheck = async (write) => {
+    if (rulesHeld(session)) await judgeWrite(write);
+  };
+  const flowCheck: FlowActionCheck = async (flow) => {
+    if (rulesHeld(session)) await judgeFlow(flow);
+  };
+
+  return {
+    governance,
+    canAdministerSpace,
+    canAdministerCurrentSpace,
+    administersCurrentSpace,
+    may,
+    mayOffer,
+    policyCheck,
+    flowCheck,
+  };
 }
 
 export type SpaceGovernance = ReturnType<typeof createSpaceGovernance>;

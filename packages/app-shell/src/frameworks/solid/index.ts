@@ -9,6 +9,8 @@ import '@we/block-solid/styles';
 
 // App
 export { default as App } from './App';
+// The app before a session, and the hand-off to `App`
+export * from './base/BaseApp';
 
 // Platform abstraction — the contracts are framework-neutral, the provider is Solid's
 export * from '../../shared/platform';
@@ -17,6 +19,8 @@ export type { WeSeedFile } from '../../types/seed';
 
 // Stores: the neutral stores and their types, and Solid's way of reaching them
 export * from '../../shared/stores';
+// The modules this build activated: a host writing records before boot reads their kinds here.
+export { moduleRegistry } from '../../shared/registries/moduleRegistry';
 export { useStore } from './stores/useStore';
 export { ShellRouterRoot } from './layouts/ShellRouterRoot';
 

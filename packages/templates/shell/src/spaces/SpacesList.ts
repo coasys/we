@@ -1,6 +1,8 @@
 import type { SchemaNode } from '@we/schema-shared';
 import { emptyNote } from '@we/template-kit';
 
+import { syncBadge } from './SpaceStatus.ts';
+
 /**
  * One row per joined dataset, space or not, in the person's own order — `shell.spaces`, less the
  * row for joining the deployment's global space, which is not something held to configure.
@@ -90,6 +92,7 @@ const spaceCard: SchemaNode = {
                   children: [
                     { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'space.name' }] },
                     kindBadge,
+                    syncBadge,
                   ],
                 },
                 {

@@ -23,10 +23,10 @@ import { type NewRecord, trace } from '@we/backend-shared';
 import { asFileField, decodeTemplateFile, encodeTemplateFile, Template } from '@we/entities';
 import { latest } from '@we/module-shared';
 import type { TemplateMeta, TemplateSchema } from '@we/schema-shared';
-import { TEMPLATE_SCHEMA_VERSION } from '@we/schema-shared';
+import { drawsOf, parseRecordViewKey, TEMPLATE_SCHEMA_VERSION } from '@we/schema-shared';
 
 import { APP_TIER, type CapabilityGroup, CHROME_TIER, SPACE_TIER } from '../../registries/templateSurface';
-import { acceptTemplate, describeAcceptance, describeRefusal } from '../../templateAcceptance';
+import { acceptTemplate, describeAcceptance, describeRefusal, templateIdentityOf } from '../../templateAcceptance';
 import { stampText } from '../../templateSync';
 import type { RefusedTemplate, TemplateStore, TemplateSwitcherGroup, TemplateSwitcherItem } from '../TemplateStore';
 import { signalOn, type TemplateContext } from './context';
@@ -50,7 +50,10 @@ export const SPACE_PREFIX = 'space::';
  * record written before origins were kept) and brought by a bundle somebody installed (`bundle`).
  * Anything else — the marketplace's — came in from outside.
  */
-const NOT_A_STRANGERS = new Set(['', 'custom', 'bundle']);
+/** The `origin` of a space's copy of a template that a starter gave it — see `forkIntoSpace`. */
+export const STARTER_ORIGIN = 'starter';
+
+const NOT_A_STRANGERS = new Set(['', 'custom', 'bundle', STARTER_ORIGIN]);
 
 /**
  * A template as read from a library record, marked by where the record says it came from and by
@@ -227,10 +230,12 @@ export function createTemplateLibrary(ctx: TemplateContext) {
   const isApp = (t: TemplateSchema) => t.meta?.role === 'app';
   // A bundle's page is the app's own as well: opened by the host, never chosen for a space.
   const isPage = (t: TemplateSchema) => t.meta?.role === 'page';
+  // A kept part is a piece to put into a layout, never a layout: it is found by the assistants and the marketplace.
+  const isPart = (t: TemplateSchema) => t.meta?.role === 'part';
   // A showcase template only while developer tools are showing — see `offeredInPickers`.
   const spaceChoosable = () =>
     offeredInPickers(
-      allTemplates().filter((t) => !isApp(t) && !isPage(t)),
+      allTemplates().filter((t) => !isApp(t) && !isPage(t) && !isPart(t)),
       session.devTools(),
       devOnlyTemplateIds,
     );
@@ -256,13 +261,27 @@ export function createTemplateLibrary(ctx: TemplateContext) {
       // rows, and is not part of any identity the template registry knows about.
       // Not one an installed app brought, which is that app's: editing it means forking it.
       editable: !isBuiltInTemplateId(t.id || '') && !t.source,
+      renders: [
+        ...new Set(
+          [
+            ...Object.keys(t.meta?.recordViews ?? {}).map((key) => parseRecordViewKey(key)?.entity),
+            ...drawsOf(t).map((draws) => draws.entity),
+          ].filter((entity) => entity !== undefined),
+        ),
+      ],
     }));
 
   // Grouped template data for the template switcher UI — flat name/icon fields allow $filter in schemas
+  /*
+    A view is one part of a space, never a space's whole interface, so it is not among the templates a
+    space can wear: chosen there, it replaced everything, tree included. Left in `spaceTemplates` and
+    the rest, which the editor reads to say whose a view is; taken out only where a template is worn.
+  */
+  const wearable = (templates: TemplateSchema[]) => templates.filter((t) => t.meta?.role !== 'view');
   const switcherGroups = (): TemplateSwitcherGroup[] => [
-    { label: 'Space templates', items: toSwitcherItems(spaceTemplates(), SPACE_PREFIX) },
-    { label: 'My templates', items: toSwitcherItems(myTemplates()) },
-    { label: 'Built-in', items: toSwitcherItems(builtInTemplatesAccessor()) },
+    { label: 'Space templates', items: toSwitcherItems(wearable(spaceTemplates()), SPACE_PREFIX) },
+    { label: 'My templates', items: toSwitcherItems(wearable(myTemplates())) },
+    { label: 'Built-in', items: toSwitcherItems(wearable(builtInTemplatesAccessor())) },
   ];
 
   const defaultTemplateId = () => datasetStore.agentSettings()?.defaultTemplateId || 'default';
@@ -290,8 +309,11 @@ export function createTemplateLibrary(ctx: TemplateContext) {
         // template installed six months ago from a marketplace is not more trustworthy for having
         // aged, and a structurally broken one blanks the app just as thoroughly.
         const accepted = acceptTemplate(raw, { origin: 'your library', grants: libraryTier(raw) });
+        // Named by what the library lists it as, so a warning leads to the template to fix.
+        const own = templateIdentityOf(raw);
+        const identity = { name: template.name || own.name, id: own.id || template.id };
         if (!accepted.schema) {
-          console.warn(describeAcceptance(accepted, 'your library').join('\n'));
+          console.warn(describeAcceptance(accepted, 'your library', identity).join('\n'));
           refusedRecords.set(template.id, template);
           refused.push({
             id: template.id,
@@ -302,7 +324,7 @@ export function createTemplateLibrary(ctx: TemplateContext) {
           continue;
         }
         if (accepted.blocked.length || accepted.refusedElements.length)
-          console.warn(describeAcceptance(accepted, 'your library').join('\n'));
+          console.warn(describeAcceptance(accepted, 'your library', identity).join('\n'));
         const schema = accepted.schema;
         // Prefer the ID embedded in the schema (set during save) over deriving from name
         const requested = schema.id || template.name?.toLowerCase().replace(/\s+/g, '-') || template.id;
@@ -365,19 +387,28 @@ export function createTemplateLibrary(ctx: TemplateContext) {
 
     for (const template of spaceDbTemplates) {
       const raw = decodeTemplateFile<TemplateSchema>(template.schema);
-      if (!raw) continue;
+      if (!raw) {
+        // Skipped, it drops out of the space's templates while any copy on screen stays: said, so a
+        // layout that can no longer be saved or offered to the assistant has a cause somebody can see.
+        console.warn(
+          `TemplateStore: the template ${template.id} in space ${dataset.id} could not be read, so it is skipped`,
+        );
+        continue;
+      }
 
       // The untrusted route, and the one nobody opted into: a shared space's templates arrive
       // with the space, so merely visiting is enough to render one. Space tier, and a refusal
       // skips the template rather than the space.
       const origin = `space "${dataset.name ?? dataset.id}"`;
       const accepted = acceptTemplate(raw, { origin, grants: SPACE_TIER });
+      const own = templateIdentityOf(raw);
+      const identity = { name: template.name || own.name, id: own.id || template.id };
       if (!accepted.schema) {
-        console.warn(describeAcceptance(accepted, origin).join('\n'));
+        console.warn(describeAcceptance(accepted, origin, identity).join('\n'));
         continue;
       }
       if (accepted.blocked.length || accepted.refusedElements.length)
-        console.warn(describeAcceptance(accepted, origin).join('\n'));
+        console.warn(describeAcceptance(accepted, origin, identity).join('\n'));
       const schema = accepted.schema;
       const templateId = schema.id || template.name?.toLowerCase().replace(/\s+/g, '-') || template.id;
 

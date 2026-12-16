@@ -91,20 +91,35 @@ import {
   sameSet,
 } from './cull';
 import { createFocusFollow } from './focusFollow';
-import type { GraphBackdrop, GraphViewProps, NodeBadge, NodeContent } from './GraphView.types';
+import type {
+  GraphBackdrop,
+  GraphPresence,
+  GraphViewProps,
+  NodeAction,
+  NodeBadge,
+  NodeContent,
+} from './GraphView.types';
 import { isRecordAddress } from './recordAddress';
 import { type Grip, HANDLES, resizeBox } from './resize';
 
 /** Matches the engine's own floor, so a drag cannot leave a card the style layer would refuse. */
 const MIN_CARD = 40;
+/** Most faces a card shows for the people on its record; the rest are a count. */
+const PRESENCE_MAX = 3;
 /** Only reached by a card whose style names no size — the engine's defaults, kept in step. */
 const DEFAULT_CARD_WIDTH = 160;
 const DEFAULT_CARD_HEIGHT = 120;
 
 export type * from './GraphView.types';
 
-/** Sensible without being opinionated: look around, select things, open things. */
-const DEFAULT_BEHAVIOURS = ['pan-zoom', 'select', 'expand-on-double-click'];
+/**
+ * Sensible without being opinionated: look around, select things, open things.
+ *
+ * `select` before `pan-zoom`, which claims a press on anything that is not a card. Behind it, `select`
+ * never saw a press on a line or the background, so `onEdgeClick` could not fire and a background
+ * click cleared nothing. `select` claims no press, so the pan still starts. Exported for its test.
+ */
+export const DEFAULT_BEHAVIOURS = ['select', 'pan-zoom', 'expand-on-double-click'];
 
 /**
  * A route, as an SVG path.
@@ -428,6 +443,35 @@ function readableFields(node: GraphNode): { name: string; value: string }[] {
 export const color = colorValueCss;
 
 /**
+ * A region's outline as a closed path with its corners rounded — a hull drawn with sharp corners reads
+ * as a polygon somebody drew rather than the area a group occupies. Each corner is cut back along both
+ * of its edges and joined with a curve through the corner.
+ */
+export function hullPath(points: readonly { x: number; y: number }[], round = 18): string {
+  const n = points.length;
+  if (n < 3) return '';
+  const parts: string[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const prev = points[(i - 1 + n) % n];
+    const at = points[i];
+    const next = points[(i + 1) % n];
+    const cut = (to: { x: number; y: number }) => {
+      const dx = to.x - at.x;
+      const dy = to.y - at.y;
+      const length = Math.hypot(dx, dy) || 1;
+      const r = Math.min(round, length / 2);
+      return { x: at.x + (dx / length) * r, y: at.y + (dy / length) * r };
+    };
+    const a = cut(prev);
+    const b = cut(next);
+    parts.push(
+      `${i ? 'L' : 'M'} ${a.x.toFixed(1)} ${a.y.toFixed(1)} Q ${at.x.toFixed(1)} ${at.y.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`,
+    );
+  }
+  return `${parts.join(' ')} Z`;
+}
+
+/**
  * The arrowhead a line in this colour uses — an id per colour rather than per edge, since a marker
  * is shared by every line drawn in it.
  *
@@ -631,7 +675,7 @@ export function GraphView(props: GraphViewProps) {
             ...node,
             // `recordType` beside `recordId`, as every other payload here carries them — a template
             // that wants to *do* something with the record needs its class: `$query` cannot ask what
-            // type an id is, and neither can `entities.displays`. Double-click and the node
+            // type an id is, and neither can `recordTypes.displays`. Double-click and the node
             // actions both carried it already; this was the one that made a caller reach for the
             // double-click handler to answer a single click's question.
             ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
@@ -690,8 +734,25 @@ export function GraphView(props: GraphViewProps) {
           });
           break;
         }
+        case 'edgeDrop': {
+          // The same parsing as `edgeCreate`, for its one end: only an entity node stands for a record.
+          const source = engine.store.node(event.source.id);
+          const from = source ? parseAddress(source.id) : null;
+          if (!source || from?.kind !== 'entity') break;
+          props.onEdgeDrop?.({
+            x: event.at.x,
+            y: event.at.y,
+            sourceId: from.id ?? '',
+            sourceType: from.type ?? source.type,
+            sourceLabel: source.label ?? source.type,
+          });
+          break;
+        }
         case 'canvasDoubleClick':
           props.onCanvasDoubleClick?.({ x: event.at.x, y: event.at.y });
+          break;
+        case 'canvasClick':
+          props.onCanvasClick?.({ x: event.at.x, y: event.at.y });
           break;
         case 'selectionChange':
           // Not while `focus` is selecting: the interface asked for this selection, and hearing it
@@ -947,6 +1008,7 @@ export function GraphView(props: GraphViewProps) {
     nodeStyle: props.nodeStyle,
     edgeStyle: props.edgeStyle,
     live: props.live,
+    fitMargin: props.fitMargin,
   });
 
   /**
@@ -1169,16 +1231,42 @@ export function GraphView(props: GraphViewProps) {
     const clear = engine.viewport.visibleRect();
     if (!clear.width || !clear.height) return;
     const screen = engine.viewport.toScreen(world);
-    const inside =
-      screen.x >= clear.x + REVEAL_MARGIN &&
-      screen.x <= clear.x + clear.width - REVEAL_MARGIN &&
-      screen.y >= clear.y + REVEAL_MARGIN &&
-      screen.y <= clear.y + clear.height - REVEAL_MARGIN;
-    if (inside && !centre) return;
+    if (comfortablyInside(world) && !centre) return;
     const dx = clear.x + clear.width / 2 - screen.x;
     const dy = clear.y + clear.height / 2 - screen.y;
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
     engine.behaviourContext().pan(dx, dy);
+  }
+
+  /** Whether a point is on screen with room around it: what `revealPoint` leaves alone. */
+  function comfortablyInside(world: Point): boolean {
+    const clear = engine.viewport.visibleRect();
+    if (!clear.width || !clear.height) return false;
+    const screen = engine.viewport.toScreen(world);
+    return (
+      screen.x >= clear.x + REVEAL_MARGIN &&
+      screen.x <= clear.x + clear.width - REVEAL_MARGIN &&
+      screen.y >= clear.y + REVEAL_MARGIN &&
+      screen.y <= clear.y + clear.height - REVEAL_MARGIN
+    );
+  }
+
+  /**
+   * The focus, if it is in view now: what a resize has to keep in view, and whether centred.
+   *
+   * A focus is revealed once, against the size the graph had then. Selecting a card often narrows the
+   * graph a moment later (an inspector opens beside it), and a card that was comfortably inside the
+   * old width can be outside the new one. Only a focus that *was* in view is brought back, so one the
+   * person has panned away from stays where they put it. A centred card is followed already (see
+   * `follow`); a centred line is not, so it is centred again here.
+   */
+  function focusInView(): { at: Point; centre: boolean } | undefined {
+    if (!applied) return undefined;
+    const target = focusTarget(applied);
+    if (!target || target.kind === 'folded') return undefined;
+    const centre = !!props.focusCentre;
+    if (centre && target.kind === 'node') return undefined;
+    return comfortablyInside(target.at) ? { at: target.at, centre } : undefined;
   }
 
   /**
@@ -1433,7 +1521,9 @@ export function GraphView(props: GraphViewProps) {
     const observer = new ResizeObserver((entries) => {
       const box = entries[0]?.contentRect;
       if (!box) return;
+      const kept = focusInView();
       engine.resize(box.width, box.height);
+      if (kept) revealPoint(kept.at, kept.centre);
       setViewportVersion((n) => n + 1);
     });
     observer.observe(surface);
@@ -1498,11 +1588,14 @@ export function GraphView(props: GraphViewProps) {
    * Asked of the engine's spatial index, which is what picking uses, so a card is drawn wherever it
    * can be pressed. Kept as the same set while it has not changed — most frames of a pan move no card
    * across the margin, and an unchanged set is what lets everything below skip the frame.
+   *
+   * `null`, which draws every card, where they are pressable: a card with no DOM is one that Tab and a
+   * screen reader cannot find. Its content is still only mounted in view.
    */
   const nodeView = createMemo<ReadonlySet<string> | null>((previous) => {
     viewportVersion();
     version();
-    const bounds = viewBounds(NODE_CULL_MARGIN);
+    const bounds = props.pressableCards ? null : viewBounds(NODE_CULL_MARGIN);
     if (!bounds) return null;
     const next = new Set(engine.index.within(bounds));
     return previous && sameSet(previous, next) ? previous : next;
@@ -1648,10 +1741,14 @@ export function GraphView(props: GraphViewProps) {
     );
   });
 
-  /** Every selected node that stands for a record — what a selection-wide action is reported with. */
+  /**
+   * Every selected node that stands for a record — what a selection-wide action is reported with. A
+   * cluster is left out even at a record's address: it stands for what the record holds, and deleting
+   * the record would take more than the node a reader selected.
+   */
   const selectedRecords = createMemo(() =>
     selectedRows().flatMap(({ entry }) => {
-      const at = parseAddress(entry.node.id);
+      const at = entry.node.kind === 'cluster' ? null : parseAddress(entry.node.id);
       return isRecordAddress(at) && at.id ? [{ recordId: at.id, recordType: at.type ?? '' }] : [];
     }),
   );
@@ -2163,6 +2260,14 @@ export function GraphView(props: GraphViewProps) {
   }
 
   /** The badge a card's style names, when the host supplies one — see `NodeStyle.badge`. */
+  /** The people on a card's record, or nothing — empty lists are not drawn. */
+  const cardPeople = (nodeId: string): GraphPresence[] | undefined => {
+    const all = props.presence;
+    if (!all) return undefined;
+    const at = parseAddress(nodeId);
+    const people = isRecordAddress(at) && at.id ? all[at.id] : undefined;
+    return people?.length ? people : undefined;
+  };
   const cardBadge = (visual: { badge?: string }): NodeBadge | undefined =>
     visual.badge ? props.host?.nodeBadges?.[visual.badge] : undefined;
 
@@ -2185,6 +2290,39 @@ export function GraphView(props: GraphViewProps) {
    * one, and a card in mid-fold — which the index leaves out on purpose, since a moving card is not
    * one to pick, and which has to finish its travel rather than vanish halfway.
    */
+  /**
+   * The neighbourhood `emphasis` lights up — see `GraphSpec.emphasis`. The focus is the hovered node or
+   * the selected one; the set is everything within `depth` hops of it, and the lines are the ones with
+   * both ends in the set and one end on the way out from the focus. Null while nothing is focused, so
+   * an unfocused graph pays one comparison.
+   */
+  const emphasised = createMemo<{ focus: string; nodes: Set<string>; edges: Set<string> } | null>(() => {
+    const spec = props.emphasis;
+    if (!spec) return null;
+    version();
+    const focus = spec.on === 'select' ? (engine.getSelection()[0] ?? null) : hovered();
+    if (!focus) return null;
+    const depth = Math.max(1, spec.depth ?? 1);
+    const nodes = new Set([focus]);
+    const edges = new Set<string>();
+    let frontier = [focus];
+    const all = [...engine.store.edges()];
+    for (let hop = 0; hop < depth; hop += 1) {
+      const next: string[] = [];
+      for (const edge of all) {
+        const from = frontier.includes(edge.source) ? edge.target : frontier.includes(edge.target) ? edge.source : null;
+        if (from === null) continue;
+        edges.add(edge.id);
+        if (!nodes.has(from)) {
+          nodes.add(from);
+          next.push(from);
+        }
+      }
+      frontier = next;
+    }
+    return { focus, nodes, edges };
+  });
+
   const drawnRows = createMemo(() => {
     const view = nodeView();
     const rows = nodeRows();
@@ -2290,7 +2428,23 @@ export function GraphView(props: GraphViewProps) {
    * this costs less than the map that would key it — and it is only ever called for the selection,
    * which is one node.
    */
-  const actionsFor = (node: GraphNode) => (props.nodeActions ?? []).filter((action) => matches(node, action.when));
+  const offeredTo = (node: GraphNode) => (props.nodeActions ?? []).filter((action) => matches(node, action.when));
+  /** Whether an action sits in the card's corner rather than in its bar — see `NodeAction.corner`. */
+  const inCorner = (entry: NodeEntry, action: NodeAction) =>
+    Boolean(action.corner) && !action.control && entry.visual.shape === 'card';
+  const cornerActions = (entry: NodeEntry) => offeredTo(entry.node).filter((action) => inCorner(entry, action));
+  const actionsFor = (entry: NodeEntry) => offeredTo(entry.node).filter((action) => !inCorner(entry, action));
+  const reportAction = (entry: NodeEntry, action: NodeAction, extra: { value?: unknown; preview?: boolean } = {}) => {
+    const at = parseAddress(entry.node.id);
+    props.onNodeAction?.({
+      action: action.id,
+      id: entry.node.id,
+      x: entry.at.x,
+      y: entry.at.y,
+      ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
+      ...extra,
+    });
+  };
 
   /**
    * What the fold control has to say about itself — how much it would take, and how much it cannot.
@@ -2421,10 +2575,7 @@ export function GraphView(props: GraphViewProps) {
    */
   const caretInCorner = (entry: NodeEntry): boolean =>
     // A card has a corner; a dot does not, and keeps its caret in the bar.
-    entry.visual.shape === 'card' &&
-    caretSays(entry).mode !== null &&
-    actionsFor(entry.node).length === 0 &&
-    !props.carry;
+    entry.visual.shape === 'card' && caretSays(entry).mode !== null && actionsFor(entry).length === 0 && !props.carry;
 
   /*
     Which cards' content runs past the bottom of the card — the only ones the fade there is for.
@@ -2685,6 +2836,15 @@ export function GraphView(props: GraphViewProps) {
       // The gesture owned the mark; it does not own what happens next. The surface re-establishes it
       // on the next move, and a drop that opens a dialog leaves no card lit behind it.
       setHovered(null);
+      // A release on empty canvas, away from the handle, asks for a new card there: `edgeDrop`.
+      // A press that never left the handle is a click, and says nothing.
+      if (!hit) {
+        const drop = at(ended);
+        const start = at(event);
+        if (Math.hypot(drop.x - start.x, drop.y - start.y) < 4) return;
+        ctx.emit({ type: 'edgeDrop', source: { id: source, kind: 'entity', type: '' }, at: ctx.toWorld(drop) });
+        return;
+      }
       const target = connectionTarget(hit, source);
       if (!target) return;
       ctx.emit({
@@ -3322,6 +3482,17 @@ export function GraphView(props: GraphViewProps) {
   function onKeyDown(event: KeyboardEvent) {
     if (typingIn(event)) return;
     /*
+      Escape, reported for the interface to put something away — an inspector beside the canvas.
+      Skipped while typing (above), so Escape in the chrome's own field is that field's.
+    */
+    if (event.key === 'Escape') {
+      const report = props.onEscape;
+      if (!report) return;
+      event.preventDefault();
+      report();
+      return;
+    }
+    /*
       Undo and redo, on the surface for exactly the reason delete is.
 
       A document-level listener would revert a card move while somebody is typing a label into the
@@ -3374,13 +3545,12 @@ export function GraphView(props: GraphViewProps) {
     // Only an entity node stands for a record. A property, a literal or a synthetic cluster has
     // nothing to delete, so it is left out of `records` rather than reported as an empty one.
     const records = selectedRecords();
-    const at = ids.length === 1 ? parseAddress(ids[0]) : null;
     event.preventDefault();
     report({
       count: ids.length,
       kind: 'node',
       // Still filled for a selection of one, which is what every existing consumer reads.
-      ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
+      ...(ids.length === 1 ? records[0] : undefined),
       ...(records.length ? { records } : {}),
     });
   }
@@ -3480,6 +3650,13 @@ export function GraphView(props: GraphViewProps) {
     if (pointerFrame !== null) cancelAnimationFrame(pointerFrame);
   });
 
+  /** A card pressed without a pointer (`pressableCards`): what `select` does with a click. */
+  function pressCard(id: string): void {
+    follow.stop();
+    engine.select([id]);
+    engine.emit({ type: 'nodeClick', node: { id, kind: 'entity', type: '' } });
+  }
+
   function onPointerMove(event: PointerEvent) {
     carryTo(event);
     dispatch('onPointerMove', event);
@@ -3556,6 +3733,16 @@ export function GraphView(props: GraphViewProps) {
       */
       onKeyDown={onKeyDown}
       /*
+        The graph never scrolls: its camera pans. But the browser scrolls the nearest box to show a
+        focused element, `overflow: hidden` or not, so tabbing to a card out of view scrolled this
+        root and carried the legend and controls away with it. A card's `onFocus` pans the camera to
+        it; this takes the browser's scroll back.
+      */
+      onScroll={(event) => {
+        event.currentTarget.scrollTop = 0;
+        event.currentTarget.scrollLeft = 0;
+      }}
+      /*
         The pointer left the graph, so there is nothing to report about it.
 
         On the **root**, not on `.we-graph__surface`, for the reason the keyboard is: the node layer,
@@ -3608,7 +3795,7 @@ export function GraphView(props: GraphViewProps) {
           nothing. `0` rather than `-1` so the keyboard can reach it at all: a canvas only a mouse can
           focus is a canvas only a mouse can delete from.
         */
-        tabIndex={props.onDeleteSelection || props.onUndo || props.onRedo ? 0 : undefined}
+        tabIndex={props.onDeleteSelection || props.onUndo || props.onRedo || props.onEscape ? 0 : undefined}
         onPointerDown={(event) => {
           (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
           /*
@@ -3707,11 +3894,33 @@ export function GraphView(props: GraphViewProps) {
           nothing when the reader zoomed out to see the whole forest would vanish exactly when it is
           most needed.
         */}
+        {/*
+          A region with an outline of its own — the hull round a cluster — is drawn as that shape, in
+          its colour where it has one; its caption still hangs off the div below.
+        */}
+        <svg class="we-graph__edges we-graph__hulls" aria-hidden="true">
+          <For each={regions().filter((region) => region.outline && region.outline.length > 2)}>
+            {(region) => (
+              <path
+                class="we-graph__hull"
+                d={hullPath(region.outline ?? [])}
+                style={region.color ? { '--region-color': color(region.color, '') } : {}}
+              />
+            )}
+          </For>
+        </svg>
         <For each={regions()}>
           {(region) => (
             <div
               class="we-graph__region"
+              classList={{
+                'we-graph__region--hull': !!region.outline && region.outline.length > 2,
+                'we-graph__region--coloured': !!region.color,
+                'we-graph__region--inside': region.caption === 'inside',
+                'we-graph__region--header': region.caption === 'header',
+              }}
               style={{
+                ...(region.color ? { '--region-color': color(region.color, '') } : {}),
                 transform: `translate(${region.bounds.minX}px, ${region.bounds.minY}px)`,
                 width: `${Math.max(0, region.bounds.maxX - region.bounds.minX)}px`,
                 height: `${Math.max(0, region.bounds.maxY - region.bounds.minY)}px`,
@@ -3753,16 +3962,30 @@ export function GraphView(props: GraphViewProps) {
                   />
                 </Show>
                 <path
+                  classList={{
+                    'we-graph__edge--near': !!emphasised()?.edges.has(entry.edge.id),
+                    'we-graph__edge--dimmed': !!emphasised() && !emphasised()?.edges.has(entry.edge.id),
+                  }}
                   d={entry.path}
                   fill="none"
-                  stroke={color(entry.visual.color, 'neutral-300')}
+                  stroke={
+                    emphasised()?.edges.has(entry.edge.id)
+                      ? 'var(--we-role-accent)'
+                      : color(entry.visual.color, 'neutral-300')
+                  }
                   stroke-width={entry.visual.width}
-                  stroke-opacity={entry.visual.opacity ?? 1}
+                  // The element's opacity, not the stroke's: an arrowhead is a marker, drawn apart from
+                  // the stroke, and a faded line with a whole arrowhead still pointed somewhere.
+                  opacity={entry.visual.opacity ?? 1}
                   stroke-dasharray={entry.visual.dashed ? '4 4' : undefined}
                   // SVG's own answer to "keep this stroke a constant width whatever the transform".
                   vector-effect={entry.visual.scaleWithZoom ? undefined : 'non-scaling-stroke'}
                   marker-start={entry.visual.arrow === 'both' ? `url(#${arrowId(entry.visual.color)})` : undefined}
-                  marker-end={entry.visual.arrow === 'none' ? undefined : `url(#${arrowId(entry.visual.color)})`}
+                  marker-end={
+                    entry.visual.arrow === 'none'
+                      ? undefined
+                      : `url(#${emphasised()?.edges.has(entry.edge.id) ? 'we-graph-arrow-pending' : arrowId(entry.visual.color)})`
+                  }
                 />
                 {/*
                   A grip on each end, for dragging the attachment around the node's rim.
@@ -4032,6 +4255,7 @@ export function GraphView(props: GraphViewProps) {
           {(entry) => (
             <span
               class="we-graph__edge-label"
+              classList={{ 'we-graph__edge-label--plate': entry.visual.labelPlate }}
               style={{
                 // Second translate centres the element on the midpoint. A percentage *margin* would
                 // resolve against the containing block's width rather than the label's own, which is
@@ -4132,6 +4356,11 @@ export function GraphView(props: GraphViewProps) {
                   'we-graph__node--hovered': hovered() === entry.node.id,
                   'we-graph__node--unresolved': entry.node.unresolved === true,
                   'we-graph__node--card': entry.visual.shape === 'card',
+                  'we-graph__node--chip': entry.visual.shape === 'chip',
+                  'we-graph__node--focus': emphasised()?.focus === entry.node.id,
+                  'we-graph__node--near':
+                    !!emphasised() && emphasised()?.focus !== entry.node.id && !!emphasised()?.nodes.has(entry.node.id),
+                  'we-graph__node--dimmed': !!emphasised() && !emphasised()?.nodes.has(entry.node.id),
                   // Held state has to be visible — a node the layout will not move, looking exactly
                   // like one it will, is a graph behaving differently for no reason you can see, and
                   // the reason is usually a drag somebody forgot making. Only where it is an exception,
@@ -4205,9 +4434,14 @@ export function GraphView(props: GraphViewProps) {
                   small. Multiplied rather than replaced: a suggestion is already half-faded and
                   folding one should not restore it to full strength on the way past.
                 */
-                  '--node-opacity': String((entry.visual.opacity ?? 1) * entry.foldScale),
+                  '--node-opacity': String(
+                    (entry.visual.opacity ?? 1) *
+                      entry.foldScale *
+                      (emphasised() && !emphasised()?.nodes.has(entry.node.id) ? 0.2 : 1),
+                  ),
                 }}
                 title={entry.visual.label}
+                data-id={entry.node.id}
                 data-type={entry.node.type || undefined}
               >
                 {/*
@@ -4222,19 +4456,89 @@ export function GraphView(props: GraphViewProps) {
                 <Show
                   when={entry.visual.shape === 'card'}
                   fallback={
-                    <>
-                      <div class="we-graph__dot">
-                        <Show when={entry.visual.image}>
-                          <img class="we-graph__image" src={entry.visual.image} alt="" />
-                        </Show>
-                        <Show when={!entry.visual.image && entry.hasMore}>
-                          {/* An open node with more to give says so — otherwise a paged expansion looks
+                    <Show
+                      when={entry.visual.shape === 'chip'}
+                      fallback={
+                        <>
+                          <div class="we-graph__dot">
+                            <Show when={entry.visual.image}>
+                              <img class="we-graph__image" src={entry.visual.image} alt="" />
+                            </Show>
+                            <Show when={!entry.visual.image && entry.hasMore}>
+                              {/* An open node with more to give says so — otherwise a paged expansion looks
                             identical to one that returned everything. */}
-                          <span class="we-graph__more">+</span>
+                              <span class="we-graph__more">+</span>
+                            </Show>
+                          </div>
+                          <span class="we-graph__label">{entry.visual.label}</span>
+                        </>
+                      }
+                    >
+                      {/*
+                        A chip: the label in a box as wide as it, which the engine sized — see
+                        `NodeStyle.lead`. The lead is a dot or a person's initials on a disc.
+                      */}
+                      <div
+                        class="we-graph__chip"
+                        style={
+                          entry.visual.labelWeight
+                            ? { '--chip-label-weight': String(entry.visual.labelWeight) }
+                            : undefined
+                        }
+                        classList={{
+                          'we-graph__chip--solid': entry.visual.fill === 'solid',
+                          'we-graph__chip--surface': entry.visual.fill === 'surface',
+                          'we-graph__chip--bordered': (entry.visual.borderWidth ?? 0) > 0,
+                          'we-graph__chip--edge': entry.visual.accent === 'edge',
+                          'we-graph__chip--dashed': entry.visual.borderStyle === 'dashed',
+                        }}
+                      >
+                        <Show when={entry.visual.lead === 'dot'}>
+                          <span class="we-graph__chip-dot" />
+                        </Show>
+                        <Show when={entry.visual.lead === 'initials'}>
+                          <span class="we-graph__chip-initials">{entry.visual.initials}</span>
+                        </Show>
+                        <Show when={entry.visual.lead === 'mark'}>
+                          <span class="we-graph__chip-mark" data-mark={entry.visual.mark} />
+                        </Show>
+                        <Show
+                          when={entry.visual.detail}
+                          fallback={
+                            <span class="we-graph__chip-label">
+                              {entry.visual.label}
+                              <Show when={entry.visual.meta}>
+                                <span class="we-graph__chip-meta">{entry.visual.meta}</span>
+                              </Show>
+                            </span>
+                          }
+                        >
+                          <span class="we-graph__chip-text">
+                            <span class="we-graph__chip-label">
+                              {entry.visual.label}
+                              <Show when={entry.visual.meta}>
+                                <span class="we-graph__chip-meta">{entry.visual.meta}</span>
+                              </Show>
+                            </span>
+                            <span class="we-graph__chip-detail">
+                              <Show when={entry.visual.avatars}>
+                                {(people) => (
+                                  <span class="we-graph__chip-avatars">
+                                    <For each={people()}>
+                                      {(letter) => <span class="we-graph__chip-avatar">{letter}</span>}
+                                    </For>
+                                  </span>
+                                )}
+                              </Show>
+                              {entry.visual.detail}
+                            </span>
+                          </span>
+                        </Show>
+                        <Show when={entry.visual.trailing}>
+                          <span class="we-graph__chip-badge">{entry.visual.trailing}</span>
                         </Show>
                       </div>
-                      <span class="we-graph__label">{entry.visual.label}</span>
-                    </>
+                    </Show>
                   }
                 >
                   {/*
@@ -4262,9 +4566,33 @@ export function GraphView(props: GraphViewProps) {
                       'we-graph__card--cut': nodeClip(entry.visual) !== 'none' && !entry.visual.morph,
                       'we-graph__card--morphing': !!entry.visual.morph,
                       'we-graph__card--flow': nodeFlow(entry.visual).left !== 'none',
+                      'we-graph__card--centred': entry.visual.labelAlign === 'center',
+                      'we-graph__card--unfaded': entry.visual.fade === false,
+                      // A card with no fill is text on the board, and a shadow would draw the box it does not have.
+                      'we-graph__card--clear': entry.visual.color === 'transparent',
                     }}
                   >
-                    <div class="we-graph__card-shape">
+                    <div
+                      class="we-graph__card-shape"
+                      /*
+                        The button is the shape rather than the card, which also holds the badge and the
+                        caret. A pointer never reaches it — the surface beneath takes presses — so its
+                        click is a screen reader's.
+                      */
+                      role={props.pressableCards ? 'button' : undefined}
+                      tabIndex={props.pressableCards ? 0 : undefined}
+                      onClick={() => props.pressableCards && pressCard(entry.node.id)}
+                      onKeyDown={(event) => {
+                        if (!props.pressableCards || (event.key !== 'Enter' && event.key !== ' ')) return;
+                        event.preventDefault();
+                        if (!event.repeat) pressCard(entry.node.id);
+                      }}
+                      // Tabbing to a card out of view brings it into view.
+                      onFocus={() => {
+                        follow.stop();
+                        revealPoint(entry.at);
+                      }}
+                    >
                       {/*
                     The card's real content, when a style rule named one and the host supplies it.
 
@@ -4296,7 +4624,15 @@ export function GraphView(props: GraphViewProps) {
                           </Show>
                           <Show
                             when={contentMayMount(entry) && cardContent(entry.visual)}
-                            fallback={<span class="we-graph__card-text">{entry.visual.label}</span>}
+                            fallback={
+                              <span class="we-graph__card-text">
+                                {/* Inline, so the label wraps beside it and under it like a word. */}
+                                <Show when={entry.visual.icon}>
+                                  <we-icon class="we-graph__card-icon" name={entry.visual.icon} />
+                                </Show>
+                                <span class="we-graph__card-label">{entry.visual.label}</span>
+                              </span>
+                            }
                           >
                             {(Content) => <Dynamic component={Content()} node={entry.node} />}
                           </Show>
@@ -4315,28 +4651,73 @@ export function GraphView(props: GraphViewProps) {
                       the surface beneath the drawn layers, which are inert, so a badge that takes the
                       pointer is the only thing a press on it reaches.
                     */}
-                    <Show when={caretInCorner(entry)}>
+                    <Show when={caretInCorner(entry) || cornerActions(entry).length > 0}>
                       {/*
                         Its presses are its own for the badge's reason below: the canvas takes presses
-                        on the surface beneath the drawn layers, which are inert. Down to open, up to
-                        close, since what it opens grows below the card.
+                        on the surface beneath the drawn layers, which are inert.
                       */}
-                      <div class="we-graph__corner-caret">
-                        <we-tooltip content={caretTitle(entry)}>
-                          <we-button
-                            variant="ghost"
-                            size="xs"
-                            square
-                            label={caretLabel(entry)}
-                            disabled={!caretSays(entry).enabled}
-                            color="text-muted"
-                            prop:hoverProps={{ color: 'text' }}
-                            onClick={() => pressCaret(entry)}
-                          >
-                            <we-icon name={caretSays(entry).mode === 'close' ? 'caret-up' : 'caret-down'} />
-                          </we-button>
-                        </we-tooltip>
+                      <div class="we-graph__corner">
+                        <For each={cornerActions(entry)}>
+                          {(action) => (
+                            <we-tooltip content={action.title ?? action.id}>
+                              <we-button
+                                variant="ghost"
+                                size="xs"
+                                square
+                                label={action.title ?? action.id}
+                                color="text-muted"
+                                prop:hoverProps={{ color: 'text' }}
+                                onClick={() => reportAction(entry, action)}
+                              >
+                                <we-icon name={action.icon ?? 'dot'} />
+                              </we-button>
+                            </we-tooltip>
+                          )}
+                        </For>
+                        <Show when={caretInCorner(entry)}>
+                          {/* Down to open, up to close, since what it opens grows below the card. */}
+                          <we-tooltip content={caretTitle(entry)}>
+                            <we-button
+                              variant="ghost"
+                              size="xs"
+                              square
+                              label={caretLabel(entry)}
+                              disabled={!caretSays(entry).enabled}
+                              color="text-muted"
+                              prop:hoverProps={{ color: 'text' }}
+                              onClick={() => pressCaret(entry)}
+                            >
+                              <we-icon name={caretSays(entry).mode === 'close' ? 'caret-up' : 'caret-down'} />
+                            </we-button>
+                          </we-tooltip>
+                        </Show>
                       </div>
+                    </Show>
+                    {/*
+                      The people whose sidebar row is this record, small, on the top-left corner. Only
+                      reads `presence` for this card, so somebody moving redraws two cards' faces and
+                      nothing else.
+                    */}
+                    <Show when={cardPeople(entry.node.id)}>
+                      {(people) => (
+                        <div class="we-graph__presence">
+                          <For each={people().slice(0, PRESENCE_MAX)}>
+                            {(person) => (
+                              <we-avatar
+                                class="we-graph__presence-face"
+                                size="xxs"
+                                title={person.name || 'Someone'}
+                                hash={person.did}
+                                image={person.image}
+                                initials={Array.from((person.name || '').trim())[0]?.toUpperCase() ?? ''}
+                              />
+                            )}
+                          </For>
+                          <Show when={people().length > PRESENCE_MAX}>
+                            <span class="we-graph__presence-count">+{people().length - PRESENCE_MAX}</span>
+                          </Show>
+                        </div>
+                      )}
                     </Show>
                     <Show when={cardBadge(entry.visual)}>
                       {(Badge) => {
@@ -4488,7 +4869,7 @@ export function GraphView(props: GraphViewProps) {
               </Show>
               <Show
                 when={
-                  actionsFor(entry.node).length > 0 ||
+                  actionsFor(entry).length > 0 ||
                   (caretSays(entry).mode !== null && !caretInCorner(entry)) ||
                   props.carry
                 }
@@ -4562,19 +4943,10 @@ export function GraphView(props: GraphViewProps) {
                         </we-button>
                       </we-tooltip>
                     </Show>
-                    <For each={actionsFor(entry.node)}>
+                    <For each={actionsFor(entry)}>
                       {(action) => {
-                        const report = (extra: { value?: unknown; preview?: boolean } = {}) => {
-                          const at = parseAddress(entry.node.id);
-                          props.onNodeAction?.({
-                            action: action.id,
-                            id: entry.node.id,
-                            x: entry.at.x,
-                            y: entry.at.y,
-                            ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
-                            ...extra,
-                          });
-                        };
+                        const report = (extra: { value?: unknown; preview?: boolean } = {}) =>
+                          reportAction(entry, action, extra);
                         const control = () => (action.control ? props.host?.nodeControls?.[action.control] : undefined);
                         return (
                           <Show

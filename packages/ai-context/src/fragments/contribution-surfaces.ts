@@ -42,8 +42,8 @@ The spine of every one of these decisions is a single rule, from \`packages/temp
 | The intent | The surface |
 |---|---|
 | Change how a space looks | **Theme** |
-| Change what one section of a space *is* | **View** |
-| Change a space's whole chrome, arrangement and route table | **Shell template** |
+| Change what one swappable part of a space *is* | **View** |
+| Change a space's whole chrome, arrangement and route table | **Space template** |
 | Reuse an arrangement across templates | **Fragment** |
 | A visual element a library already ships — a chart, a rating, a map | **Foreign element** (seed \`elements\`) |
 | Stateless UI needing measurement, focus or a browser API | **Primitive** (Lit) or **component** (Solid) |
@@ -91,7 +91,7 @@ the seed's list is correct code that never appears.
 | Surface | Lives in | Rules | Register | Verify |
 |---|---|---|---|---|
 | Theme | \`design-system/2-themes/src/presets.ts\` (+ \`src/<name>/\` for CSS) | \`THEME_AUTHORING.md\`, \`docs/architecture/theming.md\` | \`themeRegistry.ts\` | \`--filter @we/themes test\` |
-| Shell template | \`templates/showcase/src/\` | \`docs/architecture/views.md\` | seed \`templates\` + \`--filter @we/app-shell generate-templates\` | \`validate:schemas\`, \`role-audit\` |
+| Space template | \`templates/showcase/src/\` | \`docs/architecture/views.md\` | seed \`templates\` + \`--filter @we/app-shell generate-templates\` | \`validate:schemas\`, \`role-audit\` |
 | View | \`templates/views/src/views/\` | \`docs/architecture/views.md\` | \`CATALOGUE\` in \`generateViewRegistry.mjs\` + seed \`views\` + \`generate-views\` | \`validate:schemas\` |
 | Portable fragment | \`schema-system/kit/src/\` | \`templates/kit/CONVENTIONS.md\` | export from \`index.ts\` | \`--filter @we/template-kit test\` |
 | WE-domain fragment | \`templates/kit/src/we/\` | \`templates/kit/CONVENTIONS.md\` | export from \`index.ts\` | \`--filter @we/template-kit test\` |
@@ -118,14 +118,14 @@ with their module family. Treat that as a strong prior that what you have is a f
 **A store member is public API, and classifying it is a security decision.** Every member is
 reachable from any template through an expression or \`$invoke\`, so name it for template authors and treat removal
 as breaking. Before \`templateSurface.ts\` existed, all 388 members were in the bag a template rendered
-against — including \`runtimeStore.trustAgent\` and the settings holding the API key — so a template
+against — including \`weApp.runtime.trustAgent\` and the settings holding the API key — so a template
 that merely *painted* could trust an attacker's DID. Put a new member in the narrowest group that
 works. Then decide whether another host should provide it: if so it joins a host contract
 (\`contracts/contracts.ts\` in \`@we/schema-shared\`, with the same group, and the build regenerates
 \`docs/spec/host-contracts/\`) and \`CONTRACT_HOMES\` in \`templateSurface.ts\` names the store holding it —
 templates then write it under the contract's namespace (\`navigation.params\`), and it leaves its
-store's name in the bag; if not it is WE-host-only, which the validator reports wherever a template
-uses it, under its store's name. A member whose job a \`$query\`, \`record.*\` or a declared operation already does is not
+store's name in the bag; if not it joins one of WE's own app contracts (\`WE_APP_HOMES\`), and templates
+write it as \`weApp.<area>.<member>\`, which ties them to WE. A member whose job a \`$query\`, \`record.*\` or a declared operation already does is not
 added at all.
 
 **The graph catalog entry is not bookkeeping.** Props tell an author that \`layout.type\` is a string;

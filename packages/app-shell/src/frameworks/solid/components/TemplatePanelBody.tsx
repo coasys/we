@@ -18,18 +18,20 @@
  */
 import { isAppPanel } from '@shared/panelScope';
 import { resolveParts } from '@shared/registries/moduleParts';
-import { templateBag } from '@shared/registries/templateBag';
+import { templateBag, templateSurface } from '@shared/registries/templateBag';
 import { onTemplatePanelsChanged, templatePanels } from '@shared/registries/templatePanels';
 import { chromeComponentRegistry, componentRegistry } from '@solid/registries/componentRegistry';
 import { templateScope } from '@solid/registries/templateScope';
-import { EDIT_SURFACE_ATTR } from '@we/schema-shared';
+import { EDIT_SURFACE_ATTR, expandViewSlots } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
-import { createMemo, createSignal, onCleanup } from 'solid-js';
+import { createMemo, createSignal, onCleanup, useContext } from 'solid-js';
 
-import { useStore } from '../stores/useStore';
+import { StoreRegistryContext, useStore } from '../stores/useStore';
 
 export function TemplatePanelBody(props: { panelId?: string; moduleId?: string; dock?: string; instance?: string }) {
   const layoutStore = useStore('layoutStore');
+  // Only for view slots, which a panel drawn outside a space (a test's, the app's) has none of.
+  const spaceStore = useContext(StoreRegistryContext)?.spaceStore;
   // The declaration is a plain array behind a change channel, so a signal is what makes reading it
   // reactive — the same shape `LayoutStore` uses to follow the same registry.
   const [version, setVersion] = createSignal(0);
@@ -61,7 +63,8 @@ export function TemplatePanelBody(props: { panelId?: string; moduleId?: string; 
     if (!found?.node) return undefined;
     // `$part` is expanded here rather than by the renderer, the same way `$slot` is — see
     // `moduleParts.ts`. A panel is the first place an interface reaches for a module's pieces.
-    const expanded = resolveParts(found.node);
+    // A panel may hold a view slot (an inspector), expanded before its parts — see `viewSlots.ts`.
+    const expanded = resolveParts(expandViewSlots(found.node, spaceStore?.slotViewPool?.() ?? []));
     return Array.isArray(expanded) ? expanded[0] : expanded;
   });
 
@@ -97,8 +100,12 @@ export function TemplatePanelBody(props: { panelId?: string; moduleId?: string; 
     const bag = templateBag();
     if (!declared || !bag) return null;
     // Read here, so an instance opened again with new inputs draws them — the renderer takes its
-    // context once.
-    const context = { panel: { id: props.instance ?? props.panelId ?? '', inputs: instance()?.inputs ?? {} } };
+    // context once. `surface` is lent the way the bag is: this body draws under `PanelHost`, out of
+    // reach of the layout's `RouteSurface` — see `templateBag.ts`.
+    const context = {
+      panel: { id: props.instance ?? props.panelId ?? '', inputs: instance()?.inputs ?? {} },
+      ...(templateSurface() ? { surface: templateSurface() } : {}),
+    };
     /*
       The template root's scope: a panel the template declares is a child of its root, so it reads
       the root's local state and draws its shapes. The app's panels are the app's, not the

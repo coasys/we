@@ -26,6 +26,9 @@ import {
   mapFlexAxes,
   mergeProps,
   parseBorder,
+  resolveFontFamily,
+  safeClip,
+  safeFilter,
   stateDeclCSS,
   tokenVar,
   zIndexVar,
@@ -63,6 +66,10 @@ describe('tokenVar', () => {
     expect(tokenVar('space', 'calc(100% - 8px)')).toBe('calc(100% - 8px)');
     expect(tokenVar('space', 'auto')).toBe('auto');
     expect(tokenVar('space', 'var(--custom)')).toBe('var(--custom)');
+    // Container and dynamic viewport units: a part sized by the box it is in, not the window.
+    expect(tokenVar('space', '1cqi')).toBe('1cqi');
+    expect(tokenVar('space', '2.5cqmin')).toBe('2.5cqmin');
+    expect(tokenVar('space', '100dvh')).toBe('100dvh');
   });
 
   it("treats bare '0' as a unitless CSS value, not a token", () => {
@@ -72,6 +79,15 @@ describe('tokenVar', () => {
   it('falls back when no token is given', () => {
     expect(tokenVar('space', undefined)).toBe('0');
     expect(tokenVar('space', undefined, 'unset')).toBe('unset');
+  });
+});
+
+describe('resolveFontFamily', () => {
+  it('names the theme’s body and code faces by the variables a theme writes', () => {
+    expect(resolveFontFamily('base')).toBe('var(--we-font-family)');
+    expect(resolveFontFamily('mono')).toBe('var(--we-font-mono)');
+    expect(resolveFontFamily('mozilla')).toBe('var(--we-font-family-mozilla)');
+    expect(resolveFontFamily("'Georgia', serif")).toBe("'Georgia', serif");
   });
 });
 
@@ -382,6 +398,51 @@ describe('what the state and tier axes cover', () => {
     for (const cssProp of ['width', 'height', 'z-index', 'padding', 'gap', 'font-size']) {
       expect(covered.has(cssProp)).toBe(true);
     }
+  });
+});
+
+describe('filter, blend and clip', () => {
+  it('draw a picture differently, mix it in, and cut its box', () => {
+    const style = buildLayoutStyles(
+      { filter: 'grayscale(1) contrast(1.1)', blend: 'multiply', clip: 'polygon(0 0, 100% 0, 100% 70%, 0 100%)' },
+      'row',
+    );
+    expect(style.filter).toBe('grayscale(1) contrast(1.1)');
+    expect(style['mix-blend-mode']).toBe('multiply');
+    expect(style['clip-path']).toBe('polygon(0 0, 100% 0, 100% 70%, 0 100%)');
+  });
+
+  it('take nested functions in an argument', () => {
+    expect(safeFilter('drop-shadow(0 2px 6px rgb(0 0 0 / 0.3))')).toBe('drop-shadow(0 2px 6px rgb(0 0 0 / 0.3))');
+    expect(safeClip('polygon(0 0, calc(100% - 2rem) 0, 100% calc(50% + var(--x, 1px)))')).toBeDefined();
+    expect(safeClip("path('M0 0 L10 0 L10 10 Z')")).toBe("path('M0 0 L10 0 L10 10 Z')");
+    expect(safeClip('inset(0 0 12px 0 round 8px) border-box')).toBe('inset(0 0 12px 0 round 8px) border-box');
+  });
+
+  it('name nothing outside the page: a reference to an SVG filter or shape is dropped, however spelt', () => {
+    for (const bad of [
+      'url(#ink)',
+      'url(https://x.example/f.svg#a)',
+      'grayscale(1) url(#a)',
+      'u\\72 l(#a)',
+      'sepia(1) \\75rl(#a)',
+    ])
+      expect(safeFilter(bad), bad).toBeUndefined();
+    expect(safeClip('url(#shape)')).toBeUndefined();
+    expect(safeClip('polygon(0 0) url(#a)')).toBeUndefined();
+    expect(buildLayoutStyles({ filter: 'url(#ink)' }, 'row').filter).toBeUndefined();
+  });
+
+  it('drop what is not a filter, a blend mode or a shape', () => {
+    expect(safeFilter('expression(alert(1))')).toBeUndefined();
+    expect(safeFilter('grayscale(1); color: red')).toBeUndefined();
+    expect(safeClip('margin-box')).toBeUndefined();
+    expect(buildLayoutStyles({ blend: 'plus-lighter' as never }, 'row')['mix-blend-mode']).toBeUndefined();
+  });
+
+  it('vary with state and tier, beside transform', () => {
+    const covered = new Set(INTERACTIVE_SPECS.map(([cssProp]) => cssProp));
+    for (const cssProp of ['filter', 'mix-blend-mode', 'clip-path']) expect(covered.has(cssProp)).toBe(true);
   });
 });
 

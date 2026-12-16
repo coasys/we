@@ -22,6 +22,9 @@ import {
   type TemplateSchema,
 } from '@we/schema-shared';
 
+import { type SlotNeed, slotNeedsOf } from '../wiring';
+import { requiredRecordTypesOf } from './requiredRecordTypes';
+
 export interface BundlePieces {
   bundleId: string;
   version: string;
@@ -29,22 +32,28 @@ export interface BundlePieces {
   icon: string;
   app?: TemplateSchema & { id: string };
   /** Space templates — whole interfaces a space renders with. */
-  shells: Array<TemplateSchema & { id: string }>;
+  spaceTemplates: Array<TemplateSchema & { id: string }>;
   /** Sections, which a space switches on. */
-  sections: Array<TemplateSchema & { id: string }>;
+  views: Array<TemplateSchema & { id: string }>;
   /** Pages of the app's own, each opened above everything by its id here. */
   pages: Array<TemplateSchema & { id: string }>;
   /** The themes it offers, its default first, each under the bundle's id. */
   themes: BundleTheme[];
   recordTypes: BundleRecordType[];
+  /** Every record type its templates list (`meta.requires.recordTypes`), name to IRI: its own, WE's and the space's. */
+  requiredRecordTypes: Record<string, string>;
   /** The workflows its records move through, installed when a space is set up for it. */
   workflows: WorkflowDefinition[];
+  /** The slots its workflows count by (`needsRoles`, `needsParts`), which each space wires to its own roles. */
+  slots: SlotNeed[];
   /** Its declared operations, by bare name — registered under its id while it is here. */
   operations: Record<string, OperationDefinition>;
   /** The policy, with the template it names already put under the bundle's id. */
   display?: { spaces: 'ours' | 'theirs'; template?: string };
   brand?: BundleBrand;
   bootScreen?: SchemaNode;
+  /** The app before a session, under the bundle's id; drawn only by the base host. */
+  base?: TemplateSchema & { id: string };
   /** What stands at a space's address while the space cannot be drawn, while its app is in use. */
   spaceGate?: SchemaNode;
   /** What a space made in its app starts with, with the template and theme it sets under the bundle's id. */
@@ -75,7 +84,9 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
     const template = settings.defaultTemplateId;
     if (typeof template === 'string' && ownTemplates.has(template)) settings.defaultTemplateId = id(template);
     if (typeof settings.defaultThemeId === 'string') settings.defaultThemeId = themeRef(settings.defaultThemeId);
-    return { ...starter, ...(starter.settings ? { settings } : {}) };
+    // The template a starter forks into the space, named the same way: forked from the landed piece.
+    const fork = starter.template && ownTemplates.has(starter.template) ? { template: id(starter.template) } : {};
+    return { ...starter, ...(starter.settings ? { settings } : {}), ...fork };
   };
 
   const templates = (bundle.templates ?? []).map(land);
@@ -85,12 +96,19 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
     name: bundle.name,
     icon: bundle.icon || 'app-window',
     ...(bundle.app ? { app: land(bundle.app) } : {}),
-    shells: templates.filter((t) => t.meta.role !== 'view'),
-    sections: templates.filter((t) => t.meta.role === 'view'),
+    spaceTemplates: templates.filter((t) => t.meta.role !== 'view'),
+    views: templates.filter((t) => t.meta.role === 'view'),
     pages: (bundle.pages ?? []).map(land),
     themes: themes.map((theme) => ({ ...theme, id: id(theme.id) })),
     recordTypes: bundle.recordTypes ?? [],
+    requiredRecordTypes: requiredRecordTypesOf([
+      bundle.app,
+      ...(bundle.templates ?? []),
+      ...(bundle.pages ?? []),
+      bundle.base,
+    ]),
     workflows: bundle.workflows ?? [],
+    slots: slotNeedsOf(bundle),
     operations: bundle.operations ?? {},
     ...(bundle.display
       ? {
@@ -109,6 +127,7 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
         }
       : {}),
     ...(bundle.bootScreen ? { bootScreen: bundle.bootScreen } : {}),
+    ...(bundle.base ? { base: land(bundle.base) } : {}),
     ...(bundle.spaceGate ? { spaceGate: bundle.spaceGate } : {}),
     starters: (bundle.starters ?? []).map(landStarter),
   };

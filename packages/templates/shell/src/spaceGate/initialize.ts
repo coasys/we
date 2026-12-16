@@ -15,11 +15,11 @@ export const spaceGateInitialize: SchemaNode = gatePrompt({
   localState: {
     name: {
       type: 'string',
-      initial: { $: 'spaceStore.foreignSpacePrefill.name' },
+      initial: { $: 'weApp.spaces.foreignSpacePrefill.name' },
       validate: [{ rule: 'required', message: 'Name is required' }],
     },
-    description: { type: 'string', initial: { $: 'spaceStore.foreignSpacePrefill.description' } },
-    avatar: { type: 'file', initial: { $: 'spaceStore.foreignSpacePrefill.avatar' } },
+    description: { type: 'string', initial: { $: 'weApp.spaces.foreignSpacePrefill.description' } },
+    avatar: { type: 'file', initial: { $: 'weApp.spaces.foreignSpacePrefill.avatar' } },
     submitting: { type: 'boolean', initial: false },
   },
   children: [
@@ -80,7 +80,7 @@ export const spaceGateInitialize: SchemaNode = gatePrompt({
                 $if: {
                   condition: { $: 'formValid()' },
                   then: {
-                    $invoke: 'spaceStore.initializeAsWeSpace',
+                    $invoke: 'weApp.spaces.initializeAsWeSpace',
                     args: [{ $: 'local.name' }, { $: 'local.description' }, { $: 'local.avatar' }],
                     onFinally: [{ $setLocal: 'submitting', value: false }],
                   },

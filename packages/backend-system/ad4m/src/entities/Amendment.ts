@@ -37,16 +37,16 @@ import { ModelRun } from './ModelRun';
  * for an extraction), so a panel open on the call reads it with the subject it reads everything else
  * with. {@link run} names the run that suggested it, where the writer knows which one.
  */
-@Model({ name: 'Amendment' })
+@Model({ name: 'Amendment', namespace: 'we://' })
 export class Amendment extends Ad4mModel {
-  @Flag({ through: 'we://flag', value: 'we://amendment' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://Amendment' })
   flag: string = '';
 
   /**
    * The property that changed, by its name on the model — `status`, `dueDate`.
    *
    * The name rather than the predicate, because every surface that would read this speaks
-   * property names: `entities.displays` is keyed by them, and the proposal it came from
+   * property names: `recordTypes.displays` is keyed by them, and the proposal it came from
    * carried them. A predicate would have to be translated back through the dataset's shapes at
    * every read, and one-to-many at that — see `NameTables` in `interpretationAdapter.ts`.
    */

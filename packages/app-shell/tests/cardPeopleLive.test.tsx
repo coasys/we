@@ -161,7 +161,7 @@ async function mountBoard() {
     },
     profileStore: { profiles: [{ did: ME, name: 'Me' }] },
     routeStore: { params: {} },
-    entities: { displays: {} },
+    recordTypes: { displays: {} },
   };
 
   const node = taskBoard({ boardId: { $: "'b1'" }, empty: { type: 'we-text', children: ['Empty'] }, people: true });

@@ -18,7 +18,7 @@
  *
  * Pure and framework-free, for the same reason its sibling is: the mapping from a declaration to
  * something on screen is the part with rules in it, and it is worth testing without mounting
- * anything. A template reads the result through `entities.displays` and renders it with ordinary
+ * anything. A template reads the result through `recordTypes.displays` and renders it with ordinary
  * `$each` and `$if` — see the "A record of any type" pattern in the generated reference.
  */
 import { type EntitySchema, namePropertyOf, type PropertySchema } from '@we/backend-shared';
@@ -143,6 +143,19 @@ export interface RecordDisplay {
 export function modelLabel(entity: string): string {
   const bare = entity.endsWith('Block') && entity !== 'Block' ? entity.slice(0, -'Block'.length) : entity;
   return humanise(bare);
+}
+
+/**
+ * What a record type is called on screen: the label its declaration gives (`display.label`), else
+ * the name as its author wrote it for a community's own type, else {@link modelLabel} for a built-in.
+ *
+ * The one place that decides, so the sidebar, the shape page, pickers and kind labels agree. The class
+ * name stays the type's identity; a label only changes what a person reads.
+ */
+export function typeLabel(entity: string, schema?: Pick<EntitySchema, 'display'>, community = false): string {
+  const declared = schema?.display?.label?.trim();
+  if (declared) return declared;
+  return community ? entity : modelLabel(entity);
 }
 
 /** Property names that read as a picture when the declaration only says "a file". */

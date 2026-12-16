@@ -76,7 +76,7 @@ describe('the list-with-empty-state example', () => {
   const gate = (example.children as Json[])[0].props as { condition: { $: string }; then: Json; else: Json };
 
   it('asks whether the query has answered before whether it answered with nothing', () => {
-    expect(gate.condition.$).toBe('local.postRowsLoaded');
+    expect(gate.condition.$).toBe('answered(local.postRowsStatus)');
     expect((gate.then.props as { condition: { $: string } }).condition.$).toBe('count(local.postRows)');
     expect(gate.else.type).toBe('we-skeleton');
   });
@@ -96,7 +96,7 @@ describe('prose examples', () => {
       // The store reference is rendered from the members the generator read off the stores.
       generateStoresText((contextJson as unknown as ContextData).storeEntries),
     ].join('\n');
-    const keys = [...written.matchAll(/entities\.displays\[row\.(\w+)\]/g)].map((match) => match[1]);
+    const keys = [...written.matchAll(/recordTypes\.displays\[row\.(\w+)\]/g)].map((match) => match[1]);
     // `RECORD_TYPE_KEY` in the backend contract (`backend-system/shared/src/recordContract.ts`).
     expect(new Set(keys)).toEqual(new Set(['__subjectClass']));
     expect(keys).toHaveLength(3);

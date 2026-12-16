@@ -1,15 +1,15 @@
 import type { SchemaNode } from '@we/schema-shared';
 import { discardGuard, field } from '@we/template-kit';
 
-const close = { $invoke: 'shellStore.setCreateSpaceOpen', args: [false] };
+const close = { $invoke: 'weApp.chrome.setCreateSpaceOpen', args: [false] };
 
 /** The sharing option the picker shows: the one chosen, or the store's default until somebody chooses. */
 const chosenSharing =
-  'find(spaceStore.sharingOptions, { value: local.sharing ? local.sharing : spaceStore.defaultSharing })';
+  'find(weApp.spaces.sharingOptions, { value: local.sharing ? local.sharing : weApp.spaces.defaultSharing })';
 
 /** What the space will start with: the starter chosen, or the default until somebody chooses. */
 const chosenStarter =
-  'local.starter ? find(spaceStore.starterChoices, { id: local.starter }) : first(spaceStore.starterChoices)';
+  'local.starter ? find(weApp.spaces.starterChoices, { id: local.starter }) : first(weApp.spaces.starterChoices)';
 
 /** A starter's name, what it says about itself and what it writes, read off `at` — a path to one. */
 const starterWords = (at: string, chosen: string): SchemaNode => ({
@@ -55,7 +55,7 @@ const starterWords = (at: string, chosen: string): SchemaNode => ({
 const starterChoice: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'count(spaceStore.starterChoices) > 1' },
+    condition: { $: 'count(weApp.spaces.starterChoices) > 1' },
     then: {
       type: 'Column',
       props: { gap: '200', mt: '200' },
@@ -98,7 +98,7 @@ const starterChoice: SchemaNode = {
               children: [
                 {
                   type: '$each',
-                  props: { items: { $: 'spaceStore.starterChoices' }, as: 'choice' },
+                  props: { items: { $: 'weApp.spaces.starterChoices' }, as: 'choice' },
                   children: [
                     {
                       type: 'we-button',
@@ -483,7 +483,7 @@ export const createSpaceModal = {
     {
       type: '$if',
       props: {
-        condition: { $: "local.access == 'shared' && count(spaceStore.sharingOptions) > 1" },
+        condition: { $: "local.access == 'shared' && count(weApp.spaces.sharingOptions) > 1" },
         then: {
           type: 'Column',
           props: { gap: '200' },
@@ -512,8 +512,8 @@ export const createSpaceModal = {
               type: 'we-select',
               props: {
                 label: 'How this space syncs',
-                value: { $: 'local.sharing ? local.sharing : spaceStore.defaultSharing' },
-                options: { $: 'spaceStore.sharingOptions' },
+                value: { $: 'local.sharing ? local.sharing : weApp.spaces.defaultSharing' },
+                options: { $: 'weApp.spaces.sharingOptions' },
                 onChange: [{ $setLocal: 'sharing', value: { $: 'event.detail' } }, ...forgetServer],
               },
             },
@@ -626,7 +626,7 @@ export const createSpaceModal = {
               type: 'we-switch',
               props: {
                 checked: { $: "local.discovery == 'listed'" },
-                disabled: { $: "!(local.access == 'shared') || !datasetStore.globalDataset" },
+                disabled: { $: "!(local.access == 'shared') || !weApp.spaces.globalDataset" },
                 labelOff: 'Hidden',
                 labelOn: 'Public',
                 onChange: [
@@ -647,7 +647,7 @@ export const createSpaceModal = {
         {
           type: '$if',
           props: {
-            condition: { $: 'datasetStore.globalSpaceConfigured && !datasetStore.globalDataset' },
+            condition: { $: 'weApp.spaces.globalSpaceConfigured && !weApp.spaces.globalDataset' },
             then: {
               type: 'Row',
               props: { gap: '200', ay: 'center' },
@@ -709,7 +709,7 @@ export const createSpaceModal = {
                   // A typed address is judged by its rule; 'custom' with nothing typed, here.
                   condition: { $: "formValid() && (local.server != 'custom' || local.customServer)" },
                   then: {
-                    $invoke: 'spaceStore.createSpace',
+                    $invoke: 'weApp.spaces.createSpace',
                     args: [
                       { $: 'local.name' },
                       { $: 'local.description' },
@@ -724,7 +724,7 @@ export const createSpaceModal = {
                     ],
                     // Into the space just made, as joining one does: making it was a step towards using it.
                     onSuccess: [
-                      { $invoke: 'shellStore.setCreateSpaceOpen', args: [false] },
+                      { $invoke: 'weApp.chrome.setCreateSpaceOpen', args: [false] },
                       { $invoke: 'navigation.navigateToSpace', args: [{ $: 'result' }] },
                     ],
                     onFinally: [{ $setLocal: 'submitting', value: false }],
@@ -747,5 +747,5 @@ export const createSpaceModal = {
  */
 export const createSpaceModalMount: SchemaNode = {
   type: '$if',
-  props: { condition: { $: 'shellStore.createSpaceOpen' }, then: createSpaceModal },
+  props: { condition: { $: 'weApp.chrome.createSpaceOpen' }, then: createSpaceModal },
 };

@@ -6,16 +6,22 @@
  * `uuid`-not-`id` rule for dataset handles (a handle may carry an unrelated
  * subscription `id` that must not win).
  */
+import { isPolicyRefusal, type PolicyRefusal } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
 import {
+  checkEntityWrite,
   type EntityClass,
+  entityClassIri,
   getEntity,
   getEntityForDataset,
   getEntityNameByTargetClass,
   getRegisteredEntityNames,
+  isAppendOnlyEntity,
+  isProtectedEntity,
   registerDynamicEntities,
   registerEntity,
+  registerEntityWriteCheck,
   unregisterEntity,
 } from '../src/entityRegistry';
 
@@ -114,5 +120,71 @@ describe('getEntityNameByTargetClass', () => {
     registerEntity('Broken', Native);
     expect(getEntityNameByTargetClass('nowhere://X')).toBeUndefined();
     unregisterEntity('Broken');
+  });
+});
+
+describe('governance records, by class', () => {
+  it("are WE's own types of those names, registered yet or not", () => {
+    for (const name of ['Policy', 'Role', 'RoleGrant', 'RoleRevocation', 'Wiring']) {
+      expect(entityClassIri(name)).toBe(`we://${name}`);
+      expect(isProtectedEntity(name)).toBe(true);
+    }
+    registerEntity('Role', classOf('we://Role'));
+    expect(isProtectedEntity('Role', { uuid: 'uuid-any' })).toBe(true);
+    unregisterEntity('Role');
+    expect(isProtectedEntity('TaskBlock')).toBe(false);
+  });
+
+  it("are not another app's type that shares a name with one, reached under its own class", () => {
+    registerDynamicEntities('uuid-guild', { Role: classOf('https://example.org/guild#Role') });
+    const dataset = { uuid: 'uuid-guild' };
+    expect(entityClassIri('Role', dataset)).toBe('https://example.org/guild#Role');
+    expect(isProtectedEntity('Role', dataset)).toBe(false);
+    // Once WE's own is registered, the name is WE's again, as every lookup reads it.
+    registerEntity('Role', classOf('we://Role'));
+    expect(isProtectedEntity('Role', dataset)).toBe(true);
+    unregisterEntity('Role');
+  });
+});
+
+describe('append-only types', () => {
+  class Ledger {
+    static appendOnly = true;
+  }
+  const dataset = { uuid: 'uuid-ledger' };
+
+  it('refuses an edit, a delete and a relation change on one, whatever the host registered', async () => {
+    registerEntity('Ledger', Ledger as unknown as EntityClass);
+    const asked: string[] = [];
+    const release = registerEntityWriteCheck((write) => {
+      asked.push(write.kind);
+    });
+    try {
+      for (const [kind, relation] of [['edit'], ['delete'], ['add', 'entries'], ['remove', 'entries']] as const) {
+        const refused = await checkEntityWrite({ dataset, entity: 'Ledger', kind, id: 'urn:x', relation }).then(
+          () => null,
+          (error: unknown) => error,
+        );
+        expect(isPolicyRefusal(refused)).toBe(true);
+        expect((refused as PolicyRefusal).refusal.reason).toBe('append-only');
+      }
+      // Nothing above was handed to the host's check; a create is.
+      expect(asked).toEqual([]);
+      await checkEntityWrite({ dataset, entity: 'Ledger', kind: 'create', data: {} });
+      expect(asked).toEqual(['create']);
+    } finally {
+      release();
+      unregisterEntity('Ledger');
+    }
+  });
+
+  it('is read from the class a dataset compiled, and absent everywhere else', () => {
+    registerDynamicEntities('uuid-ledger', { Ledger: Ledger as unknown as EntityClass });
+    expect(isAppendOnlyEntity('Ledger', dataset)).toBe(true);
+    expect(isAppendOnlyEntity('Ledger', { uuid: 'uuid-other' })).toBe(false);
+    registerEntity('Plain', Native);
+    expect(isAppendOnlyEntity('Plain')).toBe(false);
+    unregisterEntity('Plain');
+    registerDynamicEntities('uuid-ledger', {});
   });
 });

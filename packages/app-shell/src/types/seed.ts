@@ -201,6 +201,12 @@ export interface WeSeedFile {
        * Defaults to WE's own. An agent may choose one of their own copies instead.
        */
       app?: string;
+      /**
+       * Whether this deployment offers the assistant: the panel that builds the space on screen and
+       * holds the person's own conversations. Default true. A white-label whose app has not taken it
+       * on says `false`, and it never opens, not even over a new space.
+       */
+      assistant?: boolean;
     };
   };
 
@@ -295,6 +301,20 @@ export interface WeSeedFile {
      * it. Default WE's own mark, composed onto its themed tile by `@we/brand`.
      */
     icon?: string;
+  };
+
+  /**
+   * What the Android phone app (`apps/we-mobile`) is called and installed as. Fixed when the app is
+   * built, like `desktop`. A test build appends `.debug` to the id and " Dev" to the name.
+   */
+  mobile?: {
+    /** The name under the icon and on the app's error page. Default `desktop.productName`, else `WE`. */
+    productName?: string;
+    /**
+     * The whole application id, with no runtime appended: `org.coasys.app`. Android installs an
+     * update only over the same id. Default `io.weco.we`; `desktop.appId` is not used.
+     */
+    appId?: string;
   };
 
   /** Electron-specific configuration */

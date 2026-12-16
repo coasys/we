@@ -46,7 +46,8 @@ ceiling on what every template above can express. A deployment is described by a
 WE's data layer is **AD4M** — an agent-centric, local-first, peer-to-peer meta-ontology.
 Data is yours, stored locally and synced P2P (via Holochain) with no central server. The Solid
 app (`@we/app-shell`, hosted by the web/electron/tauri targets) talks to an **AD4M executor**
-(the ad4m runtime; `@coasys/ad4m` + `ad4m-connect`) that holds perspectives and syncs
+(the ad4m runtime, reached with `@coasys/ad4m`; the browser signs in to a remote one through
+`ad4m-connect`) that holds perspectives and syncs
 neighbourhoods. Stores (`sessionStore`, `datasetStore`, `spaceStore`, …) expose reactive state to schemas.
 
 AD4M is reached through the **backend contract** rather than directly: `@we/backend-shared` declares
@@ -58,8 +59,8 @@ without knowing what holds the data.
 Glossary (these terms pervade stores, models, and `$query`/`perspective` in schemas):
 - **Agent / DID** — a user identity; addressed by a DID (`me.did` in a template).
 - **Perspective** — a local knowledge graph (links/triples). Each Space is backed by one;
-  `datasetStore.currentDataset` is the active one, `datasetStore.rootDataset` holds we-root (the app's
-  configuration), and `datasetStore.personalDataset` holds we-personal (the agent's notes and Pocket).
+  `currentDataset` is the active one, `weApp.spaces.rootDataset` holds we-root (the app's
+  configuration), and `weApp.spaces.personalDataset` holds we-personal (the agent's notes and Pocket).
 - **Neighbourhood** — a *shared* perspective, synced peer-to-peer. A shared Space is a neighbourhood.
 - **SDNA (Social DNA)** — SHACL schemas installed into a perspective that define its data model.
   WE's models are SDNA-typed; `initializeAsWeSpace` installs WE's Space SDNA into a foreign perspective.
@@ -89,7 +90,6 @@ Glossary (these terms pervade stores, models, and `$query`/`perspective` in sche
 | `packages/` | Everything else: design system, schema system, backend, modules, templates, stores — package map in `packages/AGENTS.md` |
 | `bundles/` | Whole apps as data |
 | `we-seed.json`, `seeds/`, `seed-examples/` | What a deployment includes and how it is arranged |
-| `crates/custody` | The desktop identity custody service (Rust) |
 | `docs/` | Architecture, contributing, getting started, testing, spec; generated reference in `docs/reference/` |
 | `scripts/` | Repository tooling |
 
@@ -137,7 +137,7 @@ A stale `dist` hides a change: see Rebuilding in the development reference.
 ## Auto-generated files — never edit directly
 
 `pnpm --filter @we/ai-context generate-context` writes all of these. Edit the source, regenerate and
-commit both together.
+commit both together. `schemaContext.ts` and `context.json` are gitignored build outputs: regenerate them, never commit them.
 
 | File | Source to edit instead |
 |---|---|
@@ -161,7 +161,7 @@ commit both together.
 
 ### Authoring templates and themes
 
-- [`packages/schema-system/AGENTS.md`](../../packages/schema-system/AGENTS.md) — Schema Structure · Shapes the template says once: $defs and $ref · Prop-level Dynamic Logic & Expressions · Block-level Dynamic Structures · Schema System — The Grammar Is Closed
+- [`packages/schema-system/AGENTS.md`](../../packages/schema-system/AGENTS.md) — Schema Structure · A route, $views, a view slot or a record's page · View slots: parts of a space another view can take · Shapes the template says once: $defs and $ref · Prop-level Dynamic Logic & Expressions · Block-level Dynamic Structures · Schema System — The Grammar Is Closed
 - [`packages/templates/AGENTS.md`](../../packages/templates/AGENTS.md) — Store Usage Patterns · Common Patterns · Routing Structure · Panels · Rules & Best Practices · Schema Validation · Running Schema Validation
 - [`packages/design-system/AGENTS.md`](../../packages/design-system/AGENTS.md) — Component Registry · Component Plugin Registries
 - [`packages/design-system/utils/AGENTS.md`](../../packages/design-system/utils/AGENTS.md) — Design System Props

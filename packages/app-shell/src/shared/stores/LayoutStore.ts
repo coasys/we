@@ -121,6 +121,27 @@ export interface LayoutStore {
    * and the Escape key.
    */
   panelMaximised: Accessor<boolean>;
+  /**
+   * Whether the window is narrower than `NARROW_WINDOW_PX` (the `sm` breakpoint) — a phone held
+   * upright. Read by the app's own chrome, which sits outside every surface and so has no
+   * `surface.tier` to ask: below it the sidebar opens from a menu button rather than under the
+   * pointer, because on a touch screen the pointer arrives with every tap and never leaves.
+   */
+  narrowWindow: Accessor<boolean>;
+  /**
+   * True while the element in front covers the *whole* window — the app's own chrome with the page
+   * (`data-we-covers-window="window"`, a phone's thread). The chrome reads it to take itself away,
+   * since nothing it draws can reach over the cover: the frame holds no bands while it is true
+   * (`declareAppFrame`), so the surface the cover stands in spans the window, and a compact rail's
+   * bar is not drawn. See `windowCover.ts`.
+   */
+  chromeCovered: Accessor<boolean>;
+  /**
+   * Move focus into a lane that has just come back — its selected row where there is one, else its
+   * first control. What a covering view's way back calls after `setLaneCollapsed`: the press had
+   * focus inside the cover, which letting go would leave nowhere.
+   */
+  focusInLane: (lane: string) => void;
   /** Remember a dock's current size, so the drag that follows is measured from it. */
   beginDockResize: (id: string) => void;
   /**
@@ -337,6 +358,49 @@ export interface LayoutStore {
       viaTemplate?: boolean;
     },
   ) => string;
+  /**
+   * Bring forward an instance `openPanel` opened with these inputs, and answer its dock id — or answer
+   * '' and do nothing where there is none. How a template asks "is this page already open somewhere?"
+   * and shows it when it is, as one question: the instance is the one `openPanel` would open. Its record
+   * is not written again, so a page in it keeps where it has gone since.
+   */
+  revealPanel: (
+    panel: string,
+    inputs?: Record<string, unknown>,
+    options?: {
+      key?: string;
+      /** As on `openPanel`. */
+      scope?: string;
+      viaTemplate?: boolean;
+    },
+  ) => string;
+  /**
+   * Take an instance out by the pointer that is pressing. `pointer` is where the drag began, in
+   * viewport pixels, and the pointer's id, which the drag follows alone.
+   *
+   * Nothing opens while the pointer is held: the snap guides and an outline of what is carried show
+   * where it would go (the tab drag's own), and the instance is opened — as `openPanel` does — at the
+   * snap point or lane edge under the pointer when it is released there. Released over none, or
+   * cancelled, nothing opens and nothing changes. An instance already open with these inputs is not
+   * opened again: that one is moved, by the dock's own drag (`beginDockMove`, `moveDock`,
+   * `endDockMove`), wherever it is released.
+   *
+   * Only while a person is pressing — a template cannot start a drag unasked; without one nothing
+   * opens. Answers when the pointer is let go, with the instance's dock id, or '' where nothing was
+   * opened or moved.
+   */
+  dragPanel: (
+    panel: string,
+    inputs: Record<string, unknown> | undefined,
+    pointer: { x: number; y: number; pointerId?: number },
+    options?: {
+      key?: string;
+      title?: string;
+      /** As on `openPanel`. */
+      scope?: string;
+      viaTemplate?: boolean;
+    },
+  ) => Promise<string>;
   /** Close an instance `openPanel` opened. Its placement goes with it. */
   closePanel: (instance: string) => void;
   /** The instances open in the interface on screen — which panel each is of, and its inputs. */
@@ -530,8 +594,12 @@ export interface LayoutStore {
   provideTemplateSaver: (saver: TemplateSaver) => void;
   /** The frame the app in use declares around the window's content (`meta.frame`). */
   appFrame: Accessor<AppFrame>;
-  /** Declare it — the template provider, for the app on screen. Wiring. */
-  declareAppFrame: (declared: Partial<AppFrame> | undefined) => void;
+  /**
+   * Declare it — the template provider, for the app on screen. `narrow` and `covered` are the
+   * window's: below `sm` an app's `frame.narrow` replaces its frame, and a cover asking for the
+   * whole window leaves it no bands at all. Wiring.
+   */
+  declareAppFrame: ReturnType<typeof createAppFrame>['declareAppFrame'];
   /** How the app's window edges frame the panels docked there (`meta.edges`). */
   appEdgeFrames: Accessor<EdgeFrames>;
   /** Declare them — the template provider, for the app on screen. Wiring. */
@@ -561,6 +629,14 @@ export interface LayoutStoreDeps {
   platform: Pick<PlatformPort, 'storage' | 'viewport' | 'listen' | 'frame' | 'document' | 'timers' | 'now' | 'elapsed'>;
   /** Which view is up, and putting it away: an overlay puts the panels away, and a move closes it. */
   shellStore: Pick<ShellStore, 'activeView' | 'closeView'>;
+  /** What the host watches of the page for this store — see {@link LayoutHostState}. */
+  host: LayoutHostState;
+}
+
+/** The layout state a host holds because it takes a page to know it. */
+export interface LayoutHostState {
+  /** A cover in front asks for the whole window (`frameworks/solid/windowCover.ts`). */
+  chromeCovered: Accessor<boolean>;
 }
 
 /**
@@ -585,7 +661,7 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
   const arrangement = createLayoutArrangement({ reactivity, platform, host });
   const docks = createLayoutDocks({ reactivity, platform, host, views, arrangement });
   const drag = createLayoutDockDrag({ reactivity, platform, arrangement, host, docks });
-  const templatePanels = createLayoutTemplatePanels({ reactivity, platform, views, arrangement, docks });
+  const templatePanels = createLayoutTemplatePanels({ reactivity, platform, views, arrangement, docks, drag });
   const narrowViewport = reactivity.memo(() => docks.viewport().width < NARROW_VIEWPORT_PX);
 
   return {
@@ -602,5 +678,6 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
     panelInstancesById: instances.panelInstances,
     registerHomeLane: outlets.registerHomeLane,
     narrowViewport,
+    chromeCovered: deps.host.chromeCovered,
   };
 }

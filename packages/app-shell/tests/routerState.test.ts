@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createRouterState, navigationTarget } from '../src/shared/stores/routerState';
+import { createRouterState, navigationTarget, withKeptParams } from '../src/shared/stores/routerState';
 import { reactivityPorts } from './support/engines';
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
@@ -69,6 +69,7 @@ describe('the address a navigation asks for', () => {
     ).toEqual({
       path: '/space/s1/board?id=scheme://obj/1',
       fresh: false,
+      stated: true,
       routerOptions: { replace: true },
     });
   });
@@ -77,7 +78,37 @@ describe('the address a navigation asks for', () => {
     expect(navigationTarget('/a?x=1', { query: { y: 2 }, fresh: true }, '/', 0)).toEqual({
       path: '/a?x=1&y=2',
       fresh: true,
+      stated: true,
       routerOptions: undefined,
     });
+  });
+
+  it('says a query of empty values is stated, so it clears rather than restores', () => {
+    // `{ q: '' }` writes nothing, but it is not a bare path: it takes `q` away.
+    expect(navigationTarget('/home', { query: { q: '' } }, '/home', 0)).toMatchObject({ path: '/home', stated: true });
+    expect(navigationTarget('/home', undefined, '/', 0)).toMatchObject({ path: '/home', stated: false });
+  });
+});
+
+describe('the parameters a space keeps', () => {
+  const here = '/space/abc/workflows';
+
+  it('carries a kept parameter and every view slot choice to another page of the same space', () => {
+    expect(
+      withKeptParams('/space/abc/person?did=x', here, { lens: 'wide', 'view-flow': 'chart', card: '1' }, ['lens']),
+    ).toBe('/space/abc/person?did=x&lens=wide&view-flow=chart');
+  });
+
+  it('leaves a parameter the target names itself, even empty', () => {
+    expect(withKeptParams('/space/abc/?lens=', here, { lens: 'wide' }, ['lens'])).toBe('/space/abc/?lens=');
+  });
+
+  it('keeps nothing on the way out of the space', () => {
+    expect(withKeptParams('/space/other/', here, { lens: 'wide' }, ['lens'])).toBe('/space/other/');
+    expect(withKeptParams('/settings', here, { lens: 'wide' }, ['lens'])).toBe('/settings');
+  });
+
+  it('returns the path as it is when there is nothing to keep', () => {
+    expect(withKeptParams('/space/abc/dna', here, { card: '1' }, ['lens'])).toBe('/space/abc/dna');
   });
 });

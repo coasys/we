@@ -2,9 +2,12 @@
  * Settings → Account, Devices and access: who you are, how you get in, what acts as you.
  *
  * The person's account is part of the app rather than a site beside it, so its pages sit in Settings
- * with everything else. Much of it waits on an identity backend (`sessionStore.identityCapabilities`):
+ * with everything else. Much of it waits on an identity backend (`weApp.session.identityCapabilities`):
  * those parts are drawn in full and marked "Coming soon" (`comingSoon` in `@we/schema-kit`), and each
- * lights up by itself when the backend in use can do it.
+ * lights up by itself when the backend in use can do it. The parts of a hosted account (its password,
+ * passkeys, signing out its sessions, closing it) and exporting your data are not drawn yet: no
+ * backend has them, and the desktop app has no account to change. Security has no recovery phrase
+ * card: the words are shown once, and restoring with them is on Devices (`restoreButton`).
  */
 import type { SchemaNode } from '@we/schema-shared';
 import { comingSoon, confirmModal } from '@we/template-kit';
@@ -16,19 +19,24 @@ import {
   addServerForm,
   deviceList,
   deviceListFootnote,
+  encMismatchWarning,
   identityProblem,
   keyLogSummary,
   makeIdentityCard,
+  masterKeyCards,
+  requestList,
+  rotateMasterButton,
   servingFootnote,
   servingList,
   servingProblem,
   sessionEndedNotice,
+  unlinkThisComputerConfirm,
 } from './IdentitySettingsPages.ts';
 import { profileEditor } from './Profile.schema.ts';
 import { mcpServer } from './RuntimeSettings.schema.ts';
 
 /** A capability of the identity backend, as `comingSoon` reads it. */
-const can = (name: string) => ({ $: `sessionStore.identityCapabilities.${name}` });
+const can = (name: string) => ({ $: `weApp.session.identityCapabilities.${name}` });
 
 const heading = (title: string, blurb: string): SchemaNode => ({
   type: 'Column',
@@ -81,7 +89,7 @@ const identifier: SchemaNode = {
                 square: true,
                 label: 'Copy identifier',
                 onClick: {
-                  $invoke: 'clipboard.copy',
+                  $invoke: 'weApp.chrome.copy',
                   args: [{ $: 'last(identity.ownDids)' }, 'Identifier'],
                 },
               },
@@ -97,7 +105,7 @@ const identifier: SchemaNode = {
       // Spaces show a person by their identity, whichever device signed what they wrote.
       children: [
         {
-          $: "identityStore.did ? 'Shared by all your devices. Spaces show you by it, whichever device you write from.' : 'This device’s key. Spaces show you by it.'",
+          $: "weApp.keys.did ? 'Shared by all your devices. Spaces show you by it, whichever device you write from.' : 'This device’s key. Spaces show you by it.'",
         },
       ],
     },
@@ -122,14 +130,52 @@ const avatar: SchemaNode = {
   },
 };
 
+/*
+  The identifier waits behind Advanced: a person is their name and picture on this page, and the
+  identifier is for whoever needs to paste it somewhere (a developer, a support question).
+*/
+const advancedIdentifier: SchemaNode = {
+  type: 'Column',
+  props: { gap: '300' },
+  $localState: { showAdvanced: { type: 'boolean', initial: false, persist: 'settings.profile.advanced' } },
+  children: [
+    {
+      type: 'Row',
+      props: { gap: '300', ay: 'center', ax: 'between' },
+      children: [
+        {
+          type: 'Column',
+          props: { gap: '100' },
+          children: [
+            { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Advanced'] },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-muted' },
+              children: ['Show your identifier so you can copy it.'],
+            },
+          ],
+        },
+        {
+          type: 'we-switch',
+          props: {
+            checked: { $: 'local.showAdvanced' },
+            onChange: { $setLocal: 'showAdvanced', value: { $: 'event.detail' } },
+          },
+        },
+      ],
+    },
+    { type: '$if', props: { condition: { $: 'local.showAdvanced' }, then: identifier } },
+  ],
+};
+
 export const profilePage: SchemaNode = {
   type: 'Column',
   props: { gap: '400' },
   children: [
     heading('Profile', 'What other people see in spaces and on your messages.'),
     { type: 'Row', props: { gap: '400', ay: 'center' }, children: [avatar] },
-    identifier,
     profileEditor,
+    advancedIdentifier,
   ],
 };
 
@@ -139,36 +185,16 @@ export const securityPage: SchemaNode = {
   type: 'Column',
   props: { gap: '400' },
   children: [
-    heading('Security', 'How you sign in and recover your identity.'),
+    heading('Security', 'How you protect and recover your identity.'),
     identityProblem,
     makeIdentityCard,
-    comingSoon({
-      available: can('password'),
-      icon: 'password',
-      title: 'Password',
-      description: 'Unlocks your account on a new device. Change it on the sign-in screen.',
-      preview: [actions('Change password')],
-    }),
-    comingSoon({
-      available: can('passkey'),
-      icon: 'fingerprint',
-      title: 'Passkey',
-      description: 'Sign in with this device’s lock instead of typing a password.',
-      preview: [actions('Add a passkey')],
-    }),
     comingSoon({
       available: can('masterKey'),
       icon: 'key',
       title: 'Master key',
       description: 'Links and removes your devices. Keep it on a device you trust.',
-      preview: [actions('Send to a device', 'Replace')],
-    }),
-    comingSoon({
-      available: can('recoveryWords'),
-      icon: 'list-numbers',
-      title: 'Recovery phrase',
-      description: 'Restores your identity if you lose every device.',
-      preview: [actions('Show recovery phrase')],
+      preview: [actions('Send to a device', 'Rotate')],
+      children: [{ type: 'Row', props: { gap: '200', wrap: true }, children: [rotateMasterButton] }],
     }),
     comingSoon({
       available: can('keyLog'),
@@ -177,27 +203,6 @@ export const securityPage: SchemaNode = {
       description: 'Every change to your devices and keys, in order. Anyone can check it.',
       preview: [actions('View log', 'Export')],
       children: keyLogSummary,
-    }),
-    comingSoon({
-      available: can('export'),
-      icon: 'export',
-      title: 'Export your data',
-      description: 'Save your key log and private spaces as a file to move to another provider.',
-      preview: [actions('Export')],
-    }),
-    comingSoon({
-      available: can('logOutEverywhere'),
-      icon: 'sign-out',
-      title: 'Sign out everywhere',
-      description: 'Sign out on all your devices. Each one needs your password to sign in again.',
-      preview: [actions('Sign out everywhere')],
-    }),
-    comingSoon({
-      available: can('deleteAccount'),
-      icon: 'trash',
-      title: 'Close account',
-      description: 'Deletes your account and keys. Shared spaces stay with their members.',
-      preview: [actions('Close account')],
     }),
   ],
 };
@@ -237,10 +242,20 @@ export const planPage: SchemaNode = {
  * One-way for a guest — see the sidebar's logout, which says why. Told before it happens, not
  * refused: a guest may genuinely want to leave. The flag sits on this node so the button and the
  * dialog share it.
+ *
+ * Where this computer keeps the master key and another device keeps it too, log out asks whether to
+ * remove it here. Where this is the only copy, which the custody service would refuse to remove, it
+ * signs out without asking. A removal refused anyway is said in the custody window ("Nothing was
+ * removed"), and log out still goes ahead, keeping the key. A removal that did not finish (the record
+ * write or the inbox acknowledgement was not answered) keeps the window on its remove screen to try
+ * again; closing the window stays signed in.
  */
 export const logOutAction: SchemaNode = {
   type: 'Column',
-  $localState: { confirmGuestLogout: { type: 'boolean', initial: false } },
+  $localState: {
+    confirmGuestLogout: { type: 'boolean', initial: false },
+    confirmMasterLogout: { type: 'boolean', initial: false },
+  },
   children: [
     {
       type: 'we-button',
@@ -251,9 +266,15 @@ export const logOutAction: SchemaNode = {
         color: 'danger-text',
         onClick: {
           $if: {
-            condition: { $: 'sessionStore.isGuest' },
+            condition: { $: 'weApp.session.isGuest' },
             then: { $setLocal: 'confirmGuestLogout', value: true },
-            else: { $invoke: 'sessionStore.logout' },
+            else: {
+              $if: {
+                condition: { $: 'weApp.devices.canRemoveMaster' },
+                then: { $setLocal: 'confirmMasterLogout', value: true },
+                else: { $invoke: 'weApp.session.logout' },
+              },
+            },
           },
         },
       },
@@ -270,7 +291,29 @@ export const logOutAction: SchemaNode = {
       detail: 'To keep it, stay signed in on this browser.',
       confirmLabel: 'Sign out anyway',
       cancelLabel: 'Stay signed in',
-      confirm: { $invoke: 'sessionStore.logout' },
+      confirm: { $invoke: 'weApp.session.logout' },
+    }),
+    confirmModal({
+      open: { $: 'local.confirmMasterLogout' },
+      close: { $setLocal: 'confirmMasterLogout', value: false },
+      title: 'Remove master key from this computer?',
+      body: 'Your other devices with the master key, and your recovery phrase, can still add and remove devices.',
+      detail: "Keep it if this is your computer and you'll sign in here again.",
+      tone: 'accent',
+      confirmLabel: 'Remove and sign out',
+      confirm: {
+        $invoke: 'weApp.devices.removeMaster',
+        onSuccess: [
+          {
+            $if: {
+              condition: { $: "result != 'cancelled'" },
+              then: { $invoke: 'weApp.session.logout' },
+            },
+          },
+        ],
+      },
+      cancelLabel: 'Keep and sign out',
+      cancel: [{ $setLocal: 'confirmMasterLogout', value: false }, { $invoke: 'weApp.session.logout' }],
     }),
   ],
 };
@@ -298,7 +341,7 @@ const thisDeviceRow: SchemaNode = {
               type: 'Row',
               props: { gap: '300', ay: 'center' },
               children: [
-                { type: 'we-icon', props: { name: 'desktop', size: 'md' } },
+                { type: 'we-icon', props: { name: { $: 'weApp.devices.serving.icon' }, size: 'md' } },
                 {
                   type: 'Column',
                   props: { gap: '0' },
@@ -306,12 +349,12 @@ const thisDeviceRow: SchemaNode = {
                     {
                       type: 'we-text',
                       props: { fontWeight: 'semibold' },
-                      children: [{ $: "sessionStore.host ? sessionStore.host.name : 'This computer'" }],
+                      children: [{ $: 'weApp.session.host ? weApp.session.host.name : weApp.devices.serving.label' }],
                     },
                     {
                       type: 'we-text',
                       props: { variant: 'footnote', color: 'text-muted' },
-                      children: ['In use'],
+                      children: [{ $: 'weApp.devices.serving.subtitle' }],
                     },
                   ],
                 },
@@ -331,29 +374,34 @@ export const devicesPage: SchemaNode = {
   children: [
     heading('Devices', 'This computer and the devices you link to it.'),
     identityProblem,
+    encMismatchWarning,
     sessionEndedNotice,
     thisDeviceRow,
+    requestList,
+    ...masterKeyCards,
     comingSoon({
       available: can('devices'),
       icon: 'devices',
       title: 'Your devices',
-      description: 'Unlink a device you no longer use, or revoke one that was lost or stolen.',
-      preview: [actions('Unlink device')],
-      children: [deviceList, deviceListFootnote],
+      description:
+        'Remove a device you still have or no longer use. If one was lost or stolen, choose "Lost or stolen…" instead.',
+      preview: [actions('Remove device')],
+      children: [deviceList, deviceListFootnote, unlinkThisComputerConfirm],
     }),
     comingSoon({
       // Linking needs the master key here: `canManage` is the backend's `linkDevice` and this
       // computer holding the key.
-      available: { $: 'deviceStore.canManage' },
+      available: { $: 'weApp.devices.canManage' },
       icon: 'qr-code',
       title: 'Link a device',
-      description: 'Send a link to the new device, then check that the code matches on both.',
+      description:
+        'Enter the code the new device shows, or send a link to a host or a bot. Then check that the code matches on both.',
       preview: [actions('Link a device')],
       children: [{ type: 'Row', children: [addDeviceButton] }],
     }),
     comingSoon({
       // The backend's `switchDevice` and a host that keeps the account's servers.
-      available: { $: 'deviceStore.canSwitch' },
+      available: { $: 'weApp.devices.canSwitch' },
       icon: 'arrows-left-right',
       title: 'Which device serves you',
       description: 'Open your spaces from this computer or from a host you run.',
@@ -419,21 +467,3 @@ export function thisDevicePage(advanced: SchemaNode[]): SchemaNode {
     ],
   };
 }
-
-// ─── Bots ───────────────────────────────────────────────────────────────────────
-
-export const botsPage: SchemaNode = {
-  type: 'Column',
-  props: { gap: '400' },
-  children: [
-    heading('Bots', 'Bots act for you with keys of their own, inside what you grant them.'),
-    comingSoon({
-      available: can('bots'),
-      icon: 'robot',
-      title: 'Your bots',
-      description:
-        'Each bot signs as itself, never as you, in the spaces you let it into — with an AI budget you set, and a log of what it did.',
-      preview: [actions('Connect a bot')],
-    }),
-  ],
-};

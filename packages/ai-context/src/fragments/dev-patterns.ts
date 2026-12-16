@@ -153,6 +153,12 @@ nothing checks it against the pin, so check the commit yourself (\`node scripts/
 checkout run a local build path. \`pnpm dev:electron\` runs the same command without failing; read its
 \`[ad4m:executor]\` line rather than scrolling past it. Details:
 \`docs/contributing/ad4m-and-deploys.md\`, "The executor you run locally".
+
+**A new data directory at ad4m b5efaf6ae and later.** The executor stores SHACL, RDF and XSD terms under
+their W3C IRIs (\`http://www.w3.org/ns/shacl#NodeShape\`, not \`sh://NodeShape\`) and keeps no alias for
+the old ones. A store an older executor wrote holds the old IRIs and string reifier facts, and WE no
+longer reads them, so start with an empty data directory (or a new \`--app-data-path\`) after moving the
+pin across that commit. WE's own constants for these IRIs are in \`packages/backend-system/ad4m/src/iris.ts\`.
 `;
 
 export const endToEndTests = `
@@ -167,7 +173,7 @@ env vars and CI homes: \`docs/testing/e2e.md\`.
 | Kind | Where | Runner · suffix | Run | CI |
 |---|---|---|---|---|
 | **Browser layout** — real Chrome, no executor | \`packages/app-shell/tests/browser/\`; \`3-primitives/src/*.browser.test.ts\` | own runner (\`run.mjs\`); vitest · \`.browser.test.ts\` | \`pnpm e2e browser-layout\`, \`pnpm e2e primitives-browser\` | \`build.yaml\` test job |
-| **Live contract** — one surface against a real executor | \`packages/backend-system/ad4m/tests/live/\`; \`crates/custody/tests/live.rs\` | vitest · \`.live.ts\`; cargo (\`CUSTODY_LIVE=1\`) | \`pnpm e2e backend-live\` (= \`pnpm verify:ad4m\`), \`pnpm e2e custody-live\` | \`ad4m-live.yaml\` \`live\`; custody: by hand |
+| **Live contract** — one surface against a real executor | \`packages/backend-system/ad4m/tests/live/\` | vitest · \`.live.ts\` | \`pnpm e2e backend-live\` (= \`pnpm verify:ad4m\`) | \`ad4m-live.yaml\` \`live\` |
 | **Journey** — the built app, a person's path through it | \`apps/we-web/e2e/\` (steps in \`e2e/steps/\`) | node:test · \`.e2e.mjs\` | \`pnpm e2e calls\`, \`pnpm e2e spaces [--tier stub\\|real] [--only v1,v2]\` | \`ad4m-live.yaml\` \`calls\` and \`spaces\` (stub); real tier: the ad4m nightly |
 
 Every live test runs a fresh **multi-user** executor from the same chooser, as a hosted node does, and
@@ -459,7 +465,7 @@ Key packages with conventions files:
   roles pinned only where the parametric default is wrong. Several roles are *derived at apply time*
   — foregrounds, fills and interaction states all correct themselves — so pinning them is overruling
   a measurement, which is occasionally right and usually not.
-- \`packages/entities/CONVENTIONS.md\` — entity authoring: what makes one a block, predicates, @Flag, WeNode, the Entity.create() pattern
+- \`packages/entities/CONVENTIONS.md\` — entity authoring: what makes one a block, predicates, the type statement, WeNode, the Entity.create() pattern
 - \`packages/templates/kit/CONVENTIONS.md\` — fragment authoring: what belongs in the kit, extraction threshold, options-object API, body style
 `;
 
@@ -665,9 +671,11 @@ What the SDK and executor do around a subscription, so a watch can rely on it:
 
 ### Reading and registering shapes from \`@we/backend-ad4m\`
 
-The \`PerspectiveProxy\` the app holds comes from the SDK copy bundled inside \`@coasys/ad4m-connect\`,
-not from the \`@coasys/ad4m\` this repo pins. An SDK fix reaches the app only when ad4m-connect
-republishes, so measure performance work against that copy, not the workspace one.
+Where the browser signs in through AD4M Connect, the \`PerspectiveProxy\` the app holds comes from the SDK
+copy bundled inside \`@coasys/ad4m-connect\`, not from the \`@coasys/ad4m\` this repo pins: an SDK fix
+reaches that path only when ad4m-connect republishes, so measure performance work there against that
+copy. The desktop's local executor and the phone's key login open an \`Ad4mClient\` from the pinned
+\`@coasys/ad4m\` themselves.
 
 The executor holds a shape registry per perspective. Read it with \`perspective.shapes(names?)\`: one
 call, one record per registered class (\`name\` is the local name of the target class, sorted by

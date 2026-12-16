@@ -1,0 +1,10 @@
+{
+  "mobile": {
+    "productName": "Ada's & Co",
+    "appId": "io.example.phone"
+  },
+  "desktop": {
+    "productName": "Elsewhere",
+    "appId": "io.example.desktop"
+  }
+}

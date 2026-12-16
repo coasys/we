@@ -58,7 +58,7 @@ const accountRow: SchemaNode = {
               props: {
                 variant: 'ghost',
                 size: 'sm',
-                onClick: { $invoke: 'accountStore.requestRemoval', args: [{ $: 'account.id' }] },
+                onClick: { $invoke: 'weApp.session.requestRemoval', args: [{ $: 'account.id' }] },
               },
               children: [{ type: 'we-icon', props: { name: 'trash' } }],
             },
@@ -72,7 +72,7 @@ const accountRow: SchemaNode = {
 export const accountSettings: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'accountStore.canManageAccounts' },
+    condition: { $: 'weApp.session.canManageAccounts' },
     then: {
       type: 'Column',
       props: { gap: '300' },
@@ -81,8 +81,8 @@ export const accountSettings: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'accountStore.error' },
-            then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'accountStore.error' }] },
+            condition: { $: 'weApp.session.error' },
+            then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'weApp.session.error' }] },
           },
         },
         {
@@ -91,7 +91,7 @@ export const accountSettings: SchemaNode = {
           children: [
             {
               type: '$each',
-              props: { items: { $: 'accountStore.accounts' }, as: 'account' },
+              props: { items: { $: 'weApp.session.accounts' }, as: 'account' },
               children: [accountRow],
             },
           ],
@@ -122,9 +122,9 @@ export const accountSettings: SchemaNode = {
  * quieter second line — is now what `confirmModal` gives all of them.
  */
 export const removeAccountModal: SchemaNode = confirmModal({
-  open: { $: 'accountStore.pendingRemoval' },
-  close: { $invoke: 'accountStore.cancelRemoval' },
-  title: { $: '`Delete ${accountStore.pendingRemoval.name}?`' },
+  open: { $: 'weApp.session.pendingRemoval' },
+  close: { $invoke: 'weApp.session.cancelRemoval' },
+  title: { $: '`Delete ${weApp.session.pendingRemoval.name}?`' },
   body: 'This permanently deletes the account and everything in it — its identity, its spaces, and its data. It cannot be undone.',
   detail: 'Close Flux and the ADAM launcher first if they use this account.',
   children: [
@@ -133,7 +133,7 @@ export const removeAccountModal: SchemaNode = confirmModal({
     {
       type: '$if',
       props: {
-        condition: { $: 'accountStore.pendingRemoval.sharedWithLauncher' },
+        condition: { $: 'weApp.session.pendingRemoval.sharedWithLauncher' },
         then: {
           type: 'we-alert',
           props: { tone: 'warning' },
@@ -147,6 +147,6 @@ export const removeAccountModal: SchemaNode = confirmModal({
   confirmLabel: 'Delete account',
   // The store runs the removal and already knows it is running — a `busyLocal` beside it could only
   // disagree with it.
-  busy: { $: 'accountStore.busy' },
-  confirm: { $invoke: 'accountStore.confirmRemoval' },
+  busy: { $: 'weApp.session.busy' },
+  confirm: { $invoke: 'weApp.session.confirmRemoval' },
 });
