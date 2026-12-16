@@ -174,6 +174,13 @@ export interface BundleStore {
   confirmInstall: () => Promise<void>;
   cancelInstall: () => void;
   toggleSpace: (spaceId: string) => void;
+  /**
+   * The bundles this agent may add to the space on screen, those not yet set up in it — the space's
+   * add list. Empty where the space's rules do not let this agent set it up.
+   */
+  addableHere: Accessor<{ id: string; name: string; icon: string }[]>;
+  /** Set the space on screen up for a bundle: the set-up picker's path, with that one space ticked. */
+  addHere: (bundleId: string) => Promise<void>;
   openSetUp: (bundleId: string) => void;
   closeSetUp: () => void;
   confirmSetUp: () => Promise<void>;
@@ -924,6 +931,23 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     setChosen(startingChoice());
   }
 
+  const addableHere = memo(() => {
+    const here = datasetStore.currentDataset()?.id;
+    if (!here || !spacesYouMaySetUp().some((row) => row.id === here)) return [];
+    return sources()
+      .filter((source) => needsSpace(source) && !isSetUpIn(source, here))
+      .map((source) => ({
+        id: source.id,
+        name: source.name,
+        icon: installed().find((entry) => entry.id === source.id)?.icon ?? 'package',
+      }));
+  });
+
+  async function addHere(bundleId: string): Promise<void> {
+    openSetUp(bundleId);
+    await confirmSetUp();
+  }
+
   async function confirmSetUp(): Promise<void> {
     const bundleId = pickerFor();
     const source = sources().find((s) => s.id === bundleId);
@@ -1132,6 +1156,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       if (!busy()) setPending(null);
     },
     toggleSpace,
+    addableHere,
+    addHere,
     openSetUp,
     closeSetUp: () => setPickerFor(null),
     confirmSetUp,

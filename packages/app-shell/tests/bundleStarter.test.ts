@@ -60,6 +60,34 @@ describe('what a new space can start with', () => {
     expect(ids({ app: inApp(), builtIn, seed: [blank, seedStarter] })).toEqual(['blank', 'seed']);
   });
 
+  it('offers a built-in bundle with no starter of its own, after the default, to set a new space up for it', () => {
+    const types = [{ name: 'Goal', manifest: { version: '1', entities: {} } }];
+    const flows = [{ name: 'Work', entities: ['Goal'], states: [{ name: 'open' }], transitions: [] }];
+    const pm = {
+      bundleId: 'project-management',
+      name: 'Project management',
+      icon: 'kanban',
+      starters: [],
+      recordTypes: types,
+      workflows: flows,
+    };
+    const facts = { app: inApp('coasys'), builtIn: [...builtIn, pm], seed: [seedStarter] };
+    // The default is still the app's kit; the bundle comes after the empty space.
+    expect(ids(facts)).toEqual(['app', NO_STARTER, 'bundle:project-management']);
+    const choice = spaceStarterChoices(facts).at(-1);
+    expect(choice).toMatchObject({
+      name: 'Project management',
+      icon: 'kanban',
+      includes: '1 record type · 1 workflow',
+      bundleId: 'project-management',
+      starter: undefined,
+    });
+    // Where WE's own app is in use, the default is still the deployment's starter.
+    expect(ids({ ...facts, app: inApp() })[0]).toBe('seed');
+    // A bundle that brings nothing to set up is not a choice.
+    expect(ids({ ...facts, builtIn })).toEqual(['app', NO_STARTER]);
+  });
+
   it('offers an empty space, last, which applies no starter', () => {
     const choices = spaceStarterChoices({ app: inApp(), builtIn, seed: undefined });
     expect(choices).toHaveLength(1);

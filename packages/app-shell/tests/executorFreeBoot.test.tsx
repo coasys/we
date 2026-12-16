@@ -1730,7 +1730,7 @@ describe('dataset lifecycle through the real stores', () => {
       );
       // A template chooses by id; the records stay in the store.
       expect(kit).not.toHaveProperty('starter');
-      expect(rest.map((c) => c.id)).toEqual([NO_STARTER]);
+      expect(rest.map((c) => c.id)).toEqual([NO_STARTER, 'bundle:project-management']);
       await stores.spaces.createSpace('In Coasys', '', 'personal', 'hidden');
       await stores.spaces.createSpace(
         'Bare in Coasys',
@@ -1751,8 +1751,9 @@ describe('dataset lifecycle through the real stores', () => {
     } finally {
       app.use({ id: 'we-app' });
     }
-    // The test seed has no starter of its own, so in WE's app there is nothing to choose between.
-    expect(stores.spaces.starterChoices().map((c) => c.id)).toEqual([NO_STARTER]);
+    // The test seed has no starter of its own, so in WE's app the empty space is the default; Project
+    // management, built in with no starter, is offered after it.
+    expect(stores.spaces.starterChoices().map((c) => c.id)).toEqual([NO_STARTER, 'bundle:project-management']);
     await stores.spaces.createSpace('In WE', '', 'personal', 'hidden');
 
     const rowOf = async (name: string) => {

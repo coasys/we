@@ -1,12 +1,12 @@
 /**
- * A running call's bar: the Live badge beside Join, and the transcript export.
+ * A running call's bar: the Live badge beside Join, and no transcript export (that is the drawer's).
  *
  * The badge was `md`, a size bigger than the `sm` Join pill beside it, which is what the eye compares
  * it with. An md badge also had no gap, so its dot touched the word. Measured rather than asserted from
  * props, because both are arithmetic a browser does: a badge's height is its size's component height
  * plus the theme's offset.
  */
-export const name = "a call's bar: Live as tall as Join, and the export";
+export const name = "a call's bar: Live as tall as Join, and no export";
 export const scenario = 'coasys:call-bar';
 export const widths = [900];
 
@@ -37,17 +37,14 @@ export async function check({ evaluate, partStyle, screenshot }) {
   const gap = await partStyle('we-badge', 'column-gap');
   if (!gap || gap === '0px' || gap === 'normal') problems.push(`no gap between the dot and Live (${gap})`);
 
-  // The export asks for this call's transcript.
-  const exported = await evaluate(async () => {
-    const button = [...document.querySelectorAll('we-button')].find(
-      (b) => b.getAttribute('label') === 'Export the transcript' || b.label === 'Export the transcript',
-    );
-    if (!button) return 'no button';
-    button.click();
-    await new Promise((r) => setTimeout(r, 50));
-    return globalThis.__exported ?? 'not called';
-  });
-  if (exported !== 'call-1') problems.push(`the export button gave ${exported}, not call-1`);
+  // The export is not in the bar: it is in the transcript drawer's header, in one place.
+  const exports = await evaluate(
+    () =>
+      [...document.querySelectorAll('we-button')].filter(
+        (b) => b.getAttribute('label') === 'Export the transcript' || b.label === 'Export the transcript',
+      ).length,
+  );
+  if (exports !== 0) problems.push(`the bar still has ${exports} Export button(s); it belongs in the drawer`);
 
   // The Interpretation button opens the call page's own drawer, and shuts it on a second press.
   const drawer = await evaluate(async () => {

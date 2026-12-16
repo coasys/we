@@ -761,11 +761,8 @@ const bundleRow = (opts: {
     ],
   });
 
-/** Social DNA's +: the bundles there are to add, in the marketplace. */
-const addBundle = newButton('Add a bundle', {
-  $invoke: 'shell.openView',
-  args: ['marketplace', { $: "weApp.spaces.marketplaceConfigured ? '/templates' : '/examples'" }],
-});
+/** Social DNA's +: the space's settings, at its Social DNA (vocabulary) section. */
+const dnaSettings = newButton('Edit Social DNA', { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] });
 
 /** Knowledge's +: make a canvas in the space and open it. */
 const newCanvas = newButton('New canvas', {
@@ -1323,7 +1320,7 @@ export const treeSection: SchemaNode = {
       children: [
         section('Knowledge', 'graph', 'Knowledge', [knowledgeRoot, canvasRows], newCanvas),
         section('Space', 'squares-four', 'This space', [feedRow, calls, placedViewList]),
-        section('Social DNA', 'dna', 'Social DNA', socialDnaRows, addBundle),
+        section('Social DNA', 'dna', 'Social DNA', socialDnaRows, dnaSettings),
         section('Look', 'paint-brush', 'Look', lookRows),
       ],
     },

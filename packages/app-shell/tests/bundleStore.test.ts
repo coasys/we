@@ -232,6 +232,33 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(refreshes).toEqual(['list']);
   });
 
+  // The space's own add list: a built-in bundle not yet set up in the space on screen, added by the
+  // same set-up "Set up a space…" runs.
+  it('lists a built-in bundle the space on screen lacks, and sets the space up for it', async () => {
+    const installs: WorkflowDefinition[] = [];
+    const store = mount({
+      spaces: [{ id: 'space-1', name: 'Launch', avatar: '', kind: 'personal' }],
+      onScreen: 'space-1',
+      mayInstall: { 'space-1': { offered: true, now: true } },
+      installs,
+    });
+    expect(store.addableHere().map((b) => b.id)).toContain('project-management');
+    expect(store.addableHere().find((b) => b.id === 'project-management')?.name).toBe('Project management');
+    await store.addHere('project-management');
+    expect(installs.map((flow) => flow.name)).toEqual(['Work']);
+    expect(toasts.at(-1)).toContain('set up for “Project management”');
+    expect(store.setUpPicker()).toBeNull();
+  });
+
+  it('offers nothing to add where the space’s rules do not let this agent set it up', () => {
+    const store = mount({
+      spaces: [{ id: 'space-1', name: 'Launch', avatar: '', kind: 'personal' }],
+      onScreen: 'space-1',
+      mayInstall: { 'space-1': { offered: false, now: false } },
+    });
+    expect(store.addableHere()).toEqual([]);
+  });
+
   it('installs through the template library and the settings, then says so', async () => {
     const store = mount();
     await store.installFromFile(fileOf(GARDEN));

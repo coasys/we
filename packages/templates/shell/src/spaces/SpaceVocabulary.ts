@@ -94,6 +94,58 @@ const signalTypesSection: SchemaNode = sectionCard({
   ],
 });
 
+/**
+ * The bundles this agent may add to the space, those it does not have yet — Project management, for
+ * one: its shapes, flows and sections. Pressing Add runs the set-up "Set up a space…" runs, for this
+ * space. Not shown when there is nothing to add.
+ */
+export const bundlesSection: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'count(weApp.bundles.addableHere) > 0' },
+    then: sectionCard({
+      title: 'Bundles',
+      description: 'Shapes, flows and views you can add to this space.',
+      children: [
+        {
+          type: '$each',
+          props: { items: { $: 'weApp.bundles.addableHere' }, as: 'bundle' },
+          children: [
+            {
+              type: 'Row',
+              props: { ay: 'center', ax: 'between', gap: '300', py: '200' },
+              children: [
+                {
+                  type: 'Row',
+                  props: { gap: '300', ay: 'center' },
+                  children: [
+                    { type: 'we-icon', props: { name: { $: 'bundle.icon' } } },
+                    { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'bundle.name' }] },
+                  ],
+                },
+                {
+                  type: 'we-button',
+                  props: {
+                    variant: 'soft',
+                    size: 'sm',
+                    disabled: { $: 'weApp.bundles.busy' },
+                    label: { $: "'Add ' + bundle.name + ' to this space'" },
+                    onClick: { $invoke: 'weApp.bundles.addHere', args: [{ $: 'bundle.id' }] },
+                  },
+                  children: [
+                    { type: 'we-icon', props: { name: 'plus' } },
+                    { type: 'we-text', children: ['Add'] },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+  },
+};
+
 export const spaceVocabularySection: SchemaNode = {
   type: '$if',
   props: {
@@ -119,6 +171,7 @@ export const spaceVocabularySection: SchemaNode = {
         editInvolvementTypeSlug: { type: 'string', initial: '' },
       },
       children: [
+        bundlesSection,
         signalTypesSection,
         relationshipTypesSection,
         taskStatesSection,

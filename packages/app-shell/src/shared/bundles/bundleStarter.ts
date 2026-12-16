@@ -17,7 +17,8 @@ export interface StarterFacts {
   /** The app in use — its `source` says which bundle it came in, if any. */
   app: Pick<TemplateSchema, 'source'> | undefined;
   /** The bundles the seed builds in. */
-  builtIn: readonly Pick<BundlePieces, 'bundleId' | 'name' | 'brand' | 'starters' | 'recordTypes' | 'workflows'>[];
+  builtIn: readonly (Pick<BundlePieces, 'bundleId' | 'name' | 'brand' | 'starters' | 'recordTypes' | 'workflows'> &
+    Partial<Pick<BundlePieces, 'icon'>>)[];
   /** The seed's own starters. */
   seed: readonly SpaceStarter[] | undefined;
 }
@@ -44,7 +45,9 @@ export interface StarterChoice {
 /**
  * Everything a new space can start with, the one it gets by default first: the app's starters when
  * the app in use came in a built-in bundle that brings some, otherwise the deployment's, then an
- * empty space — unless one of them already starts the space on a blank template of its own.
+ * empty space — unless one of them already starts the space on a blank template of its own. After
+ * those, each other built-in bundle that brings record types or workflows and no starter of its own
+ * (Project management): a space made from it is set up for it, as "Set up a space…" would.
  */
 export function spaceStarterChoices(facts: StarterFacts): StarterChoice[] {
   const bundleId = facts.app?.source?.bundle;
@@ -72,7 +75,25 @@ export function spaceStarterChoices(facts: StarterFacts): StarterChoice[] {
     somebody can say something to; offered beside it, "Empty space" is the same choice without the
     way to fill it.
   */
-  if (kits.some((kit) => kit.starter?.template)) return kits;
+  // After the empty space, so the default stays the first kit, or the empty space, and never one of these.
+  const bundles: StarterChoice[] = facts.builtIn
+    .filter(
+      (other) =>
+        other.bundleId !== bundleId &&
+        !other.starters?.length &&
+        (other.recordTypes.length > 0 || other.workflows.length > 0),
+    )
+    .map((other) => ({
+      id: `bundle:${other.bundleId}`,
+      name: other.name,
+      description: 'Set up with its shapes, flows and views.',
+      icon: other.icon ?? 'package',
+      includes: appIncludes(other.recordTypes.length, other.workflows.length),
+      starter: undefined,
+      app: other.name,
+      bundleId: other.bundleId,
+    }));
+  if (kits.some((kit) => kit.starter?.template)) return [...kits, ...bundles];
   return [
     ...kits,
     {
@@ -84,6 +105,7 @@ export function spaceStarterChoices(facts: StarterFacts): StarterChoice[] {
       includes: '',
       starter: undefined,
     },
+    ...bundles,
   ];
 }
 
