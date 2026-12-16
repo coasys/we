@@ -70,6 +70,14 @@ run the suites without building anything first: `pnpm --filter @we/app-web test:
 feed-scale suites build the Coasys app (`WE_SEED=seeds/coasys.seed.json`). All three serve
 `apps/we-web/dist`, so after running one, run another without `--no-build`.
 
+A shared space syncs through a link server, by default the public `https://link.ad4m.dev`, so a local
+run of `calls` or `spaces` needs that host to answer. When it is slow, spaces time out being shared and
+people who joined never appear to each other. In CI both jobs run their own server on the runner
+(`.github/actions/ad4m-link-server`), built from ad4m's `link-server/` at the executor's commit, and
+build the app from a copy of the seed whose `ad4m.linkServerUrl` names it. To do the same locally,
+start that server with `--auto-admit` and build with such a seed (`WE_SEED=<file> pnpm build:web`),
+then run the suite with `--no-build`.
+
 The spaces suite has two tiers. The **stub** tier uses a scripted model and typed call lines, so its
 results are exact. It is the gate for product breaks. The **real** tier uses a model endpoint and a
 recorded call through a speech-to-text server (or, when the run names none, the stub server's fixed
