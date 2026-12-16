@@ -19,6 +19,9 @@
  * - `identities` — the profiles the host can answer for `$agent`, by DID.
  * - A template with a `leaveGuard` anywhere in it records, in each expect entry, the messages of the
  *   guards that are active (`null` for one with none), in the order their nodes mounted (`leaving`).
+ * - `views` — the space's views, as `{ id, segment, schema }`: what a `$views` marker routes and a
+ *   `$viewSlot` can take.
+ * - `parts` — the parts the host's modules publish, by id, as `{ node, inputs? }`.
  * - `spaceGate` — what the host knows of the space at `start` (whether its held datasets are known,
  *   whether one answers to the space's id, and the dataset on screen) and the node it draws as its
  *   gate. The host decides by `spaceGateFor`: the gate in place of the template, nothing, or the
@@ -39,7 +42,7 @@
  * Case ids are append-only: a case is never renamed or reused, so a renderer's known-gap list keeps
  * meaning what it said.
  */
-import type { SchemaNode } from '@we/schema-shared';
+import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
 export type RenderOutcome = {
   resolve?: unknown;
@@ -71,6 +74,10 @@ export interface RenderCase {
   storage?: Record<string, string>;
   /** Profiles the host knows, by DID, for `$agent`. */
   identities?: Record<string, Record<string, unknown>>;
+  /** The space's views, for `$views` and `$viewSlot`. */
+  views?: { id: string; segment: string; schema: TemplateSchema }[];
+  /** Parts by id, for `$part`: what each draws, and its inputs with their defaults. */
+  parts?: Record<string, { node: SchemaNode; inputs?: Record<string, { default?: string | number | boolean }> }>;
   /** What the host knows of the space at `start`, and its gate — see the list above. */
   spaceGate?: {
     heldKnown: boolean;
@@ -124,6 +131,33 @@ const SPACE_TEMPLATE: SchemaNode = {
       ],
     },
   ],
+};
+
+/** A view that draws a flow and says what it was handed. */
+const flowView = (id: string, says: string): NonNullable<RenderCase['views']>[number] => ({
+  id,
+  segment: id,
+  schema: {
+    schemaVersion: 2,
+    meta: {
+      name: says,
+      description: says,
+      icon: 'kanban',
+      role: 'view',
+      draws: [{ subject: 'record', entity: 'Flow' }],
+    },
+    type: 'Column',
+    children: [text(`${says} `, { $: 'subject.id' })],
+  },
+});
+const FLOW_SLOT: SchemaNode = {
+  type: '$viewSlot',
+  props: {
+    id: 'flow',
+    accepts: { subject: 'record', entity: 'Flow' },
+    subject: { $: "{ type: 'record', entity: 'Flow', id: app.flow }" },
+    default: text('default ', { $: 'subject.id' }),
+  },
 };
 
 /** The host's gate, saying which of its two cases stands at the address. */
@@ -1665,6 +1699,197 @@ export const RENDER_CASES: RenderCase[] = [
         { op: 'data', store: 'app', member: 'uploading', value: true },
         { op: 'navigate', to: '/elsewhere' },
         { op: 'data', store: 'app', member: 'uploading', value: false },
+      ],
+    },
+  ),
+  C(
+    'render.routes.redirect-bare',
+    'a route with a bare `redirect` draws nothing and sends the address there, joined to its parent’s path',
+    {
+      type: 'Column',
+      children: [{ type: '$routes' }],
+      routes: [
+        {
+          path: '/shop',
+          type: 'Column',
+          children: [text('shop '), { type: '$routes' }],
+          routes: [
+            { path: '/old', redirect: '/new' },
+            { path: '/new', type: 'Column', children: [text('new')] },
+          ],
+        },
+      ],
+    },
+    { start: '/shop/old' },
+  ),
+  C(
+    'render.routes.keep-alive',
+    'a route with `keepAlive` is mounted once and hidden while a sibling shows, so what it holds is there on return; a sibling without it starts again',
+    {
+      type: 'Column',
+      children: [{ type: '$routes' }],
+      routes: [
+        {
+          path: '/space',
+          type: 'Column',
+          children: [{ type: '$routes' }],
+          routes: [
+            {
+              path: '/map',
+              keepAlive: true,
+              type: 'Column',
+              $localState: { zoom: { type: 'number', initial: 1 } },
+              children: [text('zoom ', { $: 'local.zoom' }), button('zoom', { $setLocal: 'zoom', value: 5 })],
+            },
+            {
+              path: '/list',
+              type: 'Column',
+              $localState: { page: { type: 'number', initial: 1 } },
+              children: [text('page ', { $: 'local.page' }), button('page', { $setLocal: 'page', value: 2 })],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      start: '/space/map',
+      steps: [
+        { op: 'click', target: 'zoom' },
+        { op: 'navigate', to: '/space/list' },
+        { op: 'click', target: 'page' },
+        { op: 'navigate', to: '/space/map' },
+        { op: 'navigate', to: '/space/list' },
+      ],
+    },
+  ),
+  C(
+    'render.routes.views-marker',
+    'the $views marker becomes one route per view of the space, at the segment the space gave it, beside the template’s own',
+    {
+      type: 'Column',
+      children: [{ type: '$routes' }],
+      routes: [
+        {
+          path: '/space',
+          type: 'Column',
+          children: [text('shell '), { type: '$routes' }],
+          routes: [{ path: '$views' }, { path: '/own', type: 'Column', children: [text('own page')] }],
+        },
+      ],
+    },
+    {
+      start: '/space/posts',
+      views: [
+        {
+          id: 'view-posts',
+          segment: 'posts',
+          schema: {
+            schemaVersion: 2,
+            meta: { name: 'Posts', description: 'Posts', icon: 'note', role: 'view', segment: 'suggested' },
+            type: 'Column',
+            children: [text('posts view')],
+          },
+        },
+        {
+          id: 'view-map',
+          segment: 'map',
+          schema: {
+            schemaVersion: 2,
+            meta: { name: 'Map', description: 'Map', icon: 'map-pin', role: 'view' },
+            type: 'Column',
+            children: [text('map view')],
+          },
+        },
+      ],
+      steps: [
+        { op: 'navigate', to: '/space/map' },
+        { op: 'navigate', to: '/space/own' },
+      ],
+    },
+  ),
+  C(
+    'render.view-slot.default',
+    'a $viewSlot with nothing chosen draws its default, with `subject` bound; a new subject is drawn in its place',
+    { type: 'Column', children: [FLOW_SLOT] },
+    {
+      data: { app: { flow: 'f1' }, spaceSettings: { currentSpace: {} } },
+      views: [flowView('board', 'board')],
+      steps: [{ op: 'data', store: 'app', member: 'flow', value: 'f2' }],
+    },
+  ),
+  C(
+    'render.view-slot.choices',
+    'the reader’s choice is drawn before the community’s, and the community’s before the default; a choice naming no view that fits is passed over',
+    {
+      type: 'Column',
+      children: [{ type: '$routes' }],
+      routes: [{ path: '/flow', type: 'Column', children: [FLOW_SLOT] }],
+    },
+    {
+      start: '/flow?view-flow=list',
+      data: {
+        app: { flow: 'f1' },
+        spaceSettings: { currentSpace: { slotViews: { flow: 'board' } } },
+      },
+      views: [flowView('board', 'board'), flowView('list', 'list')],
+      steps: [
+        { op: 'navigate', to: '/flow?view-flow=nowhere' },
+        { op: 'data', store: 'spaceSettings', member: 'currentSpace', value: { slotViews: {} } },
+      ],
+    },
+  ),
+  C(
+    'render.part.inputs',
+    'a $part’s inputs are bound by name in the part: what the placement gives over the part’s defaults, read live',
+    {
+      type: 'Column',
+      children: [{ type: '$part', props: { id: 'cards.greeting', inputs: { name: { $: 'app.who' } } } }],
+    },
+    {
+      data: { app: { who: 'Ann' } },
+      parts: {
+        'cards.greeting': {
+          node: text({ $: 'greeting' }, ' ', { $: 'name' }),
+          inputs: { greeting: { default: 'Hello' }, name: { default: 'nobody' } },
+        },
+      },
+      steps: [{ op: 'data', store: 'app', member: 'who', value: 'Ben' }],
+    },
+  ),
+  C(
+    'render.page.own-address',
+    'a $page in a panel draws the template’s routes at an address of its own: moving it leaves the address on screen, and moving that leaves it',
+    {
+      type: 'Column',
+      meta: {
+        panels: [
+          {
+            id: 'side',
+            node: {
+              type: 'Column',
+              children: [{ type: '$page', props: { path: '/a', query: { tab: 'one', gone: '' } } }],
+            },
+          },
+        ],
+      },
+      children: [{ type: '$routes' }],
+      routes: [
+        { path: '/', type: 'Column', children: [text('home')] },
+        {
+          path: '/a',
+          type: 'Column',
+          children: [
+            text('page a, tab ', { $: 'navigation.params.tab' }),
+            button('to-b', { $invoke: 'navigation.navigate', args: ['/b'] }),
+          ],
+        },
+        { path: '/b', type: 'Column', children: [text('page b')] },
+      ],
+    } as SchemaNode,
+    {
+      steps: [
+        { op: 'click', target: 'to-b' },
+        { op: 'navigate', to: '/a?tab=two' },
       ],
     },
   ),

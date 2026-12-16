@@ -22,19 +22,25 @@
  *   `unknown-element` (a `we-*` element nobody defined), `missing-definition` and
  *   `cyclic-definition` (a `$ref` with no shape to stand for).
  * - A `$surface` boundary: `{ type: '$surface', children }` — the box, without its measuring element.
+ * - A route kept while a sibling shows (`keepAlive`): `{ hidden: true, children }` — mounted, not seen.
+ * - A `$page`: `{ type: '$page', children }` — the routes as drawn at the page's own address.
  * - A panel body: `{ panel: id, children }`, after the root's tree, one per `meta.panels` entry that
  *   carries a node, in order. Each is drawn as the host draws one — a pass of its own, mounted outside
  *   the root's tree, given the root's scope and `panel` (`{ id, inputs: {} }`).
  *
  * The renderer's own wrappers (one box-less `div` around every node) are not part of the tree.
  */
-import { createMemoryHistory, MemoryRouter, useNavigate, useParams } from '@solidjs/router';
+import { createMemoryHistory, MemoryRouter, useLocation, useNavigate, useParams } from '@solidjs/router';
 import { render } from '@solidjs/testing-library';
 import { createSignal, type JSX } from 'solid-js';
 import { createStore, type SetStoreFunction } from 'solid-js/store';
 
+import { PageOutlet } from '../../../../app-shell/src/frameworks/solid/components/PageOutlet.tsx';
+import { componentRegistry } from '../../../../app-shell/src/frameworks/solid/registries/componentRegistry.tsx';
 import { buildRoutes } from '../../../../app-shell/src/frameworks/solid/utils/buildRoutes.tsx';
-import { resolveParts } from '../../../../app-shell/src/shared/registries/moduleParts.ts';
+import { resolveParts, resolvePartsInRoutes } from '../../../../app-shell/src/shared/registries/moduleParts.ts';
+import { moduleRegistry } from '../../../../app-shell/src/shared/registries/moduleRegistry.ts';
+import { provideTemplatePages } from '../../../../app-shell/src/shared/registries/templateBag.ts';
 import {
   buildTemplateBag,
   CAPABILITY_GROUPS,
@@ -43,8 +49,16 @@ import {
 } from '../../../../app-shell/src/shared/registries/templateSurface.ts';
 import { type PassScope, RenderSchema } from '../../../frameworks/solid/src/index.ts';
 import type { HeldLeaveGuard, RouteSchema, SchemaNode } from '../../../shared/src/index.ts';
-import { installGestureTracking, pending, refused, spaceGateFor } from '../../../shared/src/index.ts';
+import {
+  expandViewRoutes,
+  expandViewSlots,
+  installGestureTracking,
+  pending,
+  refused,
+  spaceGateFor,
+} from '../../../shared/src/index.ts';
 import { panelsOf } from '../../../shared/src/treeUtils.ts';
+import { VIEW_BOUNDARY_ATTR, VIEW_BOUNDARY_NAME_ATTR } from '../../../shared/src/viewRoutes.ts';
 import type { RenderCase, RenderStep } from '../../src/cases/render.ts';
 import { type EncodedValue, encodeValue } from '../../src/encode.ts';
 
@@ -53,6 +67,7 @@ export type RenderedNode =
   | { missing: string; reason: string }
   | { slot: string; children: RenderedNode[] }
   | { panel: string; children: RenderedNode[] }
+  | { hidden: true; children: RenderedNode[] }
   | { type: string; props?: Record<string, EncodedValue>; slot?: string; children?: RenderedNode[] };
 
 export interface RenderExpect {
@@ -83,6 +98,10 @@ const PROBES = ['Column', 'Row', 'Card', 'Grid', 'PartFrame', 'PanelLane', 'Flip
 const PROBE_TAG = 'x-probe';
 const SLOT_TAG = 'x-probe-slot';
 const PANEL_TAG = 'x-probe-panel';
+const PAGE_TAG = 'x-probe-page';
+
+/** What the host writes on a view's root for its editor: not part of what is drawn. */
+const HOST_MARKS = new Set<string>([VIEW_BOUNDARY_ATTR, VIEW_BOUNDARY_NAME_ATTR]);
 
 const probeProps = new WeakMap<Element, Record<string, unknown>>();
 
@@ -106,7 +125,15 @@ function probe(type: string) {
   };
 }
 
-const registry = Object.fromEntries(PROBES.map((name) => [name, probe(name)]));
+const registry: Record<string, unknown> = {
+  ...Object.fromEntries(PROBES.map((name) => [name, probe(name)])),
+  // What `resolveParts` makes of a `$page`: the host's own outlet, in a box that says where it is.
+  PageOutlet: (props: { path?: string; query?: Record<string, unknown> }) => (
+    <x-probe-page>
+      <PageOutlet {...props} />
+    </x-probe-page>
+  ),
+};
 
 /** The renderer's own wrapper: box-less, carrying nothing but where it is slotted and themed. */
 function isWrapper(el: Element): boolean {
@@ -121,7 +148,7 @@ function isWrapper(el: Element): boolean {
 function encodeProps(entries: [string, unknown][]): Record<string, EncodedValue> | undefined {
   const out: Record<string, EncodedValue> = {};
   for (const [key, value] of entries) {
-    if (isEventKey(key) || value === undefined) continue;
+    if (isEventKey(key) || value === undefined || HOST_MARKS.has(key)) continue;
     out[key] = encodeValue(value);
   }
   return Object.keys(out).length ? out : undefined;
@@ -142,6 +169,16 @@ function describeChildren(parent: Node, skip: (node: Node) => boolean = () => fa
     if (isWrapper(el)) {
       const into = el.getAttribute('slot') ?? slot;
       el.childNodes.forEach((child) => visit(child, into));
+      return;
+    }
+    // The box a view slot's choice is drawn in, which the host marks for its editor and gives no box.
+    const given = probeProps.get(el);
+    if (
+      given &&
+      VIEW_BOUNDARY_ATTR in given &&
+      (given.styles as { display?: string } | undefined)?.display === 'contents'
+    ) {
+      el.childNodes.forEach((child) => visit(child, slot));
       return;
     }
     const described = describe(el);
@@ -166,6 +203,10 @@ function describe(el: Element): RenderedNode {
   if (el.tagName === PANEL_TAG.toUpperCase()) {
     return { panel: el.getAttribute('data-id') ?? '', children: describeChildren(el) };
   }
+  if (el.tagName === PAGE_TAG.toUpperCase()) return { type: '$page', children: describeChildren(el) };
+  // A kept route while a sibling shows: a box of the host's own, its only attribute hiding it.
+  if (el.tagName === 'DIV' && el.attributes.length === 1 && (el as HTMLElement).style.display === 'none')
+    return { hidden: true, children: describeChildren(el) };
   if (el.tagName === SLOT_TAG.toUpperCase()) {
     return { slot: el.getAttribute('data-name') ?? '', children: describeChildren(el) };
   }
@@ -304,16 +345,25 @@ export async function runRenderCase(c: RenderCase): Promise<RenderExpect[]> {
   }
 
   // The routes, under a memory router; `navigation.params` is the router's.
-  const template = resolveParts(structuredClone(c.template)) as SchemaNode;
-  const { routes, ...root } = template as SchemaNode & { routes?: RouteSchema[] };
+  // Expanded as the host does: the view slots, then the parts, then the views at their marker.
+  const views = c.views ?? [];
+  const moduleParts = moduleRegistry.parts;
+  if (c.parts) moduleRegistry.parts = () => c.parts as unknown as ReturnType<typeof moduleParts>;
+  const template = resolveParts(expandViewSlots(structuredClone(c.template), views)) as SchemaNode;
+  const { routes: written, ...root } = template as SchemaNode & { routes?: RouteSchema[] };
+  const routes = written && (views.length ? resolvePartsInRoutes(expandViewRoutes(written, views)) : written);
   let navigate: ((to: string) => void) | undefined;
   let routeParams: () => Record<string, string> = () => ({});
+  let address: () => string = () => c.start ?? '/';
   // The router's params beside any actions the case hands it — under its store when a bag renames it.
   const router = c.grants ? 'routeStore' : 'navigation';
   stores[router] = {
     ...(stores[router] as Record<string, unknown> | undefined),
     get params() {
       return routeParams();
+    },
+    get segments() {
+      return address().split('/').filter(Boolean);
     },
   };
 
@@ -347,7 +397,7 @@ export async function runRenderCase(c: RenderCase): Promise<RenderExpect[]> {
             const scope = rootScope();
             return scope
               ? RenderSchema({
-                  node: p.node as SchemaNode,
+                  node: resolveParts(p.node as SchemaNode) as SchemaNode,
                   stores: stores as never,
                   registry: registry as never,
                   scope,
@@ -377,7 +427,10 @@ export async function runRenderCase(c: RenderCase): Promise<RenderExpect[]> {
       const go = useNavigate();
       navigate = (to) => go(to);
       const read = useParams();
-      routeParams = () => ({ ...read }) as Record<string, string>;
+      const location = useLocation();
+      address = () => location.pathname;
+      routeParams = () =>
+        ({ ...Object.fromEntries(new URLSearchParams(location.search)), ...read }) as Record<string, string>;
       return RenderSchema({
         node: root,
         stores: stores as never,
@@ -400,6 +453,21 @@ export async function runRenderCase(c: RenderCase): Promise<RenderExpect[]> {
       {c.spaceGate && gate ? null : panels()}
     </>
   );
+
+  // What a `$page` draws from: the template's routes, and its bag with the page's own address in it.
+  const stopPages = provideTemplatePages({
+    routes: () => routes ?? [],
+    bag: (routeStore) => {
+      const { navigation } = buildTemplateBag({ routeStore }, { grants: ALL_GROUPS, gesture: 'enforce' });
+      return { ...stores, navigation } as never;
+    },
+    release: () => {},
+  });
+
+  // A page draws with the app's own registry, so the layout components are probes there too while it runs.
+  const appComponents = componentRegistry as Record<string, unknown>;
+  const real = Object.fromEntries(PROBES.map((name) => [name, appComponents[name]]));
+  for (const name of PROBES) appComponents[name] = registry[name];
 
   const warn = console.warn;
   const error = console.error;
@@ -435,6 +503,12 @@ export async function runRenderCase(c: RenderCase): Promise<RenderExpect[]> {
     }
   } finally {
     unmount();
+    stopPages();
+    for (const name of PROBES) {
+      if (real[name]) appComponents[name] = real[name];
+      else delete appComponents[name];
+    }
+    moduleRegistry.parts = moduleParts;
     stopTracking();
     console.warn = warn;
     console.error = error;

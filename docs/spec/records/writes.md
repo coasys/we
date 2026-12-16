@@ -68,13 +68,15 @@ Defaults are not applied on update.
 `delete` removes a record of the type: afterwards no read finds it. A record not in the dataset is
 refused (`notFound`).
 
-Relations of other records that hold the deleted record are not changed by the delete: they name a
-record that no longer exists. A reader including such a relation leaves the missing record out
+A delete also takes the record's id out of every relation of other records in the dataset that holds
+it, as far as the writer holds them. A property that happens to hold the id as text is a value, not a
+reference, and stays.
+
+A reader MUST still leave out a reference to a record it cannot find
 ([Query: include](../query/core.md#include)).
 
-> **Why references are not cleaned up.** In a shared dataset, a record pointing at the deleted one
-> may be written on another replica after the delete; no cleanup at delete time could reach it. A
-> reader that leaves out what it cannot find gives the same answer either way.
+> **Why readers leave out references too.** In a shared dataset, a record pointing at the deleted one
+> may be written on another replica after the delete, where no cleanup at delete time could reach it.
 
 ## Add, remove and set
 
@@ -138,3 +140,10 @@ Implemented by: [`recordContract.ts`](../../../packages/backend-system/shared/sr
 in-memory backend's writes), the write check in
 [`@we/entities`](../../../packages/entities/src/index.ts).
 Pinned by: [Conformance](conformance.md).
+
+**Not yet checked by WE's in-memory backend.** It refuses an id already in use, clearing a required
+field, a list given to a to-one relation, a write to an append-only record, and a write the policy
+does not allow, each naming one problem. It does not yet refuse a value outside `options` or of the
+wrong type, an unknown field, a missing required field, a base type or a reference to a record of
+another type; it lets a write set `author` and `createdAt`; and a write to a record that is not there
+does nothing.

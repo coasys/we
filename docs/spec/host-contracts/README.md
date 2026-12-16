@@ -18,11 +18,22 @@ host's own: a signal graph, a struct updated each frame, a server round trip. Th
 template can rely on, never how a host is built.
 
 > **Why contracts.** Without them a template can name anything its first host happens to hold, and
-> every member becomes part of the contract by accident. Eleven coarse contracts are few enough for
+> every member becomes part of the contract by accident. A dozen or so coarse contracts are few enough for
 > another host to implement on purpose and to test against, and coarse enough that a template's
 > needs are a short list. A read over records joins a contract only where the host adds meaning
 > every template would otherwise repeat — an order, a normalising, the subset still offered, how a
 > kind is drawn — never where a `$query` already answers it.
+
+## Reuses, restricts, adds
+
+**Reuses:** [JSON](https://www.rfc-editor.org/rfc/rfc8259), for the values a member answers. From the
+family: how a template reads a value and calls an action is [Templates](../template/README.md)', and a
+member over data another spec defines means what that spec says ([Members](#members)).
+
+**Restricts:** nothing.
+
+**Adds:** the contracts themselves, their members' read status and change events, what providing one
+requires, and how a host offers contracts of its own.
 
 ## Contents
 
@@ -68,8 +79,8 @@ A member has a **name**, a **kind**, a **capability group**, and either a **shap
 
 - **The name** is what a template writes: the contract's **namespace** and the member, read as
   `{ "$": "navigation.params.id" }` or called as `{ "$invoke": "navigation.navigate" }`. Each contract
-  has one namespace, the camelCase of its id where they differ: `navigation`, `viewState`, `layout`,
-  `presence`, `identity`, `spaceSettings`, `appearance`, `vocabulary`, `recordTypes`, `workflows`, `history`,
+  has one namespace, the camelCase of its id where they differ: `navigation`, `viewState`, `session`,
+  `layout`, `presence`, `identity`, `spaceSettings`, `appearance`, `vocabulary`, `recordTypes`, `workflows`, `history`,
   `shell`.
   A member's name is
   unique across the contracts, and the definitions' tests fail on a repeat. The namespace says nothing about how the host holds the value; another host provides

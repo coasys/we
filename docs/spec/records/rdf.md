@@ -26,9 +26,12 @@ until the family's shared namespace is decided, when every IRI here moves with i
   author's: see [Choosing a namespace](record-types.md#choosing-a-namespace)) followed by its name. A
   document read with no namespace and no known author is read under `model:`, so a type `Task` is
   `model:Task`.
-- **A property or relation** is its `predicate` where it declares one, otherwise the namespace of the
-  type that declares it followed by the field's name: `model:title`. A field keeps the IRI of the
-  type that declares it in every type extending that one.
+- **A property**, or a relation of neither kind below, is its `predicate` where it declares one,
+  otherwise the namespace of the type that declares it followed by the field's name: `model:title`. A
+  field keeps the IRI of the type that declares it in every type extending that one.
+- **A containment relation** (`containment: true`) is `we://child`, whatever its name, and MUST NOT
+  declare another `predicate`.
+- **A reverse relation** has the IRI of the relation it reads.
 - **An interface field** keeps the interface's IRI; a type implementing the interface maps its own
   field onto it ([Interfaces](#interfaces)).
 
