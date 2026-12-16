@@ -283,14 +283,13 @@ function routeForBackend(
   options: Record<string, unknown>,
   adapter: QueryAdapter | undefined,
   stores: RendererStores,
-): Record<string, unknown> | null {
+): { options: Record<string, unknown> } | { refused: string } {
   if (!adapter) {
-    reportRoutingRefusal(
+    return reportRoutingRefusal(
       stores,
       `Query on "${entity}" cannot run: this host injected no $queryAdapter, so there is nothing to ` +
         'plan or lower the query for. Every backend supplies one (see RendererDataBindings).',
     );
-    return null;
   }
 
   const routed = routeQuery({ entity, ...options }, adapter);
@@ -304,17 +303,20 @@ function routeForBackend(
     }
   }
 
-  if (routed.ok) return routed.options;
+  if (routed.ok) return { options: routed.options };
 
-  reportRoutingRefusal(stores, routed.error);
-  return null;
+  return reportRoutingRefusal(stores, routed.error);
 }
 
-/** A refused query is user-facing: a toast where the host offers one, the console where it does not. */
-function reportRoutingRefusal(stores: RendererStores, message: string): void {
+/**
+ * A refused query is user-facing: a toast where the host offers one, the console where it does not.
+ * Answers the refusal, so whoever asked can say why it has no rows.
+ */
+function reportRoutingRefusal(stores: RendererStores, message: string): { refused: string } {
   const onError = stores.$onError;
   if (onError) onError(message);
   else console.error('[query-ir]', message);
+  return { refused: message };
 }
 
 /**
@@ -343,7 +345,8 @@ function reportRoutingRefusal(stores: RendererStores, message: string): void {
  * `offset` is refused. Paging a union correctly means fetching `offset + limit` from every entity to
  * find one page, which is a cost to design for when something needs it, not one to pay silently.
  *
- * Returns `false` when nothing was started (already reported), so the caller can clear its rows.
+ * Answers whether it was asked (`QueryStart`). A refusal has already been reported; the caller clears
+ * its rows and says what it is waiting for or why there are none.
  */
 /**
  * Whether this query should follow its answer — resolving an expression if that is what was written.
@@ -401,6 +404,13 @@ function resolveSubscribe(
   return Boolean(deepResolveTokens(authored, stores, context));
 }
 
+/**
+ * What became of asking: `started`, and the callbacks will answer; `waiting`, for something that is
+ * still on its way, and the caller's effect runs again when it lands; or `refused`, with why, and
+ * nothing will ever answer it as it stands.
+ */
+type QueryStart = 'started' | 'waiting' | { refused: string };
+
 function runQuery(request: {
   names: string[];
   union: boolean;
@@ -410,19 +420,18 @@ function runQuery(request: {
   stores: RendererStores;
   onRows: (rows: Record<string, unknown>[]) => void;
   onError: (entity: string, err: unknown) => void;
-}): boolean {
+}): QueryStart {
   const { names, union, dataset, options, stores } = request;
   const getEntity = stores.$getEntity;
   const getEntityForDataset = stores.$getEntityForDataset;
-  if (!getEntity) return false;
+  if (!getEntity) return 'waiting';
 
   if (union && options.offset != null) {
-    reportRoutingRefusal(
+    return reportRoutingRefusal(
       stores,
       `Query on ${names.map((name) => `"${name}"`).join(', ')} cannot take an offset: a query over several ` +
         'entities is ordered and limited as a whole, and paging one is not supported yet.',
     );
-    return false;
   }
 
   const plans: { entity: string; Model: EntityClass; queryOptions: Record<string, unknown> }[] = [];
@@ -437,19 +446,20 @@ function runQuery(request: {
     } catch {
       // Not known *yet*: the space's own models are still being read. Read inside the caller's
       // effect, so the query is asked again when they have been — see `$modelsPending`.
-      if (stores.$modelsPending?.(dataset)) return false;
-      stores.$onError?.(`Model "${entity}" is not available in this dataset`);
+      if (stores.$modelsPending?.(dataset)) return 'waiting';
+      const missing = `Model "${entity}" is not available in this dataset`;
+      stores.$onError?.(missing);
       if (union) continue;
-      return false;
+      return { refused: missing };
     }
     // Every query goes through the neutral IR and the backend's own adapter. Fail loud: a gap renders
     // nothing and reports, rather than handing the backend a dialect its adapter never agreed to read.
-    const queryOptions = routeForBackend(entity, options, stores.$queryAdapter, stores);
-    if (queryOptions === null) {
+    const routed = routeForBackend(entity, options, stores.$queryAdapter, stores);
+    if ('refused' in routed) {
       if (union) continue;
-      return false;
+      return routed;
     }
-    plans.push({ entity, Model, queryOptions });
+    plans.push({ entity, Model, queryOptions: routed.options });
   }
 
   // AD4M model instances expose `id` as a prototype getter, not an own enumerable
@@ -501,7 +511,7 @@ function runQuery(request: {
   // Several entities of which none could be asked — or a list that named none — have answered.
   if (plans.length === 0) {
     request.onRows([]);
-    return true;
+    return 'started';
   }
 
   if (request.subscribe) {
@@ -546,7 +556,7 @@ function runQuery(request: {
         });
     }
   }
-  return true;
+  return 'started';
 }
 
 function createQuerySignal(
@@ -667,7 +677,11 @@ function createQuerySignal(
         reportQueryError(stores, entity, err);
       },
     });
-    if (!started) setItems(reconcile([]));
+    if (started === 'started') return;
+    setItems(reconcile([]));
+    // A refusal is an answer: reading `loading` would hold a skeleton over a query nothing will ever
+    // answer. One still waiting has not been asked yet, whatever it held before.
+    setStatus(started === 'waiting' ? LOADING : { state: 'error', why: started.refused });
   });
 
   /*
@@ -1543,7 +1557,7 @@ function RenderNode(
               reportQueryError(stores, entity, err);
             },
           });
-          if (!started) setHasItem(false);
+          if (started !== 'started') setHasItem(false);
         });
       }
     } else if (rawItems && typeof rawItems === 'object' && !Array.isArray(rawItems) && '$' in rawItems) {

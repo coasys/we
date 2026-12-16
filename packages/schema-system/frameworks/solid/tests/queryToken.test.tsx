@@ -989,6 +989,71 @@ describe('a hoisted query’s read status', () => {
       true,
     ]);
   });
+
+  /*
+    A refused query is never asked, so nothing would ever move it off `loading`: each way of refusing
+    has to answer for itself, or the skeleton drawn while it loads stays for good.
+  */
+  it.each([
+    [
+      'the entity is not one this dataset has',
+      { entity: 'Nope' },
+      {
+        $getEntity: () => {
+          throw new Error('unknown');
+        },
+      },
+      /Model "Nope" is not available/,
+    ],
+    ['the backend cannot run it', { entity: 'Task' }, { $queryAdapter: undefined }, /no \$queryAdapter/],
+    ['it pages over several entities', { entity: ['Task', 'Event'], offset: 10 }, {}, /cannot take an offset/],
+  ])('reads error, with why, when %s', async (_name, query, bindings, why) => {
+    const onError = vi.fn();
+    const stores = {
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
+      $getEntity: () => ({ query: vi.fn(), findAll: vi.fn() }),
+      $onError: onError,
+      ...bindings,
+    };
+    const node = {
+      type: 'DataDisplay',
+      $queries: { tasks: query },
+      props: { data: { $: '[local.tasksStatus, answered(local.tasksStatus), local.tasks]' } },
+    } as unknown as SchemaNode;
+    const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
+    await tick();
+    expect(JSON.parse(container.querySelector('[data-testid="data"]')?.textContent ?? '[]')).toEqual([
+      { state: 'error', why: expect.stringMatching(why) as string },
+      true,
+      [],
+    ]);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads loading while the dataset’s models are still being read, and error once they lack it', async () => {
+    const [pending, setPending] = createSignal(true);
+    const stores = {
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
+      $getEntity: () => {
+        throw new Error('unknown');
+      },
+      $modelsPending: () => pending(),
+      $onError: vi.fn(),
+    };
+    const node: SchemaNode = {
+      type: 'DataDisplay',
+      $queries: { tasks: { entity: 'Sighting' } },
+      props: { data: { $: 'local.tasksStatus.state' } },
+    };
+    const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
+    const state = () => JSON.parse(container.querySelector('[data-testid="data"]')?.textContent ?? 'null');
+    await tick();
+    expect(state()).toBe('loading');
+
+    setPending(false);
+    await tick();
+    expect(state()).toBe('error');
+  });
 });
 
 describe('$query over several entities', () => {
