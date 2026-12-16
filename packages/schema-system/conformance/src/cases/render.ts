@@ -148,7 +148,7 @@ const flowView = (id: string, says: string): NonNullable<RenderCase['views']>[nu
     },
     type: 'Column',
     children: [text(`${says} `, { $: 'subject.id' })],
-  } as TemplateSchema,
+  },
 });
 const FLOW_SLOT: SchemaNode = {
   type: '$viewSlot',
@@ -158,7 +158,7 @@ const FLOW_SLOT: SchemaNode = {
     subject: { $: "{ type: 'record', entity: 'Flow', id: app.flow }" },
     default: text('default ', { $: 'subject.id' }),
   },
-} as SchemaNode;
+};
 
 /** The host's gate, saying which of its two cases stands at the address. */
 const GATE: SchemaNode = {
@@ -1719,7 +1719,7 @@ export const RENDER_CASES: RenderCase[] = [
           ],
         },
       ],
-    } as SchemaNode,
+    },
     { start: '/shop/old' },
   ),
   C(
@@ -1776,7 +1776,7 @@ export const RENDER_CASES: RenderCase[] = [
           routes: [{ path: '$views' }, { path: '/own', type: 'Column', children: [text('own page')] }],
         },
       ],
-    } as SchemaNode,
+    },
     {
       start: '/space/posts',
       views: [
@@ -1788,7 +1788,7 @@ export const RENDER_CASES: RenderCase[] = [
             meta: { name: 'Posts', description: 'Posts', icon: 'note', role: 'view', segment: 'suggested' },
             type: 'Column',
             children: [text('posts view')],
-          } as TemplateSchema,
+          },
         },
         {
           id: 'view-map',
@@ -1798,7 +1798,7 @@ export const RENDER_CASES: RenderCase[] = [
             meta: { name: 'Map', description: 'Map', icon: 'map-pin', role: 'view' },
             type: 'Column',
             children: [text('map view')],
-          } as TemplateSchema,
+          },
         },
       ],
       steps: [
