@@ -208,6 +208,8 @@ final class ClaimPoll: @unchecked Sendable {
     private let uptime: () -> TimeInterval
     private let lock = NSLock()
     private var unsent: Unsent?
+    /// Counts the joins; a join's late failure writes the retry data only while it is still the latest.
+    private var attempt = 0
 
     init(
         keys: DeviceKeys,
@@ -226,13 +228,25 @@ final class ClaimPoll: @unchecked Sendable {
     /// Sends the claim just prepared. A POST that got no answer leaves the claim pending, and `wait`
     /// sends it again.
     func join(offerId: String, claimUrl: String, body: String) throws -> ClaimProgress {
-        lock.withLock { unsent = nil }
+        let mine: Int = lock.withLock {
+            attempt += 1
+            unsent = nil
+            return attempt
+        }
         do {
             return try answered(offerId, try post(claimUrl, body, StoreHttp.deadline))
         } catch is StoreHttp.Failure {
-            lock.withLock { unsent = Unsent(offerId: offerId, url: claimUrl, json: body) }
+            // A later join owns the slot now: this one's failure is not its to record.
+            lock.withLock {
+                if attempt == mine { unsent = Unsent(offerId: offerId, url: claimUrl, json: body) }
+            }
             return .waiting(state: "unreachable")
         }
+    }
+
+    /// Clears the retry data when it is the claim `offerId`'s; another claim's is left.
+    private func clearUnsent(of offerId: String) {
+        lock.withLock { if unsent?.offerId == offerId { unsent = nil } }
     }
 
     /// Asks the store how the pending claim stands, for up to `seconds`. Returns when it is no longer
@@ -245,26 +259,39 @@ final class ClaimPoll: @unchecked Sendable {
         var waiting: Bool
         repeat {
             guard let pending = try keys.status().pending, pending.offerId == offerId else {
-                lock.withLock { unsent = nil }
+                clearUnsent(of: offerId)
                 throw NoClaim()
             }
             let remaining = max(deadline - uptime(), 0)
+            var refused = false
             do {
                 if let again = lock.withLock({ unsent?.offerId == offerId ? unsent : nil }) {
                     let answer = try post(again.url, again.json, min(StoreHttp.deadline, remaining + Self.slack))
-                    lock.withLock { unsent = nil }
+                    clearUnsent(of: offerId)
+                    refused = answer.status >= 500 || answer.status == 429
                     progress = try answered(offerId, answer)
                 } else {
                     let hold = min(remaining, Self.stateWaitSeconds)
                     let answer = try get("\(pending.stateUrl)&wait=\(Int(hold))", hold + Self.slack)
+                    refused = answer.status >= 500 || answer.status == 429
                     progress = try answered(offerId, answer)
                 }
             } catch is StoreHttp.Failure {
-                sleep(min(Self.backoff, max(deadline - uptime(), 0)))
+                refused = true
                 progress = .waiting(state: "unreachable")
             }
             if case .waiting = progress { waiting = true } else { waiting = false }
+            // A failed request, or a store that answers at once that it is busy, is not asked again
+            // at once; a long poll that simply timed out is.
+            if waiting && refused { sleep(min(Self.backoff, max(deadline - uptime(), 0))) }
         } while waiting && uptime() < deadline
+        // Cancelled or replaced while the last request was out: the claim this wait is for is gone.
+        if case .waiting = progress {
+            guard let pending = try keys.status().pending, pending.offerId == offerId else {
+                clearUnsent(of: offerId)
+                throw NoClaim()
+            }
+        }
         return progress
     }
 

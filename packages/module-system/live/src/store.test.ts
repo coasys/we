@@ -14,7 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { writeDevCursorCount } from './devCursors';
 import { liveModule } from './index';
 import { LIVE_PROTOCOL_VERSION } from './protocol';
-import { type LiveStore, OWN_MARK_ID } from './store';
+import { facesByRecord, type LiveStore, OWN_MARK_ID } from './store';
 
 const ME = 'did:test:me';
 const ANA = 'did:test:ana';
@@ -294,10 +294,21 @@ describe('a deployment that does not start cursors on arrival', () => {
     const { store, presence } = setup({ effects, settings: { cursorsOnArrival: false } });
     joinCall(presence);
     for (const fn of effects) fn();
-    store.toggleCursors();
+    // Joining shares the pointer with no menu step, even where cursors do not start on arrival.
     expect(store.cursorsOn()).toBe(true);
 
     presence.kernel.clearActivity('call', 'call:1');
+    for (const fn of effects) fn();
+    expect(store.cursorsOn()).toBe(false);
+  });
+
+  it('stays off through a call for somebody who turned it off by hand', () => {
+    const effects: (() => void)[] = [];
+    const { store, presence } = setup({ effects, settings: { cursorsOnArrival: false } });
+    store.toggleCursors();
+    store.toggleCursors();
+    expect(store.cursorsOn()).toBe(false);
+    joinCall(presence);
     for (const fn of effects) fn();
     expect(store.cursorsOn()).toBe(false);
   });
@@ -961,5 +972,78 @@ describe('the synthetic cursors', () => {
     const drawn = view.decorations();
     expect(drawn).toHaveLength(2);
     expect(drawn.map((mark) => mark.id)).toContain(ANA);
+  });
+});
+
+describe('where people are in the sidebar', () => {
+  it('publishes the row once and again only when it changes', () => {
+    const { store, presence } = setup();
+    store.setWhere('knowledge|root');
+    store.setWhere('knowledge|root');
+    store.setWhere('group|feed');
+    expect(presence.published.filter((a) => a.type === 'where')).toEqual([
+      { type: 'where', at: 'knowledge|root' },
+      { type: 'where', at: 'group|feed' },
+    ]);
+    // The row is what this tab shows: it must not keep this tab publishing for the agent.
+    expect(presence.unpinned.has('where')).toBe(true);
+  });
+
+  it('clears the activity on an empty row, and refuses a value that is not a row', () => {
+    const { store, presence } = setup();
+    store.setWhere('group|feed');
+    store.setWhere('');
+    expect(presence.cleared).toContainEqual({ type: 'where', id: undefined });
+    presence.published.length = 0;
+    store.setWhere('x'.repeat(500));
+    expect(presence.published).toEqual([]);
+  });
+
+  it('lists others with their row and face, and leaves this agent out', () => {
+    const { store, presence } = setup();
+    presence.publish(ANA, { type: 'where', at: 'item|Note|n1' });
+    presence.publish(ME, { type: 'where', at: 'group|feed' });
+    presence.publish('did:test:bo', { type: 'live', cursors: true });
+    expect(store.peopleAt()).toEqual([{ did: ANA, name: 'Ana', image: 'ana.png', at: 'item|Note|n1' }]);
+  });
+
+  it('puts people on the record their row names, and only on that', () => {
+    expect(
+      facesByRecord([
+        { did: 'a', name: 'A', image: '', at: 'item|Note|n1' },
+        { did: 'b', name: 'B', image: 'b.png', at: 'item|Task|n1' },
+        { did: 'c', name: 'C', image: '', at: 'canvas|c9' },
+        { did: 'd', name: 'D', image: '', at: 'group|feed' },
+      ]),
+    ).toEqual({
+      n1: [
+        { did: 'a', name: 'A', image: '' },
+        { did: 'b', name: 'B', image: 'b.png' },
+      ],
+    });
+  });
+
+  it('offers mock people locally: in peopleAt and on records, never published, removable', () => {
+    // The Test people switch on, as the Developer page has it.
+    vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'we.testPeople' ? 'on' : null) });
+    const { store, presence } = setup();
+    const mock = store as unknown as {
+      mockPeopleCount: () => number;
+      addMockPeople: () => void;
+      removeMockPeople: () => void;
+    };
+    mock.addMockPeople();
+    try {
+      expect(mock.mockPeopleCount()).toBe(4);
+      expect(store.peopleAt()).toHaveLength(4);
+      expect(store.peopleAt().every((person) => person.did.startsWith('did:mock:') && person.at)).toBe(true);
+      expect(presence.published).toEqual([]);
+      expect(Object.keys(store.peopleOnRecords()).every((id) => id.length > 0)).toBe(true);
+    } finally {
+      mock.removeMockPeople();
+      vi.unstubAllGlobals();
+    }
+    expect(mock.mockPeopleCount()).toBe(0);
+    expect(store.peopleAt()).toEqual([]);
   });
 });

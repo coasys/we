@@ -362,6 +362,8 @@ export const contextData: ContextData = {
         { name: 'hash', type: 'string', optional: false, default: "''" },
         { name: 'image', type: 'string', optional: false, default: "''" },
         { name: 'color', type: 'string', optional: false, default: "''" },
+        { name: 'badge', type: 'boolean', optional: false, default: 'false' },
+        { name: 'speaking', type: 'boolean', optional: false, default: 'false' },
       ],
     },
     {
@@ -764,6 +766,7 @@ export const contextData: ContextData = {
         { name: 'label', type: 'string', optional: false, default: "''" },
         { name: 'caret', type: "'start' | 'end'", optional: false, default: "'start'" },
         { name: 'lead', type: 'string', optional: false, default: "''" },
+        { name: 'presence', type: 'TreePerson[]', optional: false, default: '[]' },
       ],
     },
     {
@@ -782,6 +785,8 @@ export const contextData: ContextData = {
         { name: 'tabStop', type: 'boolean', optional: false, default: 'false' },
         { name: 'level', type: 'number', optional: false, default: '0' },
         { name: 'scope', type: 'boolean', optional: false, default: 'false' },
+        { name: 'faces', type: 'TreePerson[]', optional: false, default: '[]' },
+        { name: 'facesUnder', type: 'TreePerson[]', optional: false, default: '[]' },
         { name: 'caretAt', type: "'start' | 'end'", optional: false, default: "'start'" },
       ],
     },
@@ -1363,6 +1368,7 @@ export const contextData: ContextData = {
         },
         { name: 'focus', type: 'string', optional: true },
         { name: 'focusCentre', type: 'boolean', optional: true },
+        { name: 'presence', type: 'Record<string, GraphPresence[]>', optional: true },
         { name: 'folded', type: 'string[]', optional: true },
         {
           name: 'onNodeFold',
@@ -5019,6 +5025,7 @@ export const contextData: ContextData = {
           doc: 'Everyone in any call in the space on screen, as avatar faces { image, hash, initials, did }, whether or not this agent has joined.',
         },
         { name: 'openDeviceSettings', kind: 'action', doc: 'Open the camera and microphone chooser.', ambient: true },
+        { name: 'pictureStyle', kind: 'state', doc: "A tile picture's 16:9 box styles." },
         {
           name: 'problem',
           kind: 'state',
@@ -5060,9 +5067,35 @@ export const contextData: ContextData = {
           doc: "Make this space's new calls start on the SFU (true) or as a mesh (false). Running calls are not touched.",
         },
         {
+          name: 'setStageBox',
+          kind: 'action',
+          doc: "Report the stage grid's measured { width, height }.",
+          ambient: true,
+        },
+        {
           name: 'solo',
           kind: 'state',
           doc: 'Whether the spotlight has the stage to itself, with everyone else hidden.',
+        },
+        {
+          name: 'stageOnPage',
+          kind: 'state',
+          doc: "Whether this call's own page is on screen. The page shows the stage, so the floating one is closed.",
+        },
+        {
+          name: 'stageOverflow',
+          kind: 'state',
+          doc: 'The stage grid overflow styles: it scrolls only along the strip, and only when the strip overflows.',
+        },
+        {
+          name: 'stageRows',
+          kind: 'state',
+          doc: "The stage grid's row tracks while somebody has the spotlight; undefined otherwise.",
+        },
+        {
+          name: 'stageTemplate',
+          kind: 'state',
+          doc: "The stage grid's column tracks while somebody has the spotlight; undefined otherwise.",
         },
         {
           name: 'startCall',
@@ -5079,10 +5112,22 @@ export const contextData: ContextData = {
           kind: 'action',
           doc: "Switch this call to 'mesh' or 'sfu' for everyone in it, for this call only. Everyone reconnects at once.",
         },
+        { name: 'tileCells', kind: 'state', doc: "Each tile's grid cell styles, by tile id." },
+        { name: 'tileFaces', kind: 'state', doc: "Each participant's face (picture, hash, name), by tile id." },
+        {
+          name: 'tilePins',
+          kind: 'state',
+          doc: "Each tile's picture box styles, by tile id; the spotlight's is pinned while the strip scrolls.",
+        },
         {
           name: 'tiles',
           kind: 'state',
           doc: 'One entry per participant in the call — { id, did, stream, isSelf } — changing only when somebody joins, leaves or their stream changes.',
+        },
+        {
+          name: 'tilesHidden',
+          kind: 'state',
+          doc: 'Whether the pictures are hidden in the stage (the "Video" menu line is off).',
         },
         {
           name: 'tileStates',
@@ -5100,6 +5145,11 @@ export const contextData: ContextData = {
           kind: 'action',
           doc: 'Hide everyone but the spotlight, or bring them back; does nothing while nobody is focused.',
           ambient: true,
+        },
+        {
+          name: 'toggleStage',
+          kind: 'action',
+          doc: 'Hide or show the pictures in the stage (the "Video" menu line). The controls stay.',
         },
         {
           name: 'toggleVideo',
@@ -5134,6 +5184,7 @@ export const contextData: ContextData = {
         },
         { name: 'deviceSettings' },
         { name: 'startCallButton' },
+        { name: 'stage' },
         {
           name: 'tile',
           inputs: [{ name: 'tile', description: 'the participant to show — one of modules.call.tiles' }],
@@ -5530,6 +5581,7 @@ export const contextData: ContextData = {
         { name: 'captureStatus' },
         { name: 'coverage' },
         { name: 'interpretationTargets' },
+        { name: 'interpretation' },
         { name: 'pendingUtterance' },
       ],
       panels: [
@@ -5744,6 +5796,11 @@ export const contextData: ContextData = {
       requires: { kernels: ['presence', 'ephemeral', 'view'] },
       capabilities: ['kernel:presence', 'kernel:ephemeral', 'kernel:view', 'slot:call-menu', 'slot:call-status'],
       members: [
+        {
+          name: 'addMockPeople',
+          kind: 'action',
+          doc: 'Add mock people: faces on sidebar rows and canvas cards, and pointers on a canvas. Local only; development builds only.',
+        },
         { name: 'canDrive', kind: 'state', doc: 'Whether taking the wheel is possible here.' },
         { name: 'canFollow', kind: 'state', doc: 'Whether somebody else is driving, so this agent could follow them.' },
         {
@@ -5765,8 +5822,26 @@ export const contextData: ContextData = {
         { name: 'follow', kind: 'action', doc: 'Follow whoever has the wheel.' },
         { name: 'following', kind: 'state', doc: 'Whether this agent is following somebody’s screen.' },
         { name: 'followingName', kind: 'state', doc: 'The name of whoever this agent is following.' },
+        { name: 'mockPeopleCount', kind: 'state', doc: 'How many mock people are here — development builds only.' },
+        {
+          name: 'peopleAt',
+          kind: 'state',
+          doc: 'Each other person here with the sidebar row they are on — { did, name, image, at }.',
+        },
+        {
+          name: 'peopleOnRecords',
+          kind: 'state',
+          doc: 'Record id to the people whose sidebar row is that record — { did, name, image }[] each.',
+        },
         { name: 'problem', kind: 'state', doc: 'Why something could not be done, as a sentence to show, or empty.' },
         { name: 'releaseWheel', kind: 'action', doc: 'Give up the wheel.' },
+        { name: 'removeMockPeople', kind: 'action', doc: 'Remove every mock person.' },
+        {
+          name: 'setWhere',
+          kind: 'action',
+          doc: 'Say which sidebar row this agent is on (its value), or clear it with an empty string. Others see a face there.',
+          ambient: true,
+        },
         { name: 'takeWheel', kind: 'action', doc: 'Take the wheel, so anybody who opts in follows this screen.' },
         { name: 'toggleCursors', kind: 'action', doc: 'Share this agent’s pointer and show other people’s, or stop.' },
         {
@@ -5815,7 +5890,12 @@ export const contextData: ContextData = {
           levels: ['deployment'],
         },
       ],
-      activities: { live: { cursors: 'boolean' }, driving: { since: 'number' }, following: { id: 'string' } },
+      activities: {
+        live: { cursors: 'boolean' },
+        driving: { since: 'number' },
+        following: { id: 'string' },
+        where: { at: 'string' },
+      },
       components: [],
       functions: [],
       views: [],

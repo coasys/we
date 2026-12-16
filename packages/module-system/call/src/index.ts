@@ -1463,9 +1463,12 @@ const controls: SchemaNode = {
  * alone and your camera and screen share are off, so your own tile would be your initials. A row
  * of its own beside the tiles took its height from the pictures, and in the small floating window
  * your tile shrank to a sliver. With your camera on you keep your picture and no hint.
+ *
+ * Only in the floating window. The call's own page (`stageOnPage`) has room for your tile, and the
+ * hint alone there left the page empty.
  */
 export const SOLO_HINT_WHEN =
-  'modules.call.active && !modules.call.elsewhere && count(modules.call.tiles) == 1 && !modules.call.media.videoEnabled && !modules.call.media.screenShareEnabled';
+  'modules.call.active && !modules.call.elsewhere && !modules.call.stageOnPage && count(modules.call.tiles) == 1 && !modules.call.media.videoEnabled && !modules.call.media.screenShareEnabled';
 export const INVITE_LINK = 'weApp.spaces.spaceInvites[weApp.spaces.currentDataset.id].shareLink';
 
 export const soloHint: SchemaNode = {
@@ -1736,7 +1739,9 @@ const problem: SchemaNode = {
  * while — and only while — that is the case. Same strip the bar sat in when it was chrome, so it
  * centres on the content and clears a panel docked along the edge; and the same gate as the audio,
  * narrowed by `!stageOpen`, so it is never up while the stage is there to take its place — nothing
- * reserved, nothing overlapped, and no second set of controls on screen.
+ * reserved, nothing overlapped, and no second set of controls on screen. Also not while the call's
+ * own page is on screen (`stageOnPage`): the page holds the stage, and `stageOpen` is false there
+ * only because the floating copy is put away.
  *
  * Three buttons rather than the whole bar: the strip's job is reach, not parity — everything the
  * full bar offers is one press on "Back to the call" away.
@@ -1744,7 +1749,7 @@ const problem: SchemaNode = {
 const stageStrip: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'modules.call.active && !modules.call.stageOpen' },
+    condition: { $: 'modules.call.active && !modules.call.stageOpen && !modules.call.stageOnPage' },
     then: contentCentred('bottom', {
       type: 'Row',
       props: { ...BAR_SURFACE, r: BAR_RADIUS, p: '200', gap: '200', ay: 'center', pointerEvents: 'auto' },
@@ -2136,6 +2141,13 @@ export const callModule = defineModule({
         node: startCallButton,
         label: 'Start call',
         description: 'Starts a call in the space on screen, or goes to the one running.',
+      },
+      stage: {
+        node: stage,
+        label: 'Call stage',
+        description:
+          "The call itself: everyone's video and the controls. A page that places it (the call's own page) " +
+          'holds the call; the floating stage steps aside while that page is on screen.',
       },
       tile: {
         node: tile,

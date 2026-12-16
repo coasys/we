@@ -51,7 +51,7 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
     private var openedClaims: ClaimPoll?
     private var links: [String: Held] = [:]
     /// Link ids a call is inside a method on: `sweepLinks` must not drop one under the call.
-    private var inUse: Set<String> = []
+    private var inUse: [String: Int] = [:]
     /// The identity flows the page is in, by the id `startFlow` gave it.
     private var flows: [String: IdentitySteps] = [:]
 
@@ -544,7 +544,13 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
         _ body: @escaping (CallerDocument.Ticket) throws -> [String: Any]
     ) {
         let ticket: CallerDocument.Ticket
-        do { ticket = try requireCaller(access) } catch { return reject(call, error) }
+        do {
+            // Before any native work: a call whose answer cannot be delivered must not have effects.
+            guard CallerDelivery.isMark(call.getString("document") ?? "") else {
+                throw Refusal("Invalid", "the call needs the document's mark")
+            }
+            ticket = try requireCaller(access)
+        } catch { return reject(call, error) }
         pool.async {
             do {
                 // Between the admission on the bridge's queue and here the page may have navigated.
@@ -657,10 +663,16 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
     private func withLink<T>(_ call: CAPPluginCall, _ body: (String, Held) throws -> T) throws -> T {
         guard let id = call.getString("link") else { throw Refusal("Invalid", "the call needs the link") }
         let held: Held? = lock.withLock {
-            inUse.insert(id)
+            inUse[id, default: 0] += 1
             return links[id]
         }
-        defer { lock.withLock { _ = inUse.remove(id) } }
+        // Overlapping calls on one link: it stays marked until the last of them exits.
+        defer {
+            lock.withLock {
+                let left = (inUse[id] ?? 1) - 1
+                inUse[id] = left > 0 ? left : nil
+            }
+        }
         guard let held else { throw Refusal("Ended", "This link has ended. Start again.") }
         return try body(id, held)
     }
@@ -684,7 +696,7 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
     /// link itself. One pass over the map on each plugin call.
     private func sweepLinks() {
         lock.withLock {
-            for (id, held) in links where !inUse.contains(id) && held.end.due(held.link.ended()) {
+            for (id, held) in links where inUse[id] == nil && held.end.due(held.link.ended()) {
                 links[id] = nil
             }
         }
@@ -708,7 +720,17 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
                 flow = try begin(identity, true)
             }
             let id = UUID().uuidString.lowercased()
-            self.lock.withLock { self.flows[id] = flow }
+            // Registered only while the page still holds: the check is made under the lock
+            // `endFlows` takes, so a navigation either voids the ticket first or finds the flow.
+            let registered = self.lock.withLock { () -> Bool in
+                guard self.document.holds(ticket) else { return false }
+                self.flows[id] = flow
+                return true
+            }
+            if !registered {
+                flow.cancel()
+                throw Self.pageChanged
+            }
             do {
                 let screen = try flow.next()
                 let ended = flow.ended()

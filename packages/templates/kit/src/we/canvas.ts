@@ -52,16 +52,23 @@ export const CANVAS_CARDS_PER_KIND = 1000;
 export interface CanvasSeedOptions {
   /** The canvas record — its placements are its own. */
   canvas: SchemaProp;
-  /** Where its cards come from: the space collection's children, as a rule. */
-  members: { id: SchemaProp; via: string };
+  /**
+   * Where its cards come from: the space collection's children, as a rule. Left out, a canvas draws
+   * what it was given: its placements and what is filed inside it.
+   */
+  members?: { id: SchemaProp; via: string };
+  /** Kinds read for the tray beside the interpretable ones: the space's canvas reads `CollectionBlock`, so the canvases filed in it are cards. */
+  also?: string[];
 }
 
 /** The `canvas` seed's options for a space's canvas — see the module comment. */
-export function canvasSeedOptions({ canvas, members }: CanvasSeedOptions): Record<string, SchemaProp> {
+export function canvasSeedOptions({ canvas, members, also }: CanvasSeedOptions): Record<string, SchemaProp> {
   return {
     canvas,
-    members,
-    contains: { $: INTERPRETABLE },
+    ...(members ? { members } : {}),
+    contains: {
+      $: also?.length ? `distinct(${INTERPRETABLE}, [${also.map((kind) => `'${kind}'`).join(', ')}])` : INTERPRETABLE,
+    },
     // Where each card came from, for a badge or a lens by conversation.
     origin: 'extractedFrom',
     // Which run made each card, for its "by AI" mark — see `GENERATED_BY`.
@@ -522,21 +529,10 @@ export function canvasEditing({
         $if: {
           condition: { $: "event.action == 'accept'" },
           /*
-            Kept, and pinned where it is drawn. A suggestion is parked rather than placed — nobody had
-            agreed to the record — so keeping it is the moment it joins the arrangement.
+            Kept, and only that. Accepting says the record is agreed; where it sits is a separate act:
+            a card nobody placed stays in the tray until somebody drags it onto the canvas.
           */
-          then: [
-            { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'event.recordId' }] },
-            {
-              $invoke: 'ops.core.placeCard',
-              args: [
-                {
-                  $: `{ canvas: ${C}, node: event.recordId, nodeType: event.recordType, fields: { x: event.x, y: event.y } }`,
-                },
-                { $: `{ history: ${KEY}, label: 'place card' }` },
-              ],
-            },
-          ],
+          then: { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'event.recordId' }] },
         },
       },
       {
