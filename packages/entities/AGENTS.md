@@ -780,8 +780,8 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: creates a MutedAgent; deletes a MutedAgent (may write many records in one call, destructive)
 
-- ops.core.setCollectionInterpretation — Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.
-  Params: collection: string (required) — The collection.; autoExtract: boolean — Interpreted as it grows, or not; absent leaves it.; entity: string — A model to add or remove; absent leaves the list.; on: boolean — Whether the model is wanted.; fallback: list — What the collection looks for while it holds no list of its own.
+- ops.core.setCollectionInterpretation — Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model, or several at once, in or out of what it looks for. The space’s own collection only whoever administers the space may change.
+  Params: collection: string (required) — The collection.; autoExtract: boolean — Interpreted as it grows, or not; absent leaves it.; entity: string — A model to add or remove; absent leaves the list.; entities: list — Several models to add or remove in one write, as `on` says; absent leaves the list.; on: boolean — Whether the model, or each of the models, is wanted.; fallback: list — What the collection looks for while it holds no list of its own.
   Returns: nothing
   Writes: edits a CollectionBlock
 

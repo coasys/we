@@ -5676,6 +5676,11 @@ export const contextData: ContextData = {
           doc: 'Turns automatic interpretation on or off for one collection, for everyone in it; defaults to the live call.',
         },
         {
+          name: 'toggleInterpretationGroup',
+          kind: 'action',
+          doc: 'Includes or excludes several models at once from what a call interprets, for everyone in it; defaults to the live call.',
+        },
+        {
           name: 'toggleInterpretationTarget',
           kind: 'action',
           doc: 'Includes or excludes one model from what a call interprets, for everyone in it; defaults to the live call.',
@@ -7381,12 +7386,16 @@ export const contextData: ContextData = {
     {
       name: 'core.setCollectionInterpretation',
       description:
-        'Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.',
+        'Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model, or several at once, in or out of what it looks for. The space’s own collection only whoever administers the space may change.',
       params: {
         collection: { type: 'string', required: true, description: 'The collection.' },
         autoExtract: { type: 'boolean', description: 'Interpreted as it grows, or not; absent leaves it.' },
         entity: { type: 'string', description: 'A model to add or remove; absent leaves the list.' },
-        on: { type: 'boolean', description: 'Whether the model is wanted.' },
+        entities: {
+          type: 'list',
+          description: 'Several models to add or remove in one write, as `on` says; absent leaves the list.',
+        },
+        on: { type: 'boolean', description: 'Whether the model, or each of the models, is wanted.' },
         fallback: { type: 'list', description: 'What the collection looks for while it holds no list of its own.' },
       },
       returns: false,

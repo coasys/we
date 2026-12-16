@@ -144,7 +144,7 @@ export interface ModuleHostServices {
   interpretationTargets?: (collectionId: string) => { entity: string; selected: boolean }[];
   /** Whether `extractionTargets` is the whole answer yet. Absent reads as true. */
   interpretationTargetsLoaded?: () => boolean;
-  setInterpretationTarget?: (collectionId: string, entity: string, on: boolean) => Promise<void>;
+  setInterpretationTarget?: (collectionId: string, entity: string | readonly string[], on: boolean) => Promise<void>;
   /** `dataset` absent means the space on screen. */
   watchCollection?: (collectionId: string, dataset?: DatasetHandle) => Promise<void>;
   unwatchCollection?: (collectionId: string, dataset?: DatasetHandle) => Promise<void>;
