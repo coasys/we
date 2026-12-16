@@ -782,6 +782,7 @@ weApp.chrome (WE's own we://app/chrome contract, 0.1.0; needs WE):
   - pendingLeave: { message } | null — a navigation the router is holding because a mounted node's leaveGuard says there is work to lose, waiting on the person's answer; message is what the guard said, or '' for the prompt's own words. Host chrome draws the prompt; nothing a template draws may read or answer it, since a template that could would make its own guard's question disappear
   - spaceSettingsTab: string — the tab the space-settings panel opens on ('about' | 'people' | 'appearance' | 'features' | 'vocabulary' | 'workflows'). A starting position read once as the panel mounts, not a controlled value: somebody who then walks to another tab stays there. Set it by passing a tab to openSpaceSettings
   - spaceSettingsFocus: string — the record the space-settings panel was opened about, by id, or ''. A vocabulary row for it marks itself, and the panel scrolls to it — give the row's element the DOM id `vocab-<record id>`. Set by openSpaceSettings' second argument; cleared when the panel closes
+  - creditGate: { balance, walletAddress, status, message } | null — the host's own 'Add credits to start' screen's state: set while a hosted session on a paid host has no credits, null otherwise. Host chrome only (weApp.chrome.creditGate); nothing a template draws may read or answer it, since money is asked for there
 - Actions:
   - setCreateSpaceOpen(open: boolean): opens or closes the create-space modal — what the dialog closes itself by. Shell state rather than a page’s $localState because more than one place opens it — the settings page and the sidebar’s spaces group — and a page-scoped flag could only be set from inside that page
   - setJoinSpaceOpen(open: boolean): opens or closes the join-a-space dialog, where somebody pastes an address they were sent — what the dialog closes itself by. Asking for the dialog is not joining anything — navigation.joinSpace is where that decision is taken and keeps its own grant
@@ -792,6 +793,7 @@ weApp.chrome (WE's own we://app/chrome contract, 0.1.0; needs WE):
   - cancelDestructive(): refuses it. The waiting action resolves as though it had been blocked
   - confirmLeave(): leaves: the navigation the leave prompt held goes ahead, and the guarded work is lost. Host chrome only
   - cancelLeave(): stays: the held navigation is dropped, and the page and what was typed in it are left as they were
+  - topUp(address: string, amount: string): saves the wallet address when it changed, then asks the host for a payment of that many HoloFuel. Never rejects: the outcome is in creditGate.status and creditGate.message. Host chrome only (weApp.chrome.topUp)
   - copy(text, what?: string): copies text to the clipboard and confirms with a toast — '<what> copied', or 'Text copied'. A non-string is copied as JSON. For a copy button beside something long: a prompt, a log, an id. Host chrome only (the `clipboard` capability) — a space template's bag does not have it
 
 weApp.spaces (WE's own we://app/spaces contract, 0.1.0; needs WE):

@@ -36,6 +36,7 @@ function fakeCore() {
     connectAsGuest: async () => ({}),
     authState: 'authenticated',
     addEventListener: () => {},
+    dispatchEvent: () => true,
   };
 }
 
@@ -116,7 +117,7 @@ describe("AD4M Connect's settings button", () => {
 });
 
 describe("AD4M Connect's hosted payment dashboard", () => {
-  it('keeps the host element visible after authentication so zero-credit top-ups can open', async () => {
+  it('is hidden with the rest of Connect once a hosted session is signed in', async () => {
     const element = { style: { display: '' } };
     vi.stubGlobal('document', { querySelectorAll: () => [element] });
     let onChange = () => {};
@@ -129,11 +130,24 @@ describe("AD4M Connect's hosted payment dashboard", () => {
     };
     const { hideWhileSignedIn } = await import('./ad4mConnector');
     hideWhileSignedIn(core as never);
+    expect(element.style.display).toBe('');
     core.authState = 'authenticated';
     onChange();
-    expect(element.style.display).toBe('');
-    core.authState = 'unauthenticated';
-    onChange();
-    expect(element.style.display).toBe('');
+    expect(element.style.display).toBe('none');
+  });
+
+  it('never hears that the balance reached zero, so it cannot open over the app', async () => {
+    const heard: string[] = [];
+    const target = new EventTarget();
+    const core = target as EventTarget & { dispatchEvent(event: Event): boolean };
+    for (const type of ['creditdepleted', 'creditlow', 'userinfochange']) {
+      target.addEventListener(type, () => heard.push(type));
+    }
+    const { keepCreditsOutOfConnect } = await import('./ad4mConnector');
+    keepCreditsOutOfConnect(core as never);
+    core.dispatchEvent(new CustomEvent('creditdepleted'));
+    core.dispatchEvent(new CustomEvent('creditlow'));
+    core.dispatchEvent(new CustomEvent('userinfochange', { detail: {} }));
+    expect(heard).toEqual(['creditlow', 'userinfochange']);
   });
 });

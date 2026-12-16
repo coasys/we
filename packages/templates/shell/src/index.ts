@@ -15,6 +15,7 @@ export { joinPrompt } from './JoinPrompt.schema';
 export { leavePrompt } from './LeavePrompt.schema';
 export { bundlePrompt } from './BundlePrompt.schema';
 export { installPrompt } from './InstallPrompt.schema';
+export { creditsGate } from './CreditsGate.schema';
 export { namePrompt } from './NamePrompt.schema';
 export { landingPageTemplate } from './about';
 export { marketplaceTemplate } from './marketplace';

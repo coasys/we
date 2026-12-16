@@ -349,6 +349,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     host: state('session'),
     hostAccount: state('session'),
     isGuest: state('session'),
+    /*
+      The "Add credits to start" screen's state, and the request it makes. `chrome-only`, like the other
+      host questions: the screen is the host's own, in the prompt layer, and an app that could call
+      `topUp` could change which wallet a person's payments are asked of.
+    */
+    creditGate: state('chrome-only'),
+    topUp: action('chrome-only'),
+    // Host code only: the load after unlock waits on it, and a store's catch asks it.
+    whenCreditsAllow: WIRING,
+    creditRefusal: WIRING,
     identityCapabilities: state('session'),
     devFeatures: state('session'),
     devTools: state('session'),
@@ -2358,6 +2368,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'spaceSettingsTab',
       'spaceSettingsFocus',
     ],
+    sessionStore: ['creditGate', 'topUp'],
     clipboard: ['copy'],
   },
   'weApp.content': {

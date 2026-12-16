@@ -57,6 +57,13 @@ by default), and `WE_COASYS_SHOTS=<dir>` keeps a screenshot after each step.
 default writes its registries to `packages/app-shell/.seed-build/<name>/`, so it never overwrites the
 checked-in ones. `dist/` holds whichever seed was built last.
 
+### Paid hosts
+
+The connector in `src/platform/ad4mConnector.ts` marks a session on somebody else's host as `hosted`.
+For those, `sessionStore.creditGate` shows the "Add credits to start" screen when the balance is
+zero, and `keepCreditsOutOfConnect` drops AD4M Connect's own `creditdepleted` event so its top-up
+dashboard never opens behind WE's. Connect's settings button stays hidden for every signed-in session.
+
 ### Hosts
 
 `src/platform/` holds the `BaseHost` for each device this page runs on; the desktop shells render the

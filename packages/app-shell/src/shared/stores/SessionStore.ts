@@ -31,6 +31,7 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 import { type ActionOutcome, done, refused } from '@we/schema-shared';
 
 import type { BackendAccountInfo, BackendConnectionDetails, BackendConnector, BackendHostInfo } from '../backend/types';
+import { createHostedAccount, type CreditGateView, type HostedAccountClient } from '../connect/hostedAccount';
 import type { Credential } from '../credential';
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
@@ -39,6 +40,7 @@ import { selfAcrossDevices } from '../selfAcrossDevices';
 import { describeSignIn, type SignInStepView } from '../signInFlow';
 import { type SignInStep, signInStep as stepOf } from '../signInStep';
 import type { AccountStore } from './AccountStore';
+import type { HostPrompts } from './prompts';
 
 /**
  * Where boot has got to.
@@ -144,6 +146,29 @@ export interface SessionStore {
    * name, since the usual explanation ("your account was set up outside WE") is untrue here.
    */
   isGuest: Accessor<boolean>;
+  /**
+   * What the "Add credits to start" screen shows, or null while it is down: set when this session is
+   * a customer's of a host that charges, the person has nothing left to spend, and the host does
+   * not give them free access — or when a call was refused for credits. See `shared/connect/hostedAccount.ts`.
+   */
+  creditGate: Accessor<CreditGateView | null>;
+  /**
+   * Save the wallet address and ask the host for a payment of `amount` HoloFuel. Never rejects: how
+   * it went is `creditGate`'s `status` and `message`.
+   */
+  topUp: (address: string, amount: string) => Promise<void>;
+  /**
+   * Resolves once the app may use this account: the host has said what it is owed and the credit
+   * gate is down. The load after unlock waits on it, so a zero balance never starts a load that
+   * every call of would be refused.
+   */
+  whenCreditsAllow: () => Promise<void>;
+  /**
+   * A store's catch for an error it would show: true when the error is the host refusing for lack of
+   * credits, which the credit gate says already. The store then stays quiet, and `retry` runs once
+   * when the gate comes down. `key` makes a second refusal of the same work replace its retry.
+   */
+  creditRefusal: (error: unknown, key: string, retry: () => void | Promise<void>) => boolean;
   /**
    * What the backend can do with this person's identity beyond the session — change a password, list
    * devices, run bots. Every flag off until the backend answers, and for good on a backend with no
@@ -294,6 +319,8 @@ export interface SessionStoreDeps {
   /** The host's first-screen gate, held from the moment the backend starts coming up. */
   firstScreen: Pick<FirstScreen, 'hold' | 'whenOpen'>;
   accountStore: Pick<AccountStore, 'switchingTo' | 'creating'>;
+  /** Where the credit gate's state is kept, with the host's other safety prompts. Its own when absent. */
+  prompts?: Pick<HostPrompts, 'cell'>;
 }
 
 export function createSessionStore(deps: SessionStoreDeps): SessionStore {
@@ -365,6 +392,11 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
   const [identityCapabilities, setIdentityCapabilities] = flag<IdentityCapabilities>(NO_IDENTITY_CAPABILITIES);
   const [host, setHost] = flag<BackendHostInfo | undefined>(undefined);
   const [hostAccount, setHostAccount] = flag<BackendAccountInfo | undefined>(undefined);
+  const hostedAccount = createHostedAccount({
+    reactivity,
+    timers: platform.timers,
+    gate: deps.prompts?.cell('core:creditsGate'),
+  });
 
   const [backendPorts, setBackendPorts] = flag<BackendPorts | null>(null);
   // Supplied by connectors whose session is the connection rather than an unlocked keystore.
@@ -495,6 +527,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
         disconnect,
         host: hostInfo,
         account,
+        hosted,
         guest,
       } = await backend.initialize({
         selfId: () => me()?.did,
@@ -506,6 +539,8 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       setHostAccount(account);
       setIsGuest(guest === true);
       setClient(c);
+      // The backend's client is the SDK's `Ad4mClient`, untyped here so the shell stays neutral.
+      hostedAccount.attach(c as HostedAccountClient | null, hosted === true);
       setBackendPorts(ports);
       const session = ports.agentSession;
       // Another backend is another person, or the same one reached afresh: nothing read of who this
@@ -754,6 +789,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       joins one of this session's reads, or is answered with what it last said.
     */
     backendPorts()?.livePool.dispose();
+    hostedAccount.detach();
     try {
       if (await session.signOut()) {
         // Ended by the port.
@@ -812,6 +848,10 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     host,
     hostAccount,
     isGuest,
+    creditGate: hostedAccount.view,
+    topUp: hostedAccount.topUp,
+    whenCreditsAllow: hostedAccount.whenAllowed,
+    creditRefusal: hostedAccount.refused,
     identityCapabilities,
     devFeatures: () => DEV_FEATURES,
     devTools,

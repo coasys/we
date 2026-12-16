@@ -27,6 +27,7 @@ export const ad4mConnector: BackendConnector = {
       capabilities: [{ with: { domain: '*', pointers: ['*'] }, can: ['*'] }],
     });
     hideWhileSignedIn(core);
+    keepCreditsOutOfConnect(core);
 
     // Resolves when the user has connected and authorised WE — the connect UI is up until then, so
     // this is where a web boot waits.
@@ -84,6 +85,10 @@ export const ad4mConnector: BackendConnector = {
         connection: () => (core.baseUrl ? { url: core.baseUrl, token: core.token } : null),
       }),
       ...(isGuest ? { guest: true as const } : {}),
+      // A user of somebody else's executor — a host from the directory, or a multi-user one — is the
+      // customer of a host that may charge. The app reads that host's account itself and asks for
+      // credits on its own screen (`shared/connect/hostedAccount.ts`). An operator never is.
+      hosted: !administersNode,
       // Only for a host chosen from the directory. A local executor is not somewhere the user needs
       // telling about, and pointing at "your own machine" would be noise in the settings page.
       ...(host
@@ -125,16 +130,29 @@ export const ad4mConnector: BackendConnector = {
 };
 
 /**
- * Hide the local-node watermark once WE owns its session controls. A hosted session must keep
- * AD4M Connect mounted and visible: its zero-credit event opens the payment dashboard inside this
- * same element. Hiding the whole element suppressed that modal even though the SDK opened it.
+ * Hide AD4M Connect once WE owns the session. Its own dashboard is how a person once topped up; that
+ * is now the app's "Add credits to start" screen, so Connect has nothing left to show while signed
+ * in, and showing it would stack a second top-up screen behind ours.
  */
 export function hideWhileSignedIn(core: ReturnType<typeof getAd4mConnect>['core']): void {
   const elements = document.querySelectorAll<HTMLElement>('ad4m-connect');
   const apply = () => {
-    const hide = core.authState === 'authenticated' && !core.connectedHost;
+    const hide = core.authState === 'authenticated';
     for (const element of elements) element.style.display = hide ? 'none' : '';
   };
   core.addEventListener('authstatechange', apply);
   apply();
+}
+
+/**
+ * Stop AD4M Connect opening its payment dashboard when the balance reaches zero.
+ *
+ * Connect announces `creditdepleted` and its element answers by opening the dashboard over the app.
+ * The app answers the same fact itself, with one screen (`hostedAccount`), so this one is dropped
+ * before any listener sees it. Everything else Connect announces — `userinfochange` above all, which
+ * keeps `core.userInfo` current — goes through untouched.
+ */
+export function keepCreditsOutOfConnect(core: ReturnType<typeof getAd4mConnect>['core']): void {
+  const dispatch = core.dispatchEvent.bind(core);
+  core.dispatchEvent = (event: Event): boolean => (event.type === 'creditdepleted' ? false : dispatch(event));
 }

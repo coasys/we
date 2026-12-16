@@ -126,6 +126,20 @@
       "group": "session",
       "kind": "state"
     },
+    "sessionStore.creditGate": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "sessionStore.topUp": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "sessionStore.whenCreditsAllow": {
+      "wiring": true
+    },
+    "sessionStore.creditRefusal": {
+      "wiring": true
+    },
     "sessionStore.identityCapabilities": {
       "group": "session",
       "kind": "state"

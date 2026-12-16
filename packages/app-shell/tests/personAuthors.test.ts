@@ -44,6 +44,8 @@ const sessionStub = {
   ownDids: () => me.dids ?? [me.did],
   backendPorts: () => ({ profiles: profilePort, persons }),
   bootState: () => 'ready',
+  creditGate: () => null,
+  creditRefusal: () => false,
 };
 
 /** Every pending resolve and fetch, settled. */

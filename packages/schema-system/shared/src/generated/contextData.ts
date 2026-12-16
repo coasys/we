@@ -4694,6 +4694,7 @@ export const contextData: ContextData = {
         pendingLeave: { type: 'object' },
         spaceSettingsTab: { type: 'string' },
         spaceSettingsFocus: { type: 'string' },
+        creditGate: { type: 'object' },
       },
       actions: [
         'setCreateSpaceOpen',
@@ -4705,6 +4706,7 @@ export const contextData: ContextData = {
         'cancelDestructive',
         'confirmLeave',
         'cancelLeave',
+        'topUp',
         'copy',
       ],
       homes: {
@@ -4726,6 +4728,8 @@ export const contextData: ContextData = {
         cancelLeave: 'shellStore',
         spaceSettingsTab: 'shellStore',
         spaceSettingsFocus: 'shellStore',
+        creditGate: 'sessionStore',
+        topUp: 'sessionStore',
         copy: 'clipboard',
       },
       groups: {
@@ -4738,6 +4742,7 @@ export const contextData: ContextData = {
         confirmLeave: 'chrome-only',
         copy: 'clipboard',
         createSpaceOpen: 'space-admin',
+        creditGate: 'chrome-only',
         joinSpaceLink: 'space-admin',
         joinSpaceOpen: 'space-admin',
         pendingDestructive: 'chrome-only',
@@ -4748,6 +4753,7 @@ export const contextData: ContextData = {
         setJoinSpaceOpen: 'space-admin',
         spaceSettingsFocus: 'navigation',
         spaceSettingsTab: 'navigation',
+        topUp: 'chrome-only',
       },
       ambient: ['setCreateSpaceOpen', 'setJoinSpaceOpen', 'cancelJoin'],
     },
