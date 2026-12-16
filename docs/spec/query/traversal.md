@@ -75,3 +75,8 @@ Implemented by: [`queryIR.ts`](../../../packages/query/src/queryIR.ts) (`Scope`)
 [`queryCapabilities.ts`](../../../packages/query/src/queryCapabilities.ts) (`boundedTraversal`).
 Pinned by: `query.traversal.*`; `query-compile.json` (`q.scope`, `q.everything`); the operations
 vectors `find-scope-levels` and `find-scope-transitive`.
+
+**Not yet right in WE's engine.** A `transitive` or `levels` walk passes only through records of the
+queried type, so a record under one of another type is missed. With `direction: "in"` it takes one
+step, whatever `transitive` or `levels` says, and finds nothing through a relation with no declared
+target.
