@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { parseExpression } from '@we/expressions';
-import { CATALOG_OF_FUNCTION, FUNCTION_CATALOGS } from '@we/schema-shared';
+import { CATALOG_OF_FUNCTION, contextData, FUNCTION_CATALOGS } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
 import { tokenVar } from '../../../design-system/utils/src/index.ts';
@@ -106,13 +106,7 @@ describe('functions.json + function-catalogs.json cover the bundle', () => {
     A module's functions are the module's, tested with it: the catalog this suite runs against lists
     them by module (WE's generated context), and they are left out here.
   */
-  const lent = new Set(
-    (
-      JSON.parse(readFileSync(join(HERE, '..', '..', '..', 'ai-context', 'context.json'), 'utf8')) as {
-        modules?: { functions: { name: string }[] }[];
-      }
-    ).modules?.flatMap((m) => m.functions.map((fn) => fn.name)) ?? [],
-  );
+  const lent = new Set(contextData.modules?.flatMap((m) => m.functions.map((fn) => fn.name)) ?? []);
 
   it('every function name the bundle calls has at least three cases, one with an undefined argument', () => {
     const missing = [...features.functions]

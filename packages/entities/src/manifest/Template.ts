@@ -4,7 +4,6 @@ export const Template: CoreEntityDef = {
   base: 'WeNode',
   methodRelations: ['screenshots'],
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://template' },
     properties: {
       name: { type: 'string', predicate: 'we://name', default: '' },
       description: { type: 'string', predicate: 'we://description', default: '' },

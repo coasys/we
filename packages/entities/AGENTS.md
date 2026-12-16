@@ -279,7 +279,15 @@ RoleGrant extends Ad4mModel:
   Fields:
   - role: string (required) [we://granted_role]
   - agent: string (required) [we://granted_to]
-  - revokedAt: string [we://revoked_at]
+
+RoleRevocation extends Ad4mModel:
+  Fields:
+  - grant: string (required) [we://revoked_grant]
+
+Wiring extends Ad4mModel:
+  Fields:
+  - bundle: string (required) [we://wired_bundle]
+  - slots: json (required) [we://wired_slots]
 
 Policy extends Ad4mModel:
   Fields:
@@ -332,6 +340,7 @@ Space extends WeNode:
   - enabledModules: json [we://enabled_modules]
   - enabledViews: json [we://enabled_views]
   - slotViews: json [we://slot_views]
+  - placedViews: json [we://placed_views]
   - extractionTargets: json [we://extraction_targets]
   - autoInterpret: boolean = true [we://auto_interpret]
   - threadMode: string = 'fractal' [we://thread_mode]
@@ -408,6 +417,12 @@ Template extends WeNode:
   - role: string [we://template_role]
   Relations:
   - screenshots: HasMany → ImageBlock [we://screenshot]
+
+TemplateVersion extends Ad4mModel:
+  Fields:
+  - template: string [we://version_of_template]
+  - version: number = 1 [we://version_number]
+  - schema: string = null [we://version_schema]
 
 TextBlock extends WeNode:
   Fields:
@@ -669,8 +684,8 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: creates a ReadMarker; deletes a ReadMarker; edits a ReadMarker (may write many records in one call, destructive)
 
-- ops.core.moveCard — Move a card from one column to another, in one transaction: it leaves the first, joins the second (where it was dropped, or at the end), and takes the second’s state when that column is bound to one.
-  Params: to: string (required) — The column it joins.; from: string — The column it leaves.; card: string (required) — The card.; ids: list — The joined column’s order with the card where it was dropped. Omit to append.
+- ops.core.moveCard — Move a card from one column to another, in one transaction: it leaves the first, joins the second (where it was dropped, or at the end), and takes the second’s state when that column is bound to one, unless keepState says the space’s workflow moved it there already.
+  Params: to: string (required) — The column it joins.; from: string — The column it leaves.; card: string (required) — The card.; ids: list — The joined column’s order with the card where it was dropped. Omit to append.; keepState: boolean — Leave the card’s state alone: a move through the space’s workflow has already put it there, and a task a workflow governs has its state from its run, never written to it.
   Returns: nothing
   Writes: adds to CollectionBlock.arranges; moves between holders through CollectionBlock.arranges; edits a TaskBlock
 
@@ -694,6 +709,11 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: adds to CollectionBlock.children; creates a Placement; deletes duplicates of a Placement; edits a Placement (may write many records in one call)
 
+- ops.core.placeView — Put a view in the space’s Space list at a position, or move it there if it is already listed — for every member. Without a position it goes last.
+  Params: space: string (required) — The space record’s id.; view: string (required) — The view’s row: `<slot id>|<view id>`.; index: number — Its position among the other listed views, from 0.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
+
 - ops.core.rankCards — Write the ranks that order cards among their siblings in a tree read as arranged, all at once, so the tree never reads a half-written row.
   Params: ranks: list (required) — Each { placement, rank }: the placement the canvas draws for a card, and its new rank.
   Returns: nothing
@@ -708,6 +728,11 @@ An app installed at runtime brings its own, which this list does not show.
   Params: board: string (required) — The board.; column: string (required) — The column.
   Returns: nothing
   Writes: adds to CollectionBlock.arranges; adds to CollectionBlock.children; deletes a CollectionBlock; removes from CollectionBlock.arranges; removes from CollectionBlock.children (destructive)
+
+- ops.core.removePlacedView — Take a view out of the space’s Space list, for every member. The view itself stays.
+  Params: space: string (required) — The space record’s id.; view: string (required) — The view’s row: `<slot id>|<view id>`.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
 
 - ops.core.removeTaskStateEvidence — Take one requirement, by its position, out of what a state asks to be there first. Only whoever administers the space may.
   Params: slug: string (required) — The state’s slug.; index: number (required) — Its position in the list, from 0.
@@ -834,7 +859,7 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: creates a SpacePreference; deletes a SpacePreference; edits a SpacePreference (may write many records in one call, destructive)
 
-- ops.core.setTaskState — Write the state a task is in, as a move through the space’s workflow left it — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together.
+- ops.core.setTaskState — Write the state of a task no workflow governs — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together. A task the space’s workflow governs has its state from its run, and is moved by asking the workflow.
   Params: task: string (required) — The task.; state: string (required) — The state’s slug.
   Returns: nothing
   Writes: edits a TaskBlock

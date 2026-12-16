@@ -10,21 +10,25 @@ import { getEntityForDataset } from '@we/backend-ad4m';
 import { createSpace } from '../steps/space.mjs';
 import { until, vertical } from './context.mjs';
 import { DNA, installDnaThroughUi, shaclNames, spacePerspective } from './dna.mjs';
-import { enableTargets, openSpacePath, openSpaceSettings, rowCount } from './steps.mjs';
+import { enableTargets, openSpacePath, openSpaceSettings, rowCount, treeRow } from './steps.mjs';
 
 const SPACE = 'Team DNA';
 const FIELD = 'priority';
 
 vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
-  let alice, shared, perspective, before;
+  let alice, shared, perspective;
 
   v.step('Alice installs the social DNA package from a file', async () => {
     alice = await v.person('Alice');
     shared = await createSpace(alice.page, alice.account, SPACE);
     perspective = await spacePerspective(alice.client, shared);
     await openSpacePath(alice.page, shared);
-    before = await rowCount(alice.page, 'Social DNA');
-    assert.ok(Number.isInteger(before), 'the Social DNA row shows a count');
+    await treeRow(alice.page, /^This space\b/, 'Social DNA')
+      .first()
+      .waitFor({ timeout: 60_000 });
+    // Before the install the package has no row of its own under Social DNA.
+    const before = await treeRow(alice.page, new RegExp(`^${DNA.name}\\b`), 'Social DNA').count();
+    assert.equal(before, 0, `${DNA.name} is not under Social DNA before it is installed`);
     await installDnaThroughUi(alice, SPACE, perspective);
   });
 
@@ -46,16 +50,16 @@ vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
         .waitFor({ timeout: 60_000 });
     }
     await until(
-      () => rowCount(alice.page, 'Social DNA'),
-      (n) => n >= before + DNA.classes.length,
-      { timeout: 60_000, what: 'the Social DNA count to include the package' },
+      () => rowCount(alice.page, DNA.name),
+      (n) => n >= DNA.classes.length,
+      { timeout: 60_000, what: `the ${DNA.name} row under Social DNA to count the package's shapes` },
     );
   });
 
   v.step('Tab goes from card to card, bringing each into view', async () => {
     const { page } = alice;
     const names = DNA.classes.map((c) => c.name);
-    await page.getByRole('button', { name: new RegExp(`^${names[0]} model\\b`) }).waitFor({ timeout: 60_000 });
+    await page.getByRole('button', { name: new RegExp(`^${names[0]} shape\\b`) }).waitFor({ timeout: 60_000 });
     // The first flow's card: the graph's first, so Tab from it passes through every other.
     await page.getByRole('button', { name: /^Build \d+ steps/ }).focus();
     // The card focus is on, or null past the last one: whether it is in view and ringed, and how far
@@ -121,7 +125,7 @@ vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
     // By its label alone: a card out of view is named by that until it is brought in.
     const card = page.getByRole('button', { name: new RegExp(`^${cls.name}\\b`) });
     await card.press('Enter', { timeout: 60_000 });
-    await page.getByRole('button', { name: 'Edit model' }).click({ timeout: 60_000 });
+    await page.getByRole('button', { name: 'Edit shape' }).click({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Add property' }).click();
     await page.getByPlaceholder('Property name…').last().fill(FIELD);
     await page.getByRole('button', { name: 'Save changes' }).click();
@@ -137,7 +141,7 @@ vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
     // its label only, and focusing one brings it into view.
     await card.focus();
     await page
-      .getByRole('button', { name: new RegExp(`^${cls.name} model\\b.*\\b${FIELD}\\b`) })
+      .getByRole('button', { name: new RegExp(`^${cls.name} shape\\b.*\\b${FIELD}\\b`) })
       .waitFor({ timeout: 60_000 });
     const shacl = await until(
       async () => JSON.stringify((await perspective.shapes([cls.name]))[0]?.shape),

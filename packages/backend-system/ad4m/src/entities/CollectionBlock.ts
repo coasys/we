@@ -10,9 +10,9 @@ import { FILE_STORAGE_LANGUAGE } from '@we/entities';
 import { Amendment } from './Amendment';
 import { WeNode } from './WeNode';
 
-@Model({ name: 'CollectionBlock' })
+@Model({ name: 'CollectionBlock', namespace: 'we://' })
 export class CollectionBlock extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://collection_block' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://CollectionBlock' })
   flag: string = '';
 
   /**

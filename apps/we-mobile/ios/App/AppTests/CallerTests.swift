@@ -219,7 +219,9 @@ final class CallerTests: XCTestCase {
         let mark = String(repeating: "0a", count: 16)
         let script = try XCTUnwrap(CallerDelivery.script(mark: mark, message: #"{"callbackId":"7"}"#))
         XCTAssertEqual(
-            script, "if (window.__weDeviceKeyDocument === \"\(mark)\") window.Capacitor.fromNative({\"callbackId\":\"7\"});")
+            script,
+            "(function () { if (window.__weDeviceKeyDocument === \"\(mark)\") "
+                + "{ window.Capacitor.fromNative({\"callbackId\":\"7\"}); return true; } return false; })();")
         for bad in ["", "0a", mark + "0", mark.uppercased(), String(mark.dropLast()) + "\""] {
             XCTAssertNil(CallerDelivery.script(mark: bad, message: "{}"), bad)
         }

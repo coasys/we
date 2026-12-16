@@ -35,8 +35,6 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
         "retryMasterPushes", "setSecure", "scanCode",
     ].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
-    /// The store holds a `state` answer at most 8 seconds.
-    private static let stateWaitSeconds: TimeInterval = 8
     /// What the code of a device to add starts with.
     private static let deviceCodePrefix = "coasys:device:1:"
 
@@ -46,10 +44,11 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
     var isGated = false
 
     private let pool = DispatchQueue(label: "device-key", attributes: .concurrent)
-    /// Guards `opened`, `opening`, `links`, `inUse` and `flows`. Never held across a wait.
+    /// Guards `opened`, `openedIdentity`, `openedClaims`, `links`, `inUse` and `flows`. Never held across a wait.
     private let lock = NSRecursiveLock()
     private var opened: DeviceKeys?
     private var openedIdentity: PhoneIdentity?
+    private var openedClaims: ClaimPoll?
     private var links: [String: Held] = [:]
     /// Link ids a call is inside a method on: `sweepLinks` must not drop one under the call.
     private var inUse: Set<String> = []
@@ -111,16 +110,9 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
             guard let link = call.getString("link") else { throw Refusal("Invalid", "join needs the offer link") }
             let keys = try self.keys()
             let prepared = try keys.prepareClaim(link: link, hint: call.getString("hint"))
-            let progress: ClaimProgress
-            do {
-                let answer = try StoreHttp.post(prepared.claimUrl, json: prepared.body)
-                progress = try keys.claimAnswer(
-                    offerId: prepared.offerId, status: UInt16(clamping: answer.status),
-                    body: String(decoding: answer.body, as: UTF8.self))
-            } catch is StoreHttp.Failure {
-                // Not sent, or not answered: the claim stays pending, and waitJoined asks again.
-                progress = .waiting(state: "unreachable")
-            }
+            // Not sent, or not answered: the claim stays pending, and waitJoined sends it again.
+            let progress = try self.claims().join(
+                offerId: prepared.offerId, claimUrl: prepared.claimUrl, body: prepared.body)
             return [
                 "did": prepared.did, "matchCode": prepared.matchCode,
                 "progress": DeviceKeyJson.progress(progress),
@@ -131,27 +123,11 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
     @objc func waitJoined(_ call: CAPPluginCall) {
         run(call, .identityPage) { _ in
             let seconds = min(max(call.getInt("seconds") ?? 60, 0), 600)
-            let keys = try self.keys()
-            let deadline = ProcessInfo.processInfo.systemUptime + TimeInterval(seconds)
-            var progress: ClaimProgress
-            var waiting: Bool
-            repeat {
-                guard let pending = try keys.status().pending else {
-                    throw Refusal("NoClaim", "This phone isn't waiting to join. Start again.")
-                }
-                let left = Int(min(max(deadline - ProcessInfo.processInfo.systemUptime, 0), Self.stateWaitSeconds))
-                do {
-                    let answer = try StoreHttp.get("\(pending.stateUrl)&wait=\(left)")
-                    progress = try keys.claimAnswer(
-                        offerId: pending.offerId, status: UInt16(clamping: answer.status),
-                        body: String(decoding: answer.body, as: UTF8.self))
-                } catch is StoreHttp.Failure {
-                    Thread.sleep(forTimeInterval: 1)
-                    progress = .waiting(state: "unreachable")
-                }
-                if case .waiting = progress { waiting = true } else { waiting = false }
-            } while waiting && ProcessInfo.processInfo.systemUptime < deadline
-            return ["progress": DeviceKeyJson.progress(progress)]
+            do {
+                return ["progress": DeviceKeyJson.progress(try self.claims().wait(seconds: seconds))]
+            } catch is ClaimPoll.NoClaim {
+                throw Refusal("NoClaim", "This phone isn't waiting to join. Start again.")
+            }
         }
     }
 
@@ -228,7 +204,13 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
     }
 
     @objc func masterWaiting(_ call: CAPPluginCall) {
-        run(call, .app) { _ in ["waiting": try self.identity().masterWaiting()] }
+        run(call, .app) { _ in
+            let identity = try self.identity()
+            let waiting = try identity.masterWaiting()
+            // The two facts are apart: a mark that cannot be read now must not hide a key known to wait.
+            let owed = (try? identity.recordOwed()) ?? false
+            return ["waiting": waiting, "owed": owed]
+        }
     }
 
     @objc func requests(_ call: CAPPluginCall) {
@@ -377,13 +359,15 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
         run(call, .identityPage, undelivered: { _ in
             if let id = call.getString("flow") { self.endFlow(id) }
         }) { _ in
+            guard let id = call.getString("flow") else { throw Refusal("Invalid", "the step needs its flow") }
             let input: PhoneInput
             do {
                 input = try IdentityStepsJson.input(of: call.getObject("input"))
             } catch let bad as IdentityStepsJson.BadInput {
+                // The page drops the flow's id on any refusal but `WrongInput`: the flow ends with it.
+                self.endFlow(id)
                 throw Refusal("Invalid", bad.message)
             }
-            guard let id = call.getString("flow") else { throw Refusal("Invalid", "the step needs its flow") }
             guard let flow = self.lock.withLock({ self.flows[id] }) else {
                 throw Refusal("Ended", "This step has ended. Start again.")
             }
@@ -518,6 +502,17 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
         }
     }
 
+    /// The join's asks of the store; one for the phone, so a wait can send the claim a join could not.
+    private func claims() throws -> ClaimPoll {
+        let keys = try keys()
+        return lock.withLock {
+            if let openedClaims { return openedClaims }
+            let made = ClaimPoll(keys: keys)
+            openedClaims = made
+            return made
+        }
+    }
+
     private func identity() throws -> PhoneIdentity {
         let keys = try keys()
         return try lock.withLock {
@@ -539,8 +534,9 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
     /// document the call comes from is checked first, here on the bridge's queue before the hop to the
     /// pool (the nearest point to the call's arrival a plugin can reach), against what `access`
     /// allows, and the ticket it is admitted under is handed to `body` for the checks after each
-    /// wait. An answer whose document has gone by the end is given to `undelivered`, which releases
-    /// what `body` left behind for that page.
+    /// wait. An answer that does not reach its document, because it has gone by the end or because
+    /// the script finds another one by then, is given to `undelivered`, which releases what `body`
+    /// left behind for that page.
     private func run(
         _ call: CAPPluginCall,
         _ access: Caller,
@@ -570,7 +566,7 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
         _ call: CAPPluginCall,
         _ out: [String: Any],
         _ ticket: CallerDocument.Ticket,
-        _ undelivered: ([String: Any]) -> Void
+        _ undelivered: @escaping ([String: Any]) -> Void
     ) {
         guard document.holdsOrReleases(ticket, out, release: undelivered) else {
             return reject(call, Self.pageChanged)
@@ -589,7 +585,11 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
             undelivered(out)
             return reject(call, Refusal("Invalid", "the answer can't be given to this page"))
         }
-        webView.evaluateJavaScript(script, completionHandler: nil)
+        // The script gives the answer only where the window's mark is, checked as it runs. When it
+        // did not (another document by then) or failed, no page is told of what the answer named.
+        webView.evaluateJavaScript(script) { result, error in
+            if error != nil || (result as? Bool) != true { undelivered(out) }
+        }
     }
 
     /// Rejects `call` with the code its failure carries.

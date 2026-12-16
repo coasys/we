@@ -12,7 +12,7 @@ export const sharedGroundSpace: TemplateSchema & { id: string } = {
     name: 'Shared Ground',
     description: 'A declaration: principles over living drawings, a sign-on form and its signatories',
     icon: 'scroll',
-    requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'view-state': '^0.2' } },
+    requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'view-state': '^0.3' } },
   },
   type: 'Column',
   props: { bg: 'page', minHeight: '100%', width: '100%' },

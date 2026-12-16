@@ -21,6 +21,7 @@ import {
   type IdentityCapabilities,
   type IdentityStatusView,
   isAgentExists,
+  isBackendUnsupported,
   isSessionTimeout,
   NO_IDENTITY_CAPABILITIES,
   trace,
@@ -151,7 +152,7 @@ export interface SessionStore {
   identityCapabilities: Accessor<IdentityCapabilities>;
   /**
    * Whether this build has developer features: a dev server, or a deploy of work in progress
-   * (pull request previews and the staging deploy). The ceiling for every developer affordance, and what shows
+   * (Netlify's `dev` and its previews). The ceiling for every developer affordance, and what shows
    * Settings → Developer. Not the platform's `isDevelopment`, which a preview is not. See `DEV_FEATURES`.
    */
   devFeatures: Accessor<boolean>;
@@ -417,7 +418,16 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       pendingLoad = true;
       return;
     }
-    await loadUserData();
+    try {
+      await loadUserData();
+    } catch (error) {
+      // However the session was reached, so the sign-in form does not stay up with nothing said.
+      if (isBackendUnsupported(error)) {
+        setBootError(error.message);
+        setBootState('error');
+      }
+      throw error;
+    }
   }
 
   /**

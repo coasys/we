@@ -834,6 +834,7 @@ function updateCustomVars(
   setProperty(el, `${prefix}overflow-y`, props.overflowY);
   setProperty(el, `${prefix}scrollbar-width`, props.scrollbarWidth);
   setProperty(el, `${prefix}scrollbar-gutter`, props.scrollbarGutter);
+  setProperty(el, `${prefix}zoom`, props.zoom === undefined ? undefined : String(props.zoom));
 
   // Flex
   const { main, cross } = mapFlexAxes(props, props.direction ?? 'row');

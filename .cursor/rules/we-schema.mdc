@@ -137,7 +137,7 @@ A stale `dist` hides a change: see Rebuilding in the development reference.
 ## Auto-generated files — never edit directly
 
 `pnpm --filter @we/ai-context generate-context` writes all of these. Edit the source, regenerate and
-commit both together.
+commit both together. `schemaContext.ts` and `context.json` are gitignored build outputs: regenerate them, never commit them.
 
 | File | Source to edit instead |
 |---|---|
@@ -161,7 +161,7 @@ commit both together.
 
 ### Authoring templates and themes
 
-- [`packages/schema-system/AGENTS.md`](../../packages/schema-system/AGENTS.md) — Schema Structure · View slots: parts of a space another view can take · Shapes the template says once: $defs and $ref · Prop-level Dynamic Logic & Expressions · Block-level Dynamic Structures · Schema System — The Grammar Is Closed
+- [`packages/schema-system/AGENTS.md`](../../packages/schema-system/AGENTS.md) — Schema Structure · A route, $views, a view slot or a record's page · View slots: parts of a space another view can take · Shapes the template says once: $defs and $ref · Prop-level Dynamic Logic & Expressions · Block-level Dynamic Structures · Schema System — The Grammar Is Closed
 - [`packages/templates/AGENTS.md`](../../packages/templates/AGENTS.md) — Store Usage Patterns · Common Patterns · Routing Structure · Panels · Rules & Best Practices · Schema Validation · Running Schema Validation
 - [`packages/design-system/AGENTS.md`](../../packages/design-system/AGENTS.md) — Component Registry · Component Plugin Registries
 - [`packages/design-system/utils/AGENTS.md`](../../packages/design-system/utils/AGENTS.md) — Design System Props

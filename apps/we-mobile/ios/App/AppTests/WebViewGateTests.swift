@@ -119,14 +119,17 @@ final class WebViewGateTests: XCTestCase {
         webView.load(URLRequest(url: url))
         try await until { original.finished == 1 }
         _ = try await webView.evaluateJavaScript(listen + "window.__weDeviceKeyDocument = '\(mark)'; 1")
-        _ = try await webView.evaluateJavaScript(script + "1")
+        let givenFirst = try await webView.evaluateJavaScript(script)
+        XCTAssertEqual(givenFirst as? Bool, true)
         let first = try await webView.evaluateJavaScript("window.heard.length")
         XCTAssertEqual(first as? Int, 1)
 
         webView.load(URLRequest(url: url))
         try await until { original.finished == 2 }
         _ = try await webView.evaluateJavaScript(listen + "1")
-        _ = try await webView.evaluateJavaScript(script + "1")
+        // Not given, and the script says so: the plugin then releases what the answer named.
+        let givenSecond = try await webView.evaluateJavaScript(script)
+        XCTAssertEqual(givenSecond as? Bool, false)
         let second = try await webView.evaluateJavaScript("window.heard.length")
         XCTAssertEqual(second as? Int, 0)
     }

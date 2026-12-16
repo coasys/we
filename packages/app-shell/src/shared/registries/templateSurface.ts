@@ -446,6 +446,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     executorConfigRows: state('runtime-admin'),
     executorLogTail: state('runtime-admin'),
     canRestartExecutor: state('runtime-admin'),
+    canUpgradeRecords: state('runtime-admin'),
+    recordUpgrades: state('runtime-admin'),
+    recordUpgradeStatus: state('runtime-admin'),
     pendingConsent: state('runtime-admin'),
     consentSecret: state('runtime-admin'),
     loadLanguages: ambient('runtime-admin'),
@@ -472,6 +475,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     restartExecutor: destructive('runtime-admin'),
     setExecutorConfigValue: action('runtime-admin'),
     loadExecutorLogTail: ambient('runtime-admin'),
+    checkRecordUpgrades: action('runtime-admin'),
+    upgradeRecords: destructive('runtime-admin'),
     approveConsent: destructive('runtime-admin'),
     denyConsent: action('runtime-admin'),
     dismissConsentSecret: ambient('runtime-admin'),
@@ -709,6 +714,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     ensureBoardFor: WIRING,
     archivedWorkflows: WIRING,
+    // What `canAt()` is lent through the host, never a template's to read.
+    taskAgreement: WIRING,
+    // Laid over every read a template makes by the host (`runStates.ts`); a template reads the result.
+    runStates: WIRING,
     /*
       The vocabularies a community names — its states, its kinds of involvement, its reactions — and
       the space's settings are written by their operations (`ops.core.createTaskState`,
@@ -903,10 +912,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Asked for a space by its id, which a template could aim anywhere: the host's own read.
     canAdministerSpace: WIRING,
     canAdministerCurrentSpace: state('navigation'),
+    // Whose app does the space's shared work, not what anybody may do.
+    administersCurrentSpace: WIRING,
     governance: WIRING,
     // Asked for a space by its id, which a template could aim anywhere; templates have `can()`.
     may: WIRING,
-    // The host's own view of the roles; a template queries the `Role` and `RoleGrant` records.
+    mayOffer: WIRING,
+    // The host's own view of the roles; a template queries the `Role`, `RoleGrant` and `RoleRevocation` records.
     roles: WIRING,
     myRoles: WIRING,
     rolesLoaded: WIRING,
@@ -921,6 +933,11 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setPolicy: WIRING,
     setPolicyRule: action('space-settings'),
     removePolicyRule: action('space-settings'),
+    // Which roles fill each app's slots: a space setting, read and changed on its People page.
+    wirings: state('space-settings'),
+    // Written as a space is set up for an app, by the bundle store.
+    wireApp: WIRING,
+    rewire: action('space-settings'),
   },
 
   shapeStore: {
@@ -1210,6 +1227,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // edit to an agent on the backend. A template that could reach them could edit any template.
     storedAt: WIRING,
     writtenElsewhere: WIRING,
+    // The log of a view's saves, for the editor's History list. It resolves with a promise.
+    versionsOf: WIRING,
     openDraft: WIRING,
     updateDraft: WIRING,
     closeDraft: WIRING,
@@ -1558,6 +1577,23 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       ...ambient('view-state'),
       options: { at: 2, drop: ['scope'], set: { viaTemplate: true } },
     },
+    /*
+      Taking a page out of the space to dock it: the guides and an outline follow the pointer that is
+      pressing, and `openPanel` runs only when it is released over a target. Ambient like `openPanel`
+      and for the same reason, and it checks for a press itself (`dragPanel` does nothing without one)
+      rather than spending it, since `openPanel` reads the same press to reveal the instance. The
+      pointer's start and id are the caller's; the options are `openPanel`'s, with the same two struck
+      and set (`at: 3`).
+    */
+    dragPanel: {
+      ...ambient('view-state'),
+      options: { at: 3, drop: ['scope'], set: { viaTemplate: true } },
+    },
+    // "Is this page already open, and show it" as one question: opens nothing, so the options are `openPanel`'s.
+    revealPanel: {
+      ...ambient('view-state'),
+      options: { at: 2, drop: ['scope'], set: { viaTemplate: true } },
+    },
     closePanel: ambient('view-state'),
     panelInstances: state('view-state'),
     // The frames, the panel instances and the outlets the host's own components declare and read.
@@ -1596,11 +1632,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     Apps installed as data. All `library`, so at the chrome tier only — the app a person is in, its
     install prompt and its removal are theirs, never a space's. The prompt is host chrome for the
     reason `templateStore.pendingInstall` is (a dialog vouching for an app must not be drawn by one), and
-    `confirmSetUp` writes only into spaces `spaceChoices` offered, which are the ones this agent runs.
+    `confirmSetUp` writes only into spaces `spaceChoices` offered, which are the ones whose rules let
+    this agent set them up for an app (`Bundle.install`), and judges each again at the press.
+
+    But `installed`, read only, is `appearance`, as `themeStore.installedThemes` is: a space template
+    groups the shapes and flows a space has by the bundle that brought them, and the list says what a
+    person already has, not what they may change.
   */
   bundleStore: {
     pendingInstall: state('library'),
-    installed: state('library'),
+    installed: state('appearance'),
     busy: state('library'),
     spaceChoices: state('library'),
     setUpPicker: state('library'),
@@ -1764,6 +1805,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     canRestore: state('devices'),
     canRemoveMaster: state('devices'),
     masterWaiting: state('devices'),
+    recordOwed: state('devices'),
     encMismatch: state('devices'),
     masterUnsent: state('devices'),
     masterLeft: state('devices'),
@@ -1824,10 +1866,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     details: state('content'),
     moves: state('content'),
     active: state('content'),
+    // What `canAt()` is lent through the host, never a template's to read.
+    standing: WIRING,
     refreshWorkflows: WIRING,
     loadMoves: ambient('content'),
     start: action('content'),
     move: action('content'),
+    reject: action('content'),
+    abstain: action('content'),
     withdraw: action('content'),
     save: action('space-settings'),
     remove: destructive('space-settings'),
@@ -1864,7 +1910,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     startFresh: ambient('appearance'),
     // A view for a slot, named and made where it is seen — the same act as starting a template.
     startView: ambient('appearance'),
-    editView: ambient('appearance'),
+    // Writes when the view is built in: the space keeps a copy, in its place for every member.
+    editView: action('appearance'),
     confirmPicker: action('editor'),
     cancelPicker: ambient('editor'),
     enterTemplateEditing: action('appearance'),
@@ -2015,7 +2062,15 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     spaceStore: ['spacePath', 'viewNav', 'navigateToSpace', 'openRecordRef', 'joinSpace'],
   },
   viewState: {
-    layoutStore: ['panelInstances', 'openTemplatePanel', 'closeTemplatePanel', 'openPanel', 'closePanel'],
+    layoutStore: [
+      'panelInstances',
+      'openTemplatePanel',
+      'closeTemplatePanel',
+      'openPanel',
+      'revealPanel',
+      'dragPanel',
+      'closePanel',
+    ],
     shellStore: ['scrollToId'],
     clockStore: ['clocks', 'play', 'pause', 'toggle', 'seek', 'seekProgress', 'setSpeed', 'setLoop', 'configure'],
     spaceStore: ['reactionOrders', 'holdReactionOrder'],
@@ -2051,7 +2106,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'setMyModuleSetting',
       'viewSlots',
     ],
-    policyStore: ['canAdministerCurrentSpace', 'policy'],
+    policyStore: ['canAdministerCurrentSpace', 'policy', 'wirings'],
   },
   appearance: {
     templateStore: [
@@ -2094,6 +2149,8 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'moves',
       'start',
       'move',
+      'reject',
+      'abstain',
       'withdraw',
       'loadMoves',
       'save',
@@ -2280,6 +2337,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'canRestore',
       'canRemoveMaster',
       'masterWaiting',
+      'recordOwed',
       'encMismatch',
       'masterUnsent',
       'masterLeft',
@@ -2447,7 +2505,15 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
     ],
   },
   'weApp.policy': {
-    policyStore: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset', 'setPolicyRule', 'removePolicyRule'],
+    policyStore: [
+      'createRole',
+      'grantRole',
+      'revokeRole',
+      'setPolicyPreset',
+      'setPolicyRule',
+      'removePolicyRule',
+      'rewire',
+    ],
   },
   'weApp.profile': {
     profileStore: [
@@ -2487,6 +2553,9 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'executorConfigRows',
       'executorLogTail',
       'canRestartExecutor',
+      'canUpgradeRecords',
+      'recordUpgrades',
+      'recordUpgradeStatus',
       'pendingConsent',
       'consentSecret',
       'loadLanguages',
@@ -2513,6 +2582,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'restartExecutor',
       'setExecutorConfigValue',
       'loadExecutorLogTail',
+      'checkRecordUpgrades',
+      'upgradeRecords',
       'approveConsent',
       'denyConsent',
       'dismissConsentSecret',

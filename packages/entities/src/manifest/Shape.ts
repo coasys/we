@@ -5,9 +5,9 @@ import type { CoreEntityDef } from './defs';
  * (content-models plan §3): a community-authored entity definition any conforming client reads
  * from the space and renders generically.
  *
- * Follows the `Template` storage precedent exactly: one flag-typed record holding scalar metadata
+ * Follows the `Template` storage precedent exactly: one typed record holding scalar metadata
  * plus one serialized JSON document in a file-storage property. The document is a `EntityManifest`
- * (see `@we/backend-shared`) with every predicate and the type flag resolved *before* storing, so
+ * (see `@we/backend-shared`) with every predicate resolved *before* storing, so
  * the stored definition is fully self-describing — a reading peer compiles it without any minting
  * rule, and a later rename cannot silently re-mint the predicates existing data lives under.
  *
@@ -19,7 +19,6 @@ import type { CoreEntityDef } from './defs';
 export const Shape: CoreEntityDef = {
   base: 'WeNode',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://shape' },
     properties: {
       /** The entity name (PascalCase, e.g. "Sighting") — the class name queries resolve. */
       name: { type: 'string', predicate: 'we://name', required: true, default: '' },

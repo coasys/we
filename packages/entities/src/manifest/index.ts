@@ -21,6 +21,7 @@ import { TaskState } from './TaskState';
 import { TextBlock } from './TextBlock';
 import { Topic } from './Topic';
 import { VideoBlock } from './VideoBlock';
+import { Wiring } from './Wiring';
 
 // The neutral contract, on the package's public surface. The conformance assertions that hold the
 // AD4M lane to it live beside that lane's generated classes (@we/backend-ad4m src/models).
@@ -38,6 +39,7 @@ import { Relationship } from './Relationship';
 import { RelationshipType } from './RelationshipType';
 import { Role } from './Role';
 import { RoleGrant } from './RoleGrant';
+import { RoleRevocation } from './RoleRevocation';
 import { Shape } from './Shape';
 import { WE_NODE_ENTITY, WE_NODE_RELATIONS } from './shared';
 import { Signal } from './Signal';
@@ -47,6 +49,7 @@ import { SpaceLandmark } from './SpaceLandmark';
 import { SpacePreference } from './SpacePreference';
 import { SpaceTemplatePreference } from './SpaceTemplatePreference';
 import { Template } from './Template';
+import { TemplateVersion } from './TemplateVersion';
 import { Theme } from './Theme';
 import { TypeStyle } from './TypeStyle';
 
@@ -82,6 +85,8 @@ export const CORE_DEFS: Record<string, CoreEntityDef> = {
   RelationshipType,
   Role,
   RoleGrant,
+  RoleRevocation,
+  Wiring,
   Policy,
   Shape,
   Signal,
@@ -94,6 +99,7 @@ export const CORE_DEFS: Record<string, CoreEntityDef> = {
   TaskBlock,
   TaskState,
   Template,
+  TemplateVersion,
   TextBlock,
   Topic,
   Theme,

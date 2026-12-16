@@ -85,6 +85,13 @@ const PanelSlotOnDemand = lazy(() => import('../components/PanelHost'));
 const PanelLaneOnDemand = lazy(() => import('../components/PanelLane'));
 
 /*
+  A `$page` — a page of the template drawn at an address of its own, in a panel. Rewritten to this name
+  by `resolveParts`, as `$panels` is, because it reads the template's routes and bag, which a host
+  component reaches and the renderer does not. See `PageOutlet.tsx`.
+*/
+const PageOutletOnDemand = lazy(() => import('../components/PageOutlet'));
+
+/*
   Where a module's part is placed — the part, or what stands in for it when its module is not here.
   `resolveParts` wraps every `$part` in one; see `PartFrame.tsx`.
 */
@@ -201,6 +208,8 @@ export const componentRegistry: ComponentRegistry = {
   CredentialField,
   // Host-only for the same reason: a template writes `$panels`, never this.
   PanelLane: PanelLaneOnDemand,
+  // Host-only: a template writes `$page`, never this.
+  PageOutlet: PageOutletOnDemand,
   // Host-only: a template writes `$part`, never this.
   PartFrame: PartFrameOnDemand,
   SignalControl,

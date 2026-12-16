@@ -8,7 +8,7 @@
  * --commit`), the one the executor and the client come from:
  *
  * 0. `AD4M_CUSTODY`, a path to an `ad4m-custody` already built (a relative one is from the repository
- *    root): copied as it is. ad4m's release builds set it, to the binary of the same run as the
+ *    root): copied as it is. ad4m's Coasys app build sets it, to the binary of the same run as the
  *    executor.
  * 1. `AD4M_CHECKOUT`, a local ad4m checkout: built in place (`cargo build --release -p
  *    ad4m-custody` there), for someone working on ad4m. Never cached, and not the pinned commit.

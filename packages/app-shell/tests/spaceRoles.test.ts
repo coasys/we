@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { ADMIN_ROLE, administers, cannotRevoke, rolesOf, rolesView } from '../src/shared/spaceRoles';
+import { ADMIN_ROLE, administers, cannotRevoke, rolesOf, rolesView, withRevocations } from '../src/shared/spaceRoles';
 
 const ANA = 'did:ana';
 const BEN = 'did:ben';
@@ -13,6 +13,36 @@ const roles = [
   { id: 'r-mod', slug: 'moderator', name: 'Moderator', description: 'Removes what breaks the rules' },
   { id: 'r-admin', slug: 'admin', name: 'Admin' },
 ];
+
+describe('withRevocations', () => {
+  const grants = [
+    { id: 'g1', role: 'moderator', agent: ANA, createdAt: '2026-10-01T00:00:00Z' },
+    { id: 'g2', role: 'moderator', agent: BEN, createdAt: '2026-10-05T00:00:00Z' },
+  ];
+
+  it('takes a grant back from the earliest revocation naming it, and ignores the rest', () => {
+    const rows = withRevocations(grants, [
+      { id: 'v2', grant: 'g1', createdAt: '2026-10-20T00:00:00Z' },
+      { id: 'v1', grant: 'g1', createdAt: '2026-10-10T00:00:00Z' },
+      { id: 'v3', grant: 'gone', createdAt: '2026-10-11T00:00:00Z' },
+    ]);
+    expect(rows.map((g) => [g.id, g.revokedAt])).toEqual([
+      ['g1', '2026-10-10T00:00:00.000Z'],
+      ['g2', undefined],
+    ]);
+    expect(rolesView(roles, rows).find((r) => r.slug === 'moderator')?.holders).toEqual([BEN]);
+  });
+
+  it('takes a grant back even when its revocation has no readable time', () => {
+    const [row] = withRevocations(grants, [{ id: 'v1', grant: 'g1' }]);
+    expect(row.revokedAt).toBe(new Date(0).toISOString());
+  });
+
+  it('never reads a revocation from the grant itself', () => {
+    const [row] = withRevocations([{ ...grants[0], revokedAt: '2026-10-02T00:00:00Z' }], []);
+    expect(row.revokedAt).toBeUndefined();
+  });
+});
 
 describe('rolesView', () => {
   it('leaves out a revoked grant, and with a moment, reads the grants held then', () => {

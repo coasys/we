@@ -278,7 +278,7 @@ describe('static checks', () => {
 
   it('refuse a write to the entities that decide who may write', () => {
     const external = CORE_MANIFEST;
-    for (const entity of ['Policy', 'Role', 'RoleGrant'])
+    for (const entity of ['Policy', 'Role', 'RoleGrant', 'RoleRevocation'])
       expect(issues(op([{ delete: { entity, id: 'x' } }]), { external })).toEqual([
         `operations.t.steps.0.delete.entity: an operation may not write ${entity} — who may write what is never changed by one`,
       ]);

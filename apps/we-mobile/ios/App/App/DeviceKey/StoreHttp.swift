@@ -55,14 +55,14 @@ enum StoreHttp {
     }
 
     /// A claim's POST.
-    static func post(_ url: String, json: String) throws -> Answer {
+    static func post(_ url: String, json: String, deadline: TimeInterval = StoreHttp.deadline) throws -> Answer {
         try exchange("POST", url, headers: [("Content-Type", "application/json")], body: Data(json.utf8),
-                     limit: maxClaimBody)
+                     limit: maxClaimBody, deadline: deadline)
     }
 
     /// A claim's poll.
-    static func get(_ url: String) throws -> Answer {
-        try exchange("GET", url, headers: [], body: nil, limit: maxClaimBody)
+    static func get(_ url: String, deadline: TimeInterval = StoreHttp.deadline) throws -> Answer {
+        try exchange("GET", url, headers: [], body: nil, limit: maxClaimBody, deadline: deadline)
     }
 
     /// One request and its answer. Blocks the calling thread, which must not be the main one.
@@ -170,6 +170,110 @@ enum StoreHttp {
             }
             done.signal()
         }
+    }
+}
+
+/// A join's asks of the store: the claim's POST, and the polls of `waitJoined`. The counterpart of
+/// the two methods of Android's `DeviceKeyPlugin`, with three differences, each a gap there:
+/// - A claim whose POST got no answer is sent again by the wait, before it polls: a poll alone
+///   never makes a claim the store has not heard (the same bytes again are a repeat to the store,
+///   not a second claim).
+/// - A wait is for the offer it began with: if that claim is cancelled or replaced, it ends as a
+///   missing claim, and sends nothing for the new one.
+/// - Each request and each backoff is held to what is left of the wait.
+final class ClaimPoll: @unchecked Sendable {
+    /// The claim is not pending, or not the one this wait began with.
+    struct NoClaim: Error {}
+
+    typealias Post = (_ url: String, _ json: String, _ deadline: TimeInterval) throws -> StoreHttp.Answer
+    typealias Get = (_ url: String, _ deadline: TimeInterval) throws -> StoreHttp.Answer
+
+    /// The store holds a `state` answer at most 8 seconds.
+    static let stateWaitSeconds: TimeInterval = 8
+    /// What a request may take beyond the time the store is asked to hold its answer.
+    static let slack: TimeInterval = 5
+    /// How long a failed request waits before the next.
+    static let backoff: TimeInterval = 1
+
+    private struct Unsent {
+        let offerId: String
+        let url: String
+        let json: String
+    }
+
+    private let keys: DeviceKeys
+    private let post: Post
+    private let get: Get
+    private let sleep: (TimeInterval) -> Void
+    private let uptime: () -> TimeInterval
+    private let lock = NSLock()
+    private var unsent: Unsent?
+
+    init(
+        keys: DeviceKeys,
+        post: @escaping Post = { try StoreHttp.post($0, json: $1, deadline: $2) },
+        get: @escaping Get = { try StoreHttp.get($0, deadline: $1) },
+        sleep: @escaping (TimeInterval) -> Void = { Thread.sleep(forTimeInterval: $0) },
+        uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    ) {
+        self.keys = keys
+        self.post = post
+        self.get = get
+        self.sleep = sleep
+        self.uptime = uptime
+    }
+
+    /// Sends the claim just prepared. A POST that got no answer leaves the claim pending, and `wait`
+    /// sends it again.
+    func join(offerId: String, claimUrl: String, body: String) throws -> ClaimProgress {
+        lock.withLock { unsent = nil }
+        do {
+            return try answered(offerId, try post(claimUrl, body, StoreHttp.deadline))
+        } catch is StoreHttp.Failure {
+            lock.withLock { unsent = Unsent(offerId: offerId, url: claimUrl, json: body) }
+            return .waiting(state: "unreachable")
+        }
+    }
+
+    /// Asks the store how the pending claim stands, for up to `seconds`. Returns when it is no longer
+    /// waiting, or the time is up. Throws `NoClaim` when the claim is cancelled or replaced.
+    func wait(seconds: Int) throws -> ClaimProgress {
+        let deadline = uptime() + TimeInterval(seconds)
+        guard let first = try keys.status().pending else { throw NoClaim() }
+        let offerId = first.offerId
+        var progress: ClaimProgress
+        var waiting: Bool
+        repeat {
+            guard let pending = try keys.status().pending, pending.offerId == offerId else {
+                lock.withLock { unsent = nil }
+                throw NoClaim()
+            }
+            let remaining = max(deadline - uptime(), 0)
+            do {
+                if let again = lock.withLock({ unsent?.offerId == offerId ? unsent : nil }) {
+                    let answer = try post(again.url, again.json, min(StoreHttp.deadline, remaining + Self.slack))
+                    lock.withLock { unsent = nil }
+                    progress = try answered(offerId, answer)
+                } else {
+                    let hold = min(remaining, Self.stateWaitSeconds)
+                    let answer = try get("\(pending.stateUrl)&wait=\(Int(hold))", hold + Self.slack)
+                    progress = try answered(offerId, answer)
+                }
+            } catch is StoreHttp.Failure {
+                sleep(min(Self.backoff, max(deadline - uptime(), 0)))
+                progress = .waiting(state: "unreachable")
+            }
+            if case .waiting = progress { waiting = true } else { waiting = false }
+        } while waiting && uptime() < deadline
+        return progress
+    }
+
+    /// The store's answer to the claim of `offerId`; the crate refuses it when another claim has
+    /// replaced that one.
+    private func answered(_ offerId: String, _ answer: StoreHttp.Answer) throws -> ClaimProgress {
+        try keys.claimAnswer(
+            offerId: offerId, status: UInt16(clamping: answer.status),
+            body: String(decoding: answer.body, as: UTF8.self))
     }
 }
 

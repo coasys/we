@@ -247,7 +247,7 @@ const containerKeys = [
   'width', 'minWidth', 'maxWidth',
   'm', 'mx', 'my', 'mt', 'mr', 'mb', 'ml',
   'position', 'top', 'right', 'bottom', 'left', 'zIndex',
-  'overflow', 'overflowX', 'overflowY', 'scrollbarWidth', 'scrollbarGutter',
+  'overflow', 'overflowX', 'overflowY', 'scrollbarWidth', 'scrollbarGutter', 'zoom',
 ] as const;
 
 export function ComponentName(allProps: ComponentNameProps) {

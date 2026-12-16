@@ -6,7 +6,6 @@ export const Space: CoreEntityDef = {
   // `setTaskStates` is how a column drag writes the community's order — see the relation below.
   methodRelations: ['taskStates'],
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://space' },
     properties: {
       uuid: { type: 'string', predicate: 'we://uuid', default: '' },
       url: { type: 'string', predicate: 'we://url' },
@@ -59,6 +58,15 @@ export const Space: CoreEntityDef = {
        * type, `<slot>:<Entity>[:<kind>]`. Empty, or a slot missing from it, means the template's own.
        */
       slotViews: { type: 'json', predicate: 'we://slot_views' },
+      /**
+       * The views the space has put in its sidebar's Space list, under the Feed and the calls, in order
+       * — each as `<slot id>|<view id>`, the pair a view row names. Every member sees the same list: what the
+       * space lists is a fact about the space, as `enabledViews` is. Not `enabledViews`: that list is the
+       * space's routable sections, and a slot's view is not one — a view a slot shows has no section of
+       * its own, and putting its id there would add a tab. A value rather than a relation, for the same
+       * reason as there: the ids come from a registry, not from records in the space. Empty means none placed.
+       */
+      placedViews: { type: 'json', predicate: 'we://placed_views' },
       /**
        * Whether calls in this space are interpreted as they happen, rather than only when somebody
        * presses Interpret.
@@ -225,7 +233,7 @@ export const Space: CoreEntityDef = {
        * of these; this is what they fall back to. The same shape as `taskStates` — a vocabulary
        * decision, one record per fact, so two people colouring two kinds at once are two writes.
        *
-       * The predicate is the record's own flag value, as `we://signal` is for a node's signals.
+       * The predicate is `we://type_style`, the way `we://signal` is for a node's signals.
        */
       typeStyles: { target: 'TypeStyle', cardinality: 'many', predicate: 'we://type_style' },
       /**

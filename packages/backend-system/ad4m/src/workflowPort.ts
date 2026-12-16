@@ -71,7 +71,18 @@ import type {
   WorkflowState,
   WorkflowSummary,
 } from '@we/backend-shared';
-import { approvalsFor, evidenceFor, trace, tracing, validateWorkflowDefinition } from '@we/backend-shared';
+import {
+  allowedMoves,
+  approvalsFor,
+  evidenceFor,
+  isPolicyRefusal,
+  isSlotRef,
+  trace,
+  tracing,
+  unwiredSlotOf,
+  validateWorkflowDefinition,
+} from '@we/backend-shared';
+import { checkFlowAction } from '@we/entities';
 
 import { type EngineProposal, ENTRY_STATE, itemOf, openMoves, type Run, runFor, stateOf, stepsOf } from './flowRuns';
 import { RDF_TYPE } from './iris';
@@ -87,6 +98,16 @@ const proxy = (dataset: DatasetHandle) => dataset as PerspectiveProxy;
 /** Where a flow's URIs live: `${namespace}${name}Flow`, which the SDK reads a name back out of. */
 export const FLOW_NAMESPACE = 'we://flow/';
 
+/**
+ * No `consensus` (see {@link REJECTED_BY}), and no `completion`: the engine moves a run on whichever
+ * replica derives it, as votes arrive, so no one ask is the one that completes a move, and nothing can
+ * hold the move back until a completion's writes have landed. A definition whose final state calls an
+ * operation is refused on install.
+ *
+ * No `runs` either: the flow engine keeps one run per expression per flow, so it has nowhere to keep a
+ * second run on the same record, nor the params an invocation was asked with. An operation needing
+ * agreement is refused when its workflow is installed, and `open` rejects.
+ */
 export const AD4M_WORKFLOW_CAPABILITIES: WorkflowCapabilities = {
   requirements: ['approvals', 'evidence'],
   enforcement: 'peers',
@@ -97,8 +118,23 @@ export const AD4M_WORKFLOW_CAPABILITIES: WorkflowCapabilities = {
 const HAS_STATE = 'ad4m://hasState';
 const HAS_TRANSITION = 'ad4m://hasTransition';
 const ACCEPTED_BY = 'ad4m://acceptedBy';
+/**
+ * A vote against a move, and an abstention: WE's own links from a proposal to the voter, signed by the
+ * voter, beside the engine's `acceptedBy`. The engine counts accepts alone, so a vote against takes the
+ * voter's accept back (`rejectFlowProposal`) and records itself here; a later ask takes these back. A
+ * definition this backend installs counts distinct accepts only, so neither moves a record nor stops a
+ * move beyond taking the accept back — they are read back so every member sees who said no.
+ */
+const REJECTED_BY = 'we://flow/rejected_by';
+const ABSTAINED_BY = 'we://flow/abstained_by';
 /** The engine's name for the record a run is about, substituted where a rule or guard is read. */
 const BASE = '$flow.base';
+/**
+ * The class a rule counts for a slot of an app the space has not wired (`SlotRef`): one no record is
+ * ever of, so the engine counts nobody, and the slot reads back by its name. The adapter refuses an ask
+ * into such a state before the engine is reached.
+ */
+const UNWIRED_SLOT_CLASS = 'we://unwired-slot/';
 
 /**
  * Every predicate `SHACLFlow.toLinks` writes — the only links {@link install} will remove.
@@ -133,7 +169,7 @@ const DEFINITION_PREDICATES = new Set([
  * `flow-state-changed`. One subscription each, written as the plainest SPARQL there is — the executor
  * decides which diffs re-run a subscription from the predicates named in its text.
  */
-const WATCHED_PREDICATES = ['ad4m://flow/base', 'ad4m://flow/to_state', ACCEPTED_BY];
+const WATCHED_PREDICATES = ['ad4m://flow/base', 'ad4m://flow/to_state', ACCEPTED_BY, REJECTED_BY, ABSTAINED_BY];
 
 /** How long a watch with nobody listening lingers, for a watcher that is about to come straight back. */
 const WATCH_GRACE_MS = 1500;
@@ -164,7 +200,15 @@ function ruleFor(state: WorkflowState): Record<string, unknown> | undefined {
   const { count, from } = approvalsFor(state);
   if (count === 1 && !from) return undefined;
   const rule: Record<string, unknown> = { n: count };
-  if (from) {
+  if (isSlotRef(from)) {
+    rule.fromRole = { className: `${UNWIRED_SLOT_CLASS}${from.slot}`, where: {}, didProperty: '' };
+  } else if (from) {
+    /*
+      `from.revokedBy` is not written: the engine's role query has no way to say "unless another record
+      names this one", so a revoked role grant still counts toward a move on this backend, and a
+      definition read back has no `revokedBy`. The engine's only un-grant is its own tombstone on a
+      flow-produced grant, which WE's revocations are not.
+    */
     const where: Record<string, string | number | boolean> = { ...(from.where ?? {}) };
     if (from.recordField) where[from.recordField] = BASE;
     rule.fromRole = { className: from.entity, where: sortedWhere(where), didProperty: from.agentField };
@@ -249,7 +293,9 @@ export function fromShaclFlow(flow: SHACLFlow): WorkflowDefinition {
       const rule = state.consensusRule ?? flow.consensusRule;
       if (rule && (rule.n > 1 || rule.fromRole)) {
         const approvals: ApprovalsRequirement = { kind: 'approvals', count: rule.n };
-        if (rule.fromRole) {
+        if (rule.fromRole?.className.startsWith(UNWIRED_SLOT_CLASS)) {
+          approvals.from = { slot: rule.fromRole.className.slice(UNWIRED_SLOT_CLASS.length) };
+        } else if (rule.fromRole) {
           const { field, rest } = splitBase(rule.fromRole.where);
           const from: AgentQuery = { entity: rule.fromRole.className, agentField: rule.fromRole.didProperty ?? '' };
           if (Object.keys(rest).length) from.where = rest;
@@ -478,10 +524,26 @@ export async function readProposals(perspective: PerspectiveProxy, runs: readonl
   // One read for every vote at once, and one for what settled on every run with proposals — the
   // executor keeps settled proposals per agent, so there is no link to read instead.
   const runsWithProposals = [...new Set(mine.map((row) => row.flowInstance))];
-  const [votes, fired] = await Promise.all([
+  const [votes, fired, against, abstained] = await Promise.all([
     perspective.get(new LinkQuery({ predicate: ACCEPTED_BY })),
     readFired(perspective, runsWithProposals),
+    perspective.get(new LinkQuery({ predicate: REJECTED_BY })),
+    perspective.get(new LinkQuery({ predicate: ABSTAINED_BY })),
   ]);
+  // Votes against and abstentions, each counting only when its voter signed it, as an accept does.
+  const signedBy = (links: typeof votes) => {
+    const out = new Map<string, string[]>();
+    for (const link of links) {
+      const voter = didOf(link.data.target);
+      if (link.author !== voter || (link.proof as { valid?: boolean } | undefined)?.valid === false) continue;
+      const list = out.get(link.data.source) ?? [];
+      if (!list.includes(voter)) list.push(voter);
+      out.set(link.data.source, list);
+    }
+    return out;
+  };
+  const rejectersOf = signedBy(against);
+  const abstainersOf = signedBy(abstained);
   const votersOf = new Map<string, string[]>();
   for (const vote of votes) {
     const voter = didOf(vote.data.target);
@@ -502,6 +564,8 @@ export async function readProposals(perspective: PerspectiveProxy, runs: readonl
       to: row.toState,
       proposer: row.proposer,
       voters: [row.proposer, ...(votersOf.get(row.id) ?? []).filter((did) => did !== row.proposer)],
+      ...(rejectersOf.get(row.id) ? { rejecters: rejectersOf.get(row.id) } : {}),
+      ...(abstainersOf.get(row.id) ? { abstainers: abstainersOf.get(row.id) } : {}),
       ...(row.rationale ? { rationale: row.rationale } : {}),
       ...(proposedAt !== undefined ? { proposedAt } : {}),
       settled: fired.has(row.id),
@@ -640,14 +704,20 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
     return wanted && states.some((s) => s.name === wanted) ? wanted : states[0]?.name;
   };
 
-  /** The record's run, starting one when there is none. */
-  async function runOfSubject(perspective: PerspectiveProxy, flowName: string, subject: string): Promise<Run> {
-    const found = runFor(await timed('run:find', { subject }, () => readRuns(perspective, flowName, subject)), subject);
-    if (found) return found;
+  /** The record's run, or `undefined` when it has none. */
+  async function findRun(perspective: PerspectiveProxy, flowName: string, subject: string): Promise<Run | undefined> {
+    return runFor(await timed('run:find', { subject }, () => readRuns(perspective, flowName, subject)), subject);
+  }
+
+  /** Start a run for a record that has none. */
+  async function startRun(perspective: PerspectiveProxy, flowName: string, subject: string): Promise<Run> {
     const started = await timed('run:start', { subject }, () => FlowInstance.start(perspective, flowName, subject));
     poke(perspective);
     return runOf(started);
   }
+
+  /** The record types a flow takes, where a check looks for the record going through it. */
+  const entitiesOf = (flow: SHACLFlow) => flow.inputTypes.filter((t) => t !== 'any');
 
   /**
    * Place a run that stands at the entry — or has not been derived here, which may or may not be past
@@ -669,6 +739,16 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
     }
   }
 
+  /** The caller's own votes against and abstentions on these proposals, as links. */
+  async function ownOtherVotes(perspective: PerspectiveProxy, proposals: readonly string[], me: string) {
+    if (!proposals.length) return [];
+    const ids = new Set(proposals);
+    const links = (
+      await Promise.all([REJECTED_BY, ABSTAINED_BY].map((predicate) => perspective.get(new LinkQuery({ predicate }))))
+    ).flat();
+    return links.filter((link) => ids.has(link.data.source) && didOf(link.data.target) === me && link.author === me);
+  }
+
   /** Who has asked for a run's waiting move, for a move that is still short. */
   async function approversOn(perspective: PerspectiveProxy, run: Run, state: string | null, to: string) {
     const proposals = await readProposals(perspective, [run]);
@@ -685,14 +765,16 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
     const state = shown(result.derivedState);
     if (result.contested) return { outcome: 'stalled', state };
     if (result.outcomes.length) {
-      const moves: Move[] = result.outcomes
-        .filter((outcome) => outcome.fromState !== ENTRY_STATE)
-        .map((outcome) => ({
-          from: outcome.fromState,
-          to: outcome.toState,
-          approvers: [...outcome.voters],
-          evidence: [],
-        }));
+      const outcomes = result.outcomes.filter((outcome) => outcome.fromState !== ENTRY_STATE);
+      // What the engine answers does not say what a move was made on; its proposal does.
+      const steps = outcomes.length ? stepsOf(await readProposals(perspective, [run]), run) : [];
+      const moves: Move[] = outcomes.map((outcome) => ({
+        from: outcome.fromState,
+        to: outcome.toState,
+        approvers: [...outcome.voters],
+        evidence:
+          steps.filter((step) => step.from === outcome.fromState && step.to === outcome.toState).at(-1)?.evidence ?? [],
+      }));
       return { outcome: 'moved', state: state ?? to, moves };
     }
     return {
@@ -855,7 +937,12 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
       const perspective = proxy(dataset);
       try {
         const flow = await installed(perspective, flowName);
-        const run = await runOfSubject(perspective, flowName, record);
+        const found = await findRun(perspective, flowName, record);
+        if (!found) {
+          const entities = entitiesOf(flow);
+          await checkFlowAction({ dataset, workflow: flowName, verb: 'start', id: record, entities });
+        }
+        const run = found ?? (await startRun(perspective, flowName, record));
         const state = await place(perspective, flow, run, opts?.at);
         poke(perspective);
         return {
@@ -876,11 +963,47 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
       let state: string | null = null;
       try {
         const flow = await installed(perspective, flowName);
-        const run = await runOfSubject(perspective, flowName, record);
+        const found = await findRun(perspective, flowName, record);
+        /*
+          Judged before anything is written: the entry, for a record with no run, and the ask, unless
+          the record already stands where it is asked to go. An ask is a vote when somebody else has
+          asked for this move already, and a proposal when nobody has — which takes a read of the
+          run's waiting moves.
+        */
+        try {
+          const asked = { dataset, workflow: flowName, id: record, entities: entitiesOf(flow) };
+          if (!found) await checkFlowAction({ ...asked, verb: 'start' });
+          const standing = found ? stateOf(found) : (placeAt(flow, opts?.from) ?? null);
+          if (standing !== to) {
+            const me = selfId();
+            const others = found ? (await approversOn(perspective, found, standing, to)).some((a) => a !== me) : false;
+            await checkFlowAction({ ...asked, verb: others ? 'vote' : 'propose', to });
+          }
+        } catch (error) {
+          if (!isPolicyRefusal(error)) throw error;
+          const { refusal } = error;
+          return { outcome: 'refused', reason: refusal.reason, refusal, state: found ? stateOf(found) : null };
+        }
+        const run = found ?? (await startRun(perspective, flowName, record));
         state = await place(perspective, flow, run, opts?.from);
         if (state === to) {
           poke(perspective);
           return { outcome: 'moved', state: to, moves: [] };
+        }
+        // A move the workflow has, into a state counting a slot this space has not wired: nobody's ask
+        // could count, so none is written. A move it does not have is the engine's to refuse.
+        const definition = fromShaclFlow(flow);
+        const slot = unwiredSlotOf(definition.states.find((s) => s.name === to));
+        if (slot !== undefined && allowedMoves(definition, state).includes(to)) {
+          poke(perspective);
+          return { outcome: 'refused', reason: 'unwired', slot, state };
+        }
+        // An ask is the caller's last vote: a vote against the move, or an abstention, gives way to it.
+        const me = selfId();
+        if (me) {
+          const open = openMoves(await readProposals(perspective, [run]), { ...run, state: state ?? run.state });
+          const earlier = await ownOtherVotes(perspective, open.find((m) => m.to === to)?.proposals ?? [], me);
+          if (earlier.length) await perspective.removeLinks(earlier);
         }
         const result = await timed('propose', { run: run.id, to }, () =>
           perspective.proposeFlowTransition(run.id, to, opts?.note),
@@ -895,6 +1018,65 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
       }
     },
 
+    async vote(dataset, flowName, record, to, value) {
+      const perspective = proxy(dataset);
+      const me = selfId();
+      if (!me) throw new Error('workflows: no agent is signed in');
+      try {
+        const flow = await installed(perspective, flowName);
+        const run = await findRun(perspective, flowName, record);
+        const state = run ? stateOf(run) : null;
+        try {
+          await checkFlowAction({
+            dataset,
+            workflow: flowName,
+            verb: 'vote',
+            to,
+            id: record,
+            entities: entitiesOf(flow),
+          });
+        } catch (error) {
+          if (!isPolicyRefusal(error)) throw error;
+          const { refusal } = error;
+          return { outcome: 'refused', reason: refusal.reason, refusal, state };
+        }
+        if (!run) return { outcome: 'refused', reason: 'not-asked', state };
+        const proposals = await readProposals(perspective, [run]);
+        const open = openMoves(proposals, run).find((move) => move.to === to);
+        if (!open) return { outcome: 'refused', reason: 'not-asked', state };
+        // The caller's accept goes, as a withdrawal takes it; then the vote is recorded on the first proposal.
+        for (const id of open.proposals) {
+          if (!proposals.find((p) => p.id === id)?.voters.includes(me)) continue;
+          await timed('withdraw', { proposal: id }, () => perspective.rejectFlowProposal(id));
+        }
+        const earlier = await ownOtherVotes(perspective, open.proposals, me);
+        if (earlier.length) await perspective.removeLinks(earlier);
+        await perspective.addLinks([
+          new Link({
+            source: open.proposals[0],
+            predicate: value === 'reject' ? REJECTED_BY : ABSTAINED_BY,
+            target: Literal.from(me).toUrl(),
+          }),
+        ]);
+        poke(perspective);
+        return {
+          outcome: 'waiting',
+          state,
+          to,
+          approved: false,
+          approvers: open.approvers.filter((did) => did !== me),
+        };
+      } catch (error) {
+        recordMissingMethod(error);
+        throw asError(error);
+      }
+    },
+
+    // eslint-disable-next-line @typescript-eslint/require-await -- Rejects as the port promises, never throws.
+    async open() {
+      throw new Error('workflows: this backend cannot open a run apart from a record (the "runs" level)');
+    },
+
     async withdraw(dataset, flowName, record) {
       const perspective = proxy(dataset);
       const me = selfId();
@@ -907,9 +1089,20 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
         // did not sign, nor any move that has happened.
         const proposals = await readProposals(perspective, [run]);
         for (const open of openMoves(proposals, run)) {
+          // Twin proposals for one move are one ask.
+          let asked = false;
           for (const id of open.proposals) {
             if (!proposals.find((p) => p.id === id)?.voters.includes(me)) continue;
-            withdrawn += await timed('withdraw', { proposal: id }, () => perspective.rejectFlowProposal(id));
+            // The engine answers with how many links went; the caller had one vote on the proposal.
+            const links = await timed('withdraw', { proposal: id }, () => perspective.rejectFlowProposal(id));
+            if (links) asked = true;
+          }
+          if (asked) withdrawn += 1;
+          // Votes against and abstentions are the caller's too.
+          const other = await ownOtherVotes(perspective, open.proposals, me);
+          if (other.length) {
+            await perspective.removeLinks(other);
+            withdrawn += other.length;
           }
         }
       } finally {

@@ -14,9 +14,9 @@ import { TaskState } from './TaskState';
 import { TypeStyle } from './TypeStyle';
 import { WeNode } from './WeNode';
 
-@Model({ name: 'Space' })
+@Model({ name: 'Space', namespace: 'we://' })
 export class Space extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://space' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://Space' })
   flag: string = '';
 
   @Property({ through: 'we://uuid' })
@@ -93,6 +93,17 @@ export class Space extends WeNode {
    */
   @Property({ through: 'we://slot_views' })
   slotViews?: unknown;
+
+  /**
+   * The views the space has put in its sidebar's Space list, under the Feed and the calls, in order
+   * — each as `<slot id>|<view id>`, the pair a view row names. Every member sees the same list: what the
+   * space lists is a fact about the space, as `enabledViews` is. Not `enabledViews`: that list is the
+   * space's routable sections, and a slot's view is not one — a view a slot shows has no section of
+   * its own, and putting its id there would add a tab. A value rather than a relation, for the same
+   * reason as there: the ids come from a registry, not from records in the space. Empty means none placed.
+   */
+  @Property({ through: 'we://placed_views' })
+  placedViews?: unknown;
 
   /**
    * Which candidate models a new collection here starts out interpreting — a call, a channel, the
@@ -250,7 +261,7 @@ export class Space extends WeNode {
    * of these; this is what they fall back to. The same shape as `taskStates` — a vocabulary
    * decision, one record per fact, so two people colouring two kinds at once are two writes.
    *
-   * The predicate is the record's own flag value, as `we://signal` is for a node's signals.
+   * The predicate is `we://type_style`, the way `we://signal` is for a node's signals.
    */
   @HasMany(() => TypeStyle, { through: 'we://type_style' })
   typeStyles: string[] = [];

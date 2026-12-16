@@ -288,6 +288,11 @@ export interface DesignSystemProps {
   overflowY?: Overflow;
   scrollbarWidth?: ScrollbarWidth;
   scrollbarGutter?: ScrollbarGutter;
+  /**
+   * CSS `zoom`: draws the element and everything in it at this scale — text, icons, padding and
+   * gaps together — while it keeps the width its parent gives it. `0.7` makes a dense panel.
+   */
+  zoom?: number | string;
   zIndex?: ZIndexValue;
   position?: Position;
   top?: string;

@@ -2,28 +2,31 @@
  * Shared Ground reads as the validator and the bundle reader read a cartridge: every template valid
  * once its own Signature shape is known, every part valid, and the example a bundle with no problems.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 import {
   buildValidationContext,
+  bundleNameSources,
+  contextData,
   readBundle,
   type TemplateSchema,
   validateSemantic,
+  withBundle,
   withEntities,
 } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
+import { toBundle } from '../../cartridge.ts';
 import { toExampleEntry } from '../index.ts';
 import { sharedGround } from './index.ts';
 
-const contextData = JSON.parse(
-  readFileSync(resolve(import.meta.dirname, '../../../../../ai-context/context.json'), 'utf-8'),
-);
 const context = withEntities(
   buildValidationContext(contextData),
   sharedGround.cartridge.shapes.map((shape) => shape.name),
 );
+
+// As the bundle carries them: every name they use listed, the bundle's own included.
+const bundle = toBundle(sharedGround.cartridge);
+const asCarried = withBundle(context, bundleNameSources(bundle));
 
 const errorsOf = (template: TemplateSchema) =>
   validateSemantic(template, context)
@@ -32,8 +35,12 @@ const errorsOf = (template: TemplateSchema) =>
 
 describe('the Shared Ground example', () => {
   it('has valid templates once its Signature shape is known', () => {
-    const { spaceTemplate, views } = sharedGround.cartridge;
-    expect([spaceTemplate, ...views].flatMap(errorsOf)).toEqual([]);
+    const errors = (bundle.templates ?? []).flatMap((template) =>
+      validateSemantic(template, asCarried)
+        .errors.filter((e) => e.severity === 'error')
+        .map((e) => `${template.id}: ${e.path}: ${e.message}`),
+    );
+    expect(errors).toEqual([]);
   });
 
   it('has valid parts, each with a sample to draw', () => {

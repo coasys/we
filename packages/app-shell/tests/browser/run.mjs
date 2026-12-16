@@ -12,6 +12,7 @@
  *
  * Environment:
  * - `WE_BROWSER_ONLY=<text>` — run only the cases whose file name contains it.
+ * - `WE_BROWSER_PART=<n>/<parts>` — run only part n of the case files (every parts-th, from the nth).
  * - `WE_BROWSER_SHOTS=<dir>` — let a case photograph the page (`screenshot(label)`); off otherwise.
  * - `WE_BROWSER_CPU=1` — profile each case and print where the time went.
  * - `WE_BROWSER_CHAIN`, `WE_BROWSER_MEASURE`, `WE_BROWSER_DUMP` — layout diagnostics; see below.
@@ -211,7 +212,17 @@ async function main() {
 
   // `WE_BROWSER_ONLY=themeLab` runs the cases whose file name contains it, for iterating on one.
   const only = process.env.WE_BROWSER_ONLY;
-  const files = (await readdir(join(HERE, 'cases'))).filter((f) => f.endsWith('.mjs') && (!only || f.includes(only)));
+  // `WE_BROWSER_PART=2/3` runs the second of three parts of the case files, for CI's parallel jobs.
+  const [part, parts] = (process.env.WE_BROWSER_PART ?? '1/1').split('/').map(Number);
+  const files = (await readdir(join(HERE, 'cases')))
+    .filter((f) => f.endsWith('.mjs') && (!only || f.includes(only)))
+    .sort()
+    .filter((_, index) => index % parts === part - 1);
+  // A part that cannot be, or a filter that matches nothing, would otherwise pass with no case run.
+  if (!(Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts)) {
+    throw new Error(`WE_BROWSER_PART must be <n>/<parts> with 1 <= n <= parts, not "${process.env.WE_BROWSER_PART}"`);
+  }
+  if (files.length === 0) throw new Error('No browser case to run: check WE_BROWSER_ONLY and WE_BROWSER_PART.');
   let failures = 0;
   for (const file of files) {
     const mod = await import(join(HERE, 'cases', file));

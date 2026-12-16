@@ -17,7 +17,7 @@ in-memory backend compiles into row-backed entities and the schema validator
 reads. Regenerate it when a model changes; CI diffs it.
 
 **Before adding or changing a model, read [`CONVENTIONS.md`](./CONVENTIONS.md)**
-— entities vs blocks, predicate naming, `@Flag`, WeNode, and the
+— entities vs blocks, predicate naming, the type statement, WeNode, and the
 `Model.create()` pattern.
 
 Tests: `pnpm --filter @we/entities test`.

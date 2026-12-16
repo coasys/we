@@ -240,7 +240,6 @@ const SIGHTING = {
           seenAt: { type: 'string', predicate: 'we://shape/sighting/seen_at' },
         },
         relations: {},
-        flag: { predicate: 'we://flag', value: 'we://shape/sighting' },
         extractable: true,
       },
     },
@@ -366,10 +365,16 @@ const CARD_B = 'urn:example:placement-b';
   Each world below is the garden with its roles, its rules and its maker set one way, read by the
   viewing person, who is a member there.
 */
-const grant = (id: string, role: string, agent: string, revoked = false): WorldRecord => ({
+const grant = (id: string, role: string, agent: string): WorldRecord => ({
   entity: 'RoleGrant',
   id: `urn:example:grant-${id}`,
-  fields: { role, agent, ...(revoked ? { revokedAt: '2026-01-01T00:00:00.000Z' } : {}) },
+  fields: { role, agent },
+});
+/** The grant `grant(id, …)` made, taken back. */
+const revocation = (id: string): WorldRecord => ({
+  entity: 'RoleRevocation',
+  id: `urn:example:revocation-${id}`,
+  fields: { grant: `urn:example:grant-${id}` },
 });
 const role = (slug: string, name: string): WorldRecord => ({
   entity: 'Role',
@@ -387,7 +392,7 @@ const COUNCIL_RULES = {
   permissions: [
     { action: '*', by: ['member'] },
     { action: 'Policy.edit', by: [{ role: 'council' }] },
-    ...['Role', 'RoleGrant'].flatMap((entity) =>
+    ...['Role', 'RoleGrant', 'RoleRevocation'].flatMap((entity) =>
       ['create', 'edit', 'delete'].map((verb) => ({ action: `${entity}.${verb}`, by: [{ role: 'admin' }] })),
     ),
   ],
@@ -519,7 +524,7 @@ export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
   'made-no-admins': governed([]),
   'made-another-admins': governed([grant('ada', 'admin', ADA)]),
   'member-open': governed([], ADA),
-  'admin-revoked': governed([grant('mine', 'admin', ME, true), grant('ada', 'admin', ADA)], ADA),
+  'admin-revoked': governed([grant('mine', 'admin', ME), revocation('mine'), grant('ada', 'admin', ADA)], ADA),
   'admin-frozen': governed(
     [
       grant('mine', 'admin', ME),
@@ -818,6 +823,24 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: PANELS,
     action: 'viewState.closePanel',
     args: [{ $read: ['viewState.panelInstances', 0, 'id'] }],
+  }),
+  c({
+    id: 'view-state.drag-panel-unpressed',
+    contract: 'view-state',
+    note: 'A panel is dragged out by a press and opened where the pointer is released: called with none held, it opens no instance and follows no pointer.',
+    address: '/space/garden',
+    observe: PANELS,
+    action: 'viewState.dragPanel',
+    args: ['inspector', { record: 'urn:example:post' }, { x: 10, y: 20, pointerId: 1 }],
+  }),
+  c({
+    id: 'view-state.reveal-panel-none',
+    contract: 'view-state',
+    note: 'Revealing a page that is not open opens nothing: a second page is only ever opened by openPanel or a drag.',
+    address: '/space/garden',
+    observe: PANELS,
+    action: 'viewState.revealPanel',
+    args: ['inspector', { record: 'urn:example:post' }],
   }),
   c({
     id: 'view-state.scroll-to-id',
@@ -1602,6 +1625,26 @@ export const CONTRACT_CASES: ContractCase[] = [
     args: ['signoff', T2, 'agreed'],
   }),
   c({
+    id: 'workflows.reject',
+    contract: 'workflows',
+    note: 'Voting against a move somebody else asked for is recorded beside their ask, and the move still waits.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.reject',
+    args: ['signoff', T2, 'agreed'],
+  }),
+  c({
+    id: 'workflows.abstain',
+    contract: 'workflows',
+    note: 'Abstaining on a move somebody else asked for is neither for nor against it: the move still waits.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.abstain',
+    args: ['signoff', T2, 'agreed'],
+  }),
+  c({
     id: 'workflows.withdraw',
     contract: 'workflows',
     note: 'Taking back this person’s own ask leaves nothing waiting on the record.',
@@ -2003,6 +2046,13 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'The policy of the space on screen as this person reads it: the rules, and the roles they hold.',
     address: '/space/garden',
     observe: ['spaceSettings.policy'],
+  }),
+  c({
+    id: 'space-settings.wirings',
+    contract: 'space-settings',
+    note: 'Which roles fill each installed app’s slots in the space on screen: none here, since no app in it declares any.',
+    address: '/space/garden',
+    observe: ['spaceSettings.wirings'],
   }),
   ...(
     [
