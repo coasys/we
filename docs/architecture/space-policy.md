@@ -87,8 +87,12 @@ version. The one in force is worked out by `policyInForce`:
   are append-only (`EntitySchema.appendOnly`): every write passes `checkEntityWrite`, which refuses
   an edit, a delete or a relation change on either under every preset, with the reason
   `append-only`. A grant was held from when it was made until the earliest revocation naming it.
-- A version that does not parse is skipped. Within one, a permission that does not parse is dropped,
-  which can only ever allow less.
+- A version that does not parse is skipped. Within one, a permission that is not well formed (an
+  unknown key or actor, a `when` of the wrong shape) is closed: it still names its action and allows
+  nobody, so no wildcard reaches the action. Where its action is not one either, no wildcard in the
+  version allows anything. `readPolicy` and `validatePolicy` ask the same check of each permission.
+- If that leaves nobody who may change the rules, and they are not frozen, admins may, so a space can
+  always repair them. Changing one rule keeps the closed ones closed until each is replaced or removed.
 
 A policy carries a `format`. One written in a newer format than this code reads refuses every write
 in the space, with a message asking the person to update, rather than being guessed at.
