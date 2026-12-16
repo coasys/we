@@ -18,12 +18,32 @@ import type { CardShape, NodeStyle } from './style';
  * possible later without rewriting the plugins that produce these.
  */
 export interface NodeVisual {
-  shape: 'circle' | 'rect' | 'card' | 'template';
+  shape: 'circle' | 'rect' | 'card' | 'chip' | 'template';
   /** Radius for a mark; half-height for a box. A card uses `width`/`height` instead. */
   size: number;
-  /** Card geometry, in world units. Present only for `shape: 'card'`. */
+  /** Box geometry, in world units. Present only for `shape: 'card'` and `shape: 'chip'`. */
   width?: number;
   height?: number;
+  /** What a chip draws before its label. See `NodeStyle.lead`. Absent is nothing. */
+  lead?: 'dot' | 'initials' | 'mark';
+  /** The letters a chip's `initials` lead shows. */
+  initials?: string;
+  /** The glyph a `mark` lead draws. See `NodeStyle.mark`. */
+  mark?: string;
+  /** How a chip is filled. See `NodeStyle.fill`. Absent is `tint`. */
+  fill?: 'tint' | 'solid' | 'surface';
+  /** A chip's second line. See `NodeStyle.detail`. */
+  detail?: string;
+  /** Quiet text after a chip's label. See `NodeStyle.meta`. */
+  meta?: string;
+  /** Letters at a chip's trailing end. See `NodeStyle.badge`. */
+  trailing?: string;
+  /** First letters of a chip's people. See `NodeStyle.avatars`. */
+  avatars?: string[];
+  /** See `NodeStyle.accent`. */
+  accent?: 'edge';
+  /** See `NodeStyle.labelWeight`. */
+  labelWeight?: number;
   color: string;
   borderColor?: string;
   borderWidth?: number;

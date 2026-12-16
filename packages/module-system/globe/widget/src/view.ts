@@ -31,6 +31,27 @@ export const FIT_SETTLE_MS = 250;
  */
 export const altitudeForZoom = (zoom: number) => 20_000_000 * 2 ** (1.4 - zoom);
 
+/** The zoom a camera this high above the ground sees, the inverse of {@link altitudeForZoom}. */
+export const zoomForAltitude = (metres: number) => 1.4 - Math.log2(Math.max(1, metres) / 20_000_000);
+
+const round = (value: number, places: number) => Math.round(value * 10 ** places) / 10 ** places;
+
+/**
+ * What `onView` is handed, from what an engine measured: rounded to about a metre, so a view that has
+ * not really moved compares equal and a template's state is not written for nothing.
+ */
+export function viewEventOf(area: GeoBounds, centre: { longitude: number; latitude: number }, zoom: number) {
+  return {
+    west: round(area.west, 5),
+    south: round(area.south, 5),
+    east: round(area.east, 5),
+    north: round(area.north, 5),
+    longitude: round(centre.longitude, 5),
+    latitude: round(centre.latitude, 5),
+    zoom: round(zoom, 2),
+  };
+}
+
 /** What a globe is asked to look at: a point and how close, or an area to fill the view with. */
 export type LookAt = { longitude: number; latitude: number; zoom: number } | GeoBounds;
 

@@ -7,6 +7,7 @@
  */
 export { cellShape, groupByCell, groupByKey, hexResolution, MAX_HEX_RESOLUTION, reduce, type Group } from './aggregate';
 export {
+  circlePolygon,
   findArea,
   indexAreas,
   loadAreas,
@@ -50,7 +51,7 @@ export {
   paletteOf,
 } from './heat';
 export { cellAt, cellOutline, cellsAround, type GridPlan, gridPlan, primaryResolution, viewRadiusMetres } from './grid';
-export { arcPositions, distance, EARTH_RADIUS, isLonLat, type LonLat, type LonLatHeight } from './geo';
+export { arcPositions, distance, EARTH_RADIUS, isLonLat, type LonLat, type LonLatHeight, normaliseArea } from './geo';
 export { forwardingHandlers, LayerSet, type LayerSetOptions, optionsEqual } from './layerSet';
 export type {
   Aggregate,

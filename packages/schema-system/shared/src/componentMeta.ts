@@ -274,6 +274,7 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   letterSpacing: 'typography',
   textDecoration: 'typography',
   textTransform: 'typography',
+  fontStretch: 'typography',
   whiteSpace: 'typography',
   overflowWrap: 'typography',
 };

@@ -49,12 +49,17 @@ export const schemaMap: SchemaNode = {
 export interface KnowledgeMapOptions {
   /** The entity type the map is seeded from and highlights. */
   entity: string;
+  /** Which of them, as a query's `where` says it. */
+  where?: Record<string, unknown>;
 }
 
 export const knowledgeMap = (opts: KnowledgeMapOptions): SchemaNode => ({
   type: 'GraphView',
   props: {
-    seeds: { source: 'query', options: { entity: opts.entity, limit: 60 } },
+    seeds: {
+      source: 'query',
+      options: { entity: opts.entity, ...(opts.where ? { where: opts.where } : {}), limit: 60 },
+    },
     expansion: { defaultDepth: 1, direction: 'both', limit: 25, maxNodes: 600 },
     layout: { type: 'force' },
     nodeStyle: [
