@@ -16,6 +16,7 @@ const VERTICALS = [
   ['v4', './v4-decide-flow.e2e.mjs'],
   ['v5', './v5-build-agent.e2e.mjs'],
   ['v6', './v6-interfaces-feed.e2e.mjs'],
+  ['v7', './v7-live-space.e2e.mjs'],
 ];
 
 // A name that is not a vertical would run fewer verticals than asked for, or none, and still pass.

@@ -109,6 +109,18 @@ export interface SchemaPort {
    */
   foreignSchemas(dataset: DatasetHandle): Promise<EntityManifestEntry[]>;
   /**
+   * Announce a change to the schemas a dataset holds — a model registered, changed or removed by
+   * another member or another device, or by this agent. The same question `foreignSchemas`, `shapes.list`
+   * and a query's class lookup answer, asked live: a reader that read them once at open calls this
+   * and reads again on each announcement.
+   *
+   * `onChange` is not called for what the dataset held when the watch began, and may be called
+   * several times for one change (a model arrives as several writes), so a reader coalesces. Resolves
+   * with the stop function once watching has begun; rejects when it cannot begin. Absent on a
+   * backend whose datasets have one writer, where nothing changes but by this agent's own call.
+   */
+  watchSchemas?(dataset: DatasetHandle, onChange: () => void): Promise<() => void>;
+  /**
    * The read half of `foreignSchemas`: the same manifest entries, with nothing registered.
    *
    * An ask is not an adoption. Candidacy questions — what could a call in this space extract —

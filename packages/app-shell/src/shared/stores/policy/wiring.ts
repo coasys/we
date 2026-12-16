@@ -11,6 +11,7 @@
 import { isPolicyRefusal, type WorkflowDefinition } from '@we/backend-shared';
 import { type DatasetProxy, InvolvementType, Role, Wiring } from '@we/entities';
 
+import { followLive } from '../../followLive';
 import { perSpace } from '../../perSpace';
 import { ADMIN_ROLE } from '../../spaceRoles';
 import {
@@ -73,7 +74,29 @@ export function createPolicyWiring(deps: PolicyContext) {
     emptyOnFailure: true,
     quiet: true,
   });
-  here.each();
+  /*
+    Followed, not read once: a wiring is written by whoever sets an app up in the space, and every
+    member's People page draws the slots it fills. The first result is every version, which is what
+    `read` gives; a version another member writes after is applied from the pushed rows. If the
+    watch cannot open, the stored rows are read instead (nothing gating on an empty list here, so an
+    empty answer is also taken).
+  */
+  here.each(({ handle: dataset }) => {
+    followLive(
+      reactivity,
+      async (current) => {
+        await installed(dataset);
+        return current() ? Wiring.query(dataset, {}) : undefined;
+      },
+      {
+        store: 'PolicyStore',
+        what: 'which roles fill each app’s slots',
+        map: (rows: Wiring[]) => rowsOf(rows),
+        apply: setRows,
+        stored: { read: () => read(dataset) },
+      },
+    );
+  });
 
   const wirings = reactivity.memo<WiringView[]>(() =>
     [...wiringsInForce(rows())].map(([bundle, { entries }]) => ({ bundle, slots: entries })),

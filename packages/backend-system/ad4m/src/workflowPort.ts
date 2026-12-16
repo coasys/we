@@ -89,6 +89,7 @@ import { RDF_TYPE } from './iris';
 import { recordMissingMethod } from './missingMethods';
 import { coreEntities, predicateOfRelation, relationOfPredicate } from './relationPredicates';
 import { rpcStatus } from './rpcStatus';
+import { predicateQuestion, watchQuestions } from './schemaWatch';
 
 /** The entities a workflow's records may be: those it names, or any WE declares. */
 const recordEntities = (entities: readonly string[]) => (entities.length ? entities : coreEntities());
@@ -115,6 +116,9 @@ export const AD4M_WORKFLOW_CAPABILITIES: WorkflowCapabilities = {
   contention: 'stall',
 };
 
+/** The register of flows by name: `ad4m://self has_flow <name>`, and `<name> flow_uri <flow>`. */
+const HAS_FLOW = 'ad4m://has_flow';
+const FLOW_URI = 'ad4m://flow_uri';
 const HAS_STATE = 'ad4m://hasState';
 const HAS_TRANSITION = 'ad4m://hasTransition';
 const ACCEPTED_BY = 'ad4m://acceptedBy';
@@ -363,8 +367,8 @@ export function isEditable(flow: SHACLFlow): boolean {
 function registrationLinks(name: string, flowUri: string): Link[] {
   const literal = Literal.from(name).toUrl();
   return [
-    new Link({ source: 'ad4m://self', predicate: 'ad4m://has_flow', target: literal }),
-    new Link({ source: literal, predicate: 'ad4m://flow_uri', target: flowUri }),
+    new Link({ source: 'ad4m://self', predicate: HAS_FLOW, target: literal }),
+    new Link({ source: literal, predicate: FLOW_URI, target: flowUri }),
   ];
 }
 
@@ -1152,6 +1156,11 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
         unsubscribe();
       };
     },
+
+    // The register of flows, and what each flow's states and transitions say: a workflow another
+    // member installed arrives as exactly these links.
+    watchDefinitions: (dataset, onChange) =>
+      watchQuestions(proxy(dataset), [HAS_FLOW, FLOW_URI, HAS_STATE, HAS_TRANSITION].map(predicateQuestion), onChange),
 
     async history(dataset, flowName, record) {
       const perspective = proxy(dataset);

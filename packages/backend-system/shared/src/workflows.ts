@@ -490,6 +490,18 @@ export interface WorkflowPort {
   install(dataset: DatasetHandle, definition: WorkflowDefinition): Promise<void>;
   /** Every workflow in the dataset. */
   list(dataset: DatasetHandle): Promise<WorkflowSummary[]>;
+  /**
+   * Announce a change to which workflows the dataset holds, or to what one defines — a workflow
+   * installed, replaced or removed by another member or device, or by this agent. The live half of
+   * {@link WorkflowPort.list} and {@link WorkflowPort.read}: a reader that listed once at open calls
+   * this and lists again on each announcement. Records moving through a workflow are
+   * {@link WorkflowPort.watch}'s, not this.
+   *
+   * `onChange` is not called for what the dataset held when the watch began, and may be called
+   * several times for one change, so a reader coalesces. Resolves with the stop function once
+   * watching has begun. Absent on a backend whose datasets have one writer.
+   */
+  watchDefinitions?(dataset: DatasetHandle, onChange: () => void): Promise<() => void>;
   /** One workflow's definition, or `null` when there is none by that name. */
   read(dataset: DatasetHandle, workflow: string): Promise<WorkflowDefinition | null>;
   /**

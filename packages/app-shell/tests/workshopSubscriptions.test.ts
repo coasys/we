@@ -192,10 +192,11 @@ describe('what the stores follow on the Workshop', () => {
 
     // Every reader asking a question another already asks shares its subscription.
     for (const at of [atBoot, onAnotherSpace]) expect(at.totalSubscriptions).toBeLessThanOrEqual(at.totalReaders);
-    // 16: the roles are three live reads (roles, grants and the revocations taking grants back), so a
-    // role taken away by another member is taken away here at once.
-    expect(atBoot.totalSubscriptions).toBeLessThanOrEqual(16);
-    expect(onAnotherSpace.totalSubscriptions).toBeLessThanOrEqual(16);
+    // 17: the roles are three live reads (roles, grants and the revocations taking grants back), so a
+    // role taken away by another member is taken away here at once; and the wirings, which say which
+    // roles fill an app's slots, are a fourth, so an app another member sets up fills them here.
+    expect(atBoot.totalSubscriptions).toBeLessThanOrEqual(17);
+    expect(onAnotherSpace.totalSubscriptions).toBeLessThanOrEqual(17);
     // The person's own records at home: the space on screen's markers, the mute list and the space
     // preferences, one subscription each.
     expect(atBoot.subscriptions.ReadMarker).toBe(1);

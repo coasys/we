@@ -140,6 +140,10 @@ only Close. Decided by content, not version — the install record keeps a diges
 `shapeId: we://shapes/bundle/<id>/<name>` so it never adds one twice), installs its workflows through
 `WorkflowPort` (after the record types they are about; installing one again writes only what
 differs), and switches its sections on.
+Another member who already has the space open sees the result without reloading: the record types,
+the workflows and the app's slots are read live while a space is open (`SchemaPort.watchSchemas`,
+`WorkflowPort.watchDefinitions`; see
+[the decision](./decisions/2026-12-16-shared-space-data-is-read-live.md)).
 A space that already has a record type of the same name it did not get from this app is not set up
 at all — sections reading somebody else's `Species` would draw its records as though they were this
 app's — and says so. That is decided per space, never at install: installing writes only to a

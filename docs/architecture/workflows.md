@@ -65,6 +65,10 @@ backend enforces it:
 - **`list`, `read`, `remove`**; `remove` refuses while any record is going through the workflow, because
   those records would be left with nothing to move them and a workflow made later under the same name
   could pick them up.
+- **`watchDefinitions`** (optional) says when a workflow is installed, changed or removed in the space,
+  by anyone — not when a record moves, which is `watch`'s. A store that listed the workflows at open
+  reads the list again on it. A backend with one writer omits it — the in-memory backend does. See
+  [the decision](./decisions/2026-12-16-shared-space-data-is-read-live.md).
 
 What is **not** in the contract: a record's own run and proposal ids, an entry state, a state not yet
 derived here. Those are how a peer-to-peer backend works, and they stay in its adapter. A run opened

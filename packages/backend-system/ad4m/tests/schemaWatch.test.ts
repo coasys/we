@@ -1,0 +1,122 @@
+/**
+ * Watching a perspective's schemas and workflows for change — what lets a space that is already open
+ * see a model or a workflow another member installed.
+ *
+ * The perspective is a hand-driven stand-in with the shape of the executor's live question: it
+ * answers once as the rows are (`initial`), pushes when a test says the rows changed, and records
+ * whether it was disposed.
+ */
+import { describe, expect, it, vi } from 'vitest';
+
+import { predicateQuestion, WATCHED_SCHEMA_PREDICATES, watchQuestions, watchSchemaLinks } from '../src/schemaWatch';
+import { createAd4mWorkflowPort } from '../src/workflowPort';
+
+type Snapshot = { status: 'ready' | 'failed'; initial: boolean };
+
+function perspectiveOf(options: { failAt?: number } = {}) {
+  const questions: string[] = [];
+  const listeners: ((snapshot: Snapshot) => void)[] = [];
+  const disposed: number[] = [];
+  const perspective = {
+    liveSparql(question: string) {
+      const index = questions.push(question) - 1;
+      const first =
+        options.failAt === index ? Promise.reject(new Error('executor unreachable')) : Promise.resolve(undefined);
+      first.catch(() => undefined);
+      return {
+        first,
+        subscribe(listener: (snapshot: Snapshot) => void) {
+          listeners[index] = listener;
+          // Opened: the rows as they are.
+          listener({ status: 'ready', initial: true });
+          return () => {};
+        },
+        dispose: () => void disposed.push(index),
+      };
+    },
+  };
+  return {
+    perspective: perspective as never,
+    questions,
+    disposed,
+    /** The rows of question `index` changed. */
+    change: (index: number) => listeners[index]!({ status: 'ready', initial: false }),
+    fail: (index: number) => listeners[index]!({ status: 'failed', initial: false }),
+  };
+}
+
+describe('watching a perspective’s schemas', () => {
+  it('asks one question per predicate an install writes, and the shapes themselves', async () => {
+    const fake = perspectiveOf();
+    const stop = await watchSchemaLinks(fake.perspective, vi.fn());
+
+    expect(fake.questions).toHaveLength(WATCHED_SCHEMA_PREDICATES.length + 1);
+    for (const predicate of WATCHED_SCHEMA_PREDICATES) {
+      expect(fake.questions).toContain(predicateQuestion(predicate));
+    }
+    stop();
+  });
+
+  it('says nothing for the rows as they are at open, and calls for a read when any change', async () => {
+    const fake = perspectiveOf();
+    const onChange = vi.fn();
+    const stop = await watchSchemaLinks(fake.perspective, onChange);
+    expect(onChange).not.toHaveBeenCalled();
+
+    fake.change(0);
+    fake.change(3);
+
+    expect(onChange).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it('does not call for a read on an answer that failed', async () => {
+    const fake = perspectiveOf();
+    const onChange = vi.fn();
+    const stop = await watchSchemaLinks(fake.perspective, onChange);
+
+    fake.fail(1);
+
+    expect(onChange).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('lets go of every question when stopped, and hears nothing after', async () => {
+    const fake = perspectiveOf();
+    const onChange = vi.fn();
+    const stop = await watchSchemaLinks(fake.perspective, onChange);
+
+    stop();
+    fake.change(0);
+
+    expect(fake.disposed.sort((a, b) => a - b)).toEqual(fake.questions.map((_, i) => i));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('lets go of the questions that opened when one cannot', async () => {
+    const fake = perspectiveOf({ failAt: 2 });
+
+    await expect(watchQuestions(fake.perspective, ['a', 'b', 'c', 'd'], vi.fn())).rejects.toThrow(
+      'executor unreachable',
+    );
+
+    expect(fake.disposed.sort((a, b) => a - b)).toEqual([0, 1, 2, 3]);
+  });
+});
+
+describe('watching a perspective’s workflows', () => {
+  it('asks for a read when the register of flows, a state or a transition changes', async () => {
+    const fake = perspectiveOf();
+    const onChange = vi.fn();
+
+    const stop = await createAd4mWorkflowPort().watchDefinitions!(fake.perspective, onChange);
+    expect(fake.questions).toHaveLength(4);
+    expect(onChange).not.toHaveBeenCalled();
+
+    fake.change(2);
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    stop();
+    expect(fake.disposed).toHaveLength(4);
+  });
+});

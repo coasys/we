@@ -15,6 +15,7 @@ import {
   Role,
   RoleGrant,
   Space,
+  Wiring,
 } from '@we/entities';
 import type { Setter } from '@we/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -217,6 +218,23 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(roles.store.myRoles()).toEqual([]);
     expect(roles.store.canAdministerCurrentSpace()).toBe(false);
     await expect(roles.store.createRole({ name: 'Moderator' })).rejects.toThrow(/administers/);
+  });
+
+  it('follows the wirings live: an app another member set up fills its slots on this screen', async () => {
+    const built = await build();
+    const { h, roles } = built;
+    await enter(built, 'ds-a');
+    expect(roles.store.wirings()).toEqual([]);
+    const handle = (await h.datasets.get('ds-a')).handle;
+    // What `wireApp` writes on the other member's device, arriving here as a synced record.
+    await Wiring.create(handle, {
+      bundle: 'project-management',
+      slots: [{ slot: 'reviewer', kind: 'role', hint: 'Who signs a piece off', to: ADMIN_ROLE, uses: [] }],
+    });
+    await flush();
+    expect(roles.store.wirings().map((w) => [w.bundle, w.slots.map((s) => [s.slot, s.to])])).toEqual([
+      ['project-management', [['reviewer', ADMIN_ROLE]]],
+    ]);
   });
 
   it('names a role, refuses one the space already has, and gives and takes it', async () => {
