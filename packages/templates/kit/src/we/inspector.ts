@@ -1654,6 +1654,42 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                 },
               },
             },
+            /*
+            The record's own page — the way from the inspector to the full view, now that pressing a card
+            only selects it and a double-click opens this panel. The id goes in as a query value, which
+            the address encodes: an interpreted record's id holds encoded parts of its own, and written
+            into the path by hand it came back decoded once too often and the page found no record.
+            Not for a line, which has no page of its own.
+          */
+            {
+              type: '$if',
+              props: {
+                condition: { $: `count(local.card) && !(${IS_RELATIONSHIP})` },
+                then: {
+                  type: 'we-tooltip',
+                  props: { content: 'Open the full page' },
+                  children: [
+                    {
+                      type: 'we-button',
+                      props: {
+                        size: 'sm',
+                        square: true,
+                        variant: 'ghost',
+                        label: 'Open the full page',
+                        onClick: {
+                          $invoke: 'navigation.navigate',
+                          args: [
+                            { $: `navigation.spacePath + '/record/' + ${CARD_TYPE}` },
+                            { $: `{ query: { id: ${CARD_ID} }, keep: false }` },
+                          ],
+                        },
+                      },
+                      children: [{ type: 'we-icon', props: { name: 'arrows-out-simple' } }],
+                    },
+                  ],
+                },
+              },
+            },
             // Put away, where the inspector is a lane of the page rather than a panel with its own close.
             ...(close
               ? [

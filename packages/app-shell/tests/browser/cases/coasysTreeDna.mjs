@@ -3,7 +3,8 @@
  * headings, in order: Shapes (its classes), Flows (the flows written) and Views. A shape is a leaf: its
  * records are on its page, not rows under it. A flow put away is not listed, WE's plumbing and built-in
  * blocks are not shapes of the space, and there are no list rows for record types, templates, the
- * policy or the flows in progress.
+ * policy or the flows in progress. The Look section below holds templates and themes, so its rows are
+ * left out of what is read here.
  *
  * Rows are opened by setting `open` on them, as the tree's own state would; choosing one would also
  * navigate, which this case has nowhere to do.
@@ -31,6 +32,7 @@ export async function check({ evaluate, screenshot }) {
   await evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
   const shown = await evaluate(() =>
     [...document.querySelectorAll('we-tree-item')]
+      .filter((i) => i.closest('we-tree')?.label !== 'Look' && i.closest('we-tree')?.getAttribute('label') !== 'Look')
       .filter((i) => i.getBoundingClientRect().height > 0)
       .map((i) => [...i.children].find((c) => c.getAttribute('slot') !== 'children')?.textContent?.trim() ?? ''),
   );

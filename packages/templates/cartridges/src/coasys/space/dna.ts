@@ -62,6 +62,8 @@ const MODELS_GROUP = `{ key: 'models', label: '${SOCIAL_DNA_LABELS.models}', cla
 export const CLASS_GROUPS = `[${MODELS_GROUP}]`;
 /** The flows a record can go through: written, not put away — Social DNA's Flows. */
 export const FLOW_DEFINITIONS = 'workflows.list.filter(f, !f.archived)';
+/** The social DNA bundles installed: each `{ id, name, version, shapes, flows, views }`. */
+export const BUNDLES = 'weApp.bundles.installed';
 /** Whoever administers the space may write its flows. */
 export const CAN_EDIT_FLOWS = 'workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace';
 
