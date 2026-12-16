@@ -18,7 +18,7 @@ A **bundle** is a whole app as one JSON file of format `we-bundle`. It can hold 
 8. `setUpForApp` sets a space up for an app: record types, workflows and views, in that order.
 9. `syncBundleOperations` registers the declared operations of each bundle that the agent has under `<bundle id>.<name>`, and withdraws them when the bundle goes. `judgeBundle` refuses a bundle whose operations fail the static checks.
 
-**Cartridges.** `@we/template-cartridges` holds the cartridges, such as `coasys`, `field-guide`, `tool-library` and the examples. `pnpm --filter @we/template-cartridges bundle` writes them to `bundles/<id>.bundle.json` at the repository root, as build output that git ignores. `generate-bundles` writes the bundles that the seed names into `seedBundles.generated.ts`, and its `examples` into `seedExamples.generated.ts`. WE's own seed names two bundles, `coasys` and `project-management`.
+**Cartridges.** `@we/template-cartridges` holds the cartridges, such as `coasys`, `field-guide`, `tool-library` and the examples. `pnpm --filter @we/template-cartridges build` writes them to `bundles/<id>.bundle.json` at the repository root, as build output that git ignores. `generate-bundles` writes the bundles that the seed names into `seedBundles.generated.ts`, and its `examples` into `seedExamples.generated.ts`. WE's own seed names two bundles, `coasys` and `project-management`.
 
 A bundle's record types become [shapes](../../data/spaces/shapes.md) of the space (`ShapeStore.addRecordTypes`).
 

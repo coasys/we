@@ -26,7 +26,7 @@ A reader must be able to stop at any level and hold a correct, if coarse, pictur
 
 - A page with children is a folder with a `README.md`: `hosts/targets/README.md`. A leaf is a file in its parent's folder: `hosts/targets/web.md`.
 - File and folder names are lowercase kebab-case: `build-freshness.md`, `targets/development/`.
-- A name does not repeat its parent's name: `hosts/targets/electron/main-process.md`, not `hosts/targets/electron/electron-main-process.md`. The page title may still use the full name ("Main process").
+- A name does not repeat its parent's name: `hosts/targets/electron/main-process.md`, whose file name does not say `electron` again. The page title may still use the full name ("Main process").
 - `GLOSSARY.md` defines every WE term a page uses. General technical terms (JSON Schema, Lit, Electron) and AD4M terms that WE uses in their AD4M meaning (perspective, executor) keep their usual meaning and have no entry. This file, `CONVENTIONS.md`, holds the rules.
 
 ## Links

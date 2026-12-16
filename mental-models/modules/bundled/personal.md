@@ -2,7 +2,7 @@
 
 The notes module (`@we/module-notes`) and the Pocket (`@we/module-pocket`) are agent-scoped: `manifest.scope` and `entities.scope` are `'agent'`, and their data is in the agent's personal space, which they reach through the `agentData` kernel. A note is private and the same in every space. The Pocket holds references to things from any space, in folders.
 
-**Why:** A panel that gathers from many spaces has no one space to be enabled in, and its contents are nobody else's business. So the agent turns these modules on and off in Settings → Modules, and no space can turn them on or off for the agent (`pocket/src/index.ts` header). Both modules own the container and not the content: a note is a post's own shape, and a Pocket item is an address (`notes/src/index.ts` header).
+**Why:** A panel that gathers from many spaces has no one space to be enabled in, and its contents are nobody else's business. So the agent turns these modules on and off in Settings → Modules, and no space can turn them on or off for the agent (`pocket/src/index.ts` header). Both modules own the container and not the content: a note is a post's own shape, and a Pocket item is an address (`packages/module-system/notes/src/index.ts` header).
 
 **Parent:** [Bundled modules](README.md)
 

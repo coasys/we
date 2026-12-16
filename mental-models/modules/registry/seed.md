@@ -27,7 +27,7 @@ The generated files of the default seed are build output in the app shell's regi
 
 At run time, `PlatformProvider` calls `initializeIntegrations` ([Providers](../../hosts/boot/providers.md)), which gives the parsed seed to `provideSeed`, and `seedModuleIds(seed)` gives the ids to `activateSeedModules`. An id that the build does not contain is reported as missing. The seed's top-level `settings` is the `deployment` level of [module settings](../contract/settings.md).
 
-`seed-examples/` has two starting seeds (`we-native`, `we-with-apps`), and `seeds/` has other deployments' seeds. `packages/app-shell/src/seed/` is the `we-seed` command line tool: `validateSeed`, `loadSeed`, and `SeedProcessor`, which generates integration code for a seed's embedded apps.
+`seed-examples/` has two starting seeds (`we-native`, `we-with-apps`), and `seeds/` has other deployments' seeds.
 
 </details>
 
@@ -38,7 +38,6 @@ At run time, `PlatformProvider` calls `initializeIntegrations` ([Providers](../.
 - [packages/app-shell/scripts/generateModuleRegistry.mjs](../../../packages/app-shell/scripts/generateModuleRegistry.mjs): the generator, which writes `bundledModules.generated.ts`.
 - [packages/app-shell/src/shared/seedModules.ts](../../../packages/app-shell/src/shared/seedModules.ts): `seedModuleEntry`, `seedModuleIds`, `seedDefaultEnabledModules`.
 - [scripts/seed.cjs](../../../scripts/seed.cjs), [scripts/validate-seed.cjs](../../../scripts/validate-seed.cjs), [scripts/seed-vite.mjs](../../../scripts/seed-vite.mjs): which seed, its checks, and the build's view of it.
-- [packages/app-shell/src/seed/](../../../packages/app-shell/src/seed): the `we-seed` tool and its [README](../../../packages/app-shell/src/seed/README.md).
 - [seed-examples/](../../../seed-examples), [seeds/](../../../seeds): other seeds.
 - [docs/getting-started/seed-system.md](../../../docs/getting-started/seed-system.md): the seed system guide.
 - [scripts/create-module.mjs](../../../scripts/create-module.mjs): `pnpm create-module`, which scaffolds a module package.
