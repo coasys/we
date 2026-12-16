@@ -88,7 +88,7 @@ after the removal.
 Implemented by: [`catalogs/core.ts`](../../../packages/schema-system/shared/src/catalogs/core.ts)
 (`buildCoreCatalog`, `catalogChange`, `nextCoreCatalog`), written by
 [`generate.ts`](../../../packages/ai-context/src/generate.ts) from the declarations in
-[`custom-elements.json`](../../../packages/design-system/3-primitives/custom-elements.json) (primitives),
+`packages/design-system/3-primitives/custom-elements.json`, which the build writes (primitives),
 each component's `.types.ts` in [`4-components`](../../../packages/design-system/4-components/) (components),
 [`design-utils`](../../../packages/design-system/utils/src/index.ts) (design-system props),
 [`1-tokens`](../../../packages/design-system/1-tokens/src/) (tokens and roles) and

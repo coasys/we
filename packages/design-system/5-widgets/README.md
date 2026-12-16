@@ -8,8 +8,8 @@ graph view in `graph-system/`), so this package stays small on purpose.
 ## Contents
 
 Currently empty. Its one widget, `CollapsibleSidebar`, was retired once
-`@we/template-kit`'s `railShell`/`railGroup`/`railItem` fragments (see
-`packages/templates/kit/src/layout/rail.ts`) fully replaced what it did — a
+the schema kit's `railShell`/`railGroup`/`railItem` fragments (see
+[`rail.ts`](../../schema-system/kit/src/layout/rail.ts)) fully replaced what it did — a
 node tree can express every customisation a props-in, arrangement-out widget
 cannot. The package stays, ready for the next widget that genuinely needs to
 be generic.

@@ -6,12 +6,15 @@
 export const storePatterns = `
 ## Store Usage Patterns
 
-Reading state — an expression naming the store:
-{ "$": "storeName.property" }
+Templates read and call **host contract members**, named in the Stores section, and never the
+host's own stores (\`spaceStore\`, \`templateStore\`, …), which the validator refuses.
+
+Reading state — an expression naming the member:
+{ "$": "namespace.member" }
 Example: { "$": "navigation.currentPath" }
 
 Calling actions:
-{ "$invoke": "storeName.method", "args": [...] }
+{ "$invoke": "namespace.action", "args": [...] }
 Example: { "$invoke": "navigation.navigate", "args": ["~/"] } (the template's home; see navigation.navigate for where a path is from)
 
 Feature-module stores:
@@ -46,14 +49,14 @@ Conditional rendering from store:
 {
   "type": "$if",
   "props": {
-    "condition": { "$": "navigation.currentPath == '/'" },
+    "condition": { "$": "!count(navigation.templateSegments)" },
     "then": { "type": "we-text", "children": ["Home"] },
     "else": { "type": "we-text", "children": ["Not home"] }
   }
 }
 
 Deriving options from store:
-{ "$": "templateStore.templates.map(t, { name: t.meta.name, icon: t.meta.icon })" }
+{ "$": "appearance.templateOverrideOptions.map(t, { id: t.value, name: t.label })" }
 
 Querying model data:
 {
@@ -70,7 +73,7 @@ Example — Channel list with conversation count and latest conversation:
     "items": {
       "$query": {
         "entity": "Channel",
-        "dataset": { "$": "currentDataset" },
+        "dataset": "$currentDataset",
         "include": {
           "$conversationCount": { "from": "conversations", "count": true },
           "$latestConversation": { "from": "conversations", "order": { "createdAt": "desc" }, "limit": 1 }
@@ -92,7 +95,7 @@ Example — Nested include (Conversations with their messages):
 {
   "$query": {
     "entity": "Conversation",
-    "dataset": { "$": "currentDataset" },
+    "dataset": "$currentDataset",
     "include": {
       "messages": {
         "order": { "createdAt": "desc" },
@@ -108,13 +111,16 @@ section: no untyped relation nested below another.
 
 Relational drill-down (master-detail navigation across entity relations):
 Use routes + a $query \`scope\` when you navigate to a detail route and need only that record's children.
-scope.anchor is the parent entity type; scope.via is its HasMany relation (see externalEntities) whose targets
+scope.anchor is the parent entity type; scope.via is its to-many relation (listed with the dataset's own entities) whose targets
 are the query's entity; scope.anchorId is the parent record's id. The adapter resolves the relation to a
 backend handle, so no protocol details live in the template.
-navigation.segments.N extracts the Nth dynamic path segment (segments splits currentPath by "/").
+navigation.templateSegments[N] is the Nth segment of the path inside this template, counted from its own root.
+(navigation.segments counts from the host's root, so inside a space it starts with "space".)
 
 Example — Channel list → Conversation list:
 {
+  "type": "Column",
+  "children": [{ "type": "$routes" }],
   "routes": [
     {
       "path": "/",
@@ -123,7 +129,7 @@ Example — Channel list → Conversation list:
       "children": [{
         "type": "$each",
         "props": {
-          "items": { "$query": { "entity": "Channel", "dataset": { "$": "currentDataset" } } },
+          "items": { "$query": { "entity": "Channel", "dataset": "$currentDataset" } },
           "as": "channel"
         },
         "children": [{
@@ -147,7 +153,7 @@ Example — Channel list → Conversation list:
             "$query": {
               "entity": "Conversation",
               "scope": { "anchor": "Channel", "via": "conversations", "anchorId": { "$": "navigation.params.id" } },
-              "dataset": { "$": "currentDataset" }
+              "dataset": "$currentDataset"
             }
           },
           "as": "convo"
@@ -164,7 +170,7 @@ Notes:
 - Use include when you need related data displayed inline (e.g. a post with its comments, a channel with its conversation count).
 - Use a scope drill-down when you're on a detail route and want only children belonging to the current record.
 - A detail route takes its record's id from the query, never the path: open it with navigate('~/channels', { query: { id } }) and read navigation.params.id. An id is a URI, so in a path it is several segments and the route never matches.
-- dataset must point to the dataset that holds the data. For external apps (e.g. Flux) opened as a WE space, use { "$": "currentDataset" }.
+- dataset must point to the dataset that holds the data. It is a store path written as a string: for an external app (e.g. Flux) opened as a WE space, "$currentDataset". It also tells the validator the entity is another app's; the alternative is to declare the type in meta.requires.recordTypes.
 - The relation name (in include, or scope.via) is the HasMany field name on the parent entity.
 
 Local state (form with validation):
@@ -251,7 +257,7 @@ Use literal arrays for fixed/sample data:
 
 Use $query or a store read for dynamic data (more common in production):
 { "type": "$each", "props": { "items": { "$query": { "entity": "TextBlock" } }, "as": "post" }, "children": [...] }
-{ "type": "$each", "props": { "items": { "$": "spaceStore.posts" }, "as": "post" }, "children": [...] }
+{ "type": "$each", "props": { "items": { "$": "recordTypes.creatable" }, "as": "kind" }, "children": [...] }
 
 Per-item customization inside $each:
 To style or highlight specific items, add a data flag to those items and use $if on the flag inside the template. Do NOT use index == N comparisons — they are fragile, repetitive, and break when items are reordered.

@@ -18,7 +18,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();
 
 function main(): void {
   const id = process.argv[2];
-  const all = Object.values(cartridges).filter((v): v is Cartridge => !!v && typeof v === 'object' && 'shell' in v);
+  const all = Object.values(cartridges).filter(
+    (v): v is Cartridge => !!v && typeof v === 'object' && 'spaceTemplate' in v,
+  );
   const cartridge = all.find((c) => c.id === id);
   if (!cartridge) {
     console.error(`no cartridge "${id}" — have: ${all.map((c) => c.id).join(', ')}`);

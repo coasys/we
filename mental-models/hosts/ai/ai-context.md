@@ -13,7 +13,7 @@
 3. `contractNamespaces` moves each host contract's members out of the stores that hold them into the contract's namespace. `operationCatalog()` lists the declared operations of WE and of the bundled modules.
 4. `assembler.ts` builds the schema reference from the extracted data and the fragments in `src/fragments/` (stores, patterns, rules, routing, panels, theming and others).
 5. The coding-agent reference puts the architecture and the contribution surfaces first, then the schema reference, theming and the developer patterns. `layout.ts` names the file that each section goes to. The root `AGENTS.md` holds the orientation, the rules and an index. An `AGENTS.md` in a folder holds what that folder needs, and `docs/reference/` holds the long tables. `.github/copilot-instructions.md` and `.cursor/rules/we-schema.mdc` are written for the tools that read them.
-6. The schema reference alone goes to `src/schemaContext.ts`, which the [agent tools](agent-tools.md) load as the model's reference. `context.json` holds the structured data. Both are build outputs and are not committed. Generated files in `@we/schema-shared` (`src/generated/`) and the node-prop catalog in `schema-system/conformance/catalog/` give the validator and the renderer the same data.
+6. The schema reference alone goes to `packages/ai-context/src/schemaContext.ts`, which the [agent tools](agent-tools.md) load as the model's reference. `context.json` holds the structured data. Both are build outputs and are not committed. Generated files in `@we/schema-shared` (`src/generated/`) and the node-prop catalog in `schema-system/conformance/catalog/` give the validator and the renderer the same data.
 
 Run it with `pnpm --filter @we/ai-context generate-context`.
 

@@ -263,7 +263,7 @@ export default defineConfig({
         effect.
       */
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['**/node_modules/**', 'tests/**', 'src/**/index.ts', 'src/seed/cli.ts', 'src/seed/examples.ts'],
+      exclude: ['**/node_modules/**', 'tests/**', 'src/**/index.ts'],
       /*
         Still no threshold, deliberately. A gate set to today's number ratchets only by accident,
         and the first honest reading is the input to deciding what to test rather than a line to

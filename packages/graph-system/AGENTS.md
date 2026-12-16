@@ -33,7 +33,7 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - Example: `{ "source": "schema" }`
 - `canvas` — A container's contents at the positions somebody put them. Membership is ordinary containment, so a card composed onto the canvas is found like any child; position comes from Placement records parented to the same canvas, which is why the same note can sit on two canvases in two places. Pair with layout: manual and drag-node { pin: true }, and persist a drop through ops.core.placeCards with the drag's event.cards. Loads nothing until a canvas is chosen.
   - canvas: string — Record id of the canvas (required).
-  - contains: string[] — Types the canvas may hold beyond whatever its placements name — read together, in one query. Defaults to the block vocabulary; anything *placed* is loaded whether or not it is listed.
+  - contains: string[] — Types the canvas may hold beyond whatever its placements name — read together, in one query. Defaults to ["CollectionBlock"]; anything *placed* is loaded whether or not it is listed.
   - via: string — Relation holding the contents. Defaults to "children".
   - connections: string — Reified relation entity to draw as lines between the cards — e.g. "Relationship". Only pairs whose two ends are both on the canvas are drawn, since a line to something elsewhere would leave the canvas. Each line carries the record it stands for, so clicking one can open it. Omit for a canvas with no connections.
   - typeStyles: string — Entity holding this canvas's colour per kind of thing — WE passes "TypeStyle". Read onto every node as `canvasTypeColor`, for a style rule to pick up with `{ from: "data.canvasTypeColor" }`. This is what a canvas's key writes.
@@ -41,8 +41,13 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - pending: string[] — Record ids whose card stands for a suggestion nobody has agreed to yet — an interpretation pass can stage a whole record, so it is on the canvas and answers every query the accepted ones do. Read onto the matching node as `data.pending`, for a style rule or a node action to pick up with `{ when: { "data.pending": true } }` — the `data.` prefix is required, since a bare key reads a node field rather than seeded data, and matches nothing here. Ids rather than a query because only the capability that staged them knows which they are.
   - changed: string[] — Record ids that are agreed but carry a suggested change — a staged edit to something a person already owns. Read onto the matching node as `data.changed`. Separate from `pending` because it wants the opposite drawing: the record is settled, so mark it rather than fade it.
   - hidden: string[] — Record ids to leave off the canvas entirely — no card, and no connection to or from one. For narrowing what is shown (hiding suggestions nobody has agreed to), where an opacity rule would still leave the card pressable and its lines drawn.
+  - hiddenTypes: string[] — Whole types to leave off the canvas, with the lines that reach them.
+  - hideWhere: object | object[] — Leave off every card a clause matches, with its lines. Written as a style rule's `when` is; a list hides what any of them matches, and an empty clause hides nothing.
+  - madeBy: string — The relation naming what made each record — WE passes "generatedBy". Read onto its card as `data.madeBy`, the id of that record.
+  - relations: boolean | { children?: boolean; max?: number } — Draw the canvas as a tree along the typed relations its records declare, parent above child. `children` (default true) also brings in unplaced records that point at a drawn card, and theirs in turn, up to `max` (default 500). For a tree layout; untyped relations are left alone.
+  - dataset: string — The dataset to read from, when it is not the one on screen.
   - counts: string[] — Relations to count on each card, read onto its data as `<name>Count` — `["signals", "responses"]` for "what have people made of this". The projections ride in the read the seed already makes, so a canvas of three hundred cards pays nothing extra; a query per card would be three hundred subscriptions. A type that does not declare the relation carries no count rather than refusing the read, since a refusal would take that whole type off the canvas. Absent for a count of zero, like every other unset field, so a rule can ask whether it is there.
-  - weigh: { signalTypeId: string; aggregate?: string; mode?: string; rangeMin?: number; rangeMax?: number; step?: number; excludeAuthors?: string[]; me?: string } — Weigh each card by one reaction type, read onto its data as `weight` (with `weightCount`, `weightMine` — what `me` gave — and `weightType`). Pass `me` as `identity.ownDids`, so the reader's devices count as one voice. Read the way every reaction surface reads the type: a toggle counts, a vote nets out, a rating or slider averages, and the community's own `aggregate` where the mode can express it. Absent for a vote or rating nobody has given; zero for a count. What a forest's `sortBy: 'weight'` and a heat rule read. Pass the type's `rangeMin`, `rangeMax` and `step` too, so the pretend people a development build can add answer within its range.
+  - weigh: { signalTypeId: string; aggregate?: string; mode?: string; rangeMin?: number; rangeMax?: number; step?: number; excludeAuthors?: string[]; me?: string | string[] } — Weigh each card by one reaction type, read onto its data as `weight` (with `weightCount`, `weightMine` — what `me` gave — and `weightType`). Pass `me` as `identity.ownDids`, so the reader's devices count as one voice. Read the way every reaction surface reads the type: a toggle counts, a vote nets out, a rating or slider averages, and the community's own `aggregate` where the mode can express it. Absent for a vote or rating nobody has given; zero for a count. What a forest's `sortBy: 'weight'` and a heat rule read. Pass the type's `rangeMin`, `rangeMax` and `step` too, so the pretend people a development build can add answer within its range.
   - weights: string — How much each person's voice counts in `weigh` — `did=50,did=0` in whole percent, anyone not named in full; 0 leaves them out. Applied to the answers already read, so changing it re-weighs the canvas with no query — a slider can drive it. The seed reports who answered as `onSeedSummary`'s `voices`: `{ author, cards, mean }`, the busiest first.
   - limit: number — Rows per type. Default 200.
   - members: { id: string; via: string } — Where the cards come from, when they are not the canvas's own contents: any record and a relation on it. Placements stay the canvas's. `{ "id": <space collection>, "via": "children" }` draws a space; `{ "id": <call>, "via": "extracted" }` draws what was interpreted from a call.
@@ -66,25 +71,18 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - edges: { source: string; target: string; type?: string; label?: string; data?: Record<string, string | number | boolean | null> }[] — The edges, by the `id`s of the nodes at their ends. `type` (default `static`) is what a style rule matches.
   - Example: `{ "source": "static", "options": { "nodes": [{ "id": "a", "label": "A", "data": { "x": 0, "y": 0 } }, { "id": "b", "label": "B", "data": { "x": 240, "y": 0 } }], "edges": [{ "source": "a", "target": "b" }] } }`
 - `dataset` — Seeds a single node for the current space — the starting point for exploring outward.
-  - label: string — What the node is called. Defaults to the space name.
+  - label: string — What the node is called. Defaults to "This space".
   - Example: `{ "source": "dataset", "options": { "label": "This space" } }`
 
 **expander**
 
-- `entity` — Follows an entity's typed relations, forwards and backwards, from the dataset's schema. The default for knowledge maps.
-  - relations: string[] — Only follow these.
-  - exclude: string[] — Never follow these.
+- `entity` — Follows an entity's typed relations, forwards and backwards, from the dataset's schema. The default for knowledge maps. Expanders are listed by name and take no options: narrow what is followed with `expansion.edgeTypes`, and how much is loaded with `expansion.limit` (default 50).
   - Example: `"expansion": { "expanders": ["entity"], "direction": "both", "defaultDepth": 1 }`
 - `collection` — Opens a container into its children through an untyped to-many relation — the drill-down the schema cannot describe. Recurses naturally into nested collections.
-  - parents: string[] — Container types. Defaults to CollectionBlock.
-  - via: string — Relation holding the children. Defaults to "children".
-  - children: string[] — Child entity types to look for.
   - Example: `"expansion": { "expanders": ["collection"], "defaultDepth": 2, "direction": "out" }`
 - `schema` — Opens an entity-type node from the schema seed into instances of that type — the step from "what kinds of thing are here" to "here they are". Paired with the schema seed it makes one map out of two.
-  - limit: number — Instances loaded per type. Default 25.
   - Example: `"seeds": { "source": "schema" }, "expansion": { "expanders": ["schema", "entity"] }`
 - `schema-instances` — Opens the Records node a model was opened into (by `schema-properties`) into that model's instances. The `schema` expander's question asked one click later, so opening a model shows what it is before it shows everything there is of it.
-  - limit: number — Instances loaded. Default 25.
   - Example: `"expansion": { "expanders": ["schema-properties", "schema-instances"] }`
 - `schema-properties` — Opens a type node into what the type IS — one node per field, labelled with its kind, one per relation naming what it points at — and a Records node that `schema-instances` opens into its instances. The question a map of a vocabulary asks first.
   - Example: `"expansion": { "expanders": ["vocabulary", "schema-properties", "schema-instances"] }`
@@ -92,12 +90,9 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - Example: `"seeds": { "source": "vocabulary", "options": { "buckets": [] } }, "expansion": { "expanders": ["vocabulary"] }`
 - `vocabulary-records` — Opens a record in a vocabulary bucket that names `opens` into the records that use it — a task state into its tasks. A line from each says the field that put it there ("status"). Separate from `vocabulary` so a workflow's steps are not offered a caret that opens nothing.
   - Example: `"expansion": { "expanders": ["vocabulary", "vocabulary-records"] }`
-- `property` — Opens an instance out into its own scalar fields, and optionally into shared value nodes so instances converge on common values. The resolution level below an entity.
-  - properties: string[] — Only show these fields.
-  - valueNodes: boolean — Promote values to shared nodes. Defaults to false; name `property-values` instead for a map where instances converging on a value is the point.
+- `property` — Opens an instance out into its own scalar fields, each a leaf of its own. The resolution level below an entity. Name `property-values` instead for a map where instances meeting at a shared value is the point.
   - Example: `"expansion": { "expanders": ["property"] }`
 - `property-values` — The `property` expander with every value promoted to a shared node, so three tasks marked "blocked" meet at one "blocked" node. For a map where convergence is the point; a canvas of work wants `property`, whose fields are leaves.
-  - properties: string[] — Only show these fields.
   - Example: `"expansion": { "expanders": ["property-values"] }`
 
 **layout**
@@ -124,6 +119,7 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - rank: 'shortest' | 'longest' — `longest` puts a node one rank after its slowest predecessor — the order a dependency chain needs.
   - levelLabel: string — Name each rank and draw it as a region: `"Step {n}"` numbers from 1.
   - align: 'centre' | 'start' — `start` lines boxes up by their leading edge on the rank.
+  - ports: 'spread' — Every line leaves its source's far face and enters its target's near face, and lines sharing a face spread along it rather than meeting at one point. Pair with `curve: 'smooth'`.
   - Example: `{ "type": "tree", "options": { "direction": "right", "levelGap": 200 } }`
 - `forest` — Separate tidy trees side by side along one named connection, each parent centred over its own children, siblings ordered by a field on the card, and everything the connection does not touch in a labelled zone of its own. This is the layout for a map somebody reads an ORDER off — "the strongest option is leftmost". Prefer `tree` where shared parents are the point and crossings are what to reduce, since ordering siblings by data and minimising crossings are the same decision and cannot both be had.
   - spine: { field: string; value: string | number | boolean } — Which connections make a parent a parent — one field of a line and the value it must hold. `{ "field": "data.relationshipTypeId", "value": "<id>" }` follows one kind a community named. Absent follows every line, which is right only where they are all one kind. Every other line is still drawn; it simply does not decide where a card goes.
@@ -145,6 +141,7 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
 - `matrix` — Each node in the row and column two of its fields name — a week and a weekday, a stage and a team — with the rows drawn as named bands and the column names above. For a graph whose places are decided by the data, where the lines between them are the point.
   - rows: { field: string, labels?: string[], size?: number } — The field whose value is the row, and what each row is called.
   - columns: { field: string, labels?: string[], size?: number } — The field whose value is the column, and what each column is called.
+  - gap: number — Clear space between nodes stacked in one cell. Default 10.
   - gutter: number — Room left of the first column for the row names. Default 100.
   - align: 'centre' | 'start' — `start` lines each node's left edge up with its column.
   - Example: `{ "type": "matrix", "options": { "rows": { "field": "data.week", "labels": ["Nov 16", "Nov 23"] }, "columns": { "field": "data.day", "labels": ["M", "T", "W", "T", "F", "S", "S"] } } }`
@@ -153,6 +150,7 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - Example: `{ "type": "radial" }`
 - `grid` — Uniform grid, optionally ordered by a node data field. Honest default when edges say little.
   - columns: number — How many columns. Derived from the node count when omitted.
+  - gap: number — Distance from one cell to the next, centre to centre. Default 140.
   - sortBy: string — Node data field to order by.
   - Example: `{ "type": "grid", "options": { "columns": 6, "sortBy": "name" } }`
 - `bands` — Horizontal bands stacked top to bottom, one per kind of thing, each wrapped to a width, named and counted. Each node says its band in `data.band` and its box in `data.width`/`data.height`; a node marked `data.placeholder` (an "add" card) goes last and is not counted. For a picture of how a few kinds of thing depend on each other. A line between two cards of a band that are not side by side is routed through the clear space between rows, with its own point on each card, and a line between bands goes through a gap in a wrapped row that is in its way. A first framing never zooms out past 0.92, so 12px text stays at 11px; a larger graph starts at its top and is panned.
