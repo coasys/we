@@ -42,6 +42,13 @@ its rounded corners and its margin included, as WE's own icon is. `@we/brand`
 renders it into every size the desktop apps ship; run
 `WE_SEED=… pnpm --filter @we/brand generate-icons` after changing it.
 
+`mobile.icon` is the same kind of SVG for the phone app, and falls back to
+`desktop.icon`. `@we/brand` renders it on every build, for every seed, into
+`apps/we-mobile/android/app/seed-res/` (ignored by git), which the Android
+build reads as the app's launcher icon: the adaptive icon's foreground, with
+the tile at 80% of it so every launcher mask shows the tile and not its corners.
+The launch screen is Android's own, which draws that icon.
+
 The registries generated from a seed (`*.generated.ts` in the shell) and the
 desktop icons are checked in for WE's own seed. For another seed they are
 written under a `.seed-build/<name>/` directory beside the package that makes
@@ -122,32 +129,20 @@ result is stable; it is simply this list's order.
 ### `settings`
 
 What this deployment believes each capability's settings should start as, keyed by module id
-and then by setting key:
-
-```json
-"settings": {
-  "call": {
-    "iceServers": "stun:stun.l.google.com:19302\nturn:USER:PASSWORD@turn.example.org:3478"
-  }
-}
-```
+and then by setting key.
 
 This is the **least specific** of the four levels — a community, and then an agent, can still
 decide differently where the module's declaration allows it (see
 `docs/architecture/capabilities-and-surfaces.md`). It is the right place for a fact about the
 deployment rather than about any one space.
 
-**`call.iceServers` is the one worth knowing about**, because the thing it fixes is otherwise
-invisible. WE's calls ship with public STUN and no TURN relay, and two peers behind symmetric
-NAT — ordinary on mobile carriers and corporate networks — cannot reach each other without one.
-It does not look like a missing relay from inside the app; it looks like a peer who never
-finishes connecting, and only that pair is affected, so the same call works for everybody else.
-(Hovering a tile's connection badge says which it is: `relay` means TURN is carrying that pair,
-and nothing at all means no route was found.)
+The app in use can carry settings of its own in `meta.settings`, the same shape. While it is the app
+in use they are laid over the seed's, key by key, as part of the deployment's level. Coasys's app
+uses this to keep cursors off on arrival and without trails in any deployment that builds it in.
 
-A module cannot _ship_ a relay — infrastructure somebody has to run is not a module's to
-require — so a deployment that runs one says so here. One URL per line, or a JSON array of
-`RTCIceServer` objects if that is the shape your relay provider hands you.
+A call's relay is not a seed setting. A deployment configures its STUN and TURN servers on the
+executor, as `sfu_ice_servers` in `executor-config.json`; with none, calls use public STUN, which
+cannot connect two peers behind symmetric NAT.
 
 **`globe.imagery`** chooses what the globe's surface is drawn with: `nasa` (the default, no
 account, sharp to about 30 m), or `ion`, `esri` or `mapbox` (street level, each with a key from
@@ -256,6 +251,11 @@ What it writes:
 - **`policy`:** the rules a new space starts from, `"community"` or `"open"`. Without it, nothing is
   written and the space is open. See
   [the policy doc](../architecture/space-policy.md).
+- **`template`:** a template the deployment bundles, by id, that the new space gets its own copy
+  of, as its default. The space can then change the copy, where `settings.defaultTemplateId` would
+  point it at the shared one. A space started this way opens on its assistant, which builds the
+  space from what people say it is for; while the copy is unchanged the app treats the space as new.
+  A starter with a `template` also stands in for "Empty space" in the create dialog.
 
 Two further rules:
 
@@ -272,26 +272,32 @@ not have (an old `roles`, say) fails `validate:seed` rather than being ignored.
 ### `host`
 
 Optional shell white-labeling: `host.theme` (color/font overrides),
-`host.ui.bootScreen` (a schema node replacing the default boot screen) and `host.ui.app` (the app the
-deployment opens in, `we-app` for WE's own; without it, the first built-in bundle bringing an app).
+`host.ui.bootScreen` (a schema node replacing the default boot screen), `host.ui.spaceGate` (a
+schema node replacing what stands at a space's address while the space cannot be drawn, placing
+`host.spaceGate.join` and `host.spaceGate.initialize`; see `docs/architecture/apps-as-data.md`, "A
+space not held") and `host.ui.app` (the app the deployment opens in, `we-app` for WE's own; without
+it, the first built-in bundle bringing an app). `host.ui.assistant: false` keeps the space's
+assistant closed, even over a new space, for a deployment that doesn't offer it; it is offered by
+default. An app can decide for itself with `meta.offersAssistant`, which wins while it is the app in
+use.
 
 A replacement boot screen draws everything except the password field. It places
 the host's own field, `CredentialField`, which keeps what is typed out of
 template state, so a screen cannot keep or forward a password:
 
 ```json
-{ "type": "CredentialField", "props": { "purpose": "unlock", "onSubmit": { "$invoke": "sessionStore.unlock" } } }
+{ "type": "CredentialField", "props": { "purpose": "unlock", "onSubmit": { "$invoke": "weApp.session.unlock" } } }
 ```
 
-Gate the Sign in button on `sessionStore.credentialEntered` and call
-`sessionStore.unlock`, which takes no argument. For a new account use
+Gate the Sign in button on `weApp.session.credentialEntered` and call
+`weApp.session.unlock`, which takes no argument. For a new account use
 `"purpose": "new"`, which draws the password and its confirmation, and call
-`profileStore.completeAccountSetup` with the name alone. There is no action a
+`weApp.profile.completeAccountSetup` with the name alone. There is no action a
 template can hand a password to, so a field of the screen's own drawing signs
 nobody in.
 
 The safety prompts (`consentPrompt`, `consentSecret`, `installPrompt`,
-`destructivePrompt`, `screenSource`, `removeAccount`) cannot be replaced: they
+`destructivePrompt`, `leavePrompt`, `screenSource`, `removeAccount`) cannot be replaced: they
 are the host asking somebody a question, and a question drawn by anything else
 is worth nothing. See `PROTECTED_SLOTS` in the slot registry.
 
@@ -367,6 +373,25 @@ inside but not the binary somebody installed.
 Give a second deployment its own `ad4m.dataPath` as well: two builds bundle their
 own executors, and two executors at different versions must not write one
 database. `validate:seed` warns when a seed names a product but not a data path.
+
+### `mobile`
+
+What the Android phone app (`apps/we-mobile`) is called and installed as, fixed
+when the app is built.
+
+- `productName` — the name under the icon and on the app's error page. Defaults
+  to `desktop.productName`, else `WE`.
+- `appId` — the whole Android application id, with no runtime appended. Android
+  installs an update only over the same id. Defaults to `io.weco.we`;
+  `desktop.appId` is not used.
+- `icon` — the launcher icon, an SVG as `desktop.icon` (see above). Defaults to
+  `desktop.icon`, else WE's own icon.
+
+A debug build is `<appId>.debug`, named `<productName> Dev`. Build WE for the web
+and sync the phone app with the same `WE_SEED`. `we-seed.json` and
+`seeds/coasys.seed.json` both set `org.coasys.app` and `Coasys`, and the Coasys
+icon (`mobile.icon` in `we-seed.json`, `desktop.icon` in the Coasys seed). The Kotlin
+package and Gradle `namespace` stay `org.coasys.app` whatever the seed says.
 
 ### `electron`
 

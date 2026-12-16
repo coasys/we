@@ -4,10 +4,10 @@
  * The parts of live template sync that decide something. The watching and applying are in
  * TemplateStore; what a push looks like from each backend is pinned in templateWatch.test.ts.
  */
-import type { TemplateSchema } from '@we/schema-shared';
+import { sameTemplateContent, type TemplateSchema } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { remoteUpdateFor, sameTemplateContent, templateChanges } from '../src/shared/templateSync';
+import { remoteUpdateFor, templateChanges } from '../src/shared/templateSync';
 
 const row = (id: string, version: number, updatedAt = version * 10) => ({ id, version, updatedAt });
 
@@ -59,6 +59,12 @@ describe('a change to the template on screen', () => {
 
   it('applies anything to a template being edited here, whoever saved it', () => {
     expect(remoteUpdateFor({ author: 'did:ana', me, editing: true, followOthers: false })).toBe('apply-editing');
+  });
+
+  it('applies my own change from my other computer, given every DID that is me', () => {
+    const dids = ['did:key:desktop', 'did:key:laptop', 'did:scid:me'];
+    expect(remoteUpdateFor({ author: 'did:key:laptop', me: dids, editing: false, followOthers: false })).toBe('apply');
+    expect(remoteUpdateFor({ author: 'did:ana', me: dids, editing: false, followOthers: false })).toBe('offer');
   });
 
   it('treats a save with no recorded author as somebody else’s', () => {

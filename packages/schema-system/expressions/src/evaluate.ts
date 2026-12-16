@@ -34,17 +34,21 @@ import { asText } from './where';
 /**
  * A root whose members are read through a getter rather than as an object's own properties —
  * `local`, whose fields are signals in `context.$local`, and a store, whose accessors must be read
- * by the tagging rule. A namespace in a value position is `undefined`: a store is not a value.
+ * by the tagging rule. A namespace in a value position is `undefined`, a store not being a value,
+ * unless it was made with a value of its own: a host contract's namespace reads `true` where the
+ * host provides it, so a template can ask.
  */
 export const NAMESPACE = Symbol('expression-namespace');
 
 export interface Namespace {
   [NAMESPACE]: true;
   get(property: string): unknown;
+  /** What the namespace reads as whole, where it reads as anything. */
+  whole?: unknown;
 }
 
-export function namespace(get: (property: string) => unknown): Namespace {
-  return { [NAMESPACE]: true, get };
+export function namespace(get: (property: string) => unknown, whole?: unknown): Namespace {
+  return whole === undefined ? { [NAMESPACE]: true, get } : { [NAMESPACE]: true, get, whole };
 }
 
 /**
@@ -106,11 +110,14 @@ export function readValue(value: unknown): unknown {
   return value;
 }
 
-/** A value fit to leave the evaluator: a callback value is its raw self, any other namespace undefined. */
+/**
+ * A value fit to leave the evaluator: a callback value is its raw self, a namespace what it reads as
+ * whole — `undefined` for all but a host contract's.
+ */
 function settle(value: unknown): unknown {
   const read = readValue(value);
   if (!isNamespace(read)) return read;
-  return RAW in read ? read[RAW] : undefined;
+  return RAW in read ? read[RAW] : read.whole;
 }
 
 function readProperty(object: unknown, property: string): unknown {

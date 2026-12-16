@@ -13,7 +13,7 @@ import { leaveCall, startCall, stopTranscribing, typeIntoCall, unmute, untilHear
 import { openOnCanvas } from './canvas.mjs';
 import { SLOW, STUB, world } from './context.mjs';
 import { DNA, records, spacePerspective, valueOf } from './dna.mjs';
-import { HEARD, LINES, roleOf, SCRIPT } from './stub-llm.mjs';
+import { HEARD, LINES, roleOf, SCRIPT, V4_SCRIPT } from './stub-llm.mjs';
 
 /**
  * Why the Feed steps are todos. The Feed reads each of the space's interpretation targets through the
@@ -41,25 +41,30 @@ export async function openSpacePath(page, sharedUrl, path = '') {
 }
 
 /**
- * The space's tree, as its `we-tree` host. The `role=tree` element is in the host's shadow root and
- * its rows are slotted children, so they are not DOM descendants of it: rows are found from the host.
+ * One of the sidebar's three trees, as its `we-tree` host: 'Knowledge' (the space and what it holds),
+ * 'This space' (the Feed, the calls and the views placed there; the default) and 'Social DNA' (each
+ * bundle's Shapes, Flows and Views). The `role=tree` element is in the host's shadow root and its rows
+ * are slotted children, so they are not DOM descendants of it: rows are found from the host.
  */
-export const spaceTree = (page) =>
-  page.locator('we-tree').filter({ has: page.getByRole('tree', { name: 'This space' }) });
+export const spaceTree = (page, tree = 'This space') =>
+  page.locator('we-tree').filter({ has: page.getByRole('tree', { name: tree, exact: true }) });
 
-/** A row of the space's tree. */
-export const treeRow = (page, name) => spaceTree(page).getByRole('treeitem', { name });
+/** A row of one of the sidebar's trees (the Space list unless `tree` names another). */
+export const treeRow = (page, name, tree = 'This space') => spaceTree(page, tree).getByRole('treeitem', { name });
 
 /**
- * The count a tree row shows beside its label ("Social DNA 35"), or null. Read from the row's
- * accessible name: the digits are a `we-number`'s shadow content, which `textContent` does not reach.
+ * The count a row of the Social DNA tree shows at its end ("This space 35", "Software team v1.0 4"):
+ * how many shapes, flows and views it holds. A row with nothing to count shows no pill, which is 0.
+ * Read from the row's accessible name: the digits are a `we-badge`'s shadow content, which
+ * `textContent` does not reach. Waits for the row itself.
  */
 export async function rowCount(page, label) {
-  const aria = await treeRow(page, new RegExp(`^${label} \\d+`))
+  const aria = await treeRow(page, new RegExp(`^${label}\\b`), 'Social DNA')
     .first()
     .ariaSnapshot({ timeout: 30_000 });
-  const n = aria.match(new RegExp(`"${label} (\\d+)`))?.[1];
-  return n === undefined ? null : Number(n);
+  const name = aria.match(/treeitem "([^"]*)"/)?.[1] ?? '';
+  const n = name.match(/\s(\d+)$/)?.[1];
+  return n === undefined ? 0 : Number(n);
 }
 
 /**
@@ -113,9 +118,12 @@ export async function closeSpaceSettings(page) {
   await about.waitFor({ state: 'hidden', timeout: 30_000 });
 }
 
-/** The records the stub's script makes from the film's lines, by the package's class and title field. */
-export function expectedRecords() {
-  return SCRIPT.flatMap((entry) => {
+/**
+ * The records a script makes, by the package's class and title field. The film (`SCRIPT`) when no
+ * script is given. V4 passes {@link V4_SCRIPT}, whose one question is not in the film.
+ */
+export function expectedRecords(script = SCRIPT) {
+  return script.flatMap((entry) => {
     const cls = classForRole(entry.role);
     const title = cls && entry.fields[cls.titleField];
     return cls && title ? [{ cls: cls.name, title, entry }] : [];
@@ -145,8 +153,8 @@ export async function acceptInInspector(who, perspective, record) {
   const { page, ports } = who;
   const staged = async () => (await ports.interpretation.proposals(perspective)).map((p) => p.id);
   assert.ok((await staged()).includes(record.id), `"${record.title}" is pending before it is accepted`);
-  // The class, when the caller knows it. Two cards can share a title — the stub writes a Task and a
-  // TaskBlock from the same line — and `.first()` would open whichever the canvas listed first.
+  // The class, when the caller knows it. Two cards can share a title — the stub writes a Task and an
+  // ActionItem from the same line — and `.first()` would open whichever the canvas listed first.
   await openOnCanvas(page, record.title, record.type ? { type: record.type } : {});
   const pending = page.getByText('Interpretation proposed this — pending acceptance.');
   await pending.waitFor({ timeout: 60_000 });
@@ -168,11 +176,11 @@ export async function acceptInInspector(who, perspective, record) {
 }
 
 /**
- * Opens the inspector's Workflows section, where a record's moves are offered. It starts folded, and
+ * Opens the inspector's Flows section, where a record's flows are offered. It starts folded, and
  * its fold button says whether it is open (`expanded`, schema-kit foldingSection.ts).
  */
 export async function openInspectorWorkflows(page) {
-  const name = 'Show or hide workflows';
+  const name = 'Show or hide flows';
   // Wait for the inspector to draw the button first: a count before it is drawn finds nothing to open.
   const fold = page.getByRole('button', { name }).first();
   await fold.waitFor({ timeout: 30_000 });
@@ -204,19 +212,44 @@ export async function joinByInvite(who, sharedUrl) {
  * silent), waits until every line has landed, stops transcribing (the fake microphone loops its
  * recording), and then waits for a titled record of each class in `needs` — the classes the
  * vertical goes on to use — or, with none named, for any record of the package.
+ *
+ * `spoken`, when set, is that call's own lines instead of the film: what to say (`lines`), the
+ * words that mean they landed (`heard`), and the script the stub answers from (`script`). V4 passes
+ * its question. The film is the default, and V2, V5 and V6 keep it.
  */
-export async function callThatFinds(who, perspective, needs = []) {
+export async function callThatFinds(who, perspective, needs = [], spoken) {
+  const lines = spoken?.lines ?? Object.values(LINES);
+  const heard = spoken?.heard ?? HEARD;
+  const script = spoken?.script ?? SCRIPT;
   const callId = await startCall(who.page);
+  // A watch runs after three new lines, or after two minutes when fewer arrive. The stub tier
+  // allows a call those same two minutes, so one or two lines would time out as the pass starts.
+  const pacing = lines.length < 3 ? { batchMin: 1 } : undefined;
   if (STUB) {
-    await watchCall(who, perspective, callId);
-    await typeIntoCall(who, perspective, callId, Object.values(LINES));
+    await watchCall(who, perspective, callId, pacing);
+    await typeIntoCall(who, perspective, callId, lines);
   } else {
-    await unmute(who.page);
-    await untilHeard(perspective, callId, HEARD, SLOW);
-    await stopTranscribing(who.page);
+    const { speech } = await world();
+    // A real speech server transcribes the film off the microphone. Say `spoken` by typing it, and
+    // register the watch the app registers only once a spoken line arrives.
+    if (spoken && !speech) {
+      await watchCall(who, perspective, callId, pacing);
+      await typeIntoCall(who, perspective, callId, lines);
+    } else {
+      // Stubbed transcription writes the film, one line per utterance. Pin replaces those lines for
+      // this call; clearing it afterwards leaves the film's place where the next call expects it.
+      if (spoken) speech.pinTranscript(lines);
+      try {
+        await unmute(who.page);
+        await untilHeard(perspective, callId, heard, SLOW);
+        await stopTranscribing(who.page);
+      } finally {
+        if (spoken) speech.pinTranscript(null);
+      }
+    }
   }
   const found = new Map();
-  await untilInterpreted(perspective, callId, found, STUB ? expectedRecords() : null, needs);
+  await untilInterpreted(perspective, callId, found, STUB ? expectedRecords(script) : null, needs);
   await leaveCall(who.page);
   return { callId, found };
 }
@@ -262,6 +295,13 @@ export async function untilInterpreted(perspective, callId, found, want, needs =
   } catch (error) {
     const facts = await interpretationFacts(perspective, callId).catch((e) => ({ unreadable: e.message }));
     error.message += `\n${JSON.stringify(facts, null, 2)}`;
+    // "Last: false" says nothing of which record a pass did not make (we#611): name the scripted ones
+    // that are absent, and the titles that are there for each class.
+    if (want) {
+      const absent = want.filter(({ cls, title }) => !(found.get(cls) ?? []).some((r) => r.title === title));
+      const present = Object.fromEntries([...found].map(([cls, rows]) => [cls, rows.map((r) => r.title)]));
+      error.message += `\nScripted records absent: ${JSON.stringify(absent)}\nRecords found, by class: ${JSON.stringify(present)}`;
+    }
     throw error;
   }
 }
@@ -301,8 +341,10 @@ async function interpretationFacts(perspective, callId) {
 export function recordOf(found, className) {
   const list = found.get(className) ?? [];
   if (!STUB) return list.find((r) => r.title);
-  const title = expectedRecords().find((r) => r.cls === className)?.title;
-  return list.find((r) => r.title === title);
+  const titles = [...expectedRecords(), ...expectedRecords(V4_SCRIPT)]
+    .filter((r) => r.cls === className)
+    .map((r) => r.title);
+  return list.find((r) => titles.includes(r.title));
 }
 
 export { openOnCanvas };

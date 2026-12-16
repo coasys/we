@@ -23,7 +23,7 @@
  * what a prediction touched; a changed one is a new object of the row's own class, so its methods
  * still work.
  */
-import { matchesWhere, RECORD_TYPE_KEY } from '@we/backend-shared';
+import { matchesWhere, RECORD_TYPE_KEY } from '@we/query';
 
 import type { PredictedWrite, Prediction } from './registry';
 
@@ -214,11 +214,14 @@ function relationAfter(
     return entry === undefined ? list : [...list, entry];
   }
   if (write.kind !== 'set') return list;
+  /*
+    A target whose record this result does not hold stays as its id rather than being left out: a set
+    is the relation's whole membership, in order, and dropping one draws a different list — a space's
+    order of states, read with the states it already ordered included, lost one it had not ordered
+    before until the write landed. The record replaces the id when the read answers again.
+  */
   const byId = new Map(list.map((entry) => [idOfEntry(entry), entry]));
-  const next = write.targets.flatMap((id) => {
-    const entry = byId.get(id) ?? entryFor(id);
-    return entry === undefined ? [] : [entry];
-  });
+  const next = write.targets.map((id) => byId.get(id) ?? entryFor(id) ?? id);
   return next.length === list.length && next.every((entry, i) => entry === list[i]) ? list : next;
 }
 

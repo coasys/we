@@ -1,3 +1,5 @@
+import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
+
 /**
  * Reaction types ordered by how many people reacted with each — most used first.
  *
@@ -43,12 +45,13 @@
  * is appended by use, so a new type appears rather than being dropped. An empty or absent `order`
  * means nobody has settled one, and the live order is the answer.
  *
- * WHO settles it is the host, not the template: see `signalOrder`, and the note there about why a
- * `$localState` snapshot cannot survive the subscription that a reaction itself triggers.
+ * Nothing here remembers an order: the same options give the same answer. Who settles one, and holds
+ * it across the subscription a reaction itself triggers (which remounts the row, so a `$localState`
+ * snapshot cannot), is the caller's business; the function only honours what it is handed.
  *
  * Total, like every function an expression can call.
  */
-export function signalTypesByUse(options: unknown): unknown[] {
+export function signalTypesByUse(options: unknown, host: FunctionHost = NO_FUNCTION_HOST): unknown[] {
   const { types, signals, muted, limit, order } = (options ?? {}) as {
     types?: unknown;
     signals?: unknown;
@@ -60,12 +63,18 @@ export function signalTypesByUse(options: unknown): unknown[] {
   const rows = Array.isArray(signals) ? signals : [];
   const hidden = new Set(Array.isArray(muted) ? (muted as unknown[]).filter((did) => typeof did === 'string') : []);
 
-  const reactors = new Map<string, number>();
-  for (const row of rows as { signalTypeId?: unknown; author?: unknown }[]) {
-    if (typeof row?.signalTypeId !== 'string') continue;
-    if (typeof row.author === 'string' && hidden.has(row.author)) continue;
-    reactors.set(row.signalTypeId, (reactors.get(row.signalTypeId) ?? 0) + 1);
-  }
+  // People, not records: one person's two devices that both reacted with a type are one of its users.
+  const people = new Map<string, Set<string>>();
+  rows.forEach((row: { signalTypeId?: unknown; author?: unknown } | null, i: number) => {
+    if (typeof row?.signalTypeId !== 'string') return;
+    if (typeof row.author === 'string' && hidden.has(row.author)) return;
+    const who =
+      typeof row.author === 'string' && row.author ? host.personOf(row.author) || row.author : `\u0000row:${i}`;
+    const users = people.get(row.signalTypeId) ?? new Set<string>();
+    users.add(who);
+    people.set(row.signalTypeId, users);
+  });
+  const reactors = new Map([...people].map(([type, users]) => [type, users.size]));
 
   const used = (type: unknown) => {
     const id = (type as { id?: unknown } | null)?.id;

@@ -36,7 +36,6 @@ export const TaskBlock: CoreEntityDef = {
     description: 'Something to do, with a status and someone on it',
     interpretationHint:
       'A piece of work the speakers say needs doing and that is not done yet. Includes anything phrased as "we need to…", "one task is…", "someone should…", or a commitment like "I\'ll do X" — an owner is not required, and neither is a deadline. It must be work in the world that outlives this conversation. Exclude work described as already finished, work raised purely to rule it out, and anything about the act of talking or testing itself — "let me add another one", "I need to say more to trigger this" and the like are about the conversation, not work anybody committed to.',
-    flag: { predicate: 'we://flag', value: 'we://task_block' },
     // One of the two core entities extraction may write, and the reason the flag exists at all:
     // this list used to be a constant in the transcribe module, so no shape a community defined
     // could join it. See `EntitySchema.extractable` for why it is opt-in rather than derived.
@@ -108,13 +107,17 @@ export const TaskBlock: CoreEntityDef = {
        * A slug this list does not contain is not an error — a community's own state, or one since
        * retired, reads exactly the same way. What must never happen is a task being dropped for
        * holding a state nothing recognises, which would hide work rather than show it oddly.
+       *
+       * Where the space's states ask for agreement, a task's state is its run in the space's workflow
+       * once it has moved, and this field is not written after that: the host fills a governed task's
+       * state from its run in every read (`runStates.ts` in the app shell).
        */
       status: {
         type: 'string',
         predicate: 'we://status',
         options: ['todo', 'doing', 'done'],
         // And the space's own states are the real list, where a host can resolve one — see
-        // `vocabulary` on the declaration, and `spaceStore.offeredTaskStates`, which is where the
+        // `vocabulary` on the declaration, and `vocabulary.offeredTaskStates`, which is where the
         // community's `TaskState` records are resolved against these defaults.
         vocabulary: 'taskState',
         interpretationHint:

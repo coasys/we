@@ -35,7 +35,7 @@
  */
 import type { DatasetHandle, EntityManifest } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
-import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import type { CatalogFunction, MessageScope, SchemaNode, TemplateSchema } from '@we/schema-shared';
 
 import type { KernelName, ModuleKernels } from './kernels';
 import type { ModuleStore } from './store';
@@ -45,8 +45,13 @@ import type { ModuleStore } from './store';
 /**
  * Where the *host* lets chrome attach. A small fixed set on purpose: too few and modules fight for
  * position, too many and it becomes a layout system.
+ *
+ * `space-route` is the host's own and drawn apart from the rest: what stands in place of a space's
+ * routes while the space cannot be drawn (`core:spaceGate`). Nothing contributed there is drawn but
+ * that one entry.
  */
-export type CoreSlotAnchor = 'overlay' | 'dock-left' | 'dock-right' | 'dock-bottom' | 'banner';
+export type CoreSlotAnchor =
+  'overlay' | 'dock-left' | 'dock-right' | 'dock-bottom' | 'banner' | 'space-route' | 'space-cover';
 
 /**
  * Whose decision a module is, and therefore where its data lives and where its chrome appears.
@@ -236,6 +241,15 @@ export interface ModuleRequirements {
   kernels?: KernelName[];
   /** Browser and network capabilities, for the install screen. */
   permissions?: ModulePermission[];
+  /**
+   * The host's capability groups this module's parts are drawn with where they are embedded in
+   * somebody else's work — its declared card inside a template's post. What it reaches there is the
+   * template's grants ∩ these, so it never reaches further than the template around it, nor further
+   * than it asked. Omit for none: the card then reaches only its own module's store
+   * (`modules.<id>.*`) and what it is handed (`block`). A name the host does not know refuses the
+   * module at registration, so a typo never silently narrows a card to nothing.
+   */
+  groups?: string[];
 }
 
 /**
@@ -339,6 +353,12 @@ export interface ModuleLauncher {
   busyWhen?: string;
   /** A store key: whether to offer the launcher at all here. */
   availableWhen?: string;
+  /**
+   * What a press begins, while the launcher is not active, that nobody should have begun for them
+   * without being asked: `'a call, with your microphone on'`. Absent: a press only shows something.
+   * Read by anything that presses the launcher on the person's behalf, which asks first.
+   */
+  starts?: string;
 }
 
 /** Where a settings value may be decided, least to most specific — the order they resolve in. */
@@ -418,19 +438,78 @@ export interface BlockContribution {
 }
 
 /**
- * A function a module lends to expressions, catalogued beside the host's own — the same shape as a
- * host source. Pure and total: wrong-typed input answers with the empty value of its kind.
+ * A function a module lends to expressions, described as a catalog's function is — its options, what
+ * it answers, a sentence and an example — and called the same way, with one options object. Pure
+ * and total: wrong-typed input answers with the empty value of its kind.
+ *
+ * Its name starts with the module's id (`pollsTally`, `graphVoices`; see {@link moduleFunctionPrefix}),
+ * which `lintModule` holds every module to. Function names are flat — `x.f(y)` already means
+ * `f(x, y)`, so a call cannot carry a namespace — and the prefix is what keeps two modules, or a
+ * module and a function catalog, from lending the same name. It is also how a call names its module
+ * in `meta.requires`.
  */
-export interface ModuleFunction {
-  /** The name a template calls. */
-  name: string;
-  /** Parameter names, in the library's notation — `?` for optional. */
-  params: readonly string[];
-  /** One sentence for the generated context. */
-  doc: string;
-  /** A call as an expression would write it. */
-  example: string;
+export interface ModuleFunction extends CatalogFunction {
+  /**
+   * Called with the options a template wrote and, second, what the host lends every function
+   * ({@link FunctionHost}). A function that reads nothing from the host takes the options alone.
+   */
   fn: (...args: never[]) => unknown;
+}
+
+/**
+ * What a host lends a function beside the options a template wrote: answers the template cannot
+ * spell, because they are not in any value it can read.
+ */
+export interface FunctionHost {
+  /**
+   * The person a DID speaks for: a device's person, where the host knows one, and otherwise the DID
+   * itself. Two of a person's devices answer the same, so a function counting people (votes,
+   * reactions) counts each once. A host that has no persons answers every DID as itself.
+   */
+  personOf: (did: string) => string;
+  /**
+   * The policy of the space on screen as the host reads it for the viewer, so `can()` and `why()`
+   * judge under it when a template names no policy. Absent where the host has none to lend.
+   */
+  policy?: () => unknown;
+  /**
+   * What the host has read of the space on screen beyond its policy, so `canAt()` (and `can()` and
+   * `why()`, which read one action of it) judge workflow actions and the rules a record's kind carries
+   * without a template passing them: the kinds of record (their relations, whether they are
+   * append-only), where each record stands in each workflow, the agreement its states ask for, and the
+   * viewer's DIDs. Read as the host's `CanStanding` (`app-shell`'s `shared/canStanding.ts`). Absent
+   * where the host has none to lend: only what the template passes is judged.
+   */
+  standing?: () => unknown;
+  /**
+   * The viewer's languages, most wanted first, as BCP 47 tags: what `t()` picks a table by. Absent
+   * where the host knows none, and `t()` reads the template's own language.
+   */
+  languages?: () => readonly string[];
+  /**
+   * The tables of the template the call is written in (`meta.messages` and `meta.language`), lent per
+   * call by the place it is made rather than once: two templates on one screen each read their own.
+   */
+  messages?: MessageScope;
+}
+
+/** What the place a function is called from lends it: the tables of the template it is written in. */
+export interface CallSite {
+  messages?: MessageScope;
+}
+
+/** The host a function is given when nobody lends one: every DID its own person. */
+export const NO_FUNCTION_HOST: FunctionHost = { personOf: (did) => did };
+
+/** The prefix a module's function names start with: its id in camel case — `polls`, `myModule`. */
+export function moduleFunctionPrefix(moduleId: string): string {
+  return moduleId.replace(/-([a-z0-9])/g, (_, next: string) => next.toUpperCase());
+}
+
+/** Whether a function name carries a module's prefix: the prefix, then an upper-case letter. */
+export function isModuleFunctionName(moduleId: string, name: string): boolean {
+  const prefix = moduleFunctionPrefix(moduleId);
+  return name.startsWith(prefix) && /^[A-Z]/.test(name.slice(prefix.length));
 }
 
 /** An application embedded in an iframe — see {@link ModuleContributions.embed}. */
@@ -548,6 +627,12 @@ export interface ModuleDefinition {
  */
 export interface ModuleHost {
   components: Record<string, unknown>;
+  /**
+   * The host's halves of functions a module declares, by name, for the same round trip as
+   * `components`: the graph module declares `graphTreeSpines`, whose answer is the host's own merge
+   * of the models a space holds. Absent where the host lends none.
+   */
+  functions?: Record<string, (options: never) => unknown>;
 }
 
 /** Identity function that exists for inference and for a greppable declaration site. */
@@ -607,9 +692,33 @@ export interface CreateEntityOptions extends DatasetTarget {
 export interface ModuleIdentityAccess {
   /** The profile the host has cached for this id, or `undefined`. Reads reactively. */
   get: (agentId: string) => ModuleIdentity | undefined;
-  /** Ask the host to fetch a profile it has not cached. Safe to call repeatedly. */
-  fetch: (agentId: string) => void;
+  /**
+   * Ask the host to fetch a profile it has not cached. Safe to call repeatedly. Settles once the host
+   * has its answer — a module labelling a list of people (a file it writes) waits on it; one drawing
+   * a face need not, since {@link get} reads reactively. An older host answers nothing.
+   */
+  fetch: (agentId: string) => void | Promise<void>;
 }
+
+/** A file a module hands the person — see {@link ModuleStoreDeps.saveFile}. */
+export interface ModuleFile {
+  /** The name it is offered under. */
+  name: string;
+  /** Its media type, `text/plain;charset=utf-8` say. */
+  type: string;
+  /**
+   * What it holds, gathered only once the person has been asked where to put it — so a slow gather
+   * cannot outlast the press that asked. `null` when there turns out to be nothing to write.
+   */
+  content: () => Promise<string | null>;
+}
+
+/**
+ * What came of handing over a file: written where the person chose, the dialog closed, handed to the
+ * browser as a download (whose own interface confirms it), or nothing written because there was
+ * nothing to write.
+ */
+export type ModuleSaveOutcome = 'saved' | 'cancelled' | 'downloaded' | 'empty';
 
 /** How a module's notice reads. */
 export type NotifyTone = 'info' | 'success' | 'warning' | 'error';
@@ -635,6 +744,13 @@ export interface ModuleIdentity {
   avatar?: string;
   /** `bot` when the agent's own profile says it is one; absent when it says nothing. */
   kind?: 'bot' | 'person';
+  /**
+   * The person this id speaks for, when it is one of their devices: a record's author is the device
+   * that signed it, and one person writing from two computers is two authors and one person. Absent
+   * when the id is its own person. Group or compare by `person ?? id`; `name` and `avatar` are
+   * already the person's.
+   */
+  person?: string;
 }
 
 /**
@@ -724,8 +840,21 @@ export interface ModuleStoreDeps {
   datasetUri?: () => string | null;
   /** How the current dataset is named inside a record reference — `n:<cid>` or `p:<uuid>`. Empty while none is open. */
   datasetRefKey?: () => string;
-  /** This agent's id in the host's identity scheme. `null` before login. */
+  /**
+   * This device's key in the host's identity scheme — the `author` of everything it writes. `null`
+   * before login. For what is *this device's*: a peer in a call, a presence, a line this device spoke.
+   */
   selfId?: () => string | null;
+  /**
+   * Every id that is this agent — this device's key first (`selfId`), then the agent's other
+   * devices, then the person. Empty before login.
+   *
+   * For what is one per *person*: a record any of my computers wrote is mine (`author` in this list),
+   * and where two of mine stand, the newest is the one (`newestWritten` in `@we/optimism`). A vote, an
+   * answer, a reaction — reading them by `selfId` alone shows my laptop's as somebody else's and lets
+   * me add a second.
+   */
+  selfIds: () => string[];
   /** The call record the address names, when the interface on screen is about one. `null` otherwise. */
   callOnScreen?: () => string | null;
   /**
@@ -738,6 +867,18 @@ export interface ModuleStoreDeps {
    * call or none.
    */
   showCallOnScreen?: (recordId: string, datasetUri: string | null) => void;
+  /**
+   * The call record whose own page is on screen, or `null` on any other page. Narrower than
+   * `callOnScreen`, which a canvas or a link also names: this one is true only where the page draws
+   * the call itself, so the call module can keep its floating stage away while the page has it.
+   */
+  callPageOnScreen?: () => string | null;
+  /**
+   * Go to a call's own page — full page, the call at its centre. For starting, joining or going back
+   * to a call. A record and the space it is in; the host owns the address and switches to the space
+   * first where it is not the one on screen.
+   */
+  showCallPage?: (recordId: string, datasetUri: string | null) => void;
   /**
    * Go to the page of the space on screen that draws one of this module's parts (`<moduleId>.<name>`),
    * as the space's own navigation goes there. Answers whether there was one: `false`, going nowhere,
@@ -761,6 +902,13 @@ export interface ModuleStoreDeps {
   notify?: (tone: NotifyTone, message: string, options?: NotifyOptions) => void;
   /** Who an agent id belongs to. */
   identities?: ModuleIdentityAccess;
+  /**
+   * Hand the person a file to keep on their own device — the host's save dialog where it has one, a
+   * download where it does not. Host I/O, never a write to a space: a module whose part exports
+   * something (a call's transcript) calls it from the press that asked. Absent on a host with no
+   * device to save to.
+   */
+  saveFile?: (file: ModuleFile) => Promise<ModuleSaveOutcome>;
   /** Declared operations — see {@link ModuleOperations}. Absent on a host that runs none. */
   operations?: ModuleOperations;
   /** Naming and reaching spaces. */
@@ -854,17 +1002,21 @@ export function modulePredicatePrefix(moduleId: string): string {
 /**
  * Predicates a module declares that it is not entitled to mint.
  *
- * The rule: **mint only under `we://module/<id>/`, but reuse the core vocabulary freely.** A module's
- * entity using `we://name` is shared vocabulary working as intended. Minting a *new* flat `we://<word>`
- * has no adjudicator, and a flat namespace with no adjudicator becomes a squatting machine the moment
- * modules install from anywhere. This checks the tractable half: anything under `we://module/` must be
- * under *this* module's subtree, and any other scheme is refused outright.
+ * The rule: **mint only under `we://module/<id>/`, but reuse existing vocabulary freely.** A module's
+ * entity using `we://name`, or `https://schema.org/name`, is shared vocabulary working as intended:
+ * two authors' types that use the same field IRI fit each other, which is how a template written for
+ * one can run on the other. Minting a *new* flat `we://<word>` has no adjudicator, and a flat namespace
+ * with no adjudicator becomes a squatting machine the moment modules install from anywhere. This checks
+ * the tractable half: anything under `we://module/` must be under *this* module's subtree, and anything
+ * outside `we://` must be a web IRI or a URN, whose namespaces have owners (a domain, a registry). A
+ * scheme the module made up (`notes://`) has none, so it is refused.
  */
 export function modulePredicateViolations(moduleId: string, predicates: readonly string[]): string[] {
   const mine = modulePredicatePrefix(moduleId);
   return predicates.filter((p) => {
     if (p.startsWith(mine)) return false;
     if (p.startsWith('we://module/')) return true; // another module's subtree
-    return !p.startsWith('we://'); // a scheme of its own
+    if (p.startsWith('we://')) return false; // the core vocabulary
+    return !/^(https?:\/\/[^\s/]+\/\S*|urn:[a-z0-9][a-z0-9-]*:\S+)$/i.test(p); // a scheme of its own
   });
 }

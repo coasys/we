@@ -70,7 +70,7 @@ describe('the grips a panel frame draws', () => {
     })(frame);
 
     expect(path(box?.zIndex)).toBe(
-      "shellStore.dockGeometry['transcribe:transcript'].inLane || shellStore.dockGeometry['transcribe:transcript'].home ? null : shellStore.dockGeometry['transcribe:transcript'].layer",
+      "weApp.layout.dockGeometry['transcribe:transcript'].inLane || weApp.layout.dockGeometry['transcribe:transcript'].home ? null : weApp.layout.dockGeometry['transcribe:transcript'].layer",
     );
   });
 

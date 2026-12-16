@@ -1,15 +1,15 @@
 /**
  * The models a space carries, as the shape store reads and offers them: data in, data out.
  *
- * What the store does with a space's stored models — validate each against what it may name, decide
- * which entities an interpretation pass could write, list what a relationship may point at — is the
+ * What the store does with a space's stored models — validate each against what it may name, list
+ * what a relationship may point at — is the
  * same rule wherever it is asked, on screen or about a dataset that is not. It is written here once,
  * framework-free, so the store decides only when to ask and the rule is tested directly.
  */
-import { type EntityManifest, interpretableEntities, type StoredShape, validateManifest } from '@we/backend-shared';
+import { type EntityManifest, type StoredShape, validateManifest } from '@we/backend-shared';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 
-import { foreignInterpretationCandidates } from './interpretationCandidates';
+import type { CatalogCore } from '../kernels/recordCatalog';
 
 /**
  * The block composer's own iconography (BlockMenu.tsx), so a block is drawn the same way wherever
@@ -121,50 +121,11 @@ export function shapeViewsOf(records: readonly StoredShape[], foreign: readonly 
   });
 }
 
-/** Core vocabulary that declares itself interpretable — `TaskBlock`, `EventBlock` and `Relationship` today. */
-const CORE_INTERPRETATION_TARGETS = interpretableEntities(CORE_MANIFEST);
-
 /**
- * What could be interpreted in a space: core vocabulary, then the shapes the community adopted,
- * then the classes the space already had.
- *
- * Core first because those are the entities every space has, so a list that grows as a community
- * defines models reads as an addition rather than a reshuffle. A shape with adoption problems is
- * excluded by `manifest` being null — an entity that is not queryable cannot be minted into either,
- * and offering it would produce a pass that fails on a name the backend has no shape for.
- *
- * The space's own classes come last, so WE's own read first: every class WE did not write, apart
- * from WE's own plumbing, those carrying an interpretation hint first — see
- * `foreignInterpretationCandidates`. One the name of which is already taken (`registered`: core and
- * every entity this session resolves) is `shadowed`, not offered.
- *
- * Deduplicated, because a space may name a shape after core vocabulary: the registry prefers the
- * native class, so the two names resolve to one class and requesting it twice would put the same
- * shape in the prompt twice at the community's expense.
- *
- * Candidacy is which models may be extracted into, not which names the registry happens to resolve:
- * an adopted model whose manifest is not extractable resolves all the same.
+ * WE's own models as the record catalog reads them (`kernels/recordCatalog.ts`): the core manifest's
+ * entities, and the glyph each block is drawn with.
  */
-export function interpretationCandidatesOf(
-  shapes: readonly { name: string; manifest: EntityManifest | null }[],
-  foreign: readonly { name: string; interpretationHint?: string }[],
-  registered: readonly string[],
-): { candidates: string[]; shadowed: string[] } {
-  const { offered, shadowed } = foreignInterpretationCandidates(foreign, {
-    taken: [...Object.keys(CORE_MANIFEST.entities), ...registered],
-    adopted: shapes.map((shape) => shape.name),
-  });
-  return {
-    candidates: [
-      ...new Set([
-        ...CORE_INTERPRETATION_TARGETS,
-        ...shapes.flatMap((shape) => (shape.manifest ? interpretableEntities(shape.manifest) : [])),
-        ...offered,
-      ]),
-    ],
-    shadowed,
-  };
-}
+export const CORE_CATALOG: CatalogCore = { entities: CORE_MANIFEST.entities, icons: BLOCK_ICONS };
 
 /**
  * What a relationship may point at here, grouped by where it comes from and labelled for the

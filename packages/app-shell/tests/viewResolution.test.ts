@@ -9,11 +9,11 @@ import type { TemplateSchema } from '@we/schema-shared';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  activeSections,
   idListOf,
   preserveUnknownViews,
   resolveEnabledViews,
-  routableSections,
+  resolveRoutableViews,
+  resolveSpaceViews,
   viewSettings,
 } from '../src/shared/viewResolution';
 
@@ -80,10 +80,10 @@ describe('idListOf', () => {
   });
 });
 
-describe('routableSections', () => {
+describe('resolveRoutableViews', () => {
   it('includes every available view, whatever the space has enabled', () => {
     // The property the whole design rests on: the route table does not move when a switch does.
-    const sections = routableSections(available('about', 'cards', 'graph'), FALLBACK);
+    const sections = resolveRoutableViews(available('about', 'cards', 'graph'), FALLBACK);
 
     expect(sections.map((s) => s.id)).toEqual(['about', 'cards', 'graph']);
   });
@@ -91,7 +91,7 @@ describe('routableSections', () => {
   it('orders by the registry first, then anything installed beyond it', () => {
     const map = available('about', 'cards');
     map.set('zeta', view('zeta'));
-    const sections = routableSections(map, FALLBACK);
+    const sections = resolveRoutableViews(map, FALLBACK);
 
     expect(sections.map((s) => s.id)).toEqual(['about', 'cards', 'zeta']);
   });
@@ -99,7 +99,7 @@ describe('routableSections', () => {
   it("takes each view's own segment when it has one", () => {
     const map = new Map([['feed', view('feed', 'posts')]]);
 
-    expect(routableSections(map, []).map((s) => s.segment)).toEqual(['posts']);
+    expect(resolveRoutableViews(map, []).map((s) => s.segment)).toEqual(['posts']);
   });
 
   it('gives a duplicate segment to the first and falls the second back to its id', () => {
@@ -110,7 +110,7 @@ describe('routableSections', () => {
       ['feed', view('feed', 'cards')],
     ]);
 
-    expect(routableSections(map, ['cards', 'feed']).map((s) => s.segment)).toEqual(['cards', 'feed']);
+    expect(resolveRoutableViews(map, ['cards', 'feed']).map((s) => s.segment)).toEqual(['cards', 'feed']);
   });
 
   it('is identical whatever the space has enabled, hidden, or reordered', () => {
@@ -122,27 +122,27 @@ describe('routableSections', () => {
       below could move it, flicking a switch in a space's settings would rebuild the application
       underneath the person flicking it.
 
-      The signature is most of the proof: `routableSections` is not given the enabled list at all.
+      The signature is most of the proof: `resolveRoutableViews` is not given the enabled list at all.
       This pins the rest — that segment assignment is stable, so a shared link keeps working after
       the community reorganises.
     */
     const map = available('about', 'cards', 'graph');
-    const table = routableSections(map, FALLBACK);
+    const table = resolveRoutableViews(map, FALLBACK);
 
     for (const enabled of [undefined, [], ['graph'], ['graph', 'about', 'cards']]) {
       for (const hidden of [[], ['about'], ['about', 'cards', 'graph']]) {
-        activeSections({ routable: table, enabled, hidden, fallbackOrder: FALLBACK });
-        expect(routableSections(map, FALLBACK)).toEqual(table);
+        resolveSpaceViews({ routable: table, enabled, hidden, fallbackOrder: FALLBACK });
+        expect(resolveRoutableViews(map, FALLBACK)).toEqual(table);
       }
     }
   });
 });
 
-describe('activeSections', () => {
-  const routable = () => routableSections(available('about', 'cards', 'graph'), FALLBACK);
+describe('resolveSpaceViews', () => {
+  const routable = () => resolveRoutableViews(available('about', 'cards', 'graph'), FALLBACK);
 
   it("keeps only the enabled sections, in the space's own order", () => {
-    const sections = activeSections({
+    const sections = resolveSpaceViews({
       routable: routable(),
       enabled: ['cards', 'about'],
       hidden: [],
@@ -155,7 +155,7 @@ describe('activeSections', () => {
   it('takes segments from the routable list rather than re-deriving them', () => {
     // If these could disagree the nav would link somewhere the route table has no route for.
     const table = routable();
-    const sections = activeSections({ routable: table, enabled: undefined, hidden: [], fallbackOrder: FALLBACK });
+    const sections = resolveSpaceViews({ routable: table, enabled: undefined, hidden: [], fallbackOrder: FALLBACK });
 
     for (const section of sections) {
       expect(section.segment).toBe(table.find((r) => r.id === section.id)!.segment);
@@ -163,7 +163,7 @@ describe('activeSections', () => {
   });
 
   it("removes an agent's hidden sections without disturbing the order of the rest", () => {
-    const sections = activeSections({
+    const sections = resolveSpaceViews({
       routable: routable(),
       enabled: ['about', 'cards', 'graph'],
       hidden: ['cards'],
@@ -176,7 +176,7 @@ describe('activeSections', () => {
   it('does not intersect an installed-by-me layer the way modules do', () => {
     // A section is part of what the space *is*. If a missing personal install could remove one, two
     // members opening the same URL would disagree about whether it exists.
-    const sections = activeSections({
+    const sections = resolveSpaceViews({
       routable: routable(),
       enabled: ['about'],
       hidden: [],
@@ -187,7 +187,7 @@ describe('activeSections', () => {
   });
 
   it('carries the view schema through, since the host builds routes out of it', () => {
-    const sections = activeSections({ routable: routable(), enabled: ['about'], hidden: [], fallbackOrder: [] });
+    const sections = resolveSpaceViews({ routable: routable(), enabled: ['about'], hidden: [], fallbackOrder: [] });
 
     expect(sections[0].schema.type).toBe('Column');
   });

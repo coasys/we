@@ -15,6 +15,7 @@ import type {
   ProfileDirectoryPort,
   SchemaPort,
 } from '@we/backend-shared';
+import { createLivePool } from '@we/backend-shared';
 import { FILE_STORAGE_LANGUAGE } from '@we/entities';
 import {
   type EntityClass,
@@ -40,7 +41,7 @@ import { installCallerIds } from './callerIds';
 import { createAd4mCallPort } from './callPort';
 import { installContainmentPredicate } from './containment';
 import { Space } from './entities';
-import { type Ad4mCustodyHost, createAd4mIdentityPort } from './identityPort';
+import { type Ad4mCustodyHost, type Ad4mServing, createAd4mIdentityPort } from './identityPort';
 import { createAd4mInterpretationPort } from './interpretationAdapter';
 import { readInterpretationHints, resetInterpretationHints, writeInterpretationHints } from './interpretationHints';
 import { installJsonValues } from './jsonValues';
@@ -48,10 +49,12 @@ import { type Ad4mHttpConnection, createAd4mLanguageModelPort } from './language
 import { type Ad4mLifecycleOptions, createAd4mAgentSession, createAd4mDatasetLifecycle } from './lifecycleAdapter';
 import { compileManifest, manifestToEntries } from './manifestCompiler';
 import { createAd4mModelAdmin } from './modelAdminAdapter';
-import { createAd4mShapeStore } from './nativeShapes';
+import { type Ad4mShapeStoreDeps, createAd4mShapeStore } from './nativeShapes';
 import { installParameterNames } from './parameterNames';
 import { installParentByRelation } from './parentByRelation';
+import { createAd4mPersonPort } from './personPort';
 import { buildEntityClasses, buildEntityManifest, getForeignShacl } from './perspectiveHelpers';
+import { createAd4mRecordUpgradePort } from './recordUpgrade';
 import { createAd4mReferencePort } from './referencePort';
 import { registerDeclaredRelations } from './relationPredicates';
 import { installRelationWrites } from './relationWrites';
@@ -67,6 +70,7 @@ import {
   SPACE_MODELS,
 } from './sdnaEntities';
 import { installSideBySideAuthor } from './sideBySideAuthor';
+import { createAd4mSignerPort } from './signerPort';
 import { installStagedRecords } from './stagedRecords';
 import { installToOneValues } from './toOneValues';
 import { runAd4mTransaction } from './transactions';
@@ -148,13 +152,15 @@ export function createAd4mSchemaPort(backendClient: unknown): SchemaPort {
     resetInterpretationHints: (dataset, entity) => resetInterpretationHints(proxy(dataset), entity),
   };
   // A space's own models are kept as their SHACL, installed the way this port installs any entity.
-  port.shapes = createAd4mShapeStore({
-    declare: (dataset, manifest, opts) => port.declareInDataset(dataset, manifest, opts),
-    ensure: (dataset, cls) => port.ensure(dataset, cls),
-    resolveExternal: (dataset, name) => getEntityForDataset(name, dataset),
-  });
+  port.shapes = createAd4mShapeStore(shapeStoreDeps(port));
   return port;
 }
+
+const shapeStoreDeps = (schemas: SchemaPort): Ad4mShapeStoreDeps => ({
+  declare: (dataset, manifest, opts) => schemas.declareInDataset(dataset, manifest, opts),
+  ensure: (dataset, cls) => schemas.ensure(dataset, cls),
+  resolveExternal: (dataset, name) => getEntityForDataset(name, dataset),
+});
 
 export function createAd4mProfileDirectory(backendClient: unknown): ProfileDirectoryPort {
   return {
@@ -178,10 +184,62 @@ export interface Ad4mConnectionOptions {
    */
   custody?: Ad4mCustodyHost;
   /**
+   * Which device serves this session, where the host lets the person choose (see `keySession.ts`).
+   * The identity port then lists the devices and switches between them.
+   */
+  serving?: Ad4mServing;
+  /**
+   * The client the identity port reads through, when it is not `backendClient`: on a server, the
+   * key log and the device list are still this computer's executor's — it holds this device's key,
+   * and it is what signs the next login.
+   */
+  identityClient?: unknown;
+  /**
    * The connector's connection already found the agent unlocked — see `Ad4mAgentSessionOptions`.
    * Only a connector that waited for that answer may set it.
    */
   unlockedAtConnect?: boolean;
+}
+
+/**
+ * What WE's contract asks of every model class, patched onto the SDK's base class in the order each
+ * patch needs the others. Installed before any model is registered, so every class inherits it:
+ * generated, compiled or built from foreign SHACL. Its own export so a test can hold a model to
+ * exactly what the ports install.
+ */
+export function installModelLayer(model: typeof Ad4mModel, selfId: () => string | undefined): void {
+  // The relation writes: the contract can say "this relation's membership is now that list", and
+  // every model class inherits the ability to carry it out. See `relationWrites.ts`.
+  installRelationWrites(model);
+  // And `json` properties as values: written as a list or an object and read back as one, swapped
+  // for their stored form around each save. Before the write check, so the check sees the values.
+  // See `jsonValues.ts`.
+  installJsonValues(model, CORE_MANIFEST);
+  // And what each open batch has written, as the batch would leave it — the records a relation write
+  // and the write check reach before any read can see them. After the json values, so it holds
+  // values; before the write check, so a check sees the batch as it stood. See `stagedRecords.ts`.
+  installStagedRecords(model, selfId);
+  // And the host's write check, asked before every create, edit, delete and relation write any model
+  // makes — the one place none of them can go around. See `writeChecks.ts`.
+  installWriteChecks(model);
+  // And a to-one relation held as the one id it reads back as, from the moment it is written.
+  // Outside the write check, so the check sees the id. See `toOneValues.ts`.
+  installToOneValues(model);
+  // And containment: AD4M stores it as `has_child`, so a `parent` scope that names the neutral key
+  // is translated before any model sees it. See `containment.ts`.
+  installContainmentPredicate(model);
+  // And a parent named by the relation it joins, which is how the contract names one — translated to
+  // the predicate AD4M stores it under before any model sees it. See `parentByRelation.ts`.
+  installParentByRelation(model);
+  // And a `where` naming `author` beside a property, sent in the form the executor answers rather
+  // than the one it times out on. See `sideBySideAuthor.ts`.
+  installSideBySideAuthor(model);
+  // And a property stored under a predicate holding the word `value`, written so the executor does
+  // not substitute into the predicate. See `parameterNames.ts`.
+  installParameterNames(model);
+  // And a create under an id the caller chose, refused when that id is already held. See
+  // `callerIds.ts`.
+  installCallerIds(model);
 }
 
 export function createAd4mBackendPorts(
@@ -192,39 +250,7 @@ export function createAd4mBackendPorts(
   // infrastructure (`Ad4mLifecycleOptions`).
   options: Ad4mRuntimeOptions & Ad4mLifecycleOptions & Ad4mConnectionOptions = {},
 ): BackendPorts {
-  // The relation writes, installed before any model is registered so every class inherits them: the contract can say
-  // "this relation's membership is now that list", and every model class — generated, compiled
-  // or built from foreign SHACL — inherits the ability to carry it out. See `relationWrites.ts`.
-  installRelationWrites(Ad4mModel);
-  // And `json` properties as values: written as a list or an object and read back as one, swapped
-  // for their stored form around each save. Before the write check, so the check sees the values.
-  // See `jsonValues.ts`.
-  installJsonValues(Ad4mModel, CORE_MANIFEST);
-  // And what each open batch has written, as the batch would leave it — the records a relation write
-  // and the write check reach before any read can see them. After the json values, so it holds
-  // values; before the write check, so a check sees the batch as it stood. See `stagedRecords.ts`.
-  installStagedRecords(Ad4mModel, ctx.selfId);
-  // And the host's write check, asked before every create, edit, delete and relation write any model
-  // makes — the one place none of them can go around. See `writeChecks.ts`.
-  installWriteChecks(Ad4mModel);
-  // And a to-one relation held as the one id it reads back as, from the moment it is written.
-  // Outside the write check, so the check sees the id. See `toOneValues.ts`.
-  installToOneValues(Ad4mModel);
-  // And containment: AD4M stores it as `has_child`, so a `parent` scope that names the neutral key
-  // is translated before any model sees it. See `containment.ts`.
-  installContainmentPredicate(Ad4mModel);
-  // And a parent named by the relation it joins, which is how the contract names one — translated to
-  // the predicate AD4M stores it under before any model sees it. See `parentByRelation.ts`.
-  installParentByRelation(Ad4mModel);
-  // And a `where` naming `author` beside a property, sent in the form the executor answers rather
-  // than the one it times out on. See `sideBySideAuthor.ts`.
-  installSideBySideAuthor(Ad4mModel);
-  // And a property stored under a predicate holding the word `value`, written so the executor does
-  // not substitute into the predicate. See `parameterNames.ts`.
-  installParameterNames(Ad4mModel);
-  // And a create under an id the caller chose, refused when that id is already held. See
-  // `callerIds.ts`.
-  installCallerIds(Ad4mModel);
+  installModelLayer(Ad4mModel, ctx.selfId);
   // Register the native model classes for name-based $query resolution. Previously a module-load
   // side effect in the shell; it belongs to the backend choice. Use .className (set by @Model)
   // rather than .name — bundlers mangle the native .name in production builds.
@@ -258,38 +284,80 @@ export function createAd4mBackendPorts(
 
   const ephemeral = createAd4mEphemeralPort(ctx.selfId);
 
+  const livePool = createLivePool({
+    // Since the executor fix WE pins, disposing one holder no longer ends a shared subscription. Two
+    // things remain. A second client asking a question identical to one already open is answered
+    // from the same subscription, and its first read replaces the holder's last result; and a
+    // dispose and a subscribe for the same id can race. Within one WE client the pool means neither
+    // happens: a question is asked once, and kept this long after its last reader lets go, so a
+    // reader asking again a moment later finds it still open. Across clients on one executor (two
+    // tabs, desktop and web) nothing in-process can prevent the first; it is tracked as ad4m#1207.
+    //
+    // Nothing here calls `reopenAll` on a reconnect: the client's own live query opens a new
+    // subscription after one (the executor ends a socket's subscriptions when it closes) and keeps
+    // its last result meanwhile, so re-opening every question here as well would ask each twice.
+    releaseGraceMs: 1500,
+    // A perspective by its uuid: the client may hand out a new proxy for the same perspective.
+    datasetKey: (handle) => {
+      const uuid = (handle as { uuid?: unknown } | null | undefined)?.uuid;
+      return typeof uuid === 'string' ? uuid : (handle as object);
+    },
+    timers: ctx.timers ?? {
+      setTimeout: (fn, ms) => setTimeout(fn, ms),
+      clearTimeout: (id) => clearTimeout(id as never),
+    },
+  });
+
+  const schemas = createAd4mSchemaPort(backendClient);
+
   return {
+    livePool,
     agentSession: createAd4mAgentSession(backendClient, {
       unlockedAtConnect: options.unlockedAtConnect,
       afterFirstScreen: ctx.afterFirstScreen,
     }),
     lifecycle: createAd4mDatasetLifecycle(backendClient, options),
-    schemas: createAd4mSchemaPort(backendClient),
+    schemas,
+    recordUpgrade: createAd4mRecordUpgradePort(shapeStoreDeps(schemas)),
     profiles: createAd4mProfileDirectory(backendClient),
     runtime: createAd4mRuntimeAdmin(backendClient, options),
     models: createAd4mModelAdmin(backendClient, options),
     transcription: createAd4mTranscriptionPort(backendClient, options),
     languageModel: createAd4mLanguageModelPort(backendClient, options.connection),
     agents: createAd4mAgentPort(backendClient as Ad4mClient),
-    // Takes no client: interpretation is entirely a per-dataset operation, and every call already
-    // carries the dataset handle it needs.
-    interpretation: createAd4mInterpretationPort(ctx.selfId),
+    // Per-dataset: every call carries the dataset handle it needs. The one thing it asks the client
+    // for is the executor's default embedding model, so a watch can retrieve and dedupe by meaning.
+    interpretation: createAd4mInterpretationPort(ctx.selfId, async () => {
+      try {
+        return (await (backendClient as Ad4mClient).ai.getDefaultModel('EMBEDDING'))?.id;
+      } catch {
+        // A node without `ai` read access or without the method has no model to offer.
+        return undefined;
+      }
+    }),
     workflows: createAd4mWorkflowPort(ctx.selfId),
     references: createAd4mReferencePort(),
     // The key log and the device list, as the executor's identity module holds them, and changes to
     // them through the host's custody service where it runs one.
-    identity: createAd4mIdentityPort(backendClient, options.custody),
+    identity: createAd4mIdentityPort(options.identityClient ?? backendClient, options.custody, options.serving),
+    // Who each device key speaks for: a person's posts from every computer they use are one author.
+    persons: createAd4mPersonPort(backendClient),
+    // The agent's own key, so what this person exports is signed and checks on any host.
+    signer: createAd4mSignerPort(backendClient as Ad4mClient),
     // Per-dataset like interpretation: every operation names the space the call is in.
     call: createAd4mCallPort(),
     ephemeral,
     dataBindings: (deps: DataBindingDeps) =>
-      createAd4mDataBindings({
-        currentPerspective: () => (deps.currentDataset() as PerspectiveProxy | null) ?? null,
-        currentPerspectiveEntities: deps.currentDatasetEntities,
-        agents: deps.profiles,
-        ...(deps.profileFor ? { agentFor: deps.profileFor } : {}),
-        fetchAgent: deps.fetchProfile,
-        ephemeralPort: deps.ephemeral,
-      }),
+      createAd4mDataBindings(
+        {
+          currentPerspective: () => (deps.currentDataset() as PerspectiveProxy | null) ?? null,
+          currentPerspectiveEntities: deps.currentDatasetEntities,
+          agents: deps.profiles,
+          ...(deps.profileFor ? { agentFor: deps.profileFor } : {}),
+          fetchAgent: deps.fetchProfile,
+          ephemeralPort: deps.ephemeral,
+        },
+        livePool,
+      ),
   };
 }

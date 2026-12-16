@@ -45,9 +45,8 @@ import { planEphemeral } from '@we/module-shared';
 
 import { type DeviceKind, readChosenDevice, writeChosenDevice } from './devices';
 import { devPeers, devPeersAvailable, readDevPeerCount, stopDevPeers, writeDevPeerCount } from './devPeers';
-import { parseIceServers } from './iceServers';
 import { createMediaController, type MediaController } from './media';
-import { type CallMesh, createCallMesh, DEFAULT_ICE_SERVERS, type RecoveryRung } from './mesh';
+import { type CallMesh, createCallMesh, type RecoveryRung } from './mesh';
 import { CALL_KIND, CALL_PROTOCOL_VERSION, recordCallId } from './protocol';
 import { solveStrip } from './strip';
 
@@ -296,7 +295,8 @@ export function createCallStore(deps: ModuleStoreDeps) {
     onDispose,
     callOnScreen,
     showCallOnScreen,
-    settings,
+    callPageOnScreen,
+    showCallPage,
     state,
     action,
   } = deps;
@@ -335,7 +335,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
     const profile = identities?.get(agentId);
     // Asking is idempotent and the host deduplicates in-flight requests, so this is safe on a hot
     // path — and it is the only thing that ever triggers a fetch for a peer nobody has looked up.
-    if (!profile) identities?.fetch(agentId);
+    if (!profile) void identities?.fetch(agentId);
     return { image: profile?.avatar, hash: agentId, name: profile?.name };
   }
 
@@ -369,13 +369,6 @@ export function createCallStore(deps: ModuleStoreDeps) {
    */
   const [stageReveal, setStageReveal] = signal(0);
   /**
-   * Whether the call-settings popover is up — a store flag because its openers live in two
-   * subtrees: the gear the row draws while it has room, and the menu line that replaces it below
-   * `base`. A `$localState` on the gear's column answered the first of those and could not answer
-   * the second — a menu line cannot write a local declared in a sibling subtree.
-   */
-  const [settingsOpen, setSettingsOpen] = signal(false);
-  /**
    * Every way back to the call ends here: show the stage, and tell the host to show it too.
    *
    * The bump is what makes a second press mean anything — `setVisible(true)` alone is a no-op once
@@ -383,6 +376,10 @@ export function createCallStore(deps: ModuleStoreDeps) {
    * Closing is deliberately not routed through this: `closeStage` is how you leave the stage, not
    * how you reach it.
    */
+  const stageOnPage = (): boolean => {
+    const record = callRecord();
+    return !!record && callPageOnScreen?.() === record;
+  };
   const showStage = () => {
     setStageReveal(stageReveal() + 1);
     setVisible(true);
@@ -417,10 +414,12 @@ export function createCallStore(deps: ModuleStoreDeps) {
   const [topology, setTopology] = signal<CallTopology>('mesh');
   /** Whether this call uses a Session backend (as opposed to pure-mesh fallback). */
   const [hasSessionBackend, setHasSessionBackend] = signal(false);
-  /** The SFU quality layer this agent prefers. Only meaningful when `topology() === 'sfu'`. */
+  /**
+   * The SFU quality layer last asked of the backend. Only meaningful when `topology() === 'sfu'`.
+   * Set by the automatic choice by participant count (see `rebuildTiles`) and nowhere else: there is
+   * no manual choice, so it is internal and not published.
+   */
   const [qualityPreference, setQualityPreferenceSignal] = signal<BackendQuality>('high');
-  /** Whether the user explicitly chose a quality preference, disabling auto. */
-  let qualityIsManual = false;
 
   // ── Call configuration (SFU topology defaults) ──────────────────────
   //
@@ -497,9 +496,17 @@ export function createCallStore(deps: ModuleStoreDeps) {
    */
   const MIC_LOST =
     'Your microphone is no longer available — it may have been unplugged, or another app may have ' +
-    'taken it. You are muted until you choose another one.';
+    'taken it. You are muted. Unmute to use the system default.';
   const CAMERA_LOST =
     'Your camera is no longer available — it may have been unplugged, or another app may have taken it.';
+  /**
+   * The chosen device is not connected, and turning it on used the system default instead.
+   *
+   * The choice is kept, so the device is used again when it returns; the picker shows it as not
+   * connected meanwhile (`optionsFor`).
+   */
+  const MIC_FELL_BACK = 'Your chosen microphone is not connected, so the call uses the system default.';
+  const CAMERA_FELL_BACK = 'Your chosen camera is not connected, so the call uses the system default.';
   /**
    * This device joined the same call from another tab, which took the call over from this one.
    *
@@ -509,8 +516,8 @@ export function createCallStore(deps: ModuleStoreDeps) {
    */
   const REPLACED = 'You joined this call from another tab, so it ended here.';
   /**
-   * The session's own verdict that the call is over (`call-ended`), as opposed to another tab
-   * taking it (`replaced`). `gave-up` is a connection the backend's rebuilds could not save;
+   * The session's own verdict that the call is over (`ended` with `reason` `gave-up` or `refused`),
+   * as opposed to another tab taking it (`ended` with `reason` `replaced`). `gave-up` is a connection the backend's rebuilds could not save;
    * `refused` is the call server saying this session is another agent's. Both are said plainly,
    * because a silent end reads as a dropped call — and both leave the session already stopped, so
    * joining again is the person's choice rather than anything automatic.
@@ -597,12 +604,20 @@ export function createCallStore(deps: ModuleStoreDeps) {
    */
   function optionsFor(kind: 'audioinput' | 'videoinput', noun: string) {
     const found = inputDevices().filter((device) => device.kind === kind);
+    const chosenId = kind === 'audioinput' ? audioDevice() : videoDevice();
+    // A chosen device that is not listed — unplugged, or back under another id — stays visible as the
+    // selection, so the picker never shows nothing and the person can pick another from it.
+    const missing =
+      chosenId && !found.some((device) => device.deviceId === chosenId)
+        ? [{ label: `${noun.charAt(0).toUpperCase()}${noun.slice(1)} (not connected)`, value: chosenId }]
+        : [];
     return [
       { label: `System default ${noun}`, value: '' },
       ...found.map((device, at) => ({
         label: device.label || `${noun.charAt(0).toUpperCase()}${noun.slice(1)} ${at + 1}`,
         value: device.deviceId,
       })),
+      ...missing,
     ];
   }
 
@@ -670,14 +685,6 @@ export function createCallStore(deps: ModuleStoreDeps) {
   const recovering = new Map<string, { rung: RecoveryRung; attempts: number }>();
   const transports = new Map<string, string>();
   const warmed = new WeakSet<object>();
-
-  function iceServers(): RTCIceServer[] {
-    const { servers, problems } = parseIceServers(settings?.().iceServers);
-    if (problems.length) {
-      console.warn(`call: ignoring ICE server settings that could not be read — ${problems.join(', ')}`);
-    }
-    return servers.length ? servers : DEFAULT_ICE_SERVERS;
-  }
 
   /**
    * The previous tile object per participant, reused when nothing about them changed.
@@ -1005,9 +1012,9 @@ export function createCallStore(deps: ModuleStoreDeps) {
     // ── Auto quality ──────────────────────────────────────────────────
     //
     // Adjusts the SFU simulcast layer based on participant count when
-    // the user has not explicitly chosen a preference.  More
-    // participants → lower quality → less bandwidth per stream.
-    if (topology() === 'sfu' && backend && !qualityIsManual) {
+    // by participant count: more participants → lower quality → less
+    // bandwidth per stream. This is the only way quality is chosen.
+    if (topology() === 'sfu' && backend) {
       const count = next.length;
       let target: BackendQuality = 'high';
       if (count >= AUTO_QUALITY_LOW) target = 'low';
@@ -1211,28 +1218,32 @@ export function createCallStore(deps: ModuleStoreDeps) {
       }
     });
     /*
-      Another tab of this device joined the call and took it over: the SFU holds one session per
-      device. The call has ended in this tab, so it is let go like a leave — devices released, the
-      session destroyed — and nothing rebuilds or rejoins it. Joining again is the person's choice.
+      The session ended the call itself, and says why in `reason`. The session is already stopped —
+      and its roster already emptied — so the call is let go like a leave (devices released, the
+      session destroyed) and the reason said, rather than rebuilt or silently dead. Joining again is
+      the person's choice.
+
+      - `replaced`: another tab of this device joined the call and took it over (the SFU holds one
+        session per device).
+      - `gave-up`: the backend's rebuilds ran out.
+      - `refused`: the call server said this session is another agent's.
 
       `teardown` also takes this tab's call activity out of presence. That is this tab's own record,
       not the agent's: the other tab holds its own, and the tab coordinator hands publishing to it
       when this tab stops holding a call (see `setPinned` in the app shell's `tabCoordinator`).
     */
-    on('replaced', () => {
-      teardown();
-      setProblem(REPLACED);
-    });
-    /*
-      The session ended the call itself: the backend's rebuilds gave up (`gave-up`), or the call
-      server refused this session as another agent's (`refused`). The session is already stopped —
-      and its roster already emptied — so like `replaced` the call is let go and the reason said,
-      rather than rebuilt or silently dead.
-    */
-    on('call-ended', (event) => {
+    on('ended', (event) => {
       const reason = (event as { reason?: unknown } | null)?.reason;
       teardown();
-      setProblem(reason === 'refused' ? CALL_REFUSED : reason === 'gave-up' ? CALL_GAVE_UP : CALL_ENDED);
+      setProblem(
+        reason === 'replaced'
+          ? REPLACED
+          : reason === 'refused'
+            ? CALL_REFUSED
+            : reason === 'gave-up'
+              ? CALL_GAVE_UP
+              : CALL_ENDED,
+      );
     });
     session.on('error', (err: unknown) => console.error('call: backend error', err));
 
@@ -1250,8 +1261,8 @@ export function createCallStore(deps: ModuleStoreDeps) {
   }
 
   /**
-   * What a session for this call is built with: the ICE servers the mesh would use, the topology
-   * when one is decided, and the space the call is in.
+   * What a session for this call is built with: the topology when one is decided, and the space the
+   * call is in.
    *
    * The space travels because the host's factory otherwise reads whichever space is on screen. That
    * is the call's own at the moment of joining, but a switch is followed wherever the agent is —
@@ -1260,7 +1271,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
    */
   function sessionOptions(mode?: CallTopology) {
     const uri = anchor?.datasetUri;
-    return { iceServers: iceServers(), ...(mode ? { topology: mode } : {}), ...(uri ? { datasetUri: uri } : {}) };
+    return { ...(mode ? { topology: mode } : {}), ...(uri ? { datasetUri: uri } : {}) };
   }
 
   /** The words for a topology in a sentence about reconnecting: "…the call as a mesh". */
@@ -1329,7 +1340,9 @@ export function createCallStore(deps: ModuleStoreDeps) {
     if (backend !== next) return false;
     setBackendJoined(true);
     sendLate();
-    if (qualityIsManual) await next.setQualityPreference(qualityPreference());
+    // A fresh session starts at the backend's default (high); keep the signal in step so the
+    // automatic choice re-applies from there rather than comparing against the last session's layer.
+    setQualityPreferenceSignal('high');
     syncStreams();
     return true;
   }
@@ -1466,12 +1479,11 @@ export function createCallStore(deps: ModuleStoreDeps) {
     joiningSession = false;
     switchProblem = null;
     setHasSessionBackend(false);
-    qualityIsManual = false;
+    setQualityPreferenceSignal('high');
     anchor = undefined;
     setCallRecord(null);
     setVisible(false);
     setTilesHidden(false);
-    setSettingsOpen(false);
     setFocusedId(null);
     focusIsManual = false;
     sharingPeers = new Set();
@@ -1734,7 +1746,11 @@ export function createCallStore(deps: ModuleStoreDeps) {
       whether to write; this only says which record, and which space it is in.
     */
     const record = callRecord();
-    if (record) showCallOnScreen?.(record, anchor?.datasetUri ?? uri);
+    if (record) {
+      // The call's own page, full screen, where the host can go there; otherwise just name it.
+      if (showCallPage) showCallPage(record, anchor?.datasetUri ?? uri);
+      else showCallOnScreen?.(record, anchor?.datasetUri ?? uri);
+    }
 
     controller = createMediaController({
       devices: mediaKernel
@@ -1776,6 +1792,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
         look muted to everyone and there is nothing on their own screen to say why.
       */
       onDeviceLost: (kind) => setProblem(kind === 'audio' ? MIC_LOST : CAMERA_LOST),
+      onDeviceFallback: (kind) => setProblem(kind === 'audio' ? MIC_FELL_BACK : CAMERA_FELL_BACK),
       onError: (context, error) => console.error(`call: ${context}`, error),
     });
 
@@ -1914,10 +1931,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
         callId: id,
         selfId: me,
         channel,
-        // The deployment's, a community's, or this agent's — and the module's own where nobody said.
-        // See the `iceServers` setting in `index.ts` for why this is reachable at all.
-        iceServers: iceServers(),
-        // The host lends the constructor; the ICE opinion stays the mesh's — see `DEFAULT_ICE_SERVERS`.
+        // The host lends the constructor; the ICE opinion stays the mesh's.
         createPeerConnection: (configuration) => connections.create(configuration),
         onRemoteStreamsChanged: (streams) => {
           // The mesh is one session per agent, so its participant id is the DID.
@@ -2312,7 +2326,6 @@ export function createCallStore(deps: ModuleStoreDeps) {
       (mode: CallTopology) => switchTopology(mode),
       "Switch this call to 'mesh' or 'sfu' for everyone in it, for this call only. Everyone reconnects at once.",
     ),
-    qualityPreference: state(qualityPreference, 'The SFU quality layer this agent prefers.'),
     relayInfo: (): RelayInfo => ({
       relayActive: topology() === 'sfu',
       participantCount: tiles().length,
@@ -2325,7 +2338,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * the shape is state.
      *
      * The module's entire statement about geometry, and it is an opening bid and nothing else: the
-     * bottom edge, a small card, floating. It does not know the sidebar's width, the module rail's,
+     * right edge, a small card, floating. It does not know the sidebar's width, the module rail's,
      * or the size of the window — the host owns all of that, which is what lets the same declaration
      * inset on a monitor and overlay on a laptop with nothing here changing. Size, position, whether
      * it displaces content and whether it covers the screen are all the host's afterwards, on the
@@ -2343,7 +2356,13 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * Openness is the panel's own `open` key (`stageOpen`), so the bid says what it wants and
      * nothing else.
      */
-    stageBid: (): PanelBid => ({ edge: 'bottom', size: 'sm', float: true, aspect: stageAspect() }),
+    /*
+      The right edge, not the bottom: a floating card on the bottom edge sits dead centre over the
+      Feed's message box, so a person on a call could not write to the space they were calling in.
+      On the right it is vertically centred, which clears the composer along the bottom at the
+      smallest window this app supports, and the host still lets them move it anywhere.
+    */
+    stageBid: (): PanelBid => ({ edge: 'right', size: 'sm', float: true, aspect: stageAspect() }),
 
     /*
       Synthetic participants, and the two controls that change how many — see `devPeers`.
@@ -2373,28 +2392,31 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * declaration's `open` key. Module-owned because it is a fact about the call, not the screen:
      * `join` raises it and `teardown` lowers it, and the host reads rather than holds it.
      */
-    stageOpen: visible,
+    stageOpen: () => visible() && !stageOnPage(),
     /**
-     * Whether the tiles are hidden inside an open stage — the "Video" menu line's check.
+     * Whether the call's own page is on screen for this call. The page draws the stage in its middle,
+     * so the floating panel is closed (`stageOpen`) and its stand-in strip is not shown while this is
+     * true — never two copies of the video. Leaving the page with the call running turns it false and
+     * the floating stage comes back.
      *
-     * Unmarked, with `stageOpen`: plumbing a chrome-tier fragment reads, not state a template asks
-     * for — a space template hides a panel it does not own through `meta.panels`, never through
-     * this.
+     * Marked, as is every member the `stage` and `tile` parts read: a template places those parts on
+     * its own pages, and a part placed there sees only marked members. An unmarked one reads as
+     * missing, so the page drew an empty stage while the dock drew the same node whole.
      */
-    tilesHidden,
+    stageOnPage: state(
+      stageOnPage,
+      "Whether this call's own page is on screen. The page shows the stage, so the floating one is closed.",
+    ),
+    /**
+     * Whether the tiles are hidden inside the stage — the "Video" menu line's check.
+     */
+    tilesHidden: state(tilesHidden, 'Whether the pictures are hidden in the stage (the "Video" menu line is off).'),
     /**
      * The panel declaration's `reveal` — bumped by every way back to the call, so the host can
      * bring an open-but-out-of-sight stage forward. Unmarked, and never read into a schema: a
      * counter's only reader is the host's watcher, which turns it into a reveal.
      */
     stageReveal,
-    /**
-     * Whether the call-settings popover is up — the gear's flag, now the menu line's too.
-     *
-     * Unmarked plumbing like `stageOpen`: a space template has no business reaching into the call's
-     * chrome, and it could not — `modules.call.*` outside the chrome surface is empty.
-     */
-    settingsOpen,
     /**
      * Show the video. The panel declaration's `show` — a template's `meta.panels` entry naming this
      * module's stage calls it to open it, since the module owns the flag the host would otherwise
@@ -2421,7 +2443,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
       { ambient: true },
     ),
     arrangement: state(arrangement, 'The { columns, rows } the stage is currently laid out in.'),
-    setStageBox,
+    setStageBox: action(setStageBox, "Report the stage grid's measured { width, height }.", { ambient: true }),
     solo: state(solo, 'Whether the spotlight has the stage to itself, with everyone else hidden.'),
 
     /**
@@ -2434,21 +2456,21 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * Spotlight is not a span in the equal grid: tracks solved for N tiles of one size would make
      * the spotlight only ever two of them. The tracks are the spotlight's own.
      */
-    stageTemplate: (): string | undefined => {
+    stageTemplate: state((): string | undefined => {
       if (focusedId() === null) return undefined;
       if (solo()) return '1fr';
       const strip = stripLayout();
       const track = strip.scroll ? `${strip.tile}px` : '1fr';
       return strip.side ? `1fr ${strip.thickness}px` : `repeat(${strip.count}, ${track})`;
-    },
+    }, "The stage grid's column tracks while somebody has the spotlight; undefined otherwise."),
 
-    stageRows: (): string | undefined => {
+    stageRows: state((): string | undefined => {
       if (focusedId() === null) return undefined;
       if (solo()) return '1fr';
       const strip = stripLayout();
       const track = strip.scroll ? `${strip.tile}px` : '1fr';
       return strip.side ? `repeat(${strip.count}, ${track})` : `1fr ${strip.thickness}px`;
-    },
+    }, "The stage grid's row tracks while somebody has the spotlight; undefined otherwise."),
 
     /**
      * The picture box's own sizing.
@@ -2460,11 +2482,14 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * The container query is what makes that possible: `container-type: size` on the cell (see
      * `tileCells`) is what `100cqh` measures.
      */
-    pictureStyle: (): Record<string, string> => ({
-      'aspect-ratio': '16 / 9',
-      width: 'min(100%, calc(100cqh * 16 / 9))',
-      margin: 'auto',
-    }),
+    pictureStyle: state(
+      (): Record<string, string> => ({
+        'aspect-ratio': '16 / 9',
+        width: 'min(100%, calc(100cqh * 16 / 9))',
+        margin: 'auto',
+      }),
+      "A tile picture's 16:9 box styles.",
+    ),
 
     /**
      * Each participant's face, looked up by id exactly as their volatile flags are.
@@ -2475,10 +2500,13 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * blink out precisely when their avatar loaded, which is a strange enough symptom to be worth
      * naming twice.
      */
-    tileFaces: (): { id: string; image?: string; hash: string; name?: string }[] =>
-      tiles().map((entry) => ({ id: entry.id, ...faceOf(entry.did) })),
+    tileFaces: state(
+      (): { id: string; image?: string; hash: string; name?: string }[] =>
+        tiles().map((entry) => ({ id: entry.id, ...faceOf(entry.did) })),
+      "Each participant's face (picture, hash, name), by tile id.",
+    ),
 
-    tileCells: (): { id: string; style: Record<string, string | number> }[] => {
+    tileCells: state((): { id: string; style: Record<string, string | number> }[] => {
       const focus = focusedId();
       /*
         Where the spotlight sits in the tracks `stageTemplate` wrote.
@@ -2530,7 +2558,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
         if (entry.id === focus) return { id: entry.id, style: { ...cell, ...(focus ? spotlight : {}) } };
         return { id: entry.id, style: focus !== null && solo() ? hidden : cell };
       });
-    },
+    }, "Each tile's grid cell styles, by tile id."),
     /**
      * The box inside each tile that the picture is measured against.
      *
@@ -2543,7 +2571,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * `position: sticky` rather than anything measured per frame: the browser holds it against the
      * scroll for free, and the height it is held at is the one number the stage already reports.
      */
-    tilePins: (): { id: string; style: Record<string, string | number> }[] => {
+    tilePins: state((): { id: string; style: Record<string, string | number> }[] => {
       const focus = focusedId();
       const box = stageBox();
       const strip = stripLayout();
@@ -2556,7 +2584,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
         id: entry.id,
         style: entry.id === focus && !solo() && strip.scroll ? pinned : base,
       }));
-    },
+    }, "Each tile's picture box styles, by tile id; the spotlight's is pinned while the strip scrolls."),
 
     /**
      * Which way the stage scrolls, which is only ever the axis the strip runs along.
@@ -2565,14 +2593,14 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * box and the strip is one line. A stage that scrolled both ways would be hiding a bug rather
      * than offering a feature.
      */
-    stageOverflow: (): Record<string, string> => {
+    stageOverflow: state((): Record<string, string> => {
       if (focusedId() === null || solo()) return { overflow: 'hidden' };
       const strip = stripLayout();
       if (!strip.scroll) return { overflow: 'hidden' };
       return strip.side
         ? { 'overflow-y': 'auto', 'overflow-x': 'hidden' }
         : { 'overflow-x': 'auto', 'overflow-y': 'hidden' };
-    },
+    }, 'The stage grid overflow styles: it scrolls only along the strip, and only when the strip overflows.'),
 
     /**
      * True when this agent is in a call — the call bar's visibility condition, and the key
@@ -2712,6 +2740,13 @@ export function createCallStore(deps: ModuleStoreDeps) {
       // The call is somewhere else: take the user to it, and show it when they land. `returnToCall`
       // is left alone to be pure navigation — it is the bar's button, and the bar is already in the
       // call, so it has no business deciding whether the video is up.
+      // The call's own page is where the call is: the stage fills it, so going to the call is going there.
+      const record = callRecord();
+      if (record && showCallPage) {
+        showStage();
+        showCallPage(record, anchor?.datasetUri ?? datasetUri?.() ?? null);
+        return;
+      }
       if (callIsElsewhere()) {
         showStage();
         returnToCall();
@@ -2830,7 +2865,10 @@ export function createCallStore(deps: ModuleStoreDeps) {
       writeChosenDevice(kind, deviceId);
       if (kind === 'audio') setAudioDeviceId(deviceId);
       else setVideoDeviceId(deviceId);
-      await controller?.setDevice(kind, deviceId);
+      const switched = await controller?.setDevice(kind, deviceId);
+      // A choice that took effect answers the fallback notice: the call no longer uses the default
+      // in place of a missing device.
+      if (switched && problem() === (kind === 'audio' ? MIC_FELL_BACK : CAMERA_FELL_BACK)) setProblem(null);
       // Names may have arrived with the first grant this switch triggered.
       void refreshDevices();
     }, 'Use a different microphone or camera; an empty id means whatever the system offers.'),
@@ -2900,23 +2938,16 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * pictures are the only thing that answer:
      * `tilesHidden` gates the grid and nothing else, so the panel the menu lives in stays up.
      *
-     * Unmarked, with `closeStage` and `openStage`: the panel declaration names two of them and the
-     * bar's Video toggle calls the third, all at chrome tier. A space template opens the stage by
-     * declaring the panel in its `meta.panels`, which is the host's door, not this one.
+     * Marked, because the stage's own menu calls it wherever the stage is placed. `closeStage` and
+     * `openStage` stay unmarked: only the panel declaration names them, and a space template opens
+     * the stage by declaring the panel in its `meta.panels`, which is the host's door.
      */
-    toggleStage: () => setTilesHidden(!tilesHidden()),
+    toggleStage: action(
+      () => setTilesHidden(!tilesHidden()),
+      'Hide or show the pictures in the stage (the "Video" menu line). The controls stay.',
+    ),
     /** Put the video away. The panel declaration's `close`, so the titlebar has a way to dismiss it. */
     closeStage: () => setVisible(false),
-    /**
-     * Open or close the call-settings popover — the gear while the row is roomy, the menu line it
-     * folds into below `base`.
-     *
-     * Unmarked, like the stage plumbing beside it: chrome-tier vocabulary a fragment calls, not
-     * state a template asks for.
-     */
-    toggleCallSettings: () => setSettingsOpen(!settingsOpen()),
-    /** Close the popover outright — the panel's own ×, and teardown's. */
-    closeCallSettings: () => setSettingsOpen(false),
 
     /**
      * Give this participant the stage, or take it back if they already have it.
@@ -2968,20 +2999,6 @@ export function createCallStore(deps: ModuleStoreDeps) {
       target.reconnect(id);
       rebuildTiles();
     }, "Build one peer's connection again from scratch, without leaving the call."),
-
-    setQualityPreference: action(async (quality: BackendQuality) => {
-      qualityIsManual = true;
-      setQualityPreferenceSignal(quality);
-      if (backend) await backend.setQualityPreference(quality);
-    }, 'Set the SFU quality layer preference.'),
-
-    cycleQuality: action(async () => {
-      const order: BackendQuality[] = ['high', 'medium', 'low'];
-      const next = order[(order.indexOf(qualityPreference()) + 1) % order.length];
-      qualityIsManual = true;
-      setQualityPreferenceSignal(next);
-      if (backend) await backend.setQualityPreference(next);
-    }, 'Cycle through quality presets: high, medium, low.'),
 
     sendData: async (label: string, data: string, binary?: boolean) => {
       if (backend) await backend.sendData(label, data, binary);

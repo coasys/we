@@ -1,10 +1,12 @@
 import { datasetIdOf, HERE, parseRef } from '@we/backend-shared';
 import { RECORD_ROUTE_PATH } from '@we/template-views';
 
+import { queryString } from './stores/routerState';
+
 /**
  * Where a record reference sends you, as a pure function over the reference and the route.
  *
- * Pure and separate for the reason `dockGeometry.ts` is: every previous failure of the record route
+ * Pure and separate for the reason `kernels/dockLayout.ts` is: every previous failure of the record route
  * was two literals disagreeing, and none of them failed anything — an unmatched route lands on the
  * template's catch-all, which is a working page that says nothing about why. A decision worth
  * testing has to be reachable without a store, a router or a browser.
@@ -61,8 +63,10 @@ export function resolveRecordRef(ref: string, currentSegment: string): RecordDes
  * Built from `RECORD_ROUTE_PATH` rather than restated, and with the leading slash stripped because
  * `navigateToSpace` joins the segment itself. The id is a query value because a record id is a URI
  * (`ad4m://obj/<x>`) and so several path segments — the route that expected one is why this shipped
- * broken twice.
+ * broken twice. It is encoded as a value (`queryString`, which leaves `:` and `/` readable): an
+ * interpreted record's id holds `%3A%2F%2F` of its own, and pasted raw it was decoded once more on
+ * the way in, so the page asked for an id that no record has.
  */
 export function recordView(entity: string, id: string): string {
-  return `${RECORD_ROUTE_PATH.replace(':entity', entity).replace(/^\//, '')}?id=${id}`;
+  return `${RECORD_ROUTE_PATH.replace(':entity', entity).replace(/^\//, '')}?${queryString({ id })}`;
 }

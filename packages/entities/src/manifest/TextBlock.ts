@@ -26,7 +26,6 @@ export const TextBlock: CoreEntityDef = {
     // A form, for a paragraph that stands on its own — a line of text on a canvas. Plain text: marks
     // are written in the composer.
     authoring: { fields: ['text'] },
-    flag: { predicate: 'we://flag', value: 'we://text_block' },
     properties: {
       /** `normal` (a paragraph), `h1` | `h2` | `h3`, or `blockquote`. */
       style: { type: 'string', predicate: 'we://style', default: 'normal' },
@@ -80,7 +79,7 @@ export const TextBlock: CoreEntityDef = {
        * while every one of them was *said*, which was true while a transcriber was the only writer.
        * The moment somebody can type into the same timeline, or correct what the recogniser heard,
        * an unmarked block asserts something nobody checked — that these were a person's spoken
-       * words — in three places at once. The panel draws it as speech; `exportCallTranscript` writes
+       * words — in three places at once. The panel draws it as speech; the transcript export writes
        * it as a spoken line; and an extraction pass feeds it to a model under a prompt that says a
        * transcript is what was said out loud.
        *

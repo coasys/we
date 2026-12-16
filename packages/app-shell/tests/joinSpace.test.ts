@@ -26,10 +26,8 @@ describe('the way into a space you were invited to', () => {
       and the point of the change is that joining is *discoverable*, which a second glyph nobody
       recognises does not achieve either.
     */
-    expect(sidebarJson).toContain('shellStore.setJoinSpaceOpen');
-    expect(sidebarJson, 'creating a space is still offered from the same menu').toContain(
-      'shellStore.setCreateSpaceOpen',
-    );
+    expect(sidebarJson).toContain('shell.openJoinSpace');
+    expect(sidebarJson, 'creating a space is still offered from the same menu').toContain('shell.openCreateSpace');
     expect(sidebarJson, 'as a menu rather than a bare button').toContain('DropdownMenu');
   });
 
@@ -39,15 +37,16 @@ describe('the way into a space you were invited to', () => {
       join forms in one app is two things to keep in step, and the sidebar could not have reused a
       field that lived inside a settings page anyway.
     */
-    expect(settingsJson).toContain('shellStore.setJoinSpaceOpen');
+    expect(settingsJson).toContain('shell.openJoinSpace');
     expect(settingsJson, 'and not a second copy of the form').not.toContain('neighbourhood:// address');
   });
 
-  it('says what an address can look like, since three forms all work', () => {
-    // `joinSpace` takes a share URL, a `neighbourhood://` URI or the bare id out of either. Somebody
-    // holding one of them should not have to work out which kind it is.
-    expect(modalJson).toContain('neighbourhood://');
-    expect(modalJson).toContain('spaceStore.joinSpace');
+  it('calls it an invite link and shows no internal address scheme', () => {
+    // `joinSpace` still takes a share URL, a `neighbourhood://` URI or a bare id, but the person
+    // holding a link was sent an invite, so that is the word the dialog uses.
+    expect(modalJson).toContain('Invite link');
+    expect(modalJson).not.toContain('neighbourhood://');
+    expect(modalJson).toContain('navigation.joinSpace');
   });
 
   it('says a slow join is still working, and why a failed one failed', () => {
@@ -57,8 +56,8 @@ describe('the way into a space you were invited to', () => {
       flag and said nothing — so a slow join was indistinguishable from a hang, which is exactly when
       somebody presses the button a second time.
     */
-    expect(modalJson, 'the slow-join line').toContain('spaceStore.joinSlow');
-    expect(modalJson, 'and the failure').toContain('spaceStore.joinError');
+    expect(modalJson, 'the slow-join line').toContain('weApp.spaces.joinSlow');
+    expect(modalJson, 'and the failure').toContain('weApp.spaces.joinError');
   });
 });
 

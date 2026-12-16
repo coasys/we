@@ -10,7 +10,7 @@
 import { markAction, markState, storeSurface } from '@we/module-shared';
 import { describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_ICE_SERVERS } from './mesh';
+import { callModule } from './index';
 import { parseCallMessage } from './protocol';
 import { createCallStore, STAGE_CONTROLS_PX, STAGE_GAP_PX, STAGE_PADDING_PX } from './store';
 
@@ -27,10 +27,13 @@ function makeStore() {
     let value = initial;
     return [() => value, (next: T) => (value = next)];
   };
-  return createCallStore({ signal, state: markState, action: markAction, kernels: {} }) as ReturnType<
-    typeof createCallStore
-  > &
-    Record<string, () => unknown>;
+  return createCallStore({
+    signal,
+    state: markState,
+    action: markAction,
+    selfIds: () => [],
+    kernels: {},
+  }) as ReturnType<typeof createCallStore> & Record<string, () => unknown>;
 }
 
 /**
@@ -158,26 +161,6 @@ describe('what the call still decides about its own video', () => {
     expect(store.stageOpen()).toBe(false);
   });
 
-  it('opens and closes its settings through the store, so the menu can reach them too', () => {
-    /*
-      The gear folds into the More menu below `base` — and a menu line cannot write a `$localState`
-      declared in a sibling subtree, which is what `local.open` was. The flag lives here now, with
-      the same lifecycle as the rest of the bar's plumbing: `toggleCallSettings` flips it,
-      `closeCallSettings` lowers it, and a call that ends takes it down with it.
-    */
-    const store = makeStore();
-    expect(store.settingsOpen()).toBe(false);
-
-    store.toggleCallSettings();
-    expect(store.settingsOpen()).toBe(true);
-    store.toggleCallSettings();
-    expect(store.settingsOpen()).toBe(false);
-
-    store.toggleCallSettings();
-    store.closeCallSettings();
-    expect(store.settingsOpen()).toBe(false);
-  });
-
   it('re-asks the host for the stage on every way back to it, even while already open', () => {
     /*
       `stageReveal` is the panel declaration's `reveal` key: a counter the host watches, because
@@ -201,12 +184,13 @@ describe('what the call still decides about its own video', () => {
 
   it('always overlays, and leaves everything else about the panel to the host', () => {
     // The module's whole statement about layout, and it is now one sentence: a card, floating, on
-    // the bottom edge, when it opens. Position, size, whether it displaces content and whether it
-    // covers the screen are all the host's, on the panel's own titlebar.
+    // the right edge, when it opens — not the bottom, where a floating card covers the Feed's
+    // message box. Position, size, whether it displaces content and whether it covers the screen
+    // are all the host's, on the panel's own titlebar.
     const store = makeStore();
     store.toggleStage();
 
-    expect(store.stageBid()).toMatchObject({ edge: 'bottom', size: 'sm', float: true });
+    expect(store.stageBid()).toMatchObject({ edge: 'right', size: 'sm', float: true });
   });
 
   it('no longer offers a placement, a size, or a full screen', () => {
@@ -284,31 +268,32 @@ describe('what a template may reach', () => {
     for (const [name, member] of Object.entries(surface)) expect(member.doc.length, name).toBeGreaterThan(0);
   });
 
-  it('keeps the stage’s plumbing to itself', () => {
-    // Read by the panel declaration and this module's own fragments, which render at chrome tier
-    // and see everything; a template has no business with a `MediaStream` or a grid track string.
+  it('keeps the panel’s plumbing to itself', () => {
+    // Read by the panel declaration and this module's own chrome, which sees everything. What the
+    // `stage` and `tile` parts read is public instead (see the next test): a template places them.
     for (const name of [
       'stageBid',
       'stageOpen',
       'stageReveal',
-      'tilesHidden',
       'openStage',
       'closeStage',
-      'toggleStage',
-      'setStageBox',
-      'stageTemplate',
-      'stageRows',
-      'pictureStyle',
-      'tileCells',
-      'tilePins',
-      'stageOverflow',
-      'tileFaces',
       'localAudio',
       'settingsOpen',
       'toggleCallSettings',
       'closeCallSettings',
     ]) {
       expect(surface[name], name).toBeUndefined();
+    }
+  });
+
+  it('publishes every member its published parts read, so a part placed on a page draws whole', () => {
+    // A part a template places renders with the template's reach. An unmarked member reads as
+    // missing there: the call's own page drew an empty stage while the dock drew the same node whole.
+    // The test people are the one exception: dev builds only, and never a template's.
+    const devOnly = new Set(['fakePeerCount', 'addFakePeer', 'removeFakePeer']);
+    for (const [id, part] of Object.entries(callModule.contributes?.parts ?? {})) {
+      const reads = new Set([...JSON.stringify(part).matchAll(/modules\.call\.([A-Za-z]+)/g)].map((m) => m[1]!));
+      for (const name of reads) if (!devOnly.has(name)) expect(surface[name], `${id} reads ${name}`).toBeDefined();
     }
   });
 });
@@ -404,7 +389,6 @@ describe('transport and device lifetime', () => {
     options: {
       unicast?: string;
       personal?: boolean;
-      settings?: Record<string, string>;
       /** What the machine has to capture with, for a test about choosing between them. */
       devices?: { deviceId: string; kind: 'audioinput' | 'videoinput'; label: string; groupId: string }[];
       /** Makes the session the host hands over for each call, as the AD4M host does; its arguments land in `backendArgs`. */
@@ -445,8 +429,6 @@ describe('transport and device lifetime', () => {
       dispose: () => (disposed += 1),
     };
 
-    /** The `RTCConfiguration` each peer connection was built with — where the ICE settings land. */
-    const configs: RTCConfiguration[] = [];
     /** Every fake connection the mesh built, so a test can drive one's state. */
     const connections: {
       connectionState: RTCPeerConnectionState;
@@ -504,7 +486,6 @@ describe('transport and device lifetime', () => {
       signal,
       state: markState,
       action: markAction,
-      settings: () => options.settings ?? {},
       effect: (fn: () => void) => {
         if (tracked) return tracked.effect(fn);
         effects.push(fn);
@@ -541,8 +522,7 @@ describe('transport and device lifetime', () => {
           },
         },
         peerConnection: {
-          create: (configuration?: RTCConfiguration) => {
-            configs.push(configuration ?? {});
+          create: () => {
             /*
               Enough of a connection for the mesh to set one up without complaining.
 
@@ -603,7 +583,6 @@ describe('transport and device lifetime', () => {
     return {
       store,
       mic,
-      configs,
       backendArgs,
       shown,
       signalling: published,
@@ -814,6 +793,28 @@ describe('transport and device lifetime', () => {
       expect(store.problem()).toBeNull();
       // The stream with the microphone in it is what the transcriber is handed.
       expect((published.at(-1) as MediaStream | null)?.getAudioTracks()).toHaveLength(1);
+    });
+
+    it('says when an unmute used the default for a missing microphone, and clears it once one is chosen', async () => {
+      const microphone = { kind: 'audio', enabled: true, readyState: 'live', stop() {}, addEventListener() {} };
+      const { store } = callable({
+        getUserMedia: async (constraints) => {
+          const id = (constraints.audio as MediaTrackConstraints | undefined)?.deviceId as
+            { exact?: string } | undefined;
+          if (id?.exact === 'mic-gone') throw Object.assign(new Error('gone'), { name: 'OverconstrainedError' });
+          return new MediaStream([microphone as unknown as MediaStreamTrack]);
+        },
+      });
+      await store.setDevice('audio', 'mic-gone');
+      await store.startCall();
+      await Promise.resolve();
+
+      await store.toggleAudio();
+      expect(store.media().audioEnabled).toBe(true);
+      expect(store.problem()).toMatch(/not connected/);
+
+      await store.setDevice('audio', 'mic-1');
+      expect(store.problem()).toBeNull();
     });
 
     it('does not report an unmute of a call already left against the next call', async () => {
@@ -1052,52 +1053,6 @@ describe('transport and device lifetime', () => {
     await Promise.resolve();
     expect(store.fakePeerCount!(), 'the count outlived its call').toBe(0);
   });
-  describe('where a call looks for NAT traversal', () => {
-    /**
-     * The ceiling this removes is real and was invisible: with STUN alone, two peers behind
-     * symmetric NAT — ordinary on mobile carriers and corporate networks — cannot reach each other
-     * at all, and the failure is indistinguishable from a lost handshake.
-     *
-     * The module still ships no relay, because a module that requires infrastructure is a module
-     * that has stopped being local-first. What it had no business doing was making one unreachable.
-     */
-    it('uses the servers a deployment configured', async () => {
-      const { store, configs, joinedBy } = callable({
-        settings: { iceServers: 'turn:alice:s3cret@relay.example.org:3478' },
-      });
-
-      await store.startCall();
-      await Promise.resolve();
-      joinedBy('did:peer');
-
-      expect(configs[0]?.iceServers).toEqual([
-        { urls: 'turn:relay.example.org:3478', username: 'alice', credential: 's3cret' },
-      ]);
-    });
-
-    it('falls back to its own when the setting is empty or unreadable', async () => {
-      // Unreadable must degrade to the default and never to "no call can connect" — the value is
-      // read on the way into a call, so a typo in a settings box is otherwise a broken app.
-      for (const iceServers of ['', 'not a stun server at all']) {
-        const { store, configs, joinedBy } = callable({ settings: { iceServers } });
-        await store.startCall();
-        await Promise.resolve();
-        joinedBy('did:peer');
-        expect(configs[0]?.iceServers).toEqual(DEFAULT_ICE_SERVERS);
-      }
-    });
-
-    it('gathers candidates before anybody asks for them', async () => {
-      // ICE otherwise starts gathering at `setLocalDescription`, so the STUN round trip is spent
-      // inside the handshake rather than while the permission prompt is still on screen.
-      const { store, configs, joinedBy } = callable();
-      await store.startCall();
-      await Promise.resolve();
-      joinedBy('did:peer');
-      expect(configs[0]?.iceCandidatePoolSize).toBe(1);
-    });
-  });
-
   it('warms the signalling channel before the handshake needs it', async () => {
     /*
       The AD4M adapter measures the *first* broadcast on a freshly joined neighbourhood at eighteen
@@ -1201,6 +1156,28 @@ describe('transport and device lifetime', () => {
       expect(store.cameras().map((device: { deviceId: string }) => device.deviceId)).toEqual(['cam-1']);
     });
 
+    it('lists a chosen device that is not connected, so a picker never shows an empty selection', async () => {
+      const { store } = callable({
+        devices: [{ deviceId: 'mic-1', kind: 'audioinput', label: 'Headset', groupId: 'g1' }],
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+      await store.setDevice('audio', 'mic-gone');
+      await store.setDevice('video', 'cam-gone');
+
+      const mics = store.microphoneOptions() as { label: string; value: string }[];
+      expect(mics.map((option) => option.value)).toEqual(['', 'mic-1', 'mic-gone']);
+      expect(mics.at(-1)?.label).toBe('Microphone (not connected)');
+      const cameras = store.cameraOptions() as { label: string; value: string }[];
+      expect(cameras.at(-1)).toEqual({ label: 'Camera (not connected)', value: 'cam-gone' });
+
+      // Choosing a listed one drops the extra entry; the stored choice is cleared for other tests.
+      await store.setDevice('audio', 'mic-1');
+      expect((store.microphoneOptions() as { value: string }[]).map((option) => option.value)).toEqual(['', 'mic-1']);
+      await store.setDevice('audio', '');
+      await store.setDevice('video', '');
+    });
+
     it('has not probed until something asks, so an empty list is not read as an empty machine', async () => {
       const { store } = callable();
       await Promise.resolve();
@@ -1295,12 +1272,11 @@ describe('transport and device lifetime', () => {
       return { session, reconnected, fire };
     }
 
-    async function inCallWith(peerId: string, settings?: Record<string, string>) {
+    async function inCallWith(peerId: string) {
       // One session per call, as the host builds them; `fire` reaches the first.
       const sessions: ReturnType<typeof fakeSession>[] = [];
       const harness = callable({
         backend: () => sessions[sessions.push(fakeSession()) - 1]!.session,
-        ...(settings ? { settings } : {}),
       });
       await harness.store.startCall();
       await Promise.resolve();
@@ -1311,15 +1287,10 @@ describe('transport and device lifetime', () => {
       return { ...harness, ...sessions[0]!, sessions, stateOf };
     }
 
-    it('hands the session the ICE servers the mesh would have used', async () => {
-      const { backendArgs } = await inCallWith('did:someone', {
-        iceServers: 'turn:alice:s3cret@relay.example.org:3478',
-      });
+    it('asks the session for the call’s space, leaving NAT traversal to the backend', async () => {
+      const { backendArgs } = await inCallWith('did:someone');
 
-      expect(backendArgs[0]?.[1]).toEqual({
-        iceServers: [{ urls: 'turn:relay.example.org:3478', username: 'alice', credential: 's3cret' }],
-        datasetUri: 'inmemory://ds',
-      });
+      expect(backendArgs[0]?.[1]).toEqual({ datasetUri: 'inmemory://ds' });
     });
 
     it('shows a repair the session attempts, and clears it once the pair connects', async () => {
@@ -1571,7 +1542,7 @@ describe('transport and device lifetime', () => {
         await store.toggleAudio();
         expect(published.at(-1)).not.toBeNull();
 
-        fire('replaced', { participantId: 'session-this-tab' });
+        fire('ended', { reason: 'replaced', session: { participantId: 'session-this-tab' } });
         await settle();
 
         expect(store.callId()).toBeNull();
@@ -1588,7 +1559,7 @@ describe('transport and device lifetime', () => {
         const { store, fire, sessions, backendArgs, publishesCall } = await inCallWith('did:someone');
         const id = store.callId() as string;
 
-        fire('replaced', { participantId: 'session-this-tab' });
+        fire('ended', { reason: 'replaced', session: { participantId: 'session-this-tab' } });
         await settle();
         // The call goes on: presence keeps saying who is in it, a switch included.
         publishesCall('did:someone', id, { topology: { mode: 'mesh', at: Date.now() + 1, by: 'did:someone' } });
@@ -1602,7 +1573,7 @@ describe('transport and device lifetime', () => {
       it('joins again when the person asks', async () => {
         const { store, fire, sessions } = await inCallWith('did:someone');
         const id = store.callId() as string;
-        fire('replaced', { participantId: 'session-this-tab' });
+        fire('ended', { reason: 'replaced', session: { participantId: 'session-this-tab' } });
         await settle();
 
         await store.joinCall(id);
@@ -1635,7 +1606,7 @@ describe('transport and device lifetime', () => {
         // A give-up tells each participant it left first, then ends the call.
         fire('participant-left', { participantId: 'did:someone', did: 'did:someone' });
         fire('error', new Error('rebuild attempts exhausted'));
-        fire('call-ended', { reason: 'gave-up', error: new Error('rebuild attempts exhausted') });
+        fire('ended', { reason: 'gave-up', error: new Error('rebuild attempts exhausted') });
         await settle();
 
         expect(store.callId()).toBeNull();
@@ -1649,7 +1620,7 @@ describe('transport and device lifetime', () => {
       it('says the call server refused this session, as a terminal end', async () => {
         const { store, session, fire } = await inCallWith('did:someone');
 
-        fire('call-ended', { reason: 'refused', error: new Error('session belongs to another agent') });
+        fire('ended', { reason: 'refused', error: new Error('session belongs to another agent') });
         await settle();
 
         expect(store.callId()).toBeNull();
@@ -1662,7 +1633,7 @@ describe('transport and device lifetime', () => {
         const { store, fire, sessions } = await inCallWith('did:someone');
         const id = store.callId() as string;
 
-        fire('call-ended', { reason: 'gave-up', error: new Error('rebuild attempts exhausted') });
+        fire('ended', { reason: 'gave-up', error: new Error('rebuild attempts exhausted') });
         await settle();
 
         expect(store.callId()).toBeNull();

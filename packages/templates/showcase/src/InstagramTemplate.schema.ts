@@ -205,13 +205,22 @@ const photoDetail: RouteSchema = {
 };
 
 export const instagramTemplate: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Instagram',
     description: 'The same posts as a photo grid — one space, a different lens.',
     icon: 'image',
     // The triptych's shared theme — see the Timeline template. Dark also lets photographs carry the page.
     themeId: 'dark',
+    requires: {
+      recordTypes: { CollectionBlock: 'we://CollectionBlock', SignalType: 'we://SignalType' },
+      operations: {
+        'core.upsertSignal': 'we://operations/upsertSignal',
+        'core.withdrawSignal': 'we://operations/withdrawSignal',
+      },
+      catalogs: { core: '^1' },
+      contracts: { navigation: '^0.5', identity: '^0.5', 'space-settings': '^0.6' },
+    },
   },
   type: 'Column',
   props: { bg: 'page', width: '100%', minHeight: '100%' },
@@ -248,7 +257,7 @@ export const instagramTemplate: TemplateSchema = {
           children: [
             { type: 'we-text', props: { variant: 'heading-md' }, children: ['Your photos'] },
             grid({
-              author: { $: 'me.did' },
+              author: { $: 'identity.ownDids' },
               empty: emptyState({ icon: 'user', label: 'photos of your own', delay: 0 }),
             }),
           ],

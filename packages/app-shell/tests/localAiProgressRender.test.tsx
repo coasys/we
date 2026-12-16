@@ -3,7 +3,7 @@
  *
  * Driven through the real `RuntimeStore`, the real template bag and the real AI settings schema.
  * The backend sends progress many times a second while models download, and every event re-derives
- * the "This device" view; when that view was a fresh object each time, the plan's rows were new
+ * the "Local AI" view; when that view was a fresh object each time, the plan's rows were new
  * objects each time too, and the list under them took every row down and drew new ones — under a
  * reader who had scrolled down to watch the bar.
  *
@@ -42,9 +42,10 @@ const sessionStub = {
 };
 
 // The settings page is open, so the store reads local AI and listens for progress.
-const shellStub = { activeShellView: () => 'settings' };
+const shellStub = { activeView: () => 'settings' };
 
-import { createRuntimeStore } from '../src/shared/stores/RuntimeStore';
+import { createTestPlatform } from '../src/shared/platform/testPlatform';
+import { createModelAdminStore } from '../src/shared/stores/ModelAdminStore';
 
 const hardware: LocalAiHardware = {
   os: 'darwin',
@@ -132,16 +133,15 @@ function renderSection(node: SchemaNode = aiSection, refuse?: LocalAiPort['insta
   ports = { models: local.models };
   let install!: () => Promise<void>;
   const { container } = render(() => {
-    const store = createRuntimeStore({
+    const store = createModelAdminStore({
       reactivity: solidReactivity,
-      toasts: { success: () => {}, error: () => {} },
       sessionStore: sessionStub as never,
       shellStore: shellStub as never,
-      platform: { executor: undefined } as never,
+      platform: createTestPlatform(),
     });
     install = store.installLocalAi;
     // The bag the settings overlay renders against: chrome tier, members as the template sees them.
-    const stores = buildTemplateBag({ runtimeStore: store } as never, { grants: CHROME_TIER, gesture: 'report' });
+    const stores = buildTemplateBag({ modelAdminStore: store } as never, { grants: CHROME_TIER, gesture: 'report' });
     return <RenderSchema node={node as never} stores={stores} registry={componentRegistry as never} />;
   });
   return { container, progress: local.progress, install: () => install() };
@@ -181,7 +181,7 @@ function shownOn(step: string): SchemaNode {
   const visit = (node: unknown): SchemaNode | null => {
     if (!node || typeof node !== 'object') return null;
     const candidate = node as SchemaNode & { props?: { condition?: { $?: string }; then?: SchemaNode } };
-    if (candidate.props?.condition?.$ === `sessionStore.signInStep == '${step}'` && candidate.props.then) {
+    if (candidate.props?.condition?.$ === `session.signInStep == '${step}'` && candidate.props.then) {
       return candidate.props.then;
     }
     for (const child of Object.values(node)) {
@@ -210,7 +210,7 @@ describe('a first run’s AI step', () => {
   });
 });
 
-describe('the buttons under This device', () => {
+describe('the buttons under Local AI', () => {
   const installed = (phase: LocalAiStatus['runtimes'][number]['phase'], installing = false): LocalAiStatus => ({
     installed: true,
     installing,

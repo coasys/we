@@ -15,11 +15,17 @@ import { arityOf, CORE_FUNCTIONS, getFunction, listFunctions } from './functions
 export interface ExpressionScope {
   /** Store names a schema may address. */
   storeNames: ReadonlySet<string>;
+  /**
+   * Of those, the ones a schema may also read whole: a host contract's namespace, which reads true
+   * where the host provides the contract and no value where it does not — how a template gates what
+   * it does with a contract it lists as optional. Any other store read whole is an error.
+   */
+  wholeNamespaces?: ReadonlySet<string>;
   /** Known members per store. A store absent here has an open member set (a module store, say). */
   storeMembers: ReadonlyMap<string, ReadonlySet<string>>;
   /**
    * Members a host keeps in a store but a template reaches only under another name, by the store
-   * path — a capability profile's member, `routeStore.params` → `navigation.params`. Named under the
+   * path — a host contract's member, `routeStore.params` → `navigation.params`. Named under the
    * store, the member is absent, so it is an error that says what to write.
    */
   movedMembers?: ReadonlyMap<string, string>;
@@ -59,10 +65,10 @@ export interface ExpressionIssue {
 
 /**
  * What a template is told when it names a member under a store that holds it but does not expose it
- * there — a capability profile's member, written under its profile's namespace only.
+ * there — a host contract's member, written under its contract's namespace only.
  */
 export function movedMessage(written: string, name: string): string {
-  return `${written} is not reachable under its store: it is a profile member, written ${name}`;
+  return `${written} is not reachable under its store: it is a contract member, written ${name}`;
 }
 
 export function checkExpression(expr: Expr, scope: ExpressionScope): ExpressionIssue[] {
@@ -148,8 +154,27 @@ export function checkExpression(expr: Expr, scope: ExpressionScope): ExpressionI
       continue;
     }
 
+    // A namespace one segment deeper (`weApp.session`) is checked as a store of its own.
+    const deeper = path.length > 0 && scope.storeNames.has(`${root}.${path[0]}`);
+    if (deeper) {
+      const name = `${root}.${path[0]}`;
+      const member = path[1];
+      if (member === undefined) continue;
+      const members = scope.storeMembers.get(name);
+      if (members && !members.has(member)) {
+        const hint = suggest(member, members);
+        issues.push({
+          message: `Unknown member "${member}" on ${name}${hint ? ` — did you mean ${name}.${hint}?` : ''}`,
+          severity: 'error',
+          span,
+        });
+      }
+      continue;
+    }
+
     if (scope.storeNames.has(root)) {
       if (path.length === 0) {
+        if (scope.wholeNamespaces?.has(root)) continue;
         issues.push({
           message: `"${root}" is a store, not a value — name a member: ${root}.<member>`,
           severity: 'error',
@@ -165,9 +190,12 @@ export function checkExpression(expr: Expr, scope: ExpressionScope): ExpressionI
       const members = scope.storeMembers.get(root);
       if (members && !members.has(path[0])) {
         const hint = suggest(path[0], members);
+        // A root over namespaces (`weApp`, whose members are its areas) is generated from what the
+        // host offers, so an area it does not list is not there; a plain store's list may lag.
+        const namespaceRoot = [...scope.storeNames].some((name) => name.startsWith(`${root}.`));
         issues.push({
           message: `Unknown member "${path[0]}" on ${root}${hint ? ` — did you mean ${root}.${hint}?` : ''}`,
-          severity: 'warning',
+          severity: namespaceRoot ? 'error' : 'warning',
           span,
         });
       }

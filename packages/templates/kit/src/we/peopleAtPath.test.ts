@@ -55,8 +55,8 @@ describe('peopleAtPath', () => {
     // A route has pages beneath it, and somebody reading a card opened from the canvas is still on the
     // canvas as far as a nav strip goes. An exact match drops them the moment they open anything.
     expect(all).toContain('startsWith(p.focus.path');
-    // The strip already says where you are by marking the page you are on.
-    expect(all).toContain('p.did != me.did');
+    // The strip already says where you are by marking the page you are on — from any of your devices.
+    expect(all).toContain('!(p.did in identity.ownDids)');
   });
 
   it('seeds each face on the did rather than the name', () => {

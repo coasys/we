@@ -1,4 +1,4 @@
-import type { EntityManifest } from '@we/backend-shared';
+import { CORE_RECORD_NAMESPACE, type EntityManifest } from '@we/backend-shared';
 
 import { AudioBlock } from './AudioBlock';
 import { CalloutBlock } from './CalloutBlock';
@@ -21,12 +21,14 @@ import { TaskState } from './TaskState';
 import { TextBlock } from './TextBlock';
 import { Topic } from './Topic';
 import { VideoBlock } from './VideoBlock';
+import { Wiring } from './Wiring';
 
 // The neutral contract, on the package's public surface. The conformance assertions that hold the
 // AD4M lane to it live beside that lane's generated classes (@we/backend-ad4m src/models).
 export * from './types';
 import { AgentSettings } from './AgentSettings';
 import { Amendment } from './Amendment';
+import { BundleListing } from './BundleListing';
 import { EdgeRoute } from './EdgeRoute';
 import { ModelRun } from './ModelRun';
 import { MutedAgent } from './MutedAgent';
@@ -37,6 +39,7 @@ import { Relationship } from './Relationship';
 import { RelationshipType } from './RelationshipType';
 import { Role } from './Role';
 import { RoleGrant } from './RoleGrant';
+import { RoleRevocation } from './RoleRevocation';
 import { Shape } from './Shape';
 import { WE_NODE_ENTITY, WE_NODE_RELATIONS } from './shared';
 import { Signal } from './Signal';
@@ -46,6 +49,7 @@ import { SpaceLandmark } from './SpaceLandmark';
 import { SpacePreference } from './SpacePreference';
 import { SpaceTemplatePreference } from './SpaceTemplatePreference';
 import { Template } from './Template';
+import { TemplateVersion } from './TemplateVersion';
 import { Theme } from './Theme';
 import { TypeStyle } from './TypeStyle';
 
@@ -60,6 +64,7 @@ export { WE_NODE_ENTITY, WE_NODE_RELATIONS };
 export const CORE_DEFS: Record<string, CoreEntityDef> = {
   AgentSettings,
   AudioBlock,
+  BundleListing,
   CalloutBlock,
   CodeBlock,
   CollectionBlock,
@@ -80,6 +85,8 @@ export const CORE_DEFS: Record<string, CoreEntityDef> = {
   RelationshipType,
   Role,
   RoleGrant,
+  RoleRevocation,
+  Wiring,
   Policy,
   Shape,
   Signal,
@@ -92,6 +99,7 @@ export const CORE_DEFS: Record<string, CoreEntityDef> = {
   TaskBlock,
   TaskState,
   Template,
+  TemplateVersion,
   TextBlock,
   Topic,
   Theme,
@@ -108,7 +116,9 @@ function assemble(def: CoreEntityDef) {
 }
 
 export const CORE_MANIFEST: EntityManifest = {
-  version: '1',
+  version: '4',
+  // Every built-in field declares its predicate, so this names only the classes: `we://Space`.
+  namespace: CORE_RECORD_NAMESPACE,
   entities: {
     ...Object.fromEntries(Object.entries(CORE_DEFS).map(([name, def]) => [name, assemble(def)])),
     WeNode: WE_NODE_ENTITY,

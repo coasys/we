@@ -3,13 +3,7 @@
  * playground/test backend) and `createInMemoryBackendPorts` (the full ports
  * bundle) — one definition so the two cannot drift.
  */
-import {
-  type AdapterCapabilities,
-  irToFlatQuery,
-  planQuery,
-  type QueryAdapter,
-  type QueryIR,
-} from '@we/backend-shared';
+import { type AdapterCapabilities, irToFlatQuery, planQuery, type QueryAdapter, type QueryIR } from '@we/query';
 
 // The in-memory backend consumes the flat `$query` dialect (run() re-compiles it via executeQueryIR),
 // so its adapter lowers with the neutral `irToFlatQuery`. Capabilities mirror what that flat lowering

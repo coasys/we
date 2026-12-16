@@ -1,0 +1,304 @@
+{
+  "description": "The chapters of coasys/specs (main at 1c19ab2) as a spec family for the map: each chapter's tier, the chapters it names under 'Depends on', the standards in its 'What exists' table, and where it covers ground a WE spec does. Chapters 0, 12, 13 and 14 (introduction, security and privacy, the AD4M mapping, open questions) are about the whole and are left off.",
+  "layers": [
+    {
+      "id": "interface",
+      "label": "Interface tier",
+      "description": "A contract. A user agent may implement it natively, a module in a content origin may, and an AD4M executor does today over RPC."
+    },
+    {
+      "id": "browser",
+      "label": "Browser tier",
+      "description": "Changes inside the user agent, which no module can provide."
+    },
+    {
+      "id": "foundation",
+      "label": "Foundation",
+      "description": "Every later chapter depends on it."
+    },
+    {
+      "id": "profile",
+      "label": "Profile",
+      "description": "A profile of an existing standard. No new mechanism."
+    }
+  ],
+  "specs": [
+    {
+      "id": "07",
+      "title": "7. Subject Classes",
+      "layer": "interface",
+      "file": "07-subject-classes.md",
+      "status": "Draft",
+      "summary": "SHACL shapes that recognise, read, write, behave and query.",
+      "buildsOn": ["01", "05", "06"],
+      "reuses": ["shacl", "sparql"],
+      "overlaps": [
+        {
+          "spec": "we:records",
+          "note": "§7.4–7.7, a class's shape and how its instances are recognised, read and written. Records holds the storage-neutral meaning."
+        },
+        {
+          "spec": "we:query",
+          "note": "§7.9, the model query. Query is its storage-neutral form, with a SPARQL annex."
+        },
+        {
+          "spec": "we:workflows",
+          "note": "§7.8, flows: states, moves and votes."
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "title": "6. Agent Graph Store",
+      "layer": "interface",
+      "file": "06-graph-store.md",
+      "status": "Draft",
+      "summary": "Signed links, provenance, SPARQL.",
+      "buildsOn": ["01", "03", "04", "05"],
+      "reuses": ["rdf", "sparql", "indexeddb"],
+      "overlaps": [
+        {
+          "spec": "we:query",
+          "note": "§6.6, querying by author. Query's provenance conditions ask the same."
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "title": "10. Shared Graph Sync",
+      "layer": "interface",
+      "file": "10-shared-graph-sync.md",
+      "status": "Draft",
+      "summary": "Neighbourhoods.",
+      "buildsOn": ["01", "02", "05", "06", "09"],
+      "reuses": []
+    },
+    {
+      "id": "05",
+      "title": "5. DID Resolution",
+      "layer": "interface",
+      "file": "05-did-resolution.md",
+      "status": "Draft",
+      "summary": "A generic resolver with meta methods and versions.",
+      "buildsOn": ["01", "02"],
+      "reuses": ["did-core", "did-resolution", "data-integrity"]
+    },
+    {
+      "id": "08",
+      "title": "8. Scheme Resolvers",
+      "layer": "interface",
+      "file": "08-scheme-resolvers.md",
+      "status": "Draft",
+      "summary": "Expression URLs in fetch().",
+      "buildsOn": ["02", "04", "05"],
+      "reuses": ["protocol-handlers", "service-workers", "payment-handler"]
+    },
+    {
+      "id": "09",
+      "title": "9. Agent Peer Transport",
+      "layer": "interface",
+      "file": "09-peer-transport.md",
+      "status": "Draft",
+      "summary": "Reach a person by DID.",
+      "buildsOn": ["01", "03", "04", "05"],
+      "reuses": ["webrtc", "webtransport", "websocket", "direct-sockets", "push-api", "hpke"]
+    },
+    {
+      "id": "02",
+      "title": "2. Content Origins",
+      "layer": "browser",
+      "file": "02-content-origins.md",
+      "status": "Draft",
+      "summary": "Code with an identity from its hash.",
+      "buildsOn": ["04"],
+      "reuses": ["html-origin", "isolated-web-apps", "sri", "wasm", "web-bundles"]
+    },
+    {
+      "id": "03",
+      "title": "3. Agent Keys",
+      "layer": "browser",
+      "file": "03-agent-keys.md",
+      "status": "Draft",
+      "summary": "The device signer, held by the user agent.",
+      "buildsOn": ["01", "04", "05"],
+      "reuses": ["webcrypto", "webauthn"]
+    },
+    {
+      "id": "04",
+      "title": "4. Agent Capabilities",
+      "layer": "browser",
+      "file": "04-agent-capabilities.md",
+      "status": "Draft",
+      "summary": "Local grants and identity grants.",
+      "buildsOn": ["01", "05"],
+      "reuses": ["permissions", "storage-access", "zcap-ld", "ucan"]
+    },
+    {
+      "id": "01",
+      "title": "1. Identity model",
+      "layer": "foundation",
+      "file": "01-identity-model.md",
+      "status": "Draft",
+      "summary": "Author and signer, and the authorship rule.",
+      "buildsOn": [],
+      "reuses": []
+    },
+    {
+      "id": "11",
+      "title": "11. Signed Expression",
+      "layer": "profile",
+      "file": "11-signed-expression.md",
+      "status": "Draft",
+      "summary": "The wire envelope and its Data Integrity form.",
+      "buildsOn": ["01"],
+      "reuses": ["data-integrity", "jcs", "rfc3339"]
+    }
+  ],
+  "standards": [
+    {
+      "id": "rdf",
+      "title": "RDF",
+      "urls": ["https://www.w3.org/TR/rdf12-concepts/"]
+    },
+    {
+      "id": "sparql",
+      "title": "SPARQL",
+      "urls": ["https://www.w3.org/TR/sparql11-query/"]
+    },
+    {
+      "id": "shacl",
+      "title": "SHACL",
+      "urls": ["https://www.w3.org/TR/shacl/"]
+    },
+    {
+      "id": "rfc3339",
+      "title": "RFC 3339 timestamps",
+      "urls": ["https://www.rfc-editor.org/rfc/rfc3339"]
+    },
+    {
+      "id": "indexeddb",
+      "title": "IndexedDB, OPFS, Storage Buckets",
+      "urls": ["https://www.w3.org/TR/IndexedDB/"]
+    },
+    {
+      "id": "did-core",
+      "title": "DID Core",
+      "urls": ["https://www.w3.org/TR/did-core/"]
+    },
+    {
+      "id": "did-resolution",
+      "title": "DID Resolution",
+      "urls": ["https://w3c.github.io/did-resolution/"]
+    },
+    {
+      "id": "data-integrity",
+      "title": "Data Integrity",
+      "urls": ["https://www.w3.org/TR/vc-data-integrity/"]
+    },
+    {
+      "id": "protocol-handlers",
+      "title": "registerProtocolHandler",
+      "urls": ["https://html.spec.whatwg.org/multipage/system-state.html#custom-handlers"]
+    },
+    {
+      "id": "service-workers",
+      "title": "Service Workers",
+      "urls": ["https://www.w3.org/TR/service-workers/"]
+    },
+    {
+      "id": "payment-handler",
+      "title": "Payment Handler API",
+      "urls": ["https://www.w3.org/TR/payment-handler/"]
+    },
+    {
+      "id": "webrtc",
+      "title": "WebRTC",
+      "urls": ["https://www.w3.org/TR/webrtc/"]
+    },
+    {
+      "id": "webtransport",
+      "title": "WebTransport",
+      "urls": ["https://www.w3.org/TR/webtransport/"]
+    },
+    {
+      "id": "websocket",
+      "title": "WebSocket",
+      "urls": ["https://websockets.spec.whatwg.org/"]
+    },
+    {
+      "id": "direct-sockets",
+      "title": "Direct Sockets",
+      "urls": ["https://wicg.github.io/direct-sockets/"]
+    },
+    {
+      "id": "push-api",
+      "title": "Push API",
+      "urls": ["https://www.w3.org/TR/push-api/"]
+    },
+    {
+      "id": "hpke",
+      "title": "HPKE (RFC 9180)",
+      "urls": ["https://www.rfc-editor.org/rfc/rfc9180"]
+    },
+    {
+      "id": "html-origin",
+      "title": "HTML origin model",
+      "urls": ["https://html.spec.whatwg.org/multipage/browsers.html#origin"]
+    },
+    {
+      "id": "isolated-web-apps",
+      "title": "Isolated Web Apps",
+      "urls": ["https://github.com/WICG/isolated-web-apps"]
+    },
+    {
+      "id": "sri",
+      "title": "Subresource Integrity",
+      "urls": ["https://www.w3.org/TR/SRI/"]
+    },
+    {
+      "id": "wasm",
+      "title": "WebAssembly",
+      "urls": ["https://www.w3.org/TR/wasm-core-2/"]
+    },
+    {
+      "id": "web-bundles",
+      "title": "Web Bundles",
+      "urls": ["https://github.com/WICG/webpackage"]
+    },
+    {
+      "id": "webcrypto",
+      "title": "Web Cryptography (Ed25519)",
+      "urls": ["https://www.w3.org/TR/WebCryptoAPI/"]
+    },
+    {
+      "id": "webauthn",
+      "title": "WebAuthn",
+      "urls": ["https://www.w3.org/TR/webauthn-3/"]
+    },
+    {
+      "id": "permissions",
+      "title": "Permissions API",
+      "urls": ["https://www.w3.org/TR/permissions/"]
+    },
+    {
+      "id": "storage-access",
+      "title": "Storage Access API",
+      "urls": ["https://privacycg.github.io/storage-access/"]
+    },
+    {
+      "id": "zcap-ld",
+      "title": "ZCAP-LD",
+      "urls": ["https://w3c-ccg.github.io/zcap-spec/"]
+    },
+    {
+      "id": "ucan",
+      "title": "UCAN",
+      "urls": ["https://github.com/ucan-wg/spec"]
+    },
+    {
+      "id": "jcs",
+      "title": "JCS (RFC 8785)",
+      "urls": ["https://www.rfc-editor.org/rfc/rfc8785"]
+    }
+  ]
+}

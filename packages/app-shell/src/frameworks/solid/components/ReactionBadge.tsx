@@ -29,6 +29,7 @@
 import { Column, CountMark, Row, SignalControl, type SignalTypeData, toastService } from '@we/components/solid';
 import { Signal, SignalType } from '@we/entities';
 import type { GraphNode } from '@we/graph-protocol';
+import { newestPerPerson } from '@we/optimism';
 import { createEffect, createMemo, createSignal, onCleanup, Show } from 'solid-js';
 
 import { readWeighed, roundScore } from '../../../shared/reactionScore';
@@ -36,7 +37,7 @@ import { actingAs, answerAs } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
 
 type TypeRow = SignalTypeData & { id: string; name?: string };
-type ReactionRow = { signalTypeId: string; value: number; author: string };
+type ReactionRow = { signalTypeId: string; value: number; author: string; id?: string; createdAt?: string | number };
 
 /**
  * Reaction types by dataset and id, read once each.
@@ -67,6 +68,7 @@ export function ReactionBadge(props: {
   const datasetStore = useStore('datasetStore');
   const sessionStore = useStore('sessionStore');
   const spaceStore = useStore('spaceStore');
+  const profileStore = useStore('profileStore');
   const operations = useStore('operations');
 
   const typeId = () => {
@@ -103,8 +105,7 @@ export function ReactionBadge(props: {
     if (!record() || !typeId()) return;
     if (pretend()) return answerAs(pretend(), record(), value);
     const dataset = datasetStore.currentDataset()?.handle;
-    const invoker = sessionStore.me()?.did;
-    if (!dataset || !invoker) return;
+    if (!dataset) return;
     const target = { node: record(), signalType: typeId() };
     void operations
       .invoke(
@@ -112,7 +113,6 @@ export function ReactionBadge(props: {
         value === null ? target : { ...target, value },
         {
           dataset,
-          invoker,
           notify: (message) => toastService.error(message),
           failure: 'Could not record that reaction.',
         },
@@ -136,12 +136,21 @@ export function ReactionBadge(props: {
     setRows(
       found
         .filter((row) => row.signalTypeId === typeId() && !muted.has(row.author))
-        .map((row) => ({ signalTypeId: row.signalTypeId, value: Number(row.value), author: row.author })),
+        // The id and the time are what decide which of one person's reactions is their newest.
+        .map((row) => ({
+          signalTypeId: row.signalTypeId,
+          value: Number(row.value),
+          author: row.author,
+          id: row.id,
+          createdAt: row.createdAt,
+        })),
     );
   };
   const answers = () => {
     const acting = pretend();
-    if (!acting) return rows();
+    // One person's two computers may each have left one: each person counts once, as their newest,
+    // so every reader counts the same.
+    if (!acting) return [...newestPerPerson(rows(), profileStore.personOf).values()];
     // The pretend person's answer is the one the card reports — made up, or given while acting as them.
     const mine = weighed()?.mine;
     return mine === undefined ? rows() : [...rows(), { signalTypeId: typeId(), value: mine, author: acting }];
@@ -213,7 +222,8 @@ export function ReactionBadge(props: {
                     <SignalControl
                       signalType={signalType()}
                       signals={answers()}
-                      myDid={answeringAs()}
+                      // Acting as somebody, their one made-up DID; as myself, every computer I write from.
+                      myDids={pretend() ? [answeringAs()].filter((did) => did !== undefined) : sessionStore.ownDids()}
                       onSignal={give}
                     />
                   </Column>

@@ -5,11 +5,11 @@
  * reactivity port, and the platform the app supplied) and the stores it reads passed in as
  * arguments, in an order that is the dependency graph: nothing is built before what it reads. An
  * upward dependency — a store that needs one built after it — is lent later through a method
- * (`templateStore.provideSpaceAppearance`, `appStore.provideInstalledModules`), never by reordering.
- * Where the store lending is composed later, it returns what it lends and the hand-over is made here
- * (`createSpaceStore`'s `lends`), rather than inside its own builder, so the binding is visible in the
- * composition. A composed store's own parts still lend each other inside it; those are not between
- * stores.
+ * (`appearance.provideSpaceAppearance`, `appStore.provideInstalledModules`), never by reordering.
+ * The store lending returns what it lends (`createSpaceStore`'s `lends`), and every hand-over — with
+ * every registration a store needs in a registry below them all — is made by {@link wireHost} once
+ * the stores are built, rather than inside a builder, so the bindings are visible in one place. A
+ * composed store's own parts still lend each other inside it; those are not between stores.
  *
  * Neutral, so that every host composes the same graph the same way: the Solid app calls it from
  * `BootController` with Solid's port and its module-level host state, and a host on another engine,
@@ -21,21 +21,39 @@
  * composes the sequence and registers it with SessionStore — which runs it on boot when the agent is
  * already unlocked, and again after login().
  */
-import { trace } from '@we/backend-shared';
+import { manifestEntries, trace } from '@we/backend-shared';
+import { createEditorSession } from '@we/editor/session';
 import { bindPredictions, createPredictions } from '@we/entities';
+import { CORE_MANIFEST } from '@we/entities/manifest';
+import { DictationUnavailable, startDictation } from '@we/module-transcribe';
 import type { ReactivityPort } from '@we/reactivity';
+import { mergeNameSources, sameTemplateContent } from '@we/schema-shared';
 
+import { assistantTraceAvailable, createAssistantTrace } from './assistant/assistantTrace';
+import { assistantPointTargets, assistantScreenActions, type LayoutEditing } from './assistant/screenActions';
 import type { BackendConnector } from './backend/types';
+import { liveHostNames, spaceTypeNames } from './bundles/hostNames';
+import { spaceFactsOf } from './bundles/spaceFacts';
 import { createAppClocks, provideAppClocks } from './clocks';
 import type { Credential } from './credential';
+import { editorSessionHost } from './editorSessionHost';
+import { createFileTable, isFileToken } from './fileTable';
 import type { FirstScreen } from './firstScreen';
 import { consumeGuestBootTarget } from './guestLink';
 import { createOperations } from './invokeOperation';
+import { createLeaveGuards } from './leaveGuards';
+import { createLibrary } from './library/library';
 import type { LiveTemplates } from './liveTemplate';
 import type { PlatformPort } from './platform/port';
 import type { PlatformAdapter } from './platform/types';
+import { exampleSummaries, loadExamples } from './registries/examples';
+import { moduleRegistry } from './registries/moduleRegistry';
+import { decideSafeMode } from './safeMode';
+import { getSeed } from './seedRegistry';
 import { createAccountStore } from './stores/AccountStore';
+import { createAppearance } from './stores/appearance';
 import { createAppStore } from './stores/AppStore';
+import { assistantOffered, createAssistantStore } from './stores/AssistantStore';
 import { createBundleStore } from './stores/BundleStore';
 import { createChatStore } from './stores/ChatStore';
 import { createClockStore } from './stores/ClockStore';
@@ -43,22 +61,31 @@ import { createDatasetStore } from './stores/DatasetStore';
 import { createDeviceStore } from './stores/DeviceStore';
 import { createEditorStore } from './stores/EditorStore';
 import { createEditTarget } from './stores/editTarget';
+import { createHistoryStore } from './stores/HistoryStore';
 import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
+import { createLayoutStore, type LayoutHostState } from './stores/LayoutStore';
+import { createModelAdminStore } from './stores/ModelAdminStore';
+import { waivedErrors } from './stores/policy/context';
+import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStore';
 import { createPresenceStore } from './stores/PresenceStore';
 import { createProfileStore } from './stores/ProfileStore';
+import { createHostPrompts } from './stores/prompts';
 import { createRecordStore } from './stores/RecordStore';
 import { createRouteStore } from './stores/RouteStore';
 import { createRuntimeStore } from './stores/RuntimeStore';
 import { createSessionStore } from './stores/SessionStore';
 import { createShapeStore } from './stores/ShapeStore';
-import { createShellStore, type ShellHostState } from './stores/ShellStore';
+import { spaceSettingsPageFor } from './stores/shell/views';
+import { createShellStore } from './stores/ShellStore';
 import { createSpaceStore, type SpaceHostState } from './stores/SpaceStore';
 import type { StoreRegistry } from './stores/storeRegistry';
 import { createTemplateStore } from './stores/TemplateStore';
-import { createThemeStore } from './stores/ThemeStore';
+import { createThemeParts, createThemeStore } from './stores/ThemeStore';
+import { createWorkflowWatches } from './stores/workflow/watches';
 import { createWorkflowStore } from './stores/WorkflowStore';
 import type { Toasts } from './toasts';
+import { wireHost } from './wireHost';
 
 /** What a host hands the composition: its ports, and its one copy of each piece of host state. */
 export interface StoreCompositionDeps {
@@ -72,8 +99,8 @@ export interface StoreCompositionDeps {
   credential: Credential;
   /** How the host holds a live template document — see `shared/liveTemplate.ts`. */
   liveTemplates: LiveTemplates;
-  /** The app frame, lane frames and panel instances the shell store reads and publishes. */
-  shellHost: ShellHostState;
+  /** What the layout store reads of the page: whether a cover asks for the whole window. */
+  layoutHost: LayoutHostState;
   /** The signal order and task workflow the space store writes. */
   spaceHost: SpaceHostState;
 }
@@ -88,10 +115,29 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   /*
     Depends on nothing: this composition's declared-operation runner — its queues, its speculations
     and the predictions they draw — so nothing pending in one composition is drawn, or waited on, in
-    another. The entity stand-ins draw these predictions for as long as the composition lasts.
+    another. The entity stand-ins draw these predictions for as long as the composition lasts. The
+    files a person picked are held beside it, and every invocation's args are prepared from them, so
+    a file reaches an operation the same way whoever invoked it. Who every invocation runs as is read
+    here, once, from the session made below: the key this device signs with, and every DID that is
+    the person speaking from it — so no caller passes it, and none can pass a different one.
   */
   const predictions = createPredictions();
-  const operations = createOperations(predictions);
+  const files = createFileTable(platform);
+  reactivity.onCleanup(() => files.clear());
+  /*
+    An operation needing agreement opens a run through the space's workflow port, and the workflow
+    store, made later, lists the workflow again so its runs are watched.
+  */
+  const operations = createOperations(
+    predictions,
+    { prepareArgs: files.prepareArgs, landed: files.releaseIn },
+    () => ({ did: sessionStore.me()?.did, dids: sessionStore.ownDids() }),
+    {
+      port: () => sessionStore.backendPorts()?.workflows ?? null,
+      opened: () => void workflowStore.refreshWorkflows(),
+    },
+    () => waivedErrors(sessionStore),
+  );
   reactivity.onCleanup(bindPredictions(predictions));
   reactivity.onCleanup(() => predictions.clear());
 
@@ -105,12 +151,42 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   reactivity.onCleanup(provideAppClocks(clocks));
   reactivity.onCleanup(() => clocks.dispose());
   const clockStore = createClockStore({ reactivity, clocks });
-  const shellStore = createShellStore({ reactivity, platform, host: deps.shellHost });
+  /*
+    Depends on nothing: what every safety prompt is waiting on — a delete, a screen to share, an
+    app's consent request, an install, an account's removal — held in one place and handed to each
+    store that raises one.
+  */
+  const prompts = createHostPrompts(reactivity);
+  /*
+    Depends on nothing: the leave guards the templates hold, asked by the router before it moves
+    (`TemplateLayout`) and here before the window closes.
+
+    Window close is the platform's to ask about, and only a browser asks: a cancelled unload there
+    raises its own "leave site?" question. A desktop window has no such question to raise — a
+    cancelled unload simply refuses to close, with nothing said — so there it is not cancelled at all.
+  */
+  const leaveGuards = createLeaveGuards();
+  if (!platform.isDesktop)
+    reactivity.onCleanup(
+      platform.listen('beforeunload', (event) => {
+        if (!leaveGuards.blocking()) return;
+        event.preventDefault();
+        // The older half of the same request, which some browsers still read instead.
+        event.returnValue = true;
+      }),
+    );
+  const shellStore = createShellStore({ reactivity, platform, prompts });
+  /*
+    After the shell, whose views it reads: the panels and docks and how they are arranged, the frames
+    the app and its lanes declare, the outlets a template draws into, and the window they are laid out
+    against — this composition's own, so a second one in the page draws none of them.
+  */
+  const layoutStore = createLayoutStore({ reactivity, platform, shellStore, host: deps.layoutHost });
   // It routes a chat open to a panel (or the sheet on a narrow window) and needs nothing else.
-  const chatStore = createChatStore({ reactivity, platform, shellStore });
+  const chatStore = createChatStore({ reactivity, platform, layoutStore });
   // Before the session: accounts are directories on disk, readable with no executor running. The
   // boot screen needs them while the session is still locked.
-  const accountStore = createAccountStore({ reactivity, platform });
+  const accountStore = createAccountStore({ reactivity, platform, prompts });
   // Session → Dataset → Profile is the dependency spine: everything after reads them.
   const sessionStore = createSessionStore({
     reactivity,
@@ -118,21 +194,41 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     backend,
     credential,
     firstScreen,
-    shellStore,
-    chatStore,
     accountStore,
   });
   // Straight after the session: it reads only the port bundle, and its consent subscription must be
   // live before anything can mount an embedded app that asks for credentials.
-  const runtimeStore = createRuntimeStore({ reactivity, toasts, platform, sessionStore, shellStore });
+  const runtimeStore = createRuntimeStore({
+    reactivity,
+    toasts,
+    platform,
+    sessionStore,
+    shellStore,
+    prompts,
+    // Made below; read only when somebody asks for an upgrade.
+    datasets: () => datasetStore.datasets(),
+  });
+  // Beside it, over the backend's other administration port: the models, and a first run's AI step.
+  const modelAdminStore = createModelAdminStore({ reactivity, platform, sessionStore, shellStore });
   // Beside Runtime and for the same reason: they read only the port bundle and the host's custody.
   // Identity before devices, whose changes it opens.
   const identityStore = createIdentityStore({ reactivity, platform, sessionStore });
-  const deviceStore = createDeviceStore({ reactivity, sessionStore, identityStore });
-  const datasetStore = createDatasetStore({ reactivity, firstScreen, toasts, sessionStore });
+  const deviceStore = createDeviceStore({ reactivity, toasts, sessionStore, identityStore });
+  const { store: datasetStore, lends: datasetLends } = createDatasetStore({
+    reactivity,
+    firstScreen,
+    toasts,
+    sessionStore,
+    platform,
+  });
+  /*
+    After the session and the datasets, which say when a stack is forgotten: undo by key, recorded by
+    the operations a template invokes with `{ history }`, and replayed through the same runner.
+  */
+  const historyStore = createHistoryStore({ reactivity, operations, toasts, datasetStore, sessionStore });
   // The shape adoption rail follows the current dataset, and everything that renders a space may
   // query the entities it registers.
-  const shapeStore = createShapeStore({ reactivity, toasts, sessionStore, datasetStore });
+  const shapeStore = createShapeStore({ reactivity, toasts, sessionStore, datasetStore, platform });
   // It offers a form for every model this space carries, which is the list the rail assembles.
   const recordStore = createRecordStore({
     reactivity,
@@ -140,52 +236,125 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     sessionStore,
     datasetStore,
     shapeStore,
-    platform,
     operations,
   });
-  const profileStore = createProfileStore({
+  const { store: profileStore, lends: profileLends } = createProfileStore({
     reactivity,
     firstScreen,
     credential,
     toasts,
     sessionStore,
-    runtimeStore,
+    modelAdminStore,
     accountStore,
     platform,
   });
-  const themeStore = createThemeStore({ reactivity, platform, toasts, sessionStore, datasetStore, predictions });
-  const templateStore = createTemplateStore({
+  // Answering a described sign-in step needs the account setup and the AI step, which come after the session.
+  sessionStore.provideSignInSteps({
+    completeAccountSetup: profileStore.completeAccountSetup,
+    async choosePicture(picked) {
+      // As a we-file-upload answers: a token, or a list of one.
+      const token = Array.isArray(picked) ? (picked as unknown[])[0] : picked;
+      const file = isFileToken(token) ? files.take(token) : undefined;
+      if (file) await profileStore.setPendingAvatar(file as File);
+    },
+    skipAiSetup: modelAdminStore.skipAiSetup,
+  });
+  /*
+    The template and theme stores read each other, so they are built in three steps rather than two.
+    The theme store's library and choice of theme come first: entering an app adopts its look, so the
+    template store reads the themes the agent has and sets their default. Then the part both read for
+    which template and which theme apply in a space — lent the spaces later, by `wireHost`. Then the
+    template store, and after it the rest of the theme store, which reads the app's theme and the
+    template on screen. Nothing is lent back between them.
+  */
+  /*
+    Whether this page is in safe mode, decided once and before anything is drawn: the address, the
+    tab's memory and the record of a render that never finished are read before the first template
+    could run. The theme store's library and the template store are handed the one answer, so they
+    cannot disagree, whatever either does before the other is built.
+  */
+  const safe = decideSafeMode(platform);
+  const themeParts = createThemeParts({ reactivity, platform, toasts, sessionStore, datasetStore, safe });
+  const appearance = createAppearance({ reactivity, datasetStore });
+  const { store: templateStore, appTheme } = createTemplateStore({
     reactivity,
     platform,
     toasts,
     liveTemplates,
     sessionStore,
     datasetStore,
-    themeStore,
+    themes: { allThemes: themeParts.library.allThemes, setDefaultTheme: themeParts.choice.setDefaultTheme },
+    appearance,
     routeStore,
+    safe,
+    prompts,
+    // The space's own types after the host's: a space cannot hold a type under one of WE's names.
+    names: () =>
+      mergeNameSources(
+        liveHostNames((id) => moduleRegistry.has(id)),
+        spaceTypeNames(shapeStore.spaceDefined()),
+      ),
   });
-  // The shell cannot see the template on screen or a library to save into, for "save this
-  // arrangement as a template": the template store's to lend.
-  shellStore.provideTemplateSaver({
-    current: () => templateStore.currentTemplate,
-    save: (schema) => templateStore.saveTemplateAs(schema, 'root'),
-  });
-  /** What the editing session edits — the editor's plumbing, reached by its host adapter. */
-  const editTarget = createEditTarget({ reactivity, templateStore });
-  const editorStore = createEditorStore({
+  const { store: themeStore, editing: themeEditing } = createThemeStore({
     reactivity,
     platform,
     toasts,
-    firstScreen,
-    sessionStore,
     datasetStore,
+    predictions,
+    parts: themeParts,
+    appearance,
     templateStore,
-    themeStore,
-    shapeStore,
-    editTarget,
+    appTheme,
   });
+  /** What the editing session edits — the editor's plumbing, reached by its host adapter. */
+  const editTarget = createEditTarget({ reactivity, templateStore });
+  /*
+    The editing session is the editor package's, over this composition's stores; the editor store is
+    the stub of it a template may reach, and what the host's docks read.
+  */
+  const editorSession = createEditorSession(
+    editorSessionHost({
+      reactivity,
+      platform,
+      toasts,
+      firstScreen,
+      sessionStore,
+      datasetStore,
+      shapeStore,
+      templateStore,
+      routeStore,
+      themes: themeEditing,
+      editTarget,
+      // Built below, after the space store it reads; only asked once a person sends a request.
+      policy: () => policyStore,
+      // Built below, beside the assistant that shares it; only asked once a person sends a request.
+      library: () => library,
+      // Built below, after the space store it writes; only asked once a built-in page is edited.
+      fork: () => ({ space: spaceStore, template: templateStore, policy: policyStore, dataset: datasetStore }),
+    }),
+    reactivity,
+  );
+  const editorStore = createEditorStore(editorSession);
   const appStore = createAppStore({ reactivity });
-  const { store: spaceStore, lends: spaceLends } = createSpaceStore({
+  /*
+    Before the space store, for the workflow store's sake: one watch per workflow, which the space's
+    task-state workflow (a part of the workflow store the space store builds, below) and the workflow
+    store, built after both, each hold — so a workflow the board and the Workflows page both follow is
+    watched once.
+  */
+  const workflowWatches = createWorkflowWatches({ reactivity, sessionStore, datasetStore });
+  /*
+    The space store builds a part of each of two stores composed after it, because each reads the
+    space's own parts and `spaceStore`'s members front it: the task-state workflow, which compiles the
+    space's task states, and what the space extracts. They come back beside the store and are handed
+    on below, never lent back.
+  */
+  const [administration, provideAdministration] = reactivity.signal<SpaceAdministration | undefined>(undefined);
+  const {
+    store: spaceStore,
+    lends: spaceLends,
+    parts: spaceParts,
+  } = createSpaceStore({
     reactivity,
     platform,
     toasts,
@@ -200,12 +369,316 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     routeStore,
     templateStore,
     shellStore,
+    layoutStore,
+    workflowWatches,
+    administration,
   });
-  // Composed before the space store, and lent what it reads of it: the spaces and this agent's
-  // overrides (which template and theme apply), and the modules installed (which apps the switcher offers).
-  templateStore.provideSpaceAppearance(spaceLends.appearance);
-  themeStore.provideSpaceAppearance(spaceLends.appearance);
-  appStore.provideInstalledModules(spaceLends.installedModules);
+  /*
+    After the space store, whose spaces and space on screen it reads: who administers each space, its
+    roles and its rules, and the policy half of the write check. The space store's rows are lent its
+    admin answer (`administration`), since it is built first.
+  */
+  const {
+    store: policyStore,
+    policyCheck,
+    flowCheck,
+  } = createPolicyStore({
+    reactivity,
+    platform,
+    toasts,
+    sessionStore,
+    datasetStore,
+    mySpaces: spaceStore.mySpaces,
+    currentSpace: spaceStore.currentSpace,
+    settingsOpenFor: () => spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath()),
+  });
+  provideAdministration(policyStore);
+
+  /*
+    The space's assistant, after the policy store it asks what the person may change and the space
+    store whose space on screen it works in. It runs its replies here, through the node's model.
+  */
+  /** Make a theme the space's look, or none (`''`): what each member wears then is their own. */
+  async function setSpaceTheme(themeId: string): Promise<void> {
+    const space = spaceStore.currentSpace();
+    const ds = datasetStore.currentDataset();
+    const me = sessionStore.me()?.did;
+    if (!space || !ds || !me) throw new Error('There is no space open.');
+    await operations.invoke(
+      'core.setSpaceDefaultTheme',
+      { space: space.id, theme: themeId },
+      { dataset: ds.handle, invoker: me },
+    );
+  }
+
+  // The space's own copy only: a built-in or library template is not the space's to change.
+  const spaceTemplateRecordId = () => {
+    const at = templateStore.storedAt(templateStore.currentTemplate);
+    return at && at.dataset === datasetStore.currentDataset()?.handle ? at.recordId : undefined;
+  };
+  /*
+    The space's layout in the editor, for the assistant panel's switch and the assistant: the session
+    the rail's layout button opens. Back to preview keeps the session, as its own eye does; only
+    `stop` closes it.
+  */
+  const layoutEditing: LayoutEditing = {
+    available: () => !!spaceTemplateRecordId(),
+    visual: () => editorSession.isEditingTemplate() && editorSession.contentMode() === 'visual',
+    set: (visual) => {
+      if (!visual) {
+        if (reactivity.untrack(editorSession.isEditingTemplate)) editorSession.setContentMode('preview');
+        return true;
+      }
+      if (!reactivity.untrack(editorSession.isEditingTemplate) && !editorSession.enterTemplateEditing('edit'))
+        return false;
+      editorSession.setContentMode('visual');
+      return true;
+    },
+    stop: () => editorSession.exitTemplateEditing(),
+  };
+  // The person's library as the assistants reach it; the workflow store is made below, read only in a reply.
+  const library = createLibrary({
+    library: () => datasetStore.rootDataset()?.handle ?? null,
+    marketplace: () => datasetStore.marketplaceDataset()?.handle ?? null,
+    here: () => datasetStore.currentDataset()?.handle ?? null,
+    space: () => {
+      const facts = spaceFactsOf({
+        sessionStore,
+        datasetStore,
+        spaceStore,
+        templateStore,
+        themeStore,
+        shapeStore,
+        workflowStore,
+        policyStore,
+      });
+      if (!facts) return null;
+      const view = policyStore.policy();
+      return {
+        name: facts.name,
+        recordTypes: facts.recordTypes,
+        workflows: facts.workflows,
+        policy: { format: view.format, permissions: view.permissions },
+      };
+    },
+    addRecordTypes: (bundleId, types) => shapeStore.addRecordTypes(bundleId, types),
+    keepTheme: async () => {
+      const worn = spaceStore.spaceDefaultThemeId() || themeStore.currentThemeId();
+      const name = themeStore.allThemes().find((t) => t.id === worn)?.name || 'Kept look';
+      return themeStore.createTheme(name, 'paint-bucket', worn, 'personal');
+    },
+    now: () => Date.now(),
+    examples: { summaries: () => [...exampleSummaries], load: loadExamples },
+  });
+  const assistantStore = createAssistantStore({
+    reactivity,
+    // The app in use decides first (Coasys's says no), then the deployment; WE's says nothing, and so offers it.
+    offered: () => assistantOffered(templateStore.appTemplate().meta, getSeed().host?.ui?.assistant),
+    timers: platform.timers,
+    space: {
+      dataset: () => {
+        const ds = datasetStore.currentDataset();
+        return ds ? { id: ds.id, handle: ds.handle } : null;
+      },
+      library: () => datasetStore.rootDataset()?.handle ?? null,
+      name: () => spaceStore.currentSpace()?.name ?? '',
+      /*
+        The classes the backend read for the space, and the kinds defined in it with WE's own
+        model form or the assistant's define_model, which that read does not see until the space is
+        opened again. By name, the space's own definition first.
+      */
+      models: () => {
+        const defined = shapeStore
+          .spaceDefined()
+          .flatMap((shape) => (shape.manifest ? manifestEntries(shape.manifest, { parents: CORE_MANIFEST }) : []));
+        const names = new Set(defined.map((entry) => entry.name));
+        return [...defined, ...datasetStore.currentDatasetEntities().filter((entry) => !names.has(entry.name))];
+      },
+      templateRecordId: spaceTemplateRecordId,
+      // The space's own theme, where its default is one kept in the space.
+      themeRecordId: () => {
+        const id = spaceStore.spaceDefaultThemeId();
+        return id && themeStore.spaceThemes().some((t) => t.id === id) ? id : undefined;
+      },
+      /*
+        New: the space is on the copy of a template its starter gave it, and nobody has changed that
+        copy yet. The assistant's first change to it is what moves the panel aside.
+      */
+      isNew: () => {
+        const at = templateStore.storedAt(templateStore.currentTemplate);
+        return (
+          !!at && at.dataset === datasetStore.currentDataset()?.handle && at.origin === 'starter' && at.version === 1
+        );
+      },
+      /*
+        As the editor's agent writes: the store reads the record back, and what was saved goes on
+        screen, diffed in. Only the template on screen; another record is written plainly.
+      */
+      writeTemplate: async (recordId, write) => {
+        const current = templateStore.currentTemplate;
+        if (templateStore.storedAt(current)?.recordId !== recordId) return write();
+        const { result, stored } = await templateStore.writtenElsewhere(current, write);
+        if (stored && !sameTemplateContent(stored, current)) templateStore.updateTemplate(stored);
+        return result;
+      },
+    },
+    // Another space's place is named from the person's spaces and shown by going there.
+    spaces: () =>
+      spaceStore
+        .spaces()
+        .filter((row) => row.kind !== 'joinable' && row.id)
+        .map((row) => ({ id: row.id, name: row.name, ...(row.avatar ? { avatar: row.avatar } : {}) })),
+    goToSpace: (id) => {
+      const row = spaceStore.spaces().find((r) => r.id === id);
+      if (row) void spaceStore.navigateToSpace(row.spaceId);
+    },
+    storage: platform.storage,
+    now: () => platform.now(),
+    me: () => sessionStore.me()?.did,
+    converse: () => {
+      const model = sessionStore.backendPorts()?.languageModel;
+      return model?.converse ? (request) => model.converse!(request) : undefined;
+    },
+    // A developer feature: the build decides, and a production build keeps nothing.
+    ...(assistantTraceAvailable
+      ? {
+          trace: {
+            keep: createAssistantTrace(),
+            modelName: async () => {
+              const status = await sessionStore.backendPorts()?.languageModel?.status?.();
+              return status ? [status.name, status.model].filter(Boolean).join(' — ') || undefined : undefined;
+            },
+            shown: () => sessionStore.devTools(),
+            // The app's own space template wins over the space's, so a space can show neither its own nor its default.
+            showing: () => {
+              const t = templateStore.currentTemplate;
+              const whose = t._fromSpace ? "the space's" : 'built in or the library';
+              const app = templateStore.appTemplate();
+              /*
+                The space's own template on screen with no record behind it is a space whose layout the
+                assistant is not offered. Which of the space's templates are loaded says whether it was
+                dropped from them (a re-read that skipped it) or never placed.
+              */
+              const lost =
+                t._fromSpace && !templateStore.storedAt(t)
+                  ? `; its record is not loaded (the space's templates loaded: ${
+                      templateStore
+                        .allTemplates()
+                        .filter((x) => x._fromSpace)
+                        .map((x) => x.id)
+                        .join(', ') || 'none'
+                    })`
+                  : '';
+              return `"${t.meta?.name ?? '?'}" (${t.id ?? '?'}, ${whose}), in the app "${app.meta?.name ?? '?'}" (${app.id ?? '?'})${lost}`;
+            },
+            copyText: (text: string) => platform.copyText(text),
+          },
+        }
+      : {}),
+    operations,
+    defineModel: (definition) => shapeStore.defineModel(definition),
+    may: (datasetId, action, record) => policyStore.may(datasetId, action, record),
+    openRecordRef: (ref) => void spaceStore.openRecordRef(ref),
+    createTheme: async ({ name, icon, from }) => {
+      const id = await themeStore.createTheme(
+        name,
+        icon ?? 'paint-bucket',
+        from ?? themeStore.currentThemeId(),
+        'space',
+      );
+      if (id) await setSpaceTheme(id);
+      return id;
+    },
+    ui: assistantScreenActions({ shellStore, editorStore, spaceStore, layout: layoutEditing }),
+    pointTargets: () => assistantPointTargets(),
+    layoutEditing,
+    library,
+    // The ones a person picks from in the rail's picker, and the space's own: what a card can be.
+    themes: () => {
+      const seen = new Set<string>();
+      return [...themeStore.spaceThemes(), ...themeStore.builtInThemes()]
+        .filter((t) => !seen.has(t.id) && seen.add(t.id))
+        .slice(0, 12)
+        .map((t) => ({ id: t.id, name: t.name || t.id }));
+    },
+    previewTheme: (() => {
+      // What was worn before the first card was hovered, to go back to when none is.
+      let worn: string | undefined;
+      return (themeId: string | null) => {
+        if (themeId) {
+          worn ??= themeStore.currentThemeId();
+          themeStore.replaceTheme(themeId);
+        } else if (worn !== undefined) {
+          themeStore.replaceTheme(worn);
+          worn = undefined;
+        }
+      };
+    })(),
+    spaceTheme: { current: () => spaceStore.spaceDefaultThemeId() || undefined, set: setSpaceTheme },
+    /*
+      The mic beside the field: the person's microphone, never published, so a call this person is in
+      does not hear it a second time, and the node's speech model through the transcription port.
+    */
+    administers: () => policyStore.canAdministerCurrentSpace(),
+    // The workflow store is made below, after the stores it reads; these are called only in a reply.
+    flows: {
+      list: () =>
+        workflowStore.list().map((flow) => ({
+          name: flow.name,
+          editable: flow.editable,
+          records: flow.records,
+          states: flow.steps.map((step) => step.name),
+        })),
+      read: (name) => workflowStore.details()[name]?.definition ?? null,
+      save: (definition, isNew) => workflowStore.save(definition, isNew),
+      remove: (name) => workflowStore.remove(name),
+    },
+    policy: {
+      current: () => {
+        const view = policyStore.policy();
+        return {
+          policy: { format: view.format, permissions: view.permissions, ...(view.frozen ? { frozen: true } : {}) },
+          sentences: view.sentences,
+          roles: policyStore.roles().map((role) => ({ slug: role.slug, name: role.name })),
+        };
+      },
+      set: (policy) => policyStore.setPolicy(policy),
+    },
+    // Through the settings' own buttons; the bundle store is composed below, and read only once a reply runs.
+    share: () => ({
+      save: async () =>
+        (await bundleStore.exportSpace())
+          ? 'Saved the space as an app file; the person has it now to pass on.'
+          : 'Nothing was saved: the person closed the save, or the space could not be read as an app.',
+      ...(datasetStore.marketplaceJoined()
+        ? {
+            publish: async (details: { name?: string; description?: string }) =>
+              (await bundleStore.publishSpace(details))
+                ? 'Shared the space in the marketplace as an app; anybody can install it from the Apps tab there.'
+                : 'Nothing was shared: the app could not be listed (the screen says why).',
+          }
+        : {}),
+    }),
+    listen: async ({ onText, onLevel, onError }) => {
+      const transcription = sessionStore.backendPorts()?.transcription;
+      const devices = globalThis.navigator?.mediaDevices;
+      if (!transcription) throw new DictationUnavailable('This node cannot turn speech into text.');
+      if (!devices) throw new DictationUnavailable('This app cannot reach a microphone.');
+      const audio = await devices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      try {
+        const dictation = await startDictation({ transcription, audio, onText, onLevel, onError });
+        return {
+          stop: async () => {
+            audio.getTracks().forEach((track) => track.stop());
+            await dictation.stop();
+          },
+        };
+      } catch (error) {
+        audio.getTracks().forEach((track) => track.stop());
+        throw error;
+      }
+    },
+  });
 
   // Registered before the stores below are built, as it always has been: they follow the dataset
   // the sequence opens, so they are composed after it is set up.
@@ -213,26 +686,33 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
 
   // Presence follows the current dataset and the route. App-lifetime, not view-lifetime: it must
   // outlive navigation rather than being torn down with a view.
-  const presenceStore = createPresenceStore({
+  const { store: presenceStore, lends: presenceLends } = createPresenceStore({
     reactivity,
     firstScreen,
     sessionStore,
     datasetStore,
     profileStore,
     routeStore,
+    platform,
   });
   // Beside presence, and for the same reasons: it follows the current dataset, reads the same
   // ephemeral port, and has to outlive the panel that started a pass — a call bar is still showing
-  // an extraction after the transcript panel closes.
-  const interpretationStore = createInterpretationStore({
+  // an extraction after the transcript panel closes. Over what the space extracts, which the space
+  // store built.
+  const { store: interpretationStore, lends: interpretationLends } = createInterpretationStore({
     reactivity,
+    toasts,
     firstScreen,
     sessionStore,
     datasetStore,
     profileStore,
-    spaceStore,
+    parts: { extraction: spaceParts.extraction },
+    platform,
   });
-  // After the space store, whose task states, involvement kinds, archive list and administrator it reads.
+  /*
+    After the space store, whose task states, involvement kinds and administrator it reads, over the
+    watches built before it and the task-state workflow the space store built.
+  */
   const workflowStore = createWorkflowStore({
     reactivity,
     firstScreen,
@@ -240,7 +720,9 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     sessionStore,
     datasetStore,
     spaceStore,
+    policyStore,
     shapeStore,
+    parts: { watches: workflowWatches, taskWorkflow: spaceParts.taskWorkflow },
   });
   // After every store an install writes through — templates, themes, record types, modules,
   // settings — none of which has to know what a bundle is.
@@ -253,21 +735,78 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     themeStore,
     shapeStore,
     spaceStore,
+    policyStore,
+    workflowStore,
+    platform,
+    prompts,
+    files,
+    // Read only when somebody exports the space on screen.
+    spaceFacts: () =>
+      spaceFactsOf({
+        sessionStore,
+        datasetStore,
+        spaceStore,
+        templateStore,
+        themeStore,
+        shapeStore,
+        workflowStore,
+        policyStore,
+      }),
+  });
+
+  /*
+    Every hand-over, once every store exists: what a store lends one composed before it, and what the
+    stores register with the registries below them all, each taken away again with this composition.
+  */
+  wireHost({
+    reactivity,
+    toasts,
+    appearance,
+    stores: {
+      appStore,
+      assistantStore,
+      chatStore,
+      editorStore,
+      layoutStore,
+      recordStore,
+      sessionStore,
+      shapeStore,
+      shellStore,
+      templateStore,
+      themeStore,
+    },
+    lends: {
+      space: spaceLends,
+      policy: { policyCheck, flowCheck },
+      dataset: datasetLends,
+      profile: profileLends,
+      presence: presenceLends,
+      interpretation: interpretationLends,
+    },
+    operations,
   });
 
   return {
     accountStore,
     appStore,
+    assistantStore,
     bundleStore,
     chatStore,
     clockStore,
     datasetStore,
     deviceStore,
+    editorSession,
     editorStore,
     editTarget,
+    files,
+    historyStore,
     identityStore,
     interpretationStore,
+    layoutStore,
+    leaveGuards,
+    modelAdminStore,
     operations,
+    policyStore,
     presenceStore,
     profileStore,
     recordStore,
@@ -341,6 +880,8 @@ export function startBoot({
     };
     trace('boot', 'unlocked', { sincePageStartMs: sincePageStartMs() });
     const me = timed('me', session.refreshMe());
+    // Before the list is read, so no change falls between the read and the subscription.
+    datasetStore.subscribeToChanges();
     const listed = await timed('datasets:list', datasetStore.readDatasets());
     const opening = listed
       ? spaceStore.prepareSpaceAt(guestBoot ? `/space/${guestBoot.spaceId}` : (pendingDeepLink ?? ''), listed)
@@ -351,7 +892,6 @@ export function startBoot({
       opening ? timed('space', opening) : undefined,
     ]);
     await timed('datasets:load', datasetStore.loadDatasets(known));
-    datasetStore.subscribeToChanges();
     session.markReady();
     trace('boot', 'ready', { sincePageStartMs: sincePageStartMs() });
 
@@ -361,7 +901,7 @@ export function startBoot({
       other space's record is for the sidebar and the spaces list — a read per space, each going to
       the same backend as the Feed's first page — so they wait for the first screen, as the sidebar's
       other reads do, and fill in when they land. Until then a row shows the dataset's name and says
-      it is loading (`SpaceListEntry.loading`). A failure is logged by `loadSpaces` and blocks nothing.
+      it is loading (`SpaceRow.loading`). A failure is logged by `loadSpaces` and blocks nothing.
 
       The list is read as it is then, not as it was above: a space can arrive in between. The open
       space is held by then, so it is not read again.

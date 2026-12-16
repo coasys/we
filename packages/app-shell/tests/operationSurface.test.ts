@@ -95,10 +95,10 @@ describe('a bag', () => {
     const { ops, calls } = host();
     const bag = buildTemplateBag({ ops }, { grants: SPACE_TIER }) as unknown as Bag;
     await expect(
-      bag.ops.demo.post({ title: 'Hi' }, { dataset: 'datasetStore.rootDataset', other: 1 }, 'extra'),
+      bag.ops.demo.post({ title: 'Hi' }, { dataset: 'weApp.spaces.rootDataset', other: 1 }, 'extra'),
     ).resolves.toBe('ran demo.post');
     expect(calls).toEqual([
-      ['demo.post', { title: 'Hi' }, { dataset: 'datasetStore.rootDataset', admitChosen: expect.any(Function) }],
+      ['demo.post', { title: 'Hi' }, { dataset: 'weApp.spaces.rootDataset', admitChosen: expect.any(Function) }],
     ]);
   });
 
@@ -106,7 +106,7 @@ describe('a bag', () => {
     const { ops, calls } = host();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const bag = buildTemplateBag({ ops }, { grants: SPACE_TIER, gesture: 'enforce' }) as unknown as Bag;
-    expect(bag.ops.demo.post({ title: 'x' })).toBeUndefined();
+    expect(bag.ops.demo.post({ title: 'x' })).toMatchObject({ status: 'refused', why: 'no-gesture' });
     await bag.ops.demo.peek();
     expect(calls.map(([name]) => name)).toEqual(['demo.peek']);
     await asked(() => bag.ops.demo.post({ title: 'x' }));
@@ -129,6 +129,30 @@ describe('a bag', () => {
     await expect(bag.ops.demo.prune({ id: 'p1' })).resolves.toBeUndefined();
     expect(asks).toEqual(['ops.demo.prune']);
     expect(calls).toEqual([]);
+  });
+
+  it('asks before somebody else is taken off a record, and not before the viewer takes themselves off', async () => {
+    const { ops, calls } = host();
+    const asks: string[] = [];
+    const bag = buildTemplateBag(
+      { ops },
+      {
+        grants: SPACE_TIER,
+        onDestructive: (path) => {
+          asks.push(path);
+          return true;
+        },
+      },
+    ) as unknown as Bag;
+    // The viewer's own involvement is theirs to take back: its delete is of their own record.
+    await asked(() => bag.ops.core.setOwnInvolvement({ node: 'task-1', kind: 'assignee', on: false }));
+    expect(asks).toEqual([]);
+    // Somebody else's is not, so the host asks first.
+    await asked(() =>
+      bag.ops.core.setInvolvement({ node: 'task-1', agent: 'did:test:other', kind: 'assignee', on: false }),
+    );
+    expect(asks).toEqual(['ops.core.setInvolvement']);
+    expect(calls.map(([name]) => name)).toEqual(['core.setOwnInvolvement', 'core.setInvolvement']);
   });
 
   it('sees an operation registered after it was built', () => {

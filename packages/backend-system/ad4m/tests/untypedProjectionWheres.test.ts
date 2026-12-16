@@ -3,7 +3,8 @@
  * list, the members asked again with the `where`, and each row's projection made from those that
  * matched.
  */
-import type { EntityClass, LiveQuery } from '@we/backend-shared';
+import type { EntityClass } from '@we/backend-shared';
+import type { LiveQuery } from '@we/query';
 import { describe, expect, it } from 'vitest';
 
 import { withUntypedProjectionWheres } from '../src/untypedProjectionWheres';
@@ -64,7 +65,12 @@ describe('a projection’s where over an untyped relation', () => {
       },
     });
     // Only the classes that declare `kind` can hold a member with one.
-    expect([...new Set(asked.map((a) => a.entity))].sort()).toEqual(['CollectionBlock', 'Involvement', 'ModelRun']);
+    expect([...new Set(asked.map((a) => a.entity))].sort()).toEqual([
+      'BundleListing',
+      'CollectionBlock',
+      'Involvement',
+      'ModelRun',
+    ]);
     expect(asked[0].query).toEqual({ where: { kind: 'reply', id: ['r1', 'call1', 'r2'] }, properties: ['kind'] });
     expect(rows.map((r) => [r.$replyCount, r.$mine, r.$first])).toEqual([
       [2, ['r1', 'r2'], 'r2'],

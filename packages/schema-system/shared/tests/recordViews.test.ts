@@ -10,7 +10,13 @@ const view = (id: string, draws?: { entity: string; kind?: string }): ResolvedVi
   schema: {
     id,
     type: 'Column',
-    meta: { name: id, description: '', icon: 'x', role: 'view', ...(draws ? { draws } : {}) },
+    meta: {
+      name: id,
+      description: '',
+      icon: 'x',
+      role: 'view',
+      ...(draws ? { draws: [{ subject: 'record' as const, ...draws }] } : {}),
+    },
     children: [id],
   } as TemplateSchema,
 });

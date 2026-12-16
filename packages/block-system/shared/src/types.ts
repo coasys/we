@@ -29,6 +29,24 @@ export type BlockComposerProps = Omit<DesignSystemProps, 'direction'> & {
    */
   onSave?: (document: ContentDocument) => void;
   /**
+   * What the save writes, for a composer that writes a post itself: a new post `kind` (`'post'`, a
+   * `'reply'`, a `'message'`) in `container` or answering `respondsTo`, or, with `post`, an edit of
+   * that post. The composer plans the post's block ids, reads what a reply threads under, and runs
+   * `core.createPost` or `core.updatePost` through the host itself — which is why none of this is
+   * an argument a template hands to an action. Given any of these, `onSave` is not called.
+   */
+  kind?: string;
+  /** The collection a new post goes in — a channel, the space's own collection. */
+  container?: string;
+  /** The record a new post answers, making it a reply threaded under that record's subject. */
+  respondsTo?: string;
+  /** The post an edit saves over. */
+  post?: string;
+  /** Fires once the save has landed, with the post's id. */
+  onSaved?: (post: string) => void;
+  /** Fires when the save did not land, with what the person was told. What they wrote is still here. */
+  onSaveFailed?: (message: string) => void;
+  /**
    * Hands out the composer's own actions once it is ready. `save` serialises the document for
    * `onSave`; `submit` sends a `compact` composer's line through `onSubmit`, exactly as Enter does —
    * for a send button beside the line. An empty line sends nothing. `focus` puts the caret in the
@@ -71,6 +89,13 @@ export type BlockComposerProps = Omit<DesignSystemProps, 'direction'> & {
    * Nothing else changes: clicking the editor focuses it, as clicking any editor does.
    */
   autoFocus?: boolean;
+  /**
+   * Asks a mounted composer to take focus: each time this changes to a truthy value, the caret goes
+   * into the box. For a page that invites somebody to write after the composer is already on screen —
+   * pressing Reply on a line — where `autoFocus` (mount only) cannot help. Falsy values do nothing,
+   * so a caller can hold it at `0` until asked.
+   */
+  focusToken?: unknown;
   /**
    * The gutter beside each block — its settings button and its dragger. On by default.
    *

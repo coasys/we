@@ -21,10 +21,11 @@ export interface WriteTarget {
  * Composed documents in one dataset — what the records kernel and the agent-data kernel lend as
  * `documents`, each pinned to its own dataset.
  *
- * The same writes the composer's own save makes (`SpaceStore.createPost` / `updatePost`), against
- * whichever dataset the accessor names, which is the one thing those two cannot do: they are
- * pinned to the space on screen, and a note lives in the personal space. The accessor may answer
- * with a promise, for a dataset that is still coming up.
+ * A new document is written as the composer writes one (`core.createPost`), against whichever
+ * dataset the accessor names: a module's documents are not always in the space on screen, and a
+ * note lives in the personal space. An edit is still reconciled here record by record
+ * (`reconcileBlocks`) rather than through `core.updatePost`. The accessor may answer with a promise,
+ * for a dataset that is still coming up.
  */
 export function documentAccess(
   target: () => WriteTarget | null | Promise<WriteTarget | null>,

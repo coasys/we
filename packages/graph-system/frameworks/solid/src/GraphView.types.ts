@@ -13,6 +13,7 @@ import type { EdgeWaypoint } from '@we/graph-core';
 import type {
   BehaviourSpec,
   EdgeStyleRules,
+  ExpanderQuery,
   ExpansionSpec,
   GraphEdge,
   GraphNode,
@@ -110,6 +111,10 @@ export interface GraphViewProps {
   backdrop?: GraphBackdrop;
   /** Show the loading/paging/warning strip. Defaults to true. */
   showStatus?: boolean;
+  /** Room a fit leaves round the content, in screen pixels — see `GraphSpec.fitMargin`. */
+  fitMargin?: number;
+  /** Light up the hovered or selected node's neighbourhood — see `GraphSpec.emphasis`. */
+  emphasis?: { on?: 'hover' | 'select'; depth?: number };
   /**
    * What the canvas says when it has nothing on it.
    *
@@ -155,6 +160,17 @@ export interface GraphViewProps {
    * and an action that suits one of them rarely suits the other.
    */
   emptyAction?: JSX.Element;
+  /**
+   * Make each card a button: reached with Tab, pressed with Enter or Space, and named by what it
+   * draws. A press is the click a pointer makes — the node selected, then `onNodeClick`.
+   *
+   * Every card is drawn, in view or not, so that none is missing from the tab order; one out of view
+   * is named by its label alone until it comes into view.
+   *
+   * For a graph whose cards are its content and open something. Not for cards holding controls of
+   * their own, which a button cannot contain, nor for a canvas of thousands.
+   */
+  pressableCards?: boolean;
   /** Show the controls. Defaults to true. Superseded by `controls`, which names them individually. */
   showControls?: boolean;
   /**
@@ -211,8 +227,7 @@ export interface GraphViewProps {
    *
    * Intent, not a mutation, exactly as `onEdgeCreate` is: where a connection attaches is a fact
    * about a *view*, and only the template knows which view it is looking at. On a canvas it belongs
-   * on an `EdgeRoute` parented to that canvas, so the same connection shown elsewhere is unaffected —
-   * see `recordStore.anchorOnCanvas`.
+   * on a record of the canvas's own, so the same connection shown elsewhere is unaffected.
    *
    * Binding this is also what makes the handles appear. Nothing draws an affordance for a gesture
    * that would end in nothing, which is the same rule the connect dots and the resize grips follow.
@@ -263,8 +278,8 @@ export interface GraphViewProps {
    *
    * Intent, not a mutation: the graph has no write path, and what connecting two things means
    * differs completely between a knowledge map, a canvas and an outline. A template answers by
-   * creating whatever record it thinks the connection is — for WE's own knowledge map, a
-   * `Relationship`, whose fields are the two ends' ids and types.
+   * creating whatever record it thinks the connection is, usually one holding the two ends' ids and
+   * types.
    */
   onEdgeCreate?: (payload: {
     source: GraphNode;
@@ -286,12 +301,25 @@ export interface GraphViewProps {
     targetLabel: string;
   }) => void;
   /**
+   * The user dragged a line out of a node and let go on empty canvas: "a new thing here, connected
+   * to this one". The world point, and the node's record id, entity name and label, as
+   * `onEdgeCreate` gives its source end.
+   */
+  onEdgeDrop?: (payload: { x: number; y: number; sourceId: string; sourceType: string; sourceLabel: string }) => void;
+  /**
    * The user double-clicked empty canvas. Requires the `canvas-double-click` behaviour.
    *
    * Carries the world point, which is the whole of the message: on a surface where position is the
    * data, "make something here" is a request that can be acted on and "make something" is not.
    */
   onCanvasDoubleClick?: (payload: { x: number; y: number }) => void;
+  /**
+   * The user clicked empty canvas: no card, no line. Requires the `select` behaviour, listed before
+   * `pan-zoom`. What a page puts away on it is its own: an inspector, a highlight. `onSelectionChange`
+   * cannot stand in, since it says nothing when the selection was already empty, as it is after a line
+   * was pressed.
+   */
+  onCanvasClick?: (payload: { x: number; y: number }) => void;
   onSelectionChange?: (ids: string[]) => void;
   /**
    * Fired when a drag ends, with the world position — what a canvas persists.
@@ -323,6 +351,12 @@ export interface GraphViewProps {
      * of tidying them.
      */
     carried?: { recordId: string; recordType: string; x: number; y: number }[];
+    /**
+     * Every card the gesture moved, each once: the one dragged (unless only an opening put it here)
+     * at its own position, then `carried` without any card already listed. What a template writes in
+     * one operation (`placeCards`), so one undo puts the whole gesture back.
+     */
+    cards: { recordId: string; recordType: string; x: number; y: number }[];
   }) => void;
   /**
    * The user dragged a card to somewhere else in a hierarchy — see the `arrange-nodes` behaviour.
@@ -425,8 +459,8 @@ export interface GraphViewProps {
    * Binding this is what makes the graph a drop target at all: it registers with the app's drag
    * session and converts the pointer to world units through its own camera, which is the one thing
    * a `we-drop-zone` wrapped around the graph could not do. Fired once per item carried. Writes
-   * nothing — what a drop means is the template's decision, and on a canvas it is usually
-   * `recordStore.dropOnCanvas`, which places the record where it landed.
+   * nothing — what a drop means is the template's decision, and on a canvas it usually places the
+   * record where it landed.
    *
    * `dataset` is the record's home as the drag spelt it, absent for one picked up in the dataset on
    * screen. A receiver that can only draw its own dataset's records should test it.
@@ -534,6 +568,16 @@ export interface GraphViewProps {
    */
   focusCentre?: boolean;
   /**
+   * Who is looking at which record, as small faces on its card: record id to people. Not a pointer —
+   * a person's place elsewhere (the sidebar row they are on), drawn at the card's top-left corner,
+   * up to three and a count.
+   *
+   * Plain data, read by each card's own face element only: a change redraws the faces of the cards it
+   * names and does not touch the read, the layout or the other cards. Keep it to ids and names; a
+   * value that changes with the view frame would redraw on every pan.
+   */
+  presence?: Record<string, GraphPresence[]>;
+  /**
    * Records whose cards are **folded**: everything hanging off each of them is hidden, and the card
    * says how much.
    *
@@ -628,9 +672,9 @@ export interface GraphViewProps {
    * single case reads `recordId` as it always did, and one wanting the set reads this, which holds
    * that one record too.
    *
-   * Nothing here loops the host's confirmation. A delete of several is one question about a set —
-   * see `spaceStore.deleteRecords`, which asks it once — and firing a per-record confirmation N
-   * times would stack N dialogs.
+   * Nothing here loops the host's confirmation. A delete of several is one question about a set,
+   * which the template asks once by deleting them in one write — and firing a per-record
+   * confirmation N times would stack N dialogs.
    *
    * Backspace counts as delete. On a Mac it is *the* delete key, and a canvas that answered only to
    * the one the manual calls Delete would be inoperable on half the keyboards it runs on.
@@ -717,7 +761,7 @@ export interface GraphViewProps {
    * Ctrl/Cmd+Z, while the graph has focus.
    *
    * Reported, never performed — the graph has no write path, so what undoing *means* is the
-   * interface's, exactly as deleting is. On a canvas it is `recordStore.undoCanvas`; on a map with
+   * interface's, exactly as deleting is. On a canvas it is the canvas's own undo; on a map with
    * nothing to write it should be left unbound, and the key stays inert rather than doing something
    * nobody can see.
    *
@@ -728,6 +772,14 @@ export interface GraphViewProps {
   onUndo?: () => void;
   /** Ctrl/Cmd+Shift+Z, and Ctrl+Y — both spellings, because both are in use. */
   onRedo?: () => void;
+  /**
+   * Escape, while the graph has focus and nothing in it is being typed into.
+   *
+   * Reported, never performed: what it puts away (an inspector, a menu) is the interface's. Like
+   * `onUndo` it is on the surface rather than the document, so Escape in a text field elsewhere —
+   * a find box, a chat input — is that field's and never reaches it.
+   */
+  onEscape?: () => void;
   /**
    * The pointer moved, reported in the canvas's **own world coordinates**, or `null` as it leaves.
    *
@@ -794,6 +846,14 @@ export interface GraphRegion {
   y: number;
   width: number;
   height: number;
+}
+
+/** One person on a card — see {@link GraphViewProps.presence}. */
+export interface GraphPresence {
+  did: string;
+  name: string;
+  /** A picture's URL; empty draws the initials. */
+  image: string;
 }
 
 /**
@@ -880,6 +940,12 @@ export interface NodeAction {
    * one real choice and one placeholder.
    */
   tone?: 'positive' | 'danger';
+  /**
+   * Drawn in the corner of every card it is offered on, selected or not, rather than in the selected
+   * card's bar — for the one press that is the way into what a card stands for. A button only, so not
+   * for a `control`; a shape with no corner keeps it in the bar.
+   */
+  corner?: boolean;
 }
 
 /**
@@ -981,7 +1047,8 @@ export interface GraphHostBindings {
    * host with nothing over its graph, which is every host but an app shell.
    */
   obscured?: () => { top: number; right: number; bottom: number; left: number };
-  query: (request: Record<string, unknown>) => Promise<Record<string, unknown>[]>;
+  /** Answer one read: a query in the query language, which the host routes to its backend. */
+  query: (request: ExpanderQuery) => Promise<Record<string, unknown>[]>;
   /**
    * Report changes to the answer of one read, and return a function that stops reporting.
    *

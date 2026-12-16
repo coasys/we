@@ -80,6 +80,7 @@ declarer's namespace. A namespace MUST match `[a-z][a-z0-9-]*`.
 | `steps`       | yes      | A list of [steps](#steps), run in the order written.                                                                                                  |
 | `returns`     | no       | A [value](#values) evaluated after the last step and handed to the caller.                                                                            |
 | `serial`      | no       | An [expression](#values) over the params naming the queue an invocation joins: see [Serial](#serial).                                                 |
+| `agreement`   | no       | Others must agree before it runs: see [Agreement](#agreement). Requires spec 1.5.                                                                     |
 
 **Objects are strict.** An operation definition, a param and every step body MUST NOT carry a key
 this spec does not define. An implementation MUST refuse a definition that does (as a static
@@ -108,6 +109,49 @@ the same dataset run one after another.
 > be kept by whoever starts the runs, and the definition is the place that knows which runs touch the
 > same thing.
 
+## Agreement
+
+```json
+{
+  "description": "Vote in a poll, once two members agree.",
+  "params": { "poll": { "type": "string", "required": true }, "option": { "type": "string", "required": true } },
+  "steps": [{ "create": { "entity": "PollVote", "fields": { "poll": { "$": "poll" }, "option": { "$": "option" } } } }],
+  "agreement": { "count": 2, "from": { "role": "member" }, "on": { "param": "poll", "entity": "Poll" } }
+}
+```
+
+An operation with `agreement` does not run when it is invoked. Invoking it opens a run of the
+**one-step workflow** it is short for, keeping the args, and answers pending; others agree, or vote
+against, through that run; once the agreement holds, the ask that makes it hold runs the operation
+with the args the run kept ([Execution: needing agreement](execution.md#needing-agreement)).
+
+| Key     | Value                                                                                                                                                                                                                                                                                                   |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `count` | How many distinct people must agree, the invoker's own call counted: a whole number, at least 1. With `from`, only people it names count.                                                                                                                                                               |
+| `from`  | Who counts toward `count`, as a consensus rule's `of` ([Workflows: consensus rules](../workflows/definition.md#consensus-rules)): `{ "role" }`, `{ "part" }` (an involvement kind on the record `on` names), `{ "slot" }` (wired by the space), a query naming people, or `"members"`. Absent: anybody. |
+| `rule`  | A consensus rule, in place of `count` and `from`: `{ "atLeast" }`, `{ "ratio" }`, `{ "majority" }`, `{ "every" }`, `{ "noVeto" }`, `{ "allOf" }`, `{ "anyOf" }`.                                                                                                                                        |
+| `on`    | The record the operation is on: `{ "param", "entity" }`, the param naming it and its record type. What a `{ "part" }` counts in, what the run is listed on, and the first record of its closed list. Absent: the operation is on no record.                                                             |
+
+Exactly one of `count` and `rule`. The workflow it is short for is derived from the definition alone,
+so every host derives the same one:
+
+| Workflow member | Value                                                                                                                                                 |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`          | The qualified name's letters and digits, each word after the first capitalised: `polls.vote` is `pollsVote`, `my-app.close_poll` is `myAppClosePoll`. |
+| `entities`      | `[on.entity]`, or `[]`.                                                                                                                               |
+| `operation`     | The operation's qualified name.                                                                                                                       |
+| `states`        | `proposed`, then `agreed`: final, requiring the agreement as an approvals `rule` (a count read as `{ "atLeast": count, "of": from }`).                |
+| `onComplete`    | On `agreed`: the operation, with each declared param read from the run's params (`{ "$": "receipt.params.<param>" }`).                                |
+| `transitions`   | `proposed` to `agreed`.                                                                                                                               |
+
+A space's policy judges the run's actions under that name: `pollsVote.start` and
+`pollsVote.agreed.propose` for invoking, `pollsVote.agreed.vote` for agreeing or voting against,
+`pollsVote.complete` for running it ([Policy: format](../policy/format.md)).
+
+The operation runs as a workflow's completion, so it reads only within the
+[closed list](execution.md#the-closed-list); the [static checks](#static-checks) refuse one that
+could not, and one whose `agreement` is not of this form.
+
 ## Params
 
 ```json
@@ -129,7 +173,8 @@ the same dataset run one after another.
 | `object`  | A JSON object (not an array, not `null`). |
 | `json`    | Anything.                                 |
 
-A param name MUST match `[A-Za-z_][A-Za-z0-9_]*`, MUST NOT be `invoker` or `invokedAt`, and MUST NOT
+A param name MUST match `[A-Za-z_][A-Za-z0-9_]*`, MUST NOT be `invoker`, `invokerDids` or `invokedAt`
+(the names every invocation binds, so no caller can supply them), and MUST NOT
 be an expression keyword (`true`, `false`, `null`, `in`). How args are checked against params is in
 [Execution: args](execution.md#args).
 
@@ -220,6 +265,7 @@ Creates one record.
 | `fields`   | yes                         | An object of field name to value, or one expression giving the whole object.                                                                                                                                                                         |
 | `parent`   | no                          | `{ "id": value, "relation": name, "entity"?: name }`: a record this one is created under, through the parent's to-many relation `relation`. `entity` names the parent's entity where the relation's name alone does not decide it. `id` is required. |
 | `identity` | no                          | A literal non-empty list of field names: the record's **identity**. Its id derives from the entity and these fields' values rather than from the invocation ([Identity ids](execution.md#identity-ids)).                                             |
+| `inverse`  | no                          | `true`: a run asked for its inverse may record deleting this record again as what undoes it ([Inverses](execution.md#inverses)). The entity MUST be a literal [leaf](#leaves).                                                                       |
 
 `fields` MUST NOT name `id`: a created record's id is derived ([Ids](execution.md#ids)). The same
 holds for `update`.
@@ -233,7 +279,7 @@ several nodes wrote, the writes land on one record rather than making two.
 
 > **Why on the create.** The id has to be known when the record is made, by whoever makes it, with
 > no read: a read sees only what this node has, and two nodes naming the same thing at once would
-> each see nothing and make one each. The name is the model's (the `identity` profile of the shared
+> each see nothing and make one each. The name is the model's (the `identity` contract of the shared
 > model spec), for the same meaning: these fields say which record this is.
 
 ### `update`
@@ -250,16 +296,59 @@ Edits one record's fields.
 
 ### `delete`
 
-| Key      | Required                    | Value                                    |
-| -------- | --------------------------- | ---------------------------------------- |
-| `entity` | yes                         | An entity.                               |
-| `oneOf`  | with an expression `entity` | See [Chosen entities](#chosen-entities). |
-| `id`     | yes                         | A value giving the record or its id.     |
-| `own`    | no                          | `true`: only a record the invoker made.  |
+| Key           | Required                    | Value                                                                                                                                                                                       |
+| ------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity`      | yes                         | An entity.                                                                                                                                                                                  |
+| `oneOf`       | with an expression `entity` | See [Chosen entities](#chosen-entities).                                                                                                                                                    |
+| `id`          | yes                         | A value giving the record or its id.                                                                                                                                                        |
+| `own`         | no                          | `true`: only a record the invoker made, from any of `invokerDids`. A field's name: only a record whose field is one of them.                                                                |
+| `inverse`     | no                          | `{ "fields": [names], "parent"?: { "id", "relation", "entity"? }, "unless"?: where }`: what a run keeps so an undo can make the record again. The entity MUST be a literal [leaf](#leaves). |
+| `duplicateOf` | no                          | A value giving the record this one duplicates, or its id. With it, `same` and `under` are required.                                                                                         |
+| `same`        | with `duplicateOf`          | A literal list of field names the two records must hold alike.                                                                                                                              |
+| `under`       | with `duplicateOf`          | `{ "anchor", "via", "anchorId" }`, as a find's [scope](#scope): the parent both must be under.                                                                                              |
+| `unanswered`  | no                          | A literal list naming every to-many relation of the entity: the record must hold nothing in any of them.                                                                                    |
 
-`own` is what taking back one's own contribution says (a reaction withdrawn, an answer replaced): the
-run refuses to delete a record somebody else made, and the [effect summary](execution.md#the-effect-summary)
-does not count the step as destructive.
+`own` is what taking back one's own part says (a reaction withdrawn, an answer replaced, oneself
+taken off a task): the run refuses to delete a record that is not the invoker's, and the
+[effect summary](execution.md#the-effect-summary) does not count the step as destructive. `true`
+asks who made the record. A field's name asks who the record is about, whoever made it: an
+involvement somebody else put the invoker on is still the invoker's to come off.
+
+`inverse` keeps, before the record goes, the `fields` it names as they stand, the record it was under
+(`parent`, evaluated like a create's), and `unless`, a where (evaluated now) that an undo asks under
+that parent: matching anything, the record is back already and the undo makes no second one. The
+effect summary counts the step as `deleteRestorable`, which is not destructive: what it removes is a
+leaf, and the run keeps how to make it again.
+
+`duplicateOf` heals a duplicate: the run deletes the record only when the one it names is another
+record of the entity, both are found under `under`, and they hold the same value in every `same` field
+([Execution](execution.md#delete)). What it removes is said again by a record that stays, so the
+effect summary counts it as `deleteDuplicate`, which is not destructive, and an undo has nothing to
+put back.
+
+`unanswered` deletes a record only while it holds nothing at all: nobody has answered it, reacted to
+it or put anything in it. The run checks it; the summary counts it as `detach`, which is not
+destructive. The list names every to-many relation the entity has, so the rule cannot be narrowed to
+the relations that happen to be empty.
+
+A delete says at most one of `own`, `inverse`, `duplicateOf` and `unanswered`.
+
+> **Why these, and no wider rule.** Each is a promise the run checks about what is lost: the
+> invoker's own record, a leaf kept to make again, a record another restates, a record holding
+> nothing. "A record nothing points at" in general would make deleting an unanswered post silent for
+> every template; holding nothing at all is narrower, since a post holds its own blocks.
+
+### Leaves
+
+A **leaf** is an entity an undo can delete and make again without breaking anything: it holds no
+records (it declares no to-many relation, inherited ones included), no relation of any entity in view
+names it or an entity it extends as its `target`, and no `create` in view is made under one of its
+records (`parent.entity`). A relation with no target names no entity and does not count. Only a leaf's
+creates and deletes may carry `inverse`.
+
+> **Why the rule is static.** `inverse` makes a delete not destructive, so the host does not confirm
+> it. Were it allowed on a record others point at, an operation could delete a post without asking
+> and call it undoable, while the undo would bring back a post whose replies pointed nowhere.
 
 ### `link` and `unlink`
 
@@ -276,6 +365,22 @@ Add one record to, or take one out of, a to-many relation.
 
 > **Why strict and lenient.** LD Patch's `AddNew` and `DeleteExisting`: a lenient write states the
 > end state and is idempotent; a strict one also asserts the state it started from.
+
+`unlink` takes one more key:
+
+| Key      | Required | Value                                                                                                                                                                                                                    |
+| -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `moveTo` | no       | A value giving a record of the same entity, or its id: the holder the target moves to, through the same relation, in the same step. With it, `id` may give no value, and the step then only puts the target in `moveTo`. |
+
+An `unlink` with `moveTo` is a **move**: the target leaves `id` and is held by `moveTo`, and the
+run cannot end with it held by neither ([Execution](execution.md#link-and-unlink)). So the [effect
+summary](execution.md#the-effect-summary) records it as a move and does not count it as destructive.
+`moveTo` on any other step is a key that step does not have, and is refused.
+
+> **Why one step, not an `unlink` and a `link`.** Two steps say nothing about each other: the
+> summary has to read the `unlink` as a removal, since nothing ties it to the `link` beside it, and
+> every drag from one column to another would be confirmed as destructive. One step that names both
+> holders lets the summary see what the run will check, as `own` does for a delete.
 
 ### `setRelation`
 
@@ -361,12 +466,12 @@ An implementation MUST refuse to register a manifest whose operations break any 
 SHOULD report each problem with a path to it (`operations.vote.steps.2.forEach.steps.0.create.fields.text`):
 
 1. The structure above: strict objects, required keys, the closed verb set, `levels` with
-   `transitive`.
+   `transitive`, `moveTo` on an `unlink` only.
 2. Every name an expression reads is bound where it reads it ([Names and
    scope](execution.md#names-and-scope)).
-3. No `as` reuses a name already visible where it is bound (a param, `invoker`, `invokedAt`, an
-   earlier step's `as`, an enclosing loop's item). No param is named `invoker` or `invokedAt`, and no
-   param or `as` is an expression keyword.
+3. No `as` reuses a name already visible where it is bound (a param, `invoker`, `invokerDids`,
+   `invokedAt`, an earlier step's `as`, an enclosing loop's item). No param is named `invoker`,
+   `invokerDids` or `invokedAt`, and no param or `as` is an expression keyword.
 4. Every expression parses ([Grammar](expressions.md#grammar)) and calls only core functions, each
    with an argument count its signature allows ([Core functions](expressions.md#core-functions)).
 5. Every entity named, in a step or a `oneOf`, is known, counting inherited properties and relations;
@@ -390,6 +495,24 @@ SHOULD report each problem with a path to it (`operations.vote.steps.2.forEach.s
 14. A `create` with `identity` names a literal entity, and each identity field once, each a property
     or a to-one relation of the entity and, where `fields` is a literal map, given in it.
 15. `serial` is an expression token, and every name it reads is a param.
+16. A `create` or `delete` with `inverse` names a literal entity that is a [leaf](#leaves) among
+    every entity in view; every field a delete's `inverse.fields` names exists on the entity, and its
+    `inverse.unless` is checked as a `where` is.
+17. A `delete` says at most one of `own`, `inverse`, `duplicateOf` and `unanswered`. `duplicateOf`
+    comes with `same` and `under`, and they come only with it; every `same` field exists on the
+    entity, and `under.via` is a relation of `under.anchor`. `unanswered` is on a literal entity and
+    names exactly its to-many relations, every one.
+
+An operation a workflow's final state calls on completion is checked once more, when the workflow is
+installed, for the [closed list](execution.md#the-closed-list): every `find` in it or in an operation
+it calls is scoped or names its records by `id`. An operation nobody calls on completion is not held
+to that.
+
+An operation with [`agreement`](#agreement) runs only as such a completion, so it is held to that when
+it is registered: every `find` in it or in an operation it calls is scoped or names its records by
+`id`. Its `agreement` has exactly one of `count` (a whole number, at least 1, with an optional `from`
+naming who counts) and `rule` (a consensus rule of one of its forms), and an `on` whose `param` is a
+declared param and whose `entity` is known.
 
 Checks 5 and 8 to 10 do not apply to the members of `{ "category": "any" }`, which nothing in view
 stands for, nor to a `relation` given as an expression: those are judged by the backend when the

@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Policy vectors",
+  "description": "The policy judgement as cases. Each case names a policy, a request and a writer from the file's own tables; an implementation answers judge(policy, request, who) and compares the answer with the case's expected, as JSON values, after applying the file's compare rule. Nothing outside this file is needed to run it.",
+  "type": "object",
+  "required": ["$schema", "family", "version", "spec", "about", "compare", "policies", "requests", "who", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "const": "./policy.schema.json" },
+    "family": { "const": "policy" },
+    "version": { "$ref": "#/$defs/semver" },
+    "spec": {
+      "description": "The spec, and its version, whose judgement these cases pin.",
+      "type": "object",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": { "name": { "const": "policy" }, "version": { "type": "string" } }
+    },
+    "about": { "type": "string" },
+    "compare": { "$ref": "#/$defs/compare" },
+    "policies": {
+      "description": "Named policy documents, as stored. Deliberately not held to the policy format: some carry permissions a lenient reader drops, and one is in a newer format. judge reads each one leniently.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["format", "permissions"],
+        "properties": {
+          "format": { "type": "integer", "minimum": 1 },
+          "permissions": { "type": "array" },
+          "frozen": { "type": "boolean" }
+        }
+      }
+    },
+    "requests": {
+      "description": "Named requests: one write, as the judgement reads it.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["action"],
+        "additionalProperties": false,
+        "properties": {
+          "action": { "type": "string", "minLength": 1 },
+          "author": { "type": ["string", "null"] },
+          "before": { "type": ["object", "null"] },
+          "after": { "type": ["object", "null"] },
+          "changed": { "type": "array", "items": { "type": "string" } },
+          "classIri": {
+            "description": "The class IRI of the record written. A governance record is known by its class, not its name; absent, the action's type name is read as the reference implementation's own type of that name.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "who": {
+      "description": "Named facts about the writer.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["person", "member", "roles"],
+        "additionalProperties": false,
+        "properties": {
+          "person": { "type": ["string", "null"] },
+          "member": { "type": "boolean" },
+          "roles": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "cases": {
+      "description": "One per policy, request and writer. expected is the answer: null for an allowed write, otherwise the refusal.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["policy", "request", "who", "expected"],
+        "additionalProperties": false,
+        "properties": {
+          "policy": { "type": "string" },
+          "request": { "type": "string" },
+          "who": { "type": "string" },
+          "expected": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/refusal" }] }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "semver": {
+      "description": "The vector set's version: major for a change to the file's shape or to an answer, minor for cases added, patch for wording.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "compare": {
+      "description": "How an answer is compared with expected. Both are read as JSON values (an object's keys in any order, a list in order). Each JSON Pointer in ignore is removed from both first; each list at a JSON Pointer in unordered is compared as a set. A pointer segment * stands for every key or index.",
+      "type": "object",
+      "required": ["ignore", "unordered"],
+      "additionalProperties": false,
+      "properties": {
+        "ignore": { "type": "array", "items": { "$ref": "#/$defs/pointer" } },
+        "unordered": { "type": "array", "items": { "$ref": "#/$defs/pointer" } }
+      }
+    },
+    "pointer": { "type": "string", "pattern": "^(/[^/]*)*$" },
+    "refusal": {
+      "type": "object",
+      "required": ["reason", "action"],
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "enum": [
+            "not-permitted",
+            "condition",
+            "frozen",
+            "newer-format",
+            "unreadable",
+            "needs-agreement",
+            "append-only"
+          ]
+        },
+        "action": { "type": "string" },
+        "permission": { "type": "integer", "minimum": 0 },
+        "format": { "type": "integer" },
+        "state": { "type": "string" },
+        "arriving": { "const": true }
+      }
+    }
+  }
+}

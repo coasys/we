@@ -15,7 +15,8 @@ import type { ReactivityPort } from '@we/reactivity';
 import { solidReactivity } from '@we/reactivity-solid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createSpaceRecordWait } from '../src/shared/stores/spaceRecordWait';
+import { createTestPlatform } from '../src/shared/platform/testPlatform';
+import { createSpaceRecordWait } from '../src/shared/stores/template/spaceRecordWait';
 import { reactivityPorts } from './support/engines';
 
 let port: ReactivityPort = solidReactivity;
@@ -32,6 +33,7 @@ function harness() {
   const dispose = port.root(() => {
     ({ wait, waiting } = createSpaceRecordWait({
       reactivity: port,
+      timers: createTestPlatform().timers,
       currentId,
       spaceOf: space,
       hasTemplate: (id) => templates().includes(id),

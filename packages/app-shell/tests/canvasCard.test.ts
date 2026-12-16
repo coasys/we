@@ -3,7 +3,7 @@ import type { EvaluationEnv } from '@we/schema-shared';
 import { evaluateExpression, parseExpression } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { CANVAS_RECORD_CARD, canvasCard } from '../src/shared/shapes/canvasCard';
+import { CANVAS_GROUP_CARD, CANVAS_RECORD_CARD, canvasCard, canvasGroup } from '../src/shared/shapes/canvasCard';
 import { displayFor } from '../src/shared/shapes/recordDisplay';
 
 const task = displayFor({
@@ -138,6 +138,47 @@ describe('canvasCard', () => {
       states,
     });
     expect(card).toMatchObject({ icon: 'cube', kind: 'Sighting', title: 'A heron', lines: [], prose: [] });
+  });
+});
+
+describe('a closed group on a canvas', () => {
+  it('says what the record was, when, and what it holds as the Feed says it', () => {
+    const data = {
+      icon: 'phone',
+      createdAt: '2026-09-14T10:00:00.000Z',
+      holding: 'TaskBlock QuestionBlock TaskBlock',
+      suggested: 2,
+    };
+
+    expect(canvasGroup('Call', data)).toEqual({
+      icon: 'phone',
+      title: 'Call',
+      createdAt: '2026-09-14T10:00:00.000Z',
+      holding: '2 tasks and 1 question',
+      suggested: 2,
+    });
+  });
+
+  it('marks suggestions only where some are inside', () => {
+    const found: string[] = [];
+    (function walk(value: unknown): void {
+      if (Array.isArray(value)) return value.forEach(walk);
+      if (!value || typeof value !== 'object') return;
+      const record = value as Record<string, unknown>;
+      if (typeof record.$ === 'string') found.push(record.$);
+      Object.values(record).forEach(walk);
+    })(CANVAS_GROUP_CARD);
+    const evaluate = (source: string, suggested: number) =>
+      evaluateExpression(parseExpression(source), {
+        root: () => ({ bound: true, value: { suggested } }),
+        call: () => undefined,
+      });
+    const shown = found.find((source) => source.startsWith('card.suggested ?'))!;
+    const words = found.find((source) => source.startsWith('card.suggested +'))!;
+
+    expect(evaluate(shown, 0)).toBe('display: none;');
+    expect(evaluate(shown, 2)).not.toContain('none');
+    expect(evaluate(words, 2)).toBe('2 suggested');
   });
 });
 

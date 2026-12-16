@@ -85,6 +85,18 @@ describe('reading and writing', () => {
     expect(reloaded?.name).toBe('After');
   });
 
+  it('keeps a file handed over as FileData as its data URI, which reads back renderable', async () => {
+    const file = { name: 'heron.png', file_type: 'image/png', size: 3, data_base64: 'iVBO' };
+    const image = await ImageBlock.create(dataset, { src: file });
+    const reloaded = await ImageBlock.findOne(dataset, { where: { id: image.id as string } });
+    expect(reloaded?.src).toBe('data:image/png;base64,iVBO');
+    // An address already, as the block layer writes it, is kept as it is.
+    const again = await ImageBlock.create(dataset, { src: 'data:image/jpeg;base64,/9j/' });
+    expect((await ImageBlock.findOne(dataset, { where: { id: again.id as string } }))?.src).toBe(
+      'data:image/jpeg;base64,/9j/',
+    );
+  });
+
   it('deletes', async () => {
     const space = await Space.create(dataset, { name: 'Doomed' });
     await (space as unknown as { delete(): Promise<void> }).delete();
@@ -162,6 +174,49 @@ describe('relations', () => {
       include: { $shotCount: { from: 'screenshots', count: true } },
     });
     expect(row.$shotCount).toBe(2);
+  });
+});
+
+/*
+  A key this backend does not read used to be dropped without a word, so a read meant for another
+  backend's names answered a different question — the way a field list sent as `select` to a backend
+  reading `properties` brought back every field, and tests here passed. Refused now, with where it was.
+*/
+describe('what a read may say', () => {
+  async function templateWithShot() {
+    const template = await Template.create(dataset, { name: 'Docs' });
+    const shot = await ImageBlock.create(dataset, { src: 'inmemory://shot.png', altText: 'A shot' });
+    await (template as unknown as { addScreenshots(i: unknown): Promise<void> }).addScreenshots(shot);
+  }
+
+  it('refuses a key it does not read, at the top of a read and inside an include', async () => {
+    await expect(Space.findAll(dataset, { deepQuery: true })).rejects.toThrow(/does not read deepQuery/);
+    await expect(Template.findAll(dataset, { include: { screenshots: { linkStatus: 'shared' } } })).rejects.toThrow(
+      /does not read include\.screenshots\.linkStatus/,
+    );
+    await expect(
+      Template.findAll(dataset, { include: { $shotCount: { from: 'screenshots', count: true, offset: 2 } } }),
+    ).rejects.toThrow(/does not read include\.\$shotCount\.offset/);
+  });
+
+  it('reads `properties` inside an include as it does at the top of a read', async () => {
+    await templateWithShot();
+    for (const screenshots of [{ select: ['src'] }, { properties: ['src'] }]) {
+      const [loaded] = await Template.findAll(dataset, { include: { screenshots } });
+      const [shot] = loaded.screenshots as Record<string, unknown>[];
+      expect(shot.src).toBe('inmemory://shot.png');
+      expect(shot).not.toHaveProperty('altText');
+    }
+  });
+
+  it('accepts what a lowered read and the record contract carry that changes nothing here', async () => {
+    await templateWithShot();
+    // `subscribe` is in every lowered read; `polymorphic` asks for how this engine always reads.
+    const [loaded] = await Template.findAll(dataset, {
+      subscribe: false,
+      include: { screenshots: { polymorphic: true } },
+    });
+    expect(loaded.screenshots as unknown[]).toHaveLength(1);
   });
 });
 
@@ -266,7 +321,7 @@ describe('retiring a signal type keeps what people gave', () => {
       reactions on one person's click, in a shared dataset every member can write to, irreversibly,
       and it cannot even be guaranteed: a peer offline during the sweep re-orphans immediately.
 
-    `retired` is the reversible answer, and it is what `deleteShape` already does one layer up:
+    `retired` is the reversible answer, and it is what `deleteRecordType` already does one layer up:
     the definition stops being offered, the instances keep their data.
   */
   it('leaves every signal in place, and keeps resolving the type behind them', async () => {

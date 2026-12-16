@@ -18,6 +18,12 @@
  *   kept, because a person's part in the work shown oddly beats a person silently missing from it.
  * - **Duplicates collapse.** Two members pressing the same toggle at the same instant can leave two
  *   records for one pair; to every reader here they are one involvement.
+ * - **One answer per person, the newest.** An answer is one per person, but a person writes from
+ *   several devices, and each device's `core.respond` replaces only the answers that device gave. Of
+ *   one person's reflexive answers to one record only the latest written counts, so two devices'
+ *   answers never show a person both going and not, nor count them twice. Which is newest is
+ *   `compareWritten`'s order — later `createdAt`, then the larger id — so every reader agrees
+ *   whatever order the rows were listed in.
  * - **`dids` leaves out anybody who declined.** It is what a people filter matches on, and somebody
  *   who said they are not going is exactly the person a "who is coming" filter must not surface the
  *   event for.
@@ -26,14 +32,19 @@
  * host lays an invoked operation's predicted writes over the query they come from.
  */
 import type { InvolvementSemantic } from '@we/entities';
+import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
+import { compareWritten } from '@we/optimism';
 
 import { relationId } from '../involvements';
+import { selfDids } from '../personProfile';
 
 export interface InvolvementRowInput {
   id?: string;
   node?: unknown;
   agent?: string;
   kind?: string;
+  /** When it was written — which of one person's answers is their newest. */
+  createdAt?: string | number;
 }
 
 export interface InvolvementKindInput {
@@ -47,10 +58,13 @@ export interface InvolvementKindInput {
 
 export interface InvolvementOptions {
   rows?: InvolvementRowInput[] | null;
-  /** `spaceStore.involvementTypes` — withdrawn kinds included, since somebody may still hold one. */
+  /** `vocabulary.involvementKinds` — withdrawn kinds included, since somebody may still hold one. */
   types?: InvolvementKindInput[] | null;
-  /** The viewer's DID, for `answers`, and to lead `dids` when they are in it. */
-  me?: string | null;
+  /**
+   * The viewer, for `answers`, and to lead `dids` when they are in it: `identity.ownDids` (every DID
+   * that is them, so an answer given from their other device is theirs) or one DID.
+   */
+  me?: string | readonly string[] | null;
   /**
    * Only these records count towards `dids` — the people on a board's cards, or a month's events.
    * `byNode` still answers for every record. Omit for everyone on anything.
@@ -60,7 +74,10 @@ export interface InvolvementOptions {
 
 /** One person's part in one record, resolved against the vocabulary. */
 export interface PersonOn {
+  /** The DID the involvement was written under — a device key, usually. */
   did: string;
+  /** The person that DID speaks for, as the host knows it; else `did`. */
+  person: string;
   kind: string;
   name: string;
   semantic: string;
@@ -91,7 +108,7 @@ export const TONE_BY_SEMANTIC: Record<string, string> = { reviewing: 'warning' }
 
 export interface NodeInvolvement {
   people: PersonOn[];
-  /** Everyone on it who has not declined — what a people filter matches. */
+  /** Everyone on it who has not declined, as persons — what a people filter matches. */
   dids: string[];
   responsible: string[];
   reviewing: string[];
@@ -126,12 +143,41 @@ const SEMANTIC_KEYS: readonly InvolvementSemantic[] = [
 
 const asRows = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
 
-export function involvement(options: InvolvementOptions | null | undefined): InvolvementView {
+/** The one reflexive answer that counts for each person on each record — the newest written. */
+function newestAnswers(
+  rows: readonly InvolvementRowInput[],
+  bySlug: ReadonlyMap<string, InvolvementKindInput>,
+  personOf: (did: string) => string,
+): Set<InvolvementRowInput> {
+  // A held row carries no id and no time: it is the write just made, so `compareWritten` puts it newest.
+  const newest = new Map<string, InvolvementRowInput>();
+  for (const row of rows) {
+    const node = relationId(row.node);
+    if (!node || !row.agent || !bySlug.get(row.kind ?? '')?.reflexive) continue;
+    const key = `${node}\u0000${personOf(row.agent)}`;
+    const best = newest.get(key);
+    if (!best || compareWritten(row, best) > 0) newest.set(key, row);
+  }
+  return new Set(newest.values());
+}
+
+/**
+ * An involvement held by any of a person's devices counts as the person (`host.personOf`) in every
+ * `dids` list and in each `PersonOn.person`, so somebody on two devices is one face and one filter
+ * chip. `people[].did`, `pairs` and the per-semantic lists keep the DID each involvement was written
+ * under: that is what unticking removes and what a workflow judges.
+ */
+export function involvement(
+  options: InvolvementOptions | null | undefined,
+  host: FunctionHost = NO_FUNCTION_HOST,
+): InvolvementView {
   const types = asRows<InvolvementKindInput>(options?.types).filter((t) => t && t.slug);
   const bySlug = new Map(types.map((t) => [t.slug, t]));
   const rows = asRows<InvolvementRowInput>(options?.rows).filter((r) => r && typeof r === 'object');
-  const me = options?.me ?? '';
+  const self = selfDids(options?.me);
+  const personOf = (did: string) => host.personOf(did) || did;
   const counted = Array.isArray(options?.nodes) ? new Set(options.nodes) : null;
+  const answer = newestAnswers(rows, bySlug, (did) => (self.has(did) ? '\u0000me' : personOf(did)));
 
   const byNode: Record<string, NodeInvolvement> = {};
   const answers: Record<string, string> = {};
@@ -143,6 +189,7 @@ export function involvement(options: InvolvementOptions | null | undefined): Inv
     const did = row.agent ?? '';
     const kind = row.kind ?? '';
     if (!node || !did || !kind) continue;
+    if (bySlug.get(kind)?.reflexive && !answer.has(row)) continue;
     const entry = (byNode[node] ??= {
       people: [],
       dids: [],
@@ -161,8 +208,10 @@ export function involvement(options: InvolvementOptions | null | undefined): Inv
     const semantic = (SEMANTIC_KEYS as readonly string[]).includes(type?.semantic ?? '')
       ? (type!.semantic as InvolvementSemantic)
       : 'responsible';
+    const person = personOf(did);
     entry.people.push({
       did,
+      person,
       kind,
       name: type?.name || kind,
       semantic,
@@ -173,13 +222,13 @@ export function involvement(options: InvolvementOptions | null | undefined): Inv
     });
     if (!entry[semantic].includes(did)) entry[semantic].push(did);
     if (semantic !== 'declined') {
-      if (!entry.dids.includes(did)) entry.dids.push(did);
-      if ((!counted || counted.has(node)) && !seenEveryone.has(did)) {
-        seenEveryone.add(did);
-        everyone.push(did);
+      if (!entry.dids.includes(person)) entry.dids.push(person);
+      if ((!counted || counted.has(node)) && !seenEveryone.has(person)) {
+        seenEveryone.add(person);
+        everyone.push(person);
       }
     }
-    if (did === me && type?.reflexive) answers[node] = kind;
+    if (self.has(did) && type?.reflexive) answers[node] = kind;
   }
 
   // People in reading order within each record — who is doing it before who is coming — so a stack
@@ -187,7 +236,7 @@ export function involvement(options: InvolvementOptions | null | undefined): Inv
   const rank = (semantic: string) => SEMANTIC_KEYS.indexOf(semantic as InvolvementSemantic);
   for (const entry of Object.values(byNode)) entry.people.sort((a, b) => rank(a.semantic) - rank(b.semantic));
 
-  const mine = everyone.indexOf(me);
-  if (mine > 0) everyone.unshift(...everyone.splice(mine, 1));
-  return { byNode, answers, dids: everyone };
+  // Every DID that is the viewer leads, in the order they appeared.
+  const ordered = [...everyone.filter((did) => self.has(did)), ...everyone.filter((did) => !self.has(did))];
+  return { byNode, answers, dids: ordered };
 }

@@ -21,16 +21,16 @@ Whether a handler may run at all depends on who caused the event ([Gestures](saf
 
 ## The handler tokens
 
-| Token                              | Does                                                            |
-| ---------------------------------- | --------------------------------------------------------------- |
-| [`$invoke`](#invoke)               | Calls an action in the bag, with lifecycle callbacks.           |
-| [`$setLocal`](#setlocal)           | Sets a local field to a value, or merges into an object field.  |
-| [`$toggleLocal`](#togglelocal)     | Flips a boolean field.                                          |
-| [`$toggleLocalIn`](#togglelocalin) | Adds a value to a list field, or removes it.                    |
-| [`$callLocal`](#calllocal)         | Calls the function a `function` field holds.                    |
-| [`$touch`](#touch)                 | Marks a field, or every field of the scope, as touched.         |
-| [`$resetLocal`](#resetlocal)       | Puts every field of the scope back to its initial value.        |
-| [`$if`](#handler-if)               | Runs one handler or another, by a condition read when it fires. |
+| Token                              | Does                                                              |
+| ---------------------------------- | ----------------------------------------------------------------- |
+| [`$invoke`](#invoke)               | Calls an action in the bag, with lifecycle callbacks.             |
+| [`$setLocal`](#setlocal)           | Sets a local field to a value, or merges into an object field.    |
+| [`$toggleLocal`](#togglelocal)     | Flips a boolean field.                                            |
+| [`$toggleLocalIn`](#togglelocalin) | Adds a value to a list field, or removes it.                      |
+| [`$callLocal`](#calllocal)         | Calls the function a `function` field holds.                      |
+| [`$touch`](#touch)                 | Marks a field, or every field of the scope, as touched.           |
+| [`$resetLocal`](#resetlocal)       | Puts one field, or every field of the scope, back to its initial. |
+| [`$if`](#handler-if)               | Runs one handler or another, by a condition read when it fires.   |
 
 Each token is closed: it carries the keys given for it and no others. A handler that names a local
 field the scope does not declare does nothing, and a validator reports it.
@@ -64,17 +64,78 @@ when there is no `args`.
 - A path naming nothing in the bag (no such store, no such action, or one the bag does not grant)
   does nothing, and nothing else breaks. A validator reports an unknown store or action.
 
-**Lifecycle callbacks.** `onSuccess`, `onError` and `onFinally` are lists of handlers. When the
-action answers with a promise, `onSuccess` runs after it resolves, with `result` bound to the value,
-or `onError` after it rejects, with `result` bound to the error (its `message` readable); `onFinally`
-runs after either. When the action answers with anything other than a promise, no callback runs.
-Callbacks run as part of the gesture that started the call ([Gestures](safety.md#gestures)).
+**How an action ends.** Every `$invoke` ends one of three ways, whatever the action: a record write,
+a declared operation, a workflow move, a host action. Each has a list of handlers:
+
+| Ends      | Means                                                                | Runs        | `result` is                                   |
+| --------- | -------------------------------------------------------------------- | ----------- | --------------------------------------------- |
+| `done`    | It happened.                                                         | `onSuccess` | What the action answered (a new id, a record) |
+| `pending` | It was asked and recorded, and happens later by itself, or does not. | `onPending` | `{ status: "pending", why, … }`               |
+| `refused` | Nothing happened.                                                    | `onRefused` | `{ status: "refused", why, message? }`        |
+
+`onFinally` runs after any of them, with `result` the outcome (`{ status, why?, value? }`). `message`
+is a sentence for a person. `why` is the kind:
+
+| `why`         | Ends      | Because                                                                                                                                                                                                       |
+| ------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `approvals`   | `pending` | A move, or an operation that needs agreement, waits for it ([Workflows: moves](../workflows/moves.md#outcomes), [Operations: agreement](../operations/format.md#agreement)).                                  |
+| `unconfirmed` | `pending` | The backend has not said yet; what happened arrives by watching.                                                                                                                                              |
+| `stalled`     | `pending` | Two agreed moves wait on each other, and one has to be withdrawn.                                                                                                                                             |
+| `declined`    | `refused` | The person declined the host's confirmation ([Confirmation](safety.md#confirmation-of-destructive-actions)).                                                                                                  |
+| `no-gesture`  | `refused` | Nobody asked ([Gestures](safety.md#gestures)).                                                                                                                                                                |
+| `failed`      | `refused` | It broke, with no reason of its own.                                                                                                                                                                          |
+| any other     | `refused` | The reason the refusing spec names: a policy's (`not-permitted`, `condition`, …, [Policy: refusals](../policy/judgement.md#refusals)), a move's (`not-allowed`, `unmet`), an operation's (`recordExists`, …). |
+
+- New `why` values are added without a new version. A template MUST handle one it does not know by
+  its status: an unknown refusal is a refusal.
+- A host MUST end every call it runs in exactly one of the three, and MUST NOT run more than one of
+  `onSuccess`, `onPending` and `onRefused` for it. An action that throws is `refused`, `why` being
+  its own reason where it carries one, else `failed`.
+- An action answering at once ends at once, and its handlers run then; one answering later ends when
+  it settles. Handlers run as part of the gesture that started the call ([Gestures](safety.md#gestures)).
+- A value an action answers that merely has a `status` key (a task record) is `done` with that value:
+  a host builds an outcome, it never reads one off a value.
 
 What actions exist, what they take and what they answer are the bag's: the host's
-[profiles](../profiles/README.md) and the modules' stores ([Catalogs](catalogs.md)). Two families of action are neutral and specified
+[profiles](../host-contracts/README.md) and the modules' stores ([Catalogs](catalogs.md)). Two families of action are neutral and specified
 elsewhere: `record.create`, `record.update` and `record.delete`, which write one record of the data
 model, and `ops.<namespace>.<name>`, which runs a declared operation
 ([Operations](../operations/README.md)).
+
+**Previewing an operation, and remembering it for undo.** An `ops.<namespace>.<name>` call takes an
+options object as its second argument. Besides `dataset`, it may carry:
+
+| Option            | Value                    | What it does                                                                                                                                                                  |
+| ----------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preview`         | a key, text              | Runs the operation as a preview ([Operations: previewing](../operations/execution.md#previewing)): nothing is written, and the action answers with what it would, or nothing. |
+| `end`             | `true`, with `preview`   | Stops drawing the preview under the key.                                                                                                                                      |
+| `replacesPreview` | a key, or a list of keys | On a real call: the previews it replaces, taken away in the same change that draws the call's own writes.                                                                     |
+| `history`         | a key, text              | On a real call: remember what undoes it under the key, in the [history contract](../host-contracts/members.md) (`history.undo(key)`). The key is the template's own.          |
+| `label`           | text, with `history`     | What the act is called where undo is offered ("move 3 cards").                                                                                                                |
+| `coalesce`        | text, with `history`     | Calls under the same key and `coalesce`, with nothing undone between them, are one act.                                                                                       |
+
+```json
+{
+  "$invoke": "ops.core.editRecord",
+  "args": [
+    { "entity": "Placement", "id": { "$": "p.id" }, "fields": { "color": { "$": "event.detail" } } },
+    { "preview": { "$": "'colour ' + p.id" } }
+  ]
+}
+```
+
+- A preview is drawn only in the reads of the surface whose template asked for it, and never in
+  chrome's, another template's or another panel's. So a template can draw unwritten state only
+  where it could draw anything anyway.
+- It needs no gesture and is never confirmed, even for an operation the host confirms: it writes
+  nothing. A refusal of it is not reported to the person.
+- It still needs the operation's group: an operation the bag does not hold is not there to call.
+- The key is the template's own, with no default, so two unrelated previews never share one. A later
+  preview under the same key replaces the earlier one.
+- A host that does not preview answers a preview with nothing and draws nothing.
+- `history` records nothing for a preview. A run that cannot be undone records nothing either, and
+  one that deletes what it cannot put back clears the key: an older act under it may name what is
+  gone.
 
 > **Why exactly `args`.** When an `$invoke` without `args` was handed whatever the element emitted,
 > every action's signature was coupled, unseen, to every element's event shape: a button's click
@@ -82,11 +143,16 @@ model, and `ops.<namespace>.<name>`, which runs a declared operation
 
 ---
 
-Implemented by: [`invoke.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.ts).
-Pinned by: [`invoke.test.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.test.ts);
+Implemented by: [`invoke.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.ts),
+[`outcome.ts`](../../../packages/schema-system/shared/src/outcome.ts);
+previews by `operationNamespaces` in
+[`templateSurface.ts`](../../../packages/app-shell/src/shared/registries/templateSurface.ts).
+Pinned by: [`invoke.test.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.test.ts),
+[`invokeOperation.test.ts`](../../../packages/app-shell/tests/invokeOperation.test.ts) (previews);
 render vectors `render.handler.invoke`, `render.handler.invoke-no-args`,
-`render.handler.invoke-event-detail`, `render.handler.on-success`, `render.handler.on-error`,
-`render.handler.sync-lifecycle`, `render.handler.missing-method`.
+`render.handler.invoke-event-detail`, `render.handler.on-success`, `render.handler.on-refused`,
+`render.handler.on-pending`, `render.handler.refused-typed`, `render.handler.status-is-a-value`,
+`render.handler.sync-done`, `render.handler.missing-method`.
 
 ## `$setLocal`
 
@@ -143,12 +209,20 @@ Pinned by: render vector `render.handler.call-local`.
 
 `{ "$resetLocal": "$scope" }` puts every field of the nearest enclosing `$localState` scope back to
 its declared initial (an expression initial re-evaluated now), clears its touched flag, removes its
-stored copy and its URL parameter ([Persistence](#persistence-syncparam-and-persist)). `"$scope"` is
-the only value defined in this version: a validator refuses any other, and a renderer that meets
-one does nothing.
+stored copy and its URL parameter ([Persistence](#persistence-syncparam-and-persist)).
 
-Pinned by: render vectors `render.handler.reset-local`, `render.handler.reset-local-not-scope`,
-`render.local.persist`; [`semanticValidation.test.ts`](../../../packages/schema-system/shared/tests/semanticValidation.test.ts).
+`{ "$resetLocal": "<field>" }` does the same to the one field named, reached in the nearest enclosing
+scope that declares it, as a `local.<name>` read is. The scope's other fields, and the URL parameters
+they mirror, are left as they are. A validator refuses a name no enclosing scope declares, as it does
+for `$touch`, and a renderer that meets one does nothing.
+
+> **Why one field.** A view root often holds several jobs at once: the address a list syncs, a form
+> it opens. Closing the form by resetting the whole scope would also clear the list's filters and
+> their URL parameters.
+
+Pinned by: render vectors `render.handler.reset-local`, `render.handler.reset-local-field`,
+`render.handler.reset-local-field-touched`, `render.local.persist`; validate vector
+`validate.reset-local.undeclared`.
 
 ## Handler `$if`
 
@@ -259,6 +333,11 @@ removes the parameter.
 
 **On mount**, the field's value is the URL parameter when there is one, else the stored value when
 there is one, else the declared initial.
+
+**When the address changes the parameter** (a link, Back, Forward) while the field is mounted, the
+field takes its value again by the same rule. A field on a node that stays mounted across pages, such
+as a template's root, so follows a link to `?shelf=mine`. A write's own mirror reads back as the value
+just written.
 
 A host without a URL binding treats `syncParam` as plain local state; one without device storage
 does the same for `persist`.

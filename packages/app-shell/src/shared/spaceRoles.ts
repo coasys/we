@@ -26,14 +26,49 @@ export interface RoleRow {
 }
 
 /** A `RoleGrant` record as read: `agent` is the person it is granted to. */
-export interface GrantRow {
+export interface RoleGrantRow {
   id: string;
   role?: string;
   agent?: string;
   /** When it was granted. */
   createdAt?: string | number;
-  /** When it was taken back; empty while it is held. */
+  /**
+   * When it was taken back — the earliest `RoleRevocation` naming it ({@link withRevocations}) —
+   * or absent while it is held. Worked out from the revocations, never stored on the grant.
+   */
   revokedAt?: string;
+}
+
+/** A `RoleRevocation` record as read: the grant it takes back, and when. */
+export interface RoleRevocationRow {
+  id: string;
+  /** The id of the `RoleGrant` taken back. */
+  grant?: string;
+  createdAt?: string | number;
+}
+
+/**
+ * The grants with when each was taken back: the earliest revocation naming it. A second revocation of
+ * the same grant changes nothing, and one naming no grant read here is ignored. A revocation with no
+ * readable time still takes the grant back, at the earliest moment, so a grant is never kept by a
+ * missing timestamp.
+ */
+export function withRevocations(
+  grants: readonly RoleGrantRow[],
+  revocations: readonly RoleRevocationRow[],
+): RoleGrantRow[] {
+  const earliest = new Map<string, number>();
+  for (const revocation of revocations) {
+    if (!revocation.grant) continue;
+    const at = momentOf(revocation.createdAt) ?? 0;
+    const known = earliest.get(revocation.grant);
+    if (known === undefined || at < known) earliest.set(revocation.grant, at);
+  }
+  return grants.map((grant) => {
+    const at = earliest.get(grant.id);
+    const { revokedAt: _ignored, ...rest } = grant;
+    return at === undefined ? rest : { ...rest, revokedAt: new Date(at).toISOString() };
+  });
 }
 
 /** A moment as milliseconds, or `null` for one that does not read as a moment. */
@@ -48,7 +83,7 @@ export function momentOf(value: string | number | undefined | null): number | nu
  * back. A grant with no readable creation time counts as always made, so a grant is never lost to a
  * missing timestamp.
  */
-export function heldAt(grant: GrantRow, at?: number): boolean {
+export function heldAt(grant: RoleGrantRow, at?: number): boolean {
   const revoked = momentOf(grant.revokedAt);
   if (at === undefined) return revoked === null;
   const made = momentOf(grant.createdAt);
@@ -75,7 +110,7 @@ export interface RoleView {
  *
  * As things stand now, or with `at`, as they stood then — see {@link heldAt}.
  */
-export function rolesView(roles: readonly RoleRow[], grants: readonly GrantRow[], at?: number): RoleView[] {
+export function rolesView(roles: readonly RoleRow[], grants: readonly RoleGrantRow[], at?: number): RoleView[] {
   const bySlug = new Map<string, RoleView>();
   for (const role of roles) {
     const slug = role.slug?.trim();

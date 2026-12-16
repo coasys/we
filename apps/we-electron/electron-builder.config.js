@@ -48,6 +48,9 @@ export default {
   directories: {
     output: 'dist-electron',
   },
+  // Packaging never uploads: a release workflow (WE's electron-package.yaml, ad4m's Coasys build) publishes the files. Without this,
+  // electron-builder publishes on its own from a CI run that holds a GitHub token.
+  publish: null,
   /*
     `files` governs what goes into app.asar, which serves the MAIN PROCESS ONLY. The renderer is
     not in here: `extraResources` copies the Vite bundle to `resources/app/dist`, and main.js loads
@@ -105,9 +108,7 @@ export default {
  */
 function custodySidecar() {
   if (process.platform === 'win32') return [];
-  return [
-    { from: join(__dirname, '..', '..', 'crates', 'custody', 'target', 'release', 'we-custody'), to: 'we-custody' },
-  ];
+  return [{ from: join(__dirname, '.custody', 'ad4m-custody'), to: 'ad4m-custody' }];
 }
 
 /** The spelling a machine reads — `WE` → `we`, `Coasys` → `coasys`. */

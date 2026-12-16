@@ -25,8 +25,11 @@ import type {
   GraphSpec,
   GraphValue,
   Layout,
+  LayoutFrame,
   LayoutHierarchy,
   LayoutRegion,
+  LayoutResult,
+  LayoutRoute,
   NodeVisual,
   Placement,
   Point,
@@ -49,6 +52,7 @@ import {
   groupByEndpoints,
   normaliseCurve,
   routeEdge,
+  waypointFromWorld,
   waypointsOf,
   waypointToWorld,
 } from './geometry';
@@ -58,6 +62,13 @@ import { GraphStore } from './store';
 import { flattenRules, nodeVisual, resolveStyle } from './style';
 import { planRoute, type RoutePlan, Travel } from './travel';
 import { boundsOf, Viewport } from './viewport';
+
+/** Screen space kept clear around a layout's own frame, and around a selected node brought back into view. */
+const FRAME_MARGIN = 16;
+
+/** A point moved across by `by`, which is how a layout shifts a line's end along a card's face. */
+const across = (point: Point, by = 0, side?: string): Point =>
+  side === 'e' || side === 'w' ? { x: point.x, y: point.y + by } : { x: point.x + by, y: point.y };
 
 /**
  * The id the connect gesture's preview is routed under.
@@ -444,6 +455,9 @@ export class GraphEngine {
   private hierarchy: LayoutHierarchy | null = null;
   /** Areas the current layout asked to have drawn behind the nodes — see {@link getLayoutRegions}. */
   private layoutRegions: LayoutRegion[] = [];
+  /** How the current layout wants particular lines drawn, and the graph framed — see `LayoutResult`. */
+  private layoutRoutes = new Map<string, LayoutRoute>();
+  private layoutFrame?: LayoutFrame;
   /**
    * How long a rearrangement the **engine itself** decides on should take.
    *
@@ -941,7 +955,7 @@ export class GraphEngine {
           opens after the load runs the same read again on the backend, a moment after this one — on
           a large canvas, the whole canvas read twice every time it is opened.
         */
-        if (this.context.watchRead && this.watching() && !this.watchers.has(key) && !opened.has(key)) {
+        if (this.context.watchRead && this.watching() && !superseded() && !this.watchers.has(key) && !opened.has(key)) {
           const { rows, stop } = this.context.watchRead(target, this.onWatchedChange(key));
           opened.set(key, stop);
           return rows.then(keep);
@@ -1085,6 +1099,12 @@ export class GraphEngine {
    * or when the template asked for a graph that does not move.
    */
   private syncWatchers(read: ReadonlyMap<string, WatchTarget>, opened: Map<string, () => void> = new Map()): void {
+    // After `dispose` nothing is followed again: a watch put in `watchers` now would never be stopped.
+    if (this.disposed) {
+      for (const stop of opened.values()) stop();
+      opened.clear();
+      return;
+    }
     const wanted = this.watching() ? read : new Map<string, WatchTarget>();
 
     for (const [key, stop] of this.watchers) {
@@ -1139,6 +1159,15 @@ export class GraphEngine {
 
   dispose(): void {
     this.disposed = true;
+    /*
+      A load still reading belongs to nobody now. Superseded, it stops the watches it opened as it read
+      (`release`) when it returns, rather than handing them to `syncWatchers` after the loop below has
+      already stopped the rest. Before this, leaving a large canvas while it loaded left its live reads
+      running for the rest of the session, each holding its whole result: over a gigabyte, still
+      growing after the canvas had gone.
+    */
+    this.loadGeneration++;
+    this.loadAbort?.abort();
     if (this.layoutTimer) clearTimeout(this.layoutTimer);
     if (this.watchTimer) clearTimeout(this.watchTimer);
     if (this.foldTimer) clearTimeout(this.foldTimer);
@@ -1929,6 +1958,7 @@ export class GraphEngine {
       previous: this.warmStart(),
       containment: this.containment(),
       viewport: { width: width || 800, height: height || 600 },
+      sizes: this.layoutSizes(),
       ...(width && height ? { visible: this.visibleWorldRect() } : {}),
       // Where a card being dragged through a hierarchy would go — see `LayoutArranging`.
       ...(this.arrangement?.to
@@ -1947,19 +1977,7 @@ export class GraphEngine {
     // a fact about *this* arrangement, so one kept from the previous run would be drawn around cards
     // that have since moved out of it.
     const shift = this.steadyShift(options?.steady, result.positions);
-    this.layoutRegions = (result.regions ?? []).map((region) =>
-      shift
-        ? {
-            ...region,
-            bounds: {
-              minX: region.bounds.minX + shift.x,
-              minY: region.bounds.minY + shift.y,
-              maxX: region.bounds.maxX + shift.x,
-              maxY: region.bounds.maxY + shift.y,
-            },
-          }
-        : region,
-    );
+    this.takeAreas(result, shift ?? { x: 0, y: 0 });
     this.fitUntilSettled = result.running ? (options?.fit ?? false) : false;
     if (shift) {
       for (const [id, at] of result.positions) {
@@ -1996,6 +2014,24 @@ export class GraphEngine {
       positioned: this.positions.size,
       viewport: { width, height },
     });
+  }
+
+  /** What a layout said in world coordinates besides the positions, moved by the same shift they are. */
+  private takeAreas(result: LayoutResult, by: Point): void {
+    const moved = (bounds: LayoutRegion['bounds']) => ({
+      minX: bounds.minX + by.x,
+      minY: bounds.minY + by.y,
+      maxX: bounds.maxX + by.x,
+      maxY: bounds.maxY + by.y,
+    });
+    this.layoutRegions = (result.regions ?? []).map((region) => ({ ...region, bounds: moved(region.bounds) }));
+    this.layoutFrame = result.frame && { ...result.frame, bounds: moved(result.frame.bounds) };
+    this.layoutRoutes = new Map(
+      [...(result.routes ?? [])].map(([id, route]) => [
+        id,
+        { ...route, through: route.through?.map((p) => ({ x: p.x + by.x, y: p.y + by.y })) },
+      ]),
+    );
   }
 
   /**
@@ -2128,6 +2164,8 @@ export class GraphEngine {
     });
     // The camera goes with the cards, and a fit with no travel lands at once.
     if (fitted && this.travel.running) this.beginCameraTravel(cameraFrom);
+    // Landed at once, the camera still moved: whoever reads the view region has to hear about it.
+    else if (fitted) this.notify('viewport');
     this.reindex();
     this.routeEdges();
     this.notify('positions');
@@ -2192,11 +2230,15 @@ export class GraphEngine {
       if (!from || !to) continue;
       const style = resolveStyle(edge, this.spec.edgeStyle);
       const route = this.routeOf(edge, patch, style);
+      const ends = {
+        source: across(from, route.shift?.source, route.anchors.source),
+        target: across(to, route.shift?.target, route.anchors.target),
+      };
       const destination = routeEdge(
         edge.id,
-        from,
-        to,
-        normaliseCurve(style.curve),
+        ends.source,
+        ends.target,
+        route.curve,
         0,
         looseTo ? 0 : this.clearanceFor(this.store.node(targetId)),
         looseFrom ? 0 : this.clearanceFor(this.store.node(sourceId), 0),
@@ -2206,7 +2248,7 @@ export class GraphEngine {
       const plan = planRoute({
         drawn,
         destination,
-        centres: { source: from, target: to },
+        centres: ends,
         loose: { source: !!looseFrom, target: !!looseTo },
         bend: { stored: route.waypoints.length > 0, wanted: route.bend },
       });
@@ -2515,6 +2557,19 @@ export class GraphEngine {
   }
 
   /**
+   * Every boxed node's drawn size, for a layout that keeps boxes apart — see `LayoutInput.sizes`.
+   * From `nodeVisual`, so the layout spaces exactly the box that is painted and picked.
+   */
+  private layoutSizes(): Map<string, { width: number; height: number }> {
+    const sizes = new Map<string, { width: number; height: number }>();
+    for (const node of this.store.nodes()) {
+      const visual = nodeVisual(node, resolveStyle(node, this.spec.nodeStyle, NO_METRICS), NO_METRICS);
+      if (visual.width && visual.height) sizes.set(node.id, { width: visual.width, height: visual.height });
+    }
+    return sizes;
+  }
+
+  /**
    * How a node is drawn — and, mid-rearrangement, how far between two answers it is.
    *
    * **Geometry comes from one function.** `nodeVisual` produces what is painted and what is picked, so
@@ -2563,6 +2618,7 @@ export class GraphEngine {
     shape?: CardShape;
     outline?: readonly (readonly [number, number])[];
     z?: number;
+    passive?: boolean;
   } {
     // Resolved through `nodeVisual` — the same function the renderer paints from — rather than read
     // off the raw style rules. Deriving it separately is how a card ended up with an 18px hit spot in
@@ -2573,7 +2629,14 @@ export class GraphEngine {
     // and a hit area that moved when a metric finished computing would be worse than a stale one.
     const visual = this.resolvedVisual(rawNode, NO_METRICS);
     // Stacking travels with the hit area so picking agrees with what is drawn in front.
-    const z = visual.z !== undefined ? { z: visual.z } : {};
+    const z = {
+      ...(visual.z !== undefined ? { z: visual.z } : {}),
+      ...(visual.passive ? { passive: true } : {}),
+    };
+    if (visual.shape === 'chip' && visual.width && visual.height) {
+      // A chip is a box, picked and met on its edges like a card's but with no cut outline.
+      return { radius: visual.size, halfWidth: visual.width / 2, halfHeight: visual.height / 2, ...z };
+    }
     if (visual.shape === 'card' && visual.width && visual.height) {
       // The outline comes with the box. Picking stays on the box deliberately — a forgiving hit area
       // is right, and a triangle whose corners could not be clicked would be a worse trade than a
@@ -2710,12 +2773,14 @@ export class GraphEngine {
           card and wrong under everything else — a translucent one has a line running through its
           text, and a round node has one crossing it.
         */
+        const start = across(from, route.shift?.source, route.anchors.source);
+        const end = across(to, route.shift?.target, route.anchors.target);
         const routeThrough = (waypoints: Point[]) =>
           routeEdge(
             edge.id,
-            from,
-            to,
-            normaliseCurve(style.curve),
+            start,
+            end,
+            route.curve,
             offsets[index],
             // A loose end stands off nothing — the point IS the end, so any clearance would leave the
             // line trailing the cursor by a gap that reads as lag.
@@ -2751,8 +2816,8 @@ export class GraphEngine {
         this.edgeGeometry.set(edge.id, drawn);
         // What this line was routed with, which its next travel starts from once it has been drawn.
         this.travel.routed(edge.id, {
-          source: looseFrom ? undefined : Math.atan2(drawn.from.y - from.y, drawn.from.x - from.x),
-          target: looseTo ? undefined : Math.atan2(drawn.to.y - to.y, drawn.to.x - to.x),
+          source: looseFrom ? undefined : Math.atan2(drawn.from.y - start.y, drawn.from.x - start.x),
+          target: looseTo ? undefined : Math.atan2(drawn.to.y - end.y, drawn.to.x - end.x),
           bend,
         });
         /*
@@ -2782,9 +2847,16 @@ export class GraphEngine {
     edge: GraphEdge,
     patch: Record<string, GraphValue> | undefined,
     style: EdgeStyle,
-  ): { anchors: EdgeAnchors; waypoints: EdgeWaypoint[]; bend: number } {
+  ): {
+    anchors: EdgeAnchors;
+    waypoints: EdgeWaypoint[];
+    bend: number;
+    curve: ReturnType<typeof normaliseCurve>;
+    shift?: LayoutRoute['shift'];
+  } {
     const data = { ...edge.data, ...patch };
     const ignore = style.ignoreRoute === true;
+    const curve = normaliseCurve(style.curve);
     /*
       On a canvas, a line to a card coming out of a node or going back in holds the sides it will meet
       at where the card stands — the parent's side facing it, and the card's facing back — for the whole
@@ -2794,12 +2866,22 @@ export class GraphEngine {
       so that it reappears where it belongs rather than sweeping there.
     */
     const moving = this.layout?.derivesPositions === false ? this.passingSides(edge) : undefined;
-    if (moving) return { anchors: moving, waypoints: [], bend: 0 };
-    return {
-      anchors: anchorsOf(ignore ? undefined : data, { source: style.sourceAnchor, target: style.targetAnchor }),
-      waypoints: waypointsOf(data),
-      bend: ignore ? 0 : 1,
-    };
+    if (moving) return { anchors: moving, waypoints: [], bend: 0, curve };
+    // The layout's route is behind both a rule's anchors and the edge's own.
+    const route = this.layoutRoutes.get(edge.id);
+    const anchors = anchorsOf(ignore ? undefined : data, {
+      source: style.sourceAnchor ?? route?.source,
+      target: style.targetAnchor ?? route?.target,
+    });
+    const stored = waypointsOf(data);
+    const from = this.positions.get(edge.source);
+    const to = this.positions.get(edge.target);
+    if (!stored.length && route?.through && from && to) {
+      const waypoints = route.through.map((point) => waypointFromWorld(point, from, to));
+      // Drawn leg by leg: a spline through the layout's points would swing back over what they steer round.
+      return { anchors, waypoints, bend: 1, curve: 'straight', shift: route.shift };
+    }
+    return { anchors, waypoints: stored, bend: ignore ? 0 : 1, curve, ...(route?.shift ? { shift: route.shift } : {}) };
   }
 
   /**
@@ -2836,16 +2918,50 @@ export class GraphEngine {
   }
 
   /**
+   * What a fit frames when the layout named no frame: a little room round every placed node's centre.
+   *
+   * A graph that states its own `fitMargin` is framed by what is drawn instead: each node's box — a chip
+   * as wide as its label, a card its size — and the regions the layout drew, so a hull or a band is not
+   * cut at the edge. Only then, because the default margin already leaves room for a card's overhang,
+   * and counting the box as well would open every canvas of cards smaller.
+   */
+  private contentBounds() {
+    if (this.spec.fitMargin === undefined)
+      return boundsOf([...this.positions.values()].map((p) => ({ ...p, radius: 30 })));
+    const sizes = this.layoutSizes();
+    const points: (Point & { radius: number })[] = [];
+    for (const [id, at] of this.positions) {
+      const size = sizes.get(id);
+      if (!size) points.push({ x: at.x, y: at.y, radius: 30 });
+      else
+        points.push(
+          { x: at.x - size.width / 2, y: at.y - size.height / 2, radius: 0 },
+          { x: at.x + size.width / 2, y: at.y + size.height / 2, radius: 0 },
+        );
+    }
+    // A caption sits above its region, so the room above counts too.
+    for (const region of this.layoutRegions)
+      points.push(
+        { x: region.bounds.minX, y: region.bounds.minY - 16, radius: 0 },
+        { x: region.bounds.maxX, y: region.bounds.maxY, radius: 0 },
+      );
+    return boundsOf(points);
+  }
+
+  /**
    * Frame everything currently placed — or, with `'contain'`, centre it without zooming in. Nothing to
-   * frame is not a failure — it is an empty graph.
+   * frame is not a failure — it is an empty graph. A layout that names its own frame is fitted to it.
    */
   private fitToContent(mode: Fit = true): boolean {
-    const bounds = boundsOf([...this.positions.values()].map((p) => ({ ...p, radius: 30 })));
+    const frame = mode === 'contain' ? undefined : this.layoutFrame;
+    const bounds = frame?.bounds ?? this.contentBounds();
     if (!bounds) return false;
     const { width, height } = this.viewport.get();
     if (!width || !height) return false;
-    if (mode === 'contain') this.viewport.contain(bounds);
-    else this.viewport.fit(bounds);
+    const margin = this.spec.fitMargin;
+    if (mode === 'contain') this.viewport.contain(bounds, margin);
+    else if (frame) this.viewport.fit(bounds, margin ?? FRAME_MARGIN, frame.minZoom);
+    else this.viewport.fit(bounds, margin);
     return true;
   }
 
@@ -2861,6 +2977,8 @@ export class GraphEngine {
   resize(width: number, height: number): void {
     const previous = this.viewport.get();
     this.context.trace?.('resize', { width, height, pendingFit: this.pendingFit, travelling: this.travel.running });
+    const selected = this.selectedBox();
+    const wasInView = !!selected && this.shortfall(selected).every((by) => by === 0);
     this.viewport.resize(width, height);
     if (!width || !height) return;
 
@@ -2873,8 +2991,40 @@ export class GraphEngine {
     // out against a guess, so it is worth re-framing rather than leaving off-centre.
     if (!previous.width || !previous.height) {
       this.fitToContent();
+    } else if (wasInView) {
+      // A panel opening beside the graph takes part of it away. What was selected and in view stays there.
+      const [x, y] = this.shortfall(this.selectedBox()!);
+      if (x || y) this.viewport.pan(x, y);
     }
     this.notify('viewport');
+  }
+
+  /** The selected node's box on screen, where one is selected and placed. */
+  private selectedBox(): { minX: number; minY: number; maxX: number; maxY: number } | undefined {
+    const [id] = this.getSelection();
+    const node = id === undefined ? undefined : this.store.node(id);
+    const at = id === undefined ? undefined : this.positions.get(id);
+    if (!node || !at) return undefined;
+    const { width = 0, height = 0 } = this.visualOf(node);
+    const { zoom } = this.viewport.get();
+    const centre = this.viewport.toScreen(at);
+    return {
+      minX: centre.x - (width * zoom) / 2,
+      minY: centre.y - (height * zoom) / 2,
+      maxX: centre.x + (width * zoom) / 2,
+      maxY: centre.y + (height * zoom) / 2,
+    };
+  }
+
+  /** How far a screen box has to move, per axis, to be inside the part of the canvas in view. */
+  private shortfall(box: { minX: number; minY: number; maxX: number; maxY: number }): [number, number] {
+    const clear = this.viewport.visibleRect();
+    // Past the far edge first, then back where that would push the near edge out.
+    const axis = (min: number, max: number, from: number, size: number) => {
+      const back = Math.min(0, from + size - FRAME_MARGIN - max);
+      return back + Math.max(0, from + FRAME_MARGIN - (min + back));
+    };
+    return [axis(box.minX, box.maxX, clear.x, clear.width), axis(box.minY, box.maxY, clear.y, clear.height)];
   }
 
   /**
@@ -3191,7 +3341,7 @@ export class GraphEngine {
         the right answer and worth saying out loud: a card nobody can see must not end up in a
         selection they are about to delete.
       */
-      within: (bounds) => this.index.within(bounds),
+      within: (bounds) => this.index.within(bounds, true),
       selectEdge: (id) => this.selectEdge(id),
       emit: (event) => this.emit(event),
     };
@@ -3324,6 +3474,7 @@ export class GraphEngine {
     const nodes = [...this.store.nodes()];
     const edges = [...this.store.edges()];
     const containment = this.containment();
+    const sizes = this.layoutSizes();
     const { width, height } = this.viewport.get();
     const answers = places.map((place) => {
       const at = layout
@@ -3332,6 +3483,7 @@ export class GraphEngine {
           edges,
           containment,
           viewport: { width: width || 800, height: height || 600 },
+          sizes,
           arranging: { id, parent: place.parent, ...(place.index === undefined ? {} : { index: place.index }) },
         })
         .positions.get(id);

@@ -250,17 +250,25 @@ which creates one model per block linked via `children` and the root holding the
 operation. `planPost` is the first half alone, for an operation that calls `core.createPost`
 (`core.composeCard`).
 
-**Edit:** `reconcileBlocks(dataset, root, document)` updates blocks whose `_key` survived,
-creates the rest, and computes removals **against `document.base`** — the keys the author loaded —
-so a block another agent added meanwhile is kept and re-linked rather than deleted. It refuses any
-collection whose `mode` is not `document` (see `modes.ts`).
+**Edit:** `preparePostEdit(dataset, post, document)` reads the blocks stored under the post and
+hands them, with the document, to the kernel `planPostEdit` (`kernels/planPostEdit.ts`, vectors
+beside it): blocks whose `_key` survived and changed are updated, the rest created, each
+collection's order set, and removals computed **against `document.base`** — the keys the author
+loaded — so a block another agent added meanwhile is kept, after the author's, rather than deleted.
+`core.updatePost` writes the answer as one. A block the person may not edit is left out of what is
+written, and counted, so the rest still lands. It refuses any collection whose `mode` is not
+`document` (see `modes.ts`). `reconcileBlocks` is the same edit made record by record, for a
+module's documents (`agentData.ts`) until they move onto the operation.
 
 **Load:** `decodeEditorState(blob)` accepts the current blob, a document or bare blocks;
 `loadBlocks(dataset, rootId)` rebuilds the composition from the models when there is no blob, or
 the blob is behind.
 
-The composer's `onSave` hands over a `ContentDocument` — `{ _type: 'document', blocks, base }` —
-and `spaceStore.createPost` / `updatePost` pass it straight through.
+Given what it writes (`kind` and `container` / `respondsTo`, or `post`), the composer saves the post
+itself through the host's `writes` (`saveComposition`): `core.createPost` for a new one,
+`core.updatePost` for an edit, planned with `planPost` / `preparePostEdit`. Without them, its
+`onSave` hands over a `ContentDocument` — `{ _type: 'document', blocks, base }` — for an action of
+the caller's.
 
 ---
 

@@ -24,17 +24,29 @@ import type {
   ProfileDirectoryPort,
   RendererDataBindings,
   SchemaPort,
+  SignerPort,
 } from '@we/backend-shared';
-import { createInMemoryEphemeralPort, InMemoryBus, manifestEntries } from '@we/backend-shared';
+import {
+  AgentExistsError,
+  createInMemoryEphemeralPort,
+  createLivePool,
+  didKeyFromPublicKey,
+  frozenInDev,
+  InMemoryBus,
+  type LiveSource,
+  manifestEntries,
+} from '@we/backend-shared';
 import {
   createJsonShapeStore,
   getEntity,
   getEntityForDataset,
+  mergeDynamicEntities,
   registerEntity,
   registerFileStore,
   registerTransactionRunner,
 } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
+import { type QueryOptions } from '@we/query';
 
 import { compileEntities, type EntityRuntime, runInMemoryTransaction } from './entities';
 import { inMemoryQueryAdapter } from './queryAdapter';
@@ -45,6 +57,8 @@ export interface InMemoryDatasetSeed {
   id: string;
   name: string;
   sharedUri?: string;
+  /** Other agents holding it, by DID: what `members` answers for it. Absent, nobody else. */
+  members?: string[];
 }
 
 export interface InMemoryLifecycle extends DatasetLifecyclePort {
@@ -61,8 +75,14 @@ let datasetCounter = 0;
 export function createInMemoryLifecycle(initial: InMemoryDatasetSeed[] = []): InMemoryLifecycle {
   type Entry = {
     id: string;
+    /**
+     * The id again, under the name the model registry keys a dataset's own models by — a space's
+     * models are registered for it alone, here as on every backend (`declareInDataset`).
+     */
+    uuid: string;
     name: string;
     sharedUri?: string;
+    members?: string[];
     tables: Record<string, unknown[]>;
   };
   const datasets = new Map<string, Entry>();
@@ -78,7 +98,7 @@ export function createInMemoryLifecycle(initial: InMemoryDatasetSeed[] = []): In
   });
 
   for (const seed of initial) {
-    datasets.set(seed.id, { ...seed, tables: {} });
+    datasets.set(seed.id, { ...seed, uuid: seed.id, tables: {} });
   }
 
   const emit = (fn: (h: DatasetChangeHandlers) => void) => subscribers.forEach(fn);
@@ -96,7 +116,8 @@ export function createInMemoryLifecycle(initial: InMemoryDatasetSeed[] = []): In
 
     // eslint-disable-next-line @typescript-eslint/require-await -- Kept async so a subscriber that throws reaches the caller as a rejection, as the port promises.
     async create(name) {
-      const entry: Entry = { id: `ds-${++datasetCounter}`, name, tables: {} };
+      const id = `ds-${++datasetCounter}`;
+      const entry: Entry = { id, uuid: id, name, tables: {} };
       datasets.set(entry.id, entry);
       const ref = toRef(entry);
       emit((h) => h.onAdded?.(ref));
@@ -138,8 +159,8 @@ export function createInMemoryLifecycle(initial: InMemoryDatasetSeed[] = []): In
       return toRef(e);
     },
 
-    members() {
-      return Promise.resolve([]);
+    members(id) {
+      return Promise.resolve([...(datasets.get(id)?.members ?? [])]);
     },
 
     subscribe(handlers) {
@@ -148,7 +169,7 @@ export function createInMemoryLifecycle(initial: InMemoryDatasetSeed[] = []): In
     },
 
     seedShared(seed) {
-      joinable.set(seed.sharedUri, { ...seed, tables: {} });
+      joinable.set(seed.sharedUri, { ...seed, uuid: seed.id, tables: {} });
     },
 
     removeRemotely(id) {
@@ -187,7 +208,7 @@ export function createInMemoryAgentSession(opts: InMemoryAgentOptions = {}): Age
      * rather than a silent key replacement.
      */
     signUp(credentials) {
-      if (hasAgent) return Promise.reject(new Error('an agent already exists'));
+      if (hasAgent) return Promise.reject(new AgentExistsError());
       password = credentials.password;
       hasAgent = true;
       unlocked = true;
@@ -278,12 +299,17 @@ export function createInMemorySchemaPort(runtime: EntityRuntime): SchemaPort {
     entries: (manifest) => manifestEntries(manifest, { parents: CORE_MANIFEST }),
 
     declareInDataset(dataset, manifest) {
-      // Rows need no per-dataset schema separation here — the runtime resolves entities by name at
-      // query time — so dataset-scoped declaration degrades to a plain declare.
-      void dataset;
+      /*
+        For this dataset alone, as every backend keeps a space's models. Rows here are found by
+        entity name whatever registers them, so a global declare would answer every read just as
+        well, and it did, until it hid that the app wrote a space's records through a lookup only a
+        global class satisfies: every write here worked and every one on a real backend failed.
+      */
+      const uuid = (dataset as { uuid?: string } | null)?.uuid;
+      if (!uuid) throw new Error('declareInDataset: the dataset handle names no dataset');
       seedDeclaredHints(manifest);
       const compiled = compileEntities(manifest, runtime);
-      for (const [name, cls] of Object.entries(compiled)) registerEntity(name, cls as never);
+      mergeDynamicEntities(uuid, compiled as never);
       return compiled;
     },
 
@@ -500,13 +526,33 @@ function release(beats: Map<string, PresenceBeat>, key: string): void {
  * row-backed entities and the shared query engine, and `ephemeral` is the shared in-process bus.
  * That is what makes this bundle a conformance surface rather than a boot-only stub — a suite
  * running against these ports can exercise queries and mutations, not just lifecycle.
+ *
+ * Beside the ports, `holdReads()` is for tests alone: from the call, no read of records answers
+ * until the function it returns is called. Writes still land, and the reads waiting then answer
+ * with what the writes left.
  */
 export function createInMemoryBackendPorts(
   ctx: BackendPortsContext,
   opts: InMemoryBackendPortsOptions = {},
-): BackendPorts & { lifecycle: InMemoryLifecycle } {
+): BackendPorts & { lifecycle: InMemoryLifecycle; holdReads: () => () => void } {
   const lifecycle = createInMemoryLifecycle(opts.datasets);
-  const runtime: EntityRuntime = { selfId: () => ctx.selfId() };
+  /*
+    The reads a test is holding back, while it holds them: every read of records waits on this until
+    the test lets go. For a test that asks what the host shows before the backend has answered
+    anything — an operation drawn from what is already on screen, a space drawn from the row its list
+    holds. Nothing outside a test holds reads.
+  */
+  let held: Promise<void> | undefined;
+  const holdReads = (): (() => void) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    held = gate;
+    return () => {
+      if (held === gate) held = undefined;
+      release();
+    };
+  };
+  const runtime: EntityRuntime = { selfId: () => ctx.selfId(), readGate: () => held };
   const schemas = createInMemorySchemaPort(runtime);
 
   const manifest = opts.entities === undefined ? CORE_MANIFEST : opts.entities;
@@ -552,48 +598,118 @@ export function createInMemoryBackendPorts(
     return deps.currentDataset();
   };
 
+  // Nothing here races a dispose against a subscribe, so a question nobody holds is let go at once.
+  const livePool = createLivePool({
+    releaseGraceMs: 0,
+    // A dataset's handle is its table store, one object for as long as the dataset exists.
+    datasetKey: (handle) => (handle !== null && typeof handle === 'object' ? handle : String(handle)),
+    timers: ctx.timers ?? {
+      setTimeout: (fn, ms) => setTimeout(fn, ms),
+      clearTimeout: (id) => clearTimeout(id as never),
+    },
+  });
+
+  /**
+   * A class as the renderer reads it: its live reads through the pool, so a template asking what a
+   * store asks shares the store's subscription, and its views frozen as they leave, in a development
+   * build. Everything else — `findAll`, the writes — is the class's own. One per class and name, so a
+   * lookup answers with the same object.
+   */
+  const rendererEntities = new WeakMap<object, unknown>();
+  const forRenderer = <C>(cls: C, name: string): C => {
+    if (!cls || (typeof cls !== 'object' && typeof cls !== 'function')) return cls;
+    const held = rendererEntities.get(cls);
+    if (held) return held as C;
+    const query = (dataset: unknown, options: QueryOptions) =>
+      frozenInDev(livePool.query(cls as unknown as LiveSource<unknown>, [name], dataset, options));
+    const handle = new Proxy(cls, {
+      get: (target, property, receiver) =>
+        property === 'query' ? query : (Reflect.get(target, property, receiver) as unknown),
+    });
+    rendererEntities.set(cls, handle);
+    return handle;
+  };
+
   return {
+    livePool,
+    holdReads,
     agentSession: createInMemoryAgentSession(opts.agent),
     lifecycle,
     schemas,
     profiles: createInMemoryProfileDirectory(ctx, opts.profiles),
     workflows: createInMemoryWorkflowPort(ctx.selfId),
+    enforcesSpaceRules: true,
+    /*
+      A key made for the session and kept in memory with everything else here: what this backend
+      exports is signed, so an install elsewhere reads it as signed by this key. A real backend keeps
+      its key where its identity is kept.
+    */
+    signer: createInMemorySigner(),
     references: createInMemoryReferencePort(CORE_MANIFEST),
     ephemeral,
     dataBindings: (deps) => ({
       $currentDataset: deps.currentDataset,
       // @we/entities' EntityClass and the contract's EntityClass<unknown> are structurally
       // compatible but declared separately; the cast bridges the two declarations.
-      $getEntity: (name) => getEntity(name) as unknown as ReturnType<NonNullable<RendererDataBindings['$getEntity']>>,
+      $getEntity: (name) =>
+        forRenderer(getEntity(name), name) as unknown as ReturnType<NonNullable<RendererDataBindings['$getEntity']>>,
       $getEntityForDataset: (name, dataset) =>
-        getEntityForDataset(name, dataset) as ReturnType<NonNullable<RendererDataBindings['$getEntityForDataset']>>,
+        forRenderer(getEntityForDataset(name, dataset), name) as ReturnType<
+          NonNullable<RendererDataBindings['$getEntityForDataset']>
+        >,
       $queryAdapter: inMemoryQueryAdapter,
       $identities: {
-        get: (id) => deps.profiles().find((p) => p.did === id),
+        get: (id) => (deps.profileFor ? deps.profileFor(id) : deps.profiles().find((p) => p.did === id)),
         fetch: (id) => void deps.fetchProfile(id),
       },
       $ephemeral: deps.ephemeral,
       model: {
         async create(model, data, mutationOpts) {
-          const cls = getEntity(model) as unknown as {
+          const dataset = mutationDataset(deps, mutationOpts);
+          const cls = getEntity(model, dataset) as unknown as {
             create(dataset: unknown, data?: Record<string, unknown>): Promise<{ id: string }>;
           };
-          return cls.create(mutationDataset(deps, mutationOpts), data);
+          return cls.create(dataset, data);
         },
         async update(model, id, data, mutationOpts) {
-          const cls = getEntity(model) as unknown as {
+          const dataset = mutationDataset(deps, mutationOpts);
+          const cls = getEntity(model, dataset) as unknown as {
             update(dataset: unknown, id: string, data: Record<string, unknown>): Promise<unknown>;
           };
-          return cls.update(mutationDataset(deps, mutationOpts), id, data);
+          return cls.update(dataset, id, data);
         },
         async delete(model, id, mutationOpts) {
-          const cls = getEntity(model) as unknown as {
+          const dataset = mutationDataset(deps, mutationOpts);
+          const cls = getEntity(model, dataset) as unknown as {
             findOne(dataset: unknown, query?: Record<string, unknown>): Promise<{ delete(): Promise<void> } | null>;
           };
-          const instance = await cls.findOne(mutationDataset(deps, mutationOpts), { where: { id } });
+          const instance = await cls.findOne(dataset, { where: { id } });
           await instance?.delete();
         },
       },
     }),
+  };
+}
+
+/**
+ * A signer over an Ed25519 key made the first time it is asked to sign and held for the bundle's
+ * life. Web Crypto alone, as any host checking the signature uses.
+ */
+export function createInMemorySigner(): SignerPort {
+  let pair: Promise<{ key: string; privateKey: CryptoKey }> | undefined;
+  const keyPair = () =>
+    (pair ??= (async () => {
+      const made = await globalThis.crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+      const raw = new Uint8Array(await globalThis.crypto.subtle.exportKey('raw', made.publicKey));
+      return { key: didKeyFromPublicKey(raw), privateKey: made.privateKey };
+    })());
+  return {
+    async sign(bytes) {
+      const { key, privateKey } = await keyPair();
+      const signature = new Uint8Array(
+        await globalThis.crypto.subtle.sign({ name: 'Ed25519' }, privateKey, new Uint8Array(bytes)),
+      );
+      return { key, signature };
+    },
   };
 }

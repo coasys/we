@@ -116,7 +116,7 @@ export const timelineOrderButton: SchemaNode = {
         variant: 'ghost',
         label: 'Newest at the top or the bottom',
         onClick: {
-          $invoke: 'spaceStore.setAgentModuleSetting',
+          $invoke: 'weApp.spaces.setAgentModuleSetting',
           args: [
             'transcribe',
             'timelineOrder',
@@ -166,14 +166,14 @@ const TRANSCRIPT_HAS_MORE = `count(local.utterances) >= ${'modules.transcribe.tr
  */
 export const INTERPRETATION_SUBJECT_EXPR =
   'navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : ' +
-  'spaceStore.root)';
+  'spaceSettings.currentSpace.root)';
 
 /**
  * Whether the panel is showing the messages outside calls — the space's own collection — rather
  * than a call. That collection is the community's, so its switch and chips are only for somebody
  * who administers the space; a call's are for whoever is in it.
  */
-const SUBJECT_IS_SPACE = `spaceStore.root && (${INTERPRETATION_SUBJECT_EXPR}) == spaceStore.root`;
+const SUBJECT_IS_SPACE = `spaceSettings.currentSpace.root && (${INTERPRETATION_SUBJECT_EXPR}) == spaceSettings.currentSpace.root`;
 const INTERPRETATION_SUBJECT = { $: INTERPRETATION_SUBJECT_EXPR };
 
 /**
@@ -195,6 +195,29 @@ const PROPOSALS = `modules.transcribe.proposalsFor[${INTERPRETATION_SUBJECT_EXPR
  */
 const NEW_PROPOSALS = `${PROPOSALS}.filter(p, p.kind != 'update')`;
 const CHANGE_PROPOSALS = `${PROPOSALS}.filter(p, p.kind == 'update')`;
+
+/**
+ * Which shapes the new suggestions are of, and how many of each.
+ *
+ * A long call stages a few hundred, and nobody means to accept them all: a person looks at the goals
+ * first, then the questions. The shapes are read off the suggestions themselves rather than off the
+ * extraction targets, so a shape a pass proposed and that has since been switched off for the next
+ * pass still has its chip while its suggestions are waiting.
+ */
+export const PROPOSAL_SHAPES = `distinct(${NEW_PROPOSALS}.map(p, p.entity))`;
+
+/** How many new suggestions are of the shape a chip stands for (`shape` in the chip's `$each`). */
+export const PROPOSALS_OF_SHAPE = `count(${NEW_PROPOSALS}.filter(p, p.entity == shape))`;
+
+/**
+ * The new suggestions left once the shapes switched off are put away. `local.hiddenShapes` holds the
+ * switched-off shapes and starts empty, so nothing is hidden until somebody narrows the list. Accepted
+ * records are not in this list at all: the filter only ever narrows what is waiting.
+ */
+export const SHOWN_NEW_PROPOSALS = `${NEW_PROPOSALS}.filter(p, !(p.entity in local.hiddenShapes))`;
+
+/** A shape as the chip says it: the model's own name for it, or a plain word for one the backend could not classify. */
+const SHAPE_LABEL = "(shape ? (recordTypes.displays[shape].label ?? shape) : 'Other')";
 
 /**
  * Everything the passes wrote here, newest first — one subscription, whatever the types.
@@ -571,8 +594,8 @@ export const coverage: SchemaNode = {
   },
 };
 
-/** What the card knows about the model it is a suggestion of — see `recordStore.displays`. */
-const DISPLAY = 'recordStore.displays[proposal.entity]';
+/** What the card knows about the model it is a suggestion of — see `recordTypes.displays`. */
+const DISPLAY = 'recordTypes.displays[proposal.entity]';
 
 /**
  * The glyph that stands in for a field's caption, or empty when nothing sensible does.
@@ -587,7 +610,7 @@ const DISPLAY = 'recordStore.displays[proposal.entity]';
  * for everything a community defines.
  */
 const FIELD_ICON =
-  `field.kind == 'relation' ? recordStore.displays[field.target].icon ` +
+  `field.kind == 'relation' ? recordTypes.displays[field.target].icon ` +
   `: field.kind == 'datetime' ? 'clock' ` +
   `: field.kind == 'date' ? 'calendar' ` +
   `: field.kind == 'url' ? 'link' ` +
@@ -622,7 +645,7 @@ const timestamp = (withTime: boolean, value: string): SchemaNode => ({
  *
  * So the card is written against this pair rather than against either, which is what lets one
  * definition draw both. Everything else on a card — the kind, the title, which fields count as
- * detail — comes from `recordStore.displays`, and that is the same lookup for both.
+ * detail — comes from `recordTypes.displays`, and that is the same lookup for both.
  */
 interface CardShape {
   /** The display descriptor for this row's model. */
@@ -676,7 +699,7 @@ const RECORD_SHAPE: CardShape = {
     Not `item.type`: `CollectionBlock` has a real `type` property of its own, so that spelling means
     something else on half the rows a call can hold.
   */
-  display: 'recordStore.displays[item.__subjectClass]',
+  display: 'recordTypes.displays[item.__subjectClass]',
   value: (name) => `item[${name}]`,
   present: (field) => `(${field}.many ? count(item[${field}.name]) : item[${field}.name])`,
 };
@@ -782,7 +805,7 @@ const detailRows = (shape: CardShape): SchemaNode => ({
                     {
                       type: 'we-text',
                       props: { variant: 'footnote', truncate: true },
-                      children: [{ $: 'related[recordStore.displays[field.target].title]' }],
+                      children: [{ $: 'related[recordTypes.displays[field.target].title]' }],
                     },
                   ],
                 },
@@ -1037,11 +1060,11 @@ const CURRENT = 'first(local.current)';
  * including ones equal to what the record holds, so they are compared once the record has answered;
  * until then every proposed value is listed, which is at worst one frame of "Fri → Fri".
  */
-const CHANGES = `(local.currentLoaded ? proposal.fields.filter(f, ('' + ${CURRENT}[f.name]) != f.value) : proposal.fields)`;
+const CHANGES = `(answered(local.currentStatus) ? proposal.fields.filter(f, ('' + ${CURRENT}[f.name]) != f.value) : proposal.fields)`;
 
 /** A value as a reader knows it: a state by its community's name rather than its slug. */
 const readableValue = (field: string, value: string) =>
-  `(${field} == 'status' ? (find(spaceStore.taskStates, { slug: ${value} }).name ?? ${value}) : ${value})`;
+  `(${field} == 'status' ? (find(vocabulary.taskStates, { slug: ${value} }).name ?? ${value}) : ${value})`;
 
 /**
  * Pending changes to agreed records, each card the record as it is and the change as old → new.
@@ -1220,6 +1243,84 @@ const suggestedChangesGroup: SchemaNode = {
   },
 };
 
+/**
+ * Narrow the list of suggestions to some shapes, and read the call again.
+ *
+ * One chip per shape with how many are waiting. Filled is shown, outlined is put away — the state is in
+ * the weight of the chip, as on the extraction chips below. Putting a shape away hides its suggestions
+ * here and nothing else: they stay staged, and neither Keep nor Discard is applied to them.
+ *
+ * A single shape needs no filter, so the chips wait for a second one. "Interpret again" is there
+ * always, since it is the other half of the same decision: change what is looked for (the chips under
+ * "Things to interpret", or the space's models), then read the call once more. It reads the whole
+ * conversation against the models as they are now, and the engine updates what it already found rather
+ * than making second copies.
+ */
+const shapeFilter: SchemaNode = {
+  type: 'Row',
+  props: { gap: '100', wrap: true, ay: 'center', width: '100%' },
+  children: [
+    {
+      type: '$if',
+      props: {
+        condition: { $: `count(${PROPOSAL_SHAPES}) > 1 || count(local.hiddenShapes) > 0` },
+        then: {
+          type: 'Row',
+          // `flex` so the reading sits at the far end of the row, away from the chips.
+          props: { gap: '100', wrap: true, ay: 'center', flex: '1' },
+          children: [
+            {
+              type: '$each',
+              props: { items: { $: PROPOSAL_SHAPES }, as: 'shape' },
+              children: [
+                {
+                  type: 'we-button',
+                  props: {
+                    size: 'sm',
+                    r: 'pill',
+                    gap: '100',
+                    variant: { $: "shape in local.hiddenShapes ? 'outline' : 'soft'" },
+                    onClick: { $toggleLocalIn: 'hiddenShapes', value: { $: 'shape' } },
+                  },
+                  children: [{ $: `\`\${${SHAPE_LABEL}} · \${${PROPOSALS_OF_SHAPE}}\`` }],
+                },
+              ],
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: 'count(local.hiddenShapes) > 0' },
+                then: {
+                  type: 'we-button',
+                  props: { size: 'sm', variant: 'ghost', onClick: { $setLocal: 'hiddenShapes', value: [] } },
+                  children: ['Show all'],
+                },
+              },
+            },
+          ],
+        },
+      },
+    },
+    {
+      type: 'we-button',
+      props: {
+        size: 'sm',
+        variant: 'ghost',
+        gap: '100',
+        // `canInterpret` already says whether anything has been said and whether anything is ticked.
+        disabled: {
+          $: `!${forSubject('canInterpret').$} || modules.transcribe.interpretStatus == 'running'`,
+        },
+        onClick: { $invoke: 'modules.transcribe.interpretCollection', args: [INTERPRETATION_SUBJECT] },
+      },
+      children: [
+        { type: 'we-icon', props: { name: 'arrows-clockwise' } },
+        { $: "modules.transcribe.interpretStatus == 'running' ? 'Reading…' : 'Interpret again'" },
+      ],
+    },
+  ],
+};
+
 const proposals: SchemaNode = {
   /*
     Nothing at all outside a call, and the gate is a node rather than a clause.
@@ -1277,13 +1378,25 @@ const proposals: SchemaNode = {
                     foldingBody({
                       open: { field: 'proposalsOpen' },
                       children: [
+                        shapeFilter,
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: `!count(${SHOWN_NEW_PROPOSALS})` },
+                            then: {
+                              type: 'we-text',
+                              props: { variant: 'footnote', color: 'text-muted' },
+                              children: ['Every suggestion is hidden by the shapes switched off above.'],
+                            },
+                          },
+                        },
                         {
                           type: 'Grid',
                           props: { minChildWidth: '240px', gap: '200', width: '100%' },
                           children: [
                             {
                               type: '$each',
-                              props: { items: { $: NEW_PROPOSALS }, as: 'proposal' },
+                              props: { items: { $: SHOWN_NEW_PROPOSALS }, as: 'proposal' },
                               children: [
                                 {
                                   /*
@@ -1742,17 +1855,17 @@ export const interpretationTargets: SchemaNode = {
 
                   Not carried on the target itself, and it should not be: the port answers with an
                   entity name and whether it is on, which is what extraction knows. How a model is
-                  *shown* is the record layer's, and `recordStore.displays` is where every other
+                  *shown* is the record layer's, and `recordTypes.displays` is where every other
                   surface reads it — so a space that gives its own model an icon gets it here for
                   nothing, and a model with none renders no glyph rather than a placeholder.
                 */
                 {
                   type: '$if',
                   props: {
-                    condition: { $: 'recordStore.displays[target.entity].icon' },
+                    condition: { $: 'recordTypes.displays[target.entity].icon' },
                     then: {
                       type: 'we-icon',
-                      props: { name: { $: 'recordStore.displays[target.entity].icon' } },
+                      props: { name: { $: 'recordTypes.displays[target.entity].icon' } },
                     },
                   },
                 },
@@ -1949,7 +2062,7 @@ const historyPassDetail: SchemaNode = {
         and unreadable as a pane: both arrive as one unbroken line, so the editor came out a
         one-line trough with a horizontal scrollbar rather than a document. `codePane`'s own option
         says "the already-indented text, from the store" — and a query has no store in the way, so
-        the host lends the function a schema cannot have. See `formatJson` in app-shell's sources.
+        this calls the renderer's own `formatJson` (`rendererFunctions.ts` in @we/schema-shared).
       */
       children: [
         codePane({
@@ -2012,7 +2125,7 @@ const interpretationHistory: SchemaNode = {
       The same test the readout itself carries, so the two cannot disagree about whether there is
       anything to show: this decides the heading exists, and its own `$if` decides it draws.
     */
-    condition: { $: `count(local.passes) || (interpretationStore.runningCount && (${VIEWING_LIVE_EXPR}))` },
+    condition: { $: `count(local.passes) || (weApp.content.runningCount && (${VIEWING_LIVE_EXPR}))` },
     then: {
       type: 'Column',
       props: { gap: '200', width: '100%' },
@@ -2075,14 +2188,14 @@ const interpretationHistory: SchemaNode = {
                 */
                 type: '$if',
                 props: {
-                  condition: { $: `interpretationStore.runningCount && (${VIEWING_LIVE_EXPR})` },
+                  condition: { $: `weApp.content.runningCount && (${VIEWING_LIVE_EXPR})` },
                   then: {
                     type: 'we-tooltip',
                     props: {
                       content: {
                         $:
-                          'interpretationStore.runningCount > 1 ' +
-                          '? `${interpretationStore.runningCount} readings running` ' +
+                          'weApp.content.runningCount > 1 ' +
+                          '? `${weApp.content.runningCount} readings running` ' +
                           ': `Reading this call`',
                       },
                     },
@@ -2110,7 +2223,10 @@ const interpretationHistory: SchemaNode = {
                       size: 'sm',
                       square: true,
                       label: 'Export the interpretation log',
-                      onClick: { $invoke: 'spaceStore.exportInterpretationLog', args: [INTERPRETATION_SUBJECT] },
+                      onClick: {
+                        $invoke: 'weApp.content.exportInterpretationLog',
+                        args: [INTERPRETATION_SUBJECT],
+                      },
                     },
                     children: [{ type: 'we-icon', props: { name: 'download' } }],
                   },
@@ -2282,7 +2398,7 @@ const recognisedCard: SchemaNode = {
       props: { variant: 'footnote', color: 'text-muted' },
       children: [
         {
-          $: `count(local.madeIn) ? (first(local.madeIn).id == spaceStore.root ? 'First found in messages outside calls' : 'First found in ' + (first(local.madeIn).title ? first(local.madeIn).title : 'another call')) : 'Already in the space'`,
+          $: `count(local.madeIn) ? (first(local.madeIn).id == spaceSettings.currentSpace.root ? 'First found in messages outside calls' : 'First found in ' + (first(local.madeIn).title ? first(local.madeIn).title : 'another call')) : 'Already in the space'`,
         },
       ],
     },
@@ -2336,7 +2452,7 @@ const extractedRows: SchemaNode = {
  * is a fact about a pair, so neither end alone can draw the card.
  */
 const AMENDMENT_SHAPE: CardShape = {
-  display: 'recordStore.displays[amendment.nodeType]',
+  display: 'recordTypes.displays[amendment.nodeType]',
   value: (name) => `first(local.amended)[${name}]`,
   present: (field) => `first(local.amended)[${field}.name]`,
 };
@@ -2447,7 +2563,7 @@ const amendmentCard: SchemaNode = {
             {
               type: 'we-text',
               props: { variant: 'footnote', color: 'text-muted', truncate: true },
-              children: [{ $: "`kept by ${decider.did == me.did ? 'you' : decider.name}`" }],
+              children: [{ $: "`kept by ${decider.did in identity.ownDids ? 'you' : decider.name}`" }],
             },
           ],
         },
@@ -2847,7 +2963,7 @@ const interpretNow: SchemaNode = {
                   variant: 'ghost',
                   square: true,
                   label: "Add a kind of thing to interpret, in this space's vocabulary",
-                  onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['vocabulary'] },
+                  onClick: { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] },
                 },
                 children: [{ type: 'we-icon', props: { name: 'plus' } }],
               },
@@ -2908,7 +3024,7 @@ const interpretNow: SchemaNode = {
  * The transcript itself — the utterances, read from the record rather than from this session.
  *
  * The shared record holds every agent's lines, each carrying its author and the moment it was said,
- * and it outlives the session — `spaceStore.exportCallTranscript` reads exactly this too.
+ * and it outlives the session — `exportTranscript` reads exactly this too.
  *
  * Drilled down from the collection rather than hydrated with `include`, because
  * `CollectionBlock.children` is an untyped to-many: the ids arrive but cannot render themselves.
@@ -3097,7 +3213,7 @@ export const transcriptLines: SchemaNode = {
         said.
       */
       limit: { $: 'modules.transcribe.transcriptShown' },
-      // Each line's whole thread, so its replies are drawn inline — see `threadLines`.
+      // Each line's whole thread, so its replies are drawn inline — see `transcribeThreadLines`.
       include: repliesInclude(),
       when: { $: 'modules.transcribe.collectionId' },
       /*
@@ -3118,7 +3234,7 @@ export const transcriptLines: SchemaNode = {
       */
       subscribe: {
         $:
-          `${CALL_ON_SCREEN_LIVE} || (local.subjectKindLoaded && ` +
+          `${CALL_ON_SCREEN_LIVE} || (answered(local.subjectKindStatus) && ` +
           `(first(local.subjectKind).kind != 'call' || first(local.subjectKind).id in ${LIVE_CALL_RECORDS}))`,
       },
     },
@@ -3181,11 +3297,11 @@ export const transcriptLines: SchemaNode = {
             */
             /*
               The lines with their replies flattened in, in the order they were said — a reply sent
-              after three more lines belongs after them, quoting what it answers. See `threadLines`.
+              after three more lines belongs after them, quoting what it answers. See `transcribeThreadLines`.
             */
             items: {
               $: timelineOrder(
-                `threadLines({ rows: local.utterances, newestFirst: !${TRANSCRIPT_FROM_START} })`,
+                `transcribeThreadLines({ rows: local.utterances, newestFirst: !${TRANSCRIPT_FROM_START} })`,
                 TRANSCRIPT_FROM_START,
                 TIMELINE_ORIENTATION,
               ),
@@ -3269,7 +3385,7 @@ export const transcriptLines: SchemaNode = {
                 then: {
                   type: '$if',
                   props: {
-                    condition: { $: 'local.utterancesLoaded' },
+                    condition: { $: 'answered(local.utterancesStatus)' },
                     then: noUtterances,
                     else: {
                       type: 'Column',
@@ -3412,7 +3528,7 @@ export const captureStatus: SchemaNode = {
                 else: {
                   type: '$if',
                   props: {
-                    condition: { $: 'runtimeStore.canConfigureAi' },
+                    condition: { $: 'weApp.ai.canConfigureAi' },
                     then: {
                       type: 'Row',
                       props: { gap: '200', ay: 'center', wrap: true },
@@ -3422,7 +3538,7 @@ export const captureStatus: SchemaNode = {
                           props: {
                             size: 'sm',
                             variant: 'soft',
-                            onClick: { $invoke: 'shellStore.openShellView', args: ['settings', '/ai'] },
+                            onClick: { $invoke: 'shell.openView', args: ['settings', '/ai'] },
                           },
                           children: ['Open AI settings'],
                         },
@@ -3487,13 +3603,13 @@ export const captureStatus: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'runtimeStore.canConfigureAi' },
+                condition: { $: 'weApp.ai.canConfigureAi' },
                 then: {
                   type: 'we-button',
                   props: {
                     size: 'sm',
                     variant: 'soft',
-                    onClick: { $invoke: 'shellStore.openShellView', args: ['settings', '/ai'] },
+                    onClick: { $invoke: 'shell.openView', args: ['settings', '/ai'] },
                   },
                   children: ['Open AI settings'],
                 },
@@ -3876,7 +3992,7 @@ export const transcriptFeed: SchemaNode = timeline({
 
           Two branches holding the same node is what a key would be if the schema had one: `$if`
           unmounts the outgoing branch, so the part is rebuilt, its `$queries` start again, and
-          `local.utterancesLoaded` is false until the new answer lands — which is what draws the
+          `answered(local.utterancesStatus)` is false until the new answer lands — which is what draws the
           spinner above instead of somebody else's rows.
         */
         {
@@ -4012,6 +4128,9 @@ export const interpretationPanel: SchemaNode = {
             */
                 $localState: {
                   proposalsOpen: { type: 'boolean', initial: true, persist: 'transcribe.proposalsOpen' },
+                  // The shapes whose suggestions are put away in the list. Not persisted: a filter that
+                  // outlived the call it was made on would hide the next call's suggestions without a trace.
+                  hiddenShapes: { type: 'array', initial: [] },
                   changesListOpen: { type: 'boolean', initial: true, persist: 'transcribe.changesListOpen' },
                   extractedOpen: { type: 'boolean', initial: true, persist: 'transcribe.extractedOpen' },
                   amendmentsOpen: { type: 'boolean', initial: true, persist: 'transcribe.amendmentsOpen' },
@@ -4427,7 +4546,7 @@ export const panel: SchemaNode = panelShell({
                   size: 'sm',
                   square: true,
                   label: 'Export the transcript',
-                  onClick: { $invoke: 'spaceStore.exportCallTranscript', args: [SUBJECT] },
+                  onClick: { $invoke: 'modules.transcribe.exportTranscript', args: [SUBJECT] },
                 },
                 children: [{ type: 'we-icon', props: { name: 'download' } }],
               },

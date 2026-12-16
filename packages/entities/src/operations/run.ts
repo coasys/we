@@ -46,6 +46,7 @@ import {
   type IdentityDomain,
   identityDomainOf,
   isDomainArriving,
+  isProtectedEntity,
   runEntityTransaction,
 } from '../entityRegistry';
 import {
@@ -57,22 +58,31 @@ import {
   staticError,
 } from './errors';
 import { callSegment, deriveIdentityId, deriveRecordId, identityText, keySegment } from './ids';
-import { categoryMembers, getOperation, isAbstract, operationsVersion } from './registry';
-import { splitName } from './validate';
+import { type Inverse, InverseRecorder, notLeafReason, sameInverseValue } from './inverse';
 import {
-  isExpressionToken,
-  isPlainObject,
-  MAX_FOREACH_DEPTH,
-  oneOfLabel,
-  PROTECTED_ENTITIES,
-  stepParts,
-} from './values';
+  categoryMembers,
+  getOperation,
+  isAbstract,
+  operationsVersion,
+  registeredEntities,
+  registeredOperations,
+} from './registry';
+import { splitName } from './validate';
+import { isExpressionToken, isPlainObject, MAX_FOREACH_DEPTH, oneOfLabel, stepParts } from './values';
 
 export interface RunOperationOptions {
   /** The dataset every step reads and writes. */
   dataset: unknown;
   /** The agent the operation acts as — bound as `invoker`. */
   invoker: string;
+  /**
+   * Every DID that is the invoker — bound as `invokerDids`: the invoker's own key first and the person
+   * it speaks for last, with their other devices between, as `identity.ownDids` lists them. What an
+   * operation matches authorship against (a record written on the person's other device is theirs),
+   * and, by its last entry, a grant (which names the person). Absent, `[invoker]`: a host with one
+   * key per person.
+   */
+  invokerDids?: readonly string[];
   /** When it was invoked, as ISO text — bound as `invokedAt`. Now, unless a replay supplies the original. */
   invokedAt?: string;
   /** What the created records' ids derive from. A fresh UUID, unless a replay supplies the original. */
@@ -103,6 +113,57 @@ export interface RunOperationOptions {
    * making it (`speculateOperation`). Absent, the backend's own classes and transaction runner.
    */
   view?: OperationView;
+  /**
+   * Record what undoes the run as it writes (`inverse.ts`), and answer `{ result, inverse, destroyed }`
+   * instead of the result alone. `inverse` is null when the run made or deleted a record it cannot
+   * put back; `destroyed` is true when that was a delete. Only a real run should ask: it reads what is
+   * committed, which is what an undo is guarded on.
+   */
+  inverse?: true;
+  /**
+   * Run as a workflow's completion: the record that completed, and its entity. The steps then read and
+   * write only within the closed list — that record, the records its relations hold, the records a
+   * find scoped under one of those reaches, and the records the run makes — and anything else fails
+   * with static `closedRead` before it is read. What a workflow's completion does is then a function of
+   * the record it is on and what the move carried, never of the rest of the dataset, so every member
+   * reading the move can say what it wrote. Absent, the steps read anything their invoker may.
+   */
+  completion?: RunCompletion;
+  /**
+   * Errors whose checks are passed over: a `check` step naming one is taken as holding. For a host that
+   * does not hold people to the rule such a check restates, as WE's do not hold people to who administers
+   * a space where its backend does not enforce that (`notAdmin`). Absent, every check is judged.
+   */
+  waive?: readonly string[];
+}
+
+/**
+ * A workflow's completion, as the runner runs it: the record, its entity, and the call's `args`, whose
+ * expressions read `this` (the record as it stands when the run begins) and `receipt` (the move).
+ * Given args, they replace the run's own.
+ *
+ * A run opened apart from records (an operation needing agreement) may be about no record: then there
+ * is no `this`, and the closed list starts empty. Its `params`, what the run was opened with, add every
+ * id they name to the closed list: the people who agreed saw those ids, so a record named in them is
+ * one they agreed to the operation reaching.
+ */
+export interface RunCompletion {
+  record?: string;
+  entity?: string;
+  args?: Record<string, unknown>;
+  receipt?: Record<string, unknown>;
+  params?: Record<string, unknown>;
+}
+
+/** The names a completion's args may read. */
+export const COMPLETION_NAMES: readonly string[] = ['this', 'receipt'];
+
+/** What a run asked for its inverse answers. */
+export interface RunWithInverse {
+  result: unknown;
+  inverse: Inverse;
+  /** A record was deleted with nothing kept to make it again, so an older undo may name it. */
+  destroyed: boolean;
 }
 
 /** A dataset as an operation sees it — see {@link RunOperationOptions.view}. */
@@ -153,8 +214,12 @@ interface Run {
   batchId?: string;
   invocationId: string;
   invoker: string;
+  /** Every DID that is the invoker, the invoker's own key first and the person last. */
+  invokerDids: readonly string[];
   invokedAt: string;
   admitChosen?: (entity: string) => boolean;
+  /** The errors whose checks are passed over — see {@link RunOperationOptions.waive}. */
+  waive?: readonly string[];
   /**
    * The dataset's identity domain, null when it has none, or arriving: what identity ids derive within. Asked
    * of the host on the first identity-keyed create, since most operations make none.
@@ -168,6 +233,15 @@ interface Run {
   created: Map<string, string>;
   expectations: Expectation[];
   callDepth: number;
+  /** What undoes the run, when the caller asked for it. */
+  recorder?: InverseRecorder;
+  /** A record was deleted that the inverse cannot make again. */
+  destroyed?: boolean;
+  /**
+   * For a completion: every record the steps may reach — the record completed, what its relations hold,
+   * what a scoped find reached from those, and what the run made. Absent: no closed list.
+   */
+  closed?: Set<string>;
 }
 
 /** A where that can match nothing, because it compares with an absent value. */
@@ -188,10 +262,23 @@ function once<T>(fn: () => T): () => T {
 export async function runOperation(
   name: string,
   args: Record<string, unknown> | undefined,
+  options: RunOperationOptions & { inverse: true },
+): Promise<RunWithInverse>;
+export async function runOperation(
+  name: string,
+  args: Record<string, unknown> | undefined,
+  options: RunOperationOptions,
+): Promise<unknown>;
+export async function runOperation(
+  name: string,
+  args: Record<string, unknown> | undefined,
   options: RunOperationOptions,
 ): Promise<unknown> {
   const op = getOperation(name);
   if (!op) throw staticError('unknownOperation', `No operation "${name}" is registered`);
+  // Run only once others agree, as its workflow's completion: never straight from a call.
+  if (op.agreement && !options.completion)
+    throw staticError('needsAgreement', `${name} runs once others agree to it: invoke it to ask them`);
   const [namespace] = splitName(name);
   const registeredVersion = operationsVersion(namespace);
   if (options.version !== undefined && registeredVersion !== undefined && options.version !== registeredVersion)
@@ -204,29 +291,46 @@ export async function runOperation(
     dataset: options.dataset,
     invocationId: options.invocationId ?? crypto.randomUUID(),
     invoker: options.invoker,
+    invokerDids: invokerDidsOf(options),
     invokedAt: options.invokedAt ?? new Date().toISOString(),
     domain: once(() =>
       options.domain !== undefined ? Promise.resolve(options.domain || null) : identityDomainOf(options.dataset),
     ),
     ...(options.admitChosen ? { admitChosen: options.admitChosen } : {}),
+    ...(options.waive?.length ? { waive: options.waive } : {}),
     ...(options.view ? { view: options.view } : {}),
     instances: new Map(),
     membership: new Map(),
     created: new Map(),
     expectations: [],
     callDepth: 0,
+    ...(options.inverse ? { recorder: new InverseRecorder() } : {}),
   };
 
   try {
     const steps = async ({ batchId }: { batchId?: string }) => {
       run.batchId = batchId;
-      const result = await invoke(run, name, op, args ?? {}, [], name);
+      let given = args ?? {};
+      if (options.completion) {
+        const { reached, record } = await closedListOf(run, options.completion);
+        run.closed = reached;
+        if (options.completion.args) {
+          const scope = new Map<string, unknown>([
+            ...(record === undefined ? [] : [['this', record] as const]),
+            ['receipt', options.completion.receipt ?? {}],
+          ]);
+          given = resolve(options.completion.args, scope, 'completion.args') as Record<string, unknown>;
+        }
+      }
+      const result = await invoke(run, name, op, given, [], name);
       await checkExpectations(run);
       return result;
     };
-    return await (options.view
+    const result = await (options.view
       ? options.view.transaction(options.dataset, steps)
       : runEntityTransaction(options.dataset, steps));
+    if (!run.recorder) return result;
+    return { result, inverse: run.recorder.result(), destroyed: Boolean(run.destroyed) } satisfies RunWithInverse;
   } catch (error) {
     throw asOperationError(error, run);
   }
@@ -278,13 +382,14 @@ async function invoke(
 ): Promise<unknown> {
   const scope = new Map<string, unknown>(Object.entries(checkArgs(name, op, args, stepPath)));
   scope.set('invoker', run.invoker);
+  scope.set('invokerDids', run.invokerDids);
   scope.set('invokedAt', run.invokedAt);
   await runSteps(run, op, op.steps, scope, segments, `${stepPath}/steps`, 0);
   return op.returns === undefined ? undefined : resolve(op.returns, scope, `${stepPath}/returns`);
 }
 
 /** The args as the operation's names: each declared param checked, an undeclared one refused. */
-function checkArgs(
+export function checkArgs(
   name: string,
   op: OperationDefinition,
   args: Record<string, unknown>,
@@ -379,7 +484,7 @@ async function runStep(
       const parent =
         parentSpec && parentId !== undefined && parentId !== null
           ? {
-              id: idOf(parentId, `${step}.parent.id`),
+              id: reach(run, idOf(parentId, `${step}.parent.id`), `${step}.parent`),
               relation: parentSpec.relation,
               ...(parentSpec.entity ? { entity: parentSpec.entity } : {}),
             }
@@ -389,6 +494,12 @@ async function runStep(
       if (run.created.has(id))
         throw preconditionError('recordExists', `${entity} ${id} was made earlier in this operation`, step);
       run.created.set(id, step);
+      run.closed?.add(id);
+      if (body.inverse) leafOnly(entity, step);
+      if (run.recorder) {
+        if (body.inverse) run.recorder.created(entity, id, fields, parent);
+        else run.recorder.spoil();
+      }
       const instance = await Model.create(run.dataset, fields, {
         id,
         ...(run.batchId ? { batchId: run.batchId } : {}),
@@ -407,10 +518,16 @@ async function runStep(
 
     case 'update': {
       const entity = chosenEntity(run, body, scope, step);
-      const instance = (await instanceOf(run, entity, idOf(value('id'), `${step}.id`), step))!;
+      const instance = (await instanceOf(run, entity, reach(run, idOf(value('id'), `${step}.id`), step), step))!;
       const fields = body.fields === undefined ? {} : fieldsOf(value('fields'), step);
       // Clearing a field is writing '' on every backend: the contract never stores it.
       for (const field of (body.unset as string[] | undefined) ?? []) fields[field] = '';
+      run.recorder?.updated(
+        entity,
+        instance.id,
+        Object.fromEntries(Object.keys(fields).map((field) => [field, instance[field]])),
+        fields,
+      );
       Object.assign(instance, fields);
       await instance.save(run.batchId);
       return undefined;
@@ -418,22 +535,34 @@ async function runStep(
 
     case 'delete': {
       const entity = chosenEntity(run, body, scope, step);
-      const id = idOf(value('id'), `${step}.id`);
+      const id = reach(run, idOf(value('id'), `${step}.id`), step);
       // Deleting what is not there is the state asked for, as the contract's own delete has it.
       const instance = await instanceOf(run, entity, id, step, { optional: true });
       // A record made earlier in this operation is the invoker's; one read is theirs when it says so.
-      if (instance && body.own && !run.created.has(id) && instance.author !== run.invoker)
-        throw preconditionError('notOwn', `${entity} ${id} was made by somebody else`, step);
-      if (instance) await instance.delete(run.batchId);
+      if (instance && body.own && !run.created.has(id) && !isInvoker(run, ownerOf(instance, body.own)))
+        throw preconditionError(
+          'notOwn',
+          body.own === true ? `${entity} ${id} was made by somebody else` : `${entity} ${id} is about somebody else`,
+          step,
+        );
+      if (body.inverse) leafOnly(entity, step);
+      if (instance && body.duplicateOf !== undefined) await duplicateOnly(run, entity, instance, body, scope, step);
+      if (instance && body.unanswered) unansweredOnly(entity, instance, body.unanswered as string[], step);
+      if (instance) {
+        // A duplicate's removal is restated by the record that stays, so an undo has nothing to put back.
+        if (body.duplicateOf === undefined) keepForUndo(run, entity, instance, body, scope, step);
+        await instance.delete(run.batchId);
+      }
       run.instances.delete(id);
       return undefined;
     }
 
     case 'link':
     case 'unlink': {
+      if (verb === 'unlink' && body.moveTo !== undefined) return move(run, body, scope, step);
       const entity = chosenEntity(run, body, scope, step);
       const Model = statics(run, entity, step);
-      const id = idOf(value('id'), `${step}.id`);
+      const id = reach(run, idOf(value('id'), `${step}.id`), step);
       const relation = relationOf(body, scope, step);
       const target = idOf(value('target'), `${step}.target`);
       const members = await membershipOf(run, Model, id, relation, step);
@@ -445,10 +574,12 @@ async function runStep(
       if (verb === 'link') {
         if (present) return undefined;
         await Model.addRelation(run.dataset, id, relation, target, run.batchId);
+        run.recorder?.linked(entity, id, relation, target);
         setMembership(run, id, relation, [...members, target]);
       } else {
         if (!present) return undefined;
         await Model.removeRelation(run.dataset, id, relation, target, run.batchId);
+        run.recorder?.unlinked(entity, id, relation, target);
         setMembership(
           run,
           id,
@@ -462,25 +593,22 @@ async function runStep(
     case 'setRelation': {
       const entity = chosenEntity(run, body, scope, step);
       const Model = statics(run, entity, step);
-      const id = idOf(value('id'), `${step}.id`);
+      const id = reach(run, idOf(value('id'), `${step}.id`), step);
       const relation = relationOf(body, scope, step);
       const given = idsOf(value('targets') ?? []);
       if (!given) throw staticError('notAList', `${step}.targets is not a list of records or ids`, step);
+      const before = await membershipOf(run, Model, id, relation, step);
       // Kept: whatever the relation holds that the list leaves out follows it, in the order it was.
-      const targets = body.keep
-        ? [
-            ...given,
-            ...(await membershipOf(run, Model, id, relation, step)).filter((member) => !given.includes(member)),
-          ]
-        : given;
+      const targets = body.keep ? [...given, ...before.filter((member) => !given.includes(member))] : given;
       await Model.setRelation(run.dataset, id, relation, targets, run.batchId);
+      run.recorder?.related(entity, id, relation, before, targets);
       setMembership(run, id, relation, targets);
       return undefined;
     }
 
     case 'check': {
-      if (value('condition')) return undefined;
       const code = body.error as string;
+      if (run.waive?.includes(code) || value('condition')) return undefined;
       const message = op.errors?.[code];
       if (message === undefined)
         throw staticError('malformed', `"${code}" is not one of this operation's errors`, step);
@@ -518,6 +646,8 @@ async function runStep(
       const name = body.operation as string;
       const callee = getOperation(name);
       if (!callee) throw staticError('unknownOperation', `No operation "${name}" is registered`, step);
+      if (callee.agreement)
+        throw staticError('needsAgreement', `${name} runs once others agree to it, so no operation calls it`, step);
       if (run.callDepth >= MAX_CALL_DEPTH)
         throw staticError(
           'callDepth',
@@ -541,8 +671,12 @@ async function find(run: Run, body: Record<string, unknown>, scope: Map<string, 
   const entity = body.entity as string;
   const Model = statics(run, entity, step);
   const query = findQuery(body, scope, step);
+  if (query !== null) closedFind(run, entity, query, step);
   const rows = query === null ? [] : await Model.findAll(run.dataset, query);
-  for (const row of rows) if (!run.instances.has(row.id)) run.instances.set(row.id, row);
+  for (const row of rows) {
+    if (!run.instances.has(row.id)) run.instances.set(row.id, row);
+    run.closed?.add(row.id);
+  }
   const records = rows.map(snapshot);
   if (body.expect) run.expectations.push({ entity, query, ids: records.map((r) => r.id as string), step });
   if (!body.one) return records;
@@ -649,10 +783,225 @@ async function checkExpectations(run: Run): Promise<void> {
   }
 }
 
+// ── The closed list ───────────────────────────────────────────────────────────
+
+/**
+ * What a completion may reach before any step runs: the record that completed and every record its
+ * relations hold, as the entity declares them (its own and those of what it extends).
+ */
+async function closedListOf(
+  run: Run,
+  completion: RunCompletion,
+): Promise<{ reached: Set<string>; record: Bound | undefined }> {
+  const step = 'completion';
+  const reached = new Set<string>(idsInParams(completion.params));
+  if (completion.record === undefined || completion.entity === undefined) return { reached, record: undefined };
+  const found = await statics(run, completion.entity, step).findOne(run.dataset, { where: { id: completion.record } });
+  if (!found) throw preconditionError('notFound', `No ${completion.entity} ${completion.record}`, step);
+  run.instances.set(found.id, found);
+  reached.add(found.id);
+  for (const relation of relationsOf(completion.entity)) for (const id of idsOf(found[relation]) ?? []) reached.add(id);
+  return { reached, record: snapshot(found) };
+}
+
+/** Every string an opened run's params hold, at the top or in a list: the ids they may name. */
+function idsInParams(params: Record<string, unknown> | undefined): string[] {
+  const out: string[] = [];
+  for (const value of Object.values(params ?? {})) {
+    if (typeof value === 'string') out.push(value);
+    else if (Array.isArray(value)) for (const one of value) if (typeof one === 'string') out.push(one);
+  }
+  return out;
+}
+
+/** The relations an entity declares, its own and those of every entity it extends. */
+function relationsOf(entity: string): string[] {
+  const entities = registeredEntities();
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (let name: string | undefined = entity; name && !seen.has(name); name = entities[name]?.extends) {
+    seen.add(name);
+    out.push(...Object.keys(entities[name]?.relations ?? {}));
+  }
+  return out;
+}
+
+/**
+ * A find a completion may make: one scoped under a record it reaches (its relations, walked), or one
+ * naming by id only records it reaches. Anything else would read the dataset at large.
+ */
+function closedFind(run: Run, entity: string, query: Record<string, unknown>, step: string): void {
+  if (!run.closed) return;
+  const parent = query.parent as { id: string } | undefined;
+  if (parent && run.closed.has(parent.id)) return;
+  const ids = idsNamed((query.where as Record<string, unknown> | undefined)?.id);
+  if (!parent && ids && ids.every((id) => run.closed!.has(id))) return;
+  throw staticError(
+    'closedRead',
+    `${step} reads ${entity} records beyond the record the workflow completed and its relations`,
+    step,
+  );
+}
+
+/** The ids a where's `id` clause names — `x`, `[x, y]`, `{ eq: x }` — or null for any other clause. */
+function idsNamed(clause: unknown): string[] | null {
+  if (typeof clause === 'string') return [clause];
+  if (Array.isArray(clause)) return clause.every((id) => typeof id === 'string') ? clause : null;
+  if (isPlainObject(clause)) {
+    const keys = Object.keys(clause);
+    if (keys.length !== 1) return null;
+    if (keys[0] === 'eq') return idsNamed(clause.eq);
+  }
+  return null;
+}
+
+/** A record a write reaches, in a completion only when it is on the closed list. */
+function reach(run: Run, id: string, step: string): string {
+  if (run.closed && !run.closed.has(id))
+    throw staticError(
+      'closedRead',
+      `${step} writes ${id}, which is neither the record the workflow completed, one its relations reach, nor one this run made`,
+      step,
+    );
+  return id;
+}
+
 // ── Writes ────────────────────────────────────────────────────────────────────
 
+/**
+ * An `unlink` with `moveTo`: the target leaves `id`'s relation and is held by `moveTo`'s, through the
+ * same relation of the same entity, in the one step — so the target is never out of the graph, and
+ * the step destroys nothing. `moveTo` is linked only when it does not hold the target already, so a
+ * place an earlier step of the operation gave it there (an ordered `setRelation`) is kept; otherwise
+ * it joins at the end. An `id` that is absent, the same as `moveTo`, or not holding the target has
+ * nothing to give up, and the step only makes sure `moveTo` holds it. A `moveTo` that comes out
+ * absent is refused rather than read as "nowhere": that would be a plain unlink, which the effect
+ * summary did not count.
+ */
+async function move(run: Run, body: Record<string, unknown>, scope: Map<string, unknown>, step: string) {
+  const entity = chosenEntity(run, body, scope, step);
+  const Model = statics(run, entity, step);
+  const relation = relationOf(body, scope, step);
+  const target = idOf(resolve(body.target, scope, `${step}.target`), `${step}.target`);
+  const to = reach(run, idOf(resolve(body.moveTo, scope, `${step}.moveTo`), `${step}.moveTo`), step);
+  const given = resolve(body.id, scope, `${step}.id`);
+  const from = given === undefined || given === null ? undefined : reach(run, idOf(given, `${step}.id`), step);
+  if (from !== undefined && from !== to) {
+    const members = await membershipOf(run, Model, from, relation, step);
+    const present = members.includes(target);
+    if (body.strict && !present)
+      throw preconditionError('notLinked', `${target} is not in ${entity}.${relation} of ${from}`, step);
+    if (present) {
+      await Model.removeRelation(run.dataset, from, relation, target, run.batchId);
+      run.recorder?.unlinked(entity, from, relation, target);
+      setMembership(
+        run,
+        from,
+        relation,
+        members.filter((member) => member !== target),
+      );
+    }
+  }
+  const held = await membershipOf(run, Model, to, relation, step);
+  if (!held.includes(target)) {
+    await Model.addRelation(run.dataset, to, relation, target, run.batchId);
+    run.recorder?.linked(entity, to, relation, target);
+    setMembership(run, to, relation, [...held, target]);
+  }
+  return undefined;
+}
+
+/**
+ * Refuse an `inverse` create or delete of an entity something could point at or that holds records:
+ * an undo making it again would leave those pointing at nothing. Checked against every manifest
+ * registered when the step runs, since a manifest registered later may name it.
+ */
+function leafOnly(entity: string, step: string): void {
+  const reason = notLeafReason(entity, registeredEntities(), registeredOperations());
+  if (reason) throw staticError('notLeaf', `${entity} cannot be made again by an undo: ${reason}`, step);
+}
+
+/**
+ * A `duplicateOf` delete runs only on a true duplicate: another record of the entity, found with it
+ * under the same parent, holding the same value in every `same` field. Otherwise the step fails with
+ * precondition `notDuplicate` — what it would remove is not said again by anything that stays.
+ */
+async function duplicateOnly(
+  run: Run,
+  entity: string,
+  instance: Instance,
+  body: Record<string, unknown>,
+  scope: Map<string, unknown>,
+  step: string,
+): Promise<void> {
+  const keeper = resolve(body.duplicateOf, scope, `${step}.duplicateOf`);
+  const keeperId = keeper === undefined || keeper === null ? undefined : idOf(keeper, `${step}.duplicateOf`);
+  const under = body.under as OperationScope;
+  const anchor = resolve(under.anchorId, scope, `${step}.under.anchorId`);
+  const refuse = (why: string) => {
+    throw preconditionError('notDuplicate', `${entity} ${instance.id} is not a duplicate: ${why}`, step);
+  };
+  if (!keeperId || keeperId === instance.id) return refuse('there is no other record to keep');
+  if (anchor === undefined || anchor === null) return refuse('there is no parent to find both under');
+  const rows = await statics(run, entity, step).findAll(run.dataset, {
+    where: { id: [instance.id, keeperId] },
+    parent: { id: idOf(anchor, `${step}.under.anchorId`), relation: under.via, entity: under.anchor },
+  });
+  const kept = rows.find((row) => row.id === keeperId);
+  if (!kept || !rows.some((row) => row.id === instance.id)) return refuse('the two are not under the same parent');
+  for (const field of (body.same as string[] | undefined) ?? [])
+    if (!sameInverseValue(instance[field], kept[field])) return refuse(`the two differ in "${field}"`);
+}
+
+/**
+ * An `unanswered` delete runs only on a record holding nothing in the relations it names — every one
+ * the entity has, by the static check — or fails with precondition `answered`.
+ */
+function unansweredOnly(entity: string, instance: Instance, relations: readonly string[], step: string): void {
+  for (const relation of relations)
+    if ((idsOf(instance[relation] ?? []) ?? []).length > 0)
+      throw preconditionError('answered', `${entity} ${instance.id} holds something in "${relation}"`, step);
+}
+
+/**
+ * Before a delete lands, keep what an undo needs to make the record again: the fields its `inverse`
+ * names, the record it was under and the where that says it is back already. A delete with no
+ * `inverse` makes the run one nothing can undo.
+ */
+function keepForUndo(
+  run: Run,
+  entity: string,
+  instance: Instance,
+  body: Record<string, unknown>,
+  scope: Map<string, unknown>,
+  step: string,
+): void {
+  if (!run.recorder) return;
+  const inverse = body.inverse as
+    { fields: string[]; parent?: { id: unknown; relation: string; entity?: string }; unless?: unknown } | undefined;
+  if (!inverse) {
+    run.recorder.spoil();
+    run.destroyed = true;
+    return;
+  }
+  const parentId = inverse.parent ? resolve(inverse.parent.id, scope, `${step}.inverse.parent.id`) : undefined;
+  const parent =
+    inverse.parent && parentId !== undefined && parentId !== null
+      ? {
+          id: idOf(parentId, `${step}.inverse.parent.id`),
+          relation: inverse.parent.relation,
+          ...(inverse.parent.entity ? { entity: inverse.parent.entity } : {}),
+        }
+      : undefined;
+  const unless =
+    inverse.unless === undefined ? undefined : (resolve(inverse.unless, scope, `${step}.inverse.unless`) as object);
+  const fields = Object.fromEntries(inverse.fields.map((field) => [field, instance[field]]));
+  if (!run.recorder.deleted(entity, instance.id, fields, parent, isPlainObject(unless) ? unless : undefined))
+    run.destroyed = true;
+}
+
 function chosenEntity(run: Run, body: Record<string, unknown>, scope: Map<string, unknown>, step: string): string {
-  if (typeof body.entity === 'string') return writable(body.entity, step);
+  if (typeof body.entity === 'string') return writable(run, body.entity, step);
   const chosen = resolve(body.entity, scope, `${step}.entity`);
   const oneOf = (body.oneOf as OneOfEntry[] | undefined) ?? [];
   const allowed =
@@ -660,7 +1009,7 @@ function chosenEntity(run: Run, body: Record<string, unknown>, scope: Map<string
     oneOf.some((entry) => (typeof entry === 'string' ? entry === chosen : inCategoryNow(entry.category, chosen, run)));
   if (!allowed)
     throw staticError('outsideOneOf', `${String(chosen)} is not one of ${oneOf.map(oneOfLabel).join(', ')}`, step);
-  writable(chosen, step);
+  writable(run, chosen, step);
   if (run.admitChosen && !run.admitChosen(chosen))
     throw staticError('notGranted', `The caller may not write ${chosen} through this operation`, step);
   return chosen;
@@ -711,8 +1060,8 @@ function relationOf(body: Record<string, unknown>, scope: Map<string, unknown>, 
   return relation;
 }
 
-function writable(entity: string, step: string): string {
-  if (PROTECTED_ENTITIES.has(entity))
+function writable(run: Run, entity: string, step: string): string {
+  if (isProtectedEntity(entity, run.dataset))
     throw staticError('protectedEntity', `An operation may not write ${entity}`, step);
   return entity;
 }
@@ -726,6 +1075,35 @@ function statics(run: Run, entity: string, step: string): Statics {
 /** The class an entity is reached by: the view's, else the backend's. */
 function entityIn(run: Run, entity: string): unknown {
   return run.view ? run.view.entity(entity, run.dataset) : getEntityForDataset(entity, run.dataset);
+}
+
+/**
+ * Whether a value names the invoker: the one place the runner asks "is this me", for an `own` delete.
+ * Any DID that is the invoker counts — a record written on the person's other device is theirs, and
+ * so is one a device wrote while it spoke for them, revoked since or not.
+ */
+function isInvoker(run: Run, value: unknown): boolean {
+  return typeof value === 'string' && run.invokerDids.includes(value);
+}
+
+/**
+ * The invoker's DIDs as a run binds them: the ones given, with the invoker first where the caller
+ * left it out, so the list always holds the key the writes are signed with; `[invoker]` when none
+ * are given. Refused when not a list of text, since a check reading it would otherwise answer
+ * wrongly rather than fail.
+ */
+function invokerDidsOf(options: RunOperationOptions): readonly string[] {
+  const given: unknown = options.invokerDids;
+  if (given === undefined) return [options.invoker];
+  if (!Array.isArray(given) || !given.every((did): did is string => typeof did === 'string' && did !== ''))
+    throw staticError('malformed', 'invokerDids is a list of DIDs');
+  const dids: string[] = given;
+  return dids.includes(options.invoker) ? [...dids] : [options.invoker, ...dids];
+}
+
+/** Whom an `own` delete asks a record to be the invoker's: who made it, or who the field it names is about. */
+function ownerOf(instance: Instance, own: unknown): unknown {
+  return typeof own === 'string' ? instance[own] : instance.author;
 }
 
 /** The instance a write reaches a record through: the one a step held, else the committed record. */
@@ -837,5 +1215,24 @@ function snapshot(instance: Instance): Bound {
   const out: Bound = {};
   for (const [key, value] of Object.entries(instance)) if (typeof value !== 'function') out[key] = value;
   for (const key of RECORD_BASE_FIELDS) if (instance[key] !== undefined) out[key] = instance[key];
+  // One spelling of when a record was last written, whatever the backend holds: epoch milliseconds,
+  // from a number, numeric text or ISO text, and no value for anything else — so `sortBy` orders a mix of them as
+  // the times they are, and every host binds the same value.
+  if ('updatedAt' in out) {
+    const at = epochMillis(out.updatedAt);
+    if (at === undefined) delete out.updatedAt;
+    else out.updatedAt = at;
+  }
   return out;
+}
+
+/** `updatedAt` as a step binds it — see `snapshot`. */
+export function epochMillis(value: unknown): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (typeof value === 'string' && value) {
+    // Text that is wholly a number is that number of milliseconds; other text, the moment it names.
+    const parsed = Number.isNaN(Number(value)) ? Date.parse(value) : Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
 }

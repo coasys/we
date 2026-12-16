@@ -93,7 +93,13 @@ function useTiling(props: GridProps): { ref?: (el: HTMLElement) => void; style?:
 const render = createLayoutComponent<GridProps>({
   defaults: { display: 'grid', gap: '400' },
   ownKeys: ['template', 'columns', 'minChildWidth', 'rows', 'childAspect', 'onArrange', 'onMeasure'],
-  direction: 'column',
+  /*
+    A grid's axes read as a row's do: `ax` across, `ay` down. Mapped as a column, `ay` became
+    `justify-content`, which in a grid slides the tracks sideways, and every `ay: 'start'` written to
+    keep a short cell from stretching to its row did nothing. `flex-direction` itself is ignored by a
+    grid, so this changes only which axis each prop names.
+  */
+  direction: 'row',
   hook: useTiling,
   finalizeStyle: (style, props) => {
     // `childAspect` is deliberately absent from this chain: it is solved against the measured box,

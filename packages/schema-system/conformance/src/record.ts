@@ -18,6 +18,9 @@ import { fileURLToPath } from 'node:url';
 // recorded behind UTC would differ from one recorded on it. Pin UTC so the recorder and the tests
 // agree wherever they run; the vitest configs pin it for the test side the same way.
 process.env.TZ = 'UTC';
+// The month labels read the default locale, which the runtime fixes as it starts, so it cannot be
+// set here: `pnpm record` sets it (LC_ALL=en-GB) before this runs, and the vitest configs set it for
+// the test side.
 
 import {
   evaluateExpression,
@@ -29,31 +32,42 @@ import {
   walkExpr,
 } from '@we/expressions';
 
-import { resolvePlacement } from '../../../app-shell/src/shared/dockGeometry.ts';
+import { resolvePlacement } from '../../../app-shell/src/shared/kernels/dockLayout.ts';
 import { activePanels } from '../../../app-shell/src/shared/panelScope.ts';
 import { hostSourceBag } from '../../../app-shell/src/shared/sources/index.ts';
 import {
+  asBuiltIn,
   buildValidationContext,
+  bundleNameSources,
   type ContextData,
+  contextData,
+  hostNames,
   isRelativePath,
+  mergeNameSources,
+  type ModuleCatalogEntry,
   pruneUnresolvedWhere,
   resolvePath,
   resolveQueryProp,
   scopeIsAnchored,
   validateSchema,
+  withBundle,
+  withOperations,
+  withRequiredNames,
 } from '../../shared/src/index.ts';
+import { recordAuthorship } from './authorship';
 import { EXPRESSION_CASES, EXPRESSION_ENVS } from './cases/expressions';
+import { FUNCTION_CATALOG_CASES } from './cases/functionCatalogs';
 import { FUNCTION_CASES } from './cases/functions';
-import { HOST_FUNCTION_CASES } from './cases/hostFunctions';
 import { PANEL_CASES } from './cases/panels';
 import { PATH_CASES } from './cases/paths';
 import { QUERY_CASES } from './cases/queryCompile';
 import { STYLE_CASES } from './cases/style';
-import { VALIDATE_CASES } from './cases/validate';
+import { VALIDATE_CASES, type ValidateCase } from './cases/validate';
 import { decodeValue, encodeValue } from './encode';
 import { envFor } from './evalEnv';
 import { recordRdf } from './rdf';
 import { resolveStyleCase, type TokenTable } from './styleResolve';
+import { recordSurface } from './surface';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const VECTORS = join(HERE, '..', 'vectors');
@@ -81,6 +95,7 @@ const EXPR_NOTES: [RegExp, string][] = [
   [/^op\./, 'an operator or grammar rule, pinned against a stub env'],
   [/^eval\./, 'evaluation over the named env'],
   [/^env\./, 'a buildEnvironment root rule, under a callback context'],
+  [/^bundle\.037$/, 'an expression the bundle no longer holds, kept so its id still names it, over the stock env'],
   [/^bundle\./, 'an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env'],
 ];
 const noteFor = (id: string, table: [RegExp, string][], fallback: string) =>
@@ -216,23 +231,61 @@ export function recordQueryCompile() {
   };
 }
 
-export function recordHostFunctions() {
-  const bag = hostSourceBag();
+/**
+ * Run `work` with the clock reading `now`: `Date.now()` and a `Date` made with no arguments answer
+ * that instant, and every other `Date` is unchanged. For a case whose answer depends on today.
+ */
+function atInstant<T>(now: string | undefined, work: () => T): T {
+  if (!now) return work();
+  const RealDate = Date;
+  const fixed = new RealDate(now).getTime();
+  class FixedDate extends RealDate {
+    constructor(...args: unknown[]) {
+      if (args.length === 0) super(fixed);
+      else super(...(args as [string]));
+    }
+    static now() {
+      return fixed;
+    }
+  }
+  globalThis.Date = FixedDate as DateConstructor;
+  try {
+    return work();
+  } finally {
+    globalThis.Date = RealDate;
+  }
+}
+
+export function recordFunctionCatalogs() {
+  const plain = hostSourceBag();
   return {
     version: 1,
-    cases: HOST_FUNCTION_CASES.map((c) => {
+    cases: FUNCTION_CATALOG_CASES.map((c) => {
+      const { persons, languages, messages } = c.host ?? {};
+      const bag =
+        persons || languages
+          ? hostSourceBag({
+              personOf: (did) => persons?.[did] ?? did,
+              ...(languages ? { languages: () => languages } : {}),
+            })
+          : plain;
       const fn = bag[c.name];
+      // The tables come from the place of the call, as a renderer lends them, not from the host.
+      const site = messages ? { messages: messages as never } : undefined;
       let result: unknown;
       try {
-        result = fn ? fn(decodeValue(c.options)) : undefined;
+        result = fn ? atInstant(c.now, () => fn(decodeValue(c.options), site)) : undefined;
       } catch (error) {
         result = { $error: String((error as Error).message) };
       }
       return {
         id: c.id,
-        note: `the ${c.name} host source`,
+        note: `${c.name}, from the ${c.catalog} catalog`,
+        catalog: c.catalog,
         fn: c.name,
         options: c.options,
+        ...(c.now ? { now: c.now } : {}),
+        ...(c.host ? { host: c.host } : {}),
         result: encodeValue(result),
       };
     }),
@@ -277,19 +330,77 @@ function pathSegments(path: string): (string | number)[] {
     .map((part) => (/^\d+$/.test(part) ? Number(part) : part));
 }
 
+/** The catalog with more modules in it, each lending the functions named and nothing else. */
+function withModules(catalog: ContextData, modules: { id: string; functions: string[] }[]): ContextData {
+  const entry = (id: string, functions: string[]): ModuleCatalogEntry => ({
+    id,
+    name: id,
+    scope: 'space',
+    requires: {},
+    capabilities: [],
+    members: [],
+    parts: [],
+    panels: [],
+    launchers: [],
+    settings: [],
+    activities: {},
+    components: [],
+    functions: functions.map((name) => ({ name, options: [], answers: 'unknown', doc: '', example: `${name}()` })),
+    views: [],
+    blocks: [],
+    entities: [],
+  });
+  return { ...catalog, modules: [...(catalog.modules ?? []), ...modules.map((m) => entry(m.id, m.functions))] };
+}
+
+/** A validate case's bundle as the names it declares, at the bundle's IRIs. */
+function bundleCaseNames(bundle: NonNullable<ValidateCase['bundle']>) {
+  return bundleNameSources({
+    id: bundle.id,
+    recordTypes: (bundle.recordTypes ?? []).map((name) => ({ name, manifest: { version: '1', entities: {} } })),
+    workflows: (bundle.workflows ?? []).map((name) => ({ name, entities: [], states: [], transitions: [] })),
+    operations: Object.fromEntries((bundle.operations ?? []).map((name) => [name, { description: '', steps: [] }])),
+  });
+}
+
+/** The three lists of a template's `meta.requires` once filled from its body. */
+function filledLists(document: unknown, own: ReturnType<typeof bundleCaseNames>) {
+  const filled = withRequiredNames(document, mergeNameSources(own, hostNames(contextData)));
+  const requires = (filled as { meta?: { requires?: Record<string, unknown> } }).meta?.requires ?? {};
+  return {
+    recordTypes: requires.recordTypes ?? {},
+    workflows: requires.workflows ?? {},
+    operations: requires.operations ?? {},
+  };
+}
+
 /**
  * The validator's verdicts, against WE's catalog — the one the cases' core vocabulary is listed in.
  * Only errors are recorded: a warning is advice, which a validator may word or withhold as it likes.
  */
 export function recordValidate() {
-  const catalog = JSON.parse(
-    readFileSync(join(HERE, '..', '..', '..', 'ai-context', 'context.json'), 'utf8'),
-  ) as ContextData;
+  const catalog: ContextData = contextData;
   const context = buildValidationContext(catalog);
   return {
     version: 1,
     cases: VALIDATE_CASES.map((c) => {
-      const result = validateSchema(structuredClone(c.document), context);
+      if (c.retired) return { id: c.id, note: c.note, retired: c.retired };
+      let judged = c.modules ? buildValidationContext(withModules(catalog, c.modules)) : context;
+      if (c.builtIn) judged = asBuiltIn(judged);
+      const own = c.bundle ? bundleCaseNames(c.bundle) : undefined;
+      // The bundle's names, and its operations as ones a template may call: an install registers them.
+      if (own && c.bundle)
+        judged = withOperations(
+          withBundle(judged, own),
+          (c.bundle.operations ?? []).map((name) => ({
+            name: `${c.bundle!.id}.${name}`,
+            description: '',
+            params: {},
+            returns: false,
+            effects: { entities: {}, categories: {}, bulk: false, destructive: false },
+          })),
+        );
+      const result = validateSchema(structuredClone(c.document), judged);
       const errors = result.errors
         .filter((e) => e.severity === 'error')
         .map((e) => ({ at: pathSegments(e.path), message: e.message }));
@@ -300,9 +411,14 @@ export function recordValidate() {
         id: c.id,
         note: c.note,
         document: c.document,
+        ...(c.modules ? { modules: c.modules } : {}),
+        ...(c.builtIn ? { builtIn: c.builtIn } : {}),
+        ...(c.bundle ? { bundle: c.bundle } : {}),
         valid: errors.length === 0,
         errors,
         ...(c.warnings ? { warnings } : {}),
+        // What a tool fills the lists with, from the body: the bundle's names, then the core catalog's.
+        ...(own ? { filled: filledLists(c.document, own) } : {}),
       };
     }),
   };
@@ -333,9 +449,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   write('functions.json', recordFunctions());
   write('paths.json', recordPaths());
   write('query-compile.json', recordQueryCompile());
-  write('host-functions.json', recordHostFunctions());
+  write('function-catalogs.json', recordFunctionCatalogs());
   write('style.json', recordStyle());
   write('validate.json', recordValidate());
   write('panels.json', recordPanels());
+  write('surface.json', recordSurface());
   write('rdf.json', await recordRdf());
+  write('authorship.json', await recordAuthorship());
 }

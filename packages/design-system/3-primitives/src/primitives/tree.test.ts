@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 interface ItemEl extends HTMLElement {
   value: string;
+  label: string;
   open: boolean;
   expandable: boolean;
   selected: boolean;
@@ -155,6 +156,63 @@ describe('a tree', () => {
     expect(byValue(tree, 'people').selected).toBe(false);
   });
 
+  describe('a heading', () => {
+    const withHeading: Row[] = [
+      [
+        'group',
+        'Group',
+        [
+          ['h', 'Shapes'],
+          ['s1', 'One'],
+          ['s2', 'Two'],
+        ],
+        true,
+      ],
+    ];
+    const make = async (selected = '') => {
+      const tree = await makeTree(withHeading, selected);
+      (byValue(tree, 'h') as ItemEl & { heading: boolean }).heading = true;
+      await settle(tree);
+      return tree;
+    };
+
+    it('is never chosen, by click, key or selection, and starts no drag', async () => {
+      const tree = await make('h');
+      const chosen: string[] = [];
+      const dragged: string[] = [];
+      tree.addEventListener('select', (event) => chosen.push((event as CustomEvent<{ value: string }>).detail.value));
+      tree.addEventListener('rowdrag', (event) => dragged.push((event as CustomEvent<{ value: string }>).detail.value));
+      rowOf(byValue(tree, 'h')).click();
+      expect(chosen).toEqual([]);
+      expect(byValue(tree, 'h').selected).toBe(false);
+      rowOf(byValue(tree, 'h')).dispatchEvent(
+        new PointerEvent('pointerdown', {
+          button: 0,
+          clientX: 0,
+          clientY: 0,
+          pointerId: 1,
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      window.dispatchEvent(new PointerEvent('pointermove', { clientX: 30, clientY: 0, pointerId: 1 }));
+      window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
+      expect(dragged).toEqual([]);
+    });
+
+    it('is no stop for the keyboard and no role for a screen reader', async () => {
+      const tree = await make();
+      expect(byValue(tree, 'h').tabStop).toBe(false);
+      expect(rowOf(byValue(tree, 'h')).getAttribute('role')).toBe('presentation');
+      expect(rowOf(byValue(tree, 'h')).hasAttribute('tabindex')).toBe(false);
+      rowOf(byValue(tree, 'group')).focus();
+      press(byValue(tree, 'group'), 'ArrowDown');
+      expect(focused(tree)).toBe('s1');
+      press(byValue(tree, 's1'), 'ArrowUp');
+      expect(focused(tree)).toBe('group');
+    });
+  });
+
   it('leaves a press on a control in the row to the control, however deep it lands', async () => {
     const tree = await makeTree(rows);
     const chosen: string[] = [];
@@ -169,6 +227,92 @@ describe('a tree', () => {
     // The rest of the row is still the row's.
     rowOf(byValue(tree, 'people')).click();
     expect(chosen).toEqual(['people']);
+  });
+
+  describe('dragging a row out', () => {
+    /** A pointer event: jsdom has no `PointerEvent`, so a mouse event carrying the pointer's id stands in. */
+    const pointer = (type: string, x: number, y: number, target: EventTarget, pointerId = 1) => {
+      const event = new MouseEvent(type, { bubbles: true, composed: true, clientX: x, clientY: y, button: 0 });
+      Object.defineProperty(event, 'pointerId', { value: pointerId });
+      target.dispatchEvent(event);
+    };
+
+    const watch = (tree: TreeEl) => {
+      const log: string[] = [];
+      const drags: unknown[] = [];
+      tree.addEventListener('select', (e) => log.push((e as CustomEvent<{ value: string }>).detail.value));
+      tree.addEventListener('rowdrag', (e) => drags.push((e as CustomEvent).detail));
+      return { log, drags };
+    };
+
+    it('says a press that travels past the threshold is a drag, once, and the click that ends it does not select', async () => {
+      const tree = await makeTree(rows);
+      const { log, drags } = watch(tree);
+      const row = rowOf(byValue(tree, 'people'));
+      pointer('pointerdown', 10, 10, row);
+      pointer('pointermove', 12, 11, window);
+      expect(drags).toEqual([]);
+      pointer('pointermove', 30, 40, window);
+      pointer('pointermove', 60, 80, window);
+      expect(drags).toEqual([{ value: 'people', label: 'People', clientX: 30, clientY: 40, pointerId: 1 }]);
+      pointer('pointerup', 60, 80, window);
+      row.click();
+      expect(log).toEqual([]);
+      // Once the gesture is over, a click is a choice again.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      row.click();
+      expect(log).toEqual(['people']);
+    });
+
+    // A row's text holds the rows under it, its badges and its controls: "CallsCall one" named nothing.
+    it('names the row by its label, not by all the text under it', async () => {
+      const tree = await makeTree(rows);
+      const { drags } = watch(tree);
+      const calls = byValue(tree, 'calls');
+      calls.label = 'Calls';
+      pointer('pointerdown', 10, 10, rowOf(calls));
+      pointer('pointermove', 30, 40, window);
+      pointer('pointerup', 30, 40, window);
+      expect(drags).toEqual([{ value: 'calls', label: 'Calls', clientX: 30, clientY: 40, pointerId: 1 }]);
+    });
+
+    it('leaves a press that stays put to the click', async () => {
+      const tree = await makeTree(rows);
+      const { log, drags } = watch(tree);
+      const row = rowOf(byValue(tree, 'people'));
+      pointer('pointerdown', 10, 10, row);
+      pointer('pointermove', 11, 11, window);
+      pointer('pointerup', 11, 11, window);
+      row.click();
+      expect(drags).toEqual([]);
+      expect(log).toEqual(['people']);
+    });
+
+    it('does not start a drag from a control in the row, or from another pointer', async () => {
+      const tree = await makeTree(rows);
+      const { drags } = watch(tree);
+      const button = document.createElement('we-button');
+      const glyph = document.createElement('span');
+      button.attachShadow({ mode: 'open' }).appendChild(glyph);
+      byValue(tree, 'people').appendChild(button);
+      pointer('pointerdown', 10, 10, glyph);
+      pointer('pointermove', 90, 90, window);
+      pointer('pointerup', 90, 90, window);
+      expect(drags).toEqual([]);
+      pointer('pointerdown', 10, 10, rowOf(byValue(tree, 'people')), 1);
+      pointer('pointermove', 90, 90, window, 2);
+      expect(drags).toEqual([]);
+      pointer('pointercancel', 90, 90, window, 1);
+    });
+
+    it('ends a press that was cancelled, as a touch the browser took to scroll is', async () => {
+      const tree = await makeTree(rows);
+      const { drags } = watch(tree);
+      pointer('pointerdown', 10, 10, rowOf(byValue(tree, 'people')));
+      pointer('pointercancel', 10, 10, window);
+      pointer('pointermove', 90, 90, window);
+      expect(drags).toEqual([]);
+    });
   });
 
   it('moves to the next row starting with what is typed', async () => {
@@ -228,5 +372,69 @@ describe('a tree', () => {
       expect(caret.hasAttribute('data-leaf'), leaf).toBe(true);
       expect(caret.hasAttribute('data-nested-leaf'), leaf).toBe(false);
     }
+  });
+});
+
+describe('a tree with people on its rows', () => {
+  const rows: Row[] = [
+    ['root', 'Root', [['a', 'Alpha', [['a1', 'Alpha one']], true]], true],
+    ['calls', 'Calls', [['c1', 'Call one']]],
+  ];
+  const ana = { did: 'did:ana', name: 'Ana', image: '', at: 'a' };
+  const ben = { did: 'did:ben', name: 'Ben', image: '', at: 'c1' };
+  const faces = (el: ItemEl, small: boolean) =>
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="face"]')].filter(
+      (f) => f.hasAttribute('data-small') === small,
+    );
+
+  async function withPeople(people: (typeof ana)[]) {
+    const tree = await makeTree(rows);
+    (tree as TreeEl & { presence: unknown }).presence = people;
+    await settle(tree);
+    return tree;
+  }
+
+  it('draws a full face on the row a person is on, named in its tooltip', async () => {
+    const tree = await withPeople([ana]);
+    const [face] = faces(byValue(tree, 'a'), false);
+    expect(face?.title).toBe('Ana');
+    expect(face?.textContent).toBe('A');
+  });
+
+  it('draws a small face on the nearest open row above one folded away', async () => {
+    // c1 sits under the closed Calls row.
+    const tree = await withPeople([ben]);
+    expect(faces(byValue(tree, 'c1'), false)).toHaveLength(0);
+    expect(faces(byValue(tree, 'calls'), true)).toHaveLength(1);
+    expect(faces(byValue(tree, 'calls'), false)).toHaveLength(0);
+  });
+
+  it('moves the small face back to the row when its parent opens', async () => {
+    const tree = await withPeople([ben]);
+    byValue(tree, 'calls').open = true;
+    await settle(tree);
+    expect(faces(byValue(tree, 'c1'), false)).toHaveLength(1);
+    expect(faces(byValue(tree, 'calls'), true)).toHaveLength(0);
+  });
+
+  it('shows three faces and a count for the rest, and ignores a row this tree lacks', async () => {
+    const crowd = ['1', '2', '3', '4', '5'].map((n) => ({ ...ana, did: `did:${n}`, name: `P${n}` }));
+    const tree = await withPeople([...crowd, { ...ana, did: 'did:x', at: 'nowhere' }]);
+    const row = byValue(tree, 'a');
+    expect(faces(row, false)).toHaveLength(3);
+    expect(row.shadowRoot!.querySelector('[part="face-count"]')?.textContent).toBe('+2');
+  });
+
+  it('says where it is when the selection moves, once per value', async () => {
+    const tree = await makeTree(rows);
+    const seen: string[] = [];
+    tree.addEventListener('selectedchange', (e) => seen.push((e as CustomEvent<{ value: string }>).detail.value));
+    tree.selected = 'a';
+    await settle(tree);
+    tree.selected = 'a';
+    await settle(tree);
+    tree.selected = 'calls';
+    await settle(tree);
+    expect(seen).toEqual(['a', 'calls']);
   });
 });

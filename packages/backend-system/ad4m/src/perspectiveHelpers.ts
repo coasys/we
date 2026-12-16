@@ -40,14 +40,17 @@ export type ForeignShape = { name: string; shape: SHACLShape };
 
 /**
  * Every registered shape's properties — path, and name where the shape gives one — in the order
- * `shapes()` lists the classes (by name). One round trip however many shapes there are.
+ * `shapes()` lists the classes (by name). One round trip however many shapes there are. With `names`
+ * the executor answers only for those classes, so a caller that knows which it needs does not pay
+ * for every shape the perspective holds.
  *
  * A class with no properties is left out: it has nothing to offer a caller that maps predicates.
  */
 export async function readShapeProperties(
   perspective: PerspectiveProxy,
+  names?: string[],
 ): Promise<{ name: string; properties: { path: string; name?: string }[] }[]> {
-  const registered = await perspective.shapes();
+  const registered = await perspective.shapes(names);
   return registered
     .filter(({ shape }) => shape.properties.length > 0)
     .map(({ name, shape }) => ({

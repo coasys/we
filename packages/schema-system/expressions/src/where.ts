@@ -6,7 +6,7 @@
  * operator means is the backend contract's `matchesWhere`, the evaluation the reference query engine
  * runs.
  */
-import { matchesWhere as matchesWhereOn } from '@we/backend-shared';
+import { matchesWhere as matchesWhereOn } from '@we/query';
 
 import { readField } from './reach';
 

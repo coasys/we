@@ -17,13 +17,15 @@ import { createSignal, Show } from 'solid-js';
 import { describe, expect, it } from 'vitest';
 
 import { ShellRouterRoot } from '../src/frameworks/solid/layouts/ShellRouterRoot';
-import { shellHost } from '../src/frameworks/solid/stores/hostState';
 import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
+import { createLeaveGuards } from '../src/shared/leaveGuards';
 import { createBrowserPlatform } from '../src/shared/platform/browser';
+import type { LayoutStore } from '../src/shared/stores/LayoutStore';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import type { RouteStore } from '../src/shared/stores/RouteStore';
 import { createShellRouteStore } from '../src/shared/stores/ShellRouteStore';
 import type { ShellStore } from '../src/shared/stores/ShellStore';
-import { createShellStore } from '../src/shared/stores/ShellStore';
+import { shellAndLayout } from './support/shellPorts';
 
 /**
  * Mount the overlay under a key we control, standing in for the main Router's `routeKey`.
@@ -33,14 +35,17 @@ import { createShellStore } from '../src/shared/stores/ShellStore';
  * below it are made inside, because in the real tree all of that is built by `TemplateLayout`.
  */
 function mountOverlay() {
-  let shell!: ShellStore;
+  let shell!: ShellStore & LayoutStore;
   let route: RouteStore | undefined;
   const [routeKey, setRouteKey] = createSignal(1);
 
   render(() => {
-    shell = createShellStore({ reactivity: solidReactivity, platform: createBrowserPlatform(), host: shellHost });
+    shell = shellAndLayout(solidReactivity, {
+      platform: createBrowserPlatform(),
+      prompts: createHostPrompts(solidReactivity),
+    });
     return (
-      <StoreRegistryContext.Provider value={{ shellStore: shell }}>
+      <StoreRegistryContext.Provider value={{ shellStore: shell, layoutStore: shell }}>
         {/* The key is taken as an argument, mirroring `TemplateProvider`'s `{(_key) => …}`. A child
           that ignores it is not re-invoked on a change, so the subtree would never rebuild and the
           test would assert nothing. */}
@@ -49,7 +54,13 @@ function mountOverlay() {
             const shellRoute = createShellRouteStore({ reactivity: solidReactivity });
             route = shellRoute;
             return (
-              <MemoryRouter root={(props) => <ShellRouterRoot store={shellRoute}>{props.children}</ShellRouterRoot>}>
+              <MemoryRouter
+                root={(props) => (
+                  <ShellRouterRoot store={shellRoute} leaveGuards={createLeaveGuards()}>
+                    {props.children}
+                  </ShellRouterRoot>
+                )}
+              >
                 <Route path="*" component={() => null} />
               </MemoryRouter>
             );
@@ -70,7 +81,7 @@ function mountOverlay() {
 describe('shell overlay across a route-table rebuild', () => {
   it('comes back where it was', async () => {
     const overlay = mountOverlay();
-    overlay.shell.openShellView('settings');
+    overlay.shell.openView('settings');
     await waitFor(() => expect(overlay.at()).toBe('/'));
 
     overlay.shell.rememberShellPath('/spaces/abc');
@@ -87,7 +98,7 @@ describe('shell overlay across a route-table rebuild', () => {
     // Toggling three sections is three rebuilds, and the second must not be restored from whatever
     // the first left behind.
     const overlay = mountOverlay();
-    overlay.shell.openShellView('settings');
+    overlay.shell.openView('settings');
     await waitFor(() => expect(overlay.at()).toBe('/'));
     overlay.shell.rememberShellPath('/spaces/abc');
 
@@ -100,13 +111,13 @@ describe('shell overlay across a route-table rebuild', () => {
 
   it('still honours a path named at open time', async () => {
     const overlay = mountOverlay();
-    overlay.shell.openShellView('settings');
+    overlay.shell.openView('settings');
     await waitFor(() => expect(overlay.at()).toBe('/'));
     overlay.shell.rememberShellPath('/spaces/abc');
-    overlay.shell.closeShellView();
+    overlay.shell.closeView();
 
     // The About pencil naming a different space must win over where settings was last left.
-    overlay.shell.openShellView('settings', '/spaces/xyz');
+    overlay.shell.openView('settings', '/spaces/xyz');
     overlay.rebuildRouteTable();
 
     await waitFor(() => expect(overlay.at()).toBe('/spaces/xyz'));

@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest';
 import type { ContextData } from '../src/contextTypes';
 import type { ValidationContext } from '../src/semanticValidation';
 import {
+  asBuiltIn,
   buildValidationContext,
+  requiresIssues,
   validateSchema,
   validateSemantic,
-  withHostOnlyReport,
 } from '../src/semanticValidation';
+import { TEMPLATE_SCHEMA_VERSION } from '../src/templateFormat';
 
 // ── Test helpers ───────────────────────────────────────────────────
 
@@ -81,9 +83,17 @@ function makeContext(overrides?: Partial<ContextData>): ContextData {
     storeEntries: [
       {
         name: 'sessionStore',
-        state: { loading: { type: 'boolean' }, bootState: { type: 'string' }, me: { type: 'object' } },
+        state: { loading: { type: 'boolean' }, me: { type: 'object' } },
         actions: ['login'],
       },
+      // WE's own app contracts, each area an entry of its own, as the generated context has them.
+      {
+        name: 'weApp.session',
+        state: { bootState: { type: 'string' } },
+        actions: [],
+        homes: { bootState: 'sessionStore' },
+      },
+      { name: 'weApp.chrome', state: {}, actions: ['setCreateSpaceOpen'], homes: { setCreateSpaceOpen: 'shellStore' } },
       {
         name: 'navigation',
         state: { currentPath: { type: 'string' } },
@@ -96,7 +106,8 @@ function makeContext(overrides?: Partial<ContextData>): ContextData {
         state: { themes: { type: 'array' }, currentTheme: { type: 'string' } },
         actions: ['setThemes', 'setCurrentTheme'],
       },
-      { name: 'spaceStore', state: { taskStates: { type: 'array' } }, actions: [] },
+      { name: 'spaceStore', state: { taskStates: { type: 'array' } }, actions: ['copyShareLink'] },
+      { name: 'datasetStore', state: { currentDataset: { type: 'object' } }, actions: [] },
     ],
     ...overrides,
   };
@@ -418,6 +429,34 @@ describe('unknown store member', () => {
     const result = validateSemantic({ type: 'we-button', props: { text: { $: 'sessionStore.loading' } } }, ctx());
     const memberErrors = result.errors.filter((e) => e.message.includes('Unknown member'));
     expect(memberErrors).toHaveLength(0);
+  });
+});
+
+describe('a read status', () => {
+  const unknown = (result: { errors: { message: string }[] }) =>
+    result.errors.filter((e) => e.message.includes('Unknown member') || e.message.includes('not declared'));
+
+  it("names a state member's status beside it", () => {
+    const result = validateSemantic(
+      { type: 'we-text', props: { text: { $: "sessionStore.loadingStatus.state == 'ready'" } } },
+      ctx(),
+    );
+    expect(unknown(result)).toHaveLength(0);
+  });
+
+  it('names nothing for a member that does not exist', () => {
+    const result = validateSemantic({ type: 'we-text', props: { text: { $: 'sessionStore.nopeStatus' } } }, ctx());
+    expect(result.errors.some((e) => e.message.includes('Unknown member "nopeStatus"'))).toBe(true);
+  });
+
+  it("names a hoisted query's status, and only the query's", () => {
+    const tree = (expr: string) => ({
+      type: 'Column',
+      $queries: { tasks: { entity: 'TaskBlock' } },
+      children: [{ type: 'we-text', props: { text: { $: expr } } }],
+    });
+    expect(unknown(validateSemantic(tree('answered(local.tasksStatus)'), ctx()))).toHaveLength(0);
+    expect(unknown(validateSemantic(tree('local.tasksLoaded'), ctx())).length).toBeGreaterThan(0);
   });
 });
 
@@ -877,6 +916,23 @@ describe('$each validation', () => {
     const eachErrors = result.errors.filter((e) => e.message.includes('$each'));
     expect(eachErrors).toHaveLength(0);
   });
+
+  it('warns when the item is named for what a handler is given', () => {
+    // A row named `event` reads as the click inside the row's onClick, so `event.id` is undefined.
+    for (const as of ['event', 'result', 'arg']) {
+      const row = { type: 'we-button', props: { onClick: { $setLocal: 'picked', value: { $: `${as}.id` } } } };
+      const result = validateSemantic({ type: '$each', props: { source: [], as }, children: [row] }, ctx());
+      const hidden = result.errors.filter((e) => e.path.endsWith('props.as'));
+      expect(hidden).toHaveLength(1);
+      expect(hidden[0]!.severity).toBe('warning');
+    }
+  });
+
+  it('leaves an item named event alone when no handler reads it', () => {
+    const row = { type: 'we-text', props: { text: { $: 'event.title' } } };
+    const result = validateSemantic({ type: '$each', props: { source: [], as: 'event' }, children: [row] }, ctx());
+    expect(result.errors.filter((e) => e.path.endsWith('props.as'))).toHaveLength(0);
+  });
 });
 
 describe('composed validation', () => {
@@ -898,7 +954,7 @@ describe('composed validation', () => {
       $defs[`d${i}`] = { type: 'Column', children: [use, use] };
     }
     const template = {
-      schemaVersion: 2,
+      schemaVersion: TEMPLATE_SCHEMA_VERSION + 1,
       meta: { name: 'Test', description: 'test', icon: 'test' },
       type: 'Column',
       $defs,
@@ -907,7 +963,11 @@ describe('composed validation', () => {
     const result = validateSchema(template, ctx());
     expect(result.valid).toBe(false);
     expect(result.errors).toEqual([
-      { path: 'schemaVersion', message: expect.stringContaining('template format 2'), severity: 'error' },
+      {
+        path: 'schemaVersion',
+        message: expect.stringContaining(`template format ${TEMPLATE_SCHEMA_VERSION + 1}`),
+        severity: 'error',
+      },
     ]);
   });
 
@@ -925,27 +985,19 @@ describe('composed validation', () => {
 });
 
 describe('$resetLocal', () => {
-  it('takes "$scope" and refuses a field name', () => {
+  it('takes "$scope" or a field in scope, and refuses a field nothing declares', () => {
     const node = (value: string) => ({
       type: 'Column',
       $localState: { email: { type: 'string', initial: '' } },
       children: [{ type: 'we-button', props: { onClick: { $resetLocal: value } } }],
     });
-    expect(validateSemantic(node('$scope'), ctx()).errors.filter((e) => e.message.includes('$resetLocal'))).toEqual([]);
-    const refused = validateSemantic(node('email'), ctx()).errors.filter((e) => e.path.endsWith('.$resetLocal'));
-    expect(refused).toEqual([
-      {
-        path: expect.stringContaining('onClick'),
-        message: expect.stringContaining('takes only "$scope"'),
-        severity: 'error',
-      },
+    const resetErrors = (value: string) =>
+      validateSemantic(node(value), ctx()).errors.filter((e) => e.path.endsWith('.$resetLocal'));
+    expect(resetErrors('$scope')).toEqual([]);
+    expect(resetErrors('email')).toEqual([]);
+    expect(resetErrors('missing')).toEqual([
+      { path: expect.stringContaining('onClick'), message: expect.stringContaining('"missing"'), severity: 'error' },
     ]);
-    const structural = validateSchema(
-      { schemaVersion: 1, meta: { name: 'T', description: 'd', icon: 'i' }, ...node('email') },
-      ctx(),
-    );
-    expect(structural.valid).toBe(false);
-    expect(structural.errors.map((e) => e.message).join('\n')).toContain('takes only "$scope"');
   });
 });
 
@@ -1120,79 +1172,134 @@ describe('$if in a handler position', () => {
   });
 });
 
-describe('WE-host-only store members', () => {
+describe("WE's own app contracts", () => {
   const template = (children: unknown[], meta: Record<string, unknown> = {}) => ({
     type: 'Column',
     schemaVersion: 1,
     meta: { name: 'T', description: '', icon: 'x', ...meta },
     children,
   });
-  const notes = (schema: unknown, context = withHostOnlyReport(ctx())) =>
-    validateSemantic(schema, context).errors.filter((e) => e.severity === 'info');
+  const errors = (schema: unknown, context: ValidationContext = ctx()) =>
+    validateSemantic(schema, context).errors.filter((e) => e.severity === 'error');
 
-  it('says nothing unless asked', () => {
-    const schema = template([{ type: 'we-text', children: [{ $: 'sessionStore.bootState' }] }]);
-    expect(validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'info')).toEqual([]);
-  });
-
-  it('says nothing about a member written under its profile namespace', () => {
-    const schema = template([
-      { type: 'we-text', children: [{ $: 'navigation.currentPath' }] },
-      { type: 'we-button', props: { onClick: { $invoke: 'navigation.navigate', args: ['~/'] } } },
-    ]);
-    expect(notes(schema)).toEqual([]);
-  });
-
-  it('reports the rest once for the schema, counted, naming a neutral equivalent where there is one', () => {
-    const schema = template([
-      { type: 'we-text', children: [{ $: 'sessionStore.bootState' }] },
-      { type: 'we-text', children: [{ $: "sessionStore.bootState == 'ready' ? count(spaceStore.taskStates) : 0" }] },
-    ]);
-    const found = notes(schema);
-    expect(found).toHaveLength(1);
-    expect(found[0].path).toBe('');
-    expect(found[0].message).toContain('3 uses of 2 store members');
-    expect(found[0].message).toContain("spaceStore.taskStates → a $query of 'TaskState'");
-    expect(found[0].message).toContain('sessionStore.bootState ×2');
-  });
-
-  it('refuses a profile member named under the store that holds it, naming the namespace', () => {
+  it('refuses a contract member named under the store that holds it, naming the namespace', () => {
     const schema = template([
       { type: 'we-text', children: [{ $: 'routeStore.currentPath' }] },
       { type: 'we-button', props: { onClick: { $invoke: 'routeStore.navigate', args: ['~/'] } } },
     ]);
-    const errors = validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'error');
-    expect(errors.map((e) => e.message)).toEqual([
+    expect(errors(schema).map((e) => e.message)).toEqual([
       expect.stringContaining(
-        'routeStore.currentPath is not reachable under its store: it is a profile member, written navigation.currentPath',
+        'routeStore.currentPath is not reachable under its store: it is a contract member, written navigation.currentPath',
       ),
       expect.stringContaining(
-        'routeStore.navigate is not reachable under its store: it is a profile member, written navigation.navigate',
+        'routeStore.navigate is not reachable under its store: it is a contract member, written navigation.navigate',
       ),
     ]);
+  });
+
+  it("refuses a member of WE's own named under its store, naming its app contract's name", () => {
+    const schema = template([{ type: 'we-text', children: [{ $: 'sessionStore.bootState' }] }]);
+    expect(errors(schema).map((e) => e.message)).toEqual([
+      expect.stringContaining(
+        'sessionStore.bootState is not reachable under its store: it is a contract member, written weApp.session.bootState',
+      ),
+    ]);
+  });
+
+  it('reads and calls a member under weApp.<area>, in a template written for WE', () => {
+    const schema = template([
+      { type: 'we-text', children: [{ $: "weApp.session.bootState == 'ready'" }] },
+      { type: 'we-button', props: { onClick: { $invoke: 'weApp.chrome.setCreateSpaceOpen', args: [true] } } },
+    ]);
+    expect(errors(schema)).toEqual([]);
+  });
+
+  it('refuses an area WE does not have, and a member its area does not hold', () => {
+    const schema = template([
+      { type: 'we-text', children: [{ $: 'weApp.nowhere.thing' }] },
+      { type: 'we-text', children: [{ $: 'weApp.session.notAMember' }] },
+      { type: 'we-button', props: { onClick: { $invoke: 'weApp.session.notAnAction' } } },
+    ]);
+    expect(errors(schema)).toHaveLength(3);
   });
 
   it('leaves a store a schema declares for itself alone, whatever the host keeps under the name', () => {
     const schema = template([{ type: 'we-text', children: [{ $: 'routeStore.currentPath' }] }], {
       stores: { routeStore: { state: ['currentPath'] } },
     });
+    expect(errors(schema)).toEqual([]);
+  });
+
+  describe('in a template that says what it requires', () => {
+    const uses = [
+      { type: 'we-text', children: [{ $: 'weApp.session.bootState' }] },
+      { type: 'we-text', children: [{ $: "currentDataset ? 'in a space' : ''" }] },
+    ];
+
+    it('must list each app contract it names, as it lists any contract', () => {
+      const found = errors(template(uses, { requires: { catalogs: { core: '^1' }, contracts: [] } }));
+      expect(found.map((e) => e.path)).toEqual(['meta.requires.contracts']);
+      expect(found[0].message).toContain('a member of the "we://app/session" contract');
+    });
+
+    it('is valid listing it, which says the template needs WE', () => {
+      expect(
+        errors(template(uses, { requires: { catalogs: { core: '^1' }, contracts: ['we://app/session'] } })),
+      ).toEqual([]);
+    });
+  });
+
+  describe('a built-in template', () => {
+    it('must declare what it requires', () => {
+      const found = requiresIssues(template([]), asBuiltIn(ctx()));
+      expect(found).toHaveLength(1);
+      expect(found[0].message).toContain('write meta.requires.contracts');
+      expect(
+        requiresIssues(template([], { requires: { catalogs: { core: '^1' }, contracts: [] } }), asBuiltIn(ctx())),
+      ).toEqual([]);
+    });
+
+    it('is exempt when it is an app, or a fragment', () => {
+      expect(requiresIssues(template([], { role: 'app' }), asBuiltIn(ctx()))).toEqual([]);
+      expect(requiresIssues({ type: 'Column' }, asBuiltIn(ctx()))).toEqual([]);
+    });
+  });
+});
+
+describe('a view slot', () => {
+  const ctx = () => buildValidationContext(makeContext());
+  const meta = { name: 't', description: '', icon: 'x' };
+  const slot = (props: Record<string, unknown>) => ({
+    schemaVersion: 1,
+    meta,
+    type: 'Column',
+    children: [{ type: '$viewSlot', props }],
+  });
+  const errorsAt = (schema: unknown, at: string) =>
+    validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'error' && e.path.includes(at));
+
+  it('accepts a slot with an id, a type, a subject and a default that reads the subject', () => {
+    const schema = slot({
+      id: 'flow',
+      accepts: { subject: 'record', entity: 'Workflow' },
+      subject: { $: "{ type: 'record', entity: 'Workflow', id: 'x' }" },
+      default: { type: 'we-text', children: [{ $: 'subject.id' }] },
+    });
     expect(validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'error')).toEqual([]);
   });
 
-  it('is advice: the schema stays valid', () => {
-    const schema = template([{ type: 'we-text', children: [{ $: 'sessionStore.bootState' }] }]);
-    expect(validateSemantic(schema, withHostOnlyReport(ctx())).valid).toBe(true);
+  it('says what a slot is missing, since a malformed one expands to nothing', () => {
+    const schema = slot({ id: 'Flow!', accepts: { subject: 'page' } });
+    expect(errorsAt(schema, 'props.id')).toHaveLength(1);
+    expect(errorsAt(schema, 'props.accepts')).toHaveLength(1);
+    expect(errorsAt(schema, 'props.subject')).toHaveLength(1);
   });
 
-  it('leaves out stores a schema declares for itself, names that are not stores, and records', () => {
-    const schema = template(
-      [
-        { type: 'we-text', children: [{ $: 'testStore.value' }] },
-        { type: 'we-text', children: [{ $: 'local.name' }] },
-        { type: 'we-button', props: { onClick: { $invoke: 'record.create', args: ['TaskBlock', {}] } } },
-      ],
-      { stores: { testStore: { state: ['value'] } } },
-    );
-    expect(notes(schema)).toEqual([]);
+  it('lets a view read `subject`, which its slot binds, and nothing else does', () => {
+    const read = { type: 'we-text', children: [{ $: 'subject.id' }] };
+    const view = { schemaVersion: 1, meta: { ...meta, role: 'view' }, type: 'Column', children: [read] };
+    const space = { schemaVersion: 1, meta, type: 'Column', children: [read] };
+    expect(validateSemantic(view, ctx()).errors.filter((e) => e.severity === 'error')).toEqual([]);
+    expect(validateSemantic(space, ctx()).errors.some((e) => e.message.includes('subject'))).toBe(true);
   });
 });

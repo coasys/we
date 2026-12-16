@@ -35,6 +35,7 @@ import {
 
 import { hostPartInputs, hostPartNode, isHostPart } from './hostParts';
 import { moduleRegistry } from './moduleRegistry';
+import { slotRegistry } from './slotRegistry';
 
 /**
  * A part by its id: a module's published part, or one of WE's own chrome pieces an app template
@@ -207,6 +208,8 @@ export function resolveParts(node: SchemaNode): SchemaNode | SchemaNode[] {
     through untouched — `lane`, `direction`, `accepts` — and the node is otherwise a leaf.
   */
   if (node.type === '$panels') return { ...node, type: 'PanelLane' };
+  // A `$page` the same way: it reads the template's routes and bag, which only a host component reaches.
+  if (node.type === '$page') return { ...node, type: 'PageOutlet' };
 
   if (node.type === '$part') {
     const props = (node.props ?? {}) as { id?: unknown; subject?: unknown; inputs?: unknown };
@@ -230,6 +233,26 @@ export function resolveParts(node: SchemaNode): SchemaNode | SchemaNode[] {
       children,
     });
 
+    /*
+      WE's own part, drawn by `HostPartBody` with WE's own grants rather than spliced into the tree
+      that placed it. Grants follow authorship: an installed app's bag is narrower than chrome, and
+      the sign-in form it places names AI setup members the app itself may not. The placement's
+      inputs go with it as a prop, so they are worked out with the placing tree's bag and reach the
+      part only as values.
+    */
+    if (isHostPart(id)) {
+      return frame([
+        {
+          type: 'HostPartBody',
+          props: {
+            part: id,
+            ...(node.id ? { at: node.id } : {}),
+            ...(props.inputs && typeof props.inputs === 'object' ? { inputs: props.inputs } : {}),
+          },
+        } as SchemaNode,
+      ]);
+    }
+
     const part = partOf(id);
     if (!part) {
       warnUnknown(id);
@@ -242,8 +265,13 @@ export function resolveParts(node: SchemaNode): SchemaNode | SchemaNode[] {
     */
     const subject = part.whileShown && part.subject ? (subjectExpression(props.subject) ?? part.subject) : undefined;
 
-    // Recursive: a part may itself be composed of parts, which is how a module's own panel is built.
-    const expanded = resolveParts(instantiate(node, part));
+    /*
+      Recursive: a part may itself be composed of parts, which is how a module's own panel is built.
+      Its `$slot` markers are filled first, as a panel's are (`PanelHost`): the call stage placed on
+      a page carries the control bar's anchors, and an unfilled marker is an unknown component.
+    */
+    const filled = slotRegistry.resolve(instantiate(node, part));
+    const expanded = (Array.isArray(filled) ? filled : [filled]).flatMap((n) => resolveParts(n));
     return frame(Array.isArray(expanded) ? expanded : [expanded], subject);
   }
 
@@ -268,6 +296,21 @@ export function resolveParts(node: SchemaNode): SchemaNode | SchemaNode[] {
     return node;
   }
   return { ...node, children, slots, props, routes } as SchemaNode;
+}
+
+/**
+ * What a placed host part draws, for `HostPartBody`: WE's own node, its nodes given ids worked out from
+ * the placement as a module part's are, and every part inside it expanded. Its inputs are not bound
+ * here — the body hands them in as names, already worked out where they were written.
+ */
+export function hostPartTree(id: string, placementId?: string): SchemaNode | undefined {
+  const node = hostPartNode(id);
+  if (!node) return undefined;
+  const tree = instantiate({ type: '$part', ...(placementId ? { id: placementId } : {}), props: { id } }, { node });
+  const expanded = resolveParts(tree);
+  return Array.isArray(expanded)
+    ? { type: 'Column', props: { styles: { display: 'contents' } }, children: expanded }
+    : expanded;
 }
 
 /**

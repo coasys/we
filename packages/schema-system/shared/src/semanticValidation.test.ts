@@ -1,9 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
 import { describe, expect, it } from 'vitest';
 
 import type { OperationEntry } from './contextTypes';
+import { contextData } from './generated/contextData';
 import {
   asHostChrome,
   buildValidationContext,
@@ -13,9 +11,8 @@ import {
 } from './semanticValidation';
 import type { SchemaNode } from './types';
 
-// The same generated context the CLI reads, loaded the same way — this package deliberately does
-// not depend on `@we/ai-context` (it is a build tool, and the dependency would point the wrong way).
-const contextData = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../ai-context/context.json'), 'utf-8'));
+// The generated context, from this package's own tracked copy: `@we/ai-context` writes it beside its
+// `context.json` from the same object, and this package deliberately does not depend on that build tool.
 const context = buildValidationContext(contextData);
 
 /** Validate a fragment (no `meta`), which is how a section of a template is judged. */
@@ -285,7 +282,7 @@ describe('BlockComposer save handshake', () => {
           type: 'BlockComposer',
           props: {
             onReady: { $setLocal: 'savePost', value: { $: 'event.save' } },
-            onSave: { $invoke: 'spaceStore.createPost', args: [{ $: 'arg' }] },
+            onSave: { $invoke: 'weApp.content.createCardOnCanvas', args: [{ $: 'arg' }, { canvas: 'c1' }] },
           },
         },
       ],
@@ -631,7 +628,7 @@ describe('a dialog asking about what the host asks about anyway', () => {
     ({ type: '$if', props: { condition: { $: 'true' }, then: { type: 'we-modal', children } } }) as SchemaNode;
   const deleteButton = {
     type: 'we-button',
-    props: { onClick: { $invoke: 'spaceStore.deleteCollection', args: ['c1'] } },
+    props: { onClick: { $invoke: 'weApp.spaces.removeSpace', args: ['s1'] } },
   };
 
   it('warns about a confirmation in front of a delete', () => {
@@ -1077,5 +1074,80 @@ describe('children that are never drawn', () => {
   it("accepts a $slot in a fragment, which may be a module's chrome", () => {
     const node = { type: 'Row', children: [{ type: '$slot', props: { anchor: 'call-controls' } }] } as SchemaNode;
     expect(messages(node, 'error')).toEqual([]);
+  });
+});
+
+describe('leaveGuard', () => {
+  const form = (leaveGuard: unknown): SchemaNode =>
+    ({
+      type: 'Column',
+      $localState: { draft: { type: 'string', initial: '' } },
+      leaveGuard,
+      children: [{ type: 'we-text', children: [{ $: 'local.draft' }] }],
+    }) as SchemaNode;
+
+  it("reads `when` in the node's own scope, its locals included", () => {
+    expect(messages(form({ when: { $: "local.draft != ''" }, message: 'Your note is not saved.' }), 'error')).toEqual(
+      [],
+    );
+  });
+
+  it('judges `when` as an expression, as it would a prop', () => {
+    expect(messages(form({ when: { $: 'local.missing' } }), 'error').join(' ')).toMatch(/missing/);
+  });
+
+  it('refuses a guard with no `when`, and a message that is not text', () => {
+    expect(messages(form({ message: 'Unsaved' }), 'error').join(' ')).toMatch(/leaveGuard is/);
+    expect(messages(form({ when: true, message: 3 }), 'error').join(' ')).toMatch(/leaveGuard.message is text/);
+  });
+});
+
+describe('the current dataset', () => {
+  it("rejects a field read off currentDataset, the backend's own handle", () => {
+    const node: SchemaNode = {
+      type: '$if',
+      props: { condition: { $: 'space.id == currentDataset.id' }, then: { type: 'we-text', children: ['x'] } },
+    };
+    expect(messages(node, 'error').some((m) => m.startsWith('currentDataset.id:'))).toBe(true);
+  });
+
+  it('accepts currentDataset as a value', () => {
+    const node: SchemaNode = {
+      type: '$if',
+      props: { condition: { $: 'currentDataset' }, then: { type: 'we-text', children: ['x'] } },
+    };
+    expect(messages(node, 'error').filter((m) => m.startsWith('currentDataset'))).toEqual([]);
+  });
+});
+
+describe('$page', () => {
+  const template = (children: SchemaNode[]) =>
+    ({ meta: { name: 'T', description: 'd', icon: 'bug' }, type: 'Column', children }) as SchemaNode;
+  const inPanel = (page: SchemaNode) =>
+    ({
+      ...template([]),
+      meta: { name: 'T', description: 'd', icon: 'bug', panels: [{ id: 'page', node: page }] },
+    }) as SchemaNode;
+  const pageErrors = (node: SchemaNode) => messages(node, 'error').filter((m) => m.includes('$page'));
+
+  it('is accepted in a panel, with a path from the panel’s inputs or a string', () => {
+    expect(
+      pageErrors(
+        inPanel({ type: '$page', props: { path: { $: 'panel.inputs.path' }, query: { $: 'panel.inputs.query' } } }),
+      ),
+    ).toEqual([]);
+    expect(pageErrors(inPanel({ type: '$page', props: { path: '/space/abc/calls' } }))).toEqual([]);
+  });
+
+  it('needs a path, which would otherwise open at the template’s root', () => {
+    expect(pageErrors(inPanel({ type: '$page' }))).toEqual([expect.stringContaining('needs a "path"')]);
+    expect(pageErrors(inPanel({ type: '$page', props: { path: '' } }))).toEqual([
+      expect.stringContaining('needs a "path"'),
+    ]);
+  });
+
+  it('belongs in a panel: the template’s own flow draws its routes with $routes', () => {
+    const node = { ...template([]), children: [{ type: '$page', props: { path: '/x' } }] } as SchemaNode;
+    expect(pageErrors(node)).toEqual([expect.stringContaining('belongs in a panel')]);
   });
 });

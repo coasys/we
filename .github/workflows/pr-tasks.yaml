@@ -94,6 +94,9 @@ jobs:
             scripts/ad4m-pin.test.mjs
             scripts/ad4m-gate.mjs
             scripts/ad4m-gate.test.mjs
+            # The Rust manifests that pin ad4m (`RUST_MANIFESTS` in the reader): its tests read them.
+            apps/we-tauri/src-tauri/Cargo.toml.template
+            apps/we-mobile/rust/Cargo.toml
           sparse-checkout-cone-mode: false
       # The reader's and the gate's own tests, here because the root has no test runner to put them
       # in — and a reader that silently misread a pin would admit the wrong ad4m everywhere at once.

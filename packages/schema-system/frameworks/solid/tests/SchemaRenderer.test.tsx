@@ -234,10 +234,10 @@ describe('SchemaRenderer', () => {
     const InputComp = (props: any) => <input data-testid="input" value={props.value} />;
     const registry: ComponentRegistry = { InputComp };
     // Tagged, as a real bag's state accessors are — an expression reads only tagged accessors.
-    const stores = { spaceStore: { spaceList: markReactive(() => [{ uuid: 'abc', name: 'My Space' }]) } };
+    const stores = { spaceStore: { spaces: markReactive(() => [{ uuid: 'abc', name: 'My Space' }]) } };
     const node: SchemaNode = {
       type: '$each',
-      props: { items: { $: 'spaceStore.spaceList' }, as: 'space' },
+      props: { items: { $: 'spaceStore.spaces' }, as: 'space' },
       children: [
         {
           type: 'div',
@@ -254,10 +254,10 @@ describe('SchemaRenderer', () => {
   it('reads an initial string starting with $ as text, even where it names a bound value', () => {
     const InputComp = (props: any) => <input data-testid="input" value={props.value} />;
     const registry: ComponentRegistry = { InputComp };
-    const stores = { spaceStore: { spaceList: markReactive(() => [{ uuid: 'abc', name: 'My Space' }]) } };
+    const stores = { spaceStore: { spaces: markReactive(() => [{ uuid: 'abc', name: 'My Space' }]) } };
     const node: SchemaNode = {
       type: '$each',
-      props: { items: { $: 'spaceStore.spaceList' }, as: 'space' },
+      props: { items: { $: 'spaceStore.spaces' }, as: 'space' },
       children: [
         {
           type: 'div',

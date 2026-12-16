@@ -24,9 +24,9 @@
  * them and reports both directions of drift — a member with no description, and a description for a
  * member that no longer exists.
  */
-import { type ObjectLiteralExpression, Project, SyntaxKind } from 'ts-morph';
+import { Project, SyntaxKind } from 'ts-morph';
 
-import type { SourceEntry, StateMemberMeta } from '../types.js';
+import type { StateMemberMeta } from '../types.js';
 
 export interface ExtractedStore {
   /** As a template names it — `SpaceStore` → `spaceStore`. */
@@ -82,56 +82,10 @@ function isAction(typeText: string): boolean {
   const [, params, returns] = fn;
   if (params.trim()) return true;
   const r = returns.trim();
-  // No accessor answers with a promise: `saveEditingTheme: () => Promise<ThemeData | null>` is a
+  // No accessor answers with a promise: `persistCurrentTemplate: () => Promise<void>` is a
   // command that happens to return what it saved, and filing it as state described it as a value.
   if (r.startsWith('Promise<')) return true;
   return r === 'void' || r === 'unknown';
-}
-
-/**
- * The functions the host lends to expressions — `hostSources` in `shared/sources/index.ts`.
- *
- * Read from the registry rather than declared again here, for the reason the plugin catalogues
- * are: a name the generated context does not carry is one an author has to already know, and a
- * second list would drift from the first.
- */
-export function extractHostSources(registryFile: string): SourceEntry[] {
-  const project = new Project({ skipAddingFilesFromTsConfig: true });
-  const file = project.addSourceFileAtPath(registryFile);
-
-  const decl = file.getVariableDeclaration('hostSources');
-  const list = decl?.getInitializerIfKind(SyntaxKind.ArrayLiteralExpression);
-  if (!list) throw new Error(`could not read hostSources from ${registryFile}`);
-
-  const text = (literal: ObjectLiteralExpression, name: string): string => {
-    const initializer = literal.getProperty(name);
-    if (!initializer || !initializer.isKind(SyntaxKind.PropertyAssignment)) return '';
-    const value = initializer.getInitializer();
-    if (value?.isKind(SyntaxKind.StringLiteral) || value?.isKind(SyntaxKind.NoSubstitutionTemplateLiteral)) {
-      return value.getLiteralText();
-    }
-    return '';
-  };
-
-  const entries: SourceEntry[] = [];
-  for (const element of list.getElements()) {
-    if (!element.isKind(SyntaxKind.ObjectLiteralExpression)) continue;
-    const params = element.getProperty('params');
-    const paramList = params?.isKind(SyntaxKind.PropertyAssignment)
-      ? (params
-          .getInitializerIfKind(SyntaxKind.ArrayLiteralExpression)
-          ?.getElements()
-          .map((p) => (p.isKind(SyntaxKind.StringLiteral) ? p.getLiteralText() : ''))
-          .filter(Boolean) ?? [])
-      : [];
-    entries.push({
-      name: text(element, 'name'),
-      params: paramList,
-      doc: text(element, 'doc'),
-      example: text(element, 'example'),
-    });
-  }
-  return entries.filter((entry) => entry.name);
 }
 
 /**
@@ -170,8 +124,8 @@ export function extractDestructiveMembers(surfaceFile: string): Map<string, Set<
 /**
  * The capability group `templateSurface.ts` grants each member under, per store — the first string
  * its classification names (`state('session')`, `hereOnly('space-settings', 2)`). Wiring has none.
- * What the validator sorts a template's WE-host-only uses by, so the report says which kind of host
- * state a template leans on rather than only how much.
+ * What the schema CLI sorts a template's uses of WE's app contracts by, so the report says which kind
+ * of host state a template leans on rather than only how much.
  */
 export function extractMemberGroups(surfaceFile: string): Map<string, Map<string, string>> {
   const project = new Project({ skipAddingFilesFromTsConfig: true });
@@ -199,17 +153,28 @@ export function extractMemberGroups(surfaceFile: string): Map<string, Map<string
 }
 
 /**
- * Where the host keeps each capability profile member, read from `PROFILE_HOMES` in
+ * Where the host keeps each host contract member, read from `CONTRACT_HOMES` in
  * `templateSurface.ts`: by namespace, the store holding each member. The bag reaches those members
  * under the namespace only, so the generated context moves them there from their stores.
  */
 export function extractProfileHomes(surfaceFile: string): Map<string, Map<string, string>> {
   const project = new Project({ skipAddingFilesFromTsConfig: true });
   const file = project.addSourceFileAtPath(surfaceFile);
-  const table = file.getVariableDeclaration('PROFILE_HOMES')?.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression);
-  if (!table) throw new Error(`could not read PROFILE_HOMES from ${surfaceFile}`);
-
   const homes = new Map<string, Map<string, string>>();
+  // The neutral contracts' homes, then WE's own app contracts' (`weApp.<area>`), the same shape.
+  for (const name of ['CONTRACT_HOMES', 'WE_APP_HOMES']) readHomes(file, name, surfaceFile, homes);
+  return homes;
+}
+
+function readHomes(
+  file: ReturnType<Project['addSourceFileAtPath']>,
+  name: string,
+  surfaceFile: string,
+  homes: Map<string, Map<string, string>>,
+): void {
+  const table = file.getVariableDeclaration(name)?.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression);
+  if (!table) throw new Error(`could not read ${name} from ${surfaceFile}`);
+
   for (const namespace of table.getProperties()) {
     if (!namespace.isKind(SyntaxKind.PropertyAssignment)) continue;
     const byMember = new Map<string, string>();
@@ -220,9 +185,8 @@ export function extractProfileHomes(surfaceFile: string): Map<string, Map<string
       for (const member of members)
         if (member.isKind(SyntaxKind.StringLiteral)) byMember.set(member.getLiteralText(), store.getName());
     }
-    homes.set(namespace.getName(), byMember);
+    homes.set(namespace.getName().replace(/^['"]|['"]$/g, ''), byMember);
   }
-  return homes;
 }
 
 /** Members of `TEMPLATE_SURFACE` whose classification's source text passes `test`, per store. */

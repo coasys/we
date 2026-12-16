@@ -15,6 +15,7 @@ import { signUp } from '@we/e2e/executor';
 import { mcpSession } from '@we/e2e/mcp';
 
 import { createSpace } from '../steps/space.mjs';
+import { showCanvas } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical, world } from './context.mjs';
 import { DNA, installDnaThroughUi, expectWorkflows, records, spacePerspective } from './dna.mjs';
 import { untilItem } from './flows.mjs';
@@ -170,12 +171,22 @@ vertical('V5 build flow: an agent over MCP, evidence and a human approval', (v) 
         valuesAt(got, titleField).includes(task.title),
         `the agent reads the ${CLASS}'s ${titleField} "${task.title}" (${addresses(got)})`,
       );
-      await instance(mcp, 'update', {
-        perspective_id: id,
-        class_name: CLASS,
-        base_uri: task.id,
-        properties: { owner: OWNER },
-      });
+      // The tool refuses a write when another one changed the same links meanwhile (Alice's accept,
+      // a sync) and says to try again: so it is asked again, until it writes.
+      await until(
+        () =>
+          instance(mcp, 'update', {
+            perspective_id: id,
+            class_name: CLASS,
+            base_uri: task.id,
+            properties: { owner: OWNER },
+          }).then(
+            () => 'written',
+            (e) => (/try again/.test(e.message) ? e.message : Promise.reject(e)),
+          ),
+        (answer) => answer === 'written',
+        { timeout: 60_000, interval: 1_000, what: 'the agent’s update of the Task’s owner to be written' },
+      );
       const cls = DNA.byName(CLASS);
       await until(
         async () => (await records(perspective, cls)).find((r) => r.id === task.id)?.values.owner,
@@ -183,7 +194,7 @@ vertical('V5 build flow: an agent over MCP, evidence and a human approval', (v) 
         { timeout: 180_000, interval: 2_000, what: "the agent's ownership in Alice's copy" },
       );
       // The class and the owner's name pick this Task out from another card with the same title.
-      // The stub writes a TaskBlock from the same line, and its header reads "Task" too. A substring
+      // The stub writes an ActionItem from the same line, under the same title. A substring
       // of the title would open the Question that contains it, whose inspector offers Decide.
       await openOnCanvas(alice.page, task.title, { type: CLASS, carrying: OWNER });
       await alice.page.getByText(OWNER).first().waitFor({ timeout: 120_000 });
@@ -202,7 +213,7 @@ vertical('V5 build flow: an agent over MCP, evidence and a human approval', (v) 
         what: `the inspector on the ${CLASS} (${FLOW.name} runs on ${FLOW.entities.join(', ')})`,
       },
     );
-    await alice.page.getByRole('button', { name: 'Start a workflow on this' }).first().click({ timeout: 60_000 });
+    await alice.page.getByRole('button', { name: 'Start a flow' }).first().click({ timeout: 60_000 });
     await until(
       async () => offeredWorkflows(alice.page),
       (names) => names.includes(FLOW.name),
@@ -331,10 +342,11 @@ vertical('V5 build flow: an agent over MCP, evidence and a human approval', (v) 
         .waitFor({ state: 'detached', timeout: 120_000 });
       // The record's card on the canvas names its workflow and the state it is in: "Build · Shipped".
       await openSpacePath(alice.page, shared);
-      await alice.page.getByRole('button', { name: 'Canvas', exact: true }).click();
-      const canvas = alice.page.locator('.we-graph');
-      await canvas.getByText(task.title).first().waitFor({ timeout: SLOW });
-      await canvas.getByText(`${FLOW.name} · ${SHIPPED}`).first().waitFor({ timeout: 60_000 });
+      await showCanvas(alice.page);
+      // The space's canvas holds what the call found, in its tray until somebody places it. A call is
+      // not a card there.
+      await alice.page.getByText(task.title).first().waitFor({ timeout: SLOW });
+      await alice.page.getByText(`${FLOW.name} · ${SHIPPED}`).first().waitFor({ timeout: 60_000 });
       // Three 120 s reads of the flow, a 120 s wait for the ask to go, the page load and the canvas.
     },
     { timeout: SLOW + 600_000 },

@@ -1,33 +1,17 @@
-import { readBootSnapshot } from '@shared/bundles/bootSnapshot';
 import { readDeviceApp } from '@shared/bundles/deviceApp';
-import { offeredInPickers } from '@shared/devOnlyOffers';
-import { appTemplateRegistry } from '@shared/registries/appTemplates';
-import { seedBundleAppId, seedBundleApps } from '@shared/registries/seedBundles';
-import { devOnlyThemeIds, isValidThemeKey, themeRegistry } from '@shared/registries/themeRegistry';
-import { getSeed } from '@shared/seedRegistry';
-import { createLibraryFlow, type InstallDestination, type LibraryEntity } from '@shared/stores/libraryFlow';
-import type { NewRecord } from '@we/backend-shared';
+import { isValidThemeKey, themeRegistry } from '@shared/registries/themeRegistry';
+import type { EditorTheme, ThemeLibraryPort } from '@we/editor/session';
 import type { ThemeData } from '@we/entities';
-import {
-  AGENT_DEFAULT,
-  asFileField,
-  decodeFileAsString,
-  FOLLOW_SPACE,
-  modelToThemeData,
-  type Predictions,
-  Theme,
-} from '@we/entities';
+import { FOLLOW_SPACE, type Predictions, Theme } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { BundleTheme, DisplayPreferences, ThemeOverrides } from '@we/schema-shared';
 import {
   parseOverrides,
   readThemeSettings,
   reconcileSurfaces,
-  registerNamedThemes,
   setDisplayPreferences,
   // Aliased: the store has a `templateThemeId` of its own, the id the template surface is asking for.
   templateThemeId as themeOfTemplate,
-  THEME_SCHEMA_VERSION,
   themeParametersToStyle,
   themeSides,
 } from '@we/schema-shared';
@@ -36,14 +20,22 @@ import { sanitiseCss } from '@we/themes/sanitiseCss';
 
 import { distinctSignal } from '../distinctSignal';
 import type { PlatformDocument, PlatformPort, PlatformStorage } from '../platform/port';
-import { safeMode } from '../safeMode';
-import { overrideOptions, type SpaceAppearance, type SpaceOverride, themeResolutionInputOf } from '../spaceAppearance';
-import { resolveSpaceTheme, type SpaceThemeHiddenBy, spaceThemeHiddenBy as hiddenBy } from '../themeResolution';
+import type { SafeModePlatform } from '../safeMode';
+import type { SpaceThemeHiddenBy } from '../themeResolution';
 import type { Toasts } from '../toasts';
+import type { Appearance } from './appearance';
 import type { DatasetStore } from './DatasetStore';
-import type { SessionStore } from './SessionStore';
+import type { TemplateStore } from './TemplateStore';
+import { createThemeChoice, getInitialThemeId, THEME_KEY, type ThemeChoice } from './theme/choice';
+import {
+  createThemeLibrary,
+  registryToThemeData,
+  type ThemeLibrary,
+  type ThemeLibraryDeps,
+  withTheme,
+} from './theme/library';
+import { themeFiles } from './theme/themeFiles';
 
-const THEME_KEY = 'we.theme';
 /*
   The two halves of "Follow system", cached the same way the current theme is.
 
@@ -89,18 +81,6 @@ export type ThemeManagementItem = {
   isDefault: boolean;
 };
 
-export type EditingTheme = ThemeData & {
-  isDirty: boolean;
-};
-
-/** What the theme store reads of the templates — see `ThemeStore.provideTemplates`. */
-export interface ThemeTemplates {
-  /** The first theme the app in use names, when it should stand in for the agent's default. */
-  appTheme: () => string | undefined;
-  /** The template on screen. */
-  onScreen: () => { id?: string; meta?: { themeId?: string; themeIds?: string[] } } | undefined;
-}
-
 export interface ThemeStore {
   // State
   builtInThemes: Accessor<ThemeData[]>;
@@ -113,27 +93,16 @@ export interface ThemeStore {
   currentTheme: Accessor<ThemeData>;
   defaultThemeId: Accessor<string>;
   themeManagementList: Accessor<ThemeManagementItem[]>;
-  editingTheme: Accessor<EditingTheme | null>;
+  /**
+   * The draft of a theme being edited, worn in place of the saved theme while it is edited, or null.
+   * The editing session sets it (`ThemeLibraryPort.preview`); this store only wears it.
+   */
+  previewTheme: Accessor<ThemeData | null>;
   operationLoading: Accessor<string | null>;
-  registerHistoryCallbacks: (callbacks: { onEntry: (snapshot: EditingTheme) => void; onClear: () => void }) => void;
-  applySnapshot: (snapshot: EditingTheme) => Promise<void>;
 
   // Actions
   setCurrentTheme: (themeId: string) => void;
   setDefaultTheme: (themeId: string) => Promise<boolean>;
-  /**
-   * Lend this store what it needs of the templates: the theme the app in use offers first, which
-   * stands in for the agent's default until they choose one, and the template on screen, whose
-   * suggested theme a space's theme resolution reads. `TemplateStore` knows both and is composed
-   * after this store, so it hands them back — the same arrangement as
-   * `appStore.provideInstalledModules`.
-   */
-  provideTemplates: (templates: ThemeTemplates) => void;
-  /**
-   * Lend this store the spaces' records and this agent's overrides for them, which the space store
-   * holds and is composed after this store to lend. See `spaceAppearance.ts`.
-   */
-  provideSpaceAppearance: (appearance: SpaceAppearance) => void;
   /** Options for the per-space theme override picker, including a "follow the space" entry. */
   themeOverrideOptions: Accessor<{ label: string; value: string }[]>;
   /**
@@ -156,21 +125,6 @@ export interface ThemeStore {
   /** Drop the theme pin for the space on screen, returning it to whatever would otherwise apply. */
   clearSpaceThemePin: () => Promise<void>;
   /**
-   * The role the theme editor should jump to, kebab-case, or empty.
-   *
-   * Set by whatever sent somebody to the panel — the inspector's role readout, chiefly, where the
-   * whole gesture is "this colour is wrong, take me to it". Without it the jump lands at the top of
-   * a panel holding some forty roles with nothing marking the one you came for, which is a worse
-   * answer than not offering the jump.
-   *
-   * Notifies on every set, including a repeat of the same role: clicking the same chip twice is a
-   * person saying "again, I lost it", and a signal that dedupes would answer the second click with
-   * silence.
-   */
-  focusedRole: Accessor<string>;
-  /** Ask the theme editor to reveal a role. Kebab-case, as a schema and the readout spell it. */
-  focusRole: (role: string) => void;
-  /**
    * Which two themes "Follow system" chooses between, and the ids currently on each side.
    *
    * `light`/`dark` are the ids as *chosen*, empty for a side left at the built-in — what the control
@@ -185,8 +139,6 @@ export interface ThemeStore {
    * theme that has both sides (`ThemeOverrides.light`/`dark`); a theme with one look ignores it.
    */
   themeMode: Accessor<ThemeMode>;
-  /** The side worn right now — `themeMode`, with `system` answered by the machine. */
-  themeSide: Accessor<'light' | 'dark'>;
   /** The sides the theme on screen carries — what decides whether a Light / Dark / System choice is offered. */
   currentThemeSides: Accessor<('light' | 'dark')[]>;
   /** Choose the side, for this agent everywhere. */
@@ -262,23 +214,12 @@ export interface ThemeStore {
   restorePersonalTheme: () => void;
   /** Clear the scoped space theme without restoring the personal theme (used when entering a space with no default theme). */
   clearSpaceTheme: () => void;
-  startEditing: (themeId?: string) => void;
   /**
-   * Change the base preset while editing. Takes the new preset's polarity and lightness range so
-   * its natural light/dark mode shows through, then repopulates the rest from the preset's computed
-   * CSS so the panel's controls reflect reality.
+   * Make a theme — a copy of `sourceId` when given — in the agent's library or the space on screen,
+   * and put it on screen. Resolves to its id, or empty when it could not be made. Editing it is the
+   * editor's: what the host's naming dialog calls next.
    */
-  changeBasePreset: (preset: string | undefined) => void;
-  updateEditingOverrides: (overrides: Partial<ThemeOverrides>) => void;
-  updateEditingCss: (css: string) => void;
-  updateEditingMeta: (fields: { name?: string; icon?: string }) => void;
-  cancelEditing: () => void;
-  createAndStartEditing: (
-    name: string,
-    icon: string,
-    sourceId?: string,
-    destination?: 'personal' | 'space',
-  ) => Promise<boolean>;
+  createTheme: (name: string, icon: string, sourceId?: string, destination?: 'personal' | 'space') => Promise<string>;
   /**
    * The naming dialog for a new theme or a fork of one, while it is open: the theme forked (empty for
    * a new one) and what the copy starts as. The host draws the dialog, as it draws the template one,
@@ -290,8 +231,6 @@ export interface ThemeStore {
   startThemeFork: (sourceId?: string) => void;
   /** Close it without making anything. */
   cancelThemeFork: () => void;
-  saveEditingTheme: () => Promise<ThemeData | null>;
-  saveEditingThemeAs: (name: string, icon: string) => Promise<ThemeData | null>;
   deleteTheme: (themeId: string) => Promise<void>;
   installFromMarketplace: (marketplaceThemeId: string) => Promise<void>;
   /**
@@ -304,7 +243,6 @@ export interface ThemeStore {
    * installing it for yourself. The counterpart to `templateStore.installToSpace`.
    */
   installToSpace: (marketplaceThemeId: string) => Promise<void>;
-  uninstallTheme: (themeId: string) => Promise<void>;
   deleteMarketplaceTheme: (themeId: string) => Promise<void>;
   publishToMarketplace: (options: {
     name: string;
@@ -314,34 +252,12 @@ export interface ThemeStore {
     screenshots: File[];
   }) => Promise<boolean>;
   publishToSpace: (datasetId: string, spaceName: string) => Promise<boolean>;
-  loadInstalledThemes: () => Promise<void>;
-  refreshSpaceThemes: () => Promise<void>;
   /**
    * Make sure any theme a schema names by `theme: { themeName }` has its stylesheet in the document.
    *
    * Call with a schema before rendering it; idempotent, and safe to call repeatedly.
    */
   requestNamedThemes: (schema: unknown) => void;
-}
-
-function registryToThemeData(key: string): ThemeData {
-  const t = themeRegistry[key] ?? { name: key, icon: 'palette', css: null, overrides: null };
-  return {
-    id: key,
-    slug: key,
-    name: t.name,
-    icon: t.icon,
-    origin: 'built-in',
-    version: 1,
-    overrides: t.overrides ? JSON.stringify(t.overrides) : null,
-    css: t.css,
-  };
-}
-
-function encodeToFileData(content: string, name: string, mimeType: string) {
-  const bytes = new TextEncoder().encode(content);
-  const base64 = btoa(String.fromCharCode(...bytes));
-  return { data_base64: base64, name, file_type: mimeType };
 }
 
 /**
@@ -376,33 +292,6 @@ function collectThemeNames(value: unknown, into = new Set<string>()): Set<string
  * section renders unthemed, which is the failure this feature already had and not a worse one.
  */
 const SAFE_THEME_ID = /^[A-Za-z0-9_-]+$/;
-
-function getInitialThemeId(storage: PlatformStorage): string {
-  const saved = storage.getItem(THEME_KEY);
-  if (saved && !UNCHOSEN_THEME_IDS.has(saved)) return saved;
-  // Nobody has chosen on this device: the app it last ran, else the app the deployment opens in.
-  return readDeviceApp()?.themes?.[0]?.id ?? seedAppThemeId() ?? 'dark';
-}
-
-/**
- * What `AgentSettings.defaultThemeId` holds for an agent who has never chosen: the model's default
- * (`'default'`, which names no theme) or nothing. Read as "no choice", so the app's own theme can
- * stand in for it.
- */
-const UNCHOSEN_THEME_IDS = new Set(['', 'default']);
-
-/** The first theme the deployment's own app names (the seed's `host.ui.app`, or its first bundle's app). */
-function seedAppThemeId(): string | undefined {
-  let appId: string | undefined;
-  try {
-    appId = getSeed().host?.ui?.app || seedBundleAppId;
-  } catch {
-    appId = seedBundleAppId;
-  }
-  if (!appId) return undefined;
-  const app = seedBundleApps[appId] ?? appTemplateRegistry[appId];
-  return themeOfTemplate(app?.meta);
-}
 
 /**
  * The id meaning "whichever of light and dark the operating system is asking for".
@@ -470,15 +359,24 @@ function injectCssString(page: PlatformDocument, id: string, css: string, option
 }
 
 /**
- * The last theme written to the document, so an *edit* can be told from a *switch*.
+ * A writer of themes to one document, which remembers the last theme it wrote so an *edit* can be
+ * told from a *switch*.
  *
  * Editing keeps the theme's id and changes its parameters; switching changes the id. Only the
  * second is a cross-fade — see `ApplyThemeOptions.crossFade`. Without the distinction every frame
  * of a slider drag re-armed a 250ms fade and the primary button spent the whole drag catching up.
+ * Remembered per store, as the document is: two compositions each draw into their own.
  */
-let lastAppliedThemeId: string | null = null;
+function themeWriter(page: PlatformDocument): (theme: ThemeData) => void {
+  let lastAppliedThemeId: string | null = null;
+  return (theme) => {
+    const isSwitch = theme.id !== lastAppliedThemeId;
+    lastAppliedThemeId = theme.id;
+    applyThemeToDOM(page, theme, isSwitch);
+  };
+}
 
-function applyThemeToDOM(page: PlatformDocument, theme: ThemeData) {
+function applyThemeToDOM(page: PlatformDocument, theme: ThemeData, isSwitch: boolean) {
   /*
     The whole theme, both sides included: `applyThemeVars` picks the side from the person's display
     preferences, and from the theme editor's preview of the side being edited. Folding it to one side
@@ -504,8 +402,6 @@ function applyThemeToDOM(page: PlatformDocument, theme: ThemeData) {
     guards against is documented there: clearing `style.cssText` outright also deletes the layout
     variables the shell publishes on the same root.
   */
-  const isSwitch = theme.id !== lastAppliedThemeId;
-  lastAppliedThemeId = theme.id;
   page.applyTheme(overrides, { crossFade: isSwitch });
 
   // Inject the theme's CSS string (component-level rules + any non-parametric vars). Unscoped: this
@@ -548,38 +444,88 @@ export interface ThemeStoreDeps {
   reactivity: ReactivityPort;
   /** The composition's predictions, which say when a default theme is being set before it lands. */
   predictions: Pick<Predictions, 'for' | 'onChange'>;
-  platform: Pick<PlatformPort, 'storage' | 'sessionStorage' | 'matchMedia' | 'document' | 'images'>;
+  platform: Pick<SafeModePlatform, 'location' | 'history' | 'storage' | 'sessionStorage' | 'now'> &
+    Pick<PlatformPort, 'matchMedia' | 'document' | 'images'>;
   toasts: Toasts;
-  sessionStore: Pick<SessionStore, 'devTools' | 'me'>;
   datasetStore: Pick<
     DatasetStore,
     'agentSettings' | 'updateAgentSettings' | 'currentDataset' | 'rootDataset' | 'marketplaceDataset' | 'datasets'
   >;
+  /** The parts built ahead of the template store — see {@link createThemeParts}. */
+  parts: ThemeParts;
+  /** Which theme applies in a space, and the override picker's options — the part shared with the template store. */
+  appearance: Appearance;
+  /** The template on screen, whose suggested theme a space's theme resolution reads. */
+  templateStore: Pick<TemplateStore, 'currentTemplate'>;
+  /** The first theme the app in use names, when it should stand in for the agent's default. */
+  appTheme: () => string | undefined;
 }
 
-export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
+/** The theme store's parts the template store reads, built before it. */
+export interface ThemeParts {
+  library: ThemeLibrary;
+  choice: ThemeChoice;
+}
+
+/**
+ * Build the theme store's library and its choice of theme, ahead of the template store: entering an
+ * app adopts its look, so the template store reads the themes the agent has and sets their default.
+ * The rest of the theme store reads the template store — the app's theme and the template on screen —
+ * so it is built after, from these ({@link createThemeStore}).
+ */
+export function createThemeParts(deps: ThemeLibraryDeps & Pick<ThemeStoreDeps, 'datasetStore'>): ThemeParts {
+  return { library: createThemeLibrary(deps), choice: createThemeChoice(deps) };
+}
+
+/**
+ * How a theme named on a schema node (`theme: { themeName }`) finds its settings, whichever kind of
+ * theme it is: built-ins resolve inside the theme package, installed and space themes only this store
+ * knows. The composition registers it with the theme package (see `wireHost`). Reading `allThemes`
+ * from inside the renderer's effect makes a node's theme re-apply when the theme it names finishes
+ * loading.
+ */
+export function namedThemeLookup(themeStore: Pick<ThemeStore, 'allThemes'>) {
+  return (name: string) => {
+    const named = [...Object.keys(themeRegistry).map(registryToThemeData), ...themeStore.allThemes()].find(
+      (theme) => theme.id === name || theme.slug === name,
+    );
+    return named ? parseOverrides(named.overrides) : undefined;
+  };
+}
+
+/**
+ * The theme store, and what an editing session asks of the themes (`ThemeLibraryPort`): the library a
+ * theme is opened from, wearing a draft, keeping one, and how a theme is drawn — which only this store,
+ * holding the document, can answer.
+ */
+export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; editing: ThemeLibraryPort } {
   const { reactivity, toasts, platform } = deps;
   const { storage, document: page } = platform;
+  const writeTheme = themeWriter(page);
   const { memo, effect, untrack, onCleanup } = reactivity;
-  const session = deps.sessionStore;
   const datasetStore = deps.datasetStore;
   /** A signal that skips a write equal to what it holds, as every signal here did under Solid. */
   const signal = <T>(initial: T) => distinctSignal<T>(reactivity, initial);
 
   /*
-    The theme an agent who has not chosen one wears: the one the app in use offers first, else what
-    this device last wore. Their own choice, once made, always wins — see `UNCHOSEN_THEME_IDS`.
+    The parts built ahead of the template store — the themes this agent has, and the theme chosen —
+    and what was built since: the appearance part, which resolves a space's theme, and the template
+    store, whose app offers a theme and whose template on screen suggests one.
   */
-  const [templates, setTemplates] = signal<ThemeTemplates | null>(null);
-  const provideTemplates = (lent: ThemeTemplates) => setTemplates(lent);
-  const appThemeLookup = () => templates()?.appTheme ?? (() => undefined);
-  const chosenDefaultThemeId = (): string | undefined => {
-    const own = datasetStore.agentSettings()?.defaultThemeId;
-    return own && !UNCHOSEN_THEME_IDS.has(own) ? own : undefined;
-  };
-  const agentDefaultThemeId = (): string => chosenDefaultThemeId() ?? appThemeLookup()() ?? getInitialThemeId(storage);
+  const { library, choice } = deps.parts;
+  const { appearance, templateStore, appTheme } = deps;
+  const { allThemes, builtInThemes, installedThemes, setInstalledThemes, spaceThemes, setSpaceThemes } = library;
+  const { themesLoaded, visibleThemeIds, setVisibleThemeIds, themeRecord, wroteTheme, forgetTheme, flow } = library;
+  const { currentThemeId, setCurrentThemeId, chosenDefaultThemeId, setDefaultTheme } = choice;
+
+  /*
+    The theme an agent who has not chosen one wears: the one the app in use offers first, else what
+    this device last wore. Their own choice, once made, always wins — see
+    `UNCHOSEN_THEME_IDS` in `theme/choice.ts`.
+  */
+  const agentDefaultThemeId = (): string => chosenDefaultThemeId() ?? appTheme() ?? getInitialThemeId(storage);
   /** The themes the device remembers from the app it last ran, for the moments before they load. */
-  const rememberedThemes = readDeviceApp()?.themes ?? [];
+  const rememberedThemes = readDeviceApp(storage)?.themes ?? [];
 
   /*
     "Follow system" is offered as a theme because that is how somebody thinks of it — one more row
@@ -598,16 +544,6 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     css: null,
   });
 
-  /** Every built-in theme this build has — what a theme is looked up in by name. */
-  const registryThemes = (): ThemeData[] => Object.keys(themeRegistry).map(registryToThemeData);
-  /*
-    The ones offered: a showcase theme only while developer tools are showing — see
-    `offeredInPickers`. A space already using one still resolves it, through `registryThemes` in the
-    named-theme lookup below.
-  */
-  const builtInThemes: Accessor<ThemeData[]> = () =>
-    offeredInPickers(registryThemes(), session.devTools(), devOnlyThemeIds);
-
   /**
    * "Follow system", on its own, because it is not one of the built-ins.
    *
@@ -622,38 +558,6 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
    */
   const automaticThemes: Accessor<ThemeData[]> = () => [systemThemeEntry()];
 
-  const [installedThemes, setInstalledThemes] = signal<ThemeData[]>([]);
-  /**
-   * Whether custom themes have been read from the root dataset yet.
-   *
-   * Boot caches the *id* of the theme to wear, which is enough for a built-in — the registry holds
-   * its parameters — and not enough for a custom one, where an id without its record means nothing.
-   * So there is a window on every load where a pinned personal theme is referenced by an id nothing
-   * can answer, and the resolver has to make something up.
-   *
-   * What it made up was `light`, and since the token CSS's `:root` defaults *are* the light theme, a
-   * wrong answer here is maximally visible: dark boot screen, white flash, then the real theme.
-   * Intermittent, because it is a race — sometimes the records arrive first.
-   */
-  const [themesLoaded, setThemesLoaded] = signal(false);
-  // IDs of custom themes visible in pickers (subset of installedThemes)
-  const [visibleThemeIds, setVisibleThemeIds] = signal<Set<string>>(new Set());
-
-  /*
-    The theme the app somebody is in was drawn with last time, until the installed themes have loaded
-    — the other half of `TemplateStore`'s boot snapshot, which brings the templates naming it. Without
-    it the app arrived on time and in the agent's own theme, and changed colour a few seconds later.
-    Loading the real list replaces it; `themesLoaded` is left alone, so nothing else mistakes this
-    for the answer.
-  */
-  effect(() => {
-    if (themesLoaded()) return;
-    const remembered = readBootSnapshot(session.me()?.did)?.themes;
-    if (!remembered?.length) return;
-    setInstalledThemes(remembered);
-    setVisibleThemeIds(new Set(remembered.map((theme) => theme.id)));
-  });
-  const [spaceThemes, setSpaceThemes] = signal<ThemeData[]>([]);
   const systemScheme = createSystemScheme(reactivity, platform);
 
   /*
@@ -683,10 +587,6 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     return datasetStore.updateAgentSettings({ displayPreferences: Object.keys(next).length ? next : null });
   }
   const themeMode = memo<ThemeMode>(() => asThemeMode(displayPreferences().colorScheme));
-  const themeSide = memo<'light' | 'dark'>(() => {
-    const mode = themeMode();
-    return mode === 'system' ? systemScheme() : mode;
-  });
   function setThemeMode(mode: ThemeMode): Promise<boolean> {
     return setDisplayPreference('colorScheme', asThemeMode(mode));
   }
@@ -740,7 +640,6 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     return { light: side('light'), dark: side('dark'), resolved: systemScheme() };
   });
 
-  const [currentThemeId, setCurrentThemeId] = signal<string>(getInitialThemeId(storage));
   /**
    * Whether a space's theme covers the whole window, or only the space's own content.
    *
@@ -761,80 +660,12 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   );
   const [themeScopeOverride, setThemeScopeOverride] = signal<'global' | 'scoped' | null>(null);
   const themeScope = memo<'global' | 'scoped'>(() => themeScopeOverride() ?? themeScopePreference());
-  // Space theme data for the template content area — only populated in scoped mode.
-  const [editingTheme, setEditingTheme] = signal<EditingTheme | null>(null);
-  /**
-   * The spaces' records and this agent's overrides, lent by the space store once it exists. Declared
-   * ahead of the effects, since the one applying the agent's default reads it.
-   */
-  const [appearance, setAppearance] = signal<SpaceAppearance | null>(null);
-
-  // ── History (delegated to the unified EditorStore history) ──
-
-  let pendingSnapshot: EditingTheme | null = null;
-  let applyingHistoryOp = false;
-  let historyCallbacks: { onEntry: (snapshot: EditingTheme) => void; onClear: () => void } | null = null;
-
-  function registerHistoryCallbacks(callbacks: { onEntry: (snapshot: EditingTheme) => void; onClear: () => void }) {
-    historyCallbacks = callbacks;
-  }
-
-  function captureSnapshot() {
-    if (applyingHistoryOp || pendingSnapshot !== null) return;
-    const current = editingTheme();
-    if (!current) return;
-    pendingSnapshot = { ...current };
-  }
-
-  function commitSnapshot() {
-    if (applyingHistoryOp || !pendingSnapshot) return;
-    const s = pendingSnapshot;
-    pendingSnapshot = null;
-    historyCallbacks?.onEntry(s);
-  }
-
-  function clearHistory() {
-    pendingSnapshot = null;
-    historyCallbacks?.onClear();
-  }
-
-  async function applySnapshot(snapshot: EditingTheme): Promise<void> {
-    pendingSnapshot = null;
-    applyingHistoryOp = true;
-    setEditingTheme(snapshot);
-    await saveEditingTheme();
-    applyingHistoryOp = false;
-  }
-
-  const allThemes: Accessor<ThemeData[]> = () => {
-    /*
-      Safe mode: WE's own themes and nothing else. A theme is CSS, and CSS can hide every way out of
-      the app as thoroughly as a template can, so safe mode that kept the chosen theme would be safe
-      from half the problem. Here because every id this store resolves — the one on screen, the
-      agent's default, a template's named themes — is looked up in this list, so leaving the others
-      out of it is leaving them out of everything. The settings page still lists them to delete.
-    */
-    if (safeMode().on) return builtInThemes();
-    /*
-      Only the ones on the visible list, an empty list included. Read as "show everything" when it was
-      empty, hiding the last theme shown brought every hidden one back.
-    */
-    const ids = visibleThemeIds();
-    const visible = installedThemes().filter((t) => ids.has(t.id));
-    return [...builtInThemes(), ...visible, ...spaceThemes()];
-  };
-
   /*
-    A theme named on a schema node (`theme: { themeName }`) finds its settings here, whichever kind of
-    theme it is. Built-ins resolve inside the theme package; installed and space themes only this store
-    knows. Reading `allThemes` from inside the renderer's effect makes a node's theme re-apply when the
-    theme it names finishes loading.
+    The draft of a theme being edited, worn in place of the saved one — on the document in global
+    mode, and in the template's wrapper in scoped mode. The editing session holds the draft and hands
+    every change of it here (`editing.preview`), so what is worn never trails what is edited.
   */
-  registerNamedThemes((name) => {
-    const named = [...registryThemes(), ...allThemes()].find((theme) => theme.id === name || theme.slug === name);
-    return named ? parseOverrides(named.overrides) : undefined;
-  });
-  onCleanup(() => registerNamedThemes(undefined));
+  const [previewTheme, setPreviewTheme] = signal<ThemeData | null>(null);
 
   /**
    * What either half of the pair may be set to, ready for a `we-select`.
@@ -856,74 +687,6 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   const currentTheme: Accessor<ThemeData> = () =>
     allThemes().find((t) => t.id === currentThemeId()) ?? registryToThemeData('light');
 
-  // Map theme record id → record for save/delete. `NewRecord` because entries arrive
-  // both from a load and from whatever a save or install just wrote, and a create carries no
-  // relations (see `NewRecord`) — nothing here reads one, an entry existing to be saved and deleted.
-  const themeRecordMap = new Map<string, NewRecord<Theme>>();
-
-  async function loadSpaceThemes() {
-    const handle = datasetStore.currentDataset()?.handle;
-    if (!handle) {
-      setSpaceThemes([]);
-      return;
-    }
-    try {
-      const models = await Theme.findAll(handle);
-      for (const model of models) themeRecordMap.set(model.id, model);
-      setSpaceThemes(models.map(modelToThemeData));
-    } catch (e) {
-      console.error('ThemeStore: failed to load space themes', e);
-    }
-  }
-
-  async function loadInstalledThemes() {
-    const handle = datasetStore.rootDataset()?.handle;
-    // Deliberately does *not* open the gate below: with no root dataset there is nothing to load
-    // yet, and saying "loaded" here would let a custom theme's id be guessed at before its record
-    // has had any chance to arrive.
-    if (!handle) return;
-    try {
-      const models = await Theme.findAll(handle);
-      for (const model of models) themeRecordMap.set(model.id, model);
-      setInstalledThemes(models.map(modelToThemeData));
-      setThemesLoaded(true);
-
-      // Build visible set from AgentSettings.installedThemes HasMany
-      const prefs = datasetStore.agentSettings();
-      if (prefs) {
-        const refs = prefs.installedThemes || [];
-        const trackedIds = new Set<string>();
-        for (const ref of refs) {
-          const id = typeof ref === 'string' ? ref : (ref as { id?: string }).id;
-          if (id) trackedIds.add(id);
-        }
-        if (trackedIds.size === 0 && models.length > 0) {
-          // First run: auto-register all existing themes as visible
-          for (const model of models) {
-            await prefs.addInstalledThemes(model).catch(() => {});
-            trackedIds.add(model.id);
-          }
-        }
-        setVisibleThemeIds(trackedIds);
-      } else {
-        setVisibleThemeIds(new Set(models.map((m) => m.id)));
-      }
-    } catch (e) {
-      console.error('ThemeStore: failed to load installed themes', e);
-    }
-  }
-
-  // Load installed themes when the root dataset is ready
-  effect(() => {
-    if (datasetStore.rootDataset()) void loadInstalledThemes();
-  });
-
-  // Load space themes when the space on screen changes
-  effect(() => {
-    if (datasetStore.currentDataset()) void loadSpaceThemes();
-    else setSpaceThemes([]);
-  });
-
   // Apply the agent's default theme when AgentSettings first loads or when the user
   // explicitly changes their default theme. Guard against re-firing on unrelated
   // settings changes (e.g. currentTemplateId updates from template switches), which
@@ -937,12 +700,12 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   effect(() => {
     const prefs = datasetStore.agentSettings();
     if (!prefs) return;
-    if (appearance() && datasetStore.currentDataset()) return;
+    if (appearance.lent() && datasetStore.currentDataset()) return;
     const defaultId = agentDefaultThemeId();
     // Don't override currentThemeId while the user is actively editing a theme —
     // agentSettings can update (e.g. when a theme save triggers the backend's subscriptions)
     // and blindly resetting currentThemeId to defaultThemeId would exit editing mode.
-    if (untrack(() => editingTheme())) return;
+    if (untrack(() => previewTheme())) return;
     if (defaultId === lastAppliedDefaultThemeId) return;
     lastAppliedDefaultThemeId = defaultId;
     setCurrentThemeId(defaultId);
@@ -991,11 +754,11 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
    * screen: there is one answer now, and it is computed rather than remembered.
    */
   const documentTheme = memo<ThemeData>(() =>
-    themeScope() === 'scoped' ? personalTheme() : (editingTheme() ?? currentTheme()),
+    themeScope() === 'scoped' ? personalTheme() : (previewTheme() ?? currentTheme()),
   );
 
   /** The sides the theme on screen carries. See `ThemeStore.currentThemeSides`. */
-  const currentThemeSides = memo(() => themeSides(parseOverrides((editingTheme() ?? currentTheme()).overrides)));
+  const currentThemeSides = memo(() => themeSides(parseOverrides((previewTheme() ?? currentTheme()).overrides)));
 
   // The display needs, cached for the next first paint.
   effect(() => {
@@ -1006,7 +769,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
 
   /** What the scoped wrapper renders. Null in global mode — the template inherits documentElement. */
   const activeTemplateTheme = memo<ThemeData | null>(() =>
-    themeScope() === 'scoped' ? (editingTheme() ?? currentTheme()) : null,
+    themeScope() === 'scoped' ? (previewTheme() ?? currentTheme()) : null,
   );
 
   /** Can this id be *answered*, or would resolving it be a guess? */
@@ -1023,9 +786,9 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     `activeTemplateTheme` — if either of those changes, these have to follow.
   */
   const documentThemeId = memo(() =>
-    themeScope() === 'scoped' ? agentDefaultThemeId() : (editingTheme()?.id ?? currentThemeId()),
+    themeScope() === 'scoped' ? agentDefaultThemeId() : (previewTheme()?.id ?? currentThemeId()),
   );
-  const templateThemeId = memo(() => editingTheme()?.id ?? currentThemeId());
+  const templateThemeId = memo(() => previewTheme()?.id ?? currentThemeId());
 
   /**
    * True while the theme a surface wants cannot be resolved and might still arrive.
@@ -1042,7 +805,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   effect(() => {
     const theme = documentTheme();
     if (!themesLoaded() && !canResolveTheme(documentThemeId())) return;
-    applyThemeToDOM(page, theme);
+    writeTheme(theme);
   });
 
   /*
@@ -1111,8 +874,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   // Apply initial theme immediately from localStorage — inject CSS string synchronously
   // so the correct theme renders before the backend answers, without relying on a stylesheet.
   const initialId = getInitialThemeId(storage);
-  applyThemeToDOM(
-    page,
+  writeTheme(
     isValidThemeKey(initialId)
       ? registryToThemeData(initialId)
       : (rememberedThemes.find((t) => t.id === initialId) ?? registryToThemeData('light')),
@@ -1159,7 +921,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     so toggling the theme scope switch re-ran the whole resolution and overwrote the theme the agent
     had just picked. Memoising collapses "settings changed" back to "*this* value changed".
   */
-  const defaultThemeId: Accessor<string> = memo(() => chosenDefaultThemeId() ?? appThemeLookup()() ?? 'light');
+  const defaultThemeId: Accessor<string> = memo(() => chosenDefaultThemeId() ?? appTheme() ?? 'light');
 
   const themeManagementList: Accessor<ThemeManagementItem[]> = () => {
     const defaultId = defaultThemeId();
@@ -1218,22 +980,6 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     await datasetStore.updateAgentSettings({ useTemplateTheme: enabled });
   }
 
-  /*
-    A fresh box per request, so the same role set twice still notifies — see `focusedRole` in the
-    contract. The port does not promise that an equal write wakes anything.
-  */
-  const [focusRequest, setFocusRequest] = reactivity.signal({ role: '' });
-  const focusedRole = () => focusRequest().role;
-  function focusRole(role: string) {
-    setFocusRequest({ role });
-  }
-
-  function setDefaultTheme(themeId: string): Promise<boolean> {
-    storage.setItem(THEME_KEY, themeId);
-    setCurrentThemeId(themeId);
-    return datasetStore.updateAgentSettings({ defaultThemeId: themeId });
-  }
-
   /**
    * Choose which theme "Follow system" means on one side of the switch.
    *
@@ -1252,30 +998,6 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     return datasetStore.updateAgentSettings(
       polarity === 'dark' ? { systemDarkThemeId: themeId } : { systemLightThemeId: themeId },
     );
-  }
-
-  async function setThemeInstalled(themeId: string, visible: boolean) {
-    const model = themeRecordMap.get(themeId);
-    const prefs = datasetStore.agentSettings();
-    if (!model || !prefs) return;
-
-    try {
-      if (visible) {
-        await prefs.addInstalledThemes(model);
-        setVisibleThemeIds(new Set([...untrack(visibleThemeIds), themeId]));
-      } else {
-        await prefs.removeInstalledThemes(model);
-        const next = new Set(untrack(visibleThemeIds));
-        next.delete(themeId);
-        setVisibleThemeIds(next);
-      }
-    } catch (error) {
-      // Was `.catch(() => {})`, which moved the switch and wrote nothing: the picker showed the new
-      // state until the next boot restored the old one.
-      console.error('ThemeStore: could not change theme visibility', error);
-      toasts.error('Could not save that change.');
-      throw error;
-    }
   }
 
   /**
@@ -1298,7 +1020,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
       choice moves `currentThemeId`, and EditorStore's effect on that ends the session and closes
       the panel — flushing any debounced edit on the way out.
     */
-    if (!opts?.explicit && untrack(() => editingTheme())) return;
+    if (!opts?.explicit && untrack(() => previewTheme())) return;
     setCurrentThemeId(themeId);
   }
 
@@ -1310,37 +1032,32 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     restorePersonalTheme();
   }
 
-  function startEditing(themeId?: string) {
-    const base = themeId ? allThemes().find((t) => t.id === themeId) : currentTheme();
-    if (!base) return;
-    clearHistory();
+  /**
+   * The theme as the editor's controls should open on it: every setting it leaves unset read from how
+   * it is drawn — see `ThemeLibraryPort.opened`.
+   */
+  function opened(base: ThemeData): ThemeData {
     const storedOverrides: ThemeOverrides = parseOverrides(base.overrides);
-    let initialOverrides: ThemeOverrides;
-    if (themeScope() === 'scoped') {
-      /*
-        In scoped mode documentElement wears the *personal* theme, not the one being edited, so the
-        slider values have to be read from somewhere else.
+    /*
+      In scoped mode documentElement wears the *personal* theme, not the one being edited, so the
+      slider values have to be read from somewhere else.
 
-        A throwaway element carrying the base theme, rather than applying it to the document and
-        hoping something puts it back. That is what this used to do, on the reasoning that
-        `setEditingTheme` moves `documentTheme` and its effect rewrites the document before paint —
-        true in global mode and false here, because in scoped mode `documentTheme` follows
-        `personalTheme`, which has not changed. Nothing re-ran, and the app chrome kept the theme
-        being edited until the scope toggle was flipped twice.
-      */
-      initialOverrides = populateMissingOverrides(page, storedOverrides, themeParametersToStyle(storedOverrides));
-    } else {
-      initialOverrides = populateMissingOverrides(page, storedOverrides);
-    }
-    setEditingTheme({ ...base, overrides: JSON.stringify(initialOverrides), isDirty: false });
-    platform.sessionStorage.setItem(EDITING_THEME_KEY, themeId ?? currentThemeId());
+      A throwaway element carrying the base theme, rather than applying it to the document and
+      hoping something puts it back. That is what this used to do, on the reasoning that setting the
+      draft moves `documentTheme` and its effect rewrites the document before paint — true in global
+      mode and false here, because in scoped mode `documentTheme` follows `personalTheme`, which has
+      not changed. Nothing re-ran, and the app chrome kept the theme being edited until the scope
+      toggle was flipped twice.
+    */
+    const filled =
+      themeScope() === 'scoped'
+        ? populateMissingOverrides(page, storedOverrides, themeParametersToStyle(storedOverrides))
+        : populateMissingOverrides(page, storedOverrides);
+    return { ...base, overrides: JSON.stringify(filled) };
   }
 
-  function changeBasePreset(preset: string | undefined) {
-    const current = editingTheme();
-    if (!current) return;
-    captureSnapshot();
-
+  /** The theme moved onto another base preset, or off one — see `ThemeLibraryPort.rebased`. */
+  function rebased(current: ThemeData, preset: string | undefined): ThemeData {
     const existing: ThemeOverrides = parseOverrides(current.overrides);
 
     // Pull mode-defining vars directly from the registry — they are no longer in the CSS
@@ -1371,35 +1088,11 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     const newCss = presetEntry ? (presetEntry.css ?? '') : (current.css ?? '');
 
     // Apply to DOM so getComputedStyle reflects the new preset for remaining vars.
-    applyThemeToDOM(page, { ...current, css: newCss, overrides: JSON.stringify(updated) });
+    writeTheme({ ...current, css: newCss, overrides: JSON.stringify(updated) });
 
     // Repopulate any still-missing vars (radius, spacing, etc.) from computed style.
     const repopulated = populateMissingOverrides(page, updated);
-    setEditingTheme({ ...current, css: newCss, overrides: JSON.stringify(repopulated), isDirty: true });
-  }
-
-  function updateEditingOverrides(patch: Partial<ThemeOverrides>) {
-    captureSnapshot();
-    const prev = untrack(editingTheme);
-    if (!prev) return;
-    const existing: ThemeOverrides = parseOverrides(prev.overrides);
-    // Stamped on write, not on read: `parseOverrides` migrates a theme in memory and leaves what
-    // is stored alone, so an installed theme nobody edits is never rewritten under them. The
-    // moment an author does change something, what they save is current.
-    const merged = { ...existing, ...patch, schemaVersion: THEME_SCHEMA_VERSION };
-    setEditingTheme({ ...prev, overrides: JSON.stringify(merged), isDirty: true });
-  }
-
-  function updateEditingCss(css: string) {
-    captureSnapshot();
-    const prev = untrack(editingTheme);
-    if (prev) setEditingTheme({ ...prev, css, isDirty: true });
-  }
-
-  function updateEditingMeta(fields: { name?: string; icon?: string }) {
-    captureSnapshot();
-    const prev = untrack(editingTheme);
-    if (prev) setEditingTheme({ ...prev, ...fields, isDirty: true });
+    return { ...current, css: newCss, overrides: JSON.stringify(repopulated) };
   }
 
   const [themeFork, setThemeFork] = signal<{ source: string; name: string; icon: string } | null>(null);
@@ -1409,17 +1102,17 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     setThemeFork({ source: source?.id ?? '', name: source?.name ?? '', icon: source?.icon || 'paint-bucket' });
   }
 
-  async function createAndStartEditing(
+  async function createTheme(
     name: string,
     icon: string,
     sourceId?: string,
     destination: 'personal' | 'space' = 'personal',
-  ): Promise<boolean> {
+  ): Promise<string> {
     const source = sourceId ? allThemes().find((t) => t.id === sourceId) : null;
     const handle = destination === 'space' ? datasetStore.currentDataset()?.handle : datasetStore.rootDataset()?.handle;
     if (!handle) {
       toasts.error(`Cannot save theme: no ${destination} dataset available`);
-      return false;
+      return '';
     }
     try {
       // For a fork, derive initial overrides from the source theme.
@@ -1441,12 +1134,9 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
         slug,
         origin: 'custom',
         version: 1,
-        overrides: overridesJson
-          ? asFileField(encodeToFileData(overridesJson, 'overrides.json', 'application/json'))
-          : null,
-        css: source?.css ? asFileField(encodeToFileData(source.css, 'theme.css', 'text/css')) : null,
+        ...themeFiles(overridesJson, source?.css),
       });
-      themeRecordMap.set(model.id, model);
+      wroteTheme(model, handle);
       const data: ThemeData = {
         id: model.id,
         slug,
@@ -1461,35 +1151,34 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
         // It lives in the space, so it joins the space's list, as a reload would put it. Added to
         // this agent's installed list instead, it showed under "My themes" and was missing from
         // the space's own pickers until the next load.
-        setSpaceThemes([...untrack(spaceThemes), data]);
+        setSpaceThemes(withTheme(untrack(spaceThemes), data));
       } else {
-        setInstalledThemes([...untrack(installedThemes), data]);
+        setInstalledThemes(withTheme(untrack(installedThemes), data));
         setVisibleThemeIds(new Set([...untrack(visibleThemeIds), model.id]));
         const prefs = datasetStore.agentSettings();
         if (prefs) await prefs.addInstalledThemes(model).catch(() => {});
       }
       setCurrentTheme(data.id);
-      setEditingTheme({ ...data, isDirty: false });
-      platform.sessionStorage.setItem(EDITING_THEME_KEY, data.id);
-      return true;
+      return data.id;
     } catch (e) {
-      console.error('ThemeStore: createAndStartEditing error', e);
+      console.error('ThemeStore: createTheme error', e);
       toasts.error('Failed to create theme');
-      return false;
+      return '';
     }
   }
 
-  function cancelEditing() {
-    clearHistory();
+  /**
+   * Stop wearing a draft. The draft's last state is put into the theme lists first, so the theme on
+   * screen is right at once while the save the editor started on its way out is still in flight — a
+   * theme's save writes the record and its stored files directly, not through a declared operation,
+   * so no prediction draws it: until it is one, this is what does.
+   */
+  function endPreview() {
     // The toolbar's scope toggle is a preview for the duration of an editing session — see
-    // `themeScopeOverride`. Dropped first, so the DOM restore below reads the agent's real
+    // `themeScopeOverride`. Dropped first, so the document restored below reads the agent's real
     // preference rather than whatever was being previewed.
     setThemeScopeOverride(null);
-    const editing = editingTheme();
-
-    // Optimistically flush the editing state into the theme signals before clearing
-    // editingTheme, so currentTheme() immediately returns the correct data even when
-    // the async save (triggered by ThemePanel.onCleanup) is still in-flight.
+    const editing = untrack(previewTheme);
     if (editing) {
       if (spaceThemes().some((t) => t.id === editing.id)) {
         setSpaceThemes(untrack(spaceThemes).map((t) => (t.id === editing.id ? editing : t)));
@@ -1497,44 +1186,52 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
         setInstalledThemes(untrack(installedThemes).map((t) => (t.id === editing.id ? editing : t)));
       }
     }
-
-    // Clearing `editingTheme` moves `documentTheme` and `activeTemplateTheme` back to the saved
-    // theme, and their effects rewrite both surfaces. The optimistic flush above is what makes that
-    // land on the right data while the async save is still in flight.
-    setEditingTheme(null);
+    // Clearing the preview moves `documentTheme` and `activeTemplateTheme` back to the saved theme,
+    // and their effects rewrite both surfaces. The flush above is what makes that land on the right
+    // data while the save is still in flight.
+    setPreviewTheme(null);
     platform.sessionStorage.removeItem(EDITING_THEME_KEY);
   }
 
-  async function saveEditingTheme(): Promise<ThemeData | null> {
-    commitSnapshot();
-    const editing = editingTheme();
-    if (!editing) return null;
+  function preview(theme: ThemeData | null) {
+    if (!theme) {
+      endPreview();
+      return;
+    }
+    if (untrack(previewTheme)?.id !== theme.id) platform.sessionStorage.setItem(EDITING_THEME_KEY, theme.id);
+    setPreviewTheme(theme);
+  }
+
+  /** Keep a draft — see `ThemeLibraryPort.save`. */
+  async function saveTheme(editing: ThemeData): Promise<ThemeData | null> {
     const handle = datasetStore.rootDataset()?.handle;
     if (!handle) return null;
 
     try {
-      const existing = themeRecordMap.get(editing.id);
-      if (existing && existing.origin !== 'built-in') {
-        existing.name = editing.name ?? '';
-        existing.icon = editing.icon ?? '';
-        existing.overrides = editing.overrides
-          ? asFileField(encodeToFileData(editing.overrides, 'overrides.json', 'application/json'))
-          : null;
-        existing.css = editing.css ? asFileField(encodeToFileData(editing.css, 'theme.css', 'text/css')) : null;
+      const held = themeRecord(editing.id);
+      const existing = held?.record;
+      if (held && existing && existing.origin !== 'built-in') {
         // Moved on every save, as a template's is: the theme tools an agent edits with refuse a write
         // against a version that has moved, and a save here that left it alone was invisible to them.
-        existing.version = (existing.version || 1) + 1;
-        await existing.save();
-        // Use the current signal state (not the captured `editing`) to avoid overwriting
-        // changes made while this async save was in flight.
-        const current = editingTheme();
+        const version = (existing.version || 1) + 1;
+        // Written by id rather than through the record: a record a live read answered with is every
+        // reader's, and is not changed in place.
+        await Theme.update(held.handle, existing.id, {
+          name: editing.name ?? '',
+          icon: editing.icon ?? '',
+          version,
+          ...themeFiles(editing.overrides, editing.css),
+        });
+        // The draft as it is worn now (not the captured `editing`), so changes made while this
+        // save was in flight are not overwritten in the lists.
+        const current = untrack(previewTheme);
         const saved: ThemeData = {
           id: existing.id,
           slug: existing.slug || '',
           name: current?.name ?? editing.name,
           icon: current?.icon ?? editing.icon,
           origin: existing.origin as ThemeData['origin'],
-          version: existing.version ?? 1,
+          version,
           overrides: current?.overrides ?? editing.overrides,
           css: current?.css ?? editing.css,
         };
@@ -1543,76 +1240,61 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
         } else {
           setInstalledThemes(untrack(installedThemes).map((t) => (t.id === saved.id ? saved : t)));
         }
-        const still = untrack(editingTheme);
-        if (still) setEditingTheme({ ...still, isDirty: false });
-        // Don't call setCurrentTheme here — the DOM is driven by the editingTheme reactive
-        // effect while editing, making this call redundant. More importantly, calling it
-        // after the await is unsafe: the user may have switched spaces or exited editing
-        // by the time the save lands, and setCurrentTheme would apply the wrong theme.
+        // Not put on screen here — the document follows the preview while editing, and after the
+        // await the person may have switched spaces or stopped editing, so it would apply the
+        // wrong theme.
         return saved;
-      } else {
-        return saveEditingThemeAs(editing.name, editing.icon);
       }
+      return await saveThemeAsNew(editing, handle);
     } catch (e) {
-      console.error('ThemeStore: saveEditingTheme error', e);
+      console.error('ThemeStore: saveTheme error', e);
       toasts.error('Failed to save theme');
       return null;
     }
   }
 
-  async function saveEditingThemeAs(name: string, icon: string): Promise<ThemeData | null> {
-    const editing = editingTheme();
-    if (!editing) return null;
-    const handle = datasetStore.rootDataset()?.handle;
-    if (!handle) return null;
-
-    try {
-      const slug = name.toLowerCase().replace(/\s+/g, '-');
-      const model = await Theme.create(handle, {
-        name,
-        icon,
-        slug,
-        origin: 'custom',
-        version: 1,
-        overrides: editing.overrides
-          ? asFileField(encodeToFileData(editing.overrides, 'overrides.json', 'application/json'))
-          : null,
-        css: editing.css ? asFileField(encodeToFileData(editing.css, 'theme.css', 'text/css')) : null,
-      });
-      themeRecordMap.set(model.id, model);
-      const data: ThemeData = {
-        id: model.id,
-        slug,
-        name,
-        icon,
-        origin: 'custom',
-        version: 1,
-        overrides: editing.overrides,
-        css: editing.css,
-      };
-      setInstalledThemes([...untrack(installedThemes), data]);
-      // Visible as well, as a new theme is: one left off the list is missing from every picker and
-      // from the lookup of the theme on screen, which then fell back to another.
-      setVisibleThemeIds(new Set([...untrack(visibleThemeIds), model.id]));
-      const prefs = datasetStore.agentSettings();
-      if (prefs) await prefs.addInstalledThemes(model).catch(() => {});
-      setEditingTheme({ ...data, isDirty: false });
-      setCurrentTheme(data.id);
-      toasts.success(`Theme "${name}" saved`);
-      return data;
-    } catch (e) {
-      console.error('ThemeStore: saveEditingThemeAs error', e);
-      toasts.error('Failed to save theme');
-      return null;
-    }
+  /** A draft with no record it may write — a built-in's — kept as a new theme of the agent's own. */
+  async function saveThemeAsNew(
+    editing: ThemeData,
+    handle: NonNullable<ReturnType<typeof datasetStore.rootDataset>>['handle'],
+  ): Promise<ThemeData> {
+    const { name, icon } = editing;
+    const slug = name.toLowerCase().replace(/\s+/g, '-');
+    const model = await Theme.create(handle, {
+      name,
+      icon,
+      slug,
+      origin: 'custom',
+      version: 1,
+      ...themeFiles(editing.overrides, editing.css),
+    });
+    wroteTheme(model, handle);
+    const data: ThemeData = {
+      id: model.id,
+      slug,
+      name,
+      icon,
+      origin: 'custom',
+      version: 1,
+      overrides: editing.overrides,
+      css: editing.css,
+    };
+    setInstalledThemes(withTheme(untrack(installedThemes), data));
+    // Visible as well, as a new theme is: one left off the list is missing from every picker and
+    // from the lookup of the theme on screen, which then fell back to another.
+    setVisibleThemeIds(new Set([...untrack(visibleThemeIds), model.id]));
+    const prefs = datasetStore.agentSettings();
+    if (prefs) await prefs.addInstalledThemes(model).catch(() => {});
+    toasts.success(`Theme "${name}" saved`);
+    return data;
   }
 
   async function deleteTheme(themeId: string) {
-    const model = themeRecordMap.get(themeId);
-    if (!model) return;
+    const held = themeRecord(themeId);
+    if (!held) return;
     try {
-      await model.delete();
-      themeRecordMap.delete(themeId);
+      await Theme.delete(held.handle, themeId);
+      forgetTheme(themeId);
       setInstalledThemes(untrack(installedThemes).filter((t) => t.id !== themeId));
       // A space theme lives in spaceThemes, not installedThemes — drop it from
       // both lists so the deletion is visible without reloading the space.
@@ -1625,166 +1307,6 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     }
   }
 
-  /** A theme's two files, as a record holds them. */
-  const themeFiles = (overrides: string | null | undefined, css: string | null | undefined) => ({
-    overrides: overrides ? asFileField(encodeToFileData(overrides, 'overrides.json', 'application/json')) : null,
-    css: css ? asFileField(encodeToFileData(css, 'theme.css', 'text/css')) : null,
-  });
-
-  /*
-    Installing a marketplace theme: into the agent's library, updating the copy an earlier install
-    made, or into the space on screen for every member. A theme carries no grants to name, so nobody
-    is asked first; its CSS is filtered where it is injected, whichever way it arrived.
-  */
-  async function installTheme(source: Theme, destination: InstallDestination): Promise<void> {
-    const slug = source.slug || source.name.toLowerCase().replace(/\s+/g, '-');
-    // Raw file-storage fields resolve to `data:<mime>;base64,...` strings, so they are decoded
-    // before re-encoding — otherwise the data URI itself becomes the new file's content.
-    const files = themeFiles(decodeFileAsString(source.overrides) || null, decodeFileAsString(source.css) || null);
-
-    if (destination === 'space') {
-      const space = datasetStore.currentDataset()?.handle;
-      if (!space) throw new Error('There is no space open');
-      if (await Theme.findOne(space, { where: { slug } })) {
-        toasts.error(`"${source.name}" is already in this space`);
-        return;
-      }
-      await Theme.create(space, {
-        name: source.name,
-        description: source.description,
-        icon: source.icon,
-        slug,
-        origin: 'shared',
-        version: source.version || 1,
-        ...files,
-      });
-      await loadSpaceThemes();
-      toasts.success(`"${source.name}" added to this space`);
-      return;
-    }
-
-    const root = datasetStore.rootDataset()?.handle;
-    if (!root) throw new Error('Your library is not available yet');
-    /*
-      Already installed under this slug: updated in place.
-
-      Constrained to models that are actually *installed*, which means the ones living in the root
-      dataset. `themeRecordMap` is also filled by `loadSpaceThemes`, from every space visited
-      this session and never pruned, so an unconstrained slug match could bind the record to a theme
-      belonging to a *space* — and `save()` would then publish marketplace content into that space,
-      for every member, while the toast said "updated" and the installed list showed nothing new.
-      Slugs are not unique across datasets and were never meant to be.
-    */
-    const installedIds = new Set(installedThemes().map((theme) => theme.id));
-    const existing = [...themeRecordMap.values()].find((model) => installedIds.has(model.id) && model.slug === slug);
-    if (existing) {
-      existing.name = source.name;
-      existing.icon = source.icon;
-      existing.version = source.version;
-      Object.assign(existing, files);
-      await existing.save();
-      const updated = modelToThemeData(existing);
-      setInstalledThemes(untrack(installedThemes).map((t) => (t.id === existing.id ? updated : t)));
-      toasts.success(`Theme "${source.name}" updated to v${source.version}`);
-      return;
-    }
-    const model = await Theme.create(root, {
-      name: source.name,
-      icon: source.icon,
-      slug,
-      origin: 'marketplace',
-      version: source.version,
-      ...files,
-    });
-    themeRecordMap.set(model.id, model);
-    setInstalledThemes([...untrack(installedThemes), modelToThemeData(model)]);
-    const settings = datasetStore.agentSettings();
-    if (settings) await settings.addInstalledThemes(model);
-    toasts.success(`Theme "${source.name}" installed`);
-  }
-
-  const flow = createLibraryFlow<Theme, Theme>({
-    reactivity,
-    toasts,
-    images: platform.images,
-    entity: Theme as unknown as LibraryEntity<Theme>,
-    noun: 'theme',
-    marketplace: () => datasetStore.marketplaceDataset()?.handle,
-    space: () => datasetStore.currentDataset()?.handle,
-    datasetOf: (id) => datasetStore.datasets().find((d) => d.id === id)?.handle,
-    me: () => session.me()?.did,
-    judge: (listing) => listing,
-    asks: false,
-    apply: installTheme,
-  });
-
-  const installFromMarketplace = (listingId: string) => flow.install(listingId, 'personal');
-
-  async function writeLibraryTheme(theme: BundleTheme): Promise<string> {
-    const library = datasetStore.rootDataset()?.handle;
-    if (!library) throw new Error('Your library is not available yet');
-    const overrides = asFileField(
-      encodeToFileData(JSON.stringify(theme.overrides), 'overrides.json', 'application/json'),
-    );
-    const css = theme.css ? asFileField(encodeToFileData(theme.css, 'theme.css', 'text/css')) : null;
-    // By slug among the installed ones only — `themeRecordMap` also holds every space's themes, and an
-    // update must never land in a space. See `installFromMarketplace`.
-    const installedIds = new Set(installedThemes().map((t) => t.id));
-    const existing = [...themeRecordMap.values()].find(
-      (model) => installedIds.has(model.id) && model.slug === theme.id,
-    );
-    if (existing) {
-      existing.name = theme.name;
-      existing.icon = theme.icon ?? 'palette';
-      existing.version = (existing.version || 1) + 1;
-      existing.overrides = overrides;
-      existing.css = css;
-      await existing.save();
-      const updated = modelToThemeData(existing);
-      setInstalledThemes(untrack(installedThemes).map((t) => (t.id === existing.id ? updated : t)));
-      setVisibleThemeIds(new Set([...untrack(visibleThemeIds), existing.id]));
-      return existing.id;
-    }
-    const model = await Theme.create(library, {
-      name: theme.name,
-      icon: theme.icon ?? 'palette',
-      slug: theme.id,
-      origin: 'bundle',
-      version: 1,
-      overrides,
-      css,
-    });
-    themeRecordMap.set(model.id, model);
-    setInstalledThemes([...untrack(installedThemes), modelToThemeData(model)]);
-    /*
-      Visible as well as installed. Once anything is on the visible list, a theme that is not on it is
-      left out of `allThemes`, which is where every theme id is looked up — so an app's templates
-      named a theme nothing could find, and fell back to the agent's own until a reload re-read the
-      list. A marketplace install does the same, for the same reason.
-    */
-    setVisibleThemeIds(new Set([...untrack(visibleThemeIds), model.id]));
-    const settings = datasetStore.agentSettings();
-    if (settings) await settings.addInstalledThemes(model);
-    return model.id;
-  }
-
-  async function uninstallTheme(themeId: string) {
-    const model = themeRecordMap.get(themeId);
-    const settings = datasetStore.agentSettings();
-    if (!model || !settings) return;
-    try {
-      await settings.removeInstalledThemes(model);
-      await model.delete();
-      themeRecordMap.delete(themeId);
-      setInstalledThemes(untrack(installedThemes).filter((t) => t.id !== themeId));
-      if (currentThemeId() === themeId) setCurrentTheme('light');
-      toasts.success('Theme uninstalled');
-    } catch (e) {
-      console.error('ThemeStore: uninstallTheme error', e);
-      toasts.error('Failed to uninstall theme');
-    }
-  }
-
   function publishToMarketplace(options: {
     name: string;
     description: string;
@@ -1792,7 +1314,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     slug?: string;
     screenshots: File[];
   }): Promise<boolean> {
-    const base = editingTheme() ?? currentTheme();
+    const base = previewTheme() ?? currentTheme();
     return flow.publish({
       name: options.name,
       description: options.description,
@@ -1806,25 +1328,8 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     });
   }
 
-  /**
-   * Copy a marketplace theme into the current space, so every member of that community gets it.
-   *
-   * The counterpart to `templateStore.installToSpace`, and it did not exist. The default template's
-   * space-settings page browsed marketplace *templates* and installed them into the space, then
-   * browsed marketplace *themes* and installed them into your personal library — the same button,
-   * on the same page, meaning two different things. Nobody chose that; the space-scoped half was
-   * simply missing, so the page reached for the account-scoped one.
-   *
-   * It matters beyond the inconsistency: writing to your root dataset is an act on your account,
-   * which is why `installFromMarketplace` sits at the chrome tier. A community template can offer
-   * "give this space a theme" and cannot offer "put this in your library".
-   */
-  function installToSpace(listingId: string): Promise<void> {
-    return flow.install(listingId, 'space');
-  }
-
   async function publishToSpace(datasetId: string, spaceName: string): Promise<boolean> {
-    const editing = editingTheme();
+    const editing = previewTheme();
     if (!editing) {
       toasts.error('No theme is being edited');
       return false;
@@ -1836,10 +1341,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
       slug: editing.slug || editing.name.toLowerCase().replace(/\s+/g, '-'),
       content: { icon: editing.icon, ...themeFiles(editing.overrides, editing.css) },
     });
-    // Space themes are read on entering a space, not watched, so the open space's list is read
-    // again here — or the theme just shared is missing from its pickers until the next visit.
-    // Another space reads its own when it is next opened.
-    if (shared && datasetStore.currentDataset()?.id === datasetId) await loadSpaceThemes();
+    // The space's themes are a live read, so the open space's pickers list it once it has landed.
     return shared;
   }
 
@@ -1847,50 +1349,37 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   // The theme a space is seen in
   // ────────────────────────────────────────────────────────────────
 
-  const overrideFor = (datasetId: string): SpaceOverride =>
-    appearance()?.overrideFor(datasetId) ?? { template: FOLLOW_SPACE, theme: FOLLOW_SPACE };
-
-  /** Everything the precedence rule needs for one space, read off the signals. */
-  const resolutionInput = (datasetId: string) => {
-    const shown = datasetStore.currentDataset()?.id === datasetId ? templates()?.onScreen() : undefined;
-    return themeResolutionInputOf({
-      override: overrideFor(datasetId),
-      space: appearance()?.spaceFor(datasetId),
-      onScreenTemplate: shown && { id: shown.id, themeId: themeOfTemplate(shown.meta) },
-      useTemplateTheme: useTemplateTheme(),
-      hasTheme: (id) => allThemes().some((t) => t.id === id),
-      agentTheme: defaultThemeId(),
-    });
-  };
-
-  /**
-   * Which theme this agent sees in one space. The precedence is `resolveSpaceTheme`'s — a pure
-   * function, because the rule is the feature and it was designed wrong once.
-   */
-  const resolveThemeFor = (datasetId: string): string => resolveSpaceTheme(resolutionInput(datasetId));
-
-  const themeOverrideOptions = memo(() => {
-    const byId = (id: string) => allThemes().find((t) => t.id === id)?.name;
-    const space = appearance()?.spaceFor(datasetStore.currentDataset()?.id ?? '');
-    return overrideOptions({
-      choices: allThemes().map((t) => ({ label: t.name || t.id, value: t.id })),
-      spaceDefaultName: byId(space?.defaultThemeId ?? ''),
-      agentDefaultName: byId(defaultThemeId()),
-    });
+  /*
+    Which theme this agent sees in a space, from the shared appearance part: the spaces, this agent's
+    overrides, the template on screen and this agent's own theme. The precedence is
+    `resolveSpaceTheme`'s — a pure function, because the rule is the feature and it was designed wrong
+    once.
+  */
+  const spaceTheme = appearance.themes({
+    onScreen: () => templateStore.currentTemplate,
+    useTemplateTheme,
+    hasTheme: (id) => allThemes().some((t) => t.id === id),
+    agentTheme: defaultThemeId,
   });
+  const resolveThemeFor = spaceTheme.themeFor;
+
+  const themeOverrideOptions = memo(() =>
+    appearance.overrideOptions({
+      choices: allThemes().map((t) => ({ label: t.name || t.id, value: t.id })),
+      nameOf: (id) => allThemes().find((t) => t.id === id)?.name,
+      spaceDefault: 'defaultThemeId',
+      agentDefault: defaultThemeId(),
+    }),
+  );
 
   /*
-    A pin that diverges from what would otherwise apply. False outside a space, for the two sentinels
-    (neither is a pin), and for a pin naming what would have applied anyway — saying so would put a
-    "reset" in front of someone with nothing to reset. It can become true without anyone touching it:
-    an administrator changing the space's default is exactly when a pin starts mattering.
+    A pin that diverges from what would otherwise apply — see `Appearance.themes`. False outside a
+    space.
   */
   const spaceThemePinned = memo<boolean>(() => {
     const datasetId = datasetStore.currentDataset()?.id;
     if (!datasetId) return false;
-    const pin = overrideFor(datasetId).theme;
-    if (pin === FOLLOW_SPACE || pin === AGENT_DEFAULT) return false;
-    return pin !== resolveSpaceTheme({ ...resolutionInput(datasetId), themeOverride: FOLLOW_SPACE });
+    return spaceTheme.pinned(datasetId);
   });
 
   /*
@@ -1899,7 +1388,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   */
   const spaceThemeHiddenBy = memo<SpaceThemeHiddenBy>(() => {
     const datasetId = datasetStore.currentDataset()?.id;
-    return datasetId ? hiddenBy(resolutionInput(datasetId)) : '';
+    return datasetId ? spaceTheme.hiddenBy(datasetId) : '';
   });
 
   /*
@@ -1916,7 +1405,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   */
   let appliedSpaceTheme: { datasetId: string; spaceUuid: string; themeId: string } | null = null;
   effect(() => {
-    const lent = appearance();
+    const lent = appearance.lent();
     if (!lent) return;
     const datasetId = datasetStore.currentDataset()?.id ?? '';
     const next = {
@@ -1948,7 +1437,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     if (!datasetStore.currentDataset()) return;
     const themes = allThemes();
     if (!themes.length) return;
-    const suggested = themeOfTemplate(templates()?.onScreen()?.meta);
+    const suggested = themeOfTemplate(templateStore.currentTemplate?.meta);
     if (!suggested || themes.some((t) => t.id === suggested)) return;
     if (reportedMissingThemes.has(suggested)) return;
     reportedMissingThemes.add(suggested);
@@ -1957,7 +1446,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
 
   /** Override the theme this agent sees in one space. {@link FOLLOW_SPACE} returns to its default. */
   async function setSpaceThemeOverride(themeId: string, spaceUuid?: string): Promise<void> {
-    const lent = untrack(appearance);
+    const lent = untrack(appearance.lent);
     const datasetId = spaceUuid ?? datasetStore.currentDataset()?.id;
     if (!lent || !datasetId) return;
     await lent.setOverride(datasetId, 'theme', themeId);
@@ -2025,7 +1514,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   onCleanup(
     deps.predictions.onChange(() => {
       const ds = untrack(datasetStore.currentDataset);
-      const record = ds ? untrack(() => appearance()?.spaceFor(ds.id)) : undefined;
+      const record = ds ? untrack(() => appearance.lent()?.spaceFor(ds.id)) : undefined;
       if (!ds || !record?.id) return;
       const pending = deps.predictions.for(ds.handle);
       for (const id of explained) if (!pending.some((p) => p.invocationId === id)) explained.delete(id);
@@ -2042,12 +1531,9 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   );
 
   const store: ThemeStore = {
+    ...library.members,
+    ...choice.members,
     automaticThemes,
-    builtInThemes,
-    installedThemes,
-    spaceThemes,
-    allThemes,
-    currentThemeId,
     currentTheme,
     defaultThemeId,
     themeScope,
@@ -2061,62 +1547,51 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     setThemeScopeGlobal,
     activeTemplateTheme,
     themeManagementList,
-    editingTheme,
-    operationLoading: flow.operationLoading,
-    registerHistoryCallbacks,
-    applySnapshot,
+    previewTheme,
     setCurrentTheme,
-    setDefaultTheme,
-    provideTemplates,
-    provideSpaceAppearance: (lent: SpaceAppearance) => setAppearance(lent),
     themeOverrideOptions,
     spaceThemePinned,
     spaceThemeHiddenBy,
     setSpaceThemeOverride,
     applyTheme,
     clearSpaceThemePin,
-    focusedRole,
-    focusRole,
     setSystemTheme,
     themeMode,
     displayPreferences,
     setDisplayPreference,
-    themeSide,
     currentThemeSides,
     setThemeMode,
     systemThemes,
     systemThemeOptions,
-    setThemeInstalled,
     replaceTheme,
     restorePersonalTheme,
     clearSpaceTheme,
-    startEditing,
-    changeBasePreset,
-    updateEditingOverrides,
-    updateEditingCss,
-    updateEditingMeta,
-    cancelEditing,
-    createAndStartEditing,
+    createTheme,
     themeFork,
     startThemeFork,
     cancelThemeFork: () => setThemeFork(null),
-    saveEditingTheme,
-    saveEditingThemeAs,
     deleteTheme,
-    installFromMarketplace,
-    writeLibraryTheme,
-    installToSpace,
-    uninstallTheme,
-    deleteMarketplaceTheme: flow.removeListing,
     publishToMarketplace,
     publishToSpace,
-    loadInstalledThemes,
-    // Schema-facing alias: templates re-pull the space theme list after a
-    // mutation they performed themselves (e.g. deleting a space theme),
-    // mirroring templateStore.refreshSpaceTemplates.
-    refreshSpaceThemes: loadSpaceThemes,
     requestNamedThemes,
   };
 
-  return store;
+  /*
+    What an editing session asks of the themes. Structural casts only: a theme here is `ThemeData`,
+    and the editor's `EditorTheme` is the same shape described without naming WE's types.
+  */
+  const asTheme = (theme: EditorTheme) => theme as unknown as ThemeData;
+  const editing: ThemeLibraryPort = {
+    allThemes: allThemes as () => EditorTheme[],
+    currentTheme: currentTheme as () => EditorTheme,
+    currentThemeId,
+    setCurrentTheme,
+    preview: (theme) => preview(theme && asTheme(theme)),
+    save: (theme) => saveTheme(asTheme(theme)) as Promise<EditorTheme | null>,
+    owned: (themeId) => installedThemes().some((t) => t.id === themeId),
+    opened: (theme) => opened(asTheme(theme)) as EditorTheme,
+    rebased: (theme, preset) => rebased(asTheme(theme), preset) as EditorTheme,
+  };
+
+  return { store, editing };
 }

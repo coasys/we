@@ -9,10 +9,12 @@
  * re-renders it.
  */
 import { cleanup, render } from '@solidjs/testing-library';
+import { solidReactivity } from '@we/reactivity-solid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TemplatePanelBody } from '../src/frameworks/solid/components/TemplatePanelBody';
-import { publishPanelInstances } from '../src/frameworks/solid/stores/hostState';
+import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
+import { createPanelInstances } from '../src/shared/registries/panelInstances';
 import { provideTemplateBag } from '../src/shared/registries/templateBag';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
 
@@ -37,6 +39,9 @@ beforeEach(() => {
   );
 });
 
+// This composition's panel instances, as its layout store holds them.
+const { panelInstances, publishPanelInstances } = createPanelInstances(solidReactivity);
+
 afterEach(() => {
   cleanup();
   publishPanelInstances({});
@@ -49,7 +54,11 @@ describe('a panel body while other instances change', () => {
     const ada = { id: 'i-ada', panel: 'chat', inputs: { label: 'Ada' }, opened: 1 };
     publishPanelInstances({ 'i-ada': ada });
 
-    const { container } = render(() => <TemplatePanelBody panelId="chat" instance="i-ada" />);
+    const { container } = render(() => (
+      <StoreRegistryContext.Provider value={{ layoutStore: { panelInstancesById: panelInstances } } as never}>
+        <TemplatePanelBody panelId="chat" instance="i-ada" />
+      </StoreRegistryContext.Provider>
+    ));
     await vi.waitFor(() => expect(container.querySelector('.chat-body')?.textContent).toBe('Ada'));
     const mounted = container.querySelector('.chat-body');
 

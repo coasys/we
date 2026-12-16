@@ -2,21 +2,33 @@
  * WorkflowStore — the space's workflows, as the Workflows route, a record's inspector and a card read and change
  * them.
  *
- * The store over three framework-neutral files: `shared/workflowLanes.ts` (a workflow as a main line,
- * branches and a sequence rule), `shared/workflowDraft.ts` (every edit to a workflow being written) and
- * `shared/workflowViews.ts` (lanes, requirements and a record's walk, in words). Everything a schema shows
- * is computed there; this file decides only *when* — which workflow is open, what is being watched, and
- * what a press does.
+ * Composed over two parts built before it (`workflow/`): the composition's one watch per workflow
+ * (`watches.ts`), and the space's task states as a workflow (`taskStateWorkflow.ts`) — compiled,
+ * installed and moved on the board — which the space store builds, since it compiles the space's task
+ * states and its members are `spaceStore`'s. This file is the rest: the store over three
+ * framework-neutral files: `shared/kernels/workflowLanes.ts` (a workflow as a main line,
+ * branches and a sequence rule) and `shared/workflowViews.ts` (lanes, requirements and a record's
+ * walk, in words). Everything a schema shows is computed there; this file decides only *when* — what
+ * is being watched, and what a press does.
+ *
+ * Templates read most of it as the `workflows` host contract. A workflow being written is not here:
+ * the template holds its draft and edits it with the `requirements` function catalog
+ * (`shared/sources/workflowEdit.ts`, over `shared/workflowDraft.ts`), and saves it with
+ * `saveWorkflow`. Saving and deleting, the stored definitions an edit opens from, and the list of what
+ * is going on (`active`) are WE's own.
  *
  * ## What it watches
  *
- * - **The open workflow**: every record going through it, for the route's list of records.
- * - **Every startable workflow**: so a card or the inspector can say which workflows a record is going
- *   through, and where it stands in each (`recordWorkflows`). One watch per workflow; a space has a handful.
+ * Every workflow the space has not put away, the task-state one included, for as long as the space is
+ * on screen: so `runs`, `byRecord` and `details` hold every one of them, and which workflow a page
+ * shows is the page's own state rather than something opened here. One watch per workflow, through
+ * `workflow/watches.ts`, which the board's watch of the task-state workflow goes through too, so a
+ * workflow two of them follow is watched once. A space has a handful.
  *
- * The task-state workflow is listed and shown, but it is the board's: it is written from the space's
- * task states and moved on the board, so it is never edited, started or moved from here
- * (`managedBy: 'task-states'`).
+ * The task-state workflow is listed and shown, but it is written from the space's task states, so it is
+ * never edited or started from here. A task is moved through it with `move` like any record — the
+ * board, the inspector and an agent all ask the same way — and the task-state part writes the task's
+ * state once the move has happened.
  *
  * ## Who may change what
  *
@@ -24,102 +36,92 @@
  * space's other shared settings answer to. Anybody may start a workflow on a record, ask for a move, and
  * take back their own ask.
  */
-import type {
-  Requirement,
-  WorkflowCapabilities,
-  WorkflowDefinition,
-  WorkflowItem,
-  WorkflowSummary,
+import type { WorkflowCapabilities, WorkflowDefinition, WorkflowItem, WorkflowSummary } from '@we/backend-shared';
+import {
+  describeRefusal,
+  isPolicyRefusal,
+  nameFromProperties,
+  namePropertyOf,
+  validateWorkflowDefinition,
 } from '@we/backend-shared';
-import { nameFromProperties, namePropertyOf, validateWorkflowDefinition } from '@we/backend-shared';
 import { getEntityForDataset } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
+import { type ActionOutcome, done, LOADING, pending, type ReadStatus, READY, refused } from '@we/schema-shared';
 
 import { distinctSignal } from '../distinctSignal';
-import { evidenceSubjectOf } from '../evidenceSubjects';
 import type { FirstScreen } from '../firstScreen';
+import { kindSchemaOf } from '../kernels/recordCatalog';
+import { toLanes } from '../kernels/workflowLanes';
 import { modelLabel } from '../shapes/recordDisplay';
-import { TASK_WORKFLOW } from '../taskWorkflow';
+import { CORE_CATALOG } from '../shapes/spaceShapes';
+import { stableList } from '../stableList';
+import { type MoveOutcome, readMoveResult, TASK_WORKFLOW } from '../taskWorkflow';
 import type { Toasts } from '../toasts';
-import * as draftEdits from '../workflowDraft';
-import {
-  definitionOf,
-  type DraftEdit,
-  draftOf,
-  isRefusal,
-  presetDraft,
-  stateLabelOf,
-  type WorkflowDraft,
-  type WorkflowPreset,
-} from '../workflowDraft';
-import { toLanes, type WorkflowSequenceRule } from '../workflowLanes';
+import { stateLabelOf, workflowLabelOf as labelOfName } from '../workflowDraft';
 import { subjectLabel, type SubjectName, subjectTitleOf } from '../workflowSubjects';
 import {
-  approvalsRule,
   editorView,
-  historyView,
-  kindOf,
+  movesView,
+  type RecordMoveView,
   type RecordView,
   recordView,
   refusalWords,
-  type StepHistoryView,
   type WorkflowEditorView,
   type WorkflowLabels,
 } from '../workflowViews';
 import type { DatasetStore } from './DatasetStore';
+import type { PolicyStore } from './PolicyStore';
 import type { SessionStore } from './SessionStore';
 import type { ShapeStore } from './ShapeStore';
+import type { TaskStateWorkflow } from './workflow/taskStateWorkflow';
+import type { WorkflowWatches } from './workflow/watches';
 
 /** A workflow as a list shows it. */
 export interface WorkflowSummaryView {
   name: string;
   label: string;
-  /** It can be edited here: it reads back exactly, and nothing else writes it. */
+  /** It can be edited here: it reads back exactly, and nothing else writes it (the task states write theirs). */
   editable: boolean;
   /** How many records are going through it. */
   records: number;
   /**
    * How many of them are still running: not at a final step (one with no move out of it). From the
    * watched records, so it follows a run started or moved here or by anybody else; 0 for a workflow
-   * that is not watched (an archived one, the task-state one) or whose definition is not read yet.
+   * that is not watched (an archived one) or whose definition is not read yet.
    */
   running: number;
-  /** What writes it, when something other than this editor does. Empty otherwise. */
-  managedBy: '' | 'task-states';
   archived: boolean;
+  /** The kinds of record it may be started on — empty for any, and until its definition has been read. */
+  entities: string[];
   /** Its steps, in order — empty until its definition has been read. */
   steps: { name: string; label: string; final: boolean }[];
   /** The moves between them. */
   moves: { from: string; to: string }[];
 }
 
-/** The workflow on screen, and the records going through it. */
-export interface OpenWorkflowView extends WorkflowEditorView {
+/** One workflow, drawn, and the records going through it. */
+/**
+ * A workflow as a host says it: its definition, what each step asks in words, the moves between them
+ * and the records going through it. How it is laid out as lanes is not here — it is the
+ * `workflowLanes` function's, over `definition` and `steps`.
+ */
+export interface WorkflowDetailView extends Omit<WorkflowEditorView, 'fits' | 'lanes' | 'exceptions'> {
   label: string;
+  /** The workflow as stored — what the editor opens it from (`workflowDraftOpen`), and lanes are read from. */
+  definition: WorkflowDefinition;
+  /** Every move its definition allows, by step and in words. */
+  transitions: { from: string; to: string; fromLabel: string; toLabel: string }[];
   editable: boolean;
-  managedBy: '' | 'task-states';
   archived: boolean;
   /** Newest first. */
   records: RecordView[];
   /**
-   * The records have been read. Until they have, an empty `records` is not yet an answer — so Delete,
-   * which is offered only for a workflow nothing is going through, waits for it rather than flashing.
+   * The records' read status. Until they have answered, an empty `records` is not yet an answer — so
+   * Delete, which is offered only for a workflow nothing is going through, waits for it rather than
+   * flashing.
    */
-  recordsLoaded: boolean;
-  /** A record's moves, once asked for with `loadHistory`. */
-  history: Record<string, StepHistoryView[]>;
-}
-
-/** The workflow being written. */
-export interface WorkflowDraftView extends WorkflowEditorView {
-  label: string;
-  /** Not saved yet at all. */
-  isNew: boolean;
-  /** Differs from what is saved. */
-  dirty: boolean;
-  /** What a backend would refuse, as sentences. Saving is refused while there are any. */
-  problems: string[];
+  recordsStatus: ReadStatus;
 }
 
 /** One workflow a record is going through, as a chip on its card says it. */
@@ -161,90 +163,97 @@ export interface ActiveRunView {
   stalled: boolean;
 }
 
+/** Every workflow not put away, with where each record stands in it: what `canAt()` judges workflow actions from. */
+export interface WorkflowStanding {
+  /** The space's workflows have been listed (or it has none to list). Until then nothing is known. */
+  listed: boolean;
+  workflows: {
+    name: string;
+    label: string;
+    /** Undefined until it has been read. */
+    definition: WorkflowDefinition | undefined;
+    /** A record is put into it by a start; false for the task workflow, entered by a task's first move. */
+    startable: boolean;
+    /** By record id, where each record going through it stands; undefined until its runs are read. */
+    items: ReadonlyMap<string, WorkflowItem> | undefined;
+    /**
+     * By the record each is about, the runs opened apart from records (an operation needing agreement
+     * keeps one per invocation); undefined until its runs are read.
+     */
+    opened?: ReadonlyMap<string, readonly WorkflowItem[]>;
+    stateLabel: (state: string) => string;
+  }[];
+}
+
 export interface WorkflowStore {
   /** This space has workflows at all: its backend offers them and it is a WE space. */
-  available: Accessor<boolean>;
+  workflowsAvailable: Accessor<boolean>;
   /** What the backend can enforce, and how — see `WorkflowCapabilities`. `null` without workflows. */
   capabilities: Accessor<WorkflowCapabilities | null>;
-  /** The viewer may save, delete and archive workflows here. */
-  canEdit: Accessor<boolean>;
-  /** Every workflow in the space, archived ones included. */
-  workflows: Accessor<WorkflowSummaryView[]>;
+  /** Every workflow in the space, archived ones included, by label. */
+  list: Accessor<WorkflowSummaryView[]>;
   /**
-   * The backend has answered with this space's workflows. Until it has, an empty `workflows` is not yet an
+   * The backend has answered with this space's workflows. Until it has, an empty `list` is not yet an
    * answer, and the list is drawn as loading rather than as "no workflows".
    */
-  workflowsLoaded: Accessor<boolean>;
-  /** Workflows a record can be started on: not archived, not written by something else. */
-  startable: Accessor<{ name: string; label: string; entities: string[] }[]>;
-  /** The workflow on screen, or `null`. */
-  open: Accessor<OpenWorkflowView | null>;
-  /** The workflow being written, or `null`. */
-  draft: Accessor<WorkflowDraftView | null>;
-  /** By record id: every startable workflow the record is going through. */
-  recordWorkflows: Accessor<Record<string, RecordWorkflowChip[]>>;
+  listLoaded: Accessor<boolean>;
+  /** By workflow: every record going through each workflow not put away, the task-state one included. */
+  runs: Accessor<Record<string, WorkflowItem[]>>;
+  /** By record id: every workflow not put away the record is going through, the task-state one included. */
+  byRecord: Accessor<Record<string, RecordWorkflowChip[]>>;
+  /** By name: every workflow not put away, drawn, once its definition has been read. */
+  details: Accessor<Record<string, WorkflowDetailView>>;
+  /** By workflow, then record: a record's moves, once asked for with `loadMoves`. */
+  moves: Accessor<Record<string, Record<string, RecordMoveView[]>>>;
   /**
-   * Every record still going through a startable workflow — not at a final step — across all of them,
-   * the one with the latest activity first. A record in two workflows is two rows.
+   * Every record still going through a workflow it can be started on — not at a final step — across
+   * all of them, the one with the latest activity first. A record in two workflows is two rows.
    */
   active: Accessor<ActiveRunView[]>;
+  /** The workflows and where each record stands in them, indexed by record: what `canAt()` is lent. */
+  standing: Accessor<WorkflowStanding>;
 
   refreshWorkflows: () => Promise<void>;
-  openWorkflow: (name: string) => Promise<void>;
-  closeWorkflow: () => void;
-  loadHistory: (record: string) => Promise<void>;
+  loadMoves: (workflow: string, record: string) => Promise<void>;
 
-  startWorkflow: (workflow: string, recordId: string) => Promise<void>;
-  moveRecord: (workflow: string, recordId: string, to: string, note?: string) => Promise<string>;
-  withdrawRecord: (workflow: string, recordId: string) => Promise<void>;
-
-  newWorkflow: (preset: WorkflowPreset, label: string, entities?: string[]) => Promise<void>;
-  editWorkflow: () => void;
-  cancelDraft: () => void;
-  saveDraft: () => Promise<void>;
-  deleteWorkflow: (name: string) => Promise<void>;
-
-  setDraftLabel: (label: string) => void;
-  setDraftHint: (hint: string) => void;
-  setDraftEntities: (entities: string[]) => void;
-  addStep: (lane: number, label: string, after?: string) => Promise<void>;
-  removeStep: (name: string) => void;
-  moveStep: (name: string, by: number) => void;
-  renameStep: (name: string, label: string) => void;
-  setStepHint: (name: string, hint: string) => void;
+  start: (workflow: string, record: string) => Promise<void>;
   /**
-   * A step's name, hint and approvals at once — what a step's edit form saves. Applied as one edit,
-   * so a refusal (a name already used) leaves the step exactly as it was.
+   * Ask for a record to move through a workflow, answering what the ask came to. For the space's task
+   * workflow it is the one way a task's state changes: the move is asked for, and once it has happened
+   * the task's state is written.
    */
-  updateStep: (
-    name: string,
-    changes: { label?: string; hint?: string; approvals?: number; kind?: string },
-  ) => Promise<void>;
-  addBranch: (from: string, label: string, rejoins?: string) => Promise<void>;
-  setBranchEnd: (lane: number, rejoins: string) => void;
-  setRule: (rule: WorkflowSequenceRule) => void;
-  addException: (from: string, to: string) => void;
-  removeException: (from: string, to: string) => void;
-  setApprovals: (name: string, count: number, kind?: string) => void;
-  addEvidence: (name: string, entity: string, via?: string, min?: number) => Promise<void>;
-  removeEvidence: (name: string, index: number) => void;
+  /**
+   * Ask for a move, ending as an outcome: done once the record has moved (or already stood there),
+   * pending while the ask waits for agreement (`approvals`), for the engine to answer (`unconfirmed`),
+   * for one of two agreed moves to be withdrawn (`stalled`), or for an ask that can complete it
+   * (`held`: agreed, and the final state's operation was refused to this person or failed — the detail's
+   * `message` says which), refused when nothing was written (`not-allowed`, `unmet`). The detail is
+   * `outcome`, as the engine said it.
+   */
+  move: (workflow: string, record: string, to: string, note?: string) => Promise<ActionOutcome>;
+  /**
+   * Vote against a move somebody has asked for, as this person's last vote on it — any ask of theirs
+   * for it goes. Pending (`approvals`) once recorded; refused `not-asked` when nobody has asked for the
+   * move, or by the space's rules, which judge it as a vote. Never moves the record.
+   */
+  reject: (workflow: string, record: string, to: string) => Promise<ActionOutcome>;
+  /** Abstain on a move somebody has asked for: neither for nor against, as this person's last vote. As `reject`. */
+  abstain: (workflow: string, record: string, to: string) => Promise<ActionOutcome>;
+  withdraw: (workflow: string, record: string) => Promise<void>;
+
+  /**
+   * Save a workflow the template wrote (`workflowDefinition` of its draft), answering its name. Refused
+   * from anybody who does not administer the space, for the task-state workflow and one this editor
+   * cannot write, for a `isNew` one whose name another workflow has, and for anything the backend
+   * would refuse — each said in a toast.
+   */
+  save: (definition: WorkflowDefinition, isNew: boolean) => Promise<string>;
+  /** Delete a workflow nothing is going through. Refused as `save` is, and for one something is in. */
+  remove: (name: string) => Promise<void>;
 }
 
-/** A workflow's name from what a person typed: its words, capitalised and run together. */
-function workflowNameOf(label: string): string {
-  return label
-    .split(/[^A-Za-z0-9]+/)
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join('');
-}
-
-/** A workflow's name as a person reads it: "DesignReview" → "Design review". */
-function workflowLabelOf(name: string): string {
-  if (name === TASK_WORKFLOW) return 'Task states';
-  const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
+/** A workflow's name as a person reads it: "DesignReview" → "Design review"; the task states' own by what they are. */
+const workflowLabelOf = (name: string): string => (name === TASK_WORKFLOW ? 'Task states' : labelOfName(name));
 
 /** WE's own entities a record may be, searched for its name when a workflow names none. */
 const ANY_RECORD = ['TaskBlock', 'TextBlock', 'CollectionBlock', 'EventBlock'];
@@ -269,14 +278,22 @@ const stillRunning = (definition: WorkflowDefinition | undefined) => {
 /** A time from the backend as an ISO date, for a we-timestamp; empty where there is none. */
 const isoOf = (ms: number | undefined): string => (ms === undefined ? '' : new Date(ms).toISOString());
 
-/** What the workflow store reads of the space store: its words for steps, and who may edit. */
+/** What the workflow store reads of the space store: its words for steps. */
 export interface WorkflowSpace {
-  canAdministerCurrentSpace: Accessor<boolean>;
   /** The space's task states, whose names the task-state workflow's steps read as. */
   taskStates: Accessor<{ slug: string; name: string }[]>;
   /** The space's involvement kinds, whose names an approval rule's kind reads as. */
-  involvementTypes: Accessor<{ slug: string; name: string }[]>;
-  archivedWorkflows: Accessor<string[]>;
+  involvementKinds: Accessor<{ slug: string; name: string }[]>;
+}
+
+/**
+ * The parts the workflow store is composed over that are built before it: the composition's one watch
+ * per workflow, and the space's task-state workflow, which the space store builds (see
+ * `workflow/taskStateWorkflow.ts`): this reads its archive list, and moves and withdraws a task through it.
+ */
+export interface WorkflowStoreParts {
+  watches: Pick<WorkflowWatches, 'follow' | 'views'>;
+  taskWorkflow: Pick<TaskStateWorkflow, 'archivedWorkflows' | 'moveTask' | 'withdrawTask' | 'taskFlow' | 'taskRuns'>;
 }
 
 export interface WorkflowStoreDeps {
@@ -284,36 +301,41 @@ export interface WorkflowStoreDeps {
   /** The host's first-screen gate: the list is the sidebar's, and waits for it. */
   firstScreen: Pick<FirstScreen, 'open'>;
   toasts: Pick<Toasts, 'error' | 'info'>;
-  sessionStore: Pick<SessionStore, 'backendPorts' | 'me'>;
+  sessionStore: Pick<SessionStore, 'backendPorts' | 'me' | 'ownDids'>;
   datasetStore: Pick<DatasetStore, 'isWeSpace' | 'currentDataset' | 'currentDatasetEntities'>;
   spaceStore: WorkflowSpace;
+  /** Who may edit the space's workflows: whoever administers it. */
+  policyStore: Pick<PolicyStore, 'canAdministerCurrentSpace'>;
   /** The models the space adopted, which name a record. */
-  shapeStore: Pick<ShapeStore, 'spaceShapes'>;
+  shapeStore: Pick<ShapeStore, 'spaceDefined'>;
+  parts: WorkflowStoreParts;
 }
 
 export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
   const { reactivity, firstScreen, toasts } = deps;
-  const { signal, memo, effect, untrack, batch, onCleanup } = reactivity;
+  const { signal, memo, effect, untrack, batch } = reactivity;
   const session = deps.sessionStore;
   const datasetStore = deps.datasetStore;
   const spaceStore = deps.spaceStore;
   const shapeStore = deps.shapeStore;
+  const { watches, taskWorkflow } = deps.parts;
 
   const port = () => (datasetStore.isWeSpace() ? (session.backendPorts()?.workflows ?? null) : null);
   const handle = () => datasetStore.currentDataset()?.handle;
   const datasetId = () => datasetStore.currentDataset()?.id ?? '';
-  const me = () => session.me()?.did;
+  // Every DID that is me: an ask made on my other computer is mine here too.
+  const me = () => session.ownDids();
 
-  const available = () => Boolean(port() && handle());
+  const workflowsAvailable = () => Boolean(port() && handle());
   const capabilities = () => port()?.capabilities ?? null;
-  const canEdit = () => available() && spaceStore.canAdministerCurrentSpace();
+  const canEdit = () => workflowsAvailable() && deps.policyStore.canAdministerCurrentSpace();
 
   /**
    * Words for a workflow's steps. The task-state workflow's steps are the space's task states, so they read as
    * the community named them; any other workflow's read from their names.
    */
   const taskStateNames = memo(() => new Map(spaceStore.taskStates().map((s) => [s.slug, s.name])));
-  const kindNames = memo(() => new Map(spaceStore.involvementTypes().map((k) => [k.slug, k.name])));
+  const kindNames = memo(() => new Map(spaceStore.involvementKinds().map((k) => [k.slug, k.name])));
   const labelsFor = (workflow: string): WorkflowLabels => ({
     state: (name) => (workflow === TASK_WORKFLOW ? taskStateNames().get(name) : undefined) ?? stateLabelOf(name),
     kind: (slug) => kindNames().get(slug) ?? stateLabelOf(slug),
@@ -329,7 +351,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     seconds read as the space having lost them.
   */
   const [listedFor, setListedFor] = distinctSignal<string | null>(reactivity, null);
-  const workflowsLoaded = () => listedFor() === datasetId();
+  const listLoaded = () => listedFor() === datasetId();
 
   async function refreshWorkflows(): Promise<void> {
     const p = port();
@@ -357,7 +379,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
 
   // ─── Definitions, read once per workflow and kept ────────────────────────────────
 
-  // Declared before `workflows`, which reads them: a memo runs as soon as it is made, and a signal
+  // Declared before `list`, which reads them: a memo runs as soon as it is made, and a signal
   // declared below it does not exist yet at that moment.
   const [definitions, setDefinitions] = signal<Record<string, WorkflowDefinition>>({});
   /** Hold one more definition, beside those already held. */
@@ -378,27 +400,75 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     return read;
   };
 
-  // Declared before `workflows` for the same reason: what each watched workflow holds, by its name.
-  const [items, setItems] = signal<Record<string, WorkflowItem[]>>({});
+  /*
+    The workflows the space has not put away, the task-state one included: every one is watched, and
+    each is in `runs`, `byRecord` and `details`. The same list while the names read the same: the
+    watches follow it, and a list rebuilt on every move anybody makes would close and open every
+    watch each time.
+  */
+  const activeNames = stableList(
+    reactivity,
+    () => {
+      const archived = new Set(taskWorkflow.archivedWorkflows());
+      const listed = summaries().map((summary) => summary.name);
+      /*
+        The task-state workflow is installed once the space is entered, after its list may have been
+        read; that the space keeps one is enough to hold it, before the list names it.
+      */
+      const kept = taskWorkflow.taskFlow() && !listed.includes(TASK_WORKFLOW) ? [TASK_WORKFLOW] : [];
+      return [...listed, ...kept].filter((name) => !archived.has(name));
+    },
+    (name) => name,
+  );
 
-  const workflows = memo<WorkflowSummaryView[]>(() => {
-    const archived = new Set(spaceStore.archivedWorkflows());
+  /*
+    The ones a record can be started on: the task-state workflow is entered by a task's first move, and
+    one an operation needing agreement is short for has only the runs its invocations open.
+  */
+  const startableNames = stableList(
+    reactivity,
+    () => activeNames().filter((name) => name !== TASK_WORKFLOW && !definitions()[name]?.operation),
+    (name) => name,
+  );
+
+  /*
+    What each watched workflow holds, by its name, out of the composition's watches (below). The
+    task-state workflow, where the space's states ask for agreement, is read under the definition the
+    board installed (`workflow/taskStateWorkflow.ts`), so its runs are never those of the last
+    definition beside the rules of the next; absent until that watch answers.
+  */
+  const runs = memo<Record<string, WorkflowItem[]>>(() => {
+    const held = watches.views();
+    const out: Record<string, WorkflowItem[]> = {};
+    for (const name of activeNames()) {
+      const items =
+        name === TASK_WORKFLOW && taskWorkflow.taskFlow() ? taskWorkflow.taskRuns() : held[name]?.view.items;
+      if (items) out[name] = items;
+    }
+    return out;
+  });
+
+  /** Two labels in the same order on every host: by code point, never by the reader's collation. */
+  const byLabel = (a: { label: string }, b: { label: string }) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0);
+
+  const list = memo<WorkflowSummaryView[]>(() => {
+    const archived = new Set(taskWorkflow.archivedWorkflows());
     const defs = definitions();
-    const watched = items();
+    const watched = runs();
     return summaries()
       .map((s) => {
-        const managedBy = s.name === TASK_WORKFLOW ? ('task-states' as const) : ('' as const);
         const definition = defs[s.name];
         const labels = labelsFor(s.name);
         const leaving = new Set(definition?.transitions.map((t) => t.from) ?? []);
         return {
           name: s.name,
           label: workflowLabelOf(s.name),
-          editable: s.editable && !managedBy,
+          // Written from the operation it is short for, as the task-state one is from the task states.
+          editable: s.editable && s.name !== TASK_WORKFLOW && !definition?.operation,
           records: s.records,
           running: (watched[s.name] ?? []).filter(stillRunning(definition)).length,
-          managedBy,
           archived: archived.has(s.name),
+          entities: definition?.entities ?? [],
           steps: (definition?.states ?? []).map((state) => ({
             name: state.name,
             label: labels.state(state.name),
@@ -407,69 +477,50 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
           moves: (definition?.transitions ?? []).map((t) => ({ from: t.from, to: t.to })),
         };
       })
-      .sort((a, b) => Number(Boolean(b.managedBy)) - Number(Boolean(a.managedBy)) || a.label.localeCompare(b.label));
-  });
-
-  /*
-    The names, as the same list while they read the same: the watches below follow it, and a list
-    rebuilt on every move anybody makes would close and open every watch each time.
-  */
-  let startableHeld: string[] = [];
-  const startableNames = memo(() => {
-    const names = workflows()
-      .filter((f) => !f.archived && !f.managedBy)
-      .map((f) => f.name);
-    if (names.join('\u0000') !== startableHeld.join('\u0000')) startableHeld = names;
-    return startableHeld;
-  });
-
-  const startable = memo(() => {
-    const defs = definitions();
-    return startableNames().map((name) => ({
-      name,
-      label: workflowLabelOf(name),
-      entities: defs[name]?.entities ?? [],
-    }));
+      .sort(byLabel);
   });
 
   // ─── Watching ────────────────────────────────────────────────────────────────
 
-  /** Watch these workflows, and only these, for as long as the space is on screen. */
-  function watchWorkflows(names: () => string[]) {
-    effect(() => {
-      const list = names();
-      const p = port();
-      const h = handle();
-      if (!p || !h || !list.length) return;
-      let cancelled = false;
-      const stops: (() => void)[] = [];
-      onCleanup(() => {
-        cancelled = true;
-        for (const stop of stops) stop();
-      });
-      for (const name of list) {
-        void definitionOfWorkflow(name).catch(() => {});
-        void p
-          .watch(h, name, (view) => {
-            if (!cancelled) setItems({ ...untrack(items), [name]: view.items });
-          })
-          .then(
-            (stop) => (cancelled ? stop() : stops.push(stop)),
-            (error: unknown) => console.warn('WorkflowStore: could not watch', name, error),
-          );
-      }
-    });
-  }
+  /*
+    Every workflow not put away, for as long as the space is on screen: one watch each, shared with
+    any other reader of the same workflow (`workflow/watches.ts`). A definition is read for each as it
+    is first watched.
+  */
+  /*
+    The task-state workflow, where the space's states ask for agreement, is held by the board's part
+    under the definition it installed, and read from there (`runs`); held here without one it would
+    be watched twice, once under each.
+  */
+  watches.follow(() =>
+    taskWorkflow.taskFlow() ? activeNames().filter((name) => name !== TASK_WORKFLOW) : activeNames(),
+  );
+  effect(() => {
+    if (!port() || !handle()) return;
+    // Read again once the task-state workflow's watch answers: it may not have been installed before.
+    void taskWorkflow.taskRuns();
+    for (const name of activeNames()) void definitionOfWorkflow(name).catch(() => {});
+  });
 
-  const [openName, setOpenName] = distinctSignal(reactivity, '');
-  watchWorkflows(startableNames);
-  watchWorkflows(() => (openName() && !startableNames().includes(openName()) ? [openName()] : []));
+  /*
+    The list again, once, when the space's task-state workflow is first there to watch and the list
+    read before it was installed does not name it — so `list` holds every workflow the space runs.
+  */
+  let listedTaskFlowFor = '';
+  effect(() => {
+    if (!taskWorkflow.taskFlow() || !taskWorkflow.taskRuns() || !listLoaded()) return;
+    const space = datasetId();
+    untrack(() => {
+      if (listedTaskFlowFor === space || summaries().some((s) => s.name === TASK_WORKFLOW)) return;
+      listedTaskFlowFor = space;
+      void refreshWorkflows();
+    });
+  });
 
   // ─── Subjects ────────────────────────────────────────────────────────────────
 
   /**
-   * What each record going through a watched workflow is called, by record id — the open workflow's
-   * records and every running one the space lists. Only records that were found are kept: one not
+   * What each record going through a watched workflow is called, by record id. Only records that were found are kept: one not
    * found yet — its model not registered for this space when it was looked for — is looked for again
    * when the space's models arrive, rather than read as nameless for good.
    */
@@ -484,14 +535,14 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
    * The property that names a record of each of the space's models. A model the space adopted is named
    * as it declares (`namePropertyOf` reads `display.title` first), and wins over the foreign snapshot,
    * which carries no declaration and so only ever gives the guess — the same precedence as
-   * `kindSchemaOf` (`shared/shapes/creatableKinds.ts`).
+   * `kindSchemaOf` (`shared/kernels/recordCatalog.ts`).
    */
   const nameProperties = memo(() => {
     const out = new Map<string, string>();
     for (const entry of datasetStore.currentDatasetEntities()) {
       out.set(entry.name, nameFromProperties(entry.properties.filter((p) => !p.isCollection)));
     }
-    for (const shape of shapeStore.spaceShapes()) {
+    for (const shape of shapeStore.spaceDefined()) {
       const schema = shape.manifest?.entities[shape.name];
       if (schema) out.set(shape.name, namePropertyOf(schema));
       else if (!out.has(shape.name)) out.set(shape.name, '');
@@ -511,11 +562,11 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
   */
   effect(() => {
     const h = handle();
-    const watched = items();
+    const watched = runs();
     const defs = definitions();
     // Tracked so a record whose model was not registered yet is looked for again once it is. The
     // foreign snapshot is read on navigation; a model adopted since is only in the shape store's list.
-    const spaceModels = [...nameProperties().keys()];
+    const spaceDefined = [...nameProperties().keys()];
     if (!h) return;
     const known = untrack(subjects);
     const byModels = new Map<string, { models: { entity: string; Model: Finder }[]; missing: Set<string> }>();
@@ -524,7 +575,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       const definition = defs[name];
       const candidates = definition?.entities.length
         ? definition.entities
-        : [...new Set([...ANY_RECORD, ...spaceModels])];
+        : [...new Set([...ANY_RECORD, ...spaceDefined])];
       const models = candidates.flatMap((entity) => {
         const Model = getEntityForDataset(entity, h) as Finder | undefined;
         return Model ? [{ entity, Model }] : [];
@@ -555,6 +606,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
             found[row.id] = {
               title: subjectTitleOf(row, namePropertyFor(read.value.entity)),
               entity: read.value.entity,
+              kind: kindSchemaOf(CORE_CATALOG, shapeStore.spaceDefined(), read.value.entity)?.label,
             };
           }
         }
@@ -571,66 +623,54 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     }
   });
 
-  // ─── The open workflow ───────────────────────────────────────────────────────────
+  // ─── Each workflow, drawn ─────────────────────────────────────────────────────
 
-  const [history, setHistory] = signal<Record<string, StepHistoryView[]>>({});
-
-  async function openWorkflow(name: string): Promise<void> {
-    if (!name) return closeWorkflow();
-    searched.clear();
-    setOpenName(name);
-    setHistory({});
-    /*
-      Read again, as somebody may have changed it, but over the one held rather than after dropping it.
-      Dropped, the workflow had no definition until the read landed: `open` went to null — the tree lit
-      the group above the record just chosen — and none of its records counted as running, so every
-      row of Active flows for it went and came back.
-    */
-    try {
-      await definitionOfWorkflow(name, true);
-    } catch (error) {
-      console.error('WorkflowStore: could not read that workflow', error);
-      toasts.error('Could not open that workflow');
-      throw error;
-    }
-  }
-
-  function closeWorkflow(): void {
-    setOpenName('');
-    setHistory({});
-  }
-
-  const open = memo<OpenWorkflowView | null>(() => {
-    const name = openName();
-    const definition = definitions()[name];
-    if (!name || !definition) return null;
-    const summary = workflows().find((f) => f.name === name);
-    const labels = labelsFor(name);
-    const view = editorView(definition, labels);
-    const { model } = toLanes(definition);
+  const details = memo<Record<string, WorkflowDetailView>>(() => {
+    const defs = definitions();
+    const all = runs();
+    const summaries = new Map(list().map((summary) => [summary.name, summary]));
     const named = subjects();
-    return {
-      ...view,
-      label: workflowLabelOf(name),
-      editable: summary?.editable ?? false,
-      managedBy: summary?.managedBy ?? (name === TASK_WORKFLOW ? 'task-states' : ''),
-      archived: summary?.archived ?? false,
-      records: [...(items()[name] ?? [])]
-        .sort((a, b) => (b.since ?? 0) - (a.since ?? 0))
-        .map((item) => recordView(definition, model, item, named[item.record] ?? NO_SUBJECT, me(), labels)),
-      recordsLoaded: name in items(),
-      history: history(),
-    };
+    const out: Record<string, WorkflowDetailView> = {};
+    for (const name of activeNames()) {
+      const definition = defs[name];
+      if (!definition) continue;
+      const labels = labelsFor(name);
+      const { model } = toLanes(definition);
+      const summary = summaries.get(name);
+      const { fits: _fits, lanes: _lanes, exceptions: _exceptions, ...view } = editorView(definition, labels);
+      out[name] = {
+        ...view,
+        definition,
+        transitions: definition.transitions.map(({ from, to }) => ({
+          from,
+          to,
+          fromLabel: labels.state(from),
+          toLabel: labels.state(to),
+        })),
+        label: workflowLabelOf(name),
+        editable: summary?.editable ?? false,
+        archived: summary?.archived ?? false,
+        records: [...(all[name] ?? [])]
+          .sort((a, b) => (b.since ?? 0) - (a.since ?? 0))
+          .map((item) => recordView(definition, model, item, named[item.record] ?? NO_SUBJECT, me(), labels)),
+        recordsStatus: name in all ? READY : LOADING,
+      };
+    }
+    return out;
   });
 
-  async function loadHistory(record: string): Promise<void> {
+  const [moves, setMoves] = signal<Record<string, Record<string, RecordMoveView[]>>>({});
+
+  async function loadMoves(workflow: string, record: string): Promise<void> {
     const p = port();
     const h = handle();
-    const name = openName();
-    if (!p || !h || !name) return;
+    if (!p || !h || !workflow || !record) return;
+    const asked = datasetId();
     try {
-      const moves = await p.history(h, name, record);
-      setHistory({ ...untrack(history), [record]: historyView(moves, labelsFor(name)) });
+      const made = await p.history(h, workflow, record);
+      if (datasetId() !== asked) return;
+      const held = untrack(moves);
+      setMoves({ ...held, [workflow]: { ...held[workflow], [record]: movesView(made, labelsFor(workflow)) } });
     } catch (error) {
       console.error('WorkflowStore: could not read that record’s history', error);
       toasts.error('Could not read what happened to that record');
@@ -640,11 +680,11 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
 
   // ─── Records ─────────────────────────────────────────────────────────────────
 
-  const recordWorkflows = memo<Record<string, RecordWorkflowChip[]>>(() => {
+  const byRecord = memo<Record<string, RecordWorkflowChip[]>>(() => {
     const out: Record<string, RecordWorkflowChip[]> = {};
-    const all = items();
+    const all = runs();
     const defs = definitions();
-    for (const name of startableNames()) {
+    for (const name of activeNames()) {
       const definition = defs[name];
       const model = definition ? toLanes(definition).model : null;
       const labels = labelsFor(name);
@@ -671,7 +711,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     the record's id, so two readers holding the same runs list them alike.
   */
   const active = memo<ActiveRunView[]>(() => {
-    const all = items();
+    const all = runs();
     const defs = definitions();
     const named = subjects();
     const rows: (ActiveRunView & { at: number })[] = [];
@@ -686,7 +726,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
           label: workflowLabelOf(name),
           record: item.record,
           title: subjectLabel(subject, item.record),
-          kind: subject.entity ? modelLabel(subject.entity) : '',
+          kind: subject.kind || (subject.entity ? modelLabel(subject.entity) : ''),
           state: item.state,
           stateLabel: item.state ? labels.state(item.state) : '',
           lastActivity: isoOf(at),
@@ -701,46 +741,123 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       .map(({ at: _at, ...row }) => row);
   });
 
+  /** Opened runs by the record each is about; one about no record is under no record. */
+  const openedByRecord = (items: readonly WorkflowItem[]) => {
+    const out = new Map<string, WorkflowItem[]>();
+    for (const item of items) {
+      const about = item.opened?.record;
+      if (about !== undefined) out.set(about, [...(out.get(about) ?? []), item]);
+    }
+    return out;
+  };
+
+  /*
+    What `canAt()` reads, by record: indexed once per change of the runs, so asking about every card
+    on a board is a lookup per card.
+  */
+  const standing = memo<WorkflowStanding>(() => {
+    const defs = definitions();
+    const all = runs();
+    return {
+      listed: !workflowsAvailable() || listLoaded(),
+      workflows: activeNames().map((name) => ({
+        name,
+        label: workflowLabelOf(name),
+        definition: defs[name],
+        startable: name !== TASK_WORKFLOW && !defs[name]?.operation,
+        items: all[name]
+          ? new Map(all[name].filter((item) => !item.opened).map((item) => [item.record, item]))
+          : undefined,
+        opened: all[name] ? openedByRecord(all[name]) : undefined,
+        stateLabel: labelsFor(name).state,
+      })),
+    };
+  });
+
   const writable = (workflow: string) => {
-    if (workflow === TASK_WORKFLOW) throw new Error('Tasks move through their states on the board');
+    // Written from the space's task states, and entered by a task's first move: never saved, started or deleted here.
+    if (workflow === TASK_WORKFLOW) throw new Error('The task workflow is written from the space’s task states');
     const p = port();
     const h = handle();
     if (!p || !h) throw new Error('This space has no workflows');
     return { p, h };
   };
 
-  async function startWorkflow(workflow: string, recordId: string): Promise<void> {
+  async function start(workflow: string, recordId: string): Promise<void> {
     try {
       const { p, h } = writable(workflow);
       await p.start(h, workflow, recordId);
     } catch (error) {
-      console.error('WorkflowStore: could not start that workflow', error);
-      toasts.error('Could not start that workflow');
+      // A refusal by the space's rules was said where it was judged.
+      if (!isPolicyRefusal(error)) {
+        console.error('WorkflowStore: could not start that workflow', error);
+        toasts.error('Could not start that workflow');
+      }
       throw error;
     }
   }
 
-  async function moveRecord(workflow: string, recordId: string, to: string, note?: string): Promise<string> {
-    let outcome: string;
+  async function move(workflow: string, recordId: string, to: string, note?: string): Promise<ActionOutcome> {
+    if (!to) throw new Error('A move says where to');
+    // The task workflow's own: asked, then written as it happened — see `workflow/taskStateWorkflow.ts`.
+    if (workflow === TASK_WORKFLOW)
+      return asOutcome(await taskWorkflow.moveTask(recordId, { to, ...(note ? { note } : {}) }));
+    let outcome: MoveOutcome;
+    let refusedBy: string | undefined;
     try {
       const { p, h } = writable(workflow);
       const result = await p.move(h, workflow, recordId, to, note ? { note } : undefined);
-      outcome = result.outcome === 'refused' ? result.reason : result.outcome;
+      outcome = readMoveResult(result);
+      // Refused by the space's rules: said where it was judged, and its sentence ends the action.
+      if (result.outcome === 'refused' && 'refusal' in result) refusedBy = describeRefusal(result.refusal);
+      // Agreed, and completing it did not land: why, in the policy's words or the operation's.
+      if (result.outcome === 'waiting' && result.held)
+        refusedBy = result.held.by === 'policy' ? describeRefusal(result.held.refusal) : result.held.error.message;
     } catch (error) {
       console.error('WorkflowStore: could not ask for that move', error);
       toasts.error('Could not ask for that move');
       throw error;
     }
-    const from = untrack(items)[workflow]?.find((item) => item.record === recordId)?.state;
+    const from = untrack(runs)[workflow]?.find((item) => item.record === recordId)?.state;
     const why = refusalWords(untrack(definitions)[workflow], from, to, outcome, labelsFor(workflow));
     if (outcome === 'unmet') toasts.error(why ?? 'Not yet — what that step asks for is not there');
     else if (outcome === 'not-allowed') toasts.error(why ?? 'It cannot move there from where it is');
+    else if (outcome === 'unwired') toasts.error(why ?? 'Not yet — nobody in this space is wired to agree to that');
     else if (outcome === 'stalled') toasts.error('Stuck between two agreed moves — one of them has to be withdrawn');
-    else if (outcome === 'pending') toasts.info('Still being counted — it will move when it has');
-    return outcome;
+    else if (outcome === 'slow') toasts.info('Still being counted — it will move when it has');
+    else if (outcome === 'held')
+      toasts.error(`Agreed, but it could not be completed${refusedBy ? `: ${refusedBy}` : ''}`);
+    return asOutcome(outcome, outcome === 'held' ? refusedBy : (why ?? refusedBy));
   }
 
-  async function withdrawRecord(workflow: string, recordId: string): Promise<void> {
+  async function vote(
+    workflow: string,
+    recordId: string,
+    to: string,
+    value: 'reject' | 'abstain',
+  ): Promise<ActionOutcome> {
+    if (!to) throw new Error('A vote says which move it is on');
+    let outcome: MoveOutcome;
+    let refusedBy: string | undefined;
+    try {
+      // The task workflow's too: a vote never moves a task, so nothing is written to it either way.
+      const p = port();
+      const h = handle();
+      if (!p || !h) throw new Error('This space has no workflows');
+      const result = await p.vote(h, workflow, recordId, to, value);
+      outcome = readMoveResult(result);
+      if (result.outcome === 'refused' && 'refusal' in result) refusedBy = describeRefusal(result.refusal);
+    } catch (error) {
+      console.error('WorkflowStore: could not record that vote', error);
+      toasts.error('Could not record that vote');
+      throw error;
+    }
+    if (outcome === 'not-asked') toasts.error('Nobody has asked for that move');
+    return asOutcome(outcome, refusedBy);
+  }
+
+  async function withdraw(workflow: string, recordId: string): Promise<void> {
+    if (workflow === TASK_WORKFLOW) return taskWorkflow.withdrawTask(recordId);
     try {
       const { p, h } = writable(workflow);
       await p.withdraw(h, workflow, recordId);
@@ -753,93 +870,26 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
 
   // ─── Writing a workflow ──────────────────────────────────────────────────────────
 
-  const [draftState, setDraftState] = distinctSignal<{ draft: WorkflowDraft; saved: WorkflowDefinition | null } | null>(
-    reactivity,
-    null,
-  );
-
-  const draft = memo<WorkflowDraftView | null>(() => {
-    const state = draftState();
-    if (!state) return null;
-    const definition = definitionOf(state.draft);
-    const caps = capabilities();
-    const taken = !state.saved && workflows().some((f) => f.name === state.draft.name);
-    return {
-      ...editorView(definition, labelsFor(state.draft.name), state.draft.model),
-      label: workflowLabelOf(state.draft.name),
-      isNew: !state.saved,
-      dirty: !state.saved || JSON.stringify(state.saved) !== JSON.stringify(definition),
-      problems: [
-        ...(taken ? [`There is already a workflow called "${workflowLabelOf(state.draft.name)}".`] : []),
-        ...validateWorkflowDefinition(definition, caps ?? undefined),
-      ],
-    };
-  });
-
-  /** Apply one edit to the draft, or say why it cannot be made. Answers whether it applied. */
-  const edit = (change: (draft: WorkflowDraft) => DraftEdit): boolean => {
-    const state = draftState();
-    if (!state) return false;
-    const next = change(state.draft);
-    if (isRefusal(next)) {
-      toasts.error(next.refused);
-      return false;
-    }
-    setDraftState({ ...state, draft: next });
-    return true;
-  };
-
   /*
-    The same edit, for an edit a form submits. A form closes in its action's `onSuccess`, which only
-    a promise has, so these resolve when the edit applied and reject when it was refused: the form
-    closes on the one and stays open, holding what was typed, on the other. The refusal has already
-    been said in a toast.
+    The draft is the template's own (`workflowDraftOpen` and the rest of the `requirements` catalog):
+    nothing outside the editor sees it until it is saved here. This is the one place a workflow is
+    written, so every rule about who may write which is judged here, whatever the template drew.
   */
-  // eslint-disable-next-line @typescript-eslint/require-await -- Kept async so an edit that throws reaches the form as a rejection, which keeps it open, rather than as a synchronous throw.
-  const submitted = async (change: (draft: WorkflowDraft) => DraftEdit): Promise<void> => {
-    if (!edit(change)) throw new Error('That change was not made');
-  };
-
-  function newWorkflow(preset: WorkflowPreset, label: string, entities: string[] = ['TaskBlock']): Promise<void> {
-    const name = workflowNameOf(label) || 'NewWorkflow';
-    setDraftState({ draft: presetDraft(preset, name, entities), saved: null });
-    return Promise.resolve();
-  }
-
-  function editWorkflow(): void {
-    const view = open();
-    const definition = definitions()[openName()];
-    if (!view || !definition) return;
-    if (!view.editable) {
-      toasts.error(
-        view.managedBy === 'task-states'
-          ? 'Task states are edited in the space’s settings'
-          : 'This workflow was written by something that uses more than this editor can show',
-      );
-      return;
-    }
-    const read = draftOf(definition);
-    if (!read) {
-      toasts.error('This workflow does not read as lanes, so it cannot be edited here');
-      return;
-    }
-    setDraftState({ draft: read, saved: definition });
-  }
-
-  function cancelDraft(): void {
-    setDraftState(null);
-  }
-
-  async function saveDraft(): Promise<void> {
-    const state = draftState();
-    const view = draft();
-    if (!state || !view) return;
+  async function saveWorkflow(definition: WorkflowDefinition, isNew: boolean): Promise<string> {
     if (!canEdit()) throw new Error('Only whoever administers this space can save its workflows');
-    if (view.problems.length) {
-      toasts.error(view.problems[0]);
-      throw new Error(view.problems.join(' '));
+    if (!definition?.name) throw new Error('There is no workflow to save');
+    const existing = untrack(list).find((f) => f.name === definition.name);
+    const problems = [
+      ...(isNew && existing ? [`There is already a workflow called "${workflowLabelOf(definition.name)}".`] : []),
+      ...(!isNew && existing && !existing.editable
+        ? ['This workflow was written by something that uses more than this editor can show']
+        : []),
+      ...validateWorkflowDefinition(definition, capabilities() ?? undefined),
+    ];
+    if (problems.length) {
+      toasts.error(problems[0]);
+      throw new Error(problems.join(' '));
     }
-    const definition = definitionOf(state.draft);
     try {
       const { p, h } = writable(definition.name);
       await p.install(h, definition);
@@ -848,10 +898,9 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       toasts.error('Could not save that workflow');
       throw error;
     }
-    setDraftState(null);
     holdDefinition(definition.name, definition);
     await refreshWorkflows();
-    await openWorkflow(definition.name);
+    return definition.name;
   }
 
   async function deleteWorkflow(name: string): Promise<void> {
@@ -864,7 +913,6 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       toasts.error('A workflow can only be deleted once nothing is going through it — archive it instead');
       throw error;
     }
-    if (openName() === name) closeWorkflow();
     await refreshWorkflows();
   }
 
@@ -883,16 +931,14 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
   let seenSpace: string | undefined;
   effect(() => {
     const space = datasetId();
-    available();
+    workflowsAvailable();
     const open = firstScreen.open();
     untrack(() => {
       batch(() => {
         if (space !== seenSpace) {
           seenSpace = space;
           setDefinitions({});
-          setItems({});
-          setOpenName('');
-          setDraftState(null);
+          setMoves({});
           setSubjects({});
           searched.clear();
         }
@@ -902,92 +948,52 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     });
   });
 
-  const requirementsOf = (draftValue: WorkflowDraft, name: string): Requirement[] => [
-    ...(draftValue.states[name]?.requires ?? []),
-  ];
-
   const store: WorkflowStore = {
-    available,
+    workflowsAvailable,
     capabilities,
-    canEdit,
-    workflows,
-    workflowsLoaded,
-    startable,
-    open,
-    draft,
-    recordWorkflows,
+    list,
+    listLoaded,
+    runs,
+    byRecord,
+    details,
+    moves,
     active,
+    standing,
     refreshWorkflows,
-    openWorkflow,
-    closeWorkflow,
-    loadHistory,
-    startWorkflow,
-    moveRecord,
-    withdrawRecord,
-    newWorkflow,
-    editWorkflow,
-    cancelDraft,
-    saveDraft,
-    deleteWorkflow,
-    setDraftLabel: (label) =>
-      edit((d) => {
-        const state = draftState();
-        if (state?.saved) return { refused: 'A saved workflow keeps its name.' };
-        const name = workflowNameOf(label);
-        return name ? { ...d, name } : { refused: 'A workflow needs a name.' };
-      }),
-    setDraftHint: (hint) => edit((d) => ({ ...d, ...(hint.trim() ? { hint: hint.trim() } : { hint: undefined }) })),
-    setDraftEntities: (entities) => edit((d) => ({ ...d, entities: [...new Set(entities.filter(Boolean))] })),
-    addStep: (lane, label, after) => submitted((d) => draftEdits.addStep(d, lane, label, after || undefined)),
-    removeStep: (name) => edit((d) => draftEdits.removeStep(d, name)),
-    moveStep: (name, by) => edit((d) => draftEdits.moveStep(d, name, by < 0 ? -1 : 1)),
-    renameStep: (name, label) => edit((d) => draftEdits.renameStep(d, name, label)),
-    setStepHint: (name, hint) => edit((d) => draftEdits.setStepHint(d, name, hint)),
-    updateStep: (name, changes) =>
-      submitted((d) => {
-        let next: DraftEdit = d;
-        if (changes.hint !== undefined) next = draftEdits.setStepHint(next, name, changes.hint);
-        if (!isRefusal(next) && (changes.approvals !== undefined || changes.kind !== undefined)) {
-          const current = next.states[name]?.requires ?? [];
-          const before = current.find((r) => r.kind === 'approvals');
-          const count = changes.approvals ?? (before?.kind === 'approvals' ? before.count : 1);
-          const rule = approvalsRule(count, changes.kind ?? (before?.kind === 'approvals' ? kindOf(before.from) : ''));
-          const rest = current.filter((r) => r.kind !== 'approvals');
-          next = draftEdits.setRequirements(next, name, rule ? [rule, ...rest] : rest);
-        }
-        // Renamed last: everything above names the step as it was.
-        if (!isRefusal(next) && changes.label !== undefined) next = draftEdits.renameStep(next, name, changes.label);
-        return next;
-      }),
-    addBranch: (from, label, rejoins) => submitted((d) => draftEdits.addBranch(d, from, label, rejoins || undefined)),
-    setBranchEnd: (lane, rejoins) => edit((d) => draftEdits.setBranchEnd(d, lane, rejoins || undefined)),
-    setRule: (rule) => edit((d) => draftEdits.setRule(d, rule)),
-    addException: (from, to) => edit((d) => draftEdits.addException(d, from, to)),
-    removeException: (from, to) => edit((d) => draftEdits.removeException(d, from, to)),
-    setApprovals: (name, count, kind = '') =>
-      edit((d) => {
-        const rule = approvalsRule(count, kind);
-        const rest = requirementsOf(d, name).filter((r) => r.kind !== 'approvals');
-        return draftEdits.setRequirements(d, name, rule ? [rule, ...rest] : rest);
-      }),
-    addEvidence: (name, entity, via, min = 1) =>
-      submitted((d) => {
-        if (!entity) return { refused: 'Say what kind of record has to be there.' };
-        const requirement: Requirement = {
-          kind: 'evidence',
-          ...evidenceSubjectOf(entity),
-          ...(min !== 1 ? { min } : {}),
-          ...(via ? { via: { relation: via } } : {}),
-        };
-        return draftEdits.setRequirements(d, name, [...requirementsOf(d, name), requirement]);
-      }),
-    removeEvidence: (name, index) =>
-      edit((d) => {
-        let seen = -1;
-        const kept = requirementsOf(d, name).filter((r) => r.kind !== 'evidence' || ++seen !== index);
-        return draftEdits.setRequirements(d, name, kept);
-      }),
+    loadMoves,
+    start,
+    move,
+    reject: (workflow, record, to) => vote(workflow, record, to, 'reject'),
+    abstain: (workflow, record, to) => vote(workflow, record, to, 'abstain'),
+    withdraw,
+    save: saveWorkflow,
+    remove: deleteWorkflow,
   };
 
   return store;
+}
+
+/**
+ * What asking for a move came to, as the one outcome every action ends in. `outcome` keeps the
+ * engine's own word, for a template that says more than done, pending or refused.
+ */
+function asOutcome(outcome: MoveOutcome, message?: string): ActionOutcome {
+  switch (outcome) {
+    case 'moved':
+    case 'already-there':
+      return done({ outcome });
+    case 'waiting':
+    case 'already-approved':
+      return pending('approvals', { outcome });
+    case 'slow':
+      return pending('unconfirmed', { outcome });
+    case 'held':
+      // Agreed, and the run could not be completed by this ask: somebody else's may.
+      return pending('held', { outcome, ...(message ? { message } : {}) });
+    case 'stalled':
+      return pending('stalled', { outcome });
+    default:
+      // `not-allowed`, `unmet`, or the space's rules' own reason for refusing the ask.
+      return refused(outcome, message, { outcome });
+  }
 }

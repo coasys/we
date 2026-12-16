@@ -13,8 +13,8 @@
  * empty. This package is the nearest one that imports both, so it is where the drift can be caught
  * at build time instead of in a graph somebody is looking at.
  */
-import { RECORD_TYPE_KEY } from '@we/backend-shared';
 import { NODE_TYPE_KEY } from '@we/graph-protocol';
+import { RECORD_TYPE_KEY } from '@we/query';
 import { describe, expect, it } from 'vitest';
 
 describe('the polymorphic record-type key', () => {

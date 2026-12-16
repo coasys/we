@@ -7,7 +7,7 @@
  * lane leaves between its groups (none, or a gap), stretched across it, with the grip straddling its
  * middle so the line it draws is the boundary itself.
  */
-import { SEAM_PX } from '@shared/dockGeometry';
+import { SEAM_PX } from '@shared/kernels/dockLayout';
 import type { JSX } from 'solid-js';
 
 export function LaneDivider(props: {

@@ -33,8 +33,12 @@ export interface FormModalOptions {
   /** Subscriptions the form needs — options for a picker, usually. Same reasoning as `localState`. */
   queries?: Record<string, QueryStateField>;
   submitLabel?: Content;
-  /** The action to run. Closing on success is added for you. */
-  submit: Record<string, unknown>;
+  /**
+   * The action to run. Closing on success is added for you. A list runs in order and closes after its
+   * last entry, so a form that changes a local and then decides whether it is done ends in an `$if`
+   * whose `then` is where it closes.
+   */
+  submit: Record<string, unknown> | Record<string, unknown>[];
   /**
    * The precondition — what must be filled in before submitting means anything, as an expression
    * over the draft (`{ $: '!local.name' }`).
@@ -137,12 +141,39 @@ export function formModal(opts: FormModalOptions): SchemaNode {
     return { ...token, onSuccess: [opts.close, ...((token.onSuccess as unknown[]) ?? [])] };
   };
 
-  const submitAction = closing(opts.submit) as Record<string, unknown>;
+  const submitAction = closing(opts.submit) as Record<string, unknown> | Record<string, unknown>[];
 
+  /*
+    The spinner is cleared where the submit settles, by the same walk as the close: in `onFinally` of
+    an action, after anything else, and down both branches of an `$if` — a branch it does not write
+    included, since the press ends there too. An `onFinally` beside an `$if` is read by nothing, and
+    left the button spinning, and disabled, for good.
+  */
+  const settled = (handler: unknown, after: unknown): unknown => {
+    if (Array.isArray(handler)) {
+      if (handler.length === 0) return [after];
+      const last = settled(handler[handler.length - 1], after);
+      return [...(handler as unknown[]).slice(0, -1), ...(Array.isArray(last) ? (last as unknown[]) : [last])];
+    }
+    if (!handler || typeof handler !== 'object') return [handler, after];
+    const token = handler as Record<string, unknown>;
+    const branches = token.$if as { then?: unknown; else?: unknown } | undefined;
+    if (branches) {
+      return {
+        ...token,
+        $if: { ...branches, then: settled(branches.then ?? [], after), else: settled(branches.else ?? [], after) },
+      };
+    }
+    if (!('$invoke' in token)) return [token, after];
+    const before = Array.isArray(token.onFinally) ? (token.onFinally as unknown[]) : [];
+    return { ...token, onFinally: [...before, after] };
+  };
+
+  const busySubmit = opts.busyLocal ? settled(submitAction, { $setLocal: opts.busyLocal, value: false }) : null;
   const onClick = opts.busyLocal
     ? [
         { $setLocal: opts.busyLocal, value: true },
-        { ...submitAction, onFinally: [{ $setLocal: opts.busyLocal, value: false }] },
+        ...(Array.isArray(busySubmit) ? (busySubmit as unknown[]) : [busySubmit]),
       ]
     : submitAction;
 

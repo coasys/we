@@ -74,6 +74,14 @@ describe('when a template throws', () => {
     expect(host.querySelector('#escape')).not.toBeNull();
   });
 
+  it('scrolls on its own, so a long message cannot push the actions out of reach', () => {
+    // A shell overlay clips its box and scrolls only the view's surface, which the fallback replaces.
+    dispose = render(() => <TemplateBoundary what="settings">{Throws()}</TemplateBoundary>, host);
+
+    const root = host.firstElementChild as HTMLElement;
+    expect(getComputedStyle(root).overflowY).toBe('auto');
+  });
+
   it('logs the error rather than swallowing it', () => {
     dispose = render(() => <TemplateBoundary what="settings">{Throws()}</TemplateBoundary>, host);
 

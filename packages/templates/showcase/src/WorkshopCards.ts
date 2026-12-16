@@ -25,7 +25,7 @@
  * Double-click a note and the composer opens on it, exactly as the graph section's canvas does. A
  * card on the canvas is a preview, clipped and non-interactive; this is where the whole thing is
  * readable, and the composer already displays a document properly, so a read-only step in front of
- * it would be the same dialog with the ability removed. Saving reconciles through `updatePost`, so
+ * it would be the same dialog with the ability removed. Saving goes through `core.updatePost`, so
  * the note keeps its placement, its comments and its signals.
  *
  * A record that is not a note opens in the inspector instead, which is where its fields already
@@ -55,8 +55,7 @@ export const editNoteModal: SchemaNode = {
           title: 'Note',
           saveLabel: 'Save',
           editorState: { $: 'note.editorState' },
-          // `arg` second: `updatePost(postId, json)`.
-          saveAction: { $invoke: 'spaceStore.updatePost', args: [{ $: 'note.id' }, { $: 'arg' }] },
+          writes: { post: { $: 'note.id' } },
         }),
       ],
     },

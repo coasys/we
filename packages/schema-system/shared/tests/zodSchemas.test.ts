@@ -20,6 +20,15 @@ describe('zodSchemas', () => {
     expect(() => zSchemaNode.parse(node)).not.toThrow();
   });
 
+  it('takes a leaveGuard of `when` and `message`, and nothing else', () => {
+    const guarded = (leaveGuard: unknown) => zSchemaNode.safeParse({ type: 'Column', leaveGuard }).success;
+    expect(guarded({ when: { $: "local.draft != ''" } })).toBe(true);
+    expect(guarded({ when: { $: "local.draft != ''" }, message: 'Your note is not saved.' })).toBe(true);
+    expect(guarded({ message: 'Your note is not saved.' })).toBe(false);
+    expect(guarded({ when: true, message: 3 })).toBe(false);
+    expect(guarded({ when: true, onLeave: { $invoke: 'x.y' } })).toBe(false);
+  });
+
   it('parses a schema node with no type (fragment)', () => {
     const node = { children: [{ type: 'div' }] };
     expect(() => zSchemaNode.parse(node)).not.toThrow();
@@ -53,7 +62,7 @@ describe('zodSchemas', () => {
       return result.error!.issues[0]!;
     };
     for (const handler of [
-      { $invoke: 'spaceStore.createPost' },
+      { $invoke: 'identity.markRead' },
       { $setLocal: 'open', value: true },
       { $toggleLocal: 'open' },
       { $resetLocal: '$scope' },
@@ -259,9 +268,9 @@ describe('zodSchemas', () => {
     expect(() => zSchemaProp.parse({ $resetLocal: '$scope' })).not.toThrow();
   });
 
-  it('rejects $resetLocal naming anything but the scope', () => {
-    const result = zSchemaProp.safeParse({ $resetLocal: 'email' });
-    expect(result.success).toBe(false);
+  it('accepts $resetLocal naming one field', () => {
+    expect(zSchemaProp.safeParse({ $resetLocal: 'email' }).success).toBe(true);
+    expect(zSchemaProp.safeParse({ $resetLocal: '' }).success).toBe(false);
   });
 
   it('rejects $resetLocal with extra keys', () => {

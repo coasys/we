@@ -7,15 +7,15 @@
  */
 import type { Cartridge } from '../cartridge.ts';
 import { agents, itemShape, loanShape, records } from './model.ts';
-import { catalogueSection, deskSection, mineSection } from './sections.ts';
-import { toolLibraryShell } from './shell.ts';
+import { toolLibrarySpace } from './space.ts';
+import { catalogueView, deskView, mineView } from './views.ts';
 
 export const toolLibrary: Cartridge = {
   id: 'tool-library',
   name: 'Tool Library',
   description: 'A neighbourhood lending library: a catalogue, a lending desk, and your loans.',
-  shell: toolLibraryShell,
-  sections: [catalogueSection, deskSection, mineSection],
+  spaceTemplate: toolLibrarySpace,
+  views: [catalogueView, deskView, mineView],
   theme: {
     id: 'tool-library-workshop',
     name: 'Workshop',

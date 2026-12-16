@@ -27,7 +27,10 @@ export type StaticErrorCode =
   | 'protectedEntity'
   | 'forEachKey'
   | 'notAList'
-  | 'callDepth';
+  | 'callDepth'
+  | 'notLeaf'
+  | 'closedRead'
+  | 'needsAgreement';
 
 export type PreconditionErrorCode =
   | 'notFound'
@@ -38,7 +41,9 @@ export type PreconditionErrorCode =
   | 'recordExists'
   | 'expectChanged'
   | 'refused'
-  | 'spaceNotReady';
+  | 'spaceNotReady'
+  | 'notDuplicate'
+  | 'answered';
 
 export interface OperationErrorInit {
   class: OperationErrorClass;

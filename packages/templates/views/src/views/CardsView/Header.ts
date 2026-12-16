@@ -261,14 +261,21 @@ export const cardsHeader: SchemaNode = {
               props: { text: 'Post', variant: 'solid', onClick: { $setLocal: 'createPostOpen', value: true } },
             },
             {
-              type: 'we-button',
+              type: '$if',
               props: {
-                text: 'Space',
-                variant: 'outline',
-                // Opens the shell-chrome mount (slot 'core:createSpace'), which exists once and
-                // closes itself via the same shell flag. A route-local copy of the modal used to
-                // live here, gated on a local flag its close never cleared — unclosable.
-                onClick: { $invoke: 'shellStore.setCreateSpaceOpen', args: [true] },
+                // Only where the host has a dialog for a new space to open.
+                condition: { $: 'shell' },
+                then: {
+                  type: 'we-button',
+                  props: {
+                    text: 'Space',
+                    variant: 'outline',
+                    // Opens the shell-chrome mount (slot 'core:createSpace'), which exists once and
+                    // closes itself via the same shell flag. A route-local copy of the modal used to
+                    // live here, gated on a local flag its close never cleared — unclosable.
+                    onClick: { $invoke: 'shell.openCreateSpace' },
+                  },
+                },
               },
             },
           ],

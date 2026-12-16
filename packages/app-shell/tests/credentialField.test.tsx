@@ -77,6 +77,49 @@ describe('signing in', () => {
   });
 });
 
+/*
+  The password is cleared once it is sent (`sessionStore.unlock`), and a
+  wrong one leaves the screen up. The field kept showing what was typed: the button was disabled beside
+  a full field, and what was typed next was added to the old text, so the right password was sent as
+  the wrong one followed by it.
+*/
+describe('a password that has been sent', () => {
+  /** As `we-input` does it: the element's value is what is in the box, and `input` carries it. */
+  function typeInto(input: Element, value: string) {
+    (input as HTMLElement & { value: string }).value = value;
+    type(input, value);
+  }
+  const valueOf = (input: Element) => (input as HTMLElement & { value?: string }).value ?? '';
+
+  it('empties the field once it is cleared', async () => {
+    const { container } = render(() => <CredentialField purpose="unlock" />);
+    const input = container.querySelector('we-input')!;
+    typeInto(input, 'not-the-password');
+    credential.clear();
+    await Promise.resolve();
+    expect(valueOf(input)).toBe('');
+  });
+
+  it('empties both fields of a new password once it is cleared', async () => {
+    const { container } = render(() => <CredentialField purpose="new" />);
+    const [first, again] = [...container.querySelectorAll('we-input')];
+    typeInto(first, 'chosen');
+    typeInto(again, 'chosen');
+    credential.clear();
+    await Promise.resolve();
+    expect([valueOf(first), valueOf(again)]).toEqual(['', '']);
+  });
+
+  it('leaves what is being typed alone', async () => {
+    const { container } = render(() => <CredentialField purpose="unlock" />);
+    const input = container.querySelector('we-input')!;
+    typeInto(input, 'typing');
+    await Promise.resolve();
+    expect(valueOf(input)).toBe('typing');
+    expect(credential.read()).toBe('typing');
+  });
+});
+
 describe('choosing a new password', () => {
   it('is confirmed only when typed twice the same, and says so once asked', () => {
     const { container } = render(() => <CredentialField purpose="new" />);
@@ -99,6 +142,47 @@ describe('choosing a new password', () => {
     const { container } = render(() => <CredentialField purpose="new" />);
     credential.touch();
     const [password] = container.querySelectorAll('we-form-field');
-    expect((password as unknown as { error: string }).error).toBe('Password is required');
+    expect((password as unknown as { error: string }).error).toBe('Enter a password');
+  });
+
+  it('states the length rule before anything is typed, and keeps a line for each error', () => {
+    const { container } = render(() => <CredentialField purpose="new" />);
+    const [password, confirmation] = [...container.querySelectorAll('we-form-field')] as unknown as {
+      description: string;
+      error: string;
+      reserveError: boolean;
+    }[];
+    expect(password!.description).toBe('Use at least 8 characters.');
+    expect(password!.error).toBe('');
+    expect([password!.reserveError, confirmation!.reserveError]).toEqual([true, true]);
+  });
+
+  it('does not confirm a password shorter than 8, even typed twice the same', () => {
+    const { container } = render(() => <CredentialField purpose="new" />);
+    const [first, second] = container.querySelectorAll('we-input');
+    const [password] = container.querySelectorAll('we-form-field');
+
+    type(first, 'short');
+    type(second, 'short');
+    expect(credential.matching()).toBe(true);
+    expect(credential.longEnough()).toBe(false);
+    expect(credential.confirmed()).toBe(false);
+
+    credential.touch();
+    expect((password as unknown as { error: string }).error).toBe('Use at least 8 characters');
+
+    type(first, 'eight chars');
+    type(second, 'eight chars');
+    expect(credential.confirmed()).toBe(true);
+    expect((password as unknown as { error: string }).error).toBe('');
+  });
+
+  it('asks for the confirmation in the same voice as the rest, with no "please"', () => {
+    const { container } = render(() => <CredentialField purpose="new" />);
+    credential.touch();
+    const [, confirmation] = container.querySelectorAll('we-form-field');
+    const error = (confirmation as unknown as { error: string }).error;
+    expect(error).toBe('Confirm your password');
+    expect(error.toLowerCase()).not.toContain('please');
   });
 });

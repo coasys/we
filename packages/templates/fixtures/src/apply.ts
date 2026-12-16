@@ -26,7 +26,7 @@ export interface ApplyDeps {
    * a dep typed as `EntityClass` rejects the real `getEntity` outright. Narrowed once inside
    * {@link applyFixture} instead, so no host has to cast.
    */
-  getEntity(name: string): unknown;
+  getEntity(name: string, dataset?: unknown): unknown;
   /** The dataset to write into, as the backend's own handle. */
   dataset: unknown;
   /** That dataset's id. Use {@link datasetIdFor} to know it before the dataset exists. */
@@ -46,6 +46,14 @@ export interface ApplyDeps {
    * The backend's `schemas.declareInDataset`. Required only by a fixture that carries `shapes`.
    */
   declareShape?(manifest: FixtureShape['manifest'], moduleId: string): unknown;
+  /**
+   * The backend's workflow port, bound to the dataset. Required only by a fixture that carries
+   * `workflows`.
+   */
+  workflows?: {
+    install(definition: NonNullable<Fixture['workflows']>[number]): Promise<unknown>;
+    start(workflow: string, record: string, opts: { at: string }): Promise<unknown>;
+  };
 }
 
 /** Only what this file touches — what the loose registry type above is narrowed to on the way in. */
@@ -92,7 +100,8 @@ const slug = (value: string) =>
 
 export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<AppliedFixture> {
   const { dataset, datasetId } = deps;
-  const getEntity = (name: string) => deps.getEntity(name) as EntityClass;
+  // Through the dataset: a model the fixture's own shapes declare is registered for its space alone.
+  const getEntity = (name: string) => deps.getEntity(name, dataset) as EntityClass;
   const created: AppliedFixture['nodes'] = [];
   /** Per-kind counter, so a node with no title still gets a stable id from its position. */
   const counters = new Map<string, number>();
@@ -112,6 +121,7 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
       ...(fixture.themeId || fixture.theme ? { defaultThemeId: fixture.themeId ?? fixture.theme!.id } : {}),
       ...(fixture.space.enabledViews ? { enabledViews: fixture.space.enabledViews } : {}),
       ...(fixture.space.enabledModules ? { enabledModules: fixture.space.enabledModules } : {}),
+      ...(fixture.space.calendars ? { calendars: fixture.space.calendars } : {}),
     },
     { id: `${fixture.id}-space` },
   );
@@ -121,9 +131,9 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
   /*
     The space collection, after the records are in so the id resolves: `Space.root` is a relation,
     and the host's own writer — `writeSpaceStructure` — runs inside `createSpace`, which a fixture
-    never calls. Without it `spaceStore.root` is empty, and a template that scopes content to the
-    space collection (a canvas's members, a feed's) photographs an empty space no matter what the
-    fixture carried.
+    never calls. Without it `spaceSettings.currentSpace.root` is empty, and a template that scopes
+    content to the space collection (a canvas's members, a feed's) photographs an empty space no
+    matter what the fixture carried.
   */
   if (fixture.space.root) {
     const setter = space as { setRoot?: (target: { id: string }) => Promise<unknown> };
@@ -260,6 +270,15 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
     await arranger.setArranges(ids);
   }
 
+  // After every record, as a bundle's set-up installs its workflows after its record types: a run
+  // names a record, and a workflow's rules may name the entities its records are.
+  if (fixture.workflows?.length) {
+    if (!deps.workflows)
+      throw new Error(`fixture '${fixture.id}' carries workflows, so applyFixture needs a workflows dependency`);
+    for (const definition of fixture.workflows) await deps.workflows.install(definition);
+    for (const run of fixture.runs ?? []) await deps.workflows.start(run.workflow, run.record, { at: run.at });
+  }
+
   return { datasetId, nodes: created, path: pathFor(fixture) };
 }
 
@@ -357,22 +376,36 @@ async function writeCarried(
     to-many link as a foreign key on the target row, so the target must exist before the link does —
     the same reason `arranges` is deferred.
   */
+  /*
+    A relation whose targets are all written already goes in with the create, as part of the record:
+    an append-only record (a holding, a revocation) refuses any relation added after it is written.
+    The rest wait for the second pass.
+  */
   const instances = new Map<string, RecordInstance & Record<string, unknown>>();
+  const later = new Map<string, Record<string, string | string[]>>();
   for (const record of fixture.records ?? []) {
+    const now: Record<string, string | string[]> = {};
+    const rest: Record<string, string | string[]> = {};
+    for (const [relation, targets] of Object.entries(record.relations ?? {})) {
+      const ready = (Array.isArray(targets) ? targets : [targets]).every((target) => instances.has(target));
+      (ready ? now : rest)[relation] = targets;
+    }
     const instance = await getEntity(record.entity).create(
       dataset,
       {
         ...(record.fields ?? {}),
+        ...now,
         ...(record.author ? { author: record.author } : {}),
         ...(record.createdAt ? { createdAt: record.createdAt, timestamp: record.createdAt } : {}),
       },
       { id: record.id },
     );
     instances.set(record.id, instance as RecordInstance & Record<string, unknown>);
+    if (Object.keys(rest).length) later.set(record.id, rest);
   }
   for (const record of fixture.records ?? []) {
     const instance = instances.get(record.id)!;
-    for (const [relation, targets] of Object.entries(record.relations ?? {})) {
+    for (const [relation, targets] of Object.entries(later.get(record.id) ?? {})) {
       const add = instance[`add${relation.charAt(0).toUpperCase()}${relation.slice(1)}`];
       if (typeof add !== 'function') {
         throw new Error(

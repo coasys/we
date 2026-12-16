@@ -17,7 +17,7 @@ import { composerModal } from '@we/template-kit';
  * edits sees the same thing either way. Reading and editing are not different enough here to be
  * different surfaces.
  *
- * Editing reconciles through `updatePost`, which keeps the blocks whose ids survived the edit — so a
+ * Editing saves through `core.updatePost`, which keeps the blocks whose ids survived the edit — so a
  * card holds on to its comments, its signals and its placement. Closing without saving changes
  * nothing, which is what makes it safe to be the only door.
  *
@@ -51,8 +51,7 @@ export const openCardModal: SchemaNode = {
           title: 'Card',
           saveLabel: 'Save',
           editorState: { $: 'card.editorState' },
-          // `'$arg'` goes second: `updatePost(postId, json)`.
-          saveAction: { $invoke: 'spaceStore.updatePost', args: [{ $: 'card.id' }, { $: 'arg' }] },
+          writes: { post: { $: 'card.id' } },
           onSaved: [{ $setLocal: 'revision', value: { $: 'local.revision + 1' } }],
         }),
       ],

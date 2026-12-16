@@ -1,7 +1,7 @@
 /**
  * Which sections a space has, resolved — as pure functions.
  *
- * Pure for the reason `dockGeometry` is: this is the part with real edge cases and no way to see
+ * Pure for the reason the dock layout kernel is: this is the part with real edge cases and no way to see
  * them in a render. A section list that silently drops an id, loses its order, or hands two views
  * the same segment produces a page that looks fine and navigates wrongly, and the difference between
  * right and wrong is never visible on screen — only in the list.
@@ -116,7 +116,7 @@ export function idListOf(stored: unknown): string[] {
  * depends on what else happens to be enabled — the property that makes a shared link keep working
  * after the community reorganises.
  */
-export function routableSections(available: Map<string, TemplateSchema>, order: string[]): ResolvedView[] {
+export function resolveRoutableViews(available: Map<string, TemplateSchema>, order: string[]): ResolvedView[] {
   // Registry order first, then anything installed beyond it, so the dedup below is deterministic.
   const ids = [
     ...order.filter((id) => available.has(id)),
@@ -143,7 +143,7 @@ export function routableSections(available: Map<string, TemplateSchema>, order: 
 /**
  * The sections this space actually offers this agent, in the order it wants them.
  *
- * Community layer, minus this agent's hidden ones. Segments come from {@link routableSections}
+ * Community layer, minus this agent's hidden ones. Segments come from {@link resolveRoutableViews}
  * rather than being re-derived, so the nav strip cannot link somewhere the route table has no route
  * for — which is exactly what re-deriving them from a filtered list would eventually produce.
  *
@@ -152,7 +152,7 @@ export function routableSections(available: Map<string, TemplateSchema>, order: 
  * missing personal install remove one would mean two members opening the same URL and one of them
  * getting a 404.
  */
-export function activeSections(opts: {
+export function resolveSpaceViews(opts: {
   routable: ResolvedView[];
   /** `Space.enabledViews` as stored. */
   enabled: unknown;

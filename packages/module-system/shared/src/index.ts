@@ -36,6 +36,8 @@ export type { ModuleLint } from './lint';
 export type {
   AgentDataKernel,
   ClocksKernel,
+  FilePayload,
+  FilesKernel,
   ComposedDocument,
   CopiedIn,
   DocumentAccess,
@@ -59,9 +61,12 @@ export type {
 export {
   checkModuleCompatibility,
   defineModule,
+  isModuleFunctionName,
   moduleCapabilities,
+  moduleFunctionPrefix,
   modulePredicatePrefix,
   modulePredicateViolations,
+  NO_FUNCTION_HOST,
   seedCapabilityToModule,
 } from './module';
 export type {
@@ -75,6 +80,8 @@ export type {
   DockEdge,
   DockMin,
   DockSize,
+  CallSite,
+  FunctionHost,
   ModuleCompatibility,
   ModuleContributions,
   ModuleDataset,
@@ -82,6 +89,7 @@ export type {
   ModuleDefinition,
   ModuleEmbed,
   ModuleEntities,
+  ModuleFile,
   ModuleFirstScreen,
   ModuleFunction,
   ModuleHost,
@@ -91,6 +99,7 @@ export type {
   ModuleLauncher,
   ModuleManifest,
   ModuleOperations,
+  ModuleSaveOutcome,
   ModulePart,
   PartInput,
   ModulePermission,

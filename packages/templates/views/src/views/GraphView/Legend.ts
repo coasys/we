@@ -106,9 +106,10 @@ const typeRow: SchemaNode = {
         ],
         then: swatchRow({
           current: colorOf,
+          // The empty swatch takes the colour away.
           pick: (token) => ({
-            $invoke: 'recordStore.setTypeColor',
-            args: [CANVAS, { $: 'placement.nodeType' }, token],
+            $invoke: 'ops.core.colorCanvasType',
+            args: [{ canvas: CANVAS, nodeType: { $: 'placement.nodeType' }, color: token }],
             // The graph re-reads and merges, so every card of that type changes at once — which is
             // the whole point of colouring a type rather than a card.
             onSuccess: [{ $setLocal: 'revision', value: { $: 'local.revision + 1' } }],

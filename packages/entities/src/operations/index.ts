@@ -29,16 +29,55 @@ export {
   listNamespaces,
   listOperations,
   operationsVersion,
+  registeredEntities,
+  registeredOperations,
   registerOperations,
   unregisterOperations,
 } from './registry';
-export { type OperationView, runOperation, type RunOperationOptions, serialKey } from './run';
-export { onSpeculationMiss, type SpeculationMiss, speculateOperation, type Speculation } from './speculate';
+export {
+  coalesceInverse,
+  type EntitiesInView,
+  type GuardedWrite,
+  INVERSE_FIELD_BUDGET,
+  type Inverse,
+  type InverseGroup,
+  inverseValue,
+  notLeafReason,
+  sameInverseValue,
+} from './inverse';
+export { revertInverse, type RevertOptions, type RevertResult } from './revert';
+export {
+  checkArgs,
+  COMPLETION_NAMES,
+  epochMillis,
+  type RunCompletion,
+  type OperationView,
+  runOperation,
+  type RunOperationOptions,
+  type RunWithInverse,
+  serialKey,
+} from './run';
+export {
+  onSpeculationMiss,
+  type Speculation,
+  type SpeculationMiss,
+  type SpeculationOptions,
+  speculateOperation,
+  speculateRevert,
+} from './speculate';
 export {
   callsOf,
+  completionProblems,
   type OperationIssue,
   splitName,
   validateOperations,
   type ValidateOperationsOptions,
 } from './validate';
 export { PROTECTED_ENTITIES } from './values';
+export {
+  type AgreementAnswer,
+  type AgreementInvocation,
+  answerOf,
+  invokeWithAgreement,
+  needsAgreement,
+} from './agreement';

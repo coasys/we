@@ -80,7 +80,7 @@ export function describeStagedChecks(name: string, harness: ConformanceHarness, 
       edits = [];
       refuseEveryEdit = false;
       registerOperations(NAMESPACE, OPERATIONS);
-      registerEntityWriteCheck(async (write: EntityWrite) => {
+      const releaseWriteCheck = registerEntityWriteCheck(async (write: EntityWrite) => {
         if (write.entity !== 'CollectionBlock' || write.kind !== 'edit') return;
         const record = await write.record?.();
         edits.push({ data: write.data, record });
@@ -88,7 +88,7 @@ export function describeStagedChecks(name: string, harness: ConformanceHarness, 
         if (!record || record.author !== subject.agent) throw refusal('Only its author may edit a record.');
       });
       return async () => {
-        registerEntityWriteCheck(null);
+        releaseWriteCheck();
         unregisterOperations(NAMESPACE);
         await harness.teardown?.(subject);
       };

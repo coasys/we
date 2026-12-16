@@ -247,7 +247,7 @@ function findBoundary(
   entered: string | null = null,
   reach = false,
   /** A section being edited where its shell draws it: its nodes are the edited template's, not somebody else's. */
-  editingSection: string | null = null,
+  editingView: string | null = null,
 ): Boundary | null {
   if (!el) return null;
   const surface = surfaceOf(el);
@@ -259,7 +259,7 @@ function findBoundary(
     const owner = ownerAt(at);
     // Inside the section being edited the walk stops at its edge, as it does at a surface's: what is
     // above it is the shell, which is not what the session is editing.
-    if (owner?.kind === 'view' && owner.id === editingSection) break;
+    if (owner?.kind === 'view' && owner.id === editingView) break;
     if (owner) outer = { kind: 'owner', owner, el: at as HTMLElement, ...(nearest ? { inner: nearest } : {}) };
     else if (at.hasAttribute(PART_ATTR) && at.getAttribute(PART_NODE_ATTR)) {
       const placement = at.getAttribute(PART_NODE_ATTR)!;
@@ -762,7 +762,7 @@ function VisualEditorLayer() {
   const owners = useEditorHost().owners;
   /** What the session edits beyond the template on screen — a section edited where it is drawn. */
   const targets = useEditorHost().targets;
-  const editingSection = () => targets?.section()?.id ?? null;
+  const editingView = () => targets?.view()?.id ?? null;
   /**
    * Whether an element lies outside what the session is editing, while that is a section or the app.
    *
@@ -771,7 +771,7 @@ function VisualEditorLayer() {
    * back out — so the ring never offers a node the inspector is not editing.
    */
   const outsideTarget = (el: Element | null): boolean => {
-    const section = editingSection();
+    const section = editingView();
     if (section) return !el?.closest(`[${VIEW_BOUNDARY_ATTR}="${CSS.escape(section)}"]`);
     if (targets?.app?.()) return !el?.closest('[data-we-app-chrome]');
     return false;
@@ -1437,7 +1437,7 @@ function VisualEditorLayer() {
     if (!parent || parent === templateStore.currentTemplate || !parent.id) {
       setEnteredEachParentId(null);
       // At the top of a section edited in place, up is out of it: back to the section, selected whole.
-      const section = targets?.section();
+      const section = targets?.view();
       if (section) {
         targets?.leave();
         visualEditor.onSelectOwner({ kind: 'view', id: section.id, name: section.name });
@@ -1523,7 +1523,7 @@ function VisualEditorLayer() {
     const under = hit;
     hoveredElement = under;
 
-    const boundary = findBoundary(under, enteredPart(), reach, editingSection());
+    const boundary = findBoundary(under, enteredPart(), reach, editingView());
 
     /*
       A view answers for itself and stops there.
@@ -1611,7 +1611,7 @@ function VisualEditorLayer() {
       return;
     }
 
-    const clicked = findBoundary(hoveredElement, enteredPart(), reach, editingSection());
+    const clicked = findBoundary(hoveredElement, enteredPart(), reach, editingView());
 
     // A region somebody else provides is selected as a whole — a section, or a module's own panel —
     // never the shell node behind it, which is what made a section look broken.
@@ -1623,7 +1623,7 @@ function VisualEditorLayer() {
       */
       const section = clicked.owner.kind === 'view' ? clicked.owner.id : null;
       const goingIn = !!section && (reach || visualEditor.selectedOwner()?.id === section);
-      if (section && goingIn && clicked.inner && targets?.canEditSection(section) && targets.enterSection(section)) {
+      if (section && goingIn && clicked.inner && targets?.canEditView(section) && targets.enterView(section)) {
         notePress(clicked.inner.el, clicked.inner.id);
         visualEditor.onSelect(clicked.inner.id);
         setEnteredEachParentId(null);

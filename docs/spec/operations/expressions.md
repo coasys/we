@@ -180,46 +180,22 @@ shadows any name of the same spelling within `body`.
 ## The where-object
 
 A where-object selects records. It is the `where` of a `find` ([Format](format.md#find)), read by
-the backend, and the `where` argument of `filter` and `find` below, read by the expression language;
-both MUST mean the same.
+the backend, and the `where` argument of `filter` and `find` below, read by the expression language.
+Its grammar and meaning are the query spec's ([Query: the where-object](../query/core.md#the-where-object)),
+and both uses MUST mean what that defines.
 
-Each key of a where-object is a field name or a combinator, and every key must hold for a record to
-match. For a field `f` holding a condition `c`:
+Two rules are the expression functions' own, since they select from values already read rather than
+from stored records:
 
-| `c`                               | Matches when the record's `f`…                                                                                                                    |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a scalar `v`                      | equals `v` (strict).                                                                                                                              |
-| a list `[v, …]`                   | equals one of them. `[]` matches nothing.                                                                                                         |
-| `{ "not": v }`                    | does not equal `v`.                                                                                                                               |
-| `{ "not": [v, …] }`               | equals none of them.                                                                                                                              |
-| `{ "contains": t }`               | contains `t`, ignoring case.                                                                                                                      |
-| `{ "startsWith": t }`             | starts with `t`, case-sensitively.                                                                                                                |
-| `{ "endsWith": t }`               | ends with `t`, case-sensitively.                                                                                                                  |
-| `{ "gt": v }`, `gte`, `lt`, `lte` | compares so with `v`: both numbers, or both text compared by UTF-16 code units. A mixed pair never matches. Several bounds on one field all hold. |
-| `{ "exists": false }`             | has no value. Any other `exists` operand: has a value.                                                                                            |
-| `{ "some": w }`                   | (a relation) has at least one member matching where-object `w`; `{}` is any.                                                                      |
-| `{ "none": w }`                   | (a relation) has no member matching `w`; `{ "none": {} }` is "has none".                                                                          |
-
-A condition object is read by the first operator it holds, in this order: `some`, `none`,
-`contains`, `startsWith`, `endsWith`, `exists`, the range bounds, `not`. An object holding none of
-them is compared as a value, and so matches nothing.
-
-Combinators: `{ "AND": [w, …] }` (all hold; `[]` always holds), `{ "OR": [w, …] }` (at least one
-holds; `[]` never holds), `{ "NOT": w }` (`w` does not hold, so `{ "NOT": { "f": "x" } }` matches a
-record with no `f`). An `AND` or `OR` that is not a list, or a `NOT` that is not an object, matches
-nothing.
-
-**No value matches nothing.** A field with no value (absent, `null` or `''`) matches no condition
-but `exists: false`: not `v`, not `{ not: v }`, not a list, not a range, not a text match. Text
-matches read a number, a boolean or a list as its text, and an object as having no text.
-
-In `filter` and `find` (the functions), a list item that is not an object has no fields, and a
-`some`/`none` condition matches nothing, since a plain value has no relations to follow.
+- A list item that is not an object has no fields, and a `some` or `none` condition matches nothing,
+  since a plain value has no relations to follow.
+- Nothing is refused: every operator works, and a malformed combinator (an `AND` or `OR` that is not
+  a list, a `NOT` that is not an object) matches nothing.
 
 > **Planned.** `exists`, `startsWith`, `endsWith` and text range bounds are not yet guaranteed by
-> every backend in a `find`'s where. A portable `find` SHOULD keep to equality, lists, `not`,
-> `contains`, numeric ranges, `some`/`none` and the combinators until a later version requires the
-> rest.
+> every backend in a `find`'s where ([Query: what a backend runs](../query/core.md#what-a-backend-runs)).
+> A portable `find` SHOULD keep to equality, lists, `not`, `contains`, numeric ranges, `some`/`none`
+> and the combinators until a later version requires the rest.
 
 ## Core functions
 
@@ -245,25 +221,27 @@ set says "clear this field" (as `''` is), so it is kept, listed and returned lik
 
 ### Lists
 
-| Signature                           | Result                                                                                                                                                                                                                                 |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `count(items)`                      | The number of entries. Not a list: `0`.                                                                                                                                                                                                |
-| `sum(items)`                        | The entries converted to numbers, added (an entry that reads as no number adds `0`). Not a list: `0`.                                                                                                                                  |
-| `first(items)`                      | The first entry, or no value.                                                                                                                                                                                                          |
-| `last(items)`                       | The last entry, or no value.                                                                                                                                                                                                           |
-| `reverse(items)`                    | A new list, back to front.                                                                                                                                                                                                             |
-| `filter(items, where, limit?)`      | The entries matching `where` ([The where-object](#the-where-object)). A `where` that is not an object keeps every entry. A `limit` that is a number ≥ 0 keeps the first `limit` (truncated toward zero); any other `limit` is ignored. |
-| `find(items, where?)`               | The first entry matching `where`, or no value. A `where` that is absent or not an object gives the first entry.                                                                                                                        |
-| `distinct(...lists)`                | The entries of every list, in order, each identity kept once (the first seen).                                                                                                                                                         |
-| `concat(...lists)`                  | The entries of every list, in order, duplicates kept.                                                                                                                                                                                  |
-| `without(items, ...values)`         | The entries whose identity is not that of any of `values`.                                                                                                                                                                             |
-| `indexOf(items, value)`             | The position of the first entry with `value`'s identity, from 0, or `-1`.                                                                                                                                                              |
-| `insertAt(items, index, value)`     | A new list with `value` at `index`: `index` converted to a number, truncated toward zero, and held between `0` and the length (so a negative index puts it first). `value` no value or `null`: the list unchanged.                     |
-| `insertAfter(items, anchor, value)` | A new list with `value` straight after the first entry with `anchor`'s identity, or at the end when there is none. `value` no value or `null`: the list unchanged.                                                                     |
-| `slice(items, start, end?)`         | The entries from `start` up to, not including, `end` (default: the length). Each converted to a number and truncated toward zero; a negative position counts back from the end; positions are held within the list.                    |
-| `sortBy(items, key, direction?)`    | A new list ordered by the field `key` names, see below.                                                                                                                                                                                |
-| `join(items, separator?)`           | The entries converted to text, joined by `separator` converted to text (default, when it is no value, `', '`; `null` is `''`).                                                                                                         |
-| `split(text, separator?)`           | `text` cut at each occurrence of `separator` converted to text (default, when it is no value, `','`), each piece trimmed as `trim` does, empty pieces left out. An empty separator, or `null`, cuts between every code unit.           |
+| Signature                             | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `count(items)`                        | The number of entries. Not a list: `0`.                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `sum(items)`                          | The entries converted to numbers, added (an entry that reads as no number adds `0`). Not a list: `0`.                                                                                                                                                                                                                                                                                                                                                                  |
+| `first(items)`                        | The first entry, or no value.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `last(items)`                         | The last entry, or no value.                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `reverse(items)`                      | A new list, back to front.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `filter(items, where, limit?)`        | The entries matching `where` ([The where-object](#the-where-object)). A `where` that is not an object keeps every entry. A `limit` that is a number ≥ 0 keeps the first `limit` (truncated toward zero); any other `limit` is ignored.                                                                                                                                                                                                                                 |
+| `find(items, where?)`                 | The first entry matching `where`, or no value. A `where` that is absent or not an object gives the first entry.                                                                                                                                                                                                                                                                                                                                                        |
+| `distinct(...lists)`                  | The entries of every list, in order, each identity kept once (the first seen).                                                                                                                                                                                                                                                                                                                                                                                         |
+| `concat(...lists)`                    | The entries of every list, in order, duplicates kept.                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `flat(items)`                         | `concat` of the entries of `items`: the entries of each one that is a list, in order, one level deep. Not a list: `[]`.                                                                                                                                                                                                                                                                                                                                                |
+| `runs(items, startKey, endKey, gap?)` | The entries joined into runs where their stretches meet: each covers the numbers from its `startKey` field to its `endKey` field (dot paths; no `endKey`: only its start), and an entry starting no more than `gap` (default 0) after the run so far ends joins it. `{ start, end, items }` per run, by start, each run's entries by start. Entries without a finite number at `startKey` are left out; an end before its start counts as the start. Not a list: `[]`. |
+| `without(items, ...values)`           | The entries whose identity is not that of any of `values`.                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `indexOf(items, value)`               | The position of the first entry with `value`'s identity, from 0, or `-1`.                                                                                                                                                                                                                                                                                                                                                                                              |
+| `insertAt(items, index, value)`       | A new list with `value` at `index`: `index` converted to a number, truncated toward zero, and held between `0` and the length (so a negative index puts it first). `value` no value or `null`: the list unchanged.                                                                                                                                                                                                                                                     |
+| `insertAfter(items, anchor, value)`   | A new list with `value` straight after the first entry with `anchor`'s identity, or at the end when there is none. `value` no value or `null`: the list unchanged.                                                                                                                                                                                                                                                                                                     |
+| `slice(items, start, end?)`           | The entries from `start` up to, not including, `end` (default: the length). Each converted to a number and truncated toward zero; a negative position counts back from the end; positions are held within the list.                                                                                                                                                                                                                                                    |
+| `sortBy(items, key, direction?)`      | A new list ordered by the field `key` names, see below.                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `join(items, separator?)`             | The entries converted to text, joined by `separator` converted to text (default, when it is no value, `', '`; `null` is `''`).                                                                                                                                                                                                                                                                                                                                         |
+| `split(text, separator?)`             | `text` cut at each occurrence of `separator` converted to text (default, when it is no value, `','`), each piece trimmed as `trim` does, empty pieces left out. An empty separator, or `null`, cuts between every code unit.                                                                                                                                                                                                                                           |
 
 **`sortBy(items, key, direction?)`.** `key` is a dot path (`'createdAt'`, `'author.name'`), read field
 by field; a step through anything but an object gives no value. A `key` that is not text, or is
@@ -296,11 +274,12 @@ white space; trim it as `trim` does; replace each run of white space with one `-
 
 ### Numbers
 
-| Signature               | Result                                                                                                                                                                                                                                              |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `round(value, digits?)` | `value` (converted to a number) rounded to `digits` decimal places: `d` = `digits` converted to a number, floored, at least 0; the result is `roundHalfUp(value × 10^d) / 10^d` in doubles, where halves round toward +∞ (`round(-2.5)` is `-2`).   |
-| `min(...values)`        | The smallest of the values converted to numbers. A single argument that is a list stands for its entries (`min([3, 1, 2])` is `1`); a list among several arguments is a value that reads as no number, so `0`. `0` with no values or an empty list. |
-| `max(...values)`        | The largest, by the same rules.                                                                                                                                                                                                                     |
+| Signature               | Result                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `round(value, digits?)` | `value` (converted to a number) rounded to `digits` decimal places: `d` = `digits` converted to a number, floored, at least 0; the result is `roundHalfUp(value × 10^d) / 10^d` in doubles, where halves round toward +∞ (`round(-2.5)` is `-2`).                                                                                                                                    |
+| `min(...values)`        | The smallest of the values converted to numbers. A single argument that is a list stands for its entries (`min([3, 1, 2])` is `1`); a list among several arguments is a value that reads as no number, so `0`. `0` with no values or an empty list.                                                                                                                                  |
+| `hash(value, n?)`       | A whole number from `value`, the same on every host: take the value's text (a record — an object with `id` — by its `id`; missing as `''`; anything else converted to text), and run 32-bit FNV-1a over its UTF-16 code units (`h = 2166136261`; for each unit `h = (h XOR unit) × 16777619 mod 2³²`). With `n` converted to a number and floored above 0, `h mod n`; otherwise `h`. |
+| `max(...values)`        | The largest, by the same rules.                                                                                                                                                                                                                                                                                                                                                      |
 
 ### Objects
 
@@ -372,7 +351,7 @@ the ones that hold.
   and `endsWith`, and `size` where this subset has `count` and `.length`. The rest (`concat`,
   `distinct`, `first`, `last`, `indexOf`, `insertAfter`, `insertAt`, `join`, `reverse`, `slice`,
   `sortBy`, `split`, `sum`, `without`, `lower`, `upper`, `plural`, `slug`, `trim`, `min`, `max`,
-  `round`, `keys`, `values`, `merge`, `pick`, `put`) are not in it. Some have counterparts in CEL
+  `round`, `hash`, `keys`, `values`, `merge`, `pick`, `put`) are not in it. Some have counterparts in CEL
   implementations' extension libraries, with CEL's error rules rather than these, and with their own
   names and argument orders; `sortBy`, `keys` and `values` here fix their order by code point so a
   stored order is the same on every host ([Code point order](#core-functions)).
@@ -391,8 +370,8 @@ Implemented by: [`lexer.ts`](../../../packages/schema-system/expressions/src/lex
 [`check.ts`](../../../packages/schema-system/expressions/src/check.ts) (`functions: 'core'`),
 [`functions.ts`](../../../packages/schema-system/expressions/src/functions.ts) (`CORE_FUNCTIONS`),
 [`where.ts`](../../../packages/schema-system/expressions/src/where.ts),
-[`whereMatch.ts`](../../../packages/backend-system/shared/src/whereMatch.ts),
-[`queryCompiler.ts`](../../../packages/backend-system/shared/src/queryCompiler.ts) (`leafFilter`).
+[`whereMatch.ts`](../../../packages/query/src/whereMatch.ts),
+[`queryCompiler.ts`](../../../packages/query/src/queryCompiler.ts) (`leafFilter`).
 Pinned by: [`expressions.test.ts`](../../../packages/schema-system/expressions/src/expressions.test.ts)
 ("parsing and printing", "evaluation", "the functions a declared operation builds its writes with",
 "the core subset"), and the cases marked `core` in the template suite's

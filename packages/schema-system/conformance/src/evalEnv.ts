@@ -4,12 +4,13 @@
  * them: `local` reads `context.$local` accessors, `event`/`arg`/`result` read through
  * `callbackValue` (with `arg` falling back to `event`), `$`-prefixed context keys are skipped,
  * `$`-bag entries are host globals (functions invoked), and `call` finds built-ins then
- * `bag.$sources` — which is where the host puts the source registry, so `hostSourceBag()` goes
- * in under that key exactly as TemplateProvider installs it.
+ * `bag.$sources` — which is where the host puts the catalog functions and the ones modules lend, so
+ * `hostSourceBag()` and the graph module's functions go in under that key as TemplateProvider
+ * installs them.
  */
 import type { EvaluationEnv } from '@we/expressions';
 
-import { hostSourceBag } from '../../../app-shell/src/shared/sources/index.ts';
+import { graphModuleFunctions, hostSourceBag } from '../../../app-shell/src/shared/sources/index.ts';
 import { buildEnvironment } from '../../shared/src/index.ts';
 import { decodeValue, type EncodedValue } from './encode';
 
@@ -34,7 +35,7 @@ export interface ExpressionEnvSpec {
 export function envFor(spec: ExpressionEnvSpec): EvaluationEnv {
   const stores: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(spec.stores ?? {})) stores[k] = decodeValue(v);
-  stores.$sources ??= hostSourceBag();
+  stores.$sources ??= { ...hostSourceBag(), ...graphModuleFunctions };
   const context: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(spec.context ?? {})) context[k] = decodeValue(v);
   if (spec.local) {

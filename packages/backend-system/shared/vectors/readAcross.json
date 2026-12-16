@@ -1,0 +1,627 @@
+[
+  {
+    "name": "it opens at once on an empty result, and each part answers as it lands, whatever the order",
+    "steps": [
+      {
+        "setParts": [
+          { "key": "a", "entity": "Space", "options": { "where": { "id": "a-space" } }, "live": true },
+          { "key": "b", "entity": "Space", "options": { "where": { "id": "b-space" } }, "live": true },
+          { "key": "c", "entity": "Space", "options": { "where": { "id": "c-space" } }, "live": false }
+        ]
+      },
+      { "flush": true },
+      { "emit": "c", "rows": [{ "id": "c-space", "name": "Gardens" }] },
+      { "flush": true },
+      { "emit": "b", "rows": [{ "id": "b-space", "name": "Bikes" }] },
+      { "flush": true },
+      { "emit": "a", "rows": [{ "id": "a-space", "name": "Allotment" }] },
+      { "flush": true },
+      { "emit": "b", "rows": [{ "id": "b-space", "name": "Bicycles" }] },
+      { "flush": true }
+    ],
+    "expected": {
+      "results": [
+        { "step": -1, "initial": true, "result": { "rows": {}, "listed": {}, "failed": {} } },
+        {
+          "step": 0,
+          "initial": false,
+          "result": {
+            "rows": { "a": [], "b": [], "c": [] },
+            "listed": { "a": false, "b": false, "c": false },
+            "failed": {}
+          }
+        },
+        {
+          "step": 3,
+          "initial": false,
+          "result": {
+            "rows": { "a": [], "b": [], "c": [{ "id": "c-space", "name": "Gardens" }] },
+            "listed": { "a": false, "b": false, "c": true },
+            "failed": {}
+          }
+        },
+        {
+          "step": 4,
+          "initial": false,
+          "result": {
+            "rows": {
+              "a": [],
+              "b": [{ "id": "b-space", "name": "Bikes" }],
+              "c": [{ "id": "c-space", "name": "Gardens" }]
+            },
+            "listed": { "a": false, "b": true, "c": true },
+            "failed": {}
+          }
+        },
+        {
+          "step": 6,
+          "initial": false,
+          "result": {
+            "rows": {
+              "a": [{ "id": "a-space", "name": "Allotment" }],
+              "b": [{ "id": "b-space", "name": "Bikes" }],
+              "c": [{ "id": "c-space", "name": "Gardens" }]
+            },
+            "listed": { "a": true, "b": true, "c": true },
+            "failed": {}
+          }
+        },
+        {
+          "step": 8,
+          "initial": false,
+          "result": {
+            "rows": {
+              "a": [{ "id": "a-space", "name": "Allotment" }],
+              "b": [{ "id": "b-space", "name": "Bicycles" }],
+              "c": [{ "id": "c-space", "name": "Gardens" }]
+            },
+            "listed": { "a": true, "b": true, "c": true },
+            "failed": {}
+          }
+        }
+      ],
+      "backend": [
+        { "step": 0, "open": "a", "live": true },
+        { "step": 0, "open": "b", "live": true },
+        { "step": 0, "open": "c", "live": false },
+        { "step": 1, "read": "c" },
+        { "step": 10, "dispose": "a" },
+        { "step": 10, "dispose": "b" },
+        { "step": 10, "dispose": "c" }
+      ]
+    }
+  },
+  {
+    "name": "a part that fails says why and answers with no rows, and the others go on as they were",
+    "steps": [
+      {
+        "setParts": [
+          { "key": "a", "entity": "Space", "options": { "where": { "id": "a-space" } }, "live": true },
+          { "key": "b", "entity": "Space", "options": { "where": { "id": "b-space" } }, "live": true },
+          { "key": "c", "entity": "Space", "options": { "where": { "id": "c-space" } }, "live": false }
+        ]
+      },
+      { "flush": true },
+      { "emit": "b", "rows": [{ "id": "b-space", "name": "Bikes" }] },
+      { "flush": true },
+      { "failPart": "a", "error": "The neighbourhood could not be reached" },
+      { "failPart": "c", "error": "The dataset was left" },
+      { "flush": true },
+      { "emit": "b", "rows": [{ "id": "b-space", "name": "Bicycles" }] },
+      { "flush": true }
+    ],
+    "expected": {
+      "results": [
+        { "step": -1, "initial": true, "result": { "rows": {}, "listed": {}, "failed": {} } },
+        {
+          "step": 0,
+          "initial": false,
+          "result": {
+            "rows": { "a": [], "b": [], "c": [] },
+            "listed": { "a": false, "b": false, "c": false },
+            "failed": {}
+          }
+        },
+        {
+          "step": 2,
+          "initial": false,
+          "result": {
+            "rows": { "a": [], "b": [{ "id": "b-space", "name": "Bikes" }], "c": [] },
+            "listed": { "a": false, "b": true, "c": false },
+            "failed": {}
+          }
+        },
+        {
+          "step": 4,
+          "initial": false,
+          "result": {
+            "rows": { "a": [], "b": [{ "id": "b-space", "name": "Bikes" }], "c": [] },
+            "listed": { "a": false, "b": true, "c": false },
+            "failed": { "a": "The neighbourhood could not be reached" }
+          }
+        },
+        {
+          "step": 6,
+          "initial": false,
+          "result": {
+            "rows": { "a": [], "b": [{ "id": "b-space", "name": "Bikes" }], "c": [] },
+            "listed": { "a": false, "b": true, "c": false },
+            "failed": { "a": "The neighbourhood could not be reached", "c": "The dataset was left" }
+          }
+        },
+        {
+          "step": 7,
+          "initial": false,
+          "result": {
+            "rows": { "a": [], "b": [{ "id": "b-space", "name": "Bicycles" }], "c": [] },
+            "listed": { "a": false, "b": true, "c": false },
+            "failed": { "a": "The neighbourhood could not be reached", "c": "The dataset was left" }
+          }
+        }
+      ],
+      "backend": [
+        { "step": 0, "open": "a", "live": true },
+        { "step": 0, "open": "b", "live": true },
+        { "step": 0, "open": "c", "live": false },
+        { "step": 1, "read": "c" },
+        { "step": 6, "dispose": "c" },
+        { "step": 9, "dispose": "a" },
+        { "step": 9, "dispose": "b" }
+      ]
+    }
+  },
+  {
+    "name": "a part that fails and then answers is listed, and its failure is gone",
+    "steps": [
+      { "setParts": [{ "key": "a", "entity": "Space", "options": { "where": { "id": "a-space" } }, "live": true }] },
+      { "failPart": "a", "error": "Not yet joined" },
+      { "flush": true },
+      { "emit": "a", "rows": [{ "id": "a-space", "name": "Allotment" }] },
+      { "flush": true }
+    ],
+    "expected": {
+      "results": [
+        { "step": -1, "initial": true, "result": { "rows": {}, "listed": {}, "failed": {} } },
+        { "step": 0, "initial": false, "result": { "rows": { "a": [] }, "listed": { "a": false }, "failed": {} } },
+        {
+          "step": 1,
+          "initial": false,
+          "result": { "rows": { "a": [] }, "listed": { "a": false }, "failed": { "a": "Not yet joined" } }
+        },
+        {
+          "step": 3,
+          "initial": false,
+          "result": {
+            "rows": { "a": [{ "id": "a-space", "name": "Allotment" }] },
+            "listed": { "a": true },
+            "failed": {}
+          }
+        }
+      ],
+      "backend": [
+        { "step": 0, "open": "a", "live": true },
+        { "step": 5, "dispose": "a" }
+      ]
+    }
+  },
+  {
+    "name": "setting the parts again with one unchanged reads only the new one",
+    "steps": [
+      {
+        "setParts": [
+          {
+            "key": "a",
+            "entity": "Space",
+            "options": { "where": { "id": "a-space" }, "include": { "location": true } },
+            "live": true
+          }
+        ]
+      },
+      { "emit": "a", "rows": [{ "id": "a-space", "name": "Allotment" }] },
+      { "flush": true },
+      {
+        "setParts": [
+          {
+            "key": "a",
+            "entity": "Space",
+            "options": { "include": { "location": true }, "where": { "id": "a-space" } },
+            "live": true
+          },
+          { "key": "b", "entity": "Space", "options": { "where": { "id": "b-space" } }, "live": false }
+        ]
+      },
+      { "flush": true },
+      { "emit": "b", "rows": [{ "id": "b-space", "name": "Bikes" }] },
+      { "flush": true },
+      {
+        "setParts": [
+          {
+            "key": "a",
+            "entity": "Space",
+            "options": { "include": { "location": true }, "where": { "id": "a-space" } },
+            "live": true
+          },
+          { "key": "b", "entity": "Space", "options": { "where": { "id": "b-space" } }, "live": false }
+        ]
+      },
+      { "flush": true }
+    ],
+    "expected": {
+      "results": [
+        { "step": -1, "initial": true, "result": { "rows": {}, "listed": {}, "failed": {} } },
+        { "step": 0, "initial": false, "result": { "rows": { "a": [] }, "listed": { "a": false }, "failed": {} } },
+        {
+          "step": 1,
+          "initial": false,
+          "result": {
+            "rows": { "a": [{ "id": "a-space", "name": "Allotment" }] },
+            "listed": { "a": true },
+            "failed": {}
+          }
+        },
+        {
+          "step": 3,
+          "initial": false,
+          "result": {
+            "rows": { "a": [{ "id": "a-space", "name": "Allotment" }], "b": [] },
+            "listed": { "a": true, "b": false },
+            "failed": {}
+          }
+        },
+        {
+          "step": 6,
+          "initial": false,
+          "result": {
+            "rows": { "a": [{ "id": "a-space", "name": "Allotment" }], "b": [{ "id": "b-space", "name": "Bikes" }] },
+            "listed": { "a": true, "b": true },
+            "failed": {}
+          }
+        }
+      ],
+      "backend": [
+        { "step": 0, "open": "a", "live": true },
+        { "step": 3, "open": "b", "live": false },
+        { "step": 4, "read": "b" },
+        { "step": 9, "dispose": "a" },
+        { "step": 9, "dispose": "b" }
+      ]
+    }
+  },
+  {
+    "name": "a part read once reads again when it is triggered, and only then",
+    "steps": [
+      {
+        "setParts": [
+          { "key": "a", "entity": "Space", "options": { "where": { "id": "a-space" } }, "live": false },
+          { "key": "b", "entity": "Space", "options": { "where": { "id": "b-space" } }, "live": true }
+        ]
+      },
+      { "flush": true },
+      { "emit": "a", "rows": [{ "id": "a-space", "name": "Allotment" }] },
+      { "emit": "b", "rows": [{ "id": "b-space", "name": "Bikes" }] },
+      { "flush": true },
+      { "emit": "b", "rows": [{ "id": "b-space", "name": "Bicycles" }] },
+      { "flush": true },
+      { "trigger": "a" },
+      { "flush": true },
+      { "emit": "a", "rows": [{ "id": "a-space", "name": "The allotment" }] },
+      { "flush": true }
+    ],
+    "expected": {
+      "results": [
+        { "step": -1, "initial": true, "result": { "rows": {}, "listed": {}, "failed": {} } },
+        {
+          "step": 0,
+          "initial": false,
+          "result": { "rows": { "a": [], "b": [] }, "listed": { "a": false, "b": false }, "failed": {} }
+        },
+        {
+          "step": 3,
+          "initial": false,
+          "result": {
+            "rows": { "a": [], "b": [{ "id": "b-space", "name": "Bikes" }] },
+            "listed": { "a": false, "b": true },
+            "failed": {}
+          }
+        },
+        {
+          "step": 4,
+          "initial": false,
+          "result": {
+            "rows": { "a": [{ "id": "a-space", "name": "Allotment" }], "b": [{ "id": "b-space", "name": "Bikes" }] },
+            "listed": { "a": true, "b": true },
+            "failed": {}
+          }
+        },
+        {
+          "step": 5,
+          "initial": false,
+          "result": {
+            "rows": { "a": [{ "id": "a-space", "name": "Allotment" }], "b": [{ "id": "b-space", "name": "Bicycles" }] },
+            "listed": { "a": true, "b": true },
+            "failed": {}
+          }
+        },
+        {
+          "step": 10,
+          "initial": false,
+          "result": {
+            "rows": {
+              "a": [{ "id": "a-space", "name": "The allotment" }],
+              "b": [{ "id": "b-space", "name": "Bicycles" }]
+            },
+            "listed": { "a": true, "b": true },
+            "failed": {}
+          }
+        }
+      ],
+      "backend": [
+        { "step": 0, "open": "a", "live": false },
+        { "step": 0, "open": "b", "live": true },
+        { "step": 1, "read": "a" },
+        { "step": 7, "read": "a" },
+        { "step": 11, "dispose": "a" },
+        { "step": 11, "dispose": "b" }
+      ]
+    }
+  },
+  {
+    "name": "a part that starts being followed gets a new handle, keeps its rows until it answers, and touches no other part",
+    "steps": [
+      {
+        "setParts": [
+          { "key": "a", "entity": "Space", "options": { "where": { "id": "a-space" } }, "live": false },
+          { "key": "b", "entity": "Space", "options": { "where": { "id": "b-space" } }, "live": true }
+        ]
+      },
+      { "flush": true },
+      { "emit": "a", "rows": [{ "id": "a-space", "name": "Allotment" }] },
+      { "emit": "b", "rows": [{ "id": "b-space", "name": "Bikes" }] },
+      { "flush": true },
+      {
+        "setParts": [
+          { "key": "a", "entity": "Space", "options": { "where": { "id": "a-space" } }, "live": true },
+          { "key": "b", "entity": "Space", "options": { "where": { "id": "b-space" } }, "live": true }
+        ]
+      },
+      { "flush": true },
+      { "emit": "a", "rows": [{ "id": "a-space", "name": "The allotment" }] },
+      { "flush": true },
+      {
+        "setParts": [
+          { "key": "a", "entity": "Space", "options": { "where": { "id": "a-space" } }, "live": false },
+          { "key": "b", "entity": "Space", "options": { "where": { "id": "b-space" } }, "live": true }
+        ]
+      },
+      { "flush": true },
+      { "emit": "a", "rows": [{ "id": "a-space", "name": "The allotment, renamed" }] },
+      { "flush": true }
+    ],
+    "expected": {
+      "results": [
+        { "step": -1, "initial": true, "result": { "rows": {}, "listed": {}, "failed": {} } },
+        {
+          "step": 0,
+          "initial": false,
+          "result": { "rows": { "a": [], "b": [] }, "listed": { "a": false, "b": false }, "failed": {} }
+        },
+        {
+          "step": 3,
+          "initial": false,
+          "result": {
+            "rows": { "a": [], "b": [{ "id": "b-space", "name": "Bikes" }] },
+            "listed": { "a": false, "b": true },
+            "failed": {}
+          }
+        },
+        {
+          "step": 4,
+          "initial": false,
+          "result": {
+            "rows": { "a": [{ "id": "a-space", "name": "Allotment" }], "b": [{ "id": "b-space", "name": "Bikes" }] },
+            "listed": { "a": true, "b": true },
+            "failed": {}
+          }
+        },
+        {
+          "step": 7,
+          "initial": false,
+          "result": {
+            "rows": {
+              "a": [{ "id": "a-space", "name": "The allotment" }],
+              "b": [{ "id": "b-space", "name": "Bikes" }]
+            },
+            "listed": { "a": true, "b": true },
+            "failed": {}
+          }
+        },
+        {
+          "step": 12,
+          "initial": false,
+          "result": {
+            "rows": {
+              "a": [{ "id": "a-space", "name": "The allotment, renamed" }],
+              "b": [{ "id": "b-space", "name": "Bikes" }]
+            },
+            "listed": { "a": true, "b": true },
+            "failed": {}
+          }
+        }
+      ],
+      "backend": [
+        { "step": 0, "open": "a", "live": false },
+        { "step": 0, "open": "b", "live": true },
+        { "step": 1, "read": "a" },
+        { "step": 5, "dispose": "a" },
+        { "step": 5, "open": "a", "live": true },
+        { "step": 9, "dispose": "a" },
+        { "step": 9, "open": "a", "live": false },
+        { "step": 10, "read": "a" },
+        { "step": 13, "dispose": "a" },
+        { "step": 13, "dispose": "b" }
+      ]
+    }
+  },
+  {
+    "name": "a part asking something else is asked afresh, and a failure of the new ask empties its rows",
+    "steps": [
+      {
+        "setParts": [
+          { "key": "a", "entity": "Space", "options": { "where": { "id": "a-space" } }, "live": true },
+          { "key": "b", "entity": "Space", "options": { "where": { "id": "b-space" } }, "live": true }
+        ]
+      },
+      { "emit": "a", "rows": [{ "id": "a-space", "name": "Allotment" }] },
+      { "emit": "b", "rows": [{ "id": "b-space", "name": "Bikes" }] },
+      { "flush": true },
+      {
+        "setParts": [
+          { "key": "a", "entity": "Space", "options": { "where": { "id": "a-other" } }, "live": true },
+          { "key": "b", "entity": "Space", "options": { "where": { "id": "b-space" } }, "live": true }
+        ]
+      },
+      { "flush": true },
+      { "failPart": "a", "error": "Refused" },
+      { "flush": true }
+    ],
+    "expected": {
+      "results": [
+        { "step": -1, "initial": true, "result": { "rows": {}, "listed": {}, "failed": {} } },
+        {
+          "step": 0,
+          "initial": false,
+          "result": { "rows": { "a": [], "b": [] }, "listed": { "a": false, "b": false }, "failed": {} }
+        },
+        {
+          "step": 1,
+          "initial": false,
+          "result": {
+            "rows": { "a": [{ "id": "a-space", "name": "Allotment" }], "b": [] },
+            "listed": { "a": true, "b": false },
+            "failed": {}
+          }
+        },
+        {
+          "step": 2,
+          "initial": false,
+          "result": {
+            "rows": { "a": [{ "id": "a-space", "name": "Allotment" }], "b": [{ "id": "b-space", "name": "Bikes" }] },
+            "listed": { "a": true, "b": true },
+            "failed": {}
+          }
+        },
+        {
+          "step": 6,
+          "initial": false,
+          "result": {
+            "rows": { "a": [], "b": [{ "id": "b-space", "name": "Bikes" }] },
+            "listed": { "a": false, "b": true },
+            "failed": { "a": "Refused" }
+          }
+        }
+      ],
+      "backend": [
+        { "step": 0, "open": "a", "live": true },
+        { "step": 0, "open": "b", "live": true },
+        { "step": 4, "dispose": "a" },
+        { "step": 4, "open": "a", "live": true },
+        { "step": 8, "dispose": "a" },
+        { "step": 8, "dispose": "b" }
+      ]
+    }
+  },
+  {
+    "name": "a part taken out is let go of and leaves the result, and the rest are kept as they were",
+    "steps": [
+      {
+        "setParts": [
+          { "key": "a", "entity": "Space", "options": { "where": { "id": "a-space" } }, "live": true },
+          { "key": "b", "entity": "Space", "options": { "where": { "id": "b-space" } }, "live": false },
+          { "key": "c", "entity": "Space", "options": { "where": { "id": "c-space" } }, "live": true }
+        ]
+      },
+      { "flush": true },
+      { "emit": "a", "rows": [{ "id": "a-space", "name": "Allotment" }] },
+      { "emit": "b", "rows": [{ "id": "b-space", "name": "Bikes" }] },
+      { "emit": "c", "rows": [{ "id": "c-space", "name": "Gardens" }] },
+      { "flush": true },
+      {
+        "setParts": [
+          { "key": "c", "entity": "Space", "options": { "where": { "id": "c-space" } }, "live": true },
+          { "key": "a", "entity": "Space", "options": { "where": { "id": "a-space" } }, "live": true }
+        ]
+      },
+      { "flush": true },
+      { "setParts": [] },
+      { "flush": true }
+    ],
+    "expected": {
+      "results": [
+        { "step": -1, "initial": true, "result": { "rows": {}, "listed": {}, "failed": {} } },
+        {
+          "step": 0,
+          "initial": false,
+          "result": {
+            "rows": { "a": [], "b": [], "c": [] },
+            "listed": { "a": false, "b": false, "c": false },
+            "failed": {}
+          }
+        },
+        {
+          "step": 2,
+          "initial": false,
+          "result": {
+            "rows": { "a": [{ "id": "a-space", "name": "Allotment" }], "b": [], "c": [] },
+            "listed": { "a": true, "b": false, "c": false },
+            "failed": {}
+          }
+        },
+        {
+          "step": 4,
+          "initial": false,
+          "result": {
+            "rows": {
+              "a": [{ "id": "a-space", "name": "Allotment" }],
+              "b": [],
+              "c": [{ "id": "c-space", "name": "Gardens" }]
+            },
+            "listed": { "a": true, "b": false, "c": true },
+            "failed": {}
+          }
+        },
+        {
+          "step": 5,
+          "initial": false,
+          "result": {
+            "rows": {
+              "a": [{ "id": "a-space", "name": "Allotment" }],
+              "b": [{ "id": "b-space", "name": "Bikes" }],
+              "c": [{ "id": "c-space", "name": "Gardens" }]
+            },
+            "listed": { "a": true, "b": true, "c": true },
+            "failed": {}
+          }
+        },
+        {
+          "step": 6,
+          "initial": false,
+          "result": {
+            "rows": { "a": [{ "id": "a-space", "name": "Allotment" }], "c": [{ "id": "c-space", "name": "Gardens" }] },
+            "listed": { "a": true, "c": true },
+            "failed": {}
+          }
+        },
+        { "step": 8, "initial": false, "result": { "rows": {}, "listed": {}, "failed": {} } }
+      ],
+      "backend": [
+        { "step": 0, "open": "a", "live": true },
+        { "step": 0, "open": "b", "live": false },
+        { "step": 0, "open": "c", "live": true },
+        { "step": 1, "read": "b" },
+        { "step": 6, "dispose": "b" },
+        { "step": 8, "dispose": "a" },
+        { "step": 8, "dispose": "c" }
+      ]
+    }
+  }
+]

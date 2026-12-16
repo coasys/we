@@ -1,5 +1,13 @@
 import type { SchemaNode, TemplatePanel, TemplateSchema } from '@we/schema-shared';
-import { confirmModal, railGroup, railItem, railShell } from '@we/template-kit';
+import {
+  closeWhenCompact,
+  GUEST_LOGOUT_FLAG,
+  railAccount,
+  railAddSpace,
+  railGroup,
+  railItem,
+  railShell,
+} from '@we/template-kit';
 
 import { coasysFirstRun } from './firstRun.ts';
 import { COLLAPSED, lockup } from './lockup.ts';
@@ -19,87 +27,53 @@ import { COLLAPSED, lockup } from './lockup.ts';
  */
 
 /** Lit while one of the host's own pages is open. */
-const viewing = (view: string) => ({ $: `shellStore.activeShellView == '${view}'` });
-
-/** The person, as the foot of the rail draws them: a menu behind their own face. */
-const accountMenu: SchemaNode = {
-  type: 'DropdownMenu',
-  props: {
-    placement: 'right-end',
-    items: [
-      { id: 'profile', label: 'Profile', icon: 'user' },
-      { id: 'about', label: 'About Coasys', icon: 'info' },
-      { id: 'logout', label: 'Log out', icon: 'sign-out' },
-    ],
-    onSelect: [
-      {
-        $if: {
-          condition: { $: "arg.id == 'profile'" },
-          then: { $invoke: 'shellStore.openShellView', args: ['profile'] },
-        },
-      },
-      {
-        $if: {
-          condition: { $: "arg.id == 'about'" },
-          then: { $invoke: 'shellStore.openShellView', args: ['landing-page'] },
-        },
-      },
-      /*
-        One-way for a guest, who has no password and no other way back — so a guest is told first,
-        as WE's own sidebar does. Anybody else simply signs out.
-      */
-      {
-        $if: {
-          condition: { $: "arg.id == 'logout'" },
-          then: {
-            $if: {
-              condition: { $: 'sessionStore.isGuest' },
-              then: { $setLocal: 'confirmGuestLogout', value: true },
-              else: { $invoke: 'sessionStore.logout' },
-            },
-          },
-        },
-      },
-    ],
-  },
-  children: [
-    railItem({
-      avatar: {
-        src: { $: 'identity.ownProfile.avatar' },
-        name: { $: 'identity.ownProfile.name' },
-        hash: { $: 'me.did' },
-      },
-      label: { $: 'identity.ownProfile.name' },
-      active: { $: "shellStore.activeShellView == 'profile'" },
-    }),
-  ],
-};
+const viewing = (view: string) => ({ $: `shell.activeView == '${view}'` });
 
 /*
-  The ways to a new space: two rows at the foot of the spaces, creating one and joining one, each
-  opening its dialog directly.
-
-  Rows rather than a + beside the "Spaces" heading, because the heading is only there while the rail
-  is open. Closed, the rail had no way to add a space at all — and on a first run, with no spaces yet,
-  nothing on it said spaces existed. A row is drawn either way, icon-only when closed.
-
-  Two rows rather than one row opening a menu of the two: the menu cost every new space a second
-  click to choose between options there is room to show. Joining is the one that most needs showing —
-  a desktop build has no address bar, so an address somebody was sent needs a visible place to go.
-  WE's sidebar keeps its menu, for the reason its narrow heading gives.
+  A phone's window: the rail and the page take turns. Shut, the rail is a bar across the top holding
+  the mark, which opens it over the whole window; every row that goes somewhere shuts it again, so
+  what was chosen is what shows. See `railShell`'s `compact`.
 */
-const addSpace: SchemaNode[] = [
-  railItem({
-    icon: 'plus',
-    label: 'Create a space',
-    onClick: { $invoke: 'shellStore.setCreateSpaceOpen', args: [true] },
-  }),
-  railItem({
-    icon: 'link',
-    label: 'Join a space',
-    onClick: { $invoke: 'shellStore.setJoinSpaceOpen', args: [true] },
-  }),
-];
+const narrow = { $: 'weApp.layout.narrowWindow' };
+const shutOnPhone = closeWhenCompact(narrow);
+/** The bar's height, and so the band the app's narrow frame declares. */
+const BAR = 56;
+
+/**
+ * The mark as the switch between the rail and the page, with the app's name beside it.
+ *
+ * The button is the mark and a menu glyph, and is called "Menu": the name beside it is not part of
+ * it, so what a screen reader announces is what the button does rather than whose it is.
+ */
+const menuToggle: SchemaNode = {
+  type: 'Row',
+  props: { height: `${BAR}px`, width: '100%', flex: '0 0 auto', ay: 'center', gap: '200', px: '300' },
+  children: [
+    {
+      type: 'we-button',
+      props: {
+        variant: 'ghost',
+        label: 'Menu',
+        expanded: { $: 'local.expanded' },
+        gap: '200',
+        px: '200',
+        onClick: { $toggleLocal: 'expanded' },
+      },
+      children: [
+        {
+          type: 'we-image',
+          props: { src: { $: 'appearance.brand.mark' }, alt: '', width: '28px', height: '28px', flexShrink: 0 },
+        },
+        { type: 'we-icon', props: { name: { $: "local.expanded ? 'x' : 'list'" } } },
+      ],
+    },
+    {
+      type: 'we-text',
+      props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight', truncate: true },
+      children: [{ $: 'appearance.brand.name' }],
+    },
+  ],
+};
 
 const rail: SchemaNode = railShell({
   collapsedWidth: COLLAPSED,
@@ -108,21 +82,37 @@ const rail: SchemaNode = railShell({
   zIndex: 'chrome',
   bg: 'chrome',
   border: '1px solid border',
-  localState: { confirmGuestLogout: { type: 'boolean', initial: false } },
+  compact: narrow,
+  compactHeight: `${BAR}px`,
+  /*
+    Nor is the bar drawn while a page asks for the whole window — a phone's thread, marked
+    `data-we-covers-window="window"`. The frame's bands go the same moment (`meta.frame` is declared
+    no bands while one holds), so the thread's own bar — leading with Back — is the only bar there
+    is, and its way back is what gives the window up.
+  */
+  barHidden: { $: 'weApp.layout.chromeCovered' },
+  localState: { [GUEST_LOGOUT_FLAG]: { type: 'boolean', initial: false } },
   // The mark where the sign-in screen draws it, and the name beside it while the rail is open.
   header: {
     type: 'Column',
     props: { width: '100%' },
     children: [
-      lockup({
-        alt: 'Coasys',
-        name: { while: { $: 'local.expanded' } },
+      {
+        type: '$if',
         props: {
-          width: '100%',
-          cursor: 'pointer',
-          onClick: { $invoke: 'shellStore.openShellView', args: ['landing-page'] },
+          condition: narrow,
+          then: menuToggle,
+          else: lockup({
+            alt: 'Coasys',
+            name: { while: { $: 'local.expanded' } },
+            props: {
+              width: '100%',
+              cursor: 'pointer',
+              onClick: { $invoke: 'shell.openView', args: ['about'] },
+            },
+          }),
         },
-      }),
+      },
       /*
         The global chat: a sparkle at the top of the rail opens the one chat that reaches every
         space — a session with no capabilities listed, so it holds everything the app's token does.
@@ -131,16 +121,23 @@ const rail: SchemaNode = railShell({
         footer columns; the header is placed without it, so the row must carry the edge itself or
         its glyph sits one inset left of every row below.
       */
+      // Not in a phone's bar, which holds the switch alone; there it is the first row once open.
       {
-        type: 'Column',
-        props: { px: '200', width: '100%' },
-        children: [
-          railItem({
-            icon: 'sparkle',
-            label: 'AI chat',
-            onClick: { $invoke: 'chatStore.openChat' },
-          }),
-        ],
+        type: '$if',
+        props: {
+          condition: { $: '!weApp.layout.narrowWindow || local.expanded' },
+          then: {
+            type: 'Column',
+            props: { px: '200', width: '100%' },
+            children: [
+              railItem({
+                icon: 'sparkle',
+                label: 'AI chat',
+                onClick: [shutOnPhone, { $invoke: 'shell.openChat' }],
+              }),
+            ],
+          },
+        },
       },
     ],
   },
@@ -148,22 +145,43 @@ const rail: SchemaNode = railShell({
     type: 'Column',
     props: { width: '100%', gap: '200' },
     children: [
+      /*
+        The spec family, as a map: a page for the people working on the specs, so in the rail only
+        while developer tools are on (Settings), as the shell's own developer pages are. `$if` rather
+        than a hidden row, so a hidden entry is not reachable by keyboard either.
+      */
+      {
+        type: '$if',
+        props: {
+          condition: { $: 'weApp.session.devTools' },
+          then: railItem({
+            icon: 'graph',
+            label: 'Spec family',
+            active: viewing('specs'),
+            onClick: [
+              shutOnPhone,
+              { $invoke: 'weApp.apps.deactivateApp' },
+              { $invoke: 'shell.openView', args: ['specs'] },
+            ],
+          }),
+        },
+      },
       railItem({
         icon: 'gear-six',
         label: 'Settings',
         active: viewing('settings'),
-        onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shellStore.openShellView', args: ['settings'] }],
+        onClick: [
+          shutOnPhone,
+          { $invoke: 'weApp.apps.deactivateApp' },
+          { $invoke: 'shell.openView', args: ['settings'] },
+        ],
       }),
-      accountMenu,
-      confirmModal({
-        open: { $: 'local.confirmGuestLogout' },
-        close: { $setLocal: 'confirmGuestLogout', value: false },
-        title: 'Sign out of this guest account?',
-        body: 'This identity was created by the invite link you followed. It has no password and no other way back in, so signing out ends it for good — along with anything you have posted from it.',
-        detail: 'To keep it, stay signed in on this browser.',
-        confirmLabel: 'Sign out anyway',
-        cancelLabel: 'Stay signed in',
-        confirm: { $invoke: 'sessionStore.logout' },
+      // The person, a menu behind their own face; and a guest's question before logging out.
+      ...railAccount({
+        about: 'About Coasys',
+        onChoose: shutOnPhone,
+        // Above the person on a phone, where the rail is the window's width and there is no right of it.
+        placement: { $: "weApp.layout.narrowWindow ? 'top-start' : 'right-end'" },
       }),
     ],
   },
@@ -174,25 +192,26 @@ const rail: SchemaNode = railShell({
       // The rail's only group: folded, it would leave the rail empty. See `railGroup`'s `foldable`.
       foldable: false,
       reorderable: true,
-      onReorder: { $invoke: 'datasetStore.reorderDatasets', args: [{ $: 'arg.detail' }] },
-      after: addSpace,
+      onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
+      // The ways to a new space, under the spaces — WE's sidebar draws the same rows.
+      after: railAddSpace({ onChoose: shutOnPhone }),
       children: [
         {
           type: '$each',
-          props: { items: { $: 'spaceStore.orderedSidebarItems' }, as: 'space' },
+          props: { items: { $: 'shell.spaces' }, as: 'space' },
           children: [
             railItem({
-              id: { $: 'space.uuid' },
-              avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.uuid' } },
+              id: { $: 'space.id' },
+              avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.id' } },
               label: { $: 'space.name' },
-              active: { $: 'space.spaceId == navigation.segments[1] && !shellStore.activeShellView' },
+              active: { $: 'space.spaceId == navigation.segments[1] && !shell.activeView' },
               /*
                 Only the navigation: it closes whatever overlay is up itself, once the space has
                 switched under it. Closing it first exposed the page behind the landing overlay — the
                 spaces, as cards — for as long as the switch took, which on the first space after a
                 boot is long enough to see.
               */
-              onClick: { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },
+              onClick: [shutOnPhone, { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] }],
               // The space a call is running in, so the way back to it is on the rail.
               live: {
                 when: { $: 'modules.call.active && `neighbourhood://${space.spaceId}` == modules.call.callSpace.uri' },
@@ -245,7 +264,7 @@ const chatPanels: TemplatePanel[] = [
 ];
 
 export const coasysApp: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'coasys-app',
   type: 'Column',
   meta: {
@@ -253,15 +272,20 @@ export const coasysApp: TemplateSchema & { id: string } = {
     description: 'Your spaces down the left, the space you are in beside them.',
     icon: 'hexagon',
     role: 'app',
-    frame: { left: 72 },
+    // On a phone the rail is the bar across the top (`menuToggle`), and the page sits below it.
+    frame: { left: 72, narrow: { top: BAR } },
     panels: chatPanels,
+    // What the Coasys team has not taken on yet, kept as it was in whichever deployment draws this
+    // app: the space's assistant, cursors that start on arrival, and the trails behind them.
+    offersAssistant: false,
+    settings: { live: { cursorsOnArrival: false, trails: false } },
   },
   props: { styles: { display: 'contents' } },
   children: [
     {
       type: '$if',
       props: {
-        condition: { $: "sessionStore.bootState == 'ready'" },
+        condition: { $: "weApp.session.bootState == 'ready'" },
         then: {
           type: 'Column',
           props: { display: 'contents' },
@@ -269,7 +293,7 @@ export const coasysApp: TemplateSchema & { id: string } = {
             // Out of the way while a panel covers the window, without forgetting what it held.
             {
               type: 'Column',
-              props: { display: { $: "shellStore.panelMaximised ? 'none' : 'flex'" } },
+              props: { display: { $: "weApp.layout.panelMaximised ? 'none' : 'flex'" } },
               children: [rail],
             },
             // Not inside the rail's column: the first run covers the whole window, a maximised panel

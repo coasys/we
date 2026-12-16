@@ -53,12 +53,14 @@ Route → Clock → Shell → Chat → Account → Session → Runtime → Ident
 Dataset → Shape → Record → Profile → Theme → Template → Editor → App → Space →
 Presence → Interpretation → Workflow → Bundle.
 
-The three largest are split by job and composed back into one store each:
+The four largest are split by job and composed back into one store each:
 `SpaceStore.ts` from the parts in `stores/space/` (spaces, navigation, roles,
 modules and views, extraction, task states, involvements, unread, content, the
 space's own record), `ShellStore.ts` from `stores/shell/` (overlays, prompts,
 arrangement, docks, dragging, template panels) and `RecordStore.ts` from
-`stores/records/` (kinds, connections, canvas, tree, forms, drops). A template
+`stores/records/` (kinds, connections, canvas, tree, forms, drops) and
+`TemplateStore.ts` from `stores/template/` (the library, the template on screen,
+the app, a space's choice, sync, writes). A template
 still reads one namespace per store.
 
 Components reach them through one typed hook, `useStore('spaceStore')`, keyed by
@@ -67,12 +69,12 @@ the same names templates use (`StoreRegistry`, `shared/stores/storeRegistry.ts`)
 template document, and the app's host state made over Solid's port.
 
 The store surface a schema can reach through expressions and `$invoke` is documented in
-the generated reference (`CLAUDE.md`, "Stores" section) and kept honest by
+the generated [stores reference](./src/shared/stores/AGENTS.md) and kept honest by
 `@we/ai-context`'s extractor. The names to know: `sessionStore` (boot, agent
 identity — `sessionStore.me`), `datasetStore` (datasets,
 `currentDataset`, `rootDataset`), `spaceStore` (spaces, members, modules,
 posts), `templateStore` / `themeStore` (what renders and how it looks),
-`editorStore` (the editing surface + AI loop), `presenceStore`, `runtimeStore`
+`editorStore` (what a template reaches of the editing session, which is `@we/editor`'s), `presenceStore`, `runtimeStore`
 (backend administration), `accountStore` (local accounts on desktop).
 
 ## Directory map

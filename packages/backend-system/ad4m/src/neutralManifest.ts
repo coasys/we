@@ -8,7 +8,13 @@
  * binding — the "semantic projection" described in `@we/schema-shared`'s `manifest.ts`. The output is
  * a plain object with no AD4M dependency, so a non-AD4M consumer can hold WE's vocabulary directly.
  */
-import type { EntityManifest, PropertySchema, RelationSchema, ScalarType } from '@we/backend-shared';
+import {
+  type EntityManifest,
+  type PropertySchema,
+  RECORD_BASE_FIELDS,
+  type RelationSchema,
+  type ScalarType,
+} from '@we/backend-shared';
 
 import type { EntityManifestEntry, EntityManifestProperty } from './manifestTypes';
 
@@ -74,6 +80,11 @@ export function toNeutralManifest(entries: EntityManifestEntry[], opts?: { versi
           ...(p.interpretationHint !== undefined ? { interpretationHint: p.interpretationHint } : {}),
         };
       } else {
+        /*
+          A class that declares a field every record already has (`createdAt`, say) is naming the
+          record's own: the neutral vocabulary has it already, and refuses a property spelt the same.
+        */
+        if ((RECORD_BASE_FIELDS as readonly string[]).includes(p.name)) continue;
         properties[p.name] = {
           type: SCALAR[p.type],
           ...(p.required ? { required: true } : {}),

@@ -8,14 +8,23 @@
  * `invokeOperation` for where the predictions come from: the composition's, handed in.
  */
 import type { RendererDataBindings } from '@we/backend-shared';
-import { type Predictions, withPredictions } from '@we/entities';
+import { type PredictionSource, withPredictions } from '@we/entities';
 
 type Wrapped = Pick<RendererDataBindings, '$getEntity' | '$getEntityForDataset' | '$getEntitiesForDataset'>;
 
-const wrappers = new WeakMap<Predictions, WeakMap<object, Map<string, unknown>>>();
+const wrappers = new WeakMap<PredictionSource, WeakMap<object, Map<string, unknown>>>();
 
-/** `bindings` with the entity lookups wrapped; everything else as it was. */
-export function withPredictedReads<B extends Partial<Wrapped> | undefined>(bindings: B, predictions: Predictions): B {
+/**
+ * `bindings` with the entity lookups wrapped; everything else as it was.
+ *
+ * `predictions` is the composition's, for every read a template makes; or one surface's previews,
+ * for the reads of the surface that asked for them, over bindings already wrapped with the
+ * composition's (`@we/entities`' `predictions/previews.ts`).
+ */
+export function withPredictedReads<B extends Partial<Wrapped> | undefined>(
+  bindings: B,
+  predictions: PredictionSource,
+): B {
   if (!bindings) return bindings;
   const byClass = wrappers.get(predictions) ?? new WeakMap<object, Map<string, unknown>>();
   wrappers.set(predictions, byClass);

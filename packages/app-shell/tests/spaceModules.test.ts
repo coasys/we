@@ -16,6 +16,7 @@ import { createSpaceModules, type SpaceModules } from '../src/shared/stores/spac
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { createSpaceWrites } from '../src/shared/stores/space/writes';
 import { reactivityPorts } from './support/engines';
+import { testPredictions } from './support/operations';
 import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 const host = { backend: 'inmemory', framework: 'solid' };
@@ -48,6 +49,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
     for (const id of registered.splice(0)) moduleRegistry.unregister(id);
+    // What one case's operations drew belongs to that case's backend.
+    testPredictions.clear();
   });
 
   interface Built {
@@ -57,7 +60,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     setOnScreen: Setter<Space | null>;
   }
 
-  async function build(): Promise<Built> {
+  async function build(shell: Record<string, unknown> = { type: 'Column' }): Promise<Built> {
     const h = await spaceHarness(makePort(), [
       { id: 'ds-a', name: 'Allotment' },
       { id: 'ds-root', name: 'we-root' },
@@ -79,24 +82,23 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         spaces = createSpaceList({
           ...h.ctx,
           routeStore: { segments: () => [], navigate: () => {} },
-          templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
+          templateStore: {
+            appTemplate: () => ({ type: 'Column' }),
+            preloadSpaceTemplates: () => Promise.resolve(),
+          } as never,
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
-        const writes = createSpaceWrites({
-          ...h.ctx,
-          spaces,
-          onScreen: { currentSpace: onScreen, showOnScreen: () => {} },
-        });
+        const writes = createSpaceWrites(h.ctx);
         modules = createSpaceModules({
           ...h.ctx,
           templateStore: {
             allTemplates: () => [],
             draftOf: () => undefined,
             defaultTemplateId: () => '',
-            currentTemplate: { type: 'Column' },
+            currentTemplate: shell,
+            appTemplate: () => ({ type: 'Column' }),
           } as never,
-          shellStore: {
-            provideModuleGate: () => {},
+          layoutStore: {
             dockGeometry: () => ({}),
             revealDock: () => {},
             toggleModulePanel: () => {},
@@ -107,6 +109,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         });
       }),
     );
+    // As `wireHost` registers them.
+    for (const [name, steps] of Object.entries(modules.hostSteps))
+      disposers.push(h.ctx.operations.hostSteps(name, steps));
     await spaces.members.loadSpaces();
     h.datasets.show('ds-a');
     const ds = await h.datasets.get('ds-a');
@@ -115,10 +120,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   }
 
   /** What the space on screen's record now says, as the live read would bring it. */
-  async function reread({ h, spaces, setOnScreen }: Built) {
+  async function reread({ h, setOnScreen }: Built) {
     const ds = await h.datasets.get('ds-a');
     const [stored] = await Space.findAll(ds.handle, {});
-    spaces.holdSpace(stored, ds);
     setOnScreen(stored);
   }
 
@@ -134,10 +138,16 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const built = await build();
     const { modules } = built;
     expect(modules.members.activeModules()).toEqual(['notes', 'polls', 'pocket']);
+    // The gate the shell is lent answers the same.
+    expect(modules.moduleGate('notes')).toBe(true);
+    expect(modules.moduleGate('unknown')).toBe(false);
 
-    await modules.members.setModuleEnabled('notes', false);
+    // As Settings invokes it.
+    const space = built.spaces.heldSpace(await built.h.datasets.get('ds-a'))!;
+    await built.h.ctx.runCore('setModuleEnabled', { space: space.id, module: 'notes', on: false });
     await reread(built);
     expect(modules.members.enabledModules()).toEqual(['polls']);
+    expect(modules.moduleGate('notes')).toBe(false);
     expect(modules.members.activeModules()).toEqual(['polls', 'pocket']);
 
     await modules.members.setModuleVisible('polls', false);
@@ -164,8 +174,92 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(modules.members.enabledViewIds()).toEqual(all.filter((id) => id !== 'cards'));
   });
 
+  it('offers the page a slot draws as a view, for any template, and lists it among no slot’s choices', async () => {
+    const { modules } = await build({
+      type: 'Column',
+      children: [
+        {
+          type: '$viewSlot',
+          props: {
+            id: 'flow',
+            label: 'Flow',
+            accepts: { subject: 'space' },
+            subject: { $: "{ type: 'space' }" },
+            default: { type: 'we-text', children: ['own'] },
+          },
+        },
+      ],
+    });
+    const own = modules.members.slotViewPool().find((view) => view.id === 'slot:flow');
+    expect(own?.schema.meta).toMatchObject({ name: 'Flow', role: 'view', draws: [{ subject: 'space' }] });
+    // The page shown with no choice is no choice to pick, so the slot’s list leaves it out.
+    expect(modules.members.viewSlots()[0].options.map((option) => option.id)).not.toContain('slot:flow');
+  });
+
+  it('offers the views that draw one type of record apart from a record slot’s choices, for the sidebar', async () => {
+    const page = (id: string, draws: unknown[]) =>
+      ({
+        id,
+        meta: { role: 'view', name: id, description: '', icon: 'flag', draws },
+        type: 'Column',
+      }) as never;
+    moduleRegistry.unregister('notes');
+    register(
+      mod('notes', {
+        contributes: {
+          views: [
+            page('goal-page', [{ subject: 'record', entity: 'StateOfAffair' }]),
+            page('any-record', [{ subject: 'record' }]),
+            page('map', [{ subject: 'space' }]),
+          ],
+        },
+      }),
+    );
+    const { modules } = await build({
+      type: 'Column',
+      children: [
+        {
+          type: '$viewSlot',
+          props: {
+            id: 'inspector',
+            label: 'Inspector',
+            accepts: { subject: 'record' },
+            subject: { $: "{ type: 'record', id: '' }" },
+            default: { type: 'we-text', children: ['own'] },
+          },
+        },
+        {
+          type: '$viewSlot',
+          props: {
+            id: 'overview',
+            label: 'Overview',
+            accepts: { subject: 'space' },
+            subject: { $: "{ type: 'space' }" },
+            default: { type: 'we-text', children: ['own'] },
+          },
+        },
+      ],
+    });
+    const [inspector, overview] = modules.members.viewSlots();
+    // A choice for the slot fits whatever it shows: the view for any record, and not the goal's page.
+    // (The built-in views of the deployment's bundles are in the pool too, so look for these by id.)
+    const ids = (list?: { id: string }[]) => (list ?? []).map((option) => option.id);
+    expect(ids(inspector.options)).toContain('any-record');
+    expect(ids(inspector.options)).not.toContain('goal-page');
+    expect(ids(inspector.options)).not.toContain('map');
+    // The goal's page is offered per entity, with the entity it draws.
+    expect(inspector.recordOptions).toContainEqual(
+      expect.objectContaining({ id: 'goal-page', entity: 'StateOfAffair' }),
+    );
+    expect(ids(inspector.recordOptions)).not.toContain('any-record');
+    // A slot that does not take any record has no such list.
+    expect(overview.recordOptions).toBeUndefined();
+  });
+
   it('hands the rail the same row while nothing about its button changes', async () => {
     const { modules, h } = await build();
+    // Read before the module arrives, as the rail has by then.
+    const before = modules.members.moduleLaunchers();
     register(
       mod('timer', {
         manifest: { id: 'timer', name: 'Timer', scope: 'agent' },
@@ -173,7 +267,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         createStore: () => ({ start: () => {} }),
       }),
     );
-    const before = modules.members.moduleLaunchers();
     // The registry is not reactive, so the list is read again once something it follows changes.
     h.setAgentSettings({ installedModules: ['notes', 'polls', 'pocket', 'timer'] });
     const rows = modules.members.moduleLaunchers();

@@ -7,7 +7,7 @@
  * share.
  *
  * A share link is an ordinary URL on the web, the backend's own URI everywhere else (see
- * `SpaceListEntry.shareLink`), and what a join gate reads off the route is the bare id sitting
+ * `SpaceInvite.shareLink`), and what a join gate reads off the route is the bare id sitting
  * inside both. Nothing can ask "is this the space I am already joining?" — or "is this the space
  * that just arrived?" — until they collapse to one value, because comparing the raw strings makes a
  * link and the id inside it two different spaces.

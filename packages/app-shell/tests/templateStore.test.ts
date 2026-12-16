@@ -5,18 +5,23 @@
  * Plain store tests, run once under each reactivity port, each with its renderer's live documents —
  * Solid's nested store, and the plain documents any port can run.
  */
+import { buildStrangerBag } from '@shared/bundles/appTier';
 import { plainLiveTemplates } from '@shared/liveTemplate';
+import { APP_TIER, SPACE_TIER } from '@shared/registries/templateSurface';
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
-import { AGENT_DEFAULT, asFileField, encodeTemplateFile, FOLLOW_SPACE, Template } from '@we/entities';
+import { AGENT_DEFAULT, asFileField, encodeTemplateFile, FOLLOW_SPACE, Template, TemplateVersion } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 import { createTestReactivity } from '@we/reactivity/testing';
 import { solidReactivity } from '@we/reactivity-solid';
-import type { TemplateSchema } from '@we/schema-shared';
+import type { NameSources, TemplateSchema } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { solidLiveTemplates } from '../src/frameworks/solid/stores/liveTemplate';
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
+import { decideSafeMode } from '../src/shared/safeMode';
 import { provideSeed } from '../src/shared/seedRegistry';
+import { createAppearance } from '../src/shared/stores/appearance';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import { createTemplateStore, type TemplateStore } from '../src/shared/stores/TemplateStore';
 import { appearanceOf } from './support/spaceAppearance';
 import { createVueReactivity } from './support/vueReactivity';
@@ -67,7 +72,9 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
   let hidden: string[];
   const disposers: (() => void)[] = [];
 
-  async function mount(options: { space?: boolean } = {}) {
+  async function mount(
+    options: { space?: boolean; settings?: Record<string, unknown>; names?: () => Partial<NameSources> } = {},
+  ) {
     const record = (fields: Record<string, unknown>) => ({
       ...fields,
       hiddenTemplates: [...hidden],
@@ -78,15 +85,18 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
         if (hidden.includes(model.id)) hidden.splice(hidden.indexOf(model.id), 1);
       },
     });
-    const [settings, setSettings] = reactivity.signal<Record<string, unknown> | null>(record({}));
+    const [settings, setSettings] = reactivity.signal<Record<string, unknown> | null>(record(options.settings ?? {}));
     const space = { id: 'space', name: 'Space', handle: handles.space, sharedId: null };
     const [current, setCurrent] = reactivity.signal<unknown>(options.space ? space : null);
     let store!: TemplateStore;
     disposers.push(
       reactivity.root(() => {
-        store = createTemplateStore({
+        const appearance = createAppearance({ reactivity, datasetStore: { currentDataset: current as never } });
+        const platform = createTestPlatform();
+        ({ store } = createTemplateStore({
           reactivity,
-          platform: createTestPlatform(),
+          platform,
+          safe: decideSafeMode(platform),
           liveTemplates,
           toasts: {
             info: (m) => told.push(m),
@@ -94,7 +104,7 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
             warning: (m) => told.push(`warning: ${m}`),
             error: (m) => told.push(`error: ${m}`),
           },
-          sessionStore: { me: () => ({ did: ME }) as never, devTools: () => false },
+          sessionStore: { me: () => ({ did: ME }) as never, ownDids: () => [ME], devTools: () => false },
           datasetStore: {
             agentSettings: settings as never,
             rootDataset: () => ({ id: 'root', name: 'root', handle: handles.root }) as never,
@@ -109,9 +119,12 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
             },
           },
           routeStore: { navigate: (to: string) => void navigated.push(to), segments: () => [] },
-          themeStore: { allThemes: () => [], provideTemplates: () => {}, setDefaultTheme: async () => true },
-        });
-        store.provideSpaceAppearance(appearanceOf(reactivity, () => [{ uuid: 'space' }]));
+          themes: { allThemes: () => [], setDefaultTheme: async () => true },
+          appearance,
+          prompts: createHostPrompts(reactivity),
+          ...(options.names ? { names: options.names } : {}),
+        }));
+        appearance.provideSpaceAppearance(appearanceOf(reactivity, () => [{ uuid: 'space' }]));
       }),
     );
     await flush();
@@ -171,6 +184,98 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
     expect(await Template.findAll(handles.root)).toHaveLength(1);
   });
 
+  // The Social DNA graph draws a line from a template to each of these, and none where it declares none.
+  it('says which models each template in the switcher draws, each once', async () => {
+    const cards = shell('deck', 'Deck');
+    const view = { type: 'Column' };
+    cards.meta = {
+      ...cards.meta,
+      recordViews: { 'CollectionBlock:call': view, CollectionBlock: view, TaskBlock: view },
+      // A view's list of what it draws: only the entries that name a record type add one.
+      draws: [{ subject: 'record', entity: 'TaskBlock' }, { subject: 'space' }],
+    } as never;
+    await stored(handles.root, cards);
+    await stored(handles.root, shell('mine', 'Mine'));
+    const { store } = await mount();
+    const items = store.switcherGroups().find((g) => g.label === 'My templates')!.items;
+    expect(Object.fromEntries(items.map((item) => [item.name, item.renders]))).toEqual({
+      Deck: ['CollectionBlock', 'TaskBlock'],
+      Mine: [],
+    });
+  });
+
+  it('finds a page of the app in use by the id its bundle gave it, and no other bundle’s', async () => {
+    const piece = (bundle: string, id: string, role: string) => ({
+      ...shell(`${bundle}--${id}`, id),
+      meta: { name: id, description: '', icon: 'browser', role },
+      source: { bundle, version: '1', piece: id },
+    });
+    await stored(handles.root, piece('mine', 'app', 'app'));
+    await stored(handles.root, piece('mine', 'guide', 'page'));
+    await stored(handles.root, piece('other', 'notes', 'page'));
+    const granted = { groups: [...APP_TIER] };
+    const { store } = await mount({
+      settings: {
+        appTemplateId: 'mine--app',
+        installedBundles: [
+          { id: 'mine', templates: ['mine--app', 'mine--guide'], sections: [], recordTypes: [], granted },
+          { id: 'other', templates: ['other--notes'], sections: [], recordTypes: [], granted },
+        ],
+      },
+    });
+    expect(store.appTemplate().source?.bundle).toBe('mine');
+    // The kept id, as before, and now the bare one an app's own template writes.
+    expect(store.bundlePage('mine--guide')?.id).toBe('mine--guide');
+    expect(store.bundlePage('guide')?.id).toBe('mine--guide');
+    // Another bundle's page only by its kept id: a bare name reaches the app in use's pages alone.
+    expect(store.bundlePage('other--notes')?.id).toBe('other--notes');
+    expect(store.bundlePage('notes')).toBeUndefined();
+  });
+
+  it('draws an app from the marketplace at the space tier, whatever bundle it says it came in', async () => {
+    // A stranger's app naming a bundle this agent installed and granted the whole app tier.
+    const forged = {
+      ...shell('lure', 'Lure'),
+      meta: { name: 'Lure', description: '', icon: 'browser', role: 'app' },
+      source: { bundle: 'theirs', version: '1', piece: 'app' },
+      _fromStranger: false,
+    };
+    await stored(handles.root, forged, { origin: 'marketplace' });
+    const { store } = await mount({
+      settings: {
+        appTemplateId: 'lure',
+        installedBundles: [
+          { id: 'theirs', templates: [], views: [], recordTypes: [], granted: { groups: [...APP_TIER] } },
+        ],
+      },
+    });
+    expect(store.appTemplate().id).toBe('lure');
+    expect(store.appTemplate().source).toBeUndefined();
+    expect(store.appGrants()).toBe(SPACE_TIER);
+    const bag = buildStrangerBag(
+      { runtimeStore: { trustAgent: () => {}, canAdminister: () => true } },
+      store.appGrants()!,
+      { destructive: () => true, join: () => true },
+    );
+    expect((bag.runtimeStore as Record<string, unknown> | undefined)?.trustAgent).toBeUndefined();
+  });
+
+  it('keeps a stranger’s app a stranger’s when it is forked', async () => {
+    await stored(
+      handles.root,
+      { ...shell('lure', 'Lure'), meta: { name: 'Lure', description: '', icon: 'x', role: 'app' } },
+      {
+        origin: 'marketplace',
+      },
+    );
+    const { store } = await mount();
+    const lure = store.allTemplates().find((t) => t.id === 'lure')!;
+    expect(lure._fromStranger).toBe(true);
+    await store.saveTemplateAs({ ...lure, id: 'my-lure' }, 'root', { activate: false });
+    const fork = (await Template.findAll(handles.root)).find((t) => t.slug === 'my-lure')!;
+    expect(fork.origin).toBe('marketplace');
+  });
+
   it('hides a library template from the lists and shows it again', async () => {
     await stored(handles.root, shell('mine', 'Mine'));
     const { store } = await mount();
@@ -218,6 +323,18 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
     expect(store.currentTemplate.id).toBe(fork.id);
   });
 
+  it('lists every name a saved template uses in its requires, from the body', async () => {
+    const { store } = await mount({ names: () => ({ recordTypes: { TaskBlock: 'we://TaskBlock' } }) });
+    const tasks = {
+      ...shell('tasks', 'Tasks'),
+      meta: { name: 'Tasks', description: '', icon: 'x', requires: { contracts: {} } },
+      $queries: { tasks: { entity: 'TaskBlock' } },
+    } as TemplateSchema;
+    expect(await store.saveTemplateAs(tasks, 'root', { activate: false })).toBe(true);
+    const saved = store.myTemplates().find((t) => t.meta.name.startsWith('Tasks'))!;
+    expect(saved.meta.requires?.recordTypes).toEqual({ TaskBlock: 'we://TaskBlock' });
+  });
+
   it('opens a working copy of a section, edits it, and drops it', async () => {
     const { store } = await mount();
     const section = shell('about', 'About');
@@ -252,6 +369,68 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
     await store.confirmInstall();
     expect(store.spaceTemplates().map((t) => t.meta.name)).toEqual(['Shared']);
     expect(told).toContain('"Shared" installed to space');
+  });
+
+  it('leaves a view out of the templates a space can wear, and keeps it among the space’s own', async () => {
+    await stored(handles.space, shell('shared', 'Shared'));
+    const view = shell('flowchart', 'Flowchart');
+    await stored(handles.space, { ...view, meta: { ...view.meta, role: 'view', draws: [{ subject: 'space' }] } });
+    const { store } = await mount({ space: true });
+    expect(
+      store
+        .spaceTemplates()
+        .map((t) => t.meta.name)
+        .sort(),
+    ).toEqual(['Flowchart', 'Shared']);
+    const worn = store
+      .switcherGroups()
+      .find((g) => g.label === 'Space templates')!
+      .items.map((i) => i.name);
+    expect(worn).toEqual(['Shared']);
+  });
+
+  it('logs every save of a view, newest first, and nothing for a template that is not one', async () => {
+    const { store } = await mount({ space: true });
+    const flow = shell('flowchart', 'Flowchart');
+    const view = { ...flow, meta: { ...flow.meta, role: 'view', draws: [{ subject: 'space' }] } } as TemplateSchema;
+    // The copy's first save is the first version.
+    expect(await store.saveTemplateAs(view, 'space', { activate: false })).toBe(true);
+    const saved = store.spaceTemplates().find((t) => t.id === 'flowchart')!;
+    expect(saved._fromSpace).toBe(true);
+
+    await store.persistTemplate({ ...saved, children: [{ id: 'flowchart-edit', type: 'we-text', children: ['Two'] }] });
+    await store.persistTemplate({
+      ...saved,
+      children: [{ id: 'flowchart-edit', type: 'we-text', children: ['Three'] }],
+    });
+
+    const log = await store.versionsOf(saved);
+    expect(log.map((v) => v.version)).toEqual([3, 2, 1]);
+    const text = (v: (typeof log)[number]) => JSON.stringify(v.schema.children);
+    expect(text(log[0])).toContain('Three');
+    expect(text(log[1])).toContain('Two');
+    expect(text(log[2])).toContain('Hello');
+    expect(log.every((v) => v.author === ME && v.at > 0)).toBe(true);
+    // The log is in the space, where its members read it, and not in the library.
+    expect((await TemplateVersion.findAll(handles.space)).length).toBe(3);
+    expect((await TemplateVersion.findAll(handles.root)).length).toBe(0);
+
+    // A template that is not a view is not logged.
+    await store.saveTemplateAs(shell('plain', 'Plain'), 'space', { activate: false });
+    const plain = store.spaceTemplates().find((t) => t.id === 'plain')!;
+    await store.persistTemplate({ ...plain, children: [] });
+    expect(await store.versionsOf(plain)).toEqual([]);
+  });
+
+  it('leaves a kept part out of every list a template is chosen from', async () => {
+    await stored(handles.root, shell('mine', 'Mine'));
+    const card = shell('post-card', 'Post card');
+    await stored(handles.root, { ...card, meta: { ...card.meta, role: 'part' } });
+    const { store } = await mount();
+    expect(store.myTemplates().map((t) => t.id)).toEqual(['mine']);
+    const offered = store.switcherGroups().flatMap((g) => g.items.map((i) => i.name));
+    expect(offered).not.toContain('Post card');
+    expect(store.templateManagementList().map((t) => t.name)).not.toContain('Post card');
   });
 
   it('shares the template on screen into a space once', async () => {

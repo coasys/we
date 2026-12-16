@@ -15,6 +15,7 @@ key is invalid.
 | `routes`                   | A list of routes ([Routing](routing.md)).                                                                                                                                     |
 | `$localState`              | Local state this node declares ([Local state](handlers.md#local-state)).                                                                                                      |
 | `$queries`                 | Queries this node hoists ([Hoisted queries](query.md#hoisted-queries-queries)).                                                                                               |
+| `leaveGuard`               | Ask before navigating away while this node holds unsaved work ([Leaving with unsaved work](routing.md#leaving-with-unsaved-work)).                                            |
 | `$defs`                    | Shared shapes. Root only ([Shared shapes](#shared-shapes-defs-and-ref)).                                                                                                      |
 | `id`                       | The node's identity ([Ids](#ids-and-keys)).                                                                                                                                   |
 | `key`                      | Text naming the node among its siblings ([Ids](#ids-and-keys)).                                                                                                               |

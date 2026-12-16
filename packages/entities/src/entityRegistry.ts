@@ -3,6 +3,10 @@
  * loose on purpose: the registry stores and returns them; the contract they satisfy is asserted
  * where they are built (each backend's own conformance), not re-checked here.
  */
+import { actionOf, classOfName, type FlowVerb, isGovernanceClass, PolicyRefusal } from '@we/backend-shared';
+
+import { CORE_MANIFEST } from './manifest';
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type EntityClass = { new (...args: any[]): unknown } & Record<string, any>;
 
@@ -44,9 +48,24 @@ export function unregisterEntity(name: string): void {
   delete entityRegistry[name];
 }
 
-export function getEntity(name: string): EntityClass {
-  const model = entityRegistry[name];
-  if (!model) throw new Error(`Model "${name}" not found in registry. Did you call registerEntity()?`);
+/**
+ * The class a record of `name` is written through, or a throw naming what is missing.
+ *
+ * Give the dataset wherever the name can be one of a space's own models. Those are registered for
+ * their space alone (see {@link mergeDynamicEntities}), so a lookup without it finds WE's own classes
+ * and modules' and nothing else: on a backend that keeps a model to its space, a write naming one
+ * through the bare name fails, while the read of the same records, which goes through the dataset,
+ * works.
+ */
+export function getEntity(name: string, dataset?: unknown): EntityClass {
+  const model = dataset === undefined ? entityRegistry[name] : getEntityForDataset(name, dataset);
+  if (!model) {
+    throw new Error(
+      dataset === undefined
+        ? `Model "${name}" not found in registry. Did you call registerEntity()?`
+        : `Model "${name}" is neither one of WE's own nor one this space defines.`,
+    );
+  }
   return model;
 }
 
@@ -168,6 +187,31 @@ export function getEntityNameByTargetClass(targetClass: string, dataset?: unknow
   return undefined;
 }
 
+/**
+ * The class of the records a write naming `name` writes, as an IRI — or `undefined` when nothing says.
+ *
+ * A name resolves as {@link getEntityForDataset} resolves it: WE's own type of that name first. So the
+ * name of one of WE's types is that type (`we://Role`), whether or not a class is registered for it
+ * yet, and any other name is the class the dataset registered under it, read by its target class.
+ * What decides who may write is recognised by this, never by the name alone
+ * ({@link isProtectedEntity}): another app's `Role`, reached under its own class, is an ordinary type.
+ */
+export function entityClassIri(name: string, dataset?: unknown): string | undefined {
+  const global = entityRegistry[name];
+  if (CORE_MANIFEST.entities[name] && (global || !getEntityForDataset(name, dataset))) return classOfName(name);
+  const model = getEntityForDataset(name, dataset);
+  return model ? (targetClassOf(model) ?? undefined) : undefined;
+}
+
+/**
+ * Whether records of `name` decide who may write — WE's `Policy`, `Role`, `RoleGrant`,
+ * `RoleRevocation` and `Wiring`, by class (`GOVERNANCE_CLASSES` in `@we/backend-shared`). An operation
+ * never writes one, nor does an undo; each is changed only by a write the policy names exactly.
+ */
+export function isProtectedEntity(name: string, dataset?: unknown): boolean {
+  return isGovernanceClass(entityClassIri(name, dataset));
+}
+
 // ─── Transactions ─────────────────────────────────────────────────────────────
 
 /**
@@ -284,14 +328,52 @@ export interface EntityWrite {
    * edited in one act is edited by its author (see `runEntityTransaction`).
    */
   record?: () => Promise<WrittenRecord | null> | WrittenRecord | null;
+  /**
+   * Set when the write is a speculative run's, recorded rather than made: `'run'` for the speculation
+   * a real run follows, with the same writes; `'preview'` for a preview's, which shows the surface
+   * that asked what it would write and has no real run after it. Judged as any write is, so a write
+   * that would be refused draws nothing; but a check says nothing to the person about it — the real
+   * run's own write is said, once, and a preview's was never pressed. Absent for a real write.
+   */
+  speculative?: 'run' | 'preview';
 }
 
 /** Throws when a write is not allowed, and returns when it is. */
 export type EntityWriteCheck = (write: EntityWrite) => Promise<void> | void;
 
-const WRITE_CHECK_KEY = Symbol.for('we.models.writeCheck');
-type GlobalWriteCheck = { [WRITE_CHECK_KEY]?: EntityWriteCheck | null };
-const globalWriteCheck = globalThis as unknown as GlobalWriteCheck;
+/*
+  Registrations a composition makes, held as a stack on the global — so a second copy of this module
+  sees what the host registered — and taken away by the composition that made them.
+
+  A stack rather than one slot, for the reason `bindPredictions` is one: compositions do not end in the
+  order they began. With one slot, an older composition's cleanup cleared it after a newer one had
+  registered its own, and every write after that went unchecked. Here each registration removes only
+  itself, wherever it is, and the newest one still alive is the one asked.
+*/
+function stackAt<T>(key: symbol): T[] {
+  const global = globalThis as unknown as Record<symbol, T[] | undefined>;
+  return (global[key] ??= []);
+}
+
+function pushOnto<T>(key: symbol, value: T): () => void {
+  const stack = stackAt<T>(key);
+  stack.push(value);
+  let alive = true;
+  return () => {
+    // Once: a second call must not take away another registration of the same value.
+    if (!alive) return;
+    alive = false;
+    const at = stack.lastIndexOf(value);
+    if (at >= 0) stack.splice(at, 1);
+  };
+}
+
+function newestOn<T>(key: symbol): T | undefined {
+  const stack = stackAt<T>(key);
+  return stack[stack.length - 1];
+}
+
+const WRITE_CHECKS_KEY = Symbol.for('we.models.writeChecks');
 
 /**
  * The host registers what decides whether a write is allowed; every backend asks it before writing.
@@ -302,16 +384,103 @@ const globalWriteCheck = globalThis as unknown as GlobalWriteCheck;
  * caller cannot reach a write that skips it, and nothing above the backend has to remember to.
  *
  * The decision itself is the host's, because it needs what only the host knows: which space a
- * dataset is, who is signed in, which roles they hold. One check at a time; registering replaces,
- * and `null` removes it.
+ * dataset is, who is signed in, which roles they hold. One check is asked at a time: the newest one
+ * registered and not yet taken away. Returns the taking away, which removes this check and no other.
  */
-export function registerEntityWriteCheck(check: EntityWriteCheck | null): void {
-  globalWriteCheck[WRITE_CHECK_KEY] = check;
+export function registerEntityWriteCheck(check: EntityWriteCheck): () => void {
+  return pushOnto(WRITE_CHECKS_KEY, check);
 }
 
-/** What a backend calls before a write. Resolves when the write may go ahead; rejects with why not. */
+/**
+ * Whether records of `name` are append-only (`EntitySchema.appendOnly`): read from the class the
+ * backend compiled for it, which carries the declaration as a static `appendOnly`.
+ */
+export function isAppendOnlyEntity(name: string, dataset?: unknown): boolean {
+  return (getEntityForDataset(name, dataset) as { appendOnly?: unknown } | undefined)?.appendOnly === true;
+}
+
+/**
+ * What a backend calls before a write. Resolves when the write may go ahead; rejects with why not.
+ *
+ * One rule is held here rather than by the host's check, because it is a fact about the record's type
+ * and not anybody's decision: a record of an append-only type is never edited or deleted, and its
+ * relations never change. A create goes on to the host's check like any other write. Held whatever
+ * the host registered, or whether it registered anything, so it is the same in every dataset.
+ */
 export async function checkEntityWrite(write: EntityWrite): Promise<void> {
-  await globalWriteCheck[WRITE_CHECK_KEY]?.(write);
+  if (write.kind !== 'create' && isAppendOnlyEntity(write.entity, write.dataset)) {
+    throw new PolicyRefusal({
+      reason: 'append-only',
+      action: actionOf(write.entity, write.kind, write.relation, entityClassIri(write.entity, write.dataset)),
+    });
+  }
+  await newestOn<EntityWriteCheck>(WRITE_CHECKS_KEY)?.(write);
+}
+
+// ─── Flow checks ──────────────────────────────────────────────────────────────
+
+/**
+ * One flow action a backend is about to take: putting a record into a workflow, asking for a move,
+ * or completing a run — described before anything is written.
+ */
+export interface FlowAction {
+  dataset: unknown;
+  /** The workflow's name. */
+  workflow: string;
+  /**
+   * `start` puts the record into the workflow. An ask for a move is `propose` when nobody else has
+   * asked for that move out of where the record stands, and `vote` when somebody has: it agrees.
+   */
+  verb: FlowVerb;
+  /** For `propose` and `vote`: the state the move asks for. */
+  to?: string;
+  /** The record going through the workflow. */
+  id: string;
+  /** The record types the workflow takes, where {@link FlowAction.record} looks for it. Empty: any. */
+  entities: readonly string[];
+  /**
+   * The record going through the workflow, with who made it — the record a flow action is on, as the
+   * policy reads it. Lazy, like {@link EntityWrite.record}: most checks never ask. `null` when it is
+   * not found among {@link FlowAction.entities}, or the workflow names none.
+   */
+  record?: () => Promise<WrittenRecord | null>;
+}
+
+/** Throws when a flow action is not allowed, and returns when it is. */
+export type FlowActionCheck = (action: FlowAction) => Promise<void> | void;
+
+const FLOW_CHECKS_KEY = Symbol.for('we.models.flowChecks');
+
+/**
+ * The host registers what decides whether a flow action is allowed; every backend's workflows ask it
+ * before they write anything for a start or an ask. The counterpart of
+ * {@link registerEntityWriteCheck} for the writes a workflow engine makes, which are not record writes
+ * and do not pass that check. Returns the taking away, which removes this check and no other.
+ */
+export function registerFlowActionCheck(check: FlowActionCheck): () => void {
+  return pushOnto(FLOW_CHECKS_KEY, check);
+}
+
+/** The record `id` among the record types `entities` names, as the registered classes read it. */
+async function recordAmong(dataset: unknown, entities: readonly string[], id: string): Promise<WrittenRecord | null> {
+  type Finder = { findAll?(dataset: unknown, query: { where: { id: string } }): Promise<WrittenRecord[]> };
+  for (const name of entities) {
+    const Entity = getEntityForDataset(name, dataset) as Finder | undefined;
+    const [row] = (await Entity?.findAll?.(dataset, { where: { id } })) ?? [];
+    if (row) return { ...row, author: row.author };
+  }
+  return null;
+}
+
+/**
+ * What a backend's workflows call before a start or an ask. Resolves when it may go ahead; rejects
+ * with a {@link PolicyRefusal} saying why not. Nothing is asked when the host registered no check.
+ */
+export async function checkFlowAction(action: Omit<FlowAction, 'record'>): Promise<void> {
+  const check = newestOn<FlowActionCheck>(FLOW_CHECKS_KEY);
+  if (!check) return;
+  let read: Promise<WrittenRecord | null> | undefined;
+  await check({ ...action, record: () => (read ??= recordAmong(action.dataset, action.entities, action.id)) });
 }
 
 // ─── A dataset's identity domain ──────────────────────────────────────────────
@@ -339,17 +508,17 @@ export const isDomainArriving = (domain: unknown): domain is DomainArriving =>
   typeof domain === 'object' && domain !== null && (domain as { arriving?: unknown }).arriving === true;
 
 // On the global, as the write check is, so a second copy of this module sees what the host registered.
-const DOMAIN_KEY = Symbol.for('we.models.identityDomain');
-const globalDomain = globalThis as unknown as { [DOMAIN_KEY]?: IdentityDomainOf | null };
+const DOMAINS_KEY = Symbol.for('we.models.identityDomains');
 
 /**
  * The host registers how a dataset's identity domain is found from its handle (see
- * `deriveIdentityId`). Registered once, by whoever knows which record names each dataset, so no
- * caller of an operation has to remember to pass it: one that forgot would make a space's vocabulary
- * with the ids a personal dataset gives, and every other member's with the space's. `null` removes it.
+ * `deriveIdentityId`). Registered by whoever knows which record names each dataset, so no caller of
+ * an operation has to remember to pass it: one that forgot would make a space's vocabulary with the
+ * ids a personal dataset gives, and every other member's with the space's. The newest registration
+ * still in place answers; returns the taking away, which removes this one and no other.
  */
-export function registerIdentityDomain(of: IdentityDomainOf | null): void {
-  globalDomain[DOMAIN_KEY] = of;
+export function registerIdentityDomain(of: IdentityDomainOf): () => void {
+  return pushOnto(DOMAINS_KEY, of);
 }
 
 /**
@@ -357,7 +526,7 @@ export function registerIdentityDomain(of: IdentityDomainOf | null): void {
  * registered can say.
  */
 export async function identityDomainOf(dataset: unknown): Promise<IdentityDomain> {
-  const domain = await globalDomain[DOMAIN_KEY]?.(dataset);
+  const domain = await newestOn<IdentityDomainOf>(DOMAINS_KEY)?.(dataset);
   return isDomainArriving(domain) ? domain : domain || null;
 }
 

@@ -247,7 +247,7 @@ const containerKeys = [
   'width', 'minWidth', 'maxWidth',
   'm', 'mx', 'my', 'mt', 'mr', 'mb', 'ml',
   'position', 'top', 'right', 'bottom', 'left', 'zIndex',
-  'overflow', 'overflowX', 'overflowY', 'scrollbarWidth', 'scrollbarGutter',
+  'overflow', 'overflowX', 'overflowY', 'scrollbarWidth', 'scrollbarGutter', 'zoom',
 ] as const;
 
 export function ComponentName(allProps: ComponentNameProps) {
@@ -292,7 +292,7 @@ export function ComponentName(allProps: ComponentNameProps) {
 - **Default `display: 'block'`** on the wrapper. `buildLayoutStyles` defaults to `'flex'`, which is wrong for non-layout components. Users can still pass `display: 'flex'` explicitly to override.
 - **Inner element gets `width: 100%`** so it fills whatever size the wrapper is given.
 - **Don't add `LayoutProps` to `*.types.ts`** — it's Solid-specific. The extended type lives only in `*.solid.tsx`.
-- **After any change**, rebuild the package (`pnpm --filter @we/components build`) and regenerate docs (`pnpm --filter @we/ai-context generate-context`) so CLAUDE.md reflects the new props.
+- **After any change**, rebuild the package (`pnpm --filter @we/components build`) and regenerate docs (`pnpm --filter @we/ai-context generate-context`) so the component registry in `packages/design-system/AGENTS.md` reflects the new props.
 
 ## Widget-Specific Patterns
 

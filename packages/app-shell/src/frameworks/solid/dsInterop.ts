@@ -1,4 +1,12 @@
-import { focusSelector, generateTierCSS, joinDeclsCSS, joinStateDeclsCSS, tierRulesCSS } from '@we/design-utils';
+import {
+  focusSelector,
+  generateTierCSS,
+  joinDeclsCSS,
+  joinRestingDeclsCSS,
+  joinStateDeclsCSS,
+  restPrefix,
+  tierRulesCSS,
+} from '@we/design-utils';
 import { INTERACTIVE_SPECS } from '@we/design-utils/solid';
 
 const STYLE_EL_ID = 'we-ds-interop';
@@ -121,7 +129,7 @@ const BG_IMAGE_CSS = `
  * already fall back from.
  */
 function buildVarScopeCSS(): string {
-  const prefixes = ['', 'hover-', 'focus-', 'active-', 'disabled-', 'sm-', 'md-', 'lg-'];
+  const prefixes = ['', 'at-', 'hover-', 'focus-', 'active-', 'disabled-', 'sm-', 'md-', 'lg-'];
   const names = new Set<string>();
   for (const prefix of prefixes)
     for (const [, varSuffix] of INTERACTIVE_SPECS) names.add(`--we-ds-${prefix}${varSuffix}`);
@@ -137,15 +145,21 @@ function buildInteractiveStateCSS(): string {
     the base rule named only `[data-we-interactive]`, such an element would have those properties
     declared nowhere and would render with none of them.
   */
-  const base = `[data-we-interactive], [data-we-responsive] { ${joinDeclsCSS('--we-ds-', INTERACTIVE_SPECS)} }`;
-  const focus = `${focusSelector('[data-we-interactive]')} { ${joinStateDeclsCSS('--we-ds-focus-', '--we-ds-', INTERACTIVE_SPECS)} }`;
-  const hover = `[data-we-interactive]:hover { ${joinStateDeclsCSS('--we-ds-hover-', '--we-ds-', INTERACTIVE_SPECS)} }`;
-  const active = `[data-we-interactive]:active { ${joinStateDeclsCSS('--we-ds-active-', '--we-ds-', INTERACTIVE_SPECS)} }`;
+  /*
+    Every declaration reads the element's resting value (`--we-ds-at-*`): the base prop, or the
+    tier's where a tier rule has set it. A state falls back to that rather than to the base prop, so
+    hovering an element keeps the padding its tier gave it — see `restPrefix`.
+  */
+  const REST = restPrefix('--we-ds-');
+  const base = `[data-we-interactive], [data-we-responsive] { ${joinRestingDeclsCSS('--we-ds-', INTERACTIVE_SPECS)}\n    ${joinDeclsCSS(REST, INTERACTIVE_SPECS)} }`;
+  const focus = `${focusSelector('[data-we-interactive]')} { ${joinStateDeclsCSS('--we-ds-focus-', REST, INTERACTIVE_SPECS)} }`;
+  const hover = `[data-we-interactive]:hover { ${joinStateDeclsCSS('--we-ds-hover-', REST, INTERACTIVE_SPECS)} }`;
+  const active = `[data-we-interactive]:active { ${joinStateDeclsCSS('--we-ds-active-', REST, INTERACTIVE_SPECS)} }`;
   // Layout elements have no native :disabled, so disabledProps keys off
   // aria-disabled="true" — the consumer marks the element disabled the accessible
   // way and the styling follows. Declared last so a disabled element's styles win
   // over hover/active at equal specificity.
-  const disabled = `[data-we-interactive][aria-disabled='true'] { ${joinStateDeclsCSS('--we-ds-disabled-', '--we-ds-', INTERACTIVE_SPECS)} }`;
+  const disabled = `[data-we-interactive][aria-disabled='true'] { ${joinStateDeclsCSS('--we-ds-disabled-', REST, INTERACTIVE_SPECS)} }`;
   return [base, hover, focus, active, disabled].join('\n');
 }
 
@@ -155,11 +169,11 @@ function buildInteractiveStateCSS(): string {
   A second axis rather than a second system: `@container` is another condition a stylesheet can
   test, exactly as `:hover` is, so `*UpProps` reuses the whole `--we-ds-*` indirection unchanged.
 
-  Emitted *after* the state rules, and that ordering is a decision. Container queries add no
-  specificity, so at equal specificity the later rule wins — which means a tier value beats a hover
-  value on the same property when both apply. That is the right way round for the one case where it
-  can happen: a hover background is a state everywhere, while a tier is a different layout, and a
-  layout that only half-applies is worse than a hover that does.
+  The tier rules set only the resting values (`--we-ds-at-*`), never a property, so they cannot
+  compete with the state rules: a state's own value wins where it sets one, and the tier's value
+  stands for everything it does not. (They used to set the properties, on the belief that a later
+  rule wins at equal specificity; but `[x]:hover` outranks `[x]`, so a hover dropped every tier
+  value back to the base.)
 
   The tier rules themselves come first, since they set the variable `*UpProps` never reads but
   `$surface.tier` does — one set of thresholds for the CSS and the schema alike.

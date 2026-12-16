@@ -67,8 +67,8 @@ registers just that element (typed per framework via
 - `<we-avatar>` – Avatar image
 - ...and more
 
-Every primitive, with its full prop list, is catalogued in the repo's `CLAUDE.md`
-(the "Component Registry" section), generated from the
+Every primitive, with its full prop list, is catalogued in the
+[Component Registry](../AGENTS.md), generated from the
 [Custom Elements Manifest](./custom-elements.json).
 
 ## Theming & Customization

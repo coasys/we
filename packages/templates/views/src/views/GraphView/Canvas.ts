@@ -1,5 +1,15 @@
 import type { SchemaNode } from '@we/schema-shared';
-import { composerModal, emptyState, field, formModal } from '@we/template-kit';
+import {
+  canvasDelete,
+  canvasEditing,
+  canvasUndo,
+  canvasUndoButtons,
+  composerModal,
+  emptyState,
+  field,
+  formModal,
+  landmark,
+} from '@we/template-kit';
 
 import { canvasLegend } from './Legend';
 import { clearOnEmptySelection, selectNode } from './NodeDetail';
@@ -37,6 +47,35 @@ import { clearOnEmptySelection, selectNode } from './NodeDetail';
 
 /** Which canvas is open. A picker writes it; the seed refuses to load until it is set. */
 const CANVAS = { $: 'local.canvasId' };
+
+/** The kit's canvas gestures, as operations remembered under the canvas's undo key. */
+const EDITING = canvasEditing({ canvas: CANVAS, onReview: [] });
+const UNDO = canvasUndo(CANVAS);
+
+/*
+  Where a record made on the open canvas lives: inside the canvas, so the canvas's seed — which asks
+  among its own children — finds it. The space's own canvas is the exception: its cards are read from
+  the space collection, so what is made on it goes there.
+*/
+const CANVAS_HOME = `(local.canvasId == (${landmark('canvas')} ?? '') && spaceSettings.currentSpace.root ? spaceSettings.currentSpace.root : local.canvasId)`;
+
+/**
+ * A line drawn between two records, opened in the record form as a connection: its two ends, named
+ * by the labels the graph drew them with. The form offers the community's kinds of connection, and
+ * keys it by those two names and any label typed. A line touching something that is not a record has
+ * no ends to write, and opens nothing.
+ */
+export const connectWithForm = {
+  $if: {
+    condition: { $: 'event.sourceId && event.targetId' },
+    then: {
+      $setLocal: 'making',
+      value: {
+        $: '{ link: { source: event.sourceId, sourceType: event.sourceType, target: event.targetId, targetType: event.targetType, sourceTitle: event.sourceLabel, targetTitle: event.targetLabel } }',
+      },
+    },
+  },
+};
 
 const canvasCards: SchemaNode = {
   type: 'GraphView',
@@ -164,7 +203,7 @@ const canvasCards: SchemaNode = {
     // risk worth guarding against is rearranging somebody else's canvas by accident.
     controls: ['zoom-in', 'zoom-out', 'fit', 'lock'],
     height: '100%',
-    revision: { $: '`${datasetStore.currentDataset.id}:${local.revision}`' },
+    revision: { $: '`${spaceSettings.currentSpace.id}:${local.revision}`' },
     /*
       Cards can be taken elsewhere — a Pocket, a folder, another space's feed.
 
@@ -176,15 +215,14 @@ const canvasCards: SchemaNode = {
     /*
       Undo, over this canvas's arrangement.
 
-      The store records a move, a resize, a colour and a removal as it writes them, and replays them
-      as new forward writes — so a peer's change in between is not discarded and a card somebody
-      else has moved since is left alone. Deleting a record is deliberately not in it.
+      A move, a resize, a colour and a removal are remembered under the canvas's key as they are
+      written, and replayed as new forward writes, whole or not at all — so a peer's change in between
+      is not discarded. Deleting a record is deliberately not in it.
 
-      Scoped to the canvas the picker has open: replaying a move onto a canvas the reader has
-      navigated away from is the most confusing thing the key could do.
+      One key per canvas: undo on the canvas the picker has open puts back what was done there.
     */
-    onUndo: { $invoke: 'recordStore.undoCanvas', args: [CANVAS] },
-    onRedo: { $invoke: 'recordStore.redoCanvas', args: [CANVAS] },
+    onUndo: UNDO.undo,
+    onRedo: UNDO.redo,
     /*
       What a selection of several offers.
 
@@ -194,8 +232,9 @@ const canvasCards: SchemaNode = {
       There was a "take off the canvas" here and it has gone, because it did not do what its icon
       promised. A card the canvas *owns* has no position to lose: the seed reads owned-but-unplaced
       records back as the tray, so erasing one returns it on the next read and the `manual` layout
-      parks it in the corner. See `recordStore.removeFromCanvas` — it is still the right action for
-      a record merely placed here, which is a distinction a bar over a mixed selection cannot draw.
+      parks it in the corner. Taking a card off (`core.clearPlacements`, in the card's panel) is still
+      right for a record merely placed here, which is a distinction a bar over a mixed selection cannot
+      draw.
     */
     selectionActions: [
       { id: 'color', control: 'color', title: 'Colour', value: { from: 'data.canvasColor' } },
@@ -211,7 +250,7 @@ const canvasCards: SchemaNode = {
       {
         $if: {
           condition: { $: "event.action == 'delete'" },
-          then: { $invoke: 'recordStore.deleteRecords', args: [{ $: 'event.records' }] },
+          then: canvasDelete(CANVAS)('event.records'),
         },
       },
       /*
@@ -221,24 +260,7 @@ const canvasCards: SchemaNode = {
         preview — which for a selection matters: without the guard, dragging the hue area would
         write a record per selected card per frame.
       */
-      {
-        $if: {
-          condition: { $: "event.action == 'color' && event.preview" },
-          then: {
-            $invoke: 'recordStore.previewCardStyle',
-            args: [{ $: 'event.records.map(r, r.recordId)' }, 'color', { $: 'event.value' }],
-          },
-        },
-      },
-      {
-        $if: {
-          condition: { $: "event.action == 'color' && !event.preview" },
-          then: {
-            $invoke: 'recordStore.setCardStyle',
-            args: [CANVAS, { $: 'event.records.map(r, r.recordId)' }, 'color', { $: 'event.value' }],
-          },
-        },
-      },
+      ...EDITING.onSelectionAction.slice(1),
     ],
     /*
       Delete ends the records, whether one is selected or twenty.
@@ -254,7 +276,7 @@ const canvasCards: SchemaNode = {
     onDeleteSelection: {
       $if: {
         condition: { $: 'count(event.records)' },
-        then: { $invoke: 'recordStore.deleteRecords', args: [{ $: 'event.records' }] },
+        then: canvasDelete(CANVAS)('event.records'),
       },
     },
     onNodeClick: selectNode,
@@ -268,9 +290,9 @@ const canvasCards: SchemaNode = {
     // the selection.
     onNodeDoubleClick: { $setLocal: 'cardOpen', value: true },
     onEdgeClick: { $setLocal: 'selectedEdge', value: { $: 'event' } },
-    // The same store call the knowledge map makes: connecting two things means the same thing
-    // wherever you drew the line, and both end up in the same form.
-    onEdgeCreate: { $invoke: 'recordStore.connectNodes', args: [{ $: 'event' }] },
+    // What the knowledge map does: connecting two things means the same thing wherever you drew the
+    // line, and both end up in the same form.
+    onEdgeCreate: connectWithForm,
     /*
       Double-click empty canvas to make something there.
 
@@ -294,10 +316,7 @@ const canvasCards: SchemaNode = {
       names a node `we-graph://entity/<dataset>/<type>/<id>` and a template has no operator that
       could take that apart.
     */
-    onNodeDragEnd: {
-      $invoke: 'recordStore.placeOnCanvas',
-      args: [CANVAS, { $: 'event.recordId' }, { $: 'event.recordType' }, { $: 'event.x' }, { $: 'event.y' }],
-    },
+    onNodeDragEnd: EDITING.onNodeDragEnd,
     /*
       The corner drag, written back — and binding this is what puts the handle on a selected card.
 
@@ -305,7 +324,7 @@ const canvasCards: SchemaNode = {
       fact about the pair. Shrinking a post to fit six of them on a wall is not editing the post, and
       the same post on somebody else's canvas must not change size because of it.
     */
-    onNodeResize: { $invoke: 'recordStore.resizeOnCanvas', args: [CANVAS, { $: 'event' }] },
+    onNodeResize: EDITING.onNodeResize,
     /*
       Which side a connection attaches to, written back — and binding this is what puts the grips on
       the ends of a hovered line.
@@ -315,7 +334,7 @@ const canvasCards: SchemaNode = {
       claim shown on another canvas is tidied there on its own terms, and the claim itself never
       learns it was ever bent around anything.
     */
-    onEdgeAnchor: { $invoke: 'recordStore.anchorOnCanvas', args: [CANVAS, { $: 'event' }] },
+    onEdgeAnchor: { $invoke: 'weApp.content.anchorOnCanvas', args: [CANVAS, { $: 'event' }] },
     /*
       The shape of a line, written back — and binding this is what puts the grips on a selected one.
 
@@ -324,7 +343,7 @@ const canvasCards: SchemaNode = {
       a bend survive somebody tidying the canvas: move either card and the shape follows them, where
       absolute points would leave the line doglegging through empty space.
     */
-    onEdgeReroute: { $invoke: 'recordStore.rerouteOnCanvas', args: [CANVAS, { $: 'event' }] },
+    onEdgeReroute: { $invoke: 'weApp.content.rerouteOnCanvas', args: [CANVAS, { $: 'event' }] },
     /*
       And the same handle dropped on a *different* card, which re-attaches the connection.
 
@@ -333,7 +352,7 @@ const canvasCards: SchemaNode = {
       relationship is shown. That end's anchor is cleared with it, a side pinned against the card
       that used to be there deciding nothing about the one that arrived.
     */
-    onEdgeRetarget: { $invoke: 'recordStore.retargetOnCanvas', args: [CANVAS, { $: 'event' }] },
+    onEdgeRetarget: { $invoke: 'weApp.content.retargetOnCanvas', args: [CANVAS, { $: 'event' }] },
   },
 };
 
@@ -413,60 +432,9 @@ export const canvasBar: SchemaNode = {
               children: [{ type: 'we-icon', props: { name: 'selection' } }, 'Select'],
             },
             /*
-              Undo and redo, beside the tools rather than only on the keyboard.
-
-              The keys work while the canvas has focus, which is most of the time and not all of it
-              — clicking into the inspector to edit a label moves focus away, and the press that
-              follows would go nowhere. Buttons work wherever focus is, and they are also the only
-              sign the canvas remembers anything at all.
-
-              Disabled rather than hidden, and titled with what the press would put back: a control
-              that appears and disappears as you work is harder to aim at than one that greys.
+              Undo and redo, beside the tools rather than only on the keyboard: see `canvasUndoButtons`.
             */
-            {
-              type: 'we-tooltip',
-              props: {
-                content: {
-                  $: "recordStore.canvasHistory.undoLabel ? `Undo ${recordStore.canvasHistory.undoLabel}` : 'Nothing to undo'",
-                },
-              },
-              children: [
-                {
-                  type: 'we-button',
-                  props: {
-                    size: 'sm',
-                    variant: 'ghost',
-                    square: true,
-                    label: 'Undo',
-                    disabled: { $: '!recordStore.canvasHistory.canUndo' },
-                    onClick: { $invoke: 'recordStore.undoCanvas', args: [CANVAS] },
-                  },
-                  children: [{ type: 'we-icon', props: { name: 'arrow-counter-clockwise' } }],
-                },
-              ],
-            },
-            {
-              type: 'we-tooltip',
-              props: {
-                content: {
-                  $: "recordStore.canvasHistory.redoLabel ? `Redo ${recordStore.canvasHistory.redoLabel}` : 'Nothing to redo'",
-                },
-              },
-              children: [
-                {
-                  type: 'we-button',
-                  props: {
-                    size: 'sm',
-                    variant: 'ghost',
-                    square: true,
-                    label: 'Redo',
-                    disabled: { $: '!recordStore.canvasHistory.canRedo' },
-                    onClick: { $invoke: 'recordStore.redoCanvas', args: [CANVAS] },
-                  },
-                  children: [{ type: 'we-icon', props: { name: 'arrow-clockwise' } }],
-                },
-              ],
-            },
+            ...canvasUndoButtons(UNDO, 'sm'),
             /*
               The key, which is also where a type's colour is set.
 
@@ -491,22 +459,23 @@ export const canvasBar: SchemaNode = {
             /*
               A model instance, made *onto* this canvas.
 
-              The same form the New button opens anywhere else — `createOnCanvas` only adds the
-              intent, so what is created is placed here rather than left loose in the space. That is
-              the whole difference between a canvas that holds a community's own models and one that
-              holds sticky notes, and it is one store call rather than a second authoring path.
+              The same form the New button opens anywhere else, made inside this canvas (see
+              `CANVAS_HOME`) rather than left loose in the space. That is the whole difference between
+              a canvas that holds a community's own models and one that holds sticky notes, and it is
+              one prop rather than a second authoring path. No point: a toolbar button has none, so
+              the record waits unplaced in the tray rather than landing at the world origin.
             */
             {
               type: '$if',
               props: {
                 // Form-made content only: this opens the record form. Notes have their own button.
-                condition: { $: "count(recordStore.creatableEntities.filter(k, k.via == 'form'))" },
+                condition: { $: "count(recordTypes.creatable.filter(k, k.via == 'form'))" },
                 then: {
                   type: 'we-button',
                   props: {
                     size: 'sm',
                     variant: 'ghost',
-                    onClick: { $invoke: 'recordStore.createOnCanvas', args: [CANVAS] },
+                    onClick: { $setLocal: 'making', value: { $: `{ entity: '', home: ${CANVAS_HOME} }` } },
                   },
                   children: [{ type: 'we-icon', props: { name: 'cube' } }, 'Record'],
                 },
@@ -568,7 +537,7 @@ const newCardModal: SchemaNode = composerModal({
     "nobody said where" and the place it is recoverable from.
   */
   saveAction: {
-    $invoke: 'recordStore.createCardOnCanvas',
+    $invoke: 'weApp.content.createCardOnCanvas',
     // `'$arg'` first: the serialized tree, then where it goes.
     args: [{ $: 'arg' }, { canvas: CANVAS, at: { $: 'local.newCardAt' } }],
   },

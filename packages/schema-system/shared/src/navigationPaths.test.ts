@@ -73,7 +73,7 @@ describe('a base the address does not reach', () => {
   });
 });
 
-describe('a link drawn before the navigation profile has heard the address', () => {
+describe('a link drawn before the navigation contract has heard the address', () => {
   const unheard = { currentPath: '', segments: [], templateSegments: [] };
 
   it('resolves from the host’s own address, as a press on it would', () => {
@@ -89,7 +89,7 @@ describe('a link drawn before the navigation profile has heard the address', () 
     expect(resolveHref('./board', unheard)).toBe('/board');
   });
 
-  it('reads the profile once it has heard, whatever the host says', () => {
+  it('reads the contract once it has heard, whatever the host says', () => {
     const heard = { currentPath: '/space/xyz', segments: ['space', 'xyz'], templateSegments: [] };
     expect(resolveHref('./board', { ...heard, hostAddress: { path: '/space/abc', root: 2 } })).toBe('/space/xyz/board');
   });

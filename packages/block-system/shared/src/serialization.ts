@@ -5,6 +5,7 @@ import {
   dataURIToFileData,
   getFileStore,
   postBlockId,
+  postEditBlockId,
   runEntityTransaction,
   runOperation,
   threadSubject,
@@ -21,6 +22,7 @@ import {
   walkBlocks,
 } from './content';
 import { type BlockNode, flattenBlocks } from './kernels/flattenBlocks';
+import { type EditedBlock, planPostEdit, type StoredBlock } from './kernels/planPostEdit';
 import { marksField, marksOf, mentionChanges, mentionedDids } from './marks';
 import type { CollectionMode } from './modes';
 import { isReconcilable } from './modes';
@@ -594,6 +596,62 @@ export interface PlanPostOptions extends Omit<WritePostOptions, 'invoker'> {
    * `COMPOSE_CARD_POST` for a card composed on a canvas — so the blocks' planned ids match.
    */
   within?: readonly string[];
+  /** See {@link StateEntry}. Absent, a task's state is written as the author set it. */
+  stateEntry?: StateEntry;
+}
+
+/**
+ * Where a task's state can be written straight away, for a state the space's workflow asks agreement
+ * for: `asks`, and the state a task may be in until it is agreed. A host with no workflow answers
+ * `{ asks: false, state }`.
+ *
+ * The write check refuses a state that asks for agreement written as a field, by anyone, so a save
+ * cannot carry one. What the save writes instead is the block as it was (an edit) or the state it may
+ * start in (a new task); the move is asked for once the save has landed, and it is in the plan's
+ * `moves` for the caller to ask.
+ */
+export type StateEntry = (state: string) => { asks: boolean; state: string };
+
+/** A task's state the caller asks for once the save has landed. */
+export interface StateMove {
+  record: string;
+  to: string;
+}
+
+/** The fields of an entity that hold a task's state — the ones its manifest says read the state vocabulary. */
+function stateFieldNames(entity: string): string[] {
+  const properties = ownProperties(entity);
+  return Object.keys(properties).filter(
+    (name) => (properties[name] as PropertySchema & { vocabulary?: string }).vocabulary === 'taskState',
+  );
+}
+
+/**
+ * A block's fields with any state that asks for agreement taken out: for a new block, the state it may
+ * start in instead; for one that exists, nothing, so it stays where it is. The state asked for is added
+ * to `moves`.
+ */
+function holdBackStates(
+  entity: string,
+  fields: Record<string, unknown>,
+  record: string,
+  isNew: boolean,
+  entry: StateEntry | undefined,
+  moves: StateMove[],
+): Record<string, unknown> {
+  if (!entry) return fields;
+  let out = fields;
+  for (const name of stateFieldNames(entity)) {
+    const value = fields[name];
+    if (typeof value !== 'string' || !value) continue;
+    const { asks, state } = entry(value);
+    if (!asks) continue;
+    out = { ...out };
+    if (isNew && state !== value) out[name] = state;
+    else delete out[name];
+    moves.push({ record, to: value });
+  }
+  return out;
 }
 
 /** One block as `core.createPost` takes it. */
@@ -634,7 +692,7 @@ export async function planPost(
   dataset: BlockDataset,
   input: ContentInput,
   options: PlanPostOptions = {},
-): Promise<{ invocationId: string; args: Record<string, unknown> }> {
+): Promise<{ invocationId: string; args: Record<string, unknown>; moves: StateMove[] }> {
   const { kind, mode = kind ? 'document' : undefined, fields, container, respondsTo, generatedBy, within } = options;
   const invocationId = options.invocationId ?? crypto.randomUUID();
   const { blocks } = normalizeInput(input);
@@ -657,6 +715,7 @@ export async function planPost(
   const flat = flattenBlocks(toNodes(blocks));
   const ids = new Map<string, string>();
   for (const block of flat) ids.set(block.key, await postBlockId(invocationId, block.key, within));
+  const moves: StateMove[] = [];
   const planned: PlannedBlock[] = flat.map((block) => {
     const id = ids.get(block.key)!;
     blockAt(blocks, block.path)!._key = id;
@@ -665,7 +724,7 @@ export async function planPost(
     return {
       key: block.key,
       entity: block.entity,
-      fields: block.fields,
+      fields: holdBackStates(block.entity, block.fields, id, true, options.stateEntry, moves),
       ...(block.parentKey !== undefined ? { parent: ids.get(block.parentKey)! } : {}),
     };
   });
@@ -681,6 +740,7 @@ export async function planPost(
   const thread = respondsTo ? await threadSubject(dataset, respondsTo) : null;
   return {
     invocationId,
+    moves,
     args: {
       root,
       blocks: planned,
@@ -706,6 +766,209 @@ export async function writePost(
   const { invoker, ...rest } = options;
   const { invocationId, args } = await planPost(dataset, input, rest);
   return (await runOperation('core.createPost', args, { dataset, invoker, invocationId })) as string;
+}
+
+// ── An edit, as a declared operation ─────────────────────────────────────────────
+
+/**
+ * A post's root as an edit loads it: its stored document, as the backend reads it — what the edit
+ * says it loaded, for `core.updatePost` to tell whether somebody else saved in between. In whatever
+ * form the backend gives it, since it is only ever compared with what the same backend reads.
+ * Undefined when the post cannot be read.
+ */
+export async function postLoaded(dataset: BlockDataset, post: string): Promise<PostLoaded | undefined> {
+  const found = await resolveBlockInstance(dataset, post);
+  return found ? { editorState: (found.model as { editorState?: unknown }).editorState ?? null } : undefined;
+}
+
+/** What an edit of a post says it loaded — see {@link postLoaded}. */
+export interface PostLoaded {
+  editorState: unknown;
+}
+
+export interface PreparePostEditOptions {
+  /** The invocation's id. A fresh one otherwise: a failed run spends its id, so a retry plans again. */
+  invocationId?: string;
+  /**
+   * Whether the person saving may edit a block that is stored — the space's policy, asked by whoever
+   * holds it. Absent, every block is theirs to edit.
+   */
+  mayEdit?: (block: { entity: string; id: string; author?: string }) => boolean;
+  /** See {@link StateEntry}. */
+  stateEntry?: StateEntry;
+  /** The root as the author loaded it, for the operation to say whether somebody else saved since. */
+  loaded?: PostLoaded;
+}
+
+/** What `core.updatePost` is invoked with, and what the caller says and asks around it. */
+export interface PreparedPostEdit {
+  invocationId: string;
+  args: Record<string, unknown>;
+  /** How many blocks somebody else wrote whose edit or removal is left out, for the person to be told. */
+  withheld: number;
+  /** States asked for once the save has landed. */
+  moves: StateMove[];
+}
+
+/**
+ * An edit of a composed document as `core.updatePost`'s args: the blocks stored under the post now,
+ * read here; the difference from the document, worked out by the kernel (`planPostEdit`); and what the
+ * root stores, encoded from the blocks as they will be once the edit lands.
+ *
+ * Refuses a collection that is not a document, for the reason `reconcileBlocks` does: the document is
+ * the whole truth only about something one author wrote, and an edit of a channel would take out every
+ * message the author's document does not mention.
+ *
+ * Stamps `_key` onto the blocks handed in, as `planPost` does.
+ */
+export async function preparePostEdit(
+  dataset: BlockDataset,
+  post: string,
+  input: ContentInput,
+  options: PreparePostEditOptions = {},
+): Promise<PreparedPostEdit> {
+  const resolved = await resolveBlockInstance(dataset, post);
+  if (!resolved) throw new Error('That post is no longer there.');
+  const root = resolved.model as BlockRecord & { kind?: string; mode?: string; updatedAt?: unknown };
+  if (!isReconcilable(root.mode)) {
+    throw new Error(
+      `An edit of '${root.kind || 'untitled'}' was refused: it is in '${root.mode}' mode, not 'document', and ` +
+        'saving a document over it would take out everything else written in it.',
+    );
+  }
+
+  // What is stored now, each collection's blocks in its order.
+  const stored: StoredBlock[] = [];
+  const models = new Map<string, Resolved>();
+  const seen = new Set<string>();
+  async function read(parent: RecordInstance, depth: number): Promise<void> {
+    if (!hasChildren(parent) || depth > MAX_BLOCK_DEPTH) return;
+    for (const id of parent.children) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const found = await resolveBlockInstance(dataset, id);
+      if (!found) continue;
+      models.set(id, found);
+      const fields = extractBlockData(found.entity, found.model as unknown as ContentBlock);
+      const author = typeof found.model.author === 'string' ? found.model.author : undefined;
+      stored.push({
+        id,
+        entity: found.entity,
+        parent: parent.id,
+        fields,
+        ...(options.mayEdit && !options.mayEdit({ entity: found.entity, id, ...(author ? { author } : {}) })
+          ? { editable: false }
+          : {}),
+      });
+      await read(found.model, depth + 1);
+    }
+  }
+  await read(root, 0);
+
+  const { blocks: authored, base } = normalizeInput(input);
+  // Compared as stored — a file as its address — and written as the model takes it, a file as its data.
+  const uploaded = await preUploadFileAssets(dataset, authored);
+  const toEdited = (list: readonly ContentBlock[]): EditedBlock[] =>
+    list.map((block) => {
+      const registration = getBlockRegistration(isTextBlock(block) ? TEXT_TYPE : block._type);
+      return {
+        ...(typeof block._key === 'string' && block._key ? { id: block._key } : {}),
+        ...(registration ? { entity: registration.entity } : {}),
+        fields: registration ? extractBlockData(registration.entity, block) : {},
+        ...(isCollectionBlock(block) ? { content: toEdited(block.content ?? []) } : {}),
+      };
+    });
+  const plan = planPostEdit({
+    post,
+    stored,
+    base: base ?? stored.map((block) => block.id),
+    document: toEdited(uploaded),
+  });
+
+  const invocationId = options.invocationId ?? crypto.randomUUID();
+  const ids = new Map<string, string>();
+  for (const { ref } of plan.placed) if ('key' in ref) ids.set(ref.key, await postEditBlockId(invocationId, ref.key));
+  const idOf = (ref: { id: string } | { key: string }) => ('id' in ref ? ref.id : ids.get(ref.key)!);
+  const pathOf = new Map(plan.placed.map(({ path, ref }) => [idOf(ref), path]));
+
+  // Each block named by the id it has, or will have, in the author's copy and the stored one alike.
+  for (const { path, ref } of plan.placed) {
+    blockAt(authored, path)!._key = idOf(ref);
+    const copy = blockAt(uploaded, path);
+    if (copy) copy._key = idOf(ref);
+  }
+
+  const moves: StateMove[] = [];
+  const upserts = plan.upserts.map(({ parentKey, ...upsert }) => {
+    const id = upsert.id ?? ids.get(upsert.key!)!;
+    const block = blockAt(authored, pathOf.get(id)!)!;
+    const written = modelData(upsert.entity, block);
+    const fields = Object.fromEntries(Object.keys(upsert.fields).map((name) => [name, written[name]]));
+    return {
+      ...upsert,
+      fields: holdBackStates(upsert.entity, fields, id, !upsert.id, options.stateEntry, moves),
+      ...(parentKey !== undefined ? { parent: ids.get(parentKey)! } : {}),
+    };
+  });
+
+  /*
+    What the root stores is the post as it will be: the author's blocks, a block whose edit was left
+    out as it is stored, and after the author's in each collection, whatever stays that the author
+    did not place — somebody else's addition, and a block whose removal was left out.
+  */
+  const withheldEdits = new Set(plan.withheld.edits);
+  const placedIds = new Set(pathOf.keys());
+  async function storedBlock(id: string): Promise<ContentBlock | undefined> {
+    const found = models.get(id);
+    if (!found) return undefined;
+    const block = recordToBlock(found.model, found.entity);
+    if (isCollectionBlock(block)) block.content = await childrenToBlocks(dataset, found.model);
+    return block;
+  }
+  async function final(list: readonly ContentBlock[], holder: string): Promise<ContentBlock[]> {
+    const out: ContentBlock[] = [];
+    for (const block of list) {
+      const id = typeof block._key === 'string' ? block._key : undefined;
+      if (!id || !placedIds.has(id)) continue;
+      const found = withheldEdits.has(id) ? models.get(id) : undefined;
+      const own = found ? recordToBlock(found.model, found.entity) : block;
+      out.push(
+        isCollectionBlock(block) && isCollectionBlock(own)
+          ? { ...own, content: await final(block.content ?? [], id) }
+          : own,
+      );
+    }
+    for (const kept of stored.filter((block) => block.parent === holder && !placedIds.has(block.id))) {
+      const removed = plan.removes.some((r) => r.id === kept.id);
+      if (removed) continue;
+      const block = await storedBlock(kept.id);
+      if (block) out.push(block);
+    }
+    return out;
+  }
+  const blocks = await final(uploaded, post);
+
+  return {
+    invocationId,
+    withheld: plan.withheld.edits.length + plan.withheld.removes.length,
+    moves,
+    args: {
+      post,
+      root: {
+        editorState: asFileField(encodeEditorState(blocks)),
+        textContent: extractTextContent(blocks),
+        mentions: extractMentions(blocks),
+      },
+      upserts,
+      ...(plan.orders.length
+        ? { orders: plan.orders.map((order) => ({ id: order.id, children: order.children.map(idOf) })) }
+        : {}),
+      ...(plan.removes.length ? { removes: plan.removes } : {}),
+      // As the backend reads it — an address on one, the file itself on another — since the
+      // operation compares it only with what the same backend reads now.
+      ...(options.loaded ? { loaded: options.loaded } : {}),
+    },
+  };
 }
 
 /**

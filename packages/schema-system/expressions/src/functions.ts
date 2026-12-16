@@ -37,7 +37,7 @@ import { compareCodePoints, plainZero, toNumber } from './evaluate';
 import { readField } from './reach';
 import { asText, matchesWhere } from './where';
 
-export type FunctionCategory = 'list' | 'text' | 'number' | 'object' | 'form';
+export type FunctionCategory = 'list' | 'text' | 'number' | 'object' | 'form' | 'display';
 
 export interface ExpressionCallEnv {
   /** The render context — `$local`, `$localMeta`, the `$each` variables. */
@@ -87,7 +87,7 @@ export function hasFunction(name: string): boolean {
 
 /** Every registered function, sorted by category then name — the order the docs list them in. */
 export function listFunctions(): FunctionSpec[] {
-  const order: FunctionCategory[] = ['list', 'text', 'number', 'object', 'form'];
+  const order: FunctionCategory[] = ['list', 'text', 'number', 'object', 'form', 'display'];
   return [...registry.values()].sort(
     (a, b) => order.indexOf(a.category) - order.indexOf(b.category) || a.name.localeCompare(b.name),
   );
@@ -353,6 +353,21 @@ defineFunction({
   impl: (lists) => lists.flatMap((list) => asList(list)),
 });
 
+/*
+  One level of lists inside a list, laid end to end. A comprehension answers a list per entry —
+  each example's themes, each post's tags — and nothing else in the language turns those into the
+  one list a grid, a count or `distinct` wants: `concat` takes its lists as arguments, so it cannot
+  take a number of them only known when the expression runs.
+*/
+defineFunction({
+  name: 'flat',
+  category: 'list',
+  params: ['items'],
+  doc: 'The entries of each list in a list, one after another, in order: `flat([[1, 2], [3]])` is [1, 2, 3] — `concat` with its lists given as one list. One level only; an entry that is not a list contributes nothing, as in `concat`. Anything that is not a list gives [].',
+  example: 'distinct(flat(local.posts.map(p, p.tags)))',
+  impl: ([items]) => asList(items).flatMap((entry) => asList(entry)),
+});
+
 defineFunction({
   name: 'without',
   category: 'list',
@@ -441,6 +456,44 @@ defineFunction({
       return sign * compareSortValues(a.value, b.value);
     });
     return keyed.map(({ entry }) => entry);
+  },
+});
+
+/*
+  Runs: entries that each cover a stretch, joined where the stretches meet. A day's recordings into
+  unbroken sessions, a calendar's bookings into busy blocks, days of activity into streaks — each is
+  "merge the intervals, keep what fell in each", and no comprehension can carry the running end from
+  one entry to the next. Numbers only (instants as ms, through `time()`), so every host agrees.
+*/
+defineFunction({
+  name: 'runs',
+  category: 'list',
+  params: ['items', 'startKey', 'endKey', 'gap?'],
+  doc: "The entries joined into runs where their stretches meet: each entry covers the numbers from its `startKey` field to its `endKey` field (dot paths; `endKey` absent or '' means it covers only its start), and an entry starting no more than `gap` (default 0) after the run so far ends joins it. Answers `{ start, end, items }` per run, in order of start, each run's entries in order of start. Entries without a finite number at `startKey` are left out; an end before its start counts as the start. Anything that is not a list gives [].",
+  example:
+    "runs(local.sessions.map(s, { start: time(s.startedAt), end: time(s.endedAt), id: s.id }), 'start', 'end', 60000)",
+  impl: ([items, startKey, endKey, gap]) => {
+    if (typeof startKey !== 'string' || startKey === '') return [];
+    const slack = Math.max(0, Number.isFinite(asNumber(gap)) ? asNumber(gap) : 0);
+    const spans = asList(items)
+      .map((entry) => {
+        const start = readPath(entry, startKey);
+        if (typeof start !== 'number' || !Number.isFinite(start)) return null;
+        const rawEnd = typeof endKey === 'string' && endKey !== '' ? readPath(entry, endKey) : start;
+        const end = typeof rawEnd === 'number' && Number.isFinite(rawEnd) ? Math.max(start, rawEnd) : start;
+        return { entry, start, end };
+      })
+      .filter((span): span is { entry: unknown; start: number; end: number } => span !== null)
+      .sort((a, b) => a.start - b.start);
+    const out: { start: number; end: number; items: unknown[] }[] = [];
+    for (const span of spans) {
+      const last = out[out.length - 1];
+      if (last && span.start <= last.end + slack) {
+        last.end = Math.max(last.end, span.end);
+        last.items.push(span.entry);
+      } else out.push({ start: span.start, end: span.end, items: [span.entry] });
+    }
+    return out;
   },
 });
 
@@ -548,6 +601,39 @@ defineFunction({
 });
 
 /*
+  A stable number from any value, for a choice that should differ from record to record and never
+  between renders: which pictures are printed in grey, which card leans which way. Random would
+  change on every redraw and differ from one person's screen to the next; this is the same for the
+  same value everywhere. FNV-1a over the value's text (a record's `id`), so it is quick and spreads
+  short ids well.
+*/
+defineFunction({
+  name: 'hash',
+  category: 'number',
+  params: ['value', 'n?'],
+  doc: 'A whole number worked out from `value` (a record is taken by its `id`) — the same for the same value, everywhere and on every render. With `n`, between 0 and n − 1: a stable choice per record.',
+  example: "hash(row.id, 3) == 0 ? 'grayscale(1)' : 'none'",
+  impl: ([value, n]) => {
+    // A record by its id; anything else by its JSON text, so two different objects differ.
+    const text =
+      value == null
+        ? ''
+        : typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+          ? String(value)
+          : typeof value === 'object' && 'id' in value
+            ? String(value.id)
+            : (JSON.stringify(value) ?? '');
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    const range = Math.floor(asNumber(n));
+    return range > 0 ? h % range : h;
+  },
+});
+
+/*
   Variadic, and also over one list: `min(a, b)` for two numbers a template has, `min(xs)` for a
   column of them. One argument that is a list is the list's entries; anything else is the numbers
   given. An empty list, like no arguments, answers 0 — the empty value of a number.
@@ -573,6 +659,50 @@ defineFunction({
   doc: 'The largest of the numbers given, or of the entries of a list when it is the only argument. Non-numbers count as 0; no numbers at all (or an empty list) gives 0.',
   example: 'max(local.page - 1, 0)',
   impl: (values) => extremeOf(values, Math.max),
+});
+
+/*
+  Instants as numbers, so a template can do arithmetic on dates: how far apart two records are, a
+  week after a moment, which of a list is nearest to one. Records carry ISO strings; `time` turns one
+  into milliseconds since 1970 and `iso` turns milliseconds back into the form a datetime field is
+  written in. A bare date (`2026-12-13`) is midnight UTC, as `Date.parse` reads it. Neither knows
+  what time it is now: both answer the same for the same argument.
+*/
+const instantOf = (value: unknown): number | null => {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  const ms = Date.parse(value);
+  return Number.isNaN(ms) ? null : ms;
+};
+
+defineFunction({
+  name: 'time',
+  category: 'number',
+  params: ['value'],
+  doc: 'An instant as milliseconds since 1970: an ISO date or date-time, or a number already in milliseconds. Null for anything that is not one. Subtract two to get how far apart they are.',
+  example: 'abs(time(row.eventAt) - time(here.eventAt))',
+  impl: ([value]) => instantOf(value),
+});
+
+defineFunction({
+  name: 'iso',
+  category: 'number',
+  params: ['value'],
+  doc: 'An instant written as an ISO date-time in UTC (`2026-12-13T21:26:00.000Z`), from milliseconds since 1970 or another ISO string — what a datetime field takes. Empty text for anything that is not an instant.',
+  example: 'iso(time(item.takenAt) + 7 * 86400000)',
+  impl: ([value]) => {
+    const ms = instantOf(value);
+    return ms === null || Math.abs(ms) > 8.64e15 ? '' : new Date(ms).toISOString();
+  },
+});
+
+defineFunction({
+  name: 'abs',
+  category: 'number',
+  params: ['value'],
+  doc: 'The number without its sign. Non-numbers count as 0.',
+  example: 'abs(time(a.eventAt) - time(b.eventAt))',
+  impl: ([value]) => plainZero(Math.abs(asNumber(value))),
 });
 
 // ── Objects ─────────────────────────────────────────────────────────────────

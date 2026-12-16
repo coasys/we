@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
-import { placementsFor, resolvePlacement } from './placements';
+import { type PlacementRow, placementsFor, resolvePlacement } from './placements';
 
 describe('placementsFor', () => {
   it('groups every row a node has, rather than keeping the last one', () => {
@@ -80,4 +82,19 @@ describe('resolvePlacement', () => {
     const two = { id: 'we://2', x: 2 };
     expect(resolvePlacement([one, two])).toBe(resolvePlacement([two, one]));
   });
+});
+
+describe('placement-drawn.json, as the canvas reads it', () => {
+  // The shared vectors the placement operations are held to as well: one answer for writer and reader.
+  const file = JSON.parse(
+    readFileSync(
+      new URL('../../../backend-system/conformance/vectors/operations/we-core/placement-drawn.json', import.meta.url),
+      'utf8',
+    ),
+  ) as { cases: { id: string; rows: PlacementRow[]; drawn: string | null }[] };
+
+  for (const c of file.cases)
+    it(c.id, () => {
+      expect(resolvePlacement(c.rows)?.id ?? null).toBe(c.drawn);
+    });
 });

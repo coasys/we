@@ -1,7 +1,7 @@
 /**
  * The specs and their suites cite each other, and a citation nobody checks goes stale silently: a
  * case renamed, a test file moved, a section added with nothing pinning it. This reads every spec
- * under `docs/spec/` (the template format, operations, profiles) and holds them to three things:
+ * under `docs/spec/` (the template format, operations, contracts) and holds them to three things:
  *
  * - every case id a footer cites exists in some vector file (a `*` in an id matches any run of
  *   characters, and at least one case must match);
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
-const SPECS = ['template', 'operations', 'profiles'].map((dir) => join(ROOT, 'docs', 'spec', dir));
+const SPECS = ['template', 'operations', 'host-contracts'].map((dir) => join(ROOT, 'docs', 'spec', dir));
 
 /** Sections that say what the spec is or is not yet, rather than a rule anything implements. */
 const NOT_NORMATIVE = new Set([
@@ -30,7 +30,7 @@ const NOT_NORMATIVE = new Set([
 ]);
 
 /** Generated member lists: each member's footer is its row, and the generator is pinned by its own test. */
-const GENERATED = new Set([join(ROOT, 'docs', 'spec', 'profiles', 'members.md')]);
+const GENERATED = new Set([join(ROOT, 'docs', 'spec', 'host-contracts', 'members.md')]);
 
 function walk(dir: string, accept: (path: string) => boolean, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {

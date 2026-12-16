@@ -11,7 +11,7 @@ export { type RuntimeStore, createRuntimeStore } from './RuntimeStore';
 export { type ShapeStore, createShapeStore } from './ShapeStore';
 export { type RecordStore, createRecordStore } from './RecordStore';
 export { createSpaceStore, type SpaceStore } from './SpaceStore';
-export { type ThemeStore, type EditingTheme, createThemeStore } from './ThemeStore';
+export { type ThemeStore, createThemeStore } from './ThemeStore';
 export { type TemplateStore, createTemplateStore } from './TemplateStore';
 export { type EditorStore, createEditorStore } from './EditorStore';
 export { type AppStore, createAppStore } from './AppStore';

@@ -43,7 +43,6 @@ export const Relationship: CoreEntityDef = {
   entity: {
     interpretationHint:
       'A connection the speakers made between two specific things — one depends on another, includes it, leads to it, blocks it, contradicts it. Extract one whenever somebody says how two things relate, whether each end is already listed here or is something you are creating in this response. One connection joins exactly one pair: a goal with three prerequisites is three connections.',
-    flag: { predicate: 'we://flag', value: 'we://relationship' },
     /**
      * A candidate for extraction — off in a space that has made no choice, on where one has.
      *

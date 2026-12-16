@@ -6,6 +6,7 @@
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import weLogo from '../assets/we-icon.png';
+import { distinctSignal } from '../distinctSignal';
 import { moduleRegistry, type RegisteredEmbed } from '../registries/moduleRegistry';
 
 export interface AppStore {
@@ -34,7 +35,7 @@ export interface AppStore {
    * Lend this store the installed-module set.
    *
    * `SpaceStore` computes it but mounts below this one, so it hands the accessor down rather than
-   * being reached upward for — `composeStores` hands it over, as it does `templateStore.provideSpaceAppearance`. Until it
+   * being reached upward for — `composeStores` hands it over, as it does `appearance.provideSpaceAppearance`. Until it
    * is provided every registered embed counts as installed: nothing has decided otherwise yet, and
    * hiding apps during boot is a worse guess than showing them.
    */
@@ -44,14 +45,10 @@ export interface AppStore {
 const WE_SENTINEL: RegisteredEmbed = { id: 'we', name: 'WE', image: weLogo, icon: '', url: '', allow: '' };
 
 export function createAppStore({ reactivity }: { reactivity: ReactivityPort }): AppStore {
-  const { signal, memo, effect, untrack } = reactivity;
+  const { signal, memo, effect } = reactivity;
   // Holds a function, which the port's setter stores as the value rather than calling.
   const [installedModules, setInstalledModules] = signal<(() => string[]) | null>(null);
-  const [activeAppId, writeActiveAppId] = signal<string | null>(null);
-  // Compared first: whether writing what it already holds wakes its readers is not the port's to say.
-  const setActiveAppId = (id: string | null) => {
-    if (untrack(activeAppId) !== id) writeActiveAppId(id);
-  };
+  const [activeAppId, setActiveAppId] = distinctSignal<string | null>(reactivity, null);
 
   // A memo, not a snapshot: modules can register after this store is constructed, and the agent can
   // change their mind. Read once at construction, an app appeared for the session whatever anyone

@@ -101,6 +101,18 @@ export function isAbstract(entity: string): boolean {
   return false;
 }
 
+/** Every entity a registered manifest declares, by name: what the leaf rule is judged against. */
+export function registeredEntities(): EntityManifest['entities'] {
+  const out: EntityManifest['entities'] = {};
+  for (const { entities } of registry.values()) Object.assign(out, entities ?? {});
+  return out;
+}
+
+/** Every registered operation's definition. */
+export function registeredOperations(): OperationDefinition[] {
+  return [...registry.values()].flatMap((entry) => Object.values(entry.operations));
+}
+
 /** Every registered operation's qualified name, sorted. */
 export function listOperations(): string[] {
   return [...registry.entries()]

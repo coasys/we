@@ -48,9 +48,9 @@ import { WeNode } from './WeNode';
  *
  * See `docs/architecture/relations.md` for the full decision rules.
  */
-@Model({ name: 'RelationshipType' })
+@Model({ name: 'RelationshipType', namespace: 'we://' })
 export class RelationshipType extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://relationship_type' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://RelationshipType' })
   flag: string = '';
 
   /** What this kind of connection is called, as a verb phrase — "contradicts", "came out of". */
@@ -101,9 +101,9 @@ export class RelationshipType extends WeNode {
    * them asserts an asymmetry the author did not intend. The renderer reads this to choose
    * between `arrow: 'target'` and `arrow: 'none'`.
    */
-  @Property({ through: 'we://directed' })
+  @Property({ through: 'we://directed', datatype: 'http://www.w3.org/2001/XMLSchema#boolean' })
   directed: boolean = true;
 
-  @Property({ through: 'we://schema_version' })
+  @Property({ through: 'we://schema_version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   schemaVersion: number = 1;
 }

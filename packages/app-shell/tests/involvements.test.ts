@@ -10,12 +10,8 @@ import { createInMemoryBackendPorts } from '@we/backend-inmemory';
 import { getEntity } from '@we/entities';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import {
-  type InvolvementTypeView,
-  parseAppliesTo,
-  relationId,
-  resolveInvolvementTypes,
-} from '../src/shared/involvements';
+import { type InvolvementTypeView, relationId } from '../src/shared/involvements';
+import { orderInvolvementKinds, parseAppliesTo } from '../src/shared/kernels/vocabularyOrder';
 import { involvement } from '../src/shared/sources/involvement';
 import { involvementMenu } from '../src/shared/sources/involvementMenu';
 import { SEEDED_INVOLVEMENT_TYPES } from './seededVocabulary';
@@ -38,7 +34,7 @@ const kind = (over: Partial<InvolvementTypeView> & { slug: string }): Involvemen
 
 describe('the vocabulary', () => {
   it('is nothing at all for a space with no kinds — there are no defaults standing in', () => {
-    expect(resolveInvolvementTypes([])).toEqual([]);
+    expect(orderInvolvementKinds({ kinds: [] }).kinds).toEqual([]);
   });
 
   it('starts a new space with the kinds its starter writes', () => {
@@ -49,16 +45,17 @@ describe('the vocabulary', () => {
     expect(kinds.find((k) => k.slug === 'going')?.reflexive).toBe(true);
   });
 
-  it('orders by what each kind means, in the order written among kinds meaning the same', () => {
+  it('orders by what each kind means, then by slug among kinds meaning the same', () => {
     const shepherd = kind({ slug: 'shepherd', semantic: 'reviewing' });
-    const kinds = resolveInvolvementTypes([...SEEDED_INVOLVEMENT_TYPES, shepherd]);
+    const { kinds } = orderInvolvementKinds({ kinds: [shepherd, ...SEEDED_INVOLVEMENT_TYPES] });
     expect(kinds.map((k) => k.slug).slice(0, 3)).toEqual(['assignee', 'reviewer', 'shepherd']);
   });
 
-  it('reads the stored entity list, and an empty one as every entity', () => {
+  it('reads the stored entity list, as a list or one comma-separated string, and an empty one as every entity', () => {
     expect(parseAppliesTo('TaskBlock, EventBlock')).toEqual(['TaskBlock', 'EventBlock']);
     expect(parseAppliesTo('')).toEqual([]);
     expect(parseAppliesTo(undefined)).toEqual([]);
+    expect(parseAppliesTo(['TaskBlock', ' EventBlock '])).toEqual(['TaskBlock', 'EventBlock']);
   });
 });
 
@@ -91,6 +88,36 @@ describe('who is on each record', () => {
     expect(view.answers).toEqual({ e1: 'going' });
   });
 
+  it("counts one person's newest answer only, whichever of their keys wrote each", () => {
+    const LAPTOP = 'did:key:ana-laptop';
+    const host = { personOf: (did: string) => (did === ANA || did === LAPTOP ? 'did:scid:ana' : did) };
+    const answered = [
+      { id: 'a1', node: 'e1', agent: LAPTOP, kind: 'going', createdAt: '2026-01-02T00:00:00.000Z' },
+      { id: 'a2', node: 'e1', agent: ANA, kind: 'not-going', createdAt: '2026-01-01T00:00:00.000Z' },
+    ];
+    const view = involvement({ rows: answered, types }, host);
+    expect(view.byNode.e1.committed).toEqual([LAPTOP]);
+    expect(view.byNode.e1.declined).toEqual([]);
+    // Without a host that knows them the two keys are two people, and each keeps their answer.
+    expect(involvement({ rows: answered, types }).byNode.e1.people).toHaveLength(2);
+  });
+
+  it('picks the same answer of one person whatever order the rows came in, even written at one moment', () => {
+    const LAPTOP = 'did:key:ana-laptop';
+    const host = { personOf: (did: string) => (did === ANA || did === LAPTOP ? 'did:scid:ana' : did) };
+    const at = '2026-01-01T00:00:00.000Z';
+    const a = { id: 'a1', node: 'e1', agent: LAPTOP, kind: 'going', createdAt: at };
+    const b = { id: 'a2', node: 'e1', agent: ANA, kind: 'not-going', createdAt: at };
+    const untimed = [
+      { id: 'a1', node: 'e1', agent: LAPTOP, kind: 'going' },
+      { id: 'a2', node: 'e1', agent: ANA, kind: 'not-going' },
+    ];
+    for (const pair of [[a, b], [b, a], untimed, [...untimed].reverse()]) {
+      // The larger id wins a tie.
+      expect(involvement({ rows: pair, types }, host).byNode.e1.people.map((p) => p.kind)).toEqual(['not-going']);
+    }
+  });
+
   it('draws a duplicate left by two people pressing at once as one involvement', () => {
     const view = involvement({ rows: [...rows, { id: 'i5', node: 't1', agent: ANA, kind: 'assignee' }], types });
     expect(view.byNode.t1.people.filter((p) => p.did === ANA)).toHaveLength(1);
@@ -98,7 +125,7 @@ describe('who is on each record', () => {
   });
 
   it('keeps a renamed kind in the group it means, and an unknown one visible', () => {
-    const renamed = resolveInvolvementTypes([kind({ slug: 'assignee', name: 'Owner' })]);
+    const renamed = orderInvolvementKinds({ kinds: [kind({ slug: 'assignee', name: 'Owner' })] }).kinds;
     const view = involvement({ rows: [...rows, { node: 't1', agent: ME, kind: 'mystery' }], types: renamed });
     expect(view.byNode.t1.people.find((p) => p.kind === 'assignee')?.name).toBe('Owner');
     // A person's part shown oddly beats a person silently missing from the work.
@@ -319,6 +346,109 @@ describe('the people on a card, as faces and as a picker', () => {
       me: ME,
     }) as { items?: { label: string; checked: boolean }[] }[];
     expect(entries[1].items![0]).toMatchObject({ label: 'Zed (left)', checked: true });
+  });
+});
+
+describe('one person across their computers', () => {
+  const types = SEEDED_INVOLVEMENT_TYPES;
+  const PERSON = 'did:scid:test:me';
+  const LAPTOP = 'did:key:my-laptop';
+  const ROBIN = 'did:scid:test:robin';
+  const ROBIN_PHONE = 'did:key:robin-phone';
+  const ROBIN_DESK = 'did:key:robin-desk';
+  const MY_DIDS = [ME, LAPTOP, PERSON];
+  // As `identity.profiles` holds them: every DID the host knows, each answered as its person.
+  const people = [
+    { did: PERSON, name: 'Me' },
+    { did: ME, name: 'Me' },
+    { did: LAPTOP, name: 'Me' },
+    { did: ROBIN, name: 'Robin' },
+    { did: ROBIN_PHONE, name: 'Robin' },
+    { did: ROBIN_DESK, name: 'Robin' },
+    { did: ANA, name: 'Ana' },
+  ];
+  // Who the host says each device speaks for.
+  const PERSON_OF: Record<string, string> = {
+    [ME]: PERSON,
+    [LAPTOP]: PERSON,
+    [ROBIN_PHONE]: ROBIN,
+    [ROBIN_DESK]: ROBIN,
+  };
+  const host = { personOf: (did: string) => PERSON_OF[did] ?? did };
+
+  it('folds holders to their person, keeps the key that holds, and leads with me from any computer', () => {
+    const rows = [
+      { node: 't1', agent: ROBIN_PHONE, kind: 'assignee' },
+      { node: 't1', agent: ROBIN_DESK, kind: 'reviewer' },
+      { node: 't1', agent: LAPTOP, kind: 'watcher' },
+      { node: 'e1', agent: LAPTOP, kind: 'going' },
+    ];
+    const view = involvement({ rows, types, me: MY_DIDS }, host);
+    expect(view.byNode.t1.dids).toEqual([ROBIN, PERSON]);
+    expect(view.byNode.t1.people.map((p) => [p.did, p.person])).toEqual(
+      expect.arrayContaining([
+        [ROBIN_PHONE, ROBIN],
+        [ROBIN_DESK, ROBIN],
+        [LAPTOP, PERSON],
+      ]),
+    );
+    expect(view.byNode.t1.people).toHaveLength(3);
+    expect(view.dids).toEqual([PERSON, ROBIN]);
+    // My laptop's answer is my answer here on the desktop.
+    expect(view.answers).toEqual({ e1: 'going' });
+    // Without a host that knows them each key stands for itself, as before.
+    expect(involvement({ rows, types, me: ME }).byNode.t1.dids).toEqual([ROBIN_PHONE, ROBIN_DESK, LAPTOP]);
+  });
+
+  it('ticks me when my laptop holds a part, unticks through the key that holds it, and offers no "Assign to me"', () => {
+    const rows = [{ node: 't1', agent: LAPTOP, kind: 'assignee' }];
+    const entries = involvementMenu(
+      {
+        node: 't1',
+        entity: 'TaskBlock',
+        rows,
+        types,
+        members: [PERSON, ROBIN, ANA],
+        profiles: people,
+        me: MY_DIDS,
+      },
+      host,
+    ) as {
+      id: string;
+      label?: string;
+      items?: { id: string; label: string; checked: boolean }[];
+    }[];
+    expect(entries.some((e) => e.label === 'Assign to me')).toBe(false);
+    const assigned = entries.find((e) => e.id === 'assignee')!;
+    expect(assigned.items![0]).toMatchObject({ id: LAPTOP, label: 'Me (you)', checked: true });
+    // One row per person: Robin once, written as Robin; Ana as herself.
+    expect(assigned.items!.filter((i) => i.label === 'Robin')).toEqual([
+      expect.objectContaining({ id: ROBIN, checked: false }),
+    ]);
+    expect(assigned.items!.find((i) => i.label === 'Ana')).toMatchObject({ id: ANA, checked: false });
+  });
+
+  it('assigns me as this computer when none of mine holds it', () => {
+    const entries = involvementMenu(
+      {
+        node: 't1',
+        entity: 'TaskBlock',
+        rows: [],
+        types,
+        members: [PERSON, ROBIN, ANA],
+        profiles: people,
+        me: MY_DIDS,
+      },
+      host,
+    ) as {
+      id: string;
+      label?: string;
+      items?: { id: string; label: string }[];
+    }[];
+    expect(entries[0]).toMatchObject({ id: ME, label: 'Assign to me' });
+    expect(entries.find((e) => e.id === 'assignee')!.items!.find((i) => i.label === 'Me (you)')).toMatchObject({
+      id: ME,
+    });
   });
 });
 

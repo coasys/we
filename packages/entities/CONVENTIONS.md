@@ -156,6 +156,19 @@ Almost every entity extends `WeNode`, which in turn extends `Ad4mModel`.
 
 These are always present on every model instance but are only surfaced in the UI where contextually appropriate (e.g. a `LocationBlock` pin on a map might not show a thread of responses, but the data is there if needed in future).
 
+### `author` is a device; the person is resolved
+
+A record's `author` is the device key that signed it, and stays that: queries, `$query`
+author filters and the write check all match on it. A person who writes from two computers is two
+device keys listed in one key log, whose own id is the person. WE turns the one into the
+other wherever a record is _shown_. Through `PersonPort`, `$agent` and `profileStore.profileFor`
+answer an author with the person's profile (`did` is the person, `device` the key that signed), and
+the Feed groups by person. A template sees no devices: `identity.profiles` and `$agent` answer a
+device's DID with the person's profile, `identity.memberDids` lists one DID per person, and "mine"
+is `author in identity.ownDids`, never `author == me.did` (an operation's is `invokerDids`, below). A key that no log lists is its own person, so
+nothing changes for an agent without a key log. Where the backend could not confirm a signature, a
+display read says so (`cantCheck`, `flagged`) and a byline draws a quiet mark.
+
 ---
 
 ## What a model made
@@ -259,21 +272,28 @@ why it is not a declared relation. `RelationshipType` and `SignalType` are the m
 
 ---
 
-## Type Discriminators (`@Flag`)
+## What a record is: its type statement
 
-Every model must have a `@Flag` as its first property. The `@Flag` decorator writes a constant triple that uniquely identifies the model type — essential for filtering mixed graph results.
+Every record says what it is with one statement, `rdf:type` and its record type's IRI, as the Records
+spec's RDF reading has it (`docs/spec/records/rdf.md`). A manifest declares nothing for it: the type's
+IRI is its namespace followed by its name (`we://TaskBlock` for a core type), and the generated class
+writes it with the graph SDK's `@Flag`, which takes any predicate and value:
 
 ```ts
-@Flag({ through: 'we://flag', value: 'we://location_block' })
-flag: string = '';
+@Model({ name: 'LocationBlock', namespace: 'we://' })
+export class LocationBlock extends WeNode {
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://LocationBlock' })
+  flag: string = '';
 ```
 
 Rules:
 
-- Always use `we://flag` as the `through` predicate — **never `we://type`** (that is a content property on some models)
-- The `value` follows the pattern `we://<snake_case_model_name>`
-- The TypeScript property must be named `flag` to avoid clashing with content `type` properties
-- Always the **first property** in the class, before any `@Property` or `@HasMany`
+- Never write it by hand: `pnpm --filter @we/backend-ad4m generate:classes` emits it from the manifest,
+  and the manifest compiler writes the same statement for a module's or a space's types.
+- An abstract type has none (it has no records of its own). A type from a vocabulary outside WE whose
+  records carry no type statement says `typed: false`, and is then known by its required fields.
+- The class names its namespace (`@Model({ namespace })`), or the SDK would take the type
+  statement's `http://www.w3.org/…` for it.
 
 ---
 
@@ -335,13 +355,19 @@ export const CORE_OPERATIONS: Record<string, OperationDefinition> = {
   committed state and never the operation's own writes; reach what an earlier step made by the name
   its `as` bound. `link`, `unlink` and `setRelation` are for to-many relations; a to-one relation is a
   field.
-- **What an expression may read:** the params, `invoker`, `invokedAt`, earlier steps' `as` names, and a
-  `forEach`'s item. No stores, no `me`, no `local`, and core functions only — an operation means the
-  same on every host.
+- **What an expression may read:** the params, `invoker`, `invokerDids`, `invokedAt`, earlier steps'
+  `as` names, and a `forEach`'s item. No stores, no `me`, no `local`, and core functions only — an
+  operation means the same on every host.
+- **Who the invoker is.** `invoker` is the key the writes are signed with; `invokerDids` is every DID
+  that is the invoker, that key first and the person last. Match authorship against the whole list
+  (`own` on a delete does; a find for "somebody else's" is `author: { not: { $: 'invokerDids' } }`),
+  and a grant against the person alone (`agent: { $: 'last(invokerDids)' }`). Never `author ==
+invoker`: a post written on the person's other computer would be somebody else's. The host fills
+  both, never the caller.
 - **Ids.** A created record's id is derived from the invocation and the step (`deriveRecordId`), a
   `forEach` contributing each item's key (the loop's `key` expression when it has one, else
   `item.id`, else `item.key`), never its position. Give every list item a stable key.
-- **What it may not do:** write `Policy`, `Role` or `RoleGrant`, call itself through any chain of
+- **What it may not do:** write `Policy`, `Role`, `RoleGrant` or `RoleRevocation`, call itself through any chain of
   calls, or reach a host function. What stays code is listed in the operations format: uploads,
   derived fields, diffs and merges, service calls, optimistic holds and undo.
 - **Checking.** `validateOperations(manifest, { namespace, external, operations })` is the static

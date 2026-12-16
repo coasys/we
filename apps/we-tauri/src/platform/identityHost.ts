@@ -1,10 +1,11 @@
 /**
  * The main window's side of the custody service: the Tauri host's `identity`.
  *
- * The main window may do two things and the capability allows no more: open the identity window on
- * a step (`identity_open`), and read public custody state (`identity_public_state`). How the step
- * ended arrives as the `identity-step-done` event when the identity window closes. No word,
- * passphrase, key or offer link ever comes this way.
+ * The main window may do three things and the capability allows no more: open the identity window on
+ * a step (`identity_open`), read public custody state (`identity_public_state`), and have the master
+ * key of an identity this computer left deleted (`identity_forget_unlinked`). How the step ended
+ * arrives as the `identity-step-done` event when the identity window closes. No word, passphrase,
+ * key or offer link ever comes this way.
  */
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -35,4 +36,5 @@ export const tauriIdentityHost: Ad4mCustodyHost = {
   },
 
   publicState: () => invoke<Ad4mCustodyState>('identity_public_state'),
+  forgetUnlinked: () => invoke<void>('identity_forget_unlinked'),
 };

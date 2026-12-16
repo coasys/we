@@ -5,11 +5,14 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { MIN_FLOAT_PX } from '../src/shared/dockGeometry';
+import { MIN_FLOAT_PX } from '../src/shared/kernels/dockLayout';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
-import { dockRegistry, registerHostDockStore, unregisterHostDockStore } from '../src/shared/registries/dockRegistry';
+import { dockRegistry, registerHostDockStore } from '../src/shared/registries/dockRegistry';
 import { reactivityPorts } from './support/engines';
 import { buildParts } from './support/shellPorts';
+
+// What each case registered as a host dock store, taken away when it ends.
+const hostStoreReleases: (() => void)[] = [];
 
 const STORE = 'drag-test';
 const A = `${STORE}:a`;
@@ -25,7 +28,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   };
   beforeEach(() => {
     platform = createTestPlatform({ url: '/space/test' });
-    registerHostDockStore(STORE, { edge: () => 'right', float: () => true });
+    hostStoreReleases.push(registerHostDockStore(STORE, { edge: () => 'right', float: () => true }));
     for (const id of [A, B])
       dockRegistry.register({ id, moduleId: STORE, edge: 'edge', float: 'float', node: { type: 'div' } });
   });
@@ -33,7 +36,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     disposers.splice(0).forEach((dispose) => dispose());
     dockRegistry.remove(A);
     dockRegistry.remove(B);
-    unregisterHostDockStore(STORE);
+    for (const release of hostStoreReleases.splice(0).reverse()) release();
   });
 
   it('moves nothing for a press that goes nowhere, and carries the card once it travels', () => {

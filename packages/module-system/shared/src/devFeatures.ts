@@ -10,7 +10,7 @@
  *
  * ## Not `isDevelopment`
  *
- * `sessionStore.isDevelopment` says whether this is a development build, and some things need
+ * The platform’s `isDevelopment` says whether this is a development build, and some things need
  * exactly that: an embedded app is loaded from its dev server only when there is one. A preview is
  * a production build with developer features in it, so the two answers differ there, and a preview
  * that believed it was a dev build would go looking for servers on localhost.

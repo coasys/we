@@ -43,7 +43,6 @@ import type { CoreEntityDef } from './defs';
 export const RelationshipType: CoreEntityDef = {
   base: 'WeNode',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://relationship_type' },
     /*
       Never in a "create something" picker, because it is not a block. A kind of connection is the
       community's vocabulary, named in space settings through `createRelationshipType`, which derives

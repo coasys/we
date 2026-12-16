@@ -16,14 +16,15 @@
  * as hidden, which is what the stub tier timed out on while the title attribute was already the title
  * it had been asked for.
  *
- * The stub's Question is "Should we rebuild sync?", which does not contain the task title. The stub
- * also writes a TaskBlock under the task's title (`roleOf` maps both classes to the task line).
+ * The stub's Question is "Should we rebuild sync?", which does not contain the task title. A second
+ * class that plays the task role gets a card under the same title (`roleOf`); the case drawn here is a
+ * `TaskBlock`, the one whose header reads the same as the Task's.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { launchBrowser } from '@we/e2e/browser';
 
-import { openOnCanvas } from './canvas.mjs';
+import { feedPositions, openOnCanvas } from './canvas.mjs';
 
 /**
  * Chrome's first launch on a CI runner can take longer than vitest's 10 s hook default; it timed out
@@ -88,19 +89,20 @@ function pageHtml(cards) {
   const drawn = cards.map((spec, at) => card({ ...spec, at })).join('');
   return `<!doctype html>
 <style>
-  /* The rules that decide whether Playwright calls a card visible. Copied from GraphView.scss:
-     the node is a zero-size anchor; the card drawn on it is the box. The real cards are inert and
-     the canvas surface hit-tests them; here the card takes the press, so the test can see which
-     box was asked for. */
+  /* The rules that decide whether Playwright calls a card visible, and where a press lands. Copied
+     from GraphView.scss: the node is a zero-size anchor; the card drawn on it is the box. The cards
+     are inert, and the canvas surface over them takes the press and hit-tests the cards itself. */
   .we-graph__node { position: absolute; top: 0; left: 0; width: 0; height: 0; pointer-events: none; }
   .we-graph__card {
     position: absolute; left: 0; top: 0; transform: translate(-50%, -50%);
     width: var(--node-width, 200px); height: var(--node-height, 140px);
-    pointer-events: auto;
   }
+  .we-graph__surface { position: fixed; inset: 0; }
+  /* The sidebar is beside the canvas, not under it. */
+  we-tree { position: relative; z-index: 1; display: inline-block; }
 </style>
-<button>Canvas</button>
-<div class="we-graph"><div class="we-graph__nodes">${drawn}</div></div>`;
+<we-tree><div role="tree" aria-label="Knowledge"><div role="treeitem">Coasys team</div></div></we-tree>
+<div class="we-graph"><div class="we-graph__nodes">${drawn}</div><div class="we-graph__surface"></div></div>`;
 }
 
 /** Job 85044's canvas, in the order the trace's DOM held the cards. */
@@ -186,9 +188,20 @@ describe('openOnCanvas on the canvas the graph draws', () => {
     // After setContent: an init script does not survive the document it replaces.
     await page.evaluate(() => {
       document.addEventListener(
-        'click',
+        // The opening event: a single click only selects, and a double-click opens the card.
+        'dblclick',
         (event) => {
-          const node = event.target instanceof Element ? event.target.closest('.we-graph__node') : null;
+          // As the surface does: the card whose box holds the press. A press on anything else (the
+          // call window over the canvas) reaches no card.
+          const onSurface = event.target instanceof Element && event.target.matches('.we-graph__surface');
+          const hit = [...document.querySelectorAll('.we-graph__card')].find((box) => {
+            if (!onSurface) return false;
+            const r = box.getBoundingClientRect();
+            return (
+              event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom
+            );
+          });
+          const node = hit?.closest('.we-graph__node');
           document.documentElement.dataset.opened = node ? `${node.dataset.type}|${node.dataset.id}` : 'miss';
         },
         true,
@@ -216,8 +229,32 @@ describe('openOnCanvas on the canvas the graph draws', () => {
     expect(await opened(stubCanvas(), 'Should we rebuild sync?', { type: 'Question' })).toBe('Question|question');
   });
 
-  it('opens the stub tier’s Task, not the TaskBlock under the same title (V5)', async () => {
+  it('opens the stub tier’s Task, not another card under the same title (V5)', async () => {
     expect(await opened(stubCanvas(), TASK, { type: 'Task', carrying: OWNER })).toBe('Task|task-taken');
+  });
+
+  // The floating call window stays up over a canvas in a call. The Task's card (centre 280, 440) is
+  // under it at its centre and upper third; the press goes to the part a person can see.
+  it('opens a card the floating call window partly covers', async () => {
+    const window =
+      '<div class="we-call-stage" style="position: fixed; left: 230px; top: 380px; width: 370px; height: 220px; z-index: 2"></div>';
+    const html = stubCanvas().replace('<div class="we-graph">', `${window}<div class="we-graph">`);
+    expect(await opened(html, TASK, { type: 'Task', carrying: OWNER })).toBe('Task|task-taken');
+  });
+
+  // A snapshot that lost nodes would call a canvas unmoved while one of them moved.
+  it('reads one position for each node of the Feed canvas, and refuses nodes it cannot tell apart', async () => {
+    await page.setContent(job85044());
+    expect(Object.keys(await feedPositions(page))).toEqual([
+      'decision',
+      'tension',
+      'question',
+      'task-taken',
+      'task-block',
+    ]);
+
+    await page.setContent(job85044().replace(/ data-id="[^"]*"/g, ''));
+    await expect(feedPositions(page)).rejects.toThrow(/5 nodes/);
   });
 
   it('says which cards are on the canvas when none is the one asked for', async () => {

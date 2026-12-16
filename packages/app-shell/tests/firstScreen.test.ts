@@ -144,22 +144,22 @@ describe('a module, while the first screen is coming up', () => {
 describe('when the first screen is drawn', () => {
   const onScreen = (id: string) => (segment: string) => segment === id;
 
-  it('is not the boot screen: before a space is chosen its collection is “known”, and that is not the space the address names', () => {
+  it('is not the boot screen: before a space is chosen there is no record to wait for, and that is not the space the address names', () => {
     // Recorded: the gate opened on this at 1.4 s, a second before the Feed asked for its first page.
-    const boot = { templateId: 'home', rootLoaded: true, segments: ['space', 'b2888e14'] };
+    const boot = { templateId: 'home', spaceShown: true, segments: ['space', 'b2888e14'] };
     expect(firstScreenDrawn({ ...boot, addresses: () => false })).toBe(false);
   });
 
-  it('is the space the address names, once its collection is known', () => {
+  it('is the space the address names, once its record is there', () => {
     const space = { templateId: 'coasys', segments: ['space', 'b2888e14', 'chat'], addresses: onScreen('b2888e14') };
-    expect(firstScreenDrawn({ ...space, rootLoaded: false })).toBe(false);
-    expect(firstScreenDrawn({ ...space, rootLoaded: true })).toBe(true);
+    expect(firstScreenDrawn({ ...space, spaceShown: false })).toBe(false);
+    expect(firstScreenDrawn({ ...space, spaceShown: true })).toBe(true);
     // The space before, still on screen while the switch to the addressed one lands.
-    expect(firstScreenDrawn({ ...space, rootLoaded: true, addresses: onScreen('another') })).toBe(false);
+    expect(firstScreenDrawn({ ...space, spaceShown: true, addresses: onScreen('another') })).toBe(false);
   });
 
   it('is any template on an address that names no space, and nothing without a template', () => {
-    const home = { rootLoaded: true, segments: [], addresses: () => false };
+    const home = { spaceShown: false, segments: [], addresses: () => false };
     expect(firstScreenDrawn({ ...home, templateId: 'home' })).toBe(true);
     expect(firstScreenDrawn({ ...home, templateId: undefined })).toBe(false);
   });

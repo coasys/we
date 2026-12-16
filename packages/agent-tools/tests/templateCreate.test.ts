@@ -12,9 +12,9 @@ import { trelloTemplate } from '@we/template-showcase';
 import { describe, expect, it } from 'vitest';
 
 import type { RecordInput } from '../src/core/toolset';
-import { starterTemplate, TEMPLATE_ROLES } from '../src/templates/starterTemplates';
-import { judgeTemplate } from '../src/templates/templateSession';
-import { TEMPLATE_CREATE, TEMPLATE_READ, templateToolset } from '../src/templates/templateToolset';
+import { starterTemplate, TEMPLATE_ROLES } from '../src/records/template/starterTemplates';
+import { judgeTemplate } from '../src/records/template/templateSession';
+import { TEMPLATE_CREATE, TEMPLATE_READ, templateToolset } from '../src/records/template/templateToolset';
 
 const create = (args: unknown, input: Partial<Parameters<typeof templateToolset.call>[1]> = {}) =>
   templateToolset.call(TEMPLATE_CREATE, { args, ...input });
@@ -35,7 +35,7 @@ describe('the starting templates', () => {
 });
 
 describe('template_create', () => {
-  it('makes a shell in the person’s library by default, with the fields the app’s own save writes', async () => {
+  it('makes a space template in the person’s library by default, with the fields the app’s own save writes', async () => {
     const answer = await create({ name: 'Lending Desk', description: 'Borrow a drill', icon: 'wrench' });
     expect(answer.text).not.toMatch(/^Error/);
     expect(answer.text).toContain(TEMPLATE_READ);
@@ -89,9 +89,27 @@ describe('template_create', () => {
     expect(template.routes?.map((r) => r.path)).toEqual(trelloTemplate.routes?.map((r) => r.path));
   });
 
+  it('makes a view for a slot that draws what the slot hands over, and shows its subject', async () => {
+    const answer = await create({
+      name: 'Flowchart',
+      role: 'view',
+      draws: [{ subject: 'record', entity: 'Workflow' }],
+    });
+    expect(answer.text).not.toMatch(/^Error/);
+    const template = written(answer.properties);
+    expect(template.meta).toMatchObject({ role: 'view', draws: [{ subject: 'record', entity: 'Workflow' }] });
+    expect(JSON.stringify(template)).toContain('subject.id');
+    expect(answer.properties?.role).toBe('view');
+  });
+
+  it('refuses `draws` on anything but a view, and a `draws` that is not a list of subjects', async () => {
+    expect((await create({ name: 'X', draws: [{ subject: 'space' }] })).text).toMatch(/^Error: Only a view/);
+    expect((await create({ name: 'X', role: 'view', draws: [{ subject: 'page' }] })).text).toMatch(/^Error: `draws`/);
+  });
+
   it('refuses a role the template it forks is not', async () => {
     const answer = await create({ name: 'X', role: 'view' }, { record: asRecord(trelloTemplate as TemplateSchema) });
-    expect(answer.text).toMatch(/^Error: The template to start from is a shell/);
+    expect(answer.text).toMatch(/^Error: The template to start from is a space template/);
   });
 
   it('judges a whole schema as an edit is judged, and saves nothing it refuses', async () => {

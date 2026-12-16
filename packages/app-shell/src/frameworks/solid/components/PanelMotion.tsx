@@ -35,7 +35,7 @@ interface Seen {
 }
 
 export function PanelMotion() {
-  const shellStore = useStore('shellStore');
+  const layoutStore = useStore('layoutStore');
   const seen = new Map<string, Seen>();
   /*
     The box each frame is heading for while it plays — what it is measured as until it gets there. A
@@ -104,7 +104,7 @@ export function PanelMotion() {
     lands while the drag is still live, and the recount that ends the drag changes nothing further.
   */
   let owed = false;
-  const arrangementOf = (geometry: ReturnType<typeof shellStore.dockGeometry>) =>
+  const arrangementOf = (geometry: ReturnType<typeof layoutStore.dockGeometry>) =>
     JSON.stringify([
       Object.entries(geometry).map(([id, box]) => [
         id,
@@ -119,8 +119,8 @@ export function PanelMotion() {
         box.stowed,
         (box.tabs ?? []).map((tab) => tab.id),
       ]),
-      shellStore.laneSections(),
-      Object.values(shellStore.edgeLanes().lanes).map((lanes) =>
+      layoutStore.laneSections(),
+      Object.values(layoutStore.edgeLanes().lanes).map((lanes) =>
         lanes.map((lane) => [lane.key, lane.thickness, lane.seats.map((seat) => [seat.key, seat.base, seat.grow])]),
       ),
     ]);
@@ -133,11 +133,11 @@ export function PanelMotion() {
 
   createEffect(() => {
     // Whatever changes the arrangement: every box, which panel is where, how they are framed.
-    const geometry = shellStore.dockGeometry();
-    shellStore.laneSections();
-    shellStore.edgeLanes();
-    const resizing = shellStore.dockResizing();
-    const moving = shellStore.movingDock();
+    const geometry = layoutStore.dockGeometry();
+    layoutStore.laneSections();
+    layoutStore.edgeLanes();
+    const resizing = layoutStore.dockResizing();
+    const moving = layoutStore.movingDock();
     if (typeof document === 'undefined') return;
     const now = arrangementOf(geometry);
     if (now !== arrangement) owed = true;

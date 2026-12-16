@@ -44,7 +44,7 @@ export interface StarterChoice {
 /**
  * Everything a new space can start with, the one it gets by default first: the app's starters when
  * the app in use came in a built-in bundle that brings some, otherwise the deployment's, then an
- * empty space.
+ * empty space — unless one of them already starts the space on a blank template of its own.
  */
 export function spaceStarterChoices(facts: StarterFacts): StarterChoice[] {
   const bundleId = facts.app?.source?.bundle;
@@ -67,6 +67,12 @@ export function spaceStarterChoices(facts: StarterFacts): StarterChoice[] {
   const kits = bundle?.starters?.length
     ? bundle.starters.map((starter) => choice(starter, bundle))
     : (facts.seed ?? []).map((starter) => choice(starter));
+  /*
+    A starter that opens on the space's own blank template is already the empty space, and one
+    somebody can say something to; offered beside it, "Empty space" is the same choice without the
+    way to fill it.
+  */
+  if (kits.some((kit) => kit.starter?.template)) return kits;
   return [
     ...kits,
     {

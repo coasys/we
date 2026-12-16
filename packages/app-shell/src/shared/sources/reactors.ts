@@ -25,8 +25,19 @@
  * be two identical blank discs. A *search*, though, cannot match them, so a narrowed list says so
  * through `unresolved` rather than quietly omitting them.
  *
+ * ## One row per person
+ *
+ * A person may have reacted from two devices, each signing under its own DID. They are one row,
+ * their newest reaction, by who the host says each DID speaks for (`host.personOf`) — so the list and
+ * its count agree with `signalTally`, and every reader sees the same people.
+ *
  * Total, like every function an expression can call.
  */
+import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
+import { newestPerPerson } from '@we/optimism';
+
+import { selfDids } from '../personProfile';
+
 export interface Reactor {
   did: string;
   /** The display name, or empty while the profile is still arriving. */
@@ -49,7 +60,7 @@ export interface ReactorsView {
 
 type ProfileRow = { did?: unknown; name?: unknown; avatar?: unknown };
 
-export function reactors(options: unknown): ReactorsView {
+export function reactors(options: unknown, host: FunctionHost = NO_FUNCTION_HOST): ReactorsView {
   const { signals, profiles, me, search } = (options ?? {}) as {
     signals?: unknown;
     profiles?: unknown;
@@ -57,23 +68,29 @@ export function reactors(options: unknown): ReactorsView {
     search?: unknown;
   };
   const rows = Array.isArray(signals) ? signals : [];
-  const cache = Array.isArray(profiles) ? (profiles as ProfileRow[]) : [];
-  const mine = typeof me === 'string' ? me : '';
+  // `identity.ownDids` (every DID that is the reader) or one DID: a reaction given from their other
+  // device is still theirs.
+  const mine = selfDids(me);
   const needle = typeof search === 'string' ? search.trim().toLowerCase() : '';
 
-  const byDid = new Map<string, ProfileRow>();
-  for (const row of cache) if (typeof row?.did === 'string') byDid.set(row.did, row);
+  // `identity.profiles` answers any DID, a device's included, with its person's profile.
+  const byDid = new Map<unknown, ProfileRow>();
+  for (const profile of Array.isArray(profiles) ? (profiles as ProfileRow[]) : []) {
+    if (profile && !byDid.has(profile.did)) byDid.set(profile.did, profile);
+  }
+  type Row = { author?: unknown; value?: unknown; id?: unknown; createdAt?: unknown };
+  const authored = (rows as Row[]).filter((row): row is Row & { author: string } => typeof row?.author === 'string');
+  const newest = newestPerPerson(authored, (did) => (mine.has(did) ? '\u0000me' : host.personOf(did) || did));
 
   const all: Reactor[] = [];
-  for (const row of rows as { author?: unknown; value?: unknown }[]) {
-    if (typeof row?.author !== 'string') continue;
+  for (const row of newest.values()) {
     const profile = byDid.get(row.author);
     all.push({
       did: row.author,
       name: typeof profile?.name === 'string' ? profile.name : '',
       avatar: typeof profile?.avatar === 'string' ? profile.avatar : '',
       value: typeof row.value === 'number' ? row.value : 0,
-      mine: row.author === mine,
+      mine: mine.has(row.author),
     });
   }
 

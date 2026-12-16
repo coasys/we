@@ -208,14 +208,15 @@ const boardRoute: RouteSchema = {
           /*
             A card is a composed document like a post — same composer, same blocks. It is only a
             card because of where it is arranged: the composer writes the post loose in the space,
-            and the close handler puts it in the column that was pressed. `result` is the new id.
+            and once it is saved it goes at the end of the column that was pressed. `arg` is the new
+            id.
           */
           addCardModal: composerModal({
             openLocal: 'addOpen',
             title: 'New card',
             kind: KIND.post,
             saveLabel: 'Add',
-            onClose: [{ $invoke: 'spaceStore.moveCardToColumn', args: ['', { $: 'col.id' }, { $: 'result' }] }],
+            onSaved: [{ $invoke: 'ops.core.moveCard', args: [{ $: '{ to: col.id, card: arg }' }] }],
           }),
           empty: emptyState({
             icon: 'columns',
@@ -230,14 +231,40 @@ const boardRoute: RouteSchema = {
 };
 
 export const trelloTemplate: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Trello',
     description: 'Kanban boards where a card’s column is its status — coordination on the same substrate.',
     icon: 'kanban',
     // The board's suggestion controls name `modules.transcribe.*` — see `taskBoard`. Declared so a
     // deployment without extraction sees the dependency in `missingModules` rather than dead buttons.
-    requires: { modules: ['transcribe'] },
+    requires: {
+      recordTypes: {
+        CollectionBlock: 'we://CollectionBlock',
+        Involvement: 'we://Involvement',
+        SignalType: 'we://SignalType',
+      },
+      operations: {
+        'core.addBoardColumn': 'we://operations/addBoardColumn',
+        'core.arrangeColumn': 'we://operations/arrangeColumn',
+        'core.moveCard': 'we://operations/moveCard',
+        'core.removeBoardColumn': 'we://operations/removeBoardColumn',
+        'core.renameBoardColumn': 'we://operations/renameBoardColumn',
+        'core.reorderBoardColumns': 'we://operations/reorderBoardColumns',
+        'core.upsertSignal': 'we://operations/upsertSignal',
+        'core.withdrawSignal': 'we://operations/withdrawSignal',
+      },
+      catalogs: { core: '^1' },
+      contracts: {
+        navigation: '^0.5',
+        identity: '^0.5',
+        'space-settings': '^0.6',
+        vocabulary: '^0.2',
+        workflows: '^0.6',
+      },
+      functions: { boards: '^0.1' },
+      modules: { transcribe: '*' },
+    },
     // Light: a board is read at a glance, and it sets coordination apart from the social three.
     themeId: 'light',
   },

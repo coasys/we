@@ -99,7 +99,7 @@ export const agentModal = {
                       props: {
                         signalType: { $: 'sig' },
                         signals: [],
-                        myDid: { $: 'me.did' },
+                        myDids: { $: 'identity.ownDids' },
                         onSignal: giveSignal('agent.did', 'sig.id'),
                       },
                     },

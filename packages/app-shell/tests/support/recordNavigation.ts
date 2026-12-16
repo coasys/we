@@ -208,7 +208,7 @@ export async function runNavigationScript(script: NavigationScript): Promise<Nav
         }
         case 'link': {
           // A link drawn at this address: the renderer's rule (`resolveHref`), fed only the
-          // navigation profile's members — never the store's own resolution — so the vector pins
+          // navigation contract's members — never the store's own resolution — so the vector pins
           // that a drawn link and a press on it lead to the same place.
           const depth = (args.base as { depth?: unknown } | undefined)?.depth;
           resolved = resolveHref(args.to as string, {

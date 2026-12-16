@@ -11,10 +11,11 @@ import { readFileSync } from 'node:fs';
 
 import type { OperationDefinition } from '@we/backend-shared';
 import type { OperationEffects } from '@we/entities';
-import { CORE_OPERATIONS } from '@we/entities/manifest';
+import { CORE_MANIFEST, CORE_OPERATIONS } from '@we/entities/manifest';
 import jsonld from 'jsonld';
 
-import { summaryOf } from './effects';
+import { operationsHeader } from '../vectorSets';
+import { coreCalls, summaryOf } from './effects';
 
 // The processor's calls as they behave, typed once: its declarations give them no promise type.
 const canonize = jsonld.canonize as unknown as (doc: unknown, options: unknown) => Promise<string>;
@@ -276,7 +277,7 @@ export interface RdfCase {
 }
 
 /** WE's core operations, as one manifest. */
-export const CORE_DOCUMENT: OperationsDocument = { version: '1', operations: CORE_OPERATIONS };
+export const CORE_DOCUMENT: OperationsDocument = { version: CORE_MANIFEST.version, operations: CORE_OPERATIONS };
 
 export const RDF_CASES: RdfCase[] = [
   {
@@ -397,10 +398,26 @@ export const RDF_CASES: RdfCase[] = [
 export async function recordRdf() {
   const cases = [];
   for (const c of RDF_CASES) {
+    // Every operation a summary reaches through a call is carried with the case, so a runner resolves it from the file.
+    const calls = coreCalls(c.document.operations);
     const summaries: Record<string, string[]> = {};
     for (const [name, definition] of Object.entries(c.document.operations))
-      summaries[name] = await summaryNQuads(`conformance.${name}`, summaryOf({ operation: definition }));
-    cases.push({ id: c.id, note: c.note, document: c.document, nquads: await toNQuads(c.document), summaries });
+      summaries[name] = await summaryNQuads(`conformance.${name}`, summaryOf({ operation: definition, calls }));
+    cases.push({
+      id: c.id,
+      note: c.note,
+      document: c.document,
+      ...(Object.keys(calls).length ? { calls } : {}),
+      nquads: await toNQuads(c.document),
+      summaries,
+    });
   }
-  return { version: 1, context: 'docs/spec/operations/context.jsonld', cases };
+  return {
+    ...operationsHeader(
+      './rdf.schema.json',
+      'The RDF reading of operations: read each document under the operations spec’s JSON-LD context (operations/context.jsonld in the spec directory) and compare with nquads, read nquads back and compare with document, and build each operation’s effect summary as triples (resolving every call from the case’s calls), named conformance.<name>, and compare with summaries.',
+    ),
+    context: 'docs/spec/operations/context.jsonld',
+    cases,
+  };
 }

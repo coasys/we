@@ -9,6 +9,7 @@
 export * from './AgentSettings';
 export * from './Amendment';
 export * from './AudioBlock';
+export * from './BundleListing';
 export * from './CalloutBlock';
 export * from './CodeBlock';
 export * from './CollectionBlock';
@@ -31,6 +32,7 @@ export * from './Relationship';
 export * from './RelationshipType';
 export * from './Role';
 export * from './RoleGrant';
+export * from './RoleRevocation';
 export * from './Shape';
 export * from './Signal';
 export * from './SignalType';
@@ -42,11 +44,13 @@ export * from './TagBlock';
 export * from './TaskBlock';
 export * from './TaskState';
 export * from './Template';
+export * from './TemplateVersion';
 export * from './TextBlock';
 export * from './Theme';
 export * from './Topic';
 export * from './TypeStyle';
 export * from './VideoBlock';
+export * from './Wiring';
 export { WeNode } from './WeNode';
 
 // Type-only, and load-bearing: importing the conformance assertions is what places them in every

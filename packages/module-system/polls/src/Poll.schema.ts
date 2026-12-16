@@ -13,9 +13,12 @@ import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
  * A vote just pressed is in `local.votes` from the press: the host draws `polls.vote`'s writes in the
  * card's query before they are stored, so the bars and the selected choice move together.
  */
-const ROWS = { $: 'tally({ votes: local.votes, options: block.options })' };
-/** This agent's own vote, if any. */
-const MY_VOTE = `local.votes.find(v, v.author == me.did).option`;
+const ROWS = { $: 'pollsTally({ votes: local.votes, options: block.options, me: identity.ownDids })' };
+/**
+ * This person's own vote, if any — the newest from any of their devices, the one `pollsTally` counts
+ * and marks `mine`, rather than whichever of two the query listed first.
+ */
+const MY_VOTE = `find(pollsTally({ votes: local.votes, me: identity.ownDids }), { mine: true }).option`;
 /** Whether counts are shown: the community says so, the agent has voted, or the poll is closed. */
 const REVEAL = `modules.polls.revealBeforeVoting || ${MY_VOTE} || block.closed`;
 
@@ -157,7 +160,7 @@ export const pollComposer: SchemaNode = {
           type: 'we-button',
           props: {
             size: 'sm',
-            disabled: { $: '!trim(local.question) || count(tally({ options: local.options })) < 2' },
+            disabled: { $: '!trim(local.question) || count(pollsTally({ options: local.options })) < 2' },
             onClick: [
               {
                 $invoke: 'record.create',
@@ -184,7 +187,7 @@ export const pollComposer: SchemaNode = {
  * space.
  */
 export const pollsView: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'polls',
   meta: {
     name: 'Polls',
@@ -192,7 +195,12 @@ export const pollsView: TemplateSchema = {
     icon: 'chart-bar',
     role: 'view',
     segment: 'polls',
-    requires: { modules: ['polls'] },
+    requires: {
+      recordTypes: { Poll: 'we://module/polls/Poll' },
+      catalogs: { core: '^1' },
+      contracts: {},
+      modules: { polls: '*' },
+    },
   },
   type: 'Column',
   props: { width: '100%', ax: 'center' },
@@ -206,7 +214,7 @@ export const pollsView: TemplateSchema = {
         {
           type: '$if',
           props: {
-            condition: { $: 'local.pollsLoaded && !count(local.polls)' },
+            condition: { $: 'answered(local.pollsStatus) && !count(local.polls)' },
             then: {
               type: 'Column',
               props: { ax: 'center', gap: '200', p: '600' },

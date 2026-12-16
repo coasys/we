@@ -1,9 +1,18 @@
-import type { EntityClass, QueryAdapter, RendererStores } from '@we/backend-shared';
-import { combineEntityRows, entityNamesOf, routeQuery } from '@we/backend-shared';
+import type { EntityClass, RendererStores } from '@we/backend-shared';
+import type { QueryAdapter } from '@we/query';
+import { combineEntityRows, entityNamesOf, routeQuery } from '@we/query';
 import { solidReactivity } from '@we/reactivity-solid';
-import type { LocalFieldMeta, QueryDescriptor, RouteParamsBinding, ValidationRule } from '@we/schema-shared';
+import type {
+  LeaveGuardsBinding,
+  LocalFieldMeta,
+  QueryDescriptor,
+  RouteParamsBinding,
+  ThemeOverrides,
+  ValidationRule,
+} from '@we/schema-shared';
 import {
   applyThemeVars,
+  clearThemeVars,
   deepUnwrap,
   expandDefinitions,
   forEachChild,
@@ -12,6 +21,7 @@ import {
   isSchemaChild,
   isTemplateElement,
   isUndefinedWeElement,
+  LOADING,
   localPersistKey,
   localSyncSpec,
   localWriteMirror,
@@ -21,6 +31,8 @@ import {
   noMemo,
   pruneUnresolvedWhere,
   REACTIVE_ACCESSOR,
+  type ReadStatus,
+  READY,
   REF_TYPE,
   type RefProps,
   refusedProp,
@@ -32,6 +44,7 @@ import {
   resolveQueryProp,
   runAsOwner,
   scopeIsAnchored,
+  statusName,
   unresolvedRef,
   validateField,
 } from '@we/schema-shared';
@@ -55,8 +68,8 @@ import { Dynamic } from 'solid-js/web';
 
 import { AnimateRenderer } from './AnimateRenderer';
 import { ConditionalRenderer } from './ConditionalRenderer';
-import { keepRows } from './keptRows';
-import { acquireSubscription } from './subscriptionPool';
+import { copyPlain, keepRows } from './keptRows';
+import { READING_LINE_EVENTS, watchesReadingLine, watchReadingLine } from './readingLine';
 import { SurfaceRenderer } from './SurfaceRenderer';
 import type { RendererOutput, RenderProps, SchemaNode } from './types';
 import { useVisualEditor } from './VisualEditorContext';
@@ -97,6 +110,39 @@ function permitted(key: string, value: unknown, native: boolean): unknown {
 /** The name a scope node binds its value under — its `as`, which is a name only when it is text. */
 function scopeName(as: unknown, fallback: string): string {
   return typeof as === 'string' ? as : fallback;
+}
+
+/** The value an expression answers now: read through, where it resolved to a reactive accessor. */
+function readResolved(resolved: unknown): unknown {
+  return typeof resolved === 'function' && REACTIVE_ACCESSOR in resolved
+    ? (resolved as unknown as () => unknown)()
+    : resolved;
+}
+
+/**
+ * The theme a node draws its subtree in: `theme` written out, or an expression answering one — a
+ * card drawn in the theme of the record it shows. Read inside a computation, so it follows the
+ * expression. Anything that is not a theme's parameter object is no theme, and the subtree is drawn
+ * in the one around it.
+ */
+function themeAccessor(
+  raw: unknown,
+  stores: RendererStores,
+  context: Record<string, unknown>,
+): () => ThemeOverrides | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return () => undefined;
+  if (!('$' in raw)) return () => raw;
+  const resolved = resolveProp(raw, stores, context, solidReactivity.memo);
+  return () => {
+    const value = deepUnwrap(readResolved(resolved));
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
+  };
+}
+
+/** Apply a node's theme to the element carrying it, or take an earlier one off when it has none now. */
+function applyNodeTheme(el: HTMLElement, theme: ThemeOverrides | undefined): void {
+  if (theme) applyThemeVars(el, theme);
+  else clearThemeVars(el);
 }
 
 function assignToHost(host: HTMLElement & Record<string, unknown>, key: string, value: unknown): void {
@@ -288,7 +334,7 @@ function reportRoutingRefusal(stores: RendererStores, message: string): void {
  * Backends answer one entity at a time, so each is asked separately and the answers are combined by
  * `combineEntityRows` — tagged with the class each came from, de-duplicated, then ordered and
  * limited as a whole. Nothing is emitted until every entity has answered once: a list that filled in
- * kind by kind would flash as incomplete, and `Loaded` would turn true over a partial answer.
+ * kind by kind would flash as incomplete, and its status would read `ready` over a partial answer.
  *
  * One entity that cannot be read is reported and counts as having no rows, rather than taking the
  * others down with it — the same choice the graph's seeds make, where a canvas that cannot read one
@@ -331,7 +377,7 @@ function reportRoutingRefusal(stores: RendererStores, message: string): void {
  * instruction to fetch the lot.
  *
  * So it is treated as a falsy `when`: the query is not asked, the result stays empty, and
- * `<name>Loaded` stays false until the bound resolves. The cost of being wrong that way is one
+ * `<name>Status` reads `loading` until the bound resolves. The cost of being wrong that way is one
  * empty frame; the cost of the other way is every row in the space, which is what
  * `perf:transcript` measured when its scenario forgot to seed a window.
  *
@@ -460,16 +506,18 @@ function runQuery(request: {
 
   if (request.subscribe) {
     for (const { entity, Model, queryOptions } of plans) {
-      // Shared with every other node asking the same question — see `subscriptionPool`.
-      const release = acquireSubscription(
-        Model,
-        dataset,
-        queryOptions,
-        (results) => take(entity, results),
-        (err) => fail(entity, err),
-        entity,
-      );
-      onCleanup(release);
+      /*
+        A view of the backend's one subscription to this question, shared with every other reader
+        asking it — another node, a store — through the backend's pool. A view that could not open
+        may answer later, when the backend opens the question again, so an error is not the end of
+        it: the rows that arrive after one are drawn like any others.
+      */
+      const live = Model.query(dataset, queryOptions);
+      live.subscribe((snapshot) => {
+        if (snapshot.status === 'ready' && snapshot.data) take(entity, snapshot.data.results);
+        else if (snapshot.status === 'error') fail(entity, snapshot.error);
+      });
+      onCleanup(() => live.dispose());
     }
   } else {
     // The effect re-runs when any reactive dep changes — dataset swap,
@@ -505,12 +553,17 @@ function createQuerySignal(
   descriptor: QueryDescriptor,
   stores: RendererStores,
   context: Record<string, unknown> = {},
-): (() => unknown[]) & { loaded: () => boolean } {
+): (() => unknown[]) & { status: () => ReadStatus } {
   const [items, setItems] = createStore<unknown[]>([]);
-  // False until the first result set (or error) arrives, then true for good —
-  // a re-run (filter change, dataset switch) keeps showing the old rows until
-  // the new ones reconcile, rather than flashing a placeholder.
-  const [loaded, setLoaded] = createSignal(false);
+  /*
+    The query's read status (`ReadStatus`): `loading` until the first result set, `ready` with it,
+    `error` when the first read failed. A re-run (filter change, dataset switch) keeps showing the
+    old rows until the new ones reconcile, rather than flashing a placeholder, and reads `stale`
+    meanwhile.
+  */
+  const [status, setStatus] = createSignal<ReadStatus>(LOADING, {
+    equals: (a, b) => a.state === b.state && a.why === b.why,
+  });
   const readItems = () => items;
 
   createEffect(() => {
@@ -554,14 +607,14 @@ function createQuerySignal(
     }
 
     // A query that waits — see `QueryToken.when`. Read inside the effect, so the moment the
-    // condition turns true the query is asked; until then it has not been, which is what `Loaded`
-    // staying false says. Different from an unresolved `where` operand, which is pruned and the
+    // condition turns true the query is asked; until then it has not been, which is what its status
+    // reading `loading` says. Different from an unresolved `where` operand, which is pruned and the
     // query asked anyway: pruning widens, and a scope that is about to exist must not be widened.
     if (descriptor.when !== undefined) {
       const ready = deepResolveTokens(descriptor.when, stores, context);
       if (!ready) {
         setItems(reconcile([]));
-        setLoaded(false);
+        setStatus(LOADING);
         return;
       }
     }
@@ -581,7 +634,7 @@ function createQuerySignal(
     // A bound that has not resolved is "not ready", never "fetch everything" — see `unresolvedBound`.
     if (unresolvedBound(descriptor.params, resolvedParams)) {
       setItems(reconcile([]));
-      setLoaded(false);
+      setStatus(LOADING);
       return;
     }
     const resolvedInclude =
@@ -593,6 +646,8 @@ function createQuerySignal(
       ...(resolvedInclude !== undefined && { include: resolvedInclude }),
     };
 
+    // Asked again over an answer it already holds: those rows stand until the new ones arrive.
+    if (untrack(status).state === 'ready') setStatus({ state: 'stale' });
     const started = runQuery({
       ...entities,
       dataset: p,
@@ -604,11 +659,11 @@ function createQuerySignal(
       stores,
       onRows: (rows) => {
         setItems(reconcile(rows, { key: 'id', merge: true }));
-        setLoaded(true);
+        setStatus(READY);
       },
       onError: (entity, err) => {
         setItems(reconcile([]));
-        setLoaded(true);
+        setStatus({ state: 'error', why: err instanceof Error ? err.message : String(err) });
         reportQueryError(stores, entity, err);
       },
     });
@@ -626,7 +681,7 @@ function createQuerySignal(
     function, `Array.isArray` said no, and the count came back 0 — the same value a genuinely empty
     query returns, which is why it read as "this call has no utterances".
   */
-  return markReactive(Object.assign(readItems, { loaded }));
+  return markReactive(Object.assign(readItems, { status }));
 }
 
 /** Detect values with no schema tokens — can be passed through without reactive tracking. */
@@ -725,7 +780,18 @@ export interface PassScope {
 }
 
 /** The context keys local state lives under. Everything else in a context is the pass's own. */
-const LEXICAL_KEYS = ['$local', '$localSetters', '$localMeta', '$localScopeFields'] as const;
+const LEXICAL_KEYS = ['$local', '$localSetters', '$localMeta', '$localScopeFields', '$messages'] as const;
+
+/**
+ * A template root's tables for `t()` (`meta.messages`, `meta.language`), as the context carries
+ * them: lexical like local state, so a route body or a panel drawn elsewhere reads its template's
+ * words, and a pass with another author's bag does not.
+ */
+function messagesOf(node: SchemaNode | null | undefined): Record<string, unknown> | undefined {
+  const meta = (node as { meta?: { messages?: unknown; language?: unknown } } | null | undefined)?.meta;
+  if (!meta?.messages || typeof meta.messages !== 'object') return undefined;
+  return { messages: meta.messages, language: typeof meta.language === 'string' ? meta.language : undefined };
+}
 
 /**
  * The scope the enclosing pass published, found through the render tree: a route body is mounted
@@ -733,6 +799,19 @@ const LEXICAL_KEYS = ['$local', '$localSetters', '$localMeta', '$localScopeField
  * only once the enclosing root has made its local state, which is after the holder is provided.
  */
 const PassScopeContext = createContext<{ current?: PassScope }>();
+
+/**
+ * The bag of the pass a component is drawn in: the stores the template around it renders against.
+ *
+ * For a host component that draws a node of its own as part of the template it sits in — a record
+ * form committing through the template's operations — so what it does runs under that template's
+ * grants and no others. Read when called, since a pass's scope exists only once its root has made
+ * its local state. Undefined outside any pass.
+ */
+export function useEnclosingBag(): () => unknown {
+  const holder = useContext(PassScopeContext);
+  return () => holder?.current?.stores;
+}
 
 /** Whether a `$ref` stands anywhere in the tree as drawn — expanding copies the tree, so only then. */
 function holdsRef(node: SchemaNode): boolean {
@@ -755,6 +834,14 @@ function expandInPass(node: SchemaNode, defs: Record<string, SchemaNode> | undef
   // Wrapped, so a pass whose node is itself a `$ref` is expanded too.
   const wrapped = expandDefinitions({ children: [node], $defs: defs });
   return (wrapped.children as SchemaNode[])[0];
+}
+
+/** The context with a template root's tables in place of any it inherited. */
+function withMessages(
+  context: Record<string, unknown>,
+  messages: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  return messages ? { ...context, $messages: messages } : context;
 }
 
 /** The pass's own context, with the enclosing scope's locals under it. */
@@ -834,7 +921,7 @@ export function RenderSchema(
             node,
             stores: props.stores,
             registry: props.registry,
-            context: withScope(props.context ?? {}, scope),
+            context: withMessages(withScope(props.context ?? {}, scope), messagesOf(given)),
             publishScope: publish,
             get children() {
               if (!built) {
@@ -944,7 +1031,8 @@ function RenderNode(
       const routeParams = stores.$routeParams as RouteParamsBinding | undefined;
 
       // Precedence: URL param > persisted value > declared initial.
-      const initialValue = resolveLocalInitial(field, resolveInitial(rawInitial), {
+      const atMount = resolveInitial(rawInitial);
+      const initialValue = resolveLocalInitial(field, atMount, {
         routeParams,
         storage: persistKey ? localStorage : undefined,
       });
@@ -974,6 +1062,27 @@ function RenderNode(
             }
           : baseSetter;
       scopeFields.push(name);
+
+      // The field follows its parameter when the address changes it — a link, Back or Forward —
+      // under the same precedence as at mount, so the address always describes what is on screen.
+      // A node that stays mounted across navigation (a template's root) otherwise kept the value it
+      // mounted with: the Library's "Mine", a link to `?shelf=mine`, drew the marketplace shelf.
+      // Only a change of the parameter's text is followed; a write's own mirror reads back as the
+      // value just written.
+      if (syncSpec && routeParams) {
+        let seen = untrack(() => routeParams.get(syncSpec.name));
+        createEffect(() => {
+          const text = routeParams.get(syncSpec.name);
+          if (text === seen) return;
+          seen = text;
+          baseSetter(
+            resolveLocalInitial(field, declaredInitial, {
+              routeParams,
+              storage: persistKey ? localStorage : undefined,
+            }),
+          );
+        });
+      }
 
       const [touched, setTouched] = createSignal(false);
       const rules: ValidationRule[] = field.validate ?? [];
@@ -1014,11 +1123,20 @@ function RenderNode(
         Object.keys(rawInitial).some((k) => k.startsWith('$'))
       ) {
         const reactiveVal = resolveProp(rawInitial, stores, context, solidReactivity.memo);
+        const current = () =>
+          typeof reactiveVal === 'function' && REACTIVE_ACCESSOR in (reactiveVal as object)
+            ? (reactiveVal as () => unknown)()
+            : reactiveVal;
+        // A value restored from the URL or the device stands until the initial changes: the first
+        // run only subscribes, unless the initial moved while it was waiting to run.
+        let restored = initialValue !== atMount;
+        const waitingOn = restored ? untrack(current) : undefined;
         createEffect(() => {
-          const next =
-            typeof reactiveVal === 'function' && REACTIVE_ACCESSOR in (reactiveVal as object)
-              ? (reactiveVal as () => unknown)()
-              : reactiveVal;
+          const next = current();
+          if (restored) {
+            restored = false;
+            if (Object.is(next, waitingOn)) return;
+          }
           set(next as never);
           setTouched(false);
         });
@@ -1042,7 +1160,7 @@ function RenderNode(
     // straight into a data route, or a presentation-only host): the accessor
     // reads $getEntity reactively inside its own effect and starts the real
     // subscription the moment the bindings arrive. Each entry also exposes
-    // `<name>Loaded` — false until the first result set (or error) — so a
+    // `<name>Status` — its read status, `loading` until the first result set — so a
     // template can hold a skeleton instead of flashing its empty state.
     const queryAccessors: Record<string, () => unknown> = {};
     /*
@@ -1064,7 +1182,7 @@ function RenderNode(
     const forward: Record<string, () => unknown> = {};
     for (const [name] of entries) {
       forward[name] = () => queryAccessors[name]?.() ?? [];
-      forward[`${name}Loaded`] = () => queryAccessors[`${name}Loaded`]?.() ?? false;
+      forward[statusName(name)] = () => queryAccessors[statusName(name)]?.() ?? LOADING;
     }
     const queryContext = {
       ...effectiveContext,
@@ -1074,7 +1192,7 @@ function RenderNode(
       const descriptor = resolveQueryProp({ $query: field });
       const accessor = createQuerySignal(descriptor, stores, queryContext);
       queryAccessors[name] = accessor;
-      queryAccessors[`${name}Loaded`] = accessor.loaded;
+      queryAccessors[statusName(name)] = accessor.status;
     }
     effectiveContext = {
       ...effectiveContext,
@@ -1084,6 +1202,25 @@ function RenderNode(
 
   // This node's scope is complete: it is what a pass drawn inside it, or for it, sees.
   publishScope?.(effectiveContext);
+
+  /*
+    Asking before leaving, while this node has work to lose.
+
+    `when` is resolved like a prop, in the node's own scope — the usual guard reads the node's own
+    draft — and held with the host for as long as the node is mounted. The host asks it at the moment
+    somebody navigates, which is why it is handed over as an accessor rather than followed here: a
+    navigation reads it once, and nothing between navigations needs to. A host with no binding asks
+    nothing, and the guard is inert.
+  */
+  if (node.leaveGuard) {
+    const leaveGuards = stores.$leaveGuards as LeaveGuardsBinding | undefined;
+    if (leaveGuards) {
+      const when = resolveProp(node.leaveGuard.when, stores, effectiveContext, solidReactivity.memo);
+      const active = () =>
+        Boolean(typeof when === 'function' && REACTIVE_ACCESSOR in when ? (when as unknown as () => unknown)() : when);
+      onCleanup(leaveGuards.hold({ active, message: node.leaveGuard.message }));
+    }
+  }
 
   function renderNode(node?: SchemaNode, nodeContext?: Record<string, unknown>) {
     return (
@@ -1176,16 +1313,17 @@ function RenderNode(
         `display: contents` still generates no box, so this changes nothing about layout — the
         element exists to carry variables and to be something the derivation can measure against.
       */
-      const themed = node.theme;
+      const themed = themeAccessor(node.theme, stores, effectiveContext);
       let themeEl: HTMLDivElement | undefined;
       createEffect(() => {
-        if (themeEl) applyThemeVars(themeEl, themed);
+        const theme = themed();
+        if (themeEl) applyNodeTheme(themeEl, theme);
       });
       return (
         <div
           ref={(el: HTMLDivElement) => (themeEl = el)}
           style={{ display: 'contents' }}
-          data-we-theme={themed.themeName}
+          data-we-theme={themed()?.themeName}
         >
           {fragment}
         </div>
@@ -1395,7 +1533,8 @@ function RenderNode(
               } else {
                 // Rows arrive with `id` already copied off the prototype, so the store proxy has a
                 // stable id for $profile.id action args.
-                setItem(reconcile(rows[0], { merge: true }));
+                // Copied first, as everywhere a store is reconciled — see `copyPlain`.
+                setItem(reconcile(copyPlain(rows[0]), { merge: true }));
                 setHasItem(true);
               }
             },
@@ -1407,6 +1546,28 @@ function RenderNode(
           if (!started) setHasItem(false);
         });
       }
+    } else if (rawItems && typeof rawItems === 'object' && !Array.isArray(rawItems) && '$' in rawItems) {
+      /*
+        One value the page already has, under a name: `find(…)` of a store's list, say. The same
+        shape a query's row takes, so its children read it the same way and keep their state while
+        it changes; nothing is drawn while it answers nothing, as nothing is while a query finds none.
+      */
+      const resolved = resolveProp(rawItems, stores, effectiveContext, solidReactivity.memo);
+      createEffect(() => {
+        const value = readResolved(resolved);
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+          /*
+            Copied first. `reconcile` writes into the objects the store already holds, and the store
+            took the first value's nested objects as they were: moving from one value to the next
+            wrote the second into the first's own lists. The Library's featured composition did
+            that to the composition it opened on, so the grid below showed the featured one twice.
+          */
+          setItem(reconcile(copyPlain(value as Record<string, unknown>), { merge: true }));
+          setHasItem(true);
+        } else {
+          setHasItem(false);
+        }
+      });
     }
 
     const childContext = { ...effectiveContext, [asKey]: item };
@@ -1437,7 +1598,9 @@ function RenderNode(
       // `get` reads reactively, so this effect re-runs once a `fetch` lands and the profile appears.
       const cached = identities.get(did);
       if (cached) {
-        setAgentStore(reconcile(cached, { merge: true }));
+        // Copied first: reconciled as it is, moving to another person wrote them into the first
+        // person's cached profile. See `copyPlain`.
+        setAgentStore(reconcile(copyPlain(cached), { merge: true }));
         setHasAgent(true);
       } else {
         identities.fetch(did);
@@ -1611,7 +1774,7 @@ function RenderNode(
     A relative `href` is resolved by the renderer's own rule (`resolveHref`), from the route this node
     is in (`$nav`) or from the template's root for `~/`, so a link a template draws goes where a press
     on it would. Left alone, the browser resolved it against the address bar, a rule no other path in
-    a template follows. The address comes from the navigation profile, never from one host's router,
+    a template follows. The address comes from the navigation contract, never from one host's router,
     so any host providing the profile draws the same links — and the memo reads it, so the link
     follows the address.
   */
@@ -1666,7 +1829,8 @@ function RenderNode(
     if (ns) return node.theme ? { display: 'contents' as const, ...ns } : ns;
     return { display: 'contents' as const };
   });
-  const themeAttr = createMemo(() => node.theme?.themeName);
+  const themed = themeAccessor(node.theme, stores, effectiveContext);
+  const themeAttr = createMemo(() => themed()?.themeName);
   const isWebComponent = node.type?.includes('-') ?? false;
 
   // Register this wrapper div in the visual editor node registry.
@@ -1714,10 +1878,29 @@ function RenderNode(
     through the *ambient* theme's measurements. A green theme inside a violet app was drawn with a
     violet's chroma ceilings.
   */
-  createEffect(() => {
-    const themed = node.theme;
-    if (themed && wrapperRef) applyThemeVars(wrapperRef, themed);
-  });
+  if (node.theme) {
+    createEffect(() => {
+      const theme = themed();
+      if (wrapperRef) applyNodeTheme(wrapperRef, theme);
+    });
+  }
+
+  // Arriving on the reading line and leaving it — see `readingLine.ts`. The handlers are this node's
+  // own, resolved as its other events are, and called with an event naming which it was.
+  if (watchesReadingLine(node.props)) {
+    createEffect(() => {
+      const target = wrapperRef?.firstElementChild ?? wrapperRef;
+      if (!target) return;
+      onCleanup(
+        watchReadingLine(target, (inView) => {
+          const handler = propMemos[inView ? 'onInView' : 'onOutOfView']?.();
+          const run = asThisNode(Array.isArray(handler) ? composeHandlers(handler) : handler);
+          if (typeof run === 'function')
+            untrack(() => (run as (event: Event) => unknown)(new CustomEvent(inView ? 'inview' : 'outofview')));
+        }),
+      );
+    });
+  }
 
   /**
    * Build this node's children ONCE and reuse the result.
@@ -1791,6 +1974,7 @@ function RenderNode(
       const attrs: Record<string, unknown> = {};
       for (const [key, memo] of Object.entries(propMemos)) {
         if (isEventProp(key)) {
+          if ((READING_LINE_EVENTS as readonly string[]).includes(key)) continue;
           const val = memo();
           attrs[key] = asThisNode(Array.isArray(val) ? composeHandlers(val) : val);
         }
@@ -1804,13 +1988,19 @@ function RenderNode(
       </Dynamic>
     );
 
+    /*
+      Every wrapper carries its node's id, and its `key` where it has one, edited or not: the visual
+      editor finds nodes by the id, and so does anything that has to show somebody a part of the
+      page without the part's help — the assistant's spotlight (`point_at`).
+    */
     return (
       <div
         ref={wrapperRef}
         style={wrapperStyle()}
         {...slotProp}
         data-we-theme={themeAttr()}
-        data-we-node-id={visualEditor.enabled && node.id ? node.id : undefined}
+        data-we-node-id={node.id || undefined}
+        data-we-key={node.key || undefined}
       >
         {wcElement}
       </div>
@@ -1822,6 +2012,7 @@ function RenderNode(
   const reactiveAttrs = createMemo(() => {
     const attrs: Record<string, unknown> = {};
     for (const [key, memo] of Object.entries(propMemos)) {
+      if ((READING_LINE_EVENTS as readonly string[]).includes(key)) continue;
       const val = memo();
       if (isEventProp(key)) attrs[key] = asThisNode(Array.isArray(val) ? composeHandlers(val) : val);
       else attrs[key] = permitted(key, val, native);
@@ -1835,6 +2026,19 @@ function RenderNode(
           attrs[key] = isEventProp(key) ? asThisNode(resolved) : permitted(key, resolved, native);
         }
       }
+    }
+    /*
+      A template's native form never submits. Submitting sends every field to a URL — the page's own,
+      when the form names none — and that is a way out for whatever the template drew into a field,
+      past every check on what it may name. Its own onSubmit still runs: pressing Enter in a field is
+      a press like any other.
+    */
+    if (node.type === 'form') {
+      const own = attrs.onSubmit;
+      attrs.onSubmit = (event: Event) => {
+        event.preventDefault();
+        return typeof own === 'function' ? (own as (e: Event) => unknown)(event) : undefined;
+      };
     }
     return attrs;
   });
@@ -1851,7 +2055,8 @@ function RenderNode(
       style={wrapperStyle()}
       {...slotProp}
       data-we-theme={themeAttr()}
-      data-we-node-id={visualEditor.enabled && node.id ? node.id : undefined}
+      data-we-node-id={node.id || undefined}
+      data-we-key={node.key || undefined}
     >
       {solidElement}
     </div>

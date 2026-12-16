@@ -5,11 +5,11 @@
  * executeQueryIR. So the harness proves the full chain live — template `$query` → QueryIR → engine →
  * render — with no process to start and no changes to the shared renderer.
  */
-import { compileQuery, createLiveQuery, executeQueryIR, type InMemoryDataset, type Row } from '@we/backend-shared';
+import { compileQuery, createLiveQuery, executeQueryIR, type InMemoryDataset, type Row } from '@we/query';
 
 import { inMemoryQueryAdapter } from './queryAdapter';
 
-export type { Row } from '@we/backend-shared';
+export type { Row } from '@we/query';
 
 export interface RelationDef {
   type: 'hasOne' | 'hasMany';

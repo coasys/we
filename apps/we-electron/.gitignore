@@ -1,2 +1,4 @@
 public/we-text.svg
 public/favicon.ico
+# The custody sidecar scripts/build-custody.mjs leaves for main.js and electron-builder.
+/.custody/

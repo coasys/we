@@ -1,16 +1,19 @@
 /**
- * The conversation DNA Coasys brings: what a call is interpreted into, and how a topic moves.
+ * The conversation DNA Coasys brings: what a call is interpreted into, and how a topic and an action
+ * item move. It is `discussion/v1` of coasys/social-dna, as WE record types and workflows.
  *
- * A call becomes a tree: its agenda, the topics discussed under each part, and the positions people
- * took and the questions they left open about each topic. Action items are tasks (`TaskBlock`), on the
- * board and in the task states the starter writes.
+ * A call becomes a tree: its agenda, the topics discussed under each part, and under each topic the
+ * positions people took, the questions they left open and the work somebody will do (`ActionItem`).
  *
- * In Coasys's own vocabulary (`conv://`), not WE's: these are an app's shapes, not WE's ontology. A
- * record is one of them by its required fields, with no WE type marker, as the vocabulary was first
- * written into Coasys's spaces by hand, so the records already there match the same types.
+ * In Coasys's own vocabulary (`conv://`, `delivery://`), not WE's: these are an app's shapes, not WE's
+ * ontology. A record is one of them by its required fields, with no WE type marker, as the vocabulary
+ * was first written into Coasys's spaces by hand, so the records already there match the same types.
  *
- * Each interpretation hint is what the interpretation model is told about a class or a field. The
- * accept policy each class once carried (`auto_accept`) is left out: nothing here can say it yet.
+ * Each interpretation hint is what the interpretation model is told about a class or a field.
+ *
+ * Two things the DNA says have no place here. Its accept policy (`auto_accept`): `always` for
+ * AgendaItem, Position and Question, `when_placed` for DiscussionTopic, `never` for ActionItem. And a
+ * flow's state values: a workflow numbers its states by their order.
  */
 import type { BundleWorkflow } from '@we/schema-shared';
 import type { FixtureShape } from '@we/template-fixtures';
@@ -25,7 +28,7 @@ export const conversationShapes: FixtureShape[] = [
       entities: {
         AgendaItem: {
           namespace: 'conv://',
-          flag: false,
+          typed: false,
           description: 'One part of a call, as its agenda gave it or as it came up',
           interpretationHint:
             "One line of the call's agenda: a high-level part of the call such as 'Check in' or 'Pricing'. A one-hour call has 4 to 8. When someone states the agenda, in speech or in a chat message, create one AgendaItem per line, in the words used. When no agenda was stated and the conversation moves to a subject that none of the `existing` AgendaItems covers, create one for it; name it for the whole part of the call, not for the first point made in it. Never create a second AgendaItem for a part that is already in `existing`. Keep `status` up to date: when the turns show the call moving on to another part, emit the AgendaItem that starts with status `current` and the one that ended with status `done`, each with its `id`.",
@@ -70,7 +73,7 @@ export const conversationShapes: FixtureShape[] = [
       entities: {
         DiscussionTopic: {
           namespace: 'conv://',
-          flag: false,
+          typed: false,
           description: 'One thread a conversation goes back and forth on',
           interpretationHint:
             "One thread of discussion: a single question, proposal or problem that people go back and forth on for several turns. Keep topics narrow: 'Whether to buy drip irrigation' and 'Who pays the water bill' are two topics, not one 'Garden watering'. A 30-minute working call usually has 5-8 topics. Not small talk, audio problems, greetings or scheduling. If the thread is already in `existing`, do not emit it again unless its summary or clarity changed; then emit it with its `id`. When the turns open a new thread inside the area of an existing broad topic, create a new DiscussionTopic for it. Give every new topic its place: `agendaItem` for the part of the call it belongs to, or `subTopicOf` when it is one aspect of a topic already in `existing`.",
@@ -125,7 +128,7 @@ export const conversationShapes: FixtureShape[] = [
       entities: {
         Position: {
           namespace: 'conv://',
-          flag: false,
+          typed: false,
           description: 'A view one person states on a topic',
           interpretationHint:
             'A view one participant states on a topic: a proposal, support, doubt or objection. Write the view in the field `statement` (never `title`). Every participant who says something substantive about a topic gets their own Position, so a topic discussed by three people usually has two to four Positions. Always link it to its DiscussionTopic with `about`.',
@@ -171,7 +174,7 @@ export const conversationShapes: FixtureShape[] = [
       entities: {
         Question: {
           namespace: 'conv://',
-          flag: false,
+          typed: false,
           description: 'A question the group leaves open',
           interpretationHint:
             'A question the group raises and leaves open: something they say they do not know yet or must decide later. Not rhetorical questions and not questions answered a few turns later. Write it in the field `text`.',
@@ -196,6 +199,47 @@ export const conversationShapes: FixtureShape[] = [
               cardinality: 'one',
               predicate: 'conv://about',
               interpretationHint: 'The DiscussionTopic the question belongs to.',
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: 'ActionItem',
+    icon: 'list-checks',
+    description: 'Work a named person will do after the call',
+    manifest: {
+      version: '1',
+      entities: {
+        ActionItem: {
+          namespace: 'delivery://',
+          typed: false,
+          description: 'Work a named person will do after the call',
+          interpretationHint:
+            "Work a named person will do after the call: 'I'll ...', 'can you ...', 'X could ...', 'let's ask X to ...'. Not things already done during the call. Write it in `title`.",
+          extractable: true,
+          properties: {
+            title: {
+              type: 'string',
+              predicate: 'delivery://title',
+              required: true,
+              identity: true,
+              interpretationHint: 'Imperative summary of the work.',
+            },
+            owner: {
+              type: 'string',
+              predicate: 'delivery://owner',
+              interpretationHint:
+                "The person who will do the work. When someone asks another person to do it ('can you', 'could you ask X'), the owner is the person asked. Bots (Data, Marvin, Hex) can be owners. Use the name as spoken.",
+            },
+          },
+          relations: {
+            about: {
+              target: 'DiscussionTopic',
+              cardinality: 'one',
+              predicate: 'delivery://about',
+              interpretationHint: 'The DiscussionTopic the task came out of.',
             },
           },
         },
@@ -257,6 +301,39 @@ export const conversationTopicWorkflow: BundleWorkflow = {
       from: 'parked',
       to: 'discussing',
       name: 'Resume',
+    },
+  ],
+};
+
+/** How far one action item has got. */
+export const deliveryWorkflow: BundleWorkflow = {
+  name: 'Delivery',
+  entities: ['ActionItem'],
+  hint: 'Tracks an action item from the conversation to done.',
+  states: [
+    {
+      name: 'identified',
+      hint: 'Someone named work that should happen.',
+    },
+    {
+      name: 'committed',
+      hint: 'A named person said they will do it.',
+    },
+    {
+      name: 'done',
+      hint: 'Someone reports it finished.',
+    },
+  ],
+  transitions: [
+    {
+      from: 'identified',
+      to: 'committed',
+      name: 'Commit',
+    },
+    {
+      from: 'committed',
+      to: 'done',
+      name: 'Finish',
     },
   ],
 };

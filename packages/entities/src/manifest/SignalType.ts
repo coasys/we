@@ -8,7 +8,6 @@ export const SignalType: CoreEntityDef = {
     semantic: { alias: 'SignalSemantic', values: ['approval', 'quality', 'relevance', 'agreement', 'custom'] },
   },
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://signal_type' },
     // What a signal type is, as its settings form asks it — the fields an inspector and a map's card show.
     display: { fields: ['name', 'description', 'mode', 'rangeMin', 'rangeMax', 'aggregate', 'semantic', 'retired'] },
     properties: {
@@ -33,7 +32,7 @@ export const SignalType: CoreEntityDef = {
        * 'like' }).id`), and a re-created type is a new record with a new id, so "delete it and add
        * it back" does not restore the history either. The rows are simply stranded.
        *
-       * Retiring is the reversible version of that decision, and it matches what `deleteShape`
+       * Retiring is the reversible version of that decision, and it matches what `deleteRecordType`
        * already does one layer up: the definition stops being offered, the instances keep their
        * data, and putting the type back brings every reaction with it.
        */

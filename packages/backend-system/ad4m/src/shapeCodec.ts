@@ -3,20 +3,27 @@
  *
  * Writing a model compiles its manifest into a class whose SHACL the executor stores (the same path a
  * module's entities take); this file adds the rest. SHACL holds a model's structure: its fields and
- * their paths, datatypes, counts, relations and their kinds, ordering, interpretation hints, identity.
- * What a manifest says beyond that — a default, closed options, the control a form uses, the field a
- * card is titled by, the model's parent, the record's own metadata — is written as **annotation links**
- * on the same nodes the SHACL lives on: the shape's node, and each field's property shape. Standard
- * predicates where one exists (SHACL's non-validating properties, DASH for forms, RDFS, OWL, PROV,
- * Dublin Core), `we://` only for what has none. The executor ignores them; they are ordinary links, so
- * they sync and are governed like the rest of the shape.
+ * their paths, datatypes, counts, closed value sets, relations and their kinds, ordering,
+ * interpretation hints, identity. What a manifest says beyond that is written as **annotation links**
+ * on the same nodes the SHACL lives on — the shape's node, and each field's property shape — in the
+ * terms of the Records spec's RDF reading (`docs/spec/records/rdf.md`): `rdfs:comment`,
+ * `rdfs:subClassOf`, `dash:abstract`, `rec:appendOnly`, `sh:defaultValue`, `sh:order`,
+ * `rec:reverseOf`, `rec:polymorphic`, and one `rec:annotations` JSON value per node for everything
+ * the reading has no statement for (a card's display, a form's control, the model's icon, and what
+ * reading back needs that the shape cannot say, such as a relation's target by name). The saved
+ * model's own record — its id, description, version and origin — is Dublin Core, OWL and PROV. The
+ * executor ignores all of it; they are ordinary links, so they sync and are governed like the rest of
+ * the shape.
+ *
+ * The executor keeps a class's shape apart from the class (`{Class}Shape`), so a statement the reading
+ * makes about the class is stored on its shape node: `standardReading.ts` reads it as the class's.
  *
  * Reading is the reverse: structure from the shape the executor returns for the class (`shapes()`),
- * everything else from the annotation links on its nodes, into the manifest that was saved. A closed
- * value set, an abstract flag and a single known parent are read from that structure when the shape
- * carries no annotation for them. The executor keeps the annotation links when it registers the class
- * again, so nothing here has to put them back. Every function here is pure over a shape and links, so
- * the round trip is tested without an executor (`tests/shapeCodec.test.ts`).
+ * everything else from the annotation links on its nodes, into the manifest that was saved. An
+ * abstract flag and a single known parent are read from that structure when the shape carries no
+ * annotation for them. The executor keeps the annotation links when it registers the class again, so
+ * nothing here has to put them back. Every function here is pure over a shape and links, so the round
+ * trip is tested without an executor (`tests/shapeCodec.test.ts`).
  *
  * ## What reading cannot get back, and how it says so
  *
@@ -26,11 +33,32 @@
  * drop.
  */
 import { Literal, SHACLShape } from '@coasys/ad4m';
-import { CONTAINMENT_PREDICATE, type EntityManifest, type EntitySchema, type ShapeInput } from '@we/backend-shared';
+import {
+  CONTAINMENT_PREDICATE,
+  CORE_RECORD_NAMESPACE,
+  type EntityManifest,
+  type EntitySchema,
+  REC,
+  type ShapeInput,
+  shapeNamespace,
+} from '@we/backend-shared';
+import { CORE_MANIFEST } from '@we/entities/manifest';
 
 import { classNameOf } from './className';
 import { toAd4mPredicate } from './containment';
 import * as KnownEntities from './entities';
+import {
+  RDF_TYPE,
+  SH_IN,
+  SH_NODE,
+  SH_NODE_SHAPE,
+  SH_PROPERTY,
+  XSD_BOOLEAN,
+  XSD_DECIMAL,
+  XSD_DOUBLE,
+  XSD_INTEGER,
+} from './iris';
+import { toAd4mOptions } from './options';
 
 /** A link as the codec reads and writes one: what the SDK's `toLinks()` and a perspective both give. */
 export interface LinkLike {
@@ -48,41 +76,26 @@ const DCT = 'http://purl.org/dc/terms/';
 
 /** The predicates this file writes, and therefore the only ones it ever replaces or removes. */
 export const ANNOTATION = {
-  // On the shape's node: the record.
+  // On the shape's node: the saved model's own record.
   shapeId: `${DCT}identifier`,
   recordDescription: `${DCT}description`,
-  icon: 'we://icon',
   version: `${OWL}versionInfo`,
   forkedFrom: `${PROV}wasDerivedFrom`,
-  // On the shape's node: the entity.
-  manifestVersion: 'we://manifest_version',
+  // On the shape's node: the type, in the Records spec's RDF reading.
   description: `${RDFS}comment`,
+  /** The parent's class IRI. */
   extends: `${RDFS}subClassOf`,
   abstract: `${DASH}abstract`,
-  extractable: 'we://extractable',
-  blockable: 'we://blockable',
-  composed: 'we://composed',
-  authoring: 'we://authoring',
-  /** A card's display, where the roles below cannot say it — see `displayByRoles`. */
-  display: 'we://display',
+  appendOnly: REC.appendOnly,
+  /** On the shape's node and on a field's: one JSON object — see {@link NodeAnnotations}, {@link FieldAnnotations}. */
+  annotations: REC.annotations,
   // On a field's property shape.
   default: `${SH}defaultValue`,
-  type: 'we://type',
-  options: 'we://options',
-  vocabulary: 'we://vocabulary',
-  editor: `${DASH}editor`,
-  control: 'we://control',
-  role: `${DASH}propertyRole`,
   /** Where a field or relation was declared among the rest — SHACL's own meaning for it. */
   order: `${SH}order`,
-  /** Where one of a card's key fields sits among the others. Apart from `order`, which a field already has. */
-  displayOrder: 'we://display_order',
-  target: 'we://target',
-  reverseOf: 'we://reverse_of',
-  polymorphic: 'we://polymorphic',
-  composite: `${DASH}composite`,
-  /** The predicate a containment relation spelled out, where it did — containment's own name otherwise. */
-  containmentPredicate: 'we://containment_predicate',
+  /** The name of the relation on the target that a reverse relation reads backwards. */
+  reverseOf: REC.reverseOf,
+  polymorphic: REC.polymorphic,
 } as const;
 
 const ANNOTATION_PREDICATES: ReadonlySet<string> = new Set(Object.values(ANNOTATION));
@@ -90,31 +103,71 @@ const ANNOTATION_PREDICATES: ReadonlySet<string> = new Set(Object.values(ANNOTAT
 /** Whether a link is one this file owns. */
 export const isAnnotation = (link: LinkLike): boolean => ANNOTATION_PREDICATES.has(link.predicate ?? '');
 
-/** A form control with a DASH editor of its own; the others are minted. */
-const EDITORS: Record<string, string> = {
-  textarea: `${DASH}TextAreaEditor`,
-  date: `${DASH}DatePickerEditor`,
-  datetime: `${DASH}DateTimePickerEditor`,
-  url: `${DASH}URIEditor`,
-};
-const CONTROL_OF_EDITOR = Object.fromEntries(Object.entries(EDITORS).map(([control, editor]) => [editor, control]));
+/**
+ * What a model says about itself beyond its structure: the manifest's keys the Records spec's reading
+ * has no statement for, and the saved model's icon and manifest version.
+ */
+export interface NodeAnnotations {
+  icon?: string;
+  manifestVersion?: string;
+  extractable?: EntitySchema['extractable'];
+  blockable?: EntitySchema['blockable'];
+  composed?: EntitySchema['composed'];
+  authoring?: EntitySchema['authoring'];
+  display?: EntitySchema['display'];
+}
 
-/** Which DASH property role each of a card's display slots is. */
-const ROLES = {
-  title: `${DASH}LabelRole`,
-  summary: `${DASH}DescriptionRole`,
-  media: `${DASH}DepictionRole`,
-  fields: `${DASH}KeyInfoRole`,
-} as const;
+/**
+ * What a field says beyond its structure: a form's control, a property's vocabulary, and what reading
+ * back needs that the shape cannot say — a value's declared type where the executor stores it as a
+ * string, options that are not a closed `sh:in` (a vocabulary's floor, or none at all), a relation's
+ * target by name, and the predicate a containment relation spelled out.
+ */
+export interface FieldAnnotations {
+  type?: string;
+  options?: (string | number)[];
+  vocabulary?: string;
+  control?: string;
+  target?: string;
+  containmentPredicate?: string;
+}
 
-const encode = (value: unknown): string => Literal.from(JSON.stringify(value)).toUrl();
-const decode = (target: string): unknown => {
+/** A value as a literal the executor stores: a string, a number, a boolean, or JSON. */
+const encode = (value: unknown): string => Literal.from(value).toUrl();
+export const decode = (target: string): unknown => {
   try {
-    const raw: unknown = Literal.fromUrl(target).get();
-    return typeof raw === 'string' ? (JSON.parse(raw) as unknown) : raw;
+    return Literal.fromUrl(target).get() as unknown;
   } catch {
     return undefined;
   }
+};
+
+/** Whether a link names a model in the form before this one, which kept each value as JSON: its id is in quotes. */
+export function isOldShapeId(link: LinkLike): boolean {
+  if (link.predicate !== ANNOTATION.shapeId) return false;
+  const id = decode(link.target);
+  return typeof id === 'string' && id.startsWith('"');
+}
+
+/** JSON with its keys in order, so one value is one link whoever wrote it. */
+function sortedKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortedKeys);
+  if (value !== null && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.keys(record)
+        .filter((key) => record[key] !== undefined)
+        .sort()
+        .map((key) => [key, sortedKeys(record[key])]),
+    );
+  }
+  return value;
+}
+
+/** The `rec:annotations` link for an object, or none when it says nothing. */
+const annotationsTarget = (notes: object): string | undefined => {
+  const sorted = sortedKeys(notes) as Record<string, unknown>;
+  return Object.keys(sorted).length ? encode(sorted) : undefined;
 };
 
 /** The entity a model's manifest declares — one per space shape. */
@@ -140,40 +193,17 @@ export function shapeNodes(shape: SHACLShape): string[] {
 }
 
 /** The shape's node and each field's property shape, by field name, as the SHACL links name them. */
-function nodesOf(links: readonly LinkLike[]): { shapeUri: string; fields: Map<string, string> } {
-  const shapeUri = links.find((l) => l.predicate === 'rdf://type' && l.target === 'sh://NodeShape')?.source;
+export function nodesOf(links: readonly LinkLike[]): { shapeUri: string; fields: Map<string, string> } {
+  const shapeUri = links.find((l) => l.predicate === RDF_TYPE && l.target === SH_NODE_SHAPE)?.source;
   if (!shapeUri) throw new Error('shapes: no node shape among these links');
   const fields = new Map<string, string>();
   for (const link of links) {
-    if (link.source !== shapeUri || link.predicate !== 'sh://property') continue;
+    if (link.source !== shapeUri || link.predicate !== SH_PROPERTY) continue;
     // A property shape is named `<class>.<field>` — the field is everything after the last dot.
     const name = link.target.slice(link.target.lastIndexOf('.') + 1);
     fields.set(name, link.target);
   }
   return { shapeUri, fields };
-}
-
-/**
- * The display, as property roles on its fields — or `null` when roles cannot say it. A field takes
- * one role, so a field that is both a card's title and one of its key fields, say, cannot; the whole
- * display is then kept as one annotation on the shape instead.
- */
-function displayByRoles(
-  display: NonNullable<EntitySchema['display']>,
-): Map<string, { role: string; order?: number }> | null {
-  const byField = new Map<string, { role: string; order?: number }>();
-  const claim = (field: string | undefined, role: string, order?: number) => {
-    if (!field) return true;
-    if (byField.has(field)) return false;
-    byField.set(field, { role, ...(order !== undefined ? { order } : {}) });
-    return true;
-  };
-  const ok =
-    claim(display.title, ROLES.title) &&
-    claim(display.summary, ROLES.summary) &&
-    claim(display.media, ROLES.media) &&
-    (display.fields ?? []).every((field, i) => claim(field, ROLES.fields, i));
-  return ok ? byField : null;
 }
 
 /**
@@ -186,35 +216,28 @@ export function annotationLinks(shape: ShapeInput, shapeLinks: readonly LinkLike
   const [, entity] = entityOf(shape.manifest);
   const { shapeUri, fields } = nodesOf(shapeLinks);
   const out: LinkLike[] = [];
-  const on = (source: string | undefined, predicate: string, target: string) => {
-    if (source) out.push({ source, predicate, target });
+  const on = (source: string | undefined, predicate: string, target: string | undefined) => {
+    if (source && target !== undefined) out.push({ source, predicate, target });
   };
 
   on(shapeUri, ANNOTATION.shapeId, encode(shape.shapeId));
   on(shapeUri, ANNOTATION.recordDescription, encode(shape.description));
-  on(shapeUri, ANNOTATION.icon, encode(shape.icon));
   on(shapeUri, ANNOTATION.version, encode(shape.version));
   if (shape.forkedFrom) on(shapeUri, ANNOTATION.forkedFrom, encode(shape.forkedFrom));
-  on(shapeUri, ANNOTATION.manifestVersion, encode(shape.manifest.version));
   if (entity.description !== undefined) on(shapeUri, ANNOTATION.description, encode(entity.description));
-  if (entity.extends) on(shapeUri, ANNOTATION.extends, encode(entity.extends));
+  if (entity.extends) on(shapeUri, ANNOTATION.extends, parentIri(shape, entity.extends, shapeLinks));
   if (entity.abstract !== undefined) on(shapeUri, ANNOTATION.abstract, encode(entity.abstract));
-  if (entity.extractable !== undefined) on(shapeUri, ANNOTATION.extractable, encode(entity.extractable));
-  if (entity.blockable !== undefined) on(shapeUri, ANNOTATION.blockable, encode(entity.blockable));
-  if (entity.composed !== undefined) on(shapeUri, ANNOTATION.composed, encode(entity.composed));
-  if (entity.authoring !== undefined) on(shapeUri, ANNOTATION.authoring, encode(entity.authoring));
-
-  if (entity.display !== undefined) {
-    const roles = displayByRoles(entity.display);
-    if (roles && [...roles.keys()].every((field) => fields.has(field))) {
-      for (const [field, { role, order }] of roles) {
-        on(fields.get(field), ANNOTATION.role, role);
-        if (order !== undefined) on(fields.get(field), ANNOTATION.displayOrder, encode(order));
-      }
-    } else {
-      on(shapeUri, ANNOTATION.display, encode(entity.display));
-    }
-  }
+  if (entity.appendOnly !== undefined) on(shapeUri, ANNOTATION.appendOnly, encode(entity.appendOnly));
+  const notes: NodeAnnotations = {
+    ...(shape.icon ? { icon: shape.icon } : {}),
+    manifestVersion: shape.manifest.version,
+    extractable: entity.extractable,
+    blockable: entity.blockable,
+    composed: entity.composed,
+    authoring: entity.authoring,
+    display: entity.display,
+  };
+  on(shapeUri, ANNOTATION.annotations, annotationsTarget(notes));
 
   /*
     The order the fields were declared in. Nothing else holds it: an executor lists a shape's
@@ -228,26 +251,40 @@ export function annotationLinks(shape: ShapeInput, shapeLinks: readonly LinkLike
   for (const [name, spec] of Object.entries(entity.properties)) {
     const node = fields.get(name);
     if ('default' in spec) on(node, ANNOTATION.default, encode(spec.default));
-    // The compiler stores only string, number and boolean; anything else (a date-time, JSON) is
-    // stored as a string and named here.
-    if (!SHACL_TYPES.has(spec.type)) on(node, ANNOTATION.type, encode(spec.type));
-    if (spec.options !== undefined) on(node, ANNOTATION.options, encode(spec.options));
-    if (spec.vocabulary !== undefined) on(node, ANNOTATION.vocabulary, encode(spec.vocabulary));
-    if (spec.control !== undefined) {
-      if (EDITORS[spec.control]) on(node, ANNOTATION.editor, EDITORS[spec.control]);
-      else on(node, ANNOTATION.control, encode(spec.control));
-    }
+    const fieldNotes: FieldAnnotations = {
+      // The compiler stores only string, number and boolean; anything else (a date-time, JSON) is
+      // stored as a string and named here.
+      ...(!SHACL_TYPES.has(spec.type) ? { type: spec.type } : {}),
+      // Options the shape holds as `sh:in` are read from there; any it does not are kept here.
+      ...(spec.options !== undefined && toAd4mOptions(spec) === undefined ? { options: spec.options } : {}),
+      vocabulary: spec.vocabulary,
+      control: spec.control,
+    };
+    on(node, ANNOTATION.annotations, annotationsTarget(fieldNotes));
   }
   for (const [name, spec] of Object.entries(entity.relations)) {
     const node = fields.get(name);
-    on(node, ANNOTATION.target, encode(spec.target));
     if (spec.reverseOf !== undefined) on(node, ANNOTATION.reverseOf, encode(spec.reverseOf));
     if (spec.polymorphic !== undefined) on(node, ANNOTATION.polymorphic, encode(spec.polymorphic));
-    if (spec.containment !== undefined) on(node, ANNOTATION.composite, encode(spec.containment));
-    if (spec.containment && spec.predicate !== undefined)
-      on(node, ANNOTATION.containmentPredicate, encode(spec.predicate));
+    const fieldNotes: FieldAnnotations = {
+      target: spec.target,
+      ...(spec.containment && spec.predicate !== undefined ? { containmentPredicate: spec.predicate } : {}),
+    };
+    on(node, ANNOTATION.annotations, annotationsTarget(fieldNotes));
   }
   return out;
+}
+
+/**
+ * The class IRI of the type a model extends: the class of the one parent shape its SHACL names
+ * (`{Class}Shape`), else the core type of that name, else the type of that name beside the model.
+ */
+function parentIri(shape: ShapeInput, parent: string, shapeLinks: readonly LinkLike[]): string {
+  const { shapeUri } = nodesOf(shapeLinks);
+  const parents = shapeLinks.filter((l) => l.source === shapeUri && l.predicate === SH_NODE).map((l) => l.target);
+  if (parents.length === 1 && parents[0].endsWith(`${parent}Shape`)) return parents[0].slice(0, -'Shape'.length);
+  if (CORE_MANIFEST.entities[parent]) return `${CORE_RECORD_NAMESPACE}${parent}`;
+  return `${shapeNamespace(shape.shapeId)}${parent}`;
 }
 
 /** The field types SHACL carries itself; any other is annotated. */
@@ -257,9 +294,9 @@ const SHACL_TYPES: ReadonlySet<string> = new Set(['string', 'number', 'boolean']
 const CONTAINMENT_PATH = toAd4mPredicate(CONTAINMENT_PREDICATE);
 
 /** A field's type as SHACL alone says it, before any `we://type` annotation corrects it. */
-function inferredType(datatype: string | undefined): 'string' | 'number' | 'boolean' {
-  if (datatype === 'xsd://decimal' || datatype === 'xsd://integer' || datatype === 'xsd://double') return 'number';
-  if (datatype === 'xsd://boolean') return 'boolean';
+export function inferredType(datatype: string | undefined): 'string' | 'number' | 'boolean' {
+  if (datatype === XSD_DECIMAL || datatype === XSD_INTEGER || datatype === XSD_DOUBLE) return 'number';
+  if (datatype === XSD_BOOLEAN) return 'boolean';
   return 'string';
 }
 
@@ -302,10 +339,10 @@ function entityForShapeUri(uri: string): string | undefined {
   return name ? name : undefined;
 }
 
-/** Fields the SDK adds to every shape of its own accord: the type flag, and an ordered collection's index. */
-const SDK_FIELDS = new Set(['flag', '_collectionOrder']);
+/** Fields the SDK adds to a shape of its own accord: the type statement, and an ordered collection's index. */
+export const SDK_FIELDS = new Set(['flag', '_collectionOrder']);
 
-interface RawProperty {
+export interface RawProperty {
   name?: string;
   path: string;
   datatype?: string;
@@ -321,6 +358,8 @@ interface RawProperty {
   interpretation_hint?: string;
   identity?: boolean;
   target_class_name?: string;
+  /** A relation's target, as the shape URI of its class. */
+  class?: string;
   in?: unknown;
 }
 
@@ -348,9 +387,14 @@ export function readShape({ shape, links }: HeldShape): ReadShape | null {
     const target = at(source, predicate);
     return target === undefined ? undefined : decode(target);
   };
+  const notesOn = (source: string | undefined): Record<string, unknown> => {
+    const held = value(source, ANNOTATION.annotations);
+    return held !== null && typeof held === 'object' && !Array.isArray(held) ? (held as Record<string, unknown>) : {};
+  };
 
   const shapeId = value(shapeUri, ANNOTATION.shapeId);
-  if (typeof shapeId !== 'string' || !shapeId) return null;
+  // One kept in the form before this one is `recordUpgrade.ts`'s to read; here it would come out wrong.
+  if (typeof shapeId !== 'string' || !shapeId || shapeId.startsWith('"')) return null;
 
   const json = shape.toJSON() as unknown as {
     target_class?: string;
@@ -362,22 +406,21 @@ export function readShape({ shape, links }: HeldShape): ReadShape | null {
   const targetClass = json.target_class ?? '';
   const name = classNameOf(targetClass);
   const namespace = targetClass.slice(0, targetClass.length - name.length);
-  // The annotation wins when it is present, including when it disagrees with the native link.
+  // The annotation wins when it is present, including when it disagrees with the native link: the
+  // parent's class IRI, whose local name is the type the manifest extends.
   // A native parent is one URI that names a class this package generates — not a name cut out of the URI.
-  const annotatedParent = value(shapeUri, ANNOTATION.extends);
+  const annotatedParent = at(shapeUri, ANNOTATION.extends);
   const parent =
     annotatedParent !== undefined
-      ? typeof annotatedParent === 'string' && annotatedParent
-        ? annotatedParent
-        : undefined
+      ? classNameOf(annotatedParent)
       : shape.parentShapes.length === 1
         ? entityForShapeUri(shape.parentShapes[0])
         : undefined;
 
   const entity: EntitySchema = { properties: {}, relations: {} };
   if (parent) entity.extends = parent;
-  const flag = json.properties.find((p) => p.name === 'flag' && p.has_value);
-  if (flag?.has_value) entity.flag = { predicate: flag.path, value: flag.has_value };
+  // The type statement is the class's own (`rdf:type` and its IRI), so it reads back as the default.
+  const typeStatement = json.properties.find((p) => p.name === 'flag' && p.path === RDF_TYPE && p.has_value);
   if (json.interpretation_hint !== undefined) entity.interpretationHint = json.interpretation_hint;
   const set = <K extends keyof EntitySchema>(key: K, predicate: string) => {
     const v = value(shapeUri, predicate);
@@ -387,18 +430,16 @@ export function readShape({ shape, links }: HeldShape): ReadShape | null {
   const annotatedAbstract = value(shapeUri, ANNOTATION.abstract);
   if (annotatedAbstract !== undefined) entity.abstract = annotatedAbstract as EntitySchema['abstract'];
   else if (shape.isAbstract === true) entity.abstract = true;
-  // A type with no flag field is known by its required fields; a minted flag reads back as declared.
-  if (!flag && !entity.abstract) entity.flag = false;
-  if (namespace && namespace !== 'we://') entity.namespace = namespace;
-  set('extractable', ANNOTATION.extractable);
-  set('blockable', ANNOTATION.blockable);
-  set('composed', ANNOTATION.composed);
-  set('authoring', ANNOTATION.authoring);
-
-  // A card's display: kept whole on the shape, or spread over its fields as roles.
-  const whole = value(shapeUri, ANNOTATION.display);
-  const display: NonNullable<EntitySchema['display']> = {};
-  const keyFields: { field: string; order: number }[] = [];
+  // A type whose records carry no type statement is known by its required fields.
+  if (!typeStatement && !entity.abstract) entity.typed = false;
+  // The namespace the shape's own id gives it is the default, so a saved model reads back without it.
+  if (namespace && namespace !== CORE_RECORD_NAMESPACE && namespace !== shapeNamespace(shapeId))
+    entity.namespace = namespace;
+  set('appendOnly', ANNOTATION.appendOnly);
+  const notes = notesOn(shapeUri) as NodeAnnotations;
+  for (const key of ['extractable', 'blockable', 'composed', 'authoring', 'display'] as const) {
+    if (notes[key] !== undefined) (entity as unknown as Record<string, unknown>)[key] = notes[key];
+  }
 
   // In the order they were declared; one with no position (a field another tool added) after those.
   const position = (raw: RawProperty) => {
@@ -420,50 +461,39 @@ export function readShape({ shape, links }: HeldShape): ReadShape | null {
     const parentProp = parentProps?.get(field);
     const inheritedIdentical = !declaredHere && parentProp !== undefined && sameDeclaration(raw, parentProp);
     if (!field || SDK_FIELDS.has(field) || inheritedIdentical) continue;
-    const role = at(node, ANNOTATION.role);
-    if (role === ROLES.title) display.title = field;
-    else if (role === ROLES.summary) display.summary = field;
-    else if (role === ROLES.media) display.media = field;
-    else if (role === ROLES.fields) keyFields.push({ field, order: Number(value(node, ANNOTATION.displayOrder) ?? 0) });
+    const fieldNotes = notesOn(node) as FieldAnnotations;
 
     const isRelation = raw.node_kind === 'IRI' || Boolean(raw.relation_kind) || Boolean(raw.collection);
     if (isRelation) {
-      const containment = value(node, ANNOTATION.composite);
-      const target = value(node, ANNOTATION.target);
+      const reverseOf = value(node, ANNOTATION.reverseOf);
+      const reverse = typeof reverseOf === 'string';
+      // Containment has one name on every backend, which a manifest does not spell out — see
+      // `RelationSchema.containment`. Stored, it is this backend's containment predicate, which the
+      // dataset declares a sub-property of `rec:part`: whatever a relation holds through it are parts.
+      // A reverse relation reads that link from the other end, so it is not containment itself.
+      const containment = !reverse && raw.path === CONTAINMENT_PATH;
+      const polymorphic = value(node, ANNOTATION.polymorphic);
       entity.relations[field] = {
-        target: typeof target === 'string' ? target : (raw.target_class_name ?? ''),
+        target: fieldNotes.target ?? raw.target_class_name ?? '',
         cardinality: raw.collection ? 'many' : 'one',
-        // Containment has one name on every backend, which a manifest does not spell out — see
-        // `RelationSchema.containment`. Stored, it is this backend's containment predicate.
-        ...(containment === true
+        ...(containment
           ? {
               containment: true,
-              ...(value(node, ANNOTATION.containmentPredicate) !== undefined
-                ? { predicate: value(node, ANNOTATION.containmentPredicate) as string }
-                : {}),
+              ...(fieldNotes.containmentPredicate !== undefined ? { predicate: fieldNotes.containmentPredicate } : {}),
             }
           : { predicate: raw.path === CONTAINMENT_PATH ? CONTAINMENT_PREDICATE : raw.path }),
         ...(raw.ordering ? { ordered: true } : {}),
-        ...(value(node, ANNOTATION.reverseOf) !== undefined
-          ? { reverseOf: value(node, ANNOTATION.reverseOf) as string }
-          : {}),
-        ...(value(node, ANNOTATION.polymorphic) !== undefined
-          ? { polymorphic: value(node, ANNOTATION.polymorphic) as boolean }
-          : {}),
+        ...(reverse ? { reverseOf } : {}),
+        ...(typeof polymorphic === 'boolean' ? { polymorphic } : {}),
         ...(raw.interpretation_hint !== undefined ? { interpretationHint: raw.interpretation_hint } : {}),
       };
       continue;
     }
     const type =
-      (value(node, ANNOTATION.type) as EntitySchema['properties'][string]['type'] | undefined) ??
-      inferredType(raw.datatype);
-    const editor = at(node, ANNOTATION.editor);
-    const control = editor ? CONTROL_OF_EDITOR[editor] : (value(node, ANNOTATION.control) as string | undefined);
+      (fieldNotes.type as EntitySchema['properties'][string]['type'] | undefined) ?? inferredType(raw.datatype);
     const defaultLink = at(node, ANNOTATION.default);
-    // The annotation keeps the author's exact values, including a number beside a numeric string.
-    // With no annotation, only a native `sh:in` this manifest can write back becomes `options`.
-    const annotatedOptions = value(node, ANNOTATION.options);
-    const options = annotatedOptions !== undefined ? annotatedOptions : recoverOptions(raw.in, type);
+    // A closed value set is the shape's own `sh:in`; options it cannot hold are in the annotations.
+    const options = fieldNotes.options ?? recoverOptions(raw.in, type);
     entity.properties[field] = {
       type,
       predicate: raw.path,
@@ -473,21 +503,12 @@ export function readShape({ shape, links }: HeldShape): ReadShape | null {
       ...(defaultLink !== undefined ? { default: decode(defaultLink) as string | number | boolean | null } : {}),
       ...(raw.interpretation_hint !== undefined ? { interpretationHint: raw.interpretation_hint } : {}),
       ...(raw.identity ? { identity: true } : {}),
-      ...(options !== undefined ? { options: options as (string | number)[] } : {}),
-      ...(value(node, ANNOTATION.vocabulary) !== undefined
-        ? { vocabulary: value(node, ANNOTATION.vocabulary) as string }
-        : {}),
-      ...(control ? { control: control as never } : {}),
+      ...(options !== undefined ? { options } : {}),
+      ...(fieldNotes.vocabulary !== undefined ? { vocabulary: fieldNotes.vocabulary } : {}),
+      ...(fieldNotes.control !== undefined ? { control: fieldNotes.control as never } : {}),
     };
   }
 
-  if (whole !== undefined) entity.display = whole as EntitySchema['display'];
-  else if (display.title || display.summary || display.media || keyFields.length) {
-    if (keyFields.length) display.fields = keyFields.sort((a, b) => a.order - b.order).map((k) => k.field);
-    entity.display = display;
-  }
-
-  const manifestVersion = value(shapeUri, ANNOTATION.manifestVersion);
   const text = (predicate: string) => {
     const held = value(shapeUri, predicate);
     return typeof held === 'string' ? held : '';
@@ -496,12 +517,12 @@ export function readShape({ shape, links }: HeldShape): ReadShape | null {
     shapeUri,
     name,
     description: text(ANNOTATION.recordDescription),
-    icon: text(ANNOTATION.icon),
+    icon: typeof notes.icon === 'string' ? notes.icon : '',
     shapeId,
     version: Number(value(shapeUri, ANNOTATION.version) ?? 1),
     forkedFrom: text(ANNOTATION.forkedFrom),
     manifest: {
-      version: typeof manifestVersion === 'string' ? manifestVersion : '1',
+      version: typeof notes.manifestVersion === 'string' ? notes.manifestVersion : '1',
       entities: { [name]: entity },
     },
   };
@@ -533,8 +554,8 @@ export function linkKey(link: LinkLike): string {
  *
  * Equality, not a subset. A stored value set that is only part of the rebuilt one is a narrowing a
  * save would widen, and `in: []` accepts nothing — it is not an absent constraint. The one
- * allowance is a WE shape whose options or parent annotation is already there and whose native
- * `sh://in` or `sh://node` was never written. Adding that link loses nothing. A missing
+ * allowance is a WE shape whose parent annotation is already there and whose native `sh:node` was
+ * never written. Adding that link loses nothing. A missing
  * `ad4m://abstract`, an `auto_accept` link, or any other predicate the rebuild does not write is
  * not that allowance.
  *
@@ -581,7 +602,7 @@ function structuresMatch(storedHeld: HeldShape, rebuiltHeld: HeldShape): boolean
   return deepEqual(storedRest, rebuiltRest);
 }
 
-/** Set equality of parent URIs. A missing `sh://node` is the legacy allowance, and only beside the same parent annotation. */
+/** Set equality of parent URIs. A missing `sh:node` is the legacy allowance, and only beside the same parent annotation. */
 function parentsMatch(
   stored: HeldShape,
   rebuilt: HeldShape,
@@ -592,7 +613,7 @@ function parentsMatch(
   const rebuiltSet = [...new Set(rebuiltParents ?? [])].sort();
   if (storedSet.length === rebuiltSet.length && storedSet.every((uri, i) => uri === rebuiltSet[i])) return true;
   const shapeUri = stored.shape.nodeShapeUri;
-  const raw = stored.links.filter((link) => link.source === shapeUri && link.predicate === 'sh://node');
+  const raw = stored.links.filter((link) => link.source === shapeUri && link.predicate === SH_NODE);
   if (raw.length !== 0 || storedSet.length !== 0 || rebuiltSet.length === 0) return false;
   return samePresentAnnotation(stored.links, rebuilt.links, ANNOTATION.extends, shapeUri);
 }
@@ -621,7 +642,7 @@ function propertiesMatch(
     const rebuiltProp = rebuilt.get(key);
     if (!rebuiltProp) return false;
     const node = nodes.get(storedProp.name ?? '');
-    if (!inMatch(storedHeld.links, rebuiltHeld.links, node, storedProp.in, rebuiltProp.in)) return false;
+    if (!inMatch(storedHeld.links, node, storedProp.in, rebuiltProp.in)) return false;
     const { in: _si, ...storedRest } = storedProp;
     const { in: _ri, ...rebuiltRest } = rebuiltProp;
     if (!deepEqual(storedRest, rebuiltRest)) return false;
@@ -633,27 +654,22 @@ function propertiesMatch(
  * The allowed values are the same set. Order does not matter, and two copies of one unlabelled
  * value accept the same writes as one. A label, or any other field on the entry, is compared on
  * its own: equal values do not allow a save to drop it.
- * One malformed or repeated `sh://in` link is not "no constraint". A missing one is the legacy
- * allowance only when both sides already carry the same `we://options` annotation.
+ * One malformed or repeated `sh:in` link is not "no constraint", and a missing one is not the same
+ * as one listing values: the shape is where options are kept.
  */
 function inMatch(
   storedLinks: readonly LinkLike[],
-  rebuiltLinks: readonly LinkLike[],
   node: string | undefined,
   storedIn: unknown,
   rebuiltIn: unknown,
 ): boolean {
-  const raw = node ? storedLinks.filter((link) => link.source === node && link.predicate === 'sh://in') : [];
+  const raw = node ? storedLinks.filter((link) => link.source === node && link.predicate === SH_IN) : [];
   if (raw.length > 1) return false;
   if (raw.length === 1 && !arrayTarget(raw[0].target)) return false;
   const storedSet = normalizeEnum(storedIn);
   const rebuiltSet = normalizeEnum(rebuiltIn);
   if (storedSet === 'bad' || rebuiltSet === 'bad') return false;
   if (storedSet === undefined && rebuiltSet === undefined) return true;
-  if (storedSet === undefined && rebuiltSet !== undefined) {
-    if (!node || raw.length !== 0 || rebuiltSet.values.length === 0) return false;
-    return samePresentAnnotation(storedLinks, rebuiltLinks, ANNOTATION.options, node);
-  }
   if (storedSet === undefined || rebuiltSet === undefined) return false;
   return storedSet.values === rebuiltSet.values && storedSet.fields === rebuiltSet.fields;
 }
@@ -692,7 +708,7 @@ function samePresentAnnotation(
  * Bare strings and finite numbers count. So does `{ value }` of either. Anything else is not a value
  * this manifest can store.
  */
-function scalarText(entry: unknown): { text: string; fields: string } | undefined {
+export function scalarText(entry: unknown): { text: string; fields: string } | undefined {
   if (typeof entry === 'string') return { text: entry, fields: '' };
   if (typeof entry === 'number' && Number.isFinite(entry)) return { text: String(entry), fields: '' };
   if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return undefined;

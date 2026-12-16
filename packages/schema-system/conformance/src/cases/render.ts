@@ -11,11 +11,19 @@
  *   a `data` step changes one and the template follows.
  * - `actions` — store methods the template calls, as `{ 'store.method': outcome }`. Every call is
  *   recorded; `outcome` says what it answers: `{ resolve: v }` a promise resolving `v`, `{ reject: m }`
- *   one rejecting with an `Error(m)`, `{ returns: v }` a plain value. `gated` names the ones the host
+ *   one rejecting with an `Error(m)`, `{ returns: v }` a plain value, `{ pending: why }` and
+ *   `{ refuse: why, message }` a promise resolving an outcome that ends so. `gated` names the ones the host
  *   refuses to run without a gesture — they go through the host's real gate.
  * - `params` — the URL query parameters at mount, for `syncParam`.
  * - `storage` — device storage at mount, for `persist`.
  * - `identities` — the profiles the host can answer for `$agent`, by DID.
+ * - A template with a `leaveGuard` anywhere in it records, in each expect entry, the messages of the
+ *   guards that are active (`null` for one with none), in the order their nodes mounted (`leaving`).
+ * - `spaceGate` — what the host knows of the space at `start` (whether its held datasets are known,
+ *   whether one answers to the space's id, and the dataset on screen) and the node it draws as its
+ *   gate. The host decides by `spaceGateFor`: the gate in place of the template, nothing, or the
+ *   template. Its answer is `spaceStore.spaceGate` to both, and each expect entry counts the
+ *   `$query`s the template asked (`queries`).
  *
  * Steps (`steps`), each one recorded:
  *
@@ -33,7 +41,16 @@
  */
 import type { SchemaNode } from '@we/schema-shared';
 
-export type RenderOutcome = { resolve?: unknown; reject?: string; returns?: unknown };
+export type RenderOutcome = {
+  resolve?: unknown;
+  reject?: string;
+  returns?: unknown;
+  /** Answers, later, an outcome pending for this `why`. */
+  pending?: string;
+  /** Answers, later, an outcome refused for this `why`, with `message`. */
+  refuse?: string;
+  message?: string;
+};
 
 export type RenderStep =
   | { op: 'click'; target: string }
@@ -54,6 +71,13 @@ export interface RenderCase {
   storage?: Record<string, string>;
   /** Profiles the host knows, by DID, for `$agent`. */
   identities?: Record<string, Record<string, unknown>>;
+  /** What the host knows of the space at `start`, and its gate — see the list above. */
+  spaceGate?: {
+    heldKnown: boolean;
+    held: boolean;
+    onScreen?: { weSpace: boolean };
+    node: SchemaNode;
+  };
   /**
    * The capability groups the template is granted. Set, the template is drawn through the host's
    * real bag — ungranted members absent, unasked writes refused, destructive actions confirmed —
@@ -79,6 +103,34 @@ const button = (target: string, onClick: NonNullable<SchemaNode['props']>[string
   props: { 'data-case': target, onClick },
   children: [label],
 });
+
+/** A space template with a query at its root and one in a route, under the host's space prefix. */
+const SPACE_TEMPLATE: SchemaNode = {
+  type: 'Column',
+  $queries: { spaces: { entity: 'Space' } },
+  children: [{ type: '$routes' }],
+  routes: [
+    {
+      path: '/space/:spaceId',
+      type: 'Column',
+      children: [{ type: '$routes' }],
+      routes: [
+        {
+          path: 'posts',
+          type: 'Column',
+          $queries: { posts: { entity: 'CollectionBlock' } },
+          children: [text('posts')],
+        },
+      ],
+    },
+  ],
+};
+
+/** The host's gate, saying which of its two cases stands at the address. */
+const GATE: SchemaNode = {
+  type: 'Column',
+  children: [text({ $: "weApp.spaces.spaceGate == 'join' ? 'Join this space' : 'Set up this space'" })],
+};
 
 export const RENDER_CASES: RenderCase[] = [
   /* ── node structure ─────────────────────────────────────────────────────────────────────── */
@@ -520,7 +572,7 @@ export const RENDER_CASES: RenderCase[] = [
             { $setLocal: 'saved', value: { $: 'result' } },
             { $invoke: 'act.after', args: [{ $: 'result' }] },
           ],
-          onError: [{ $invoke: 'act.failed' }],
+          onRefused: [{ $invoke: 'act.failed' }],
           onFinally: [{ $invoke: 'act.done' }],
         }),
         text({ $: "'saved:' + local.saved" }),
@@ -537,8 +589,8 @@ export const RENDER_CASES: RenderCase[] = [
     },
   ),
   C(
-    'render.handler.on-error',
-    'onError runs after a rejection, with `result` the error; onFinally runs either way',
+    'render.handler.on-refused',
+    'a rejection ends refused: onRefused runs with `result` the outcome (`why` failed, the message); onFinally runs either way',
     {
       type: 'Column',
       $localState: { error: { type: 'string', initial: '' } },
@@ -546,8 +598,8 @@ export const RENDER_CASES: RenderCase[] = [
         button('save', {
           $invoke: 'act.save',
           onSuccess: [{ $invoke: 'act.after' }],
-          onError: [{ $setLocal: 'error', value: { $: 'result.message' } }],
-          onFinally: [{ $invoke: 'act.done' }],
+          onRefused: [{ $setLocal: 'error', value: { $: "result.why + ': ' + result.message" } }],
+          onFinally: [{ $invoke: 'act.done', args: [{ $: 'result.status' }] }],
         }),
         text({ $: "'error:' + local.error" }),
       ],
@@ -558,13 +610,83 @@ export const RENDER_CASES: RenderCase[] = [
     },
   ),
   C(
-    'render.handler.sync-lifecycle',
-    'a method that returns a plain value runs no lifecycle callback',
+    'render.handler.sync-done',
+    'a method that returns a plain value ends done at once: onSuccess runs with it',
     {
       type: 'Column',
-      children: [button('go', { $invoke: 'act.go', onSuccess: [{ $invoke: 'act.after' }] })],
+      children: [button('go', { $invoke: 'act.go', onSuccess: [{ $invoke: 'act.after', args: [{ $: 'result' }] }] })],
     },
     { actions: { 'act.go': { returns: 5 }, 'act.after': { returns: null } }, steps: [{ op: 'click', target: 'go' }] },
+  ),
+  C(
+    'render.handler.on-pending',
+    'an action asked and waiting ends pending: onPending runs with `why`, and onSuccess does not',
+    {
+      type: 'Column',
+      $localState: { said: { type: 'string', initial: '' } },
+      children: [
+        button('move', {
+          $invoke: 'act.move',
+          onSuccess: [{ $invoke: 'act.place' }],
+          onPending: [{ $setLocal: 'said', value: { $: "result.status + ': ' + result.why" } }],
+          onRefused: [{ $invoke: 'act.failed' }],
+        }),
+        text({ $: "'said:' + local.said" }),
+      ],
+    },
+    {
+      actions: {
+        'act.move': { pending: 'approvals' },
+        'act.place': { returns: null },
+        'act.failed': { returns: null },
+      },
+      steps: [{ op: 'click', target: 'move' }],
+    },
+  ),
+  C(
+    'render.handler.refused-typed',
+    'a refusal with a reason of its own ends refused with that `why`; one a template does not know is still a refusal',
+    {
+      type: 'Column',
+      $localState: { said: { type: 'string', initial: '' } },
+      children: [
+        button('delete', {
+          $invoke: 'act.delete',
+          onSuccess: [{ $invoke: 'act.after' }],
+          onRefused: [{ $setLocal: 'said', value: { $: "result.why + ' / ' + result.message" } }],
+        }),
+        text({ $: "'said:' + local.said" }),
+      ],
+    },
+    {
+      actions: {
+        'act.delete': { refuse: 'not-permitted', message: 'This space’s rules do not let you do that.' },
+        'act.after': { returns: null },
+      },
+      steps: [{ op: 'click', target: 'delete' }],
+    },
+  ),
+  C(
+    'render.handler.status-is-a-value',
+    'a value that merely has a `status` key is done, with that value',
+    {
+      type: 'Column',
+      children: [
+        button('save', {
+          $invoke: 'act.save',
+          onSuccess: [{ $invoke: 'act.after', args: [{ $: 'result.status' }] }],
+          onRefused: [{ $invoke: 'act.failed' }],
+        }),
+      ],
+    },
+    {
+      actions: {
+        'act.save': { resolve: { id: 't1', status: 'refused' } },
+        'act.after': { returns: null },
+        'act.failed': { returns: null },
+      },
+      steps: [{ op: 'click', target: 'save' }],
+    },
   ),
   C(
     'render.handler.array',
@@ -911,6 +1033,45 @@ export const RENDER_CASES: RenderCase[] = [
     { params: { view: 'list' }, storage: { 'we-local:cards.view': '"table"' } },
   ),
   C(
+    'render.local.validation-keyed',
+    'error() and valid() with a key judge one key of an object local by the rules passed, once the field is touched',
+    {
+      type: 'Column',
+      $localState: { values: { type: 'object', initial: { name: '', count: 1 } } },
+      children: [
+        {
+          type: 'input',
+          props: {
+            'data-case': 'name',
+            onInput: { $setLocal: 'values', value: { $: "put(local.values, 'name', event.target.value)" } },
+          },
+        },
+        button('save', [
+          { $touch: 'values' },
+          {
+            $if: {
+              condition: {
+                $: "valid('values', 'name', [{ rule: 'required', message: 'Name is required.' }]) && valid('values', 'count', [{ rule: 'min', value: 0 }])",
+              },
+              then: { $invoke: 'act.save', args: [{ $: 'local.values' }] },
+            },
+          },
+        ]),
+        text({
+          $: "'error:' + error('values', 'name', [{ rule: 'required', message: 'Name is required.' }]) + ' count:' + error('values', 'count', [{ rule: 'min', value: 0 }])",
+        }),
+      ],
+    },
+    {
+      actions: { 'act.save': { returns: null } },
+      steps: [
+        { op: 'click', target: 'save' },
+        { op: 'input', target: 'name', value: 'Ann' },
+        { op: 'click', target: 'save' },
+      ],
+    },
+  ),
+  C(
     'render.local.validation',
     'error() shows a rule’s message once the field is touched; formValid() is every rule passing',
     {
@@ -1004,6 +1165,25 @@ export const RENDER_CASES: RenderCase[] = [
     'render.degrade.unknown-element',
     'a we-* element nobody defined renders the missing marker, saying so, not an empty element',
     { type: 'Column', children: [{ type: 'we-no-such-element', children: ['inside'] }] },
+  ),
+  C(
+    'render.degrade.unknown-prop',
+    'a prop the element does not declare is ignored: the element and its siblings draw as without it',
+    {
+      type: 'Column',
+      children: [{ type: 'we-badge', props: { sparkle: true, glowRadius: '4px' }, children: ['New'] }, text('after')],
+    },
+  ),
+  C(
+    'render.degrade.unknown-token',
+    'a token value no theme names draws as the prop’s default, never as a failure: the node and its siblings draw',
+    {
+      type: 'Column',
+      children: [
+        { type: 'Row', props: { p: 'enormous', bg: 'not-a-role' }, children: [text('inside')] },
+        text('after'),
+      ],
+    },
   ),
   C('render.degrade.unknown-part', 'a part no module publishes resolves to a frame naming it, with nothing inside', {
     type: 'Column',
@@ -1208,8 +1388,8 @@ export const RENDER_CASES: RenderCase[] = [
     { data: { app: { rows: [{ id: 'a', name: 'Ann' }] } } },
   ),
   C(
-    'render.handler.reset-local-not-scope',
-    '$resetLocal naming anything but $scope resets nothing (and a validator refuses it)',
+    'render.handler.reset-local-field',
+    '$resetLocal naming a field puts that field back to its initial and leaves the others',
     {
       type: 'Column',
       $localState: { a: { type: 'string', initial: 'a0' }, b: { type: 'number', initial: 0 } },
@@ -1225,6 +1405,43 @@ export const RENDER_CASES: RenderCase[] = [
     {
       steps: [
         { op: 'click', target: 'change' },
+        { op: 'click', target: 'reset' },
+      ],
+    },
+  ),
+  C(
+    'render.handler.reset-local-field-touched',
+    '$resetLocal naming a field reaches it in an enclosing scope, clears its touched flag and drops its URL parameter',
+    {
+      type: 'Column',
+      $localState: {
+        name: {
+          type: 'string',
+          initial: '',
+          syncParam: 'name',
+          validate: [{ rule: 'minLength', value: 3, message: 'Too short' }],
+        },
+        other: { type: 'string', initial: 'kept', syncParam: 'other' },
+      },
+      children: [
+        {
+          type: 'Column',
+          $localState: { inner: { type: 'number', initial: 0 } },
+          children: [
+            button('fill', [
+              { $setLocal: 'name', value: 'Ab' },
+              { $setLocal: 'other', value: 'changed' },
+              { $touch: 'name' },
+            ]),
+            button('reset', { $resetLocal: 'name' }),
+            text({ $: "'[' + error('name') + '] ' + touched('name') + ' ' + local.other" }),
+          ],
+        },
+      ],
+    },
+    {
+      steps: [
+        { op: 'click', target: 'fill' },
         { op: 'click', target: 'reset' },
       ],
     },
@@ -1386,4 +1603,69 @@ export const RENDER_CASES: RenderCase[] = [
       text('after'),
     ],
   }),
+
+  /* ── a space not held ───────────────────────────────────────────────────────────────────── */
+  C(
+    'render.space-gate.unjoined',
+    'a space whose id no held dataset answers to, once they are known, draws the host’s gate in place of the template',
+    SPACE_TEMPLATE,
+    { start: '/space/s1/posts', spaceGate: { heldKnown: true, held: false, node: GATE } },
+  ),
+  C(
+    'render.space-gate.not-we-space',
+    'a held dataset on screen that is not a WE space draws the host’s gate in place of the template',
+    SPACE_TEMPLATE,
+    { start: '/space/s1/posts', spaceGate: { heldKnown: true, held: true, onScreen: { weSpace: false }, node: GATE } },
+  ),
+  C(
+    'render.space-gate.unknown-draws-nothing',
+    'while the held datasets are unknown and nothing is on screen, neither the gate nor the template is drawn',
+    SPACE_TEMPLATE,
+    { start: '/space/s1/posts', spaceGate: { heldKnown: false, held: false, node: GATE } },
+  ),
+  C(
+    'render.space-gate.no-space-template-mounts',
+    'under the gate no space template mounts, so none of its queries is asked — the root’s or a route’s',
+    SPACE_TEMPLATE,
+    { start: '/space/s1/posts', spaceGate: { heldKnown: true, held: false, node: GATE } },
+  ),
+  C(
+    'render.space-gate.we-space-draws-template',
+    'a WE space on screen draws the template, its queries asked — the counter the gate holds at nothing',
+    SPACE_TEMPLATE,
+    { start: '/space/s1/posts', spaceGate: { heldKnown: true, held: true, onScreen: { weSpace: true }, node: GATE } },
+  ),
+  C(
+    'render.routes.leave-guard',
+    "a mounted node's leaveGuard is held while it is mounted and active while `when` is truthy, read in its own scope; leaving its route lets it go",
+    {
+      type: 'Column',
+      leaveGuard: { when: { $: 'app.uploading' } },
+      children: [{ type: '$routes' }],
+      routes: [
+        {
+          path: '/',
+          type: 'Column',
+          $localState: { draft: { type: 'string', initial: '' } },
+          leaveGuard: { when: { $: "local.draft != ''" }, message: 'Your note is not saved.' },
+          children: [
+            {
+              type: 'input',
+              props: { 'data-case': 'draft', onInput: { $setLocal: 'draft', value: { $: 'event.target.value' } } },
+            },
+          ],
+        },
+        { path: '/elsewhere', type: 'Column', children: [text('elsewhere')] },
+      ],
+    },
+    {
+      data: { app: { uploading: false } },
+      steps: [
+        { op: 'input', target: 'draft', value: 'half a thought' },
+        { op: 'data', store: 'app', member: 'uploading', value: true },
+        { op: 'navigate', to: '/elsewhere' },
+        { op: 'data', store: 'app', member: 'uploading', value: false },
+      ],
+    },
+  ),
 ];

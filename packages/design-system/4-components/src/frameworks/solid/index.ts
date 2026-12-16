@@ -6,6 +6,34 @@ export {
   type CollapsedContentProps,
 } from '../../components/layout/CollapsedContent/CollapsedContent.solid';
 export { Column, type ColumnProps } from '../../components/layout/Column/Column.solid';
+export {
+  CaptureBar,
+  type CaptureBarFiles,
+  type CaptureBarKind,
+  type CaptureBarProps,
+  type CaptureBarWords,
+  clock as captureClock,
+} from '../../components/media/CaptureBar/CaptureBar.solid';
+export {
+  type GestureEffect,
+  type GestureEvent,
+  type GesturePhase,
+  type GestureState,
+  step as captureGestureStep,
+} from '../../components/media/CaptureBar/gesture';
+export {
+  CapturePad,
+  type CapturePadFiles,
+  type CapturePadKind,
+  type CapturePadProps,
+} from '../../components/media/CapturePad/CapturePad.solid';
+export {
+  Deck,
+  type DeckMove,
+  type DeckProps,
+  type DeckView,
+  pausePlaying,
+} from '../../components/layout/Deck/Deck.solid';
 export { Grid, type GridProps } from '../../components/layout/Grid/Grid.solid';
 export { Row, type RowProps } from '../../components/layout/Row/Row.solid';
 
@@ -44,6 +72,8 @@ export {
   type CodeEditorProps,
 } from '../../components/data/CodeEditor/CodeEditor.solid';
 export { Calendar, type CalendarEvent, type CalendarProps } from '../../components/data/Calendar/Calendar.solid';
+export { RecordForm, RecordFormHostContext } from '../../components/data/RecordForm/RecordForm.solid';
+export type { RecordFormLink, RecordFormProps } from '../../components/data/RecordForm/RecordForm.types';
 
 // Feedback
 export {

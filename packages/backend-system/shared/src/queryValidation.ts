@@ -7,8 +7,10 @@
  * Assumes the manifest itself is already valid (see `validateManifest`); this validates the *query*
  * against it. Structural IR validity (shape/operators) is `validateQueryIR` — run that first.
  */
+import type { Aggregation, Filter, IncludeMap, QueryIR, Scope, SortKey } from '@we/query';
+
 import type { EntityManifest, EntitySchema } from './manifest';
-import type { Aggregation, Filter, IncludeMap, IRError, QueryIR, Scope, SortKey } from './queryIR';
+import type { IRError } from './queryIRSchema';
 
 function propExists(entity: EntitySchema, name: string): boolean {
   return name === 'id' || name in entity.properties;

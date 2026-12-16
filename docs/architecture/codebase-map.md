@@ -1,8 +1,8 @@
 # WE Architecture
 
-The depth companion to the **Architecture Orientation** section in `CLAUDE.md` (and the other
-generated IDE reference files). That orientation is the always-loaded map; this doc holds the
-detail that doesn't need to sit in every agent's context.
+The depth companion to the **Architecture Orientation** section in the root `AGENTS.md` and the
+package map in `packages/AGENTS.md`. Those are the map agents load; this doc holds the detail that
+doesn't need to sit in every agent's context.
 
 > This file is **hand-maintained** — it is _not_ auto-generated. Update it directly. The concise
 > orientation lives in `packages/ai-context/src/fragments/architecture.ts`; keep the two in sync
@@ -43,15 +43,15 @@ WE's data layer is [AD4M](https://ad4m.dev): agent-centric, local-first, peer-to
 - **Agent / DID** — user identity; `sessionStore.me.did` (prefer the `$me` token in schemas).
 - **Perspective / dataset** — a local knowledge graph (links/triples). The codebase says
   **dataset** at the contract layer (`DatasetStore`, `currentDataset`) and perspective at the AD4M
-  layer; every Space is backed by one. `datasetStore.currentDataset` = the active dataset;
-  `datasetStore.rootDataset` = we-root, the app's configuration (AgentSettings, Template,
-  installed templates/themes); `datasetStore.personalDataset` = we-personal, the agent's own things
+  layer; every Space is backed by one. `currentDataset` = the active dataset;
+  `weApp.spaces.rootDataset` = we-root, the app's configuration (AgentSettings, Template,
+  installed templates/themes); `weApp.spaces.personalDataset` = we-personal, the agent's own things
   (notes, the Pocket) with the ordinary space schema. Both chrome tier. See
   `packages/app-shell/src/shared/systemDatasets.ts`.
 - **Neighbourhood** — a _shared_ perspective, synced peer-to-peer via Holochain. A shared Space is
   a neighbourhood.
 - **SDNA (Social DNA)** — SHACL schemas installed into a perspective defining its data model. WE's
-  models are SDNA-typed. `spaceStore.initializeAsWeSpace` installs WE's Space SDNA into a
+  models are SDNA-typed. `weApp.spaces.initializeAsWeSpace` installs WE's Space SDNA into a
   foreign/joined perspective (e.g. one synced in from Flux) so WE can read/write it.
 - **Expression / Language** — content addressed by a URL, stored/retrieved via a Language plugin
   (e.g. image uploads → FILE_STORAGE_LANGUAGE → an expression URL published to a perspective).
@@ -62,7 +62,10 @@ WE's data layer is [AD4M](https://ad4m.dev): agent-centric, local-first, peer-to
 The Solid app (`@we/app-shell`) reaches AD4M through the **backend contract** rather than
 directly: `@we/backend-shared` declares the ports (`DataSource` + `QueryAdapter`, ephemeral,
 presence, transcription, model manifest), `@we/backend-ad4m` implements them against the executor,
-and `@we/backend-inmemory` is the reference implementation the boot tests run against.
+and `@we/backend-inmemory` is the reference implementation the boot tests run against. The query
+language the ports speak (the IR and its compiler, `QueryAdapter` and its planning, routing, live
+queries) is `@we/query`, which has no dependencies so a graph seed or a store can describe a read
+without the backend contract, and is imported from there by everything that speaks it.
 `@we/backend-conformance` holds one suite of the contract's behaviour that every backend runs: the
 in-memory one in its ordinary tests, the AD4M one against a real executor (`test:live`).
 Stores (`sessionStore`, `datasetStore`, `spaceStore`, …) sit above the ports and expose reactive
@@ -71,9 +74,15 @@ state to schemas. The renderer, the design system and the module contract never 
 
 The stores are in `app-shell/src/shared/stores/`, every one written against the reactivity port, and
 `composeStores` (`shared/composeStores.ts`, called by `BootController`) composes them once, each given
-the stores it reads. The three largest are an
+the stores it reads. The largest are an
 interface and a composition over parts, one per job (`stores/space/`, `stores/shell/`,
-`stores/records/`), so a template still reads `spaceStore.x`. Components reach them with
+`stores/layout/`, `stores/policy/`, `stores/records/`, `stores/template/`, `stores/runtime/`), so a
+template still reads `spaceStore.x`.
+The workflow store is composed over `stores/workflow/`: one watch per workflow, built before the space
+store, and the space's task states as a workflow, which the space store builds and fronts. The
+interpretation store is composed over `stores/interpretation/`: what each space extracts and the
+extraction runtime, which the space store builds and fronts too.
+What every safety prompt is waiting on is held once, by the host's prompts (`stores/prompts.ts`). Components reach them with
 `useStore` (`frameworks/solid/stores/`, the only Solid piece). The pure algorithms a second host has
 to agree with — board arrangement, tree ranks, connection keys, the dock layout, block flattening —
 are kernels with recorded vectors (`app-shell/src/shared/kernels/`, `flattenBlocks` in
@@ -98,7 +107,7 @@ A **Template** is a JSON schema (a tree of nodes). Rendering:
    (`<For>` / `<Show>` / `<Dynamic>` / router outlet).
 
 The full authoring surface (operators, components, tokens, models, stores) is documented in the
-generated schema reference (the bulk of `CLAUDE.md`).
+generated schema reference (see the reference index in the root `AGENTS.md`).
 
 ## Framework-agnosticism strategy
 
@@ -136,8 +145,17 @@ where a theme reaches, how to extend it and what it deliberately cannot do is
 expander/layout/behaviour contracts and address scheme), `@we/graph-core` (the neutral engine —
 store, spatial index, camera, expansion state, pointer behaviours), `@we/graph-expanders` and
 `@we/graph-layouts` (first-party plugins), and `@we/graph-solid` (the Solid adapter). Its data
-binding into the app lives at `packages/app-shell/src/frameworks/solid/components/GraphHost.tsx`.
+binding into the app lives at `packages/app-shell/src/frameworks/solid/components/GraphHost.tsx`, and
+its reads go through `createGraphDataHost` (`app-shell/src/shared/graphDataHost.ts`), routed to the
+backend like any `$query`.
 See `packages/graph-system/README.md` for the decisions worth knowing before changing anything.
+
+## Visualisation system
+
+`packages/vis-system/` is the chart engine behind `VisChart`: `@we/vis-core` (the spec grammar, scales
+and the layout to a neutral scene) and `@we/vis-solid` (the SVG/canvas renderer). The Charts module,
+`@we/module-vis`, contributes the component, its catalogue and parts. See
+[`visualisation.md`](visualisation.md).
 
 ## The two fragment kits
 
@@ -176,13 +194,16 @@ beside the canonical fields. Content is data, never evaluated.
 every save because reading a post is one file read rather than a hydration per block, and
 regenerable from the models (`loadBlocks`). Nothing is rewritten in place.
 
-**Save.** The composer's `onSave` hands `spaceStore.createPost` / `updatePost` a
-`ContentDocument` — `{ blocks, base }`, where `base` is the keys of the blocks that were loaded.
-`writePost` uploads file assets, plans each block's id, encodes the blob, the `textContent` search
-index and the mentions, and runs `core.createPost`, which writes the root, its blocks and the
-`we://mention` edges as one operation. `reconcileBlocks` updates blocks whose key survived, creates the
-rest, and computes removals against `base` rather than current state, so a block another agent
-added mid-edit is kept. It refuses any collection whose `mode` is not `document`.
+**Save.** The composer writes the post itself (`saveComposition`, with what the host lends it as
+`BlockHostProvider`'s `writes`): the template says only what it is and where it goes (`kind`,
+`container` / `respondsTo`, or `post` for an edit). A new post: `planPost` uploads file assets, plans
+each block's id, encodes the blob, the `textContent` search index and the mentions, and the composer
+runs `core.createPost`, which writes the root, its blocks and the `we://mention` edges as one
+operation. An edit: `preparePostEdit` reads the blocks stored now and the kernel `planPostEdit` works
+out what changed, what is new, the order and what the author took out — against `base`, the keys of
+the blocks that were loaded, so a block another agent added mid-edit is kept — and `core.updatePost`
+writes it as one. An edit of a block the person may not edit is left out, and they are told. It
+refuses any collection whose `mode` is not `document`.
 
 **The editor** (`block-solid/src/editor/`). One ProseMirror document per composition, the schema
 built from the block registry: text containers are textblocks, registered blocks are atoms with

@@ -265,7 +265,7 @@ describe('checking a starter', () => {
 
   it('refuses a key nothing reads, and a policy that is not one', () => {
     expect(starterProblems({ id: 'x', roles: {} } as unknown as SpaceStarter, vocabulary)).toEqual([
-      'roles is not part of a starter (id, name, description, icon, settings, records, landmarks, policy, input)',
+      'roles is not part of a starter (id, name, description, icon, settings, records, landmarks, policy, input, template)',
     ]);
     expect(starterProblems({ id: 'x', policy: 'closed' } as unknown as SpaceStarter, vocabulary)).toEqual([
       'policy must be "open" or "community": closed',
@@ -282,7 +282,7 @@ describe('checking a starter', () => {
     const withStarters = seedBundlePieces.filter((pieces) => pieces.starters.length);
     expect(withStarters.map((pieces) => pieces.bundleId)).toContain('coasys');
     for (const pieces of withStarters) {
-      const templates = new Set([...(seed.templates ?? []), ...pieces.shells.map((t) => t.id)]);
+      const templates = new Set([...(seed.templates ?? []), ...pieces.spaceTemplates.map((t) => t.id)]);
       for (const starter of pieces.starters) {
         expect(unreferencedIds(starter)).toEqual([]);
         expect(starterProblems(starter, { ...vocabulary, templates, modules: new Set(modules) })).toEqual([]);

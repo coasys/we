@@ -1,6 +1,7 @@
 import type { EntityManifestEntry, EntityManifestProperty } from '@we/backend-ad4m';
 import { toNeutralManifest } from '@we/backend-ad4m';
-import { type QueryIR, validateManifest, validateQueryAgainstManifest } from '@we/backend-shared';
+import { validateManifest, validateQueryAgainstManifest } from '@we/backend-shared';
+import { type QueryIR } from '@we/query';
 import { describe, expect, it } from 'vitest';
 
 // Terse builder for an AD4M-side property (only the fields under test vary).
@@ -54,7 +55,6 @@ describe('toNeutralManifest', () => {
     expect(manifest.entities.Post.properties).toEqual({
       title: { type: 'string', required: true },
       content: { type: 'string' },
-      createdAt: { type: 'string' },
       coverImage: { type: 'string' }, // uri without sh:class → string scalar
       comments: { type: 'string' }, // untyped collection edge → string scalar (can't be include-d anyway)
     });

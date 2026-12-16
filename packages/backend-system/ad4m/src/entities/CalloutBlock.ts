@@ -8,9 +8,9 @@ import { Flag, Model, Property } from '@coasys/ad4m';
 
 import { WeNode } from './WeNode';
 
-@Model({ name: 'CalloutBlock' })
+@Model({ name: 'CalloutBlock', namespace: 'we://' })
 export class CalloutBlock extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://callout_block' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://CalloutBlock' })
   flag: string = '';
 
   @Property({ through: 'we://text' })
@@ -27,6 +27,6 @@ export class CalloutBlock extends WeNode {
   @Property({ through: 'we://icon' })
   icon: string = '';
 
-  @Property({ through: 'we://version' })
+  @Property({ through: 'we://version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   version: number = 0;
 }

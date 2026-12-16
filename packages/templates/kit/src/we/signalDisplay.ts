@@ -1,6 +1,7 @@
 import { helpTip } from '@we/schema-kit';
 import type { SchemaNode } from '@we/schema-shared';
 
+import { holdThenReact, REACTIONS_BY_USE } from './reactionOrder.ts';
 import { createSignalTypeModal } from './signalTypeForm.ts';
 import { HAS_OFFERED_SIGNAL_TYPES, OFFERED_SIGNAL_TYPES } from './signalTypes.ts';
 
@@ -192,7 +193,8 @@ const everything = (record: string) => `filter(${record}.signals, { author: { no
  * Off the overlaid list, not the raw one: a heart that fills a second after its count moves reads
  * as somebody else's reaction arriving rather than as your own registering.
  */
-const mineOfType = (record: string, as: string) => `count(filter(${forType(record, as)}, { author: me.did }))`;
+const mineOfType = (record: string, as: string) =>
+  `count(filter(${forType(record, as)}, { author: identity.ownDids }))`;
 
 /**
  * The set of types this display draws, which is the whole of what `showUnused` decides.
@@ -219,10 +221,19 @@ function typeSet(opts: Resolved): string {
  * from a row with space for four.
  */
 function typesShown(opts: Resolved, limit?: number): string {
-  return `signalTypesByUse({ of: ${opts.record}.id, types: ${typeSet(opts)}, signals: ${opts.record}.signals, muted: identity.mutedDids${
-    limit === undefined ? '' : `, limit: ${limit}`
-  } })`;
+  return REACTIONS_BY_USE({ ...byUse(opts), ...(limit === undefined ? {} : { limit }) });
 }
+
+/**
+ * What the order is worked out from, for the row and for the press that holds it: the same call, so
+ * the order held is the order drawn. The held order keeps the pressed row still — see `reactionOrder`.
+ */
+const byUse = (opts: Resolved) => ({
+  recordId: `${opts.record}.id`,
+  types: typeSet(opts),
+  signals: `${opts.record}.signals`,
+  muted: 'identity.mutedDids',
+});
 
 /**
  * The same selection, for counting rather than drawing.
@@ -355,11 +366,11 @@ function control(opts: Resolved, as: string): SchemaNode {
       ...(opts.size && { size: opts.size }),
       signalType: { $: as },
       signals: { $: forType(opts.record, as) },
-      myDid: { $: 'me.did' },
+      myDids: { $: 'identity.ownDids' },
       ...(opts.readOnly
         ? {}
         : {
-            onSignal: giveSignal(`${opts.record}.id`, `${as}.id`),
+            onSignal: holdThenReact(byUse(opts), giveSignal(`${opts.record}.id`, `${as}.id`)),
           }),
     },
   };
@@ -390,10 +401,9 @@ function mark(opts: Resolved, as: string): SchemaNode {
         ? {
             // A toggle is on or off, so its press is its whole vocabulary: give the type's top of
             // range, or take it back. `arg` is not available — nothing emitted a value.
-            onPress: giveSignal(
-              `${opts.record}.id`,
-              `${as}.id`,
-              `(${mineOfType(opts.record, as)} ? null : ${as}.rangeMax)`,
+            onPress: holdThenReact(
+              byUse(opts),
+              giveSignal(`${opts.record}.id`, `${as}.id`, `(${mineOfType(opts.record, as)} ? null : ${as}.rangeMax)`),
             ),
           }
         : {}),
@@ -485,7 +495,7 @@ const SEARCH = 'reactorSearch';
 
 /** Who reacted with this type, joined to their faces and names — see the `reactors` host function. */
 const reactorsOf = (record: string, as: string, search?: string) =>
-  `reactors({ signals: ${forType(record, as)}, profiles: identity.profiles, me: me.did${
+  `reactors({ signals: ${forType(record, as)}, profiles: identity.profiles, me: identity.ownDids${
     search ? `, search: local.${search}` : ''
   } })`;
 
@@ -1216,7 +1226,7 @@ function totalMark(opts: Resolved): SchemaNode {
     props: {
       icon: 'smiley',
       count: { $: `signalTally({ signals: ${everything(opts.record)} })` },
-      mine: { $: `count(filter(${opts.record}.signals, { author: me.did }))` },
+      mine: { $: `count(filter(${opts.record}.signals, { author: identity.ownDids }))` },
       ...(opts.size && { size: opts.size }),
       label: 'Reactions',
       ...(opts.readOnly ? {} : { onPress: { $setLocal: MODAL_OPEN, value: true } }),

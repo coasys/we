@@ -9,7 +9,7 @@
  * host knows where launchers go and can keep them from colliding.
  *
  * So a module gives a panel an `icon` — or declares a `launchers` entry for a verb that is not a
- * panel — and contributes no chrome for it. `spaceStore.moduleLaunchers` lists them all, in
+ * panel — and contributes no chrome for it. `shell.moduleLaunchers` lists them all, in
  * registration order with the same id tiebreak the slot registry uses, so the rail cannot reshuffle
  * depending on which module loaded first.
  *
@@ -70,7 +70,7 @@ const IN_SPACE = { $: 'currentDataset' };
  * both; an external app or a shell overlay covers it, so there the pickers would be offering to
  * change something invisible.
  */
-const TEMPLATE_ON_SCREEN = { $: '!appStore.activeAppId && !shellStore.activeShellView' };
+const TEMPLATE_ON_SCREEN = { $: '!weApp.apps.activeAppId && !shell.activeView' };
 
 /**
  * The width every docked module panel should clear. Exported so panels stay in step with the rail.
@@ -116,21 +116,21 @@ export const CHROME_RAIL_WIDTH = '56px';
 const panelsToggle: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: `${IN_SPACE.$} && (shellStore.hasPanels || shellStore.panelsHidden)` },
+    condition: { $: `${IN_SPACE.$} && (weApp.layout.hasPanels || weApp.layout.panelsHidden)` },
     then: {
       type: '$if',
       props: {
-        condition: { $: 'shellStore.panelsHidden' },
+        condition: { $: 'weApp.layout.panelsHidden' },
         then: railButton({
           icon: 'eye',
           tooltip: 'Show panels (Ctrl+\\)',
           active: true,
-          onClick: { $invoke: 'shellStore.togglePanelsHidden' },
+          onClick: { $invoke: 'weApp.layout.togglePanelsHidden' },
         }),
         else: railButton({
           icon: 'eye-slash',
           tooltip: 'Hide panels (Ctrl+\\)',
-          onClick: { $invoke: 'shellStore.togglePanelsHidden' },
+          onClick: { $invoke: 'weApp.layout.togglePanelsHidden' },
         }),
       },
     },
@@ -141,13 +141,45 @@ const spaceSettingsLauncher: SchemaNode = {
   type: '$if',
   props: {
     condition: IN_SPACE,
-    then: railButton({
-      icon: 'gear',
-      tooltip: 'Space settings',
-      // Lit while its panel is up, exactly as a module launcher is — see `activeWhen` on those.
-      active: { $: 'shellStore.spaceSettingsOpen' },
-      onClick: { $invoke: 'shellStore.toggleSpaceSettings' },
-    }),
+    then: {
+      ...railButton({
+        icon: 'gear',
+        tooltip: 'Space settings',
+        // Lit while its panel is up, exactly as a module launcher is — see `activeWhen` on those.
+        active: { $: 'shell.spaceSettingsOpen' },
+        onClick: {
+          $if: {
+            condition: { $: 'shell.spaceSettingsOpen' },
+            then: { $invoke: 'shell.closeSpaceSettings' },
+            else: { $invoke: 'shell.openSpaceSettings' },
+          },
+        },
+      }),
+      // What the space's assistant points at it by (`point_at`'s `space_settings_button`).
+      key: 'space-settings',
+    },
+  },
+};
+
+/**
+ * The space's assistant, beside the gear: the way to ask for a change to the space in words, which
+ * is the same kind of thing as the settings beside it. Chrome rather than a module launcher for the
+ * gear's reason — it can rebuild the space, so a deployment where it could be uninstalled is one
+ * where a space could be talked into a state its assistant cannot reach.
+ */
+const assistantLauncher: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: IN_SPACE,
+    then: {
+      ...railButton({
+        icon: 'magic-wand',
+        tooltip: 'Assistant',
+        active: { $: 'shell.assistantOpen' },
+        onClick: { $invoke: 'shell.toggleAssistant' },
+      }),
+      key: 'assistant',
+    },
   },
 };
 
@@ -170,25 +202,33 @@ const spaceSection: SchemaNode = {
           type: '$each',
           // Registration order, which is the seed's `modules` order — so a deployment arranges its
           // own rail. See `docs/getting-started/seed-system.md`, which now says so.
-          props: { items: { $: 'spaceStore.moduleLaunchers' }, as: 'mod' },
+          props: { items: { $: 'shell.moduleLaunchers' }, as: 'mod' },
           children: [
-            railButton({
-              icon: { $: 'mod.icon' },
-              tooltip: { $: 'mod.label' },
-              // Highlighted while the module reports itself open, which is what makes the rail read
-              // as a set of tabs rather than a row of buttons — and only while its panel is in
-              // sight. A lit button says pressing it puts the panel away; for a panel stacked behind
-              // another tab, folded, or collapsed to its edge, pressing brings it forward instead,
-              // and the button should not promise the opposite. See `launchModule`.
-              active: { $: 'mod.active && !mod.concealed' },
-              // A spinner while the module has work running behind the panel — an interpretation pass
-              // somebody else started. This replaced a square in the call bar, which only existed
-              // during a call; the rail is where the panel is opened from and outlives the call.
-              busy: { $: 'mod.busy' },
-              // The id is passed rather than a path: `$invoke` resolves a literal string, so a rail
-              // iterating over modules cannot build `modules.<id>.<method>` itself.
-              onClick: { $invoke: 'spaceStore.launchModule', args: [{ $: 'mod.id' }] },
-            }),
+            {
+              ...railButton({
+                icon: { $: 'mod.icon' },
+                tooltip: { $: 'mod.label' },
+                // Highlighted while the module reports itself open, which is what makes the rail read
+                // as a set of tabs rather than a row of buttons — and only while its panel is in
+                // sight. A lit button says pressing it puts the panel away; for a panel stacked behind
+                // another tab, folded, or collapsed to its edge, pressing brings it forward instead,
+                // and the button should not promise the opposite. See `launchModule`.
+                active: { $: 'mod.active && !mod.concealed' },
+                // A spinner while the module has work running behind the panel — an interpretation pass
+                // somebody else started. This replaced a square in the call bar, which only existed
+                // during a call; the rail is where the panel is opened from and outlives the call.
+                busy: { $: 'mod.busy' },
+                // The id is passed rather than a path: `$invoke` resolves a literal string, so a rail
+                // iterating over modules cannot build `modules.<id>.<method>` itself.
+                onClick: { $invoke: 'shell.launchModule', args: [{ $: 'mod.id' }] },
+              }),
+              /*
+                One key for every module button: a key is a literal, so the space's assistant finds
+                one (`point_at`'s `panel:<id>`) by where it comes among them, which is its place
+                in `shell.moduleLaunchers`.
+              */
+              key: 'module-launcher',
+            },
           ],
         },
       ],
@@ -208,7 +248,7 @@ const dividerAfterLaunchers: SchemaNode = {
   // is always below this one.
   type: '$if',
   props: {
-    condition: { $: 'count(spaceStore.moduleLaunchers)' },
+    condition: { $: 'count(shell.moduleLaunchers)' },
     then: { type: 'we-divider', props: { width: '100%', my: '100' } },
   },
 };
@@ -217,7 +257,7 @@ const dividerBeforeSettings: SchemaNode = {
   // Only when the pickers are above it and the gear below.
   type: '$if',
   props: {
-    condition: { $: 'currentDataset && !appStore.activeAppId && !shellStore.activeShellView' },
+    condition: { $: 'currentDataset && !weApp.apps.activeAppId && !shell.activeView' },
     then: { type: 'we-divider', props: { width: '100%', my: '100' } },
   },
 };
@@ -264,7 +304,7 @@ export const chromeRail: SchemaNode = {
       it rendered — which is the same reason the dividers name what is on both sides of them.
     */
     condition: {
-      $: "sessionStore.bootState == 'ready' && (currentDataset || (!appStore.activeAppId && !shellStore.activeShellView))",
+      $: "weApp.session.bootState == 'ready' && (currentDataset || (!weApp.apps.activeAppId && !shell.activeView))",
     },
     then: {
       type: 'Column',
@@ -294,7 +334,7 @@ export const chromeRail: SchemaNode = {
           nothing.
 
           A maximised panel is not among the collisions, and briefly was: this used to drop below its
-          titlebar so it stayed reachable over the top of one. The rail hides instead — see `styles`
+          titlebar so it stayed reachable over the top of one. The rail hides instead — see `display`
           below — because full screen means the app's own furniture is gone.
 
           The band is this rail's alone, which is why it is not folded into `--we-chrome-top`: every
@@ -352,8 +392,11 @@ export const chromeRail: SchemaNode = {
           un-maximise button that recover it. Hidden rather than dropped below the titlebar, which
           was the first answer: full screen means the app's own furniture is gone, and the way back
           is the panel's titlebar and the Escape key.
+
+          The same while a cover has the whole window (`data-we-covers-window="window"`, a phone's
+          thread): the frame's bands are the cover's then, and this rail's 56px is one of them.
         */
-        styles: { $: "shellStore.panelMaximised ? { display: 'none' } : null" },
+        display: { $: "weApp.layout.panelMaximised || weApp.layout.chromeCovered ? 'none' : 'flex'" },
         transition: 'right var(--we-chrome-transition, 300ms) ease, top var(--we-chrome-transition, 300ms) ease',
       },
       /*
@@ -369,6 +412,7 @@ export const chromeRail: SchemaNode = {
         designSection,
         dividerBeforeSettings,
         panelsToggle,
+        assistantLauncher,
         spaceSettingsLauncher,
       ],
     },

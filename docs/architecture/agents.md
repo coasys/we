@@ -77,12 +77,18 @@ Declared operations are WE's in the same sense. A vote, a board with its columns
 blocks: which records such a write makes and how they link is a WE convention, and an operation is
 that convention written down as data ([capabilities-and-surfaces.md](capabilities-and-surfaces.md)).
 So the data toolset offers them as `list_operations` and `run_operation`, and runs them through the
-same runner a template's press reaches, with the person as invoker. `create_record` does too, for an
+`invoke` its host injects — the host's own `operations.invoke`, the one a template's press reaches —
+with the person as invoker, so an agent's write is queued behind the person's own presses and drawn
+before it lands. `update_record` is the app's own `core.editRecord` through the same `invoke`, and
+answers a refusal with the write check's reason. `create_record` does too, for an
 entity whose creation has rules: a reaction goes through `core.upsertSignal` (one per person per
 type) and an involvement through `core.setInvolvement`, by a table in the toolset mapping each such
 entity to its operation, so an agent's record meets the rules a person's press does. The tool lists what each
 operation may write from its definition, and asks the person before one that deletes, in words
-worked out from its effects rather than the model's account of them.
+worked out from its effects rather than the model's account of them. A task's state that asks for
+agreement is moved with `move_record`, over the host's `workflows.move`: the ask is the person's vote, so the
+tool asks them first ("…? This counts as your vote."), and a `status` written with `update_record` into
+such a state is refused by the write check like any other.
 
 Which side is decided by what the backend provides. A backend that runs agents provides the `agents`
 port; one built before it could answers `AgentUnavailableError`, and the request falls back to WE's
@@ -101,8 +107,9 @@ They need the backend's agent to be able to pause and ask the client, which it c
 Every write an agent makes goes out as the person, with the person's permissions, so letting an agent
 write adds no authority: it only stops narrowing what the agent may do. In WE's own conversation the
 write goes through the same write path as any other, so the space's policy judges it
-([space-policy.md](space-policy.md)). An agent the backend runs writes through the backend's own path,
-so policy has to be enforced there too before such an agent is given records to write.
+([space-policy.md](space-policy.md)). An agent the backend runs, a bot included, writes through the
+backend's own path and never meets WE's write check, so the policy has to be enforced there: the
+executor will check writes.
 
 What an agent writes is marked as a model's (`packages/entities/CONVENTIONS.md`, "What a model
 made"). In WE's own conversation the host gives the data tools the conversation's `ModelRun`

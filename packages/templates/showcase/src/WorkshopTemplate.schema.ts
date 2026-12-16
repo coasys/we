@@ -58,18 +58,24 @@ import type { RouteSchema, SchemaNode, SchemaProp, TemplateSchema } from '@we/sc
 // `field` and `formModal` through the template kit rather than `@we/schema-kit`: this package
 // depends on the former, which re-exports them, and on the latter not at all.
 import {
+  ADDRESS_FLOW,
   anchorScope,
   answerButton,
   askWhatGoesHere,
   BACK_TO_CHOOSER,
+  canvasDelete,
   canvasEditing,
   canvasSeedOptions,
+  canvasUndo,
+  canvasUndoButtons,
   CARD_LOCALS,
   CHANGED,
+  deletePost,
   emptyState,
   field,
   FLOWS_LOCALS,
   formModal,
+  heldRecordForm,
   inspectorPanel,
   kindGlyph,
   landmark,
@@ -84,9 +90,9 @@ import {
   peopleAtPath,
   peopleFilter,
   peopleRow,
-  recordFormModal,
   scopeLens,
   signalDisplay,
+  SPACE_BOARD_ARGS,
   suggestedChanges,
   SUGGESTION_STYLES,
   SUGGESTIONS_HIDDEN,
@@ -187,6 +193,8 @@ const CALL = { $: CALL_EXPR };
  */
 const SPACE_CANVAS_EXPR = `${landmark('canvas')} ?? ''`;
 const SPACE_CANVAS = { $: SPACE_CANVAS_EXPR };
+/** The canvas's undo, for the buttons outside it. The graph's own key presses the tree's while it is one. */
+const UNDO = canvasUndo(SPACE_CANVAS);
 
 /**
  * Everything that could be extracted here — every type, whether or not any call has it ticked now.
@@ -195,7 +203,7 @@ const SPACE_CANVAS = { $: SPACE_CANVAS_EXPR };
  * must not take what that call already found off them, and neither should a kind only one call
  * ever looked for.
  */
-const INTERPRETABLE = { $: 'shapeStore.interpretationCandidates' };
+const INTERPRETABLE = { $: 'recordTypes.interpretable' };
 
 /**
  * The scope lens: the space's views picking out what one conversation produced.
@@ -218,7 +226,7 @@ const INTERPRETABLE = { $: 'shapeStore.interpretationCandidates' };
 const SCOPE_PARAM = 'scope';
 const SCOPE = `navigation.params.${SCOPE_PARAM}`;
 /** The record the scope names, or empty for none. */
-const SCOPE_RECORD = `(${SCOPE} == 'call' ? (${CALL_EXPR}) : ${SCOPE} == 'space' ? spaceStore.root : ${SCOPE} ? ${SCOPE} : '')`;
+const SCOPE_RECORD = `(${SCOPE} == 'call' ? (${CALL_EXPR}) : ${SCOPE} == 'space' ? spaceSettings.currentSpace.root : ${SCOPE} ? ${SCOPE} : '')`;
 const FROM_PARAM = 'from';
 const FROM_MODE = `navigation.params.${FROM_PARAM}`;
 const FROM_DIM = `(${SCOPE_RECORD}) && ${FROM_MODE} == 'dim'`;
@@ -1068,52 +1076,7 @@ const historyPill: SchemaNode = {
         // title next to it is giving up.
         flexShrink: '0',
       },
-      children: [
-        {
-          type: 'we-tooltip',
-          props: {
-            placement: 'bottom',
-            content: {
-              $: "recordStore.canvasHistory.undoLabel ? `Undo ${recordStore.canvasHistory.undoLabel}` : 'Nothing to undo'",
-            },
-          },
-          children: [
-            {
-              type: 'we-button',
-              props: {
-                variant: 'ghost',
-                square: true,
-                label: 'Undo',
-                disabled: { $: '!recordStore.canvasHistory.canUndo' },
-                onClick: { $invoke: 'recordStore.undoCanvas', args: [SPACE_CANVAS] },
-              },
-              children: [{ type: 'we-icon', props: { name: 'arrow-u-up-left' } }],
-            },
-          ],
-        },
-        {
-          type: 'we-tooltip',
-          props: {
-            placement: 'bottom',
-            content: {
-              $: "recordStore.canvasHistory.redoLabel ? `Redo ${recordStore.canvasHistory.redoLabel}` : 'Nothing to redo'",
-            },
-          },
-          children: [
-            {
-              type: 'we-button',
-              props: {
-                variant: 'ghost',
-                square: true,
-                label: 'Redo',
-                disabled: { $: '!recordStore.canvasHistory.canRedo' },
-                onClick: { $invoke: 'recordStore.redoCanvas', args: [SPACE_CANVAS] },
-              },
-              children: [{ type: 'we-icon', props: { name: 'arrow-u-up-right' } }],
-            },
-          ],
-        },
-      ],
+      children: canvasUndoButtons(UNDO),
     },
   },
 };
@@ -1645,8 +1608,8 @@ const callsPanel: SchemaNode = {
                                 focusProps: { opacity: 1 },
                                 transition: 'opacity 200 ease-in-out',
                                 /*
-                                  No `confirmModal`: the host raises its own in front of every
-                                  destructive store action, and a panel is guarded like any other
+                                  No `confirmModal`: your own call is taken back unasked, and the
+                                  host raises its own in front of a moderator's delete, and a panel is guarded like any other
                                   part of the template. Grants — and the guard with them — follow
                                   *authorship*, not render site: `TemplatePanelBody` draws this
                                   content with the space bag inside a chrome-authored frame. A
@@ -1655,16 +1618,12 @@ const callsPanel: SchemaNode = {
                                 */
                                 onClick: [
                                   { $setLocal: 'deletingIsCurrent', value: { $: `call.id == (${CALL_EXPR})` } },
-                                  {
-                                    $invoke: 'spaceStore.deleteCollection',
-                                    args: [{ $: 'call.id' }],
-                                    // Only when the record just deleted is the one every other
-                                    // surface is reading. Deleting some other call must not move you
-                                    // off the one you are looking at.
-                                    onSuccess: [
-                                      { $if: { condition: { $: 'local.deletingIsCurrent' }, then: openLiveCall } },
-                                    ],
-                                  },
+                                  // Moving on only when the record just deleted is the one every
+                                  // other surface is reading. Deleting some other call must not move
+                                  // you off the one you are looking at.
+                                  deletePost({ post: 'call.id' }, [
+                                    { $if: { condition: { $: 'local.deletingIsCurrent' }, then: openLiveCall } },
+                                  ]),
                                 ],
                               },
                               children: [{ type: 'we-icon', props: { name: 'trash' } }],
@@ -1708,7 +1667,10 @@ const canvas: SchemaNode = {
           placements its own, the cards the space collection's children, suggestions marked, lines
           drawn and routed per canvas, the counts on each footer. See `canvasSeedOptions` in the kit.
         */
-        ...canvasSeedOptions({ canvas: SPACE_CANVAS, members: { id: { $: 'spaceStore.root' }, via: 'children' } }),
+        ...canvasSeedOptions({
+          canvas: SPACE_CANVAS,
+          members: { id: { $: 'spaceSettings.currentSpace.root' }, via: 'children' },
+        }),
         // The lens, hiding: only what the conversation in scope produced — the cards the dimming
         // rule below names, put away instead. See `SCOPE_PARAM`.
         hideWhere: FROM_LENS.hideWhere,
@@ -1949,6 +1911,7 @@ const canvas: SchemaNode = {
     */
     ...canvasEditing({
       canvas: SPACE_CANVAS,
+      treeOn: TREE_ON,
       afterConnect: [
         { $setLocal: 'inspecting', value: { $: 'result' } },
         { $setLocal: 'inspectingType', value: { $: "result ? 'Relationship' : ''" } },
@@ -1982,7 +1945,7 @@ const canvas: SchemaNode = {
       same benefits, that a reload comes back to the same card and the link can be sent.
 
       Two parameters rather than one, because a schema cannot ask what type an id is: `$query` needs
-      an entity, and so does `recordStore.displays`. The graph carries both on the payload, which is
+      an entity, and so does `recordTypes.displays`. The graph carries both on the payload, which is
       the reason `recordType` is on a single click at all.
     */
     /*
@@ -2148,26 +2111,19 @@ const canvasBody: Omit<RouteSchema, 'path'> = {
     // rather than in a panel, because a panel can be closed and this is the only way out of the mode.
     treeStrip({ below: CALL_CHROME_BAND.bottom, controls: [fromLensControl, vocabularyToggle] }),
     /*
-      Where a connection is actually written down.
-
-      Drawing a line between two cards sets `recordStore.pendingLink` and opens the record form on a
-      `Relationship` — and a form whose non-nullness mounts a modal needs something to mount it.
-      Nothing here did: the modal is placed by the *default* template's graph view, and this template
-      supplies its own canvas. So the drag completed, the store opened a draft, and the screen showed
-      nothing at all — the connection gesture looked like it had silently failed when what had
-      failed was the surface that asks about it.
-
+      The record form the chooser opens on a kind, held in this route's locals (`CARD_LOCALS`) and
+      saved through `ops.core.createRecord` onto the space's canvas at the point double-clicked.
       Above the canvas rather than inside it, for the reason the graph view gives: a graph is a
       transformed, zoomable surface and text entry on one is its own project, while what is being
       authored is a record and has nothing to do with where it will land.
 
-      No `onCreated`. The default's graph bumps a `revision` to force a reload; this canvas watches
-      the entity it draws connections from, so a new `Relationship` arrives on its own.
+      The kit's held form rather than a `RecordForm` node, for its Back: it goes to the chooser the
+      kind was picked from. No model picker: the kind was just chosen on the screen before. The
+      header's disc takes the kind's colour, as the chooser's card did — `kindGlyph` reads the
+      route's `typeStyles`. No `onCreated`: this canvas watches what it draws, so a new record
+      arrives on its own.
     */
-    // Back goes to the chooser a record was picked from; a drawn connection gets no Back button.
-    // No model picker: the kind was just chosen on the screen before. The header's disc takes the
-    // kind's colour, as the chooser's card did — `kindGlyph` reads the route's `typeStyles`.
-    recordFormModal({ back: BACK_TO_CHOOSER, entityPicker: false, iconColor: kindGlyph }),
+    heldRecordForm({ back: BACK_TO_CHOOSER, entityPicker: false, iconColor: kindGlyph }),
     // What goes here, a new note, and the selected note opened — see `WorkshopCards`.
     newThingChooser(SPACE_CANVAS),
     newNoteModal(SPACE_CANVAS),
@@ -2467,7 +2423,7 @@ const kanbanRoute: RouteSchema = {
                         props: {
                           gap: '200',
                           mt: '400',
-                          onClick: { $invoke: 'spaceStore.openBoardFor', args: ['', 'Everything'] },
+                          onClick: { $invoke: 'ops.core.makeSpaceBoard', args: [{ $: SPACE_BOARD_ARGS }] },
                         },
                         children: [{ type: 'we-icon', props: { name: 'kanban' } }, 'Make a board for this space'],
                       },
@@ -2488,7 +2444,7 @@ const kanbanRoute: RouteSchema = {
  * Who is on each event — the same host function the board's cards read, over the calendar's own
  * involvement query.
  */
-const ON_EVENTS = 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did })';
+const ON_EVENTS = 'involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids })';
 
 /** Whether anybody chosen in the people filter is going to, or might go to, the event named. */
 const MATCHES = (as: string) => `${ON_EVENTS}.byNode[${as}.id].dids.exists(d, d in local.calendarPeople)`;
@@ -2516,7 +2472,7 @@ const VISIBLE_EVENTS =
 const UNCONFIRMED_EVENT = (as: string) => `${as}.id in ${UNCONFIRMED}`;
 
 /** The event the inspector is open on — the same address the canvas and the board write. */
-const SELECTED_EVENT = "event.id == navigation.params.card && navigation.params.cardType == 'EventBlock'";
+const SELECTED_EVENT = "calendarEvent.id == navigation.params.card && navigation.params.cardType == 'EventBlock'";
 
 /** Faded, for an event nobody chosen is on while the filter dims. */
 const DIMMED = (as: string) =>
@@ -2526,7 +2482,7 @@ const DIMMED = (as: string) =>
  * The answers somebody can give to an event — going, maybe, not going, and whatever this community
  * has added — as the space names them.
  */
-const ANSWERS = `spaceStore.offeredInvolvementTypes.filter(k, k.reflexive && ('EventBlock' in k.appliesTo || !count(k.appliesTo)))`;
+const ANSWERS = `vocabulary.offeredInvolvementKinds.filter(k, k.reflexive && ('EventBlock' in k.appliesTo || !count(k.appliesTo)))`;
 
 /**
  * Answering an invitation, and who else has.
@@ -2799,7 +2755,7 @@ const eventList: SchemaNode = {
             startDate: { $: "local.day + 'T' + local.draftTime" },
             description: { $: 'local.draftDescription' },
           },
-          { parent: { id: { $: 'spaceStore.root' }, relation: 'children', entity: 'CollectionBlock' } },
+          { parent: { id: { $: 'spaceSettings.currentSpace.root' }, relation: 'children', entity: 'CollectionBlock' } },
         ],
       },
     }),
@@ -2819,7 +2775,7 @@ const eventList: SchemaNode = {
                 items: {
                   $: `local.day ? filter(${VISIBLE_EVENTS}, { startDate: { startsWith: local.day } }) : ${VISIBLE_EVENTS}`,
                 },
-                as: 'event',
+                as: 'calendarEvent',
               },
               children: [
                 {
@@ -2846,11 +2802,13 @@ const eventList: SchemaNode = {
                       treatment, because it is the same act on a different surface.
                     */
                     border: {
-                      $: `(${SELECTED_EVENT}) ? '1px solid accent' : (${UNCONFIRMED_EVENT('event')}) ? '1px dashed border-strong' : '1px solid border'`,
+                      $: `(${SELECTED_EVENT}) ? '1px solid accent' : (${UNCONFIRMED_EVENT('calendarEvent')}) ? '1px dashed border-strong' : '1px solid border'`,
                     },
                     ring: { $: `(${SELECTED_EVENT}) ? '0 0 0 1px var(--we-role-accent)' : ''` },
                     p: '400',
-                    opacity: { $: `(${DIMMED('event')}) ? 0.35 : (${UNCONFIRMED_EVENT('event')}) ? 0.75 : 1` },
+                    opacity: {
+                      $: `(${DIMMED('calendarEvent')}) ? 0.35 : (${UNCONFIRMED_EVENT('calendarEvent')}) ? 0.75 : 1`,
+                    },
                     transition: 'opacity 200 ease-in-out',
                     /*
                       Pressing an event opens it in the inspector, exactly as pressing a card on the
@@ -2864,7 +2822,10 @@ const eventList: SchemaNode = {
                       event under the wrong type for the instant between the two writes.
                     */
                     cursor: 'pointer',
-                    onClick: [{ $setLocal: 'pressedCard', value: true }, ...openRecord('event.id', 'EventBlock')],
+                    onClick: [
+                      { $setLocal: 'pressedCard', value: true },
+                      ...openRecord('calendarEvent.id', 'EventBlock'),
+                    ],
                   },
                   children: [
                     {
@@ -2880,13 +2841,16 @@ const eventList: SchemaNode = {
                               type: 'Row',
                               props: { gap: '200', ay: 'center', wrap: true },
                               children: [
-                                { type: 'we-text', props: { fontWeight: 'semibold', text: { $: 'event.title' } } },
+                                {
+                                  type: 'we-text',
+                                  props: { fontWeight: 'semibold', text: { $: 'calendarEvent.title' } },
+                                },
                                 // Where it came from, as the board's cards say it.
-                                modelMark({ as: 'event', extracted: 'event.extractedFrom' }),
+                                modelMark({ as: 'calendarEvent', extracted: 'calendarEvent.extractedFrom' }),
                                 {
                                   type: '$if',
                                   props: {
-                                    condition: { $: UNCONFIRMED_EVENT('event') },
+                                    condition: { $: UNCONFIRMED_EVENT('calendarEvent') },
                                     then: {
                                       type: 'we-tooltip',
                                       props: { content: 'Interpretation proposed this — pending acceptance' },
@@ -2908,7 +2872,7 @@ const eventList: SchemaNode = {
                                 // The place's name, not the place. Hydrated by the `include` on the
                                 // query above; tested on the name rather than the record, since a
                                 // location that has arrived without one has nothing to print.
-                                condition: { $: 'event.location.name' },
+                                condition: { $: 'calendarEvent.location.name' },
                                 then: {
                                   type: 'Row',
                                   props: { gap: '100', ay: 'center' },
@@ -2920,7 +2884,7 @@ const eventList: SchemaNode = {
                                         variant: 'footnote',
                                         color: 'text-muted',
                                         truncate: true,
-                                        text: { $: 'event.location.name' },
+                                        text: { $: 'calendarEvent.location.name' },
                                       },
                                     },
                                   ],
@@ -2932,7 +2896,7 @@ const eventList: SchemaNode = {
                         {
                           type: 'we-timestamp',
                           props: {
-                            value: { $: 'event.startDate' },
+                            value: { $: 'calendarEvent.startDate' },
                             color: 'text-muted',
                             /*
                           What the heading does not already say.
@@ -2958,7 +2922,7 @@ const eventList: SchemaNode = {
                         {
                           type: '$if',
                           props: {
-                            condition: { $: UNCONFIRMED_EVENT('event') },
+                            condition: { $: UNCONFIRMED_EVENT('calendarEvent') },
                             then: {
                               type: 'Row',
                               props: { gap: '100', ay: 'center' },
@@ -2966,12 +2930,18 @@ const eventList: SchemaNode = {
                                 answerButton({
                                   tone: 'success',
                                   label: 'Accept',
-                                  onClick: { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'event.id' }] },
+                                  onClick: {
+                                    $invoke: 'modules.transcribe.acceptProposal',
+                                    args: [{ $: 'calendarEvent.id' }],
+                                  },
                                 }),
                                 answerButton({
                                   tone: 'danger',
                                   label: 'Reject — removes it',
-                                  onClick: { $invoke: 'modules.transcribe.rejectProposal', args: [{ $: 'event.id' }] },
+                                  onClick: {
+                                    $invoke: 'modules.transcribe.rejectProposal',
+                                    args: [{ $: 'calendarEvent.id' }],
+                                  },
                                 }),
                               ],
                             },
@@ -2985,9 +2955,15 @@ const eventList: SchemaNode = {
                       that shares its records. Counts only: pressing the row opens the event in the
                       inspector, which is where a reaction is given and the thread is read.
                     */
-                    signalDisplay({ record: 'event', mode: 'compact', size: 'xs', readOnly: true, inline: true }),
+                    signalDisplay({
+                      record: 'calendarEvent',
+                      mode: 'compact',
+                      size: 'xs',
+                      readOnly: true,
+                      inline: true,
+                    }),
                     // What a pass suggests changing about an agreed event, as old → new.
-                    suggestedChanges({ record: 'event', collapseAfter: 3 }),
+                    suggestedChanges({ record: 'calendarEvent', collapseAfter: 3 }),
                   ],
                 },
               ],
@@ -3049,12 +3025,13 @@ const eventList: SchemaNode = {
  */
 /**
  * Every workflow in the space, the records going through each, and the editor. The page is in
- * `workflows.ts` in the template kit; this gives it the route's padding under the pinned chrome.
+ * `workflows.ts` in the template kit; this gives it the route's padding under the pinned chrome. The
+ * workflow shown is in the address, so a record's inspector opens the page at one.
  */
 const workflowsRoute: RouteSchema = {
   path: '/workflows',
   $localState: { ...FLOWS_LOCALS },
-  ...workflowsPage({ ...ROUTE_BAND }),
+  ...workflowsPage({ ...ROUTE_BAND }, ADDRESS_FLOW),
 };
 
 const calendarRoute: RouteSchema = {
@@ -3115,7 +3092,7 @@ const calendarRoute: RouteSchema = {
               would not resolve and the read would quietly widen — see above. A space made before
               spaces had a collection is the only one without, and it has nothing filed there to show.
             */
-            condition: { $: 'spaceStore.root' },
+            condition: { $: 'spaceSettings.currentSpace.root' },
             then: {
               type: 'Column',
               props: { width: '100%', gap: '400', ...ROUTE_BAND },
@@ -3166,7 +3143,7 @@ const calendarRoute: RouteSchema = {
                 events: {
                   entity: 'EventBlock',
                   // The space's, whichever call settled on them — see the gate above.
-                  scope: anchorScope({ $: 'spaceStore.root' }),
+                  scope: anchorScope({ $: 'spaceSettings.currentSpace.root' }),
                   order: { startDate: 'asc' },
                   limit: 200,
                   // The place, and the reactions the row's counts read. `responses` needs no include —
@@ -3256,7 +3233,7 @@ const calendarRoute: RouteSchema = {
                       show: 'calendarShow',
                       // Whoever has answered an event this call produced, the viewer first.
                       faces: {
-                        $: 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did, nodes: local.events.map(e, e.id) }).dids',
+                        $: 'involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids, nodes: local.events.map(e, e.id) }).dids',
                       },
                       matched: { $: `count(local.events.filter(e, ${MATCHES('e')}))` },
                       total: { $: 'count(local.events)' },
@@ -3447,19 +3424,89 @@ const calendarRoute: RouteSchema = {
 };
 
 export const workshopTemplate: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Workshop',
     description: 'A call, its transcript, and what came out of it — as a canvas, a task list and a record.',
     icon: 'compass-tool',
     /*
-      This interface is built around two modules and says so. It reads `modules.call.*` and
-      `modules.transcribe.*` throughout, places both transcribe panels in `panels` below, and puts a
-      call part on its own pages — none of which the host can see by walking component types. With
-      the declaration, a deployment that omits either module sees the reason in `missingModules`
-      rather than a canvas with a dead call button and two empty panels.
+      This interface is built around three modules and says so. It reads `modules.call.*` and
+      `modules.transcribe.*` throughout, places both transcribe panels in `panels` below, puts a
+      call part on its own pages, and draws its canvas as a tree through the graph module's
+      functions — none of which the host can see by walking component types. With the declaration,
+      a deployment that omits a module sees the reason in `missingModules` rather than a canvas with
+      a dead call button and two empty panels.
     */
-    requires: { modules: ['call', 'transcribe'] },
+    requires: {
+      recordTypes: {
+        CollectionBlock: 'we://CollectionBlock',
+        EventBlock: 'we://EventBlock',
+        ImageBlock: 'we://ImageBlock',
+        Involvement: 'we://Involvement',
+        Placement: 'we://Placement',
+        Relationship: 'we://Relationship',
+        RelationshipType: 'we://RelationshipType',
+        SignalType: 'we://SignalType',
+        SpaceLandmark: 'we://SpaceLandmark',
+        TaskBlock: 'we://TaskBlock',
+        TypeStyle: 'we://TypeStyle',
+      },
+      operations: {
+        'core.addBoardColumn': 'we://operations/addBoardColumn',
+        'core.addTaskToColumn': 'we://operations/addTaskToColumn',
+        'core.arrangeColumn': 'we://operations/arrangeColumn',
+        'core.colorSpaceType': 'we://operations/colorSpaceType',
+        'core.connectRecords': 'we://operations/connectRecords',
+        'core.createRecord': 'we://operations/createRecord',
+        'core.createSignalType': 'we://operations/createSignalType',
+        'core.deletePost': 'we://operations/deletePost',
+        'core.deleteRecords': 'we://operations/deleteRecords',
+        'core.editRecord': 'we://operations/editRecord',
+        'core.makeSpaceBoard': 'we://operations/makeSpaceBoard',
+        'core.moveCard': 'we://operations/moveCard',
+        'core.placeCard': 'we://operations/placeCard',
+        'core.placeCards': 'we://operations/placeCards',
+        'core.removeBoardColumn': 'we://operations/removeBoardColumn',
+        'core.renameBoardColumn': 'we://operations/renameBoardColumn',
+        'core.reorderBoardColumns': 'we://operations/reorderBoardColumns',
+        'core.respond': 'we://operations/respond',
+        'core.setInvolvement': 'we://operations/setInvolvement',
+        'core.setOwnInvolvement': 'we://operations/setOwnInvolvement',
+        'core.setTaskState': 'we://operations/setTaskState',
+        'core.setWorkflowArchived': 'we://operations/setWorkflowArchived',
+        'core.styleCards': 'we://operations/styleCards',
+        'core.updateTaskState': 'we://operations/updateTaskState',
+        'core.upsertSignal': 'we://operations/upsertSignal',
+        'core.withdrawSignal': 'we://operations/withdrawSignal',
+      },
+      catalogs: { core: '^1' },
+      contracts: {
+        navigation: '^0.5',
+        'view-state': '^0.4',
+        presence: '^0.1',
+        identity: '^0.5',
+        'space-settings': '^0.6',
+        vocabulary: '^0.2',
+        'record-types': '^0.6',
+        workflows: '^0.6',
+        history: '^0.1',
+        'we://app/content': '^0.1',
+        'we://app/recordTypes': '^0.1',
+        'we://app/spaces': '^0.1',
+      },
+      // The key's button for editing the states opens the host's space settings, where it has them.
+      optionalContracts: { shell: '^0.7' },
+      functions: {
+        calendar: '^0.3',
+        reactions: '^0.1',
+        involvements: '^0.1',
+        boards: '^0.1',
+        requirements: '^0.3',
+        permissions: '^0.6',
+        records: '^0.1',
+      },
+      modules: { call: '*', transcribe: '*', graph: '*' },
+    },
     /*
       The band the two floating pills occupy, so panels clear them.
 
@@ -3618,10 +3665,17 @@ export const workshopTemplate: TemplateSchema = {
       */
       {
         id: 'inspector',
-        node: inspectorPanel({
-          call: CALL,
-          empty: 'Click a card on the canvas to look inside it, or double-click the canvas to add one.',
-        }),
+        // With the landmarks bound, so the canvas's delete below can name the canvas: a panel is drawn
+        // in a scope of its own.
+        node: withLandmarks(
+          inspectorPanel({
+            call: CALL,
+            empty: 'Click a card on the canvas to look inside it, or double-click the canvas to add one.',
+            workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
+            // The canvas's delete, so its undo forgets the card (the tree view's own undo is the page's).
+            deleteRecords: canvasDelete(SPACE_CANVAS),
+          }),
+        ),
         title: 'Inspector',
         snap: 'right',
         displace: true,
@@ -3676,7 +3730,7 @@ export const workshopTemplate: TemplateSchema = {
           keyPanel({
             call: SPACE_CANVAS,
             callExpr: SPACE_CANVAS_EXPR,
-            members: { $: 'spaceStore.root' },
+            members: { $: 'spaceSettings.currentSpace.root' },
             interpretable: INTERPRETABLE.$,
           }),
         ),

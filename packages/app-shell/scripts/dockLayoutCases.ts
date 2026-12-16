@@ -33,7 +33,7 @@ import {
   type SnapPoint,
   snapTargetRects,
   type Viewport,
-} from '../src/shared/dockGeometry';
+} from '../src/shared/kernels/dockLayout';
 
 /** One question asked of the kernel. */
 export interface DockAsk {

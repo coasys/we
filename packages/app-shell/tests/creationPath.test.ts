@@ -6,7 +6,7 @@
  * vocabulary entry) and "a picture on its own is not a thing" (which did not hold). The first half is
  * already true of what is not a block; the second is gone.
  */
-import { creationPath } from '@shared/shapes/recordDraft';
+import { creationPath } from '@shared/kernels/recordForm';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { describe, expect, it } from 'vitest';
 

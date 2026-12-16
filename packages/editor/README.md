@@ -69,19 +69,38 @@ It is off by default in `mountTemplateEditor` only because it draws _over_ the t
 application mounting the editor beside its content does not want. `tests/geometry.test.ts` pins the
 property so the next grep gets an answer rather than an inference.
 
+## The session: `./session`
+
+The editing session — modes, panels, the working schema's history, the fork picker, the chat and the
+theme being edited — is the editor's own, and runs on any reactivity:
+
+```ts
+import { createEditorSession } from '@we/editor/session';
+
+const session = createEditorSession(host, reactivity); // host: EditorSessionHost
+```
+
+`./session` loads nothing of Solid: it is written against `@we/reactivity`'s port and the types in
+`src/hostTypes.ts` (which `host.ts` re-exports beside its Solid context). The package lists it in
+`"we": { "neutralExports": ["./session"] }`, and `pnpm check:neutral-stores` walks every file it
+reaches and refuses a Solid import anywhere among them, naming the chain.
+
+A host composes one session wherever it composes its stores and hands it to the components as
+`EditorHost.session`. `EditorSessionHost` is what it supplies: the edit target, the templates, the
+themes (`ThemeLibraryPort`), the language model and agents, where chats are kept, the validator's
+context, the window's keys, toasts and the first-screen gate. WE implements it in app-shell's
+`editorSessionHost.ts`.
+
 ## What belongs on which side
 
-**The host owns state the host renders from; the editor mutates it through ports.**
+**The host owns what it renders from; the editor owns the session that changes it.**
 
-That rule explains what can look like an inconsistency. `editingTheme` and the `updateEditing*` family
-sound like editor state, and are not: a theme being edited is a draft of a persisted entity that the
-host renders — the live preview reads it — which makes it the same shape as `currentTemplate`. Both
-working copies live in the host; the editor mutates both through the port.
+A theme being edited is the session's draft. The host renders it — the live preview reads it — so the
+session hands every change to the host (`ThemeLibraryPort.preview`), and asks the host what only the
+host can answer: how a theme is drawn (`opened`, `rebased`) and how one is kept (`save`). The template
+being edited is the same shape: its working copy is the host's live document, which the session
+changes through the edit target.
 
-The same test explains why panel widths and edit modes sit in the host too: `computeRightOffset` reads
-them to size the shell's own content viewport.
-
-An earlier version of this file proposed migrating the theme session into the editor. That was wrong —
-it would move state away from the code that renders it and need a `previewEditing` port to push it
-back. Recorded here because the mistake is an easy one to repeat: "editing" in a name is not evidence
-of where state belongs.
+The geometry of the panels is the host's too: the session says only that a panel is open and at which
+edge it starts (`aiDockEdge` and its siblings); where it goes after that, and its size, are the host
+dock system's.

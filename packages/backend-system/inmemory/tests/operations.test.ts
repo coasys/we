@@ -6,11 +6,11 @@
 import type { EntityManifest, OneOfEntry, OperationDefinition } from '@we/backend-shared';
 import {
   getEntity,
-  inlineRecordId,
   isOperationError,
   OperationError,
   registerEntityWriteCheck,
   registerOperations,
+  revertInverse,
   runOperation,
   unregisterEntity,
   unregisterOperations,
@@ -18,6 +18,13 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createInMemoryBackendPorts } from '../src/lifecycle';
+
+/** Ask this check before every write, in place of the one this file registered before. */
+let releaseWriteCheck = (): void => {};
+const useWriteCheck = (check: Parameters<typeof registerEntityWriteCheck>[0]): void => {
+  releaseWriteCheck();
+  releaseWriteCheck = registerEntityWriteCheck(check);
+};
 
 const AGENT = 'did:test:me';
 
@@ -234,6 +241,11 @@ const OPS: Record<string, OperationDefinition> = {
       { create: { entity: 'CollectionBlock', fields: { kind: 'tag' } } },
     ],
   },
+  stamps: {
+    description: 'Finds the notes and answers with when each was last written, as the find bound it.',
+    steps: [{ find: { as: 'notes', entity: 'CollectionBlock', where: { kind: 'note' } } }],
+    returns: { $: 'notes.map(n, n.updatedAt)' },
+  },
   echo: {
     description: 'Returns what it was given.',
     params: { value: { type: 'json' } },
@@ -256,7 +268,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   unregisterOperations('test');
-  registerEntityWriteCheck(null);
+  releaseWriteCheck();
   vi.restoreAllMocks();
 });
 
@@ -411,6 +423,62 @@ describe('running an operation', () => {
   it('binds invoker and invokedAt, and returns an optional param as absent', async () => {
     const result = (await run('echo', {}, { invokedAt: '2026-11-24T10:00:00.000Z' })) as Record<string, unknown>;
     expect(result).toEqual({ got: undefined, who: AGENT, when: '2026-11-24T10:00:00.000Z' });
+  });
+});
+
+describe('an undo, recorded by the run and replayed', () => {
+  it('puts back what an update changed, and redoes it from what the replay answers', async () => {
+    await Collection().create(dataset, { kind: 'note', title: 'first' }, { id: 'n1' });
+    const run = await runOperation(
+      'core.editRecord',
+      { entity: 'CollectionBlock', id: 'n1', fields: { title: 'second' } },
+      { dataset, invoker: AGENT, inverse: true },
+    );
+    expect(await titles('note')).toEqual(['second']);
+    const undo = await revertInverse(run.inverse, { dataset, invoker: AGENT });
+    expect(undo.applied).toBe(true);
+    expect(await titles('note')).toEqual(['first']);
+    const redo = await revertInverse(undo.applied ? undo.inverse : null, { dataset, invoker: AGENT });
+    expect(redo.applied).toBe(true);
+    expect(await titles('note')).toEqual(['second']);
+  });
+
+  it('writes nothing when a peer changed the record since', async () => {
+    await Collection().create(dataset, { kind: 'note', title: 'first' }, { id: 'n1' });
+    const run = await runOperation(
+      'core.editRecord',
+      { entity: 'CollectionBlock', id: 'n1', fields: { title: 'second' } },
+      { dataset, invoker: AGENT, inverse: true },
+    );
+    await runOperation(
+      'core.editRecord',
+      { entity: 'CollectionBlock', id: 'n1', fields: { title: 'peer' } },
+      { dataset, invoker: AGENT },
+    );
+    expect((await revertInverse(run.inverse, { dataset, invoker: AGENT })).applied).toBe(false);
+    expect(await titles('note')).toEqual(['peer']);
+  });
+
+  it('refuses the whole replay where the pressing caller may not write an entity in it', async () => {
+    await Collection().create(dataset, { kind: 'note', title: 'first' }, { id: 'n1' });
+    const run = await runOperation(
+      'core.editRecord',
+      { entity: 'CollectionBlock', id: 'n1', fields: { title: 'second' } },
+      { dataset, invoker: AGENT, inverse: true },
+    );
+    const error = await failure(revertInverse(run.inverse, { dataset, invoker: AGENT, admitChosen: () => false }));
+    expect(error.code).toBe('notGranted');
+    expect(await titles('note')).toEqual(['second']);
+  });
+});
+
+describe('when a record was last written, as a step binds it', () => {
+  it('is epoch milliseconds, from a number or ISO text', async () => {
+    await Collection().create(dataset, { kind: 'note', title: 'a' }, { id: 'n1' });
+    const stamps = (await run('stamps')) as unknown[];
+    expect(stamps).toHaveLength(1);
+    expect(typeof stamps[0]).toBe('number');
+    expect(Number.isFinite(stamps[0])).toBe(true);
   });
 });
 
@@ -585,20 +653,24 @@ describe('any record type', () => {
 });
 
 describe('core.createRecord', () => {
-  it('makes the records filled in inline first, by the ids the host planned, and points the new one at them', async () => {
-    const invocationId = crypto.randomUUID();
-    const place = await inlineRecordId(invocationId, 'location.0');
+  it('makes the records filled in inline inside the operation, and points the new one at them', async () => {
     const id = (await runOperation(
       'core.createRecord',
       {
         entity: 'EventBlock',
-        fields: { title: 'Dawn walk', startDate: '2026-10-10', location: place },
-        inline: [{ key: 'location.0', entity: 'LocationBlock', fields: { name: 'Ham Wall' } }],
+        fields: { title: 'Dawn walk', startDate: '2026-10-10' },
+        relations: [
+          {
+            name: 'location',
+            many: false,
+            entries: [{ key: 'new-1', entity: 'LocationBlock', fields: { name: 'Ham Wall' } }],
+          },
+        ],
       },
-      { dataset, invoker: AGENT, invocationId },
+      { dataset, invoker: AGENT },
     )) as string;
     const [event] = await getEntity('EventBlock').findAll(dataset, { where: { id }, include: { location: true } });
-    expect((event as unknown as { location: Row }).location).toMatchObject({ id: place, name: 'Ham Wall' });
+    expect((event as unknown as { location: Row }).location).toMatchObject({ name: 'Ham Wall' });
   });
 });
 
@@ -740,7 +812,7 @@ describe('static errors at run time', () => {
 
 describe('the write check', () => {
   it('a refused write fails the operation as refused, with the reason, and nothing lands', async () => {
-    registerEntityWriteCheck((write) => {
+    useWriteCheck((write) => {
       if (write.kind === 'add')
         throw Object.assign(new Error('Members may not arrange boards.'), { name: 'PolicyRefusal' });
     });
@@ -758,7 +830,7 @@ describe('the write check', () => {
 describe('the write check, against what the operation has staged', () => {
   /** Anyone may create; only a record's author may edit it — the narrowest policy that tells. */
   const authorOnly = (told: unknown[]) =>
-    registerEntityWriteCheck(async (write) => {
+    useWriteCheck(async (write) => {
       if (write.kind !== 'edit') return;
       const record = await write.record?.();
       told.push(record);
@@ -776,7 +848,7 @@ describe('the write check, against what the operation has staged', () => {
   });
 
   it('rolls the whole operation back when the policy refuses that update', async () => {
-    registerEntityWriteCheck((write) => {
+    useWriteCheck((write) => {
       if (write.kind === 'edit') throw Object.assign(new Error('Nobody may edit.'), { name: 'PolicyRefusal' });
     });
     const error = await failure(run('writeTwice'));

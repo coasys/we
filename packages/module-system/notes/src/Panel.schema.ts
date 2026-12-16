@@ -34,7 +34,7 @@ const NOTES_PAGE = 20;
 const NOTES_PAGE_FIELD = 'notesPageSize';
 
 /** The dataset every read here names. Chrome tier only — a space's template has no such path. */
-const PERSONAL = 'datasetStore.personalDataset';
+const PERSONAL = 'weApp.spaces.personalDataset';
 
 /** The same dataset as the renderer and composer want it: the handle, for resolving stored files. */
 const personalHandle = { $: `${PERSONAL}.handle` };
@@ -415,6 +415,6 @@ export const panel: SchemaNode = {
  */
 export const toggleButton: SchemaNode = {
   type: 'we-button',
-  props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'spaceStore.launchModule', args: ['notes:main'] } },
+  props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'shell.launchModule', args: ['notes:main'] } },
   children: [{ type: 'we-icon', props: { name: 'note' } }],
 };

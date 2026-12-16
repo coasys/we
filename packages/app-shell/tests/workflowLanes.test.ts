@@ -2,10 +2,12 @@
  * Lanes read out of a definition and compiled back — the round trip that lets a workflow be edited as a
  * main line and branches while only states and moves are stored.
  */
+import { readFileSync } from 'node:fs';
+
 import type { WorkflowDefinition } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
-import { finalStates, toDefinition, toLanes, walkOf, type WorkflowLanes } from '../src/shared/workflowLanes';
+import { finalStates, toDefinition, toLanes, walkOf, type WorkflowLanes } from '../src/shared/kernels/workflowLanes';
 
 const base = { name: 'Workflow', entities: ['TaskBlock'] };
 const pairs = (definition: WorkflowDefinition) => definition.transitions.map((t) => `${t.from}>${t.to}`).sort();
@@ -171,5 +173,30 @@ describe('walkOf', () => {
     const walk = walkOf(definition, model, null);
     expect(walk.steps.every((s) => s.at === 'ahead')).toBe(true);
     expect(walk.next).toEqual(['draft']);
+  });
+});
+
+describe('the recorded vectors', () => {
+  type Vector = { name: string; fn: string; input: Record<string, never>; output: unknown };
+  const vectors = JSON.parse(
+    readFileSync(new URL('../src/shared/kernels/vectors/workflowLanes.json', import.meta.url), 'utf8'),
+  ) as Vector[];
+  const answer = (vector: Vector): unknown => {
+    const { input } = vector;
+    if (vector.fn === 'toDefinition') return toDefinition(input.base, input.model, input.states);
+    if (vector.fn === 'toLanes') return toLanes(input.definition);
+    if (vector.fn === 'finalStates') return finalStates(input.definition);
+    if (vector.fn === 'walkOf') return walkOf(input.definition, input.model, input.state);
+    throw new Error(`no entry point ${vector.fn}`);
+  };
+
+  it('asks every entry point, and has no two cases of the same name', () => {
+    expect([...new Set(vectors.map((v) => v.fn))].sort()).toEqual(['finalStates', 'toDefinition', 'toLanes', 'walkOf']);
+    const names = vectors.map((v) => v.name);
+    expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
+  });
+
+  it.each(vectors.map((v) => [v.name, v] as const))('%s', (_name, vector) => {
+    expect(JSON.parse(JSON.stringify(answer(vector)))).toEqual(vector.output);
   });
 });

@@ -17,16 +17,16 @@ The vocabulary is `https://we.example/ns/template#`, written `we:` here. **The b
 decided, and every IRI moves with it then. The operations spec's vocabulary takes the same base, as
 `https://we.example/ns/operations#`.
 
-| Key                                                                                               | Term                                                              | Read as                                                                                    |
-| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `type`                                                                                            | `rdf:type`                                                        | The node's class: `we:` and the type as written (`we:Column`, `we:$each`, `we:we-button`). |
-| `children`, `routes`                                                                              | `we:children`, `we:routes`                                        | An `rdf:List`, in order. A text child is a string literal.                                 |
-| `slots`                                                                                           | `we:slots`                                                        | One value per slot, the slot node, carrying its name as `we:slotName`.                     |
-| `$defs`                                                                                           | `we:defs`                                                         | One value per shape, the shape's node, carrying its name as `we:defName`.                  |
-| `{ "$": … }` (an expression in `children`)                                                        | `we:expression`                                                   | A node holding the expression's source as a string literal.                                |
-| `props`                                                                                           | `we:props`                                                        | A node with one triple per prop ([below](#props-are-triples)).                             |
-| `$localState`, `$queries`, `styles`, `theme`, `meta`                                              | `we:localState`, `we:queries`, `we:styles`, `we:theme`, `we:meta` | One `rdf:JSON` literal holding the value as written.                                       |
-| `id`, `key`, `slot`, `path`, `redirect`, `keepAlive`, `schemaVersion`, `forkedFrom`, `forkedPart` | `we:` and the key                                                 | A literal of the JSON type it holds (`xsd:boolean`, `xsd:integer` or a string).            |
+| Key                                                                                               | Term                                                                               | Read as                                                                                    |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `type`                                                                                            | `rdf:type`                                                                         | The node's class: `we:` and the type as written (`we:Column`, `we:$each`, `we:we-button`). |
+| `children`, `routes`                                                                              | `we:children`, `we:routes`                                                         | An `rdf:List`, in order. A text child is a string literal.                                 |
+| `slots`                                                                                           | `we:slots`                                                                         | One value per slot, the slot node, carrying its name as `we:slotName`.                     |
+| `$defs`                                                                                           | `we:defs`                                                                          | One value per shape, the shape's node, carrying its name as `we:defName`.                  |
+| `{ "$": … }` (an expression in `children`)                                                        | `we:expression`                                                                    | A node holding the expression's source as a string literal.                                |
+| `props`                                                                                           | `we:props`                                                                         | A node with one triple per prop ([below](#props-are-triples)).                             |
+| `$localState`, `$queries`, `leaveGuard`, `styles`, `theme`, `meta`                                | `we:localState`, `we:queries`, `we:leaveGuard`, `we:styles`, `we:theme`, `we:meta` | One `rdf:JSON` literal holding the value as written.                                       |
+| `id`, `key`, `slot`, `path`, `redirect`, `keepAlive`, `schemaVersion`, `forkedFrom`, `forkedPart` | `we:` and the key                                                                  | A literal of the JSON type it holds (`xsd:boolean`, `xsd:integer` or a string).            |
 
 A node is a blank node. Its `id` is a literal of `we:id`, not the node's IRI: an id is unique within a
 document, not across the web, and naming nodes with IRIs is for when the shared namespace is decided.
@@ -105,7 +105,7 @@ Implemented by: [`context.jsonld`](context.jsonld) (the context),
 [`rdf.ts`](../../../packages/schema-system/conformance/src/rdf.ts) (`toNQuads`, `fromNQuads`, both
 ways through a standard JSON-LD processor).
 Pinned by: rdf vectors `rdf.minimal`, `rdf.values-are-json`, `rdf.expression-child`,
-`rdf.every-position`, `rdf.styles-theme-fork`, `rdf.props-as-triples`;
+`rdf.every-position`, `rdf.styles-theme-fork`, `rdf.props-as-triples`, `rdf.leave-guard`;
 [`rdf.test.ts`](../../../packages/schema-system/conformance/tests/rdf.test.ts) (every case and every
 template a bundle ships read back as itself; every key a document may carry mapped; each prop under
 `we:prop/`).

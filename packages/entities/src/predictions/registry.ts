@@ -74,6 +74,11 @@ export interface Predictions {
   /** The real run failed, or the prediction is spent: stop drawing it. */
   withdraw(invocationId: string): void;
   /**
+   * Stop drawing one prediction and draw another in its place, as one change: a read is told once,
+   * and never reads the dataset with neither of them in it.
+   */
+  replace(dataset: unknown, withdraw: string, invocationId: string, writes: readonly PredictedWrite[]): void;
+  /**
    * Forget every prediction — for a change of subject, such as moving to another space, where what is
    * drawn is a promise about records nothing on screen is showing.
    */
@@ -87,6 +92,14 @@ export interface Predictions {
   /** Every record of `entity` matching `where` that some held read carries. See `held.ts`. */
   heldRows(entity: string, dataset: unknown, where?: Record<string, unknown>): HeldRow[];
 }
+
+/**
+ * What a read draws its pending writes from: a composition's predictions, or one surface's previews
+ * (`previews.ts`). The read lays their writes over what it read, is told when they change, and says
+ * what it shows while it is followed (`hold`) — which a preview layer takes no notice of, so a
+ * speculative run never reads a preview.
+ */
+export type PredictionSource = Pick<Predictions, 'for' | 'any' | 'onChange' | 'hold'>;
 
 /**
  * The key a dataset handle is held under: its `uuid`, else its `id`, else the handle itself.
@@ -104,6 +117,8 @@ export function datasetKey(dataset: unknown): unknown {
 }
 
 const NONE: readonly Prediction[] = Object.freeze([]);
+/** What `take` answers for an invocation drawn nowhere — not a dataset key anything can have. */
+const NOWHERE = Symbol('nowhere');
 
 /** A fresh set of predictions, with nothing drawn and nothing held. */
 export function createPredictions(): Predictions {
@@ -122,7 +137,8 @@ export function createPredictions(): Predictions {
     }
   };
 
-  const withdraw = (invocationId: string) => {
+  /** Take an invocation's prediction away without saying so, answering the dataset it was drawn in. */
+  const take = (invocationId: string): unknown => {
     clearTimeout(timers.get(invocationId));
     timers.delete(invocationId);
     for (const [key, list] of byDataset) {
@@ -130,20 +146,30 @@ export function createPredictions(): Predictions {
       const next = list.filter((p) => p.invocationId !== invocationId);
       if (next.length) byDataset.set(key, next);
       else byDataset.delete(key);
-      changed(key);
-      return;
+      return key;
     }
+    return NOWHERE;
+  };
+
+  /** Draw an invocation's writes without saying so; false when there is nothing to draw. */
+  const put = (key: unknown, invocationId: string, writes: readonly PredictedWrite[]): boolean => {
+    if (!writes.length) return false;
+    const list = (byDataset.get(key) ?? []).filter((p) => p.invocationId !== invocationId);
+    byDataset.set(key, [...list, { invocationId, writes, landed: false }]);
+    return true;
+  };
+
+  const withdraw = (invocationId: string) => {
+    const key = take(invocationId);
+    if (key !== NOWHERE) changed(key);
   };
 
   return {
     for: (dataset) => byDataset.get(datasetKey(dataset)) ?? NONE,
     any: () => byDataset.size > 0,
     predict(dataset, invocationId, writes) {
-      if (!writes.length) return;
       const key = datasetKey(dataset);
-      const list = (byDataset.get(key) ?? []).filter((p) => p.invocationId !== invocationId);
-      byDataset.set(key, [...list, { invocationId, writes, landed: false }]);
-      changed(key);
+      if (put(key, invocationId, writes)) changed(key);
     },
     landed(invocationId, ttlMs = DEFAULT_TTL_MS) {
       for (const [key, list] of byDataset) {
@@ -162,6 +188,13 @@ export function createPredictions(): Predictions {
       }
     },
     withdraw,
+    replace(dataset, withdrawn, invocationId, writes) {
+      const was = take(withdrawn);
+      const key = datasetKey(dataset);
+      const drawn = put(key, invocationId, writes);
+      if (drawn || was === key) changed(key);
+      if (was !== NOWHERE && was !== key) changed(was);
+    },
     clear() {
       for (const timer of timers.values()) clearTimeout(timer);
       timers.clear();

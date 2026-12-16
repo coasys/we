@@ -1,0 +1,209 @@
+[
+  {
+    "name": "a never-opened container with something in it, and one with something newer than its marker",
+    "input": {
+      "containers": [
+        {
+          "id": "never-opened",
+          "$latestChild": {
+            "createdAt": "2026-09-02T00:00:00Z"
+          }
+        },
+        {
+          "id": "read-since",
+          "$latestChild": {
+            "createdAt": "2026-09-02T00:00:00Z"
+          }
+        },
+        {
+          "id": "new-since",
+          "$latestChild": {
+            "createdAt": "2026-09-03T00:00:00Z"
+          }
+        },
+        {
+          "id": "empty"
+        }
+      ],
+      "markers": [
+        {
+          "nodeId": "read-since",
+          "lastReadAt": "2026-09-02T12:00:00Z"
+        },
+        {
+          "nodeId": "new-since",
+          "lastReadAt": "2026-09-02T12:00:00Z"
+        }
+      ]
+    },
+    "output": ["never-opened", "new-since"]
+  },
+  {
+    "name": "a marker moved past everything leaves nothing unread",
+    "input": {
+      "containers": [
+        {
+          "id": "a",
+          "$latestChild": {
+            "createdAt": "2026-09-02T00:00:00Z"
+          }
+        },
+        {
+          "id": "b",
+          "$latestChild": {
+            "createdAt": "2026-09-03T00:00:00Z"
+          }
+        }
+      ],
+      "markers": [
+        {
+          "nodeId": "a",
+          "lastReadAt": "2026-09-04T00:00:00Z"
+        },
+        {
+          "nodeId": "b",
+          "lastReadAt": "2026-09-04T00:00:00Z"
+        }
+      ]
+    },
+    "output": []
+  },
+  {
+    "name": "a reply is credited to the container its subject is part of",
+    "input": {
+      "containers": [
+        {
+          "id": "channel",
+          "$latestChild": {
+            "createdAt": "2026-09-01T00:00:00Z"
+          }
+        },
+        {
+          "id": "post",
+          "partOf": "channel",
+          "$latestReply": {
+            "createdAt": "2026-09-03T00:00:00Z"
+          }
+        }
+      ],
+      "markers": [
+        {
+          "nodeId": "channel",
+          "lastReadAt": "2026-09-02T00:00:00Z"
+        },
+        {
+          "nodeId": "post",
+          "lastReadAt": "2026-09-04T00:00:00Z"
+        }
+      ]
+    },
+    "output": ["channel"]
+  },
+  {
+    "name": "partOf as a list of one and as the record",
+    "input": {
+      "containers": [
+        {
+          "id": "left",
+          "$latestChild": {
+            "createdAt": "2026-09-01T00:00:00Z"
+          }
+        },
+        {
+          "id": "right",
+          "$latestChild": {
+            "createdAt": "2026-09-01T00:00:00Z"
+          }
+        },
+        {
+          "id": "p1",
+          "partOf": ["left"],
+          "$latestReply": {
+            "createdAt": "2026-09-03T00:00:00Z"
+          }
+        },
+        {
+          "id": "p2",
+          "partOf": {
+            "id": "right"
+          },
+          "$latestReply": {
+            "createdAt": "2026-09-03T00:00:00Z"
+          }
+        }
+      ],
+      "markers": [
+        {
+          "nodeId": "left",
+          "lastReadAt": "2026-09-02T00:00:00Z"
+        },
+        {
+          "nodeId": "right",
+          "lastReadAt": "2026-09-02T00:00:00Z"
+        },
+        {
+          "nodeId": "p1",
+          "lastReadAt": "2026-09-04T00:00:00Z"
+        },
+        {
+          "nodeId": "p2",
+          "lastReadAt": "2026-09-04T00:00:00Z"
+        }
+      ]
+    },
+    "output": ["left", "right"]
+  },
+  {
+    "name": "a marker equal to the newest is read; a time that is not text is no time",
+    "input": {
+      "containers": [
+        {
+          "id": "same",
+          "$latestChild": {
+            "createdAt": "2026-09-02T00:00:00Z"
+          }
+        },
+        {
+          "id": "numeric",
+          "$latestChild": {
+            "createdAt": 1757000000
+          }
+        }
+      ],
+      "markers": [
+        {
+          "nodeId": "same",
+          "lastReadAt": "2026-09-02T00:00:00Z"
+        }
+      ]
+    },
+    "output": []
+  },
+  {
+    "name": "the order is the order the containers came in",
+    "input": {
+      "containers": [
+        {
+          "id": "z",
+          "$latestChild": {
+            "createdAt": "2026-09-01T00:00:00Z"
+          }
+        },
+        {
+          "id": "a",
+          "$latestChild": {
+            "createdAt": "2026-09-02T00:00:00Z"
+          }
+        },
+        {
+          "id": "m",
+          "$latestChild": {
+            "createdAt": "2026-09-03T00:00:00Z"
+          }
+        }
+      ],
+      "markers": []
+    },
+    "output": ["z", "a", "m"]
+  }
+]

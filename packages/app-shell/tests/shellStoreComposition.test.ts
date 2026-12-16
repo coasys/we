@@ -2,7 +2,8 @@
  * The shell store composed whole, as `composeStores` builds it, under each reactivity port: no part
  * reads a later one while the store is being built, every part's members are on the one store, the
  * parts answer each other through it (a shell view opened in one closes what another draws), the
- * store is findable for its own dock while it lives, and disposing the root takes that back.
+ * store, registered as the composition registers it, is findable for its own dock while it lives, and
+ * disposing the root takes that back.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -29,10 +30,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     return { ...built, platform };
   }
 
-  it('builds whole, with every part’s members on the one store', () => {
+  it('builds whole, with every part’s members on the shell and layout stores', () => {
     const { store } = build();
     for (const member of [
-      'activeShellView', // views
+      'activeView', // views
       'requestDestructive', // prompts
       'raiseDock', // arrangement
       'dockGeometry', // docks
@@ -44,8 +45,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   it('is the store its own docks read their keys from, until its root is disposed', () => {
-    const { store, dispose } = build();
-    expect(hostDockStores[SHELL_DOCK_STORE_ID]).toBe(store);
+    const { shell, dispose } = build();
+    expect(hostDockStores[SHELL_DOCK_STORE_ID]).toBe(shell);
     dispose();
     expect(hostDockStores[SHELL_DOCK_STORE_ID]).toBeUndefined();
   });
@@ -60,7 +61,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
     const { store, platform } = build();
     expect(store.dockGeometry()[PANEL]?.edge ?? null).toBeNull();
-    store.toggleSpaceSettings();
+    store.openSpaceSettings();
     platform.flushFrames();
     expect(store.spaceSettingsOpen()).toBe(true);
     expect(store.dockGeometry()[PANEL]).toMatchObject({ edge: 'right', hidden: false });

@@ -72,20 +72,6 @@ export const SUITES = {
     ],
     run: [{ command: 'pnpm', args: ['verify:ad4m'] }],
   },
-  'custody-live': {
-    kind: 'contract',
-    about: 'The custody service with a real identity-store and two executors (needs AD4M_REPO).',
-    executor: true,
-    build: [],
-    run: [
-      {
-        command: 'cargo',
-        args: ['test', '--features', 'cheap-kdf', '--test', 'live', '--', '--nocapture'],
-        cwd: 'crates/custody',
-        env: { CUSTODY_LIVE: '1' },
-      },
-    ],
-  },
   'browser-layout': {
     kind: 'layout',
     about: "The app shell's layout cases, swept across widths in Chrome. No executor.",

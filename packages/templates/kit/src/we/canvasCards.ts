@@ -5,42 +5,85 @@
  * Shared by every canvas that makes things — the workshop's and the Coasys space's — so the chooser,
  * the composer and where the new card lands are one behaviour. A canvas route declares `CARD_LOCALS`
  * and the space's colours by kind (`typeStyles`, `KIND_STYLES_QUERY`), binds `onCanvasDoubleClick` to
- * `askWhatGoesHere`, and places `newThingChooser` and `newNoteModal`. Each kind is drawn in its colour
+ * `askWhatGoesHere`, and places `newThingChooser`, `newNoteModal` and the kit's `heldRecordForm`
+ * (with `back: BACK_TO_CHOOSER`), which the chooser opens on the kind picked. Each kind is drawn in its colour
  * (`kindColour.ts`), as its cards on the canvas are.
  */
 import { composerModal } from '@we/schema-kit';
-import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+import type { LocalStateField, SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { openRecordForm, recordFormLocals } from './heldRecordForm.ts';
 import { kindDisc, kindGlyph } from './kindColour.ts';
 import { typePicker } from './typePicker.ts';
 
 /** The locals a canvas route declares for these. All ephemeral: nothing here survives a reload. */
-export const CARD_LOCALS = {
+export const CARD_LOCALS: Record<string, LocalStateField> = {
   /** Where a double-click landed, in world units — where whatever is made next goes. */
   newAt: { type: 'object', initial: null },
+  /**
+   * The card a dragged line came from, when the line was let go on empty canvas: `{ id, type, title }`.
+   * What is made next is connected to it. Null after a double-click.
+   */
+  newFrom: { type: 'object', initial: null },
+  /** The kind picked in the chooser: the connection's target type, which the form forgets on save. */
+  newKind: { type: 'string', initial: '' },
   chooserOpen: { type: 'boolean', initial: false },
   newNoteOpen: { type: 'boolean', initial: false },
   /** The composer over the selected note. Reads the selection rather than copying an id. */
   noteOpen: { type: 'boolean', initial: false },
-} as const;
+  /** The record form the chooser opens on a kind — see `heldRecordForm`. */
+  ...recordFormLocals(),
+};
 
 /**
- * What a double-click on empty canvas does: remember the point, and ask what goes there.
+ * What a double-click on empty canvas does, and a line dragged out of a card and let go there
+ * (`onEdgeDrop`): remember the point, remember the card the line came from (none for a double-click),
+ * and ask what goes there. What is made is connected to that card (`connectNew`).
  *
  * Only when there is a canvas to put it on. Every choice writes against the canvas — a placement on
  * it, a card in it — so with none the chooser opened onto a list of things that could only fail.
- * Asked when the double-click lands rather than gated on the canvas, which is drawn either way.
+ * Asked when the gesture lands rather than gated on the canvas, which is drawn either way.
  */
 export function askWhatGoesHere(canvas: { $: string }): SchemaProp {
   return {
     $if: {
       condition: canvas,
       then: [
-        { $setLocal: 'newAt', value: { $: 'event' } },
+        { $setLocal: 'newAt', value: { $: '{ x: event.x, y: event.y }' } },
+        {
+          $setLocal: 'newFrom',
+          value: {
+            $: 'event.sourceId ? { id: event.sourceId, type: event.sourceType, title: event.sourceLabel } : null',
+          },
+        },
         { $setLocal: 'chooserOpen', value: true },
       ],
     },
   };
+}
+
+/**
+ * After something is made from the chooser: connect it to the card the line came from, if a line
+ * brought the chooser up. `id` is an expression for the new record's id, `type` for its kind. The
+ * connection runs from the card the line was dragged out of, as a line drawn between two cards does.
+ */
+export function connectNew(id: string, type: string): SchemaProp[] {
+  return [
+    {
+      $if: {
+        condition: { $: `local.newFrom && ${id}` },
+        then: {
+          $invoke: 'ops.core.connectRecords',
+          args: [
+            {
+              $: `{ source: local.newFrom.id, sourceType: local.newFrom.type, sourceTitle: local.newFrom.title, target: ${id}, targetType: ${type} }`,
+            },
+          ],
+        },
+      },
+    },
+    { $setLocal: 'newFrom', value: null },
+  ];
 }
 
 /**
@@ -74,12 +117,11 @@ export const BACK_TO_CHOOSER: SchemaProp[] = [{ $setLocal: 'chooserOpen', value:
  * tasks and events. Each card's glyph is drawn in its kind's colour, on its kind's tint, as the
  * kind's cards are on the canvas.
  *
- * A composed kind opens the composer. Anything else opens the generic form through `createOnCanvas`,
- * which remembers the canvas and the point, and then switches the form to the chosen model — two
- * actions, because the first opens on whatever model comes first and the second is the one that says
- * which. Nothing is written until the form or the composer is saved.
+ * A composed kind opens the composer. Anything else opens the record form held in the route's locals
+ * (`openRecordForm`) on the kind picked, aimed at the canvas and the point. Nothing is written until
+ * the form or the composer is saved.
  */
-export function newThingChooser(canvas: SchemaProp): SchemaNode {
+export function newThingChooser(canvas: SchemaProp, home?: SchemaProp): SchemaNode {
   const close: SchemaProp = { $setLocal: 'chooserOpen', value: false };
   return {
     type: '$if',
@@ -100,17 +142,17 @@ export function newThingChooser(canvas: SchemaProp): SchemaNode {
             disc: (kind: string) => kindDisc(`${kind}.value`),
             pick: (kind) => [
               close,
+              { $setLocal: 'newKind', value: { $: `${kind}.value` } },
               {
                 $if: {
                   condition: { $: `${kind}.via == 'composer'` },
                   then: { $setLocal: 'newNoteOpen', value: true },
-                  else: [
-                    {
-                      $invoke: 'recordStore.createOnCanvas',
-                      args: [canvas, { $: 'local.newAt.x' }, { $: 'local.newAt.y' }],
-                    },
-                    { $invoke: 'recordStore.setRecordEntity', args: [{ $: `${kind}.value` }] },
-                  ],
+                  else: openRecordForm({
+                    entity: { $: `${kind}.value` },
+                    canvas,
+                    at: { $: 'local.newAt' },
+                    ...(home !== undefined && { home }),
+                  }),
                 },
               },
             ],
@@ -134,11 +176,12 @@ export function newNoteModal(canvas: SchemaProp): SchemaNode {
     title: 'New note',
     saveLabel: 'Add',
     saveAction: {
-      $invoke: 'recordStore.createCardOnCanvas',
+      $invoke: 'weApp.content.createCardOnCanvas',
       // `arg` first: the serialized tree, then where it goes.
       args: [{ $: 'arg' }, { canvas, at: { $: 'local.newAt' } }],
     },
-    onSaved: [{ $setLocal: 'newAt', value: null }],
+    // `result` is the new card's id.
+    onSaved: [...connectNew('result', "'CollectionBlock'"), { $setLocal: 'newAt', value: null }],
     back: BACK_TO_CHOOSER,
     // The disc the chooser drew a note with — its glyph, in the note's colour.
     icon: { name: 'note', color: { $: kindGlyph("'CollectionBlock'") } },

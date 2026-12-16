@@ -175,6 +175,22 @@ export function installGestureTracking(target: Window = window, opts: { requireT
   const requireTrusted = opts.requireTrusted ?? true;
   const trusted = (e: Event) => !requireTrusted || e.isTrusted;
 
+  /*
+    An event is dropped from `dispatching` once its dispatch has ended — but only when somebody next
+    looks, so the last press stayed held until the following one. A dispatched event keeps its path,
+    and the press that left a canvas held the whole canvas's DOM (~32K nodes on a large one) until
+    the next click. So a finished event is also dropped in the task after it, by which time the
+    browser has ended its dispatch.
+  */
+  let pruning: ReturnType<typeof setTimeout> | undefined;
+  const track = (e: Event) => {
+    stillDispatching(s).push(e);
+    pruning ??= setTimeout(() => {
+      pruning = undefined;
+      stillDispatching(s);
+    }, 0);
+  };
+
   /** Every owner the event passed through gets a fresh credit — a new press, a new answer. */
   const credit = (e: Event) => {
     const now = Date.now();
@@ -189,7 +205,7 @@ export function installGestureTracking(target: Window = window, opts: { requireT
 
   const onActivation = (e: Event) => {
     if (!trusted(e)) return;
-    stillDispatching(s).push(e);
+    track(e);
     credit(e);
     if (e.type === 'input' || e.type === 'beforeinput') {
       const at = origin(e);
@@ -203,7 +219,7 @@ export function installGestureTracking(target: Window = window, opts: { requireT
   const onBlur = (e: Event) => {
     if (!trusted(e)) return;
     const at = origin(e);
-    if (at && s.typedInto.has(at)) stillDispatching(s).push(e);
+    if (at && s.typedInto.has(at)) track(e);
   };
 
   for (const type of ACTIVATION_EVENTS) target.addEventListener(type, onActivation, true);
@@ -220,6 +236,8 @@ export function installGestureTracking(target: Window = window, opts: { requireT
     target.removeEventListener('focusout', onBlur, true);
     s.installed = false;
     s.dispatching = [];
+    if (pruning) clearTimeout(pruning);
+    pruning = undefined;
   };
 }
 

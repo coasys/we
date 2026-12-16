@@ -5,7 +5,7 @@
  * bag over a real route store, under the space prefix, with the root layout lending the router to
  * the store. The bag is the point. Route tests that hand the renderer a hand-made `{ navigation,
  * routeStore }` pass whichever name the code reads, which is how a keepAlive route reading
- * `routeStore.segments` — gone from the bag once the address became the navigation profile's —
+ * `routeStore.segments` — gone from the bag once the address became the navigation contract's —
  * threw in every space showing the globe, and no test saw it.
  */
 import { buildTemplateBag, SPACE_TIER } from '@shared/registries/templateSurface';

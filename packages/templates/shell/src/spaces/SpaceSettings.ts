@@ -1,10 +1,12 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { expr } from '@we/schema-shared';
-import { attributeRow } from '@we/template-kit';
+import { attributeRow, FLOWS_LOCALS, workflowsPage } from '@we/template-kit';
 
+import { onSpace } from './onSpace.ts';
 import { spaceDefaultsSection } from './SpaceDefaults.ts';
 import { spacePeopleSection } from './SpacePeople.ts';
-import { spaceSectionsSection } from './SpaceSections.ts';
+import { spaceStatusSection } from './SpaceStatus.ts';
+import { spaceViewsSection } from './SpaceViews.ts';
 import { spaceVocabularySection } from './SpaceVocabulary.ts';
 
 /**
@@ -83,7 +85,7 @@ export const spaceIdentity: SchemaNode = {
           props: { variant: 'footnote', color: 'text-faint' },
           children: [
             {
-              $: "space.isWeSpace ? space.kind == 'shared' ? 'Shared space' : 'Personal space' : space.loading ? 'Loading…' : `Joined dataset — not yet a ${templateStore.brand.name} space`",
+              $: "space.kind != 'foreign' ? space.kind == 'shared' ? 'Shared space' : 'Personal space' : space.loading ? 'Loading…' : `Joined dataset — not yet a ${appearance.brand.name} space`",
             },
           ],
         },
@@ -126,7 +128,7 @@ const notAWeSpaceNotice: SchemaNode = {
       props: { variant: 'footnote', color: 'text-faint' },
       children: [
         {
-          $: '`This dataset was synced in from another app and has no ${templateStore.brand.name} space in it. Open it to initialize one.`',
+          $: '`This dataset was synced in from another app and has no ${appearance.brand.name} space in it. Open it to initialize one.`',
         },
       ],
     },
@@ -147,14 +149,12 @@ const saveMetaOnBlur = [
       condition: { $: 'local.metaDirty' },
       then: [
         { $setLocal: 'saving', value: true },
-        {
-          $invoke: 'spaceStore.updateSpaceMeta',
-          args: [{ name: { $: 'local.editName' }, description: { $: 'local.editDescription' } }, { $: 'space.id' }],
+        onSpace('updateSpaceMeta', 'name: local.editName, description: local.editDescription', {
           onFinally: [
             { $setLocal: 'metaDirty', value: false },
             { $setLocal: 'saving', value: false },
           ],
-        },
+        }),
       ],
     },
   },
@@ -176,7 +176,7 @@ const discoveryRow: SchemaNode = attributeRow({
   icon: 'globe',
   label: 'Discovery',
   value: expr`${isListed} ? 'Listed' : 'Hidden'`,
-  description: expr`${isListed} ? \`Appears on the \${templateStore.brand.name} discovery globe\` : 'Not shown in global discovery'`,
+  description: expr`${isListed} ? \`Appears on the \${appearance.brand.name} discovery globe\` : 'Not shown in global discovery'`,
   control: {
     type: 'we-switch',
     props: {
@@ -184,11 +184,17 @@ const discoveryRow: SchemaNode = attributeRow({
       checked: isListed,
       labelOn: 'Listed',
       labelOff: 'Hidden',
-      onChange: {
-        $invoke: 'spaceStore.updateSpaceMeta',
-        args: [{ discovery: expr`${isListed} ? 'hidden' : 'listed'` }, { $: 'space.id' }],
-      },
+      onChange: onSpace('updateSpaceMeta', `discovery: ${isListed.$} ? 'hidden' : 'listed'`),
     },
+  },
+});
+
+/** Write the place the editor holds, or take the place away when it holds none. */
+const saveLocation = (extra: Record<string, unknown> = {}) => ({
+  $if: {
+    condition: { $: 'local.location' },
+    then: onSpace('updateSpaceMeta', 'location: local.location', extra),
+    else: onSpace('updateSpaceMeta', 'clearLocation: true', extra),
   },
 });
 
@@ -196,11 +202,7 @@ const saveLocationOnBlur = [
   {
     $if: {
       condition: { $: 'local.locationDirty' },
-      then: {
-        $invoke: 'spaceStore.updateSpaceMeta',
-        args: [{ location: { $: 'local.location' } }, { $: 'space.id' }],
-        onFinally: [{ $setLocal: 'locationDirty', value: false }],
-      },
+      then: saveLocation({ onFinally: [{ $setLocal: 'locationDirty', value: false }] }),
     },
   },
 ];
@@ -231,10 +233,7 @@ const locationRow: SchemaNode = attributeRow({
               size: 'sm',
               variant: 'solid',
               tone: 'danger',
-              onClick: [
-                { $setLocal: 'location', value: null },
-                { $invoke: 'spaceStore.updateSpaceMeta', args: [{ location: null }, { $: 'space.id' }] },
-              ],
+              onClick: [{ $setLocal: 'location', value: null }, onSpace('updateSpaceMeta', 'clearLocation: true')],
             },
             children: [
               { type: 'we-icon', props: { name: 'trash' } },
@@ -267,13 +266,7 @@ const locationEditor: SchemaNode = {
                 longitude: { $: 'local.location.longitude' },
                 // Saved immediately rather than on blur: picking a place on a map is a deliberate,
                 // finished act, and there is no field to leave.
-                onChange: [
-                  { $setLocal: 'location', value: { $: 'event.detail' } },
-                  {
-                    $invoke: 'spaceStore.updateSpaceMeta',
-                    args: [{ location: { $: 'local.location' } }, { $: 'space.id' }],
-                  },
-                ],
+                onChange: [{ $setLocal: 'location', value: { $: 'event.detail' } }, saveLocation()],
               },
             },
           ],
@@ -332,7 +325,7 @@ const locationEditor: SchemaNode = {
 };
 
 /**
- * What everyone in the space sees. Offered only where {@link canAdministerSpace} says so — which is
+ * What everyone in the space sees. Offered only where `space.canAdminister` says so — which is
  * an affordance, not a boundary: a shared space is a neighbourhood every member can write to.
  */
 const communitySection: SchemaNode = {
@@ -461,10 +454,16 @@ const moduleStatus: SchemaNode = {
  * nothing a link could reach. Shown rather than hidden behind the copy button, because a link is
  * something people also read out, screenshot, or paste somewhere the clipboard cannot follow.
  */
+/**
+ * How the space is reached from outside, off the space's row: `spaceStore.spaceInvites`, which only
+ * WE's own chrome is granted, so an app drawing a list of spaces is never handed every space's link.
+ */
+const INVITE = 'weApp.spaces.spaceInvites[space.id]';
+
 const shareSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'space.shareLink' },
+    condition: { $: `${INVITE}.shareLink` },
     then: {
       type: 'Column',
       props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
@@ -500,14 +499,14 @@ const shareSection: SchemaNode = {
                 bg: 'surface',
                 r: '200',
               },
-              children: [{ $: 'space.shareLink' }],
+              children: [{ $: `${INVITE}.shareLink` }],
             },
             {
               type: 'we-button',
               props: {
                 variant: 'soft',
                 size: 'sm',
-                onClick: { $invoke: 'spaceStore.copyShareLink', args: [{ $: 'space.id' }] },
+                onClick: { $invoke: 'weApp.spaces.copyShareLink', args: [{ $: 'space.id' }] },
               },
               children: [
                 { type: 'we-icon', props: { name: 'copy' } },
@@ -521,7 +520,7 @@ const shareSection: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'space.guestLink' },
+            condition: { $: `${INVITE}.guestLink` },
             then: {
               type: 'Column',
               props: { gap: '100', mt: '200' },
@@ -550,14 +549,14 @@ const shareSection: SchemaNode = {
                         bg: 'surface',
                         r: '200',
                       },
-                      children: [{ $: 'space.guestLink' }],
+                      children: [{ $: `${INVITE}.guestLink` }],
                     },
                     {
                       type: 'we-button',
                       props: {
                         variant: 'soft',
                         size: 'sm',
-                        onClick: { $invoke: 'spaceStore.copyGuestLink', args: [{ $: 'space.id' }] },
+                        onClick: { $invoke: 'weApp.spaces.copyGuestLink', args: [{ $: 'space.id' }] },
                       },
                       children: [
                         { type: 'we-icon', props: { name: 'copy' } },
@@ -576,7 +575,7 @@ const shareSection: SchemaNode = {
     else: {
       type: '$if',
       props: {
-        condition: { $: 'space.sharing' },
+        condition: { $: `${INVITE}.sharing` },
         then: {
           type: 'Column',
           props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
@@ -586,24 +585,24 @@ const shareSection: SchemaNode = {
               type: 'we-text',
               props: {
                 variant: 'footnote',
-                color: { $: "space.sharing == 'failed' ? 'danger-text' : 'text-faint'" },
+                color: { $: `${INVITE}.sharing == 'failed' ? 'danger-text' : 'text-faint'` },
               },
               children: [
                 {
-                  $: "space.sharing == 'failed' ? `Could not share this space: ${space.shareError}` : 'Sharing this space. Its link appears here when it is ready.'",
+                  $: `${INVITE}.sharing == 'failed' ? 'Could not share this space: ' + ${INVITE}.shareError : 'Sharing this space. Its link appears here when it is ready.'`,
                 },
               ],
             },
             {
               type: '$if',
               props: {
-                condition: { $: "space.sharing == 'failed'" },
+                condition: { $: `${INVITE}.sharing == 'failed'` },
                 then: {
                   type: 'we-button',
                   props: {
                     variant: 'secondary',
                     size: 'sm',
-                    onClick: { $invoke: 'spaceStore.shareSpace', args: [{ $: 'space.id' }] },
+                    onClick: { $invoke: 'weApp.spaces.shareSpace', args: [{ $: 'space.id' }] },
                   },
                   children: ['Try again'],
                 },
@@ -650,7 +649,7 @@ const personalAppearanceSection: SchemaNode = {
         {
           type: 'we-select',
           props: {
-            value: { $: 'space.templateOverride' },
+            value: { $: 'weApp.spaces.spaceFeatures[space.id].templateOverride' },
             options: { $: 'appearance.templateOverrideOptions' },
             onChange: {
               $invoke: 'appearance.setSpaceTemplateOverride',
@@ -667,7 +666,7 @@ const personalAppearanceSection: SchemaNode = {
         {
           type: 'we-select',
           props: {
-            value: { $: 'space.themeOverride' },
+            value: { $: 'weApp.spaces.spaceFeatures[space.id].themeOverride' },
             options: { $: 'appearance.themeOverrideOptions' },
             onChange: {
               $invoke: 'appearance.setSpaceThemeOverride',
@@ -745,10 +744,7 @@ const moduleRow: SchemaNode = {
                 size: 'sm',
                 checked: { $: 'mod.enabled' },
                 disabled: { $: '!space.canAdminister' },
-                onChange: {
-                  $invoke: 'spaceStore.setModuleEnabled',
-                  args: [{ $: 'mod.id' }, { $: 'event.detail' }, { $: 'space.id' }],
-                },
+                onChange: onSpace('setModuleEnabled', 'module: mod.id, on: event.detail'),
               },
             },
           ],
@@ -778,7 +774,11 @@ const modulesSection: SchemaNode = {
         },
       ],
     },
-    { type: '$each', props: { items: { $: 'space.modules' }, as: 'mod' }, children: [moduleRow] },
+    {
+      type: '$each',
+      props: { items: { $: 'weApp.spaces.spaceFeatures[space.id].modules' }, as: 'mod' },
+      children: [moduleRow],
+    },
   ],
 };
 
@@ -793,13 +793,13 @@ const modulesSection: SchemaNode = {
 function settingControl(options: {
   value: SchemaProp;
   disabled: SchemaProp;
-  action: string;
-  args: SchemaProp[];
+  /** The handler writing the value the control reports, given the expression for it. */
+  write: (detail: string) => SchemaProp;
 }): SchemaNode {
-  const { value, disabled, action, args } = options;
-  // A bare `event.detail`, never wrapped: an operator object around it would be evaluated at render
-  // time, before the event exists. The same rule as the module switches above.
-  const write = { $invoke: action, args: [...args, { $: 'event.detail' }] };
+  const { value, disabled } = options;
+  // `event.detail` read where the handler's argument is evaluated — when the event fires, never at
+  // render time, before the event exists. The same rule as the module switches above.
+  const write = options.write('event.detail');
   return {
     type: '$if',
     props: {
@@ -838,7 +838,7 @@ const MINE = 'find(spaceSettings.myModuleSettings, { group: setting.group, key: 
  * Nothing here names a setting. The rows come from `spaceStore.spaceModuleSettings`, which is built
  * from every installed module's `settings` declaration, so a module that adds one gets a control
  * with nothing to register anywhere — the step whose omission is otherwise silent, and the same
- * trick `recordStore.displays` plays for a record's own form.
+ * trick `recordTypes.displays` plays for a record's own form.
  *
  * Two answers per row where both apply, under `For me` and `For everyone`, exactly as the module
  * list above does — the labels are what make a pair of switches legible as a pair rather than as two
@@ -853,14 +853,14 @@ const MINE = 'find(spaceSettings.myModuleSettings, { group: setting.group, key: 
 const moduleSettingsSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'count(spaceStore.spaceModuleSettings)' },
+    condition: { $: 'count(weApp.spaces.spaceModuleSettings)' },
     then: {
       type: 'Column',
       props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
       children: [
         {
           type: '$each',
-          props: { items: { $: 'spaceStore.spaceModuleSettings' }, as: 'setting' },
+          props: { items: { $: 'weApp.spaces.spaceModuleSettings' }, as: 'setting' },
           children: [
             {
               type: 'Row',
@@ -910,10 +910,7 @@ const moduleSettingsSection: SchemaNode = {
                           props: {
                             variant: 'ghost',
                             size: 'xs',
-                            onClick: {
-                              $invoke: 'spaceStore.setSpaceModuleSetting',
-                              args: [{ $: 'setting.group' }, { $: 'setting.key' }],
-                            },
+                            onClick: onSpace('setSpaceModuleSetting', 'group: setting.group, key: setting.key'),
                           },
                           children: ['Use default'],
                         },
@@ -939,8 +936,10 @@ const moduleSettingsSection: SchemaNode = {
                           settingControl({
                             value: { $: `${MINE}.value` },
                             disabled: { $: `${MINE}.locked` },
-                            action: 'spaceSettings.setMyModuleSetting',
-                            args: [{ $: 'setting.group' }, { $: 'setting.key' }],
+                            write: (detail) => ({
+                              $invoke: 'spaceSettings.setMyModuleSetting',
+                              args: [{ $: 'setting.group' }, { $: 'setting.key' }, { $: detail }],
+                            }),
                           }),
                         ),
                       },
@@ -950,8 +949,8 @@ const moduleSettingsSection: SchemaNode = {
                       settingControl({
                         value: { $: 'setting.value' },
                         disabled: { $: '!space.canAdminister || setting.locked' },
-                        action: 'spaceStore.setSpaceModuleSetting',
-                        args: [{ $: 'setting.group' }, { $: 'setting.key' }],
+                        write: (detail) =>
+                          onSpace('setSpaceModuleSetting', `group: setting.group, key: setting.key, value: ${detail}`),
                       }),
                     ),
                   ],
@@ -1080,9 +1079,7 @@ const autoInterpretSection: SchemaNode = {
             size: 'sm',
             checked: { $: 'spaceSettings.currentSpace.autoInterpret == true' },
             disabled: { $: '!space.canAdminister' },
-            // Bare `$event.detail` — an operator around it would resolve at render time, before
-            // the event exists. Same reason as the module switches above.
-            onChange: { $invoke: 'spaceStore.setAutoInterpret', args: [{ $: 'event.detail' }, { $: 'space.id' }] },
+            onChange: onSpace('setSpaceInterpretation', 'autoInterpret: event.detail'),
           },
         },
       ],
@@ -1151,7 +1148,7 @@ const threadModeSection: SchemaNode = {
               { label: 'Branching', value: 'fractal' },
               { label: 'One level', value: 'flat' },
             ],
-            onChange: { $invoke: 'spaceStore.setThreadMode', args: [{ $: 'event.detail' }, { $: 'space.id' }] },
+            onChange: onSpace('setThreadMode', 'mode: event.detail'),
           },
         },
       ],
@@ -1203,20 +1200,20 @@ const interpretationTargetsSection: SchemaNode = {
 
       A list of what is enabled cannot be turned into a list of what could be, so a settings page
       that showed only the current targets would give a community no way to add one. The rows come
-      from `shapeStore.interpretationCandidates`, which is core vocabulary marked interpretable plus this
+      from `recordTypes.interpretable`, which is core vocabulary marked interpretable plus this
       space's own adopted models.
     */
     {
       type: '$if',
       props: {
-        condition: { $: 'count(shapeStore.interpretationCandidates)' },
+        condition: { $: 'count(recordTypes.interpretable)' },
         then: {
           type: 'Column',
           props: { gap: '100' },
           children: [
             {
               type: '$each',
-              props: { items: { $: 'shapeStore.interpretationCandidates' }, as: 'candidate' },
+              props: { items: { $: "recordTypes.interpretable.filter(c, c != 'Relationship')" }, as: 'candidate' },
               children: [
                 {
                   type: 'Row',
@@ -1228,14 +1225,9 @@ const interpretationTargetsSection: SchemaNode = {
                       props: {
                         size: 'sm',
                         label: { $: 'candidate' },
-                        checked: { $: 'candidate in spaceStore.interpretationTargets' },
+                        checked: { $: 'candidate in weApp.spaces.interpretationTargets' },
                         disabled: { $: '!space.canAdminister' },
-                        // Bare `event.detail` — an operator around it would resolve at render time,
-                        // before the event exists.
-                        onChange: {
-                          $invoke: 'spaceStore.setInterpretationTarget',
-                          args: [{ $: 'candidate' }, { $: 'event.detail' }, { $: 'space.id' }],
-                        },
+                        onChange: onSpace('setSpaceInterpretation', 'entity: candidate, on: event.detail'),
                       },
                     },
                   ],
@@ -1243,24 +1235,13 @@ const interpretationTargetsSection: SchemaNode = {
               ],
             },
             /*
-              What a connection can reach, said where the choice is made.
-
-              A pass is shown the existing records of the models it is looking for and no others, so a
-              connection can only join things of those models. Relationship on its own therefore finds
-              nothing to connect, every pass, with nothing anywhere saying why.
+              Relationship is not a row above: it is always on (`ALWAYS_INTERPRETED`), so found records
+              are always linked. Said once, where the choices are, so its absence is not a puzzle.
             */
             {
-              type: '$if',
-              props: {
-                condition: { $: "'Relationship' in spaceStore.interpretationTargets" },
-                then: {
-                  type: 'we-text',
-                  props: { variant: 'footnote', color: 'text-faint' },
-                  children: [
-                    'Relationship connects things of the other models switched on here, new or already found. On its own it has nothing to connect.',
-                  ],
-                },
-              },
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-faint' },
+              children: ['Connections between what is found are always added.'],
             },
           ],
         },
@@ -1327,18 +1308,160 @@ const audienceNote = (text: string, editableWhen?: SchemaProp): SchemaNode => ({
 
 /**
  * The tabs, in the order somebody works through a new space: what it is, who looks after it, how it
- * looks, what it has, what its words mean.
+ * looks, what it has, what its words mean, and the rules its work follows.
  *
- * Vocabulary is last because it is the deepest and the least often visited — and because it is
- * enormous, which is most of why these are tabs at all.
+ * Vocabulary and Workflows come late because they are the deepest and the least often visited — and
+ * because Vocabulary is enormous, which is most of why these are tabs at all. Status is last: it is
+ * for finding out why a space does not sync, not for setting it up.
+ *
+ * The Status section holds the store's watch for as long as it is mounted (`statusWatch`). It is not
+ * one of the sections a control elsewhere can open the panel at.
  */
 const TABS = [
-  { key: 'about', label: 'About' },
-  { key: 'people', label: 'People' },
-  { key: 'appearance', label: 'Appearance' },
-  { key: 'features', label: 'Features' },
-  { key: 'vocabulary', label: 'Vocabulary' },
+  // `icon:` entries, so the icon bundler sees them — the phone's list draws them (see `phoneList`).
+  { key: 'about', label: 'About', icon: 'info' },
+  { key: 'people', label: 'People', icon: 'users' },
+  { key: 'appearance', label: 'Appearance', icon: 'palette' },
+  { key: 'features', label: 'Features', icon: 'puzzle-piece' },
+  { key: 'vocabulary', label: 'Vocabulary', icon: 'book-open-text' },
+  { key: 'workflows', label: 'Flows', icon: 'flow-arrow' },
+  { key: 'status', label: 'Status', icon: 'pulse' },
 ];
+
+/**
+ * Holds the watch on the space's status while this is mounted, so it goes in the Status section:
+ * whatever mounts or disposes that — a tab, the phone's list, a window crossing the breakpoint — the
+ * hold follows. The hold names the surface it is drawn on, because the panel stays mounted under the
+ * page: whether the held space is read takes that surface being in sight, which the store answers.
+ */
+const statusWatch = (surface: 'page' | 'panel'): SchemaNode => ({
+  type: 'WhileDrawn',
+  props: {
+    onDrawn: { $invoke: 'weApp.spaces.watchSpaceStatus', args: [{ $: 'space.id' }, surface] },
+    onGone: { $invoke: 'weApp.spaces.unwatchSpaceStatus', args: [{ $: 'space.id' }, surface] },
+  },
+});
+
+/**
+ * The panel on a phone: the list of its sections, then the section chosen, with a way back.
+ *
+ * On a phone the panel covers the window, and the tabs across the top scrolled sideways: Features
+ * was cut at the edge and the rest off the screen. So the two take turns, as app Settings does on a
+ * phone: the list until a section is chosen, then that section under Back and its name.
+ *
+ * Measured against the window (`layoutStore.narrowWindow`), not the panel's own box: on a desktop the
+ * panel is as narrow as a phone, and there the tabs fit and stay. Only the panel (`fill`) does this;
+ * the page in Settings → Spaces & data keeps its tabs.
+ */
+const PANEL_PHONE = 'weApp.layout.narrowWindow';
+/** On a phone, with a section open — the list is put away. */
+const PANEL_PHONE_PAGE = `${PANEL_PHONE} && local.tabPage`;
+/** On a phone, with the list showing — every section is put away. */
+const PANEL_PHONE_LIST = `${PANEL_PHONE} && !local.tabPage`;
+
+/**
+ * The phone's list of sections, one full-width row each.
+ *
+ * Put away rather than unmounted while a section is open, so Back returns focus to the very entry
+ * that opened it: the entry takes focus as its `autofocus` turns on (`we-button`).
+ */
+const phoneList: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: PANEL_PHONE },
+    then: {
+      type: 'Column',
+      props: { gap: '100', width: '100%', display: { $: `${PANEL_PHONE_LIST} ? 'flex' : 'none'` } },
+      children: TABS.map((tab) => ({
+        type: 'we-button',
+        props: {
+          variant: 'ghost',
+          width: '100%',
+          ax: 'start',
+          autofocus: { $: `${PANEL_PHONE_LIST} && local.tabFrom == '${tab.key}'` },
+          onClick: [
+            { $setLocal: 'tabFrom', value: tab.key },
+            { $setLocal: 'tab', value: tab.key },
+            { $setLocal: 'tabPage', value: true },
+          ],
+        },
+        children: [
+          { type: 'we-icon', props: { name: tab.icon } },
+          { type: 'we-text', children: [tab.label] },
+        ],
+      })),
+    },
+  },
+};
+
+/**
+ * A section's header on a phone: Back to the list, and the section's name under it, which the tabs
+ * said before. Back takes focus as the section arrives, because the entry pressed has just gone.
+ */
+const phonePageHeader: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: PANEL_PHONE_PAGE },
+    then: {
+      type: 'Column',
+      // `ax: 'start'`: a stretched Back centres its words; app Settings' Back sits at the start.
+      props: { gap: '200', width: '100%', flex: '0 0 auto', ax: 'start' },
+      children: [
+        {
+          type: 'we-button',
+          props: {
+            variant: 'ghost',
+            autofocus: true,
+            // Opened on a section directly, nothing in the list opened it: focus goes to that section's entry.
+            onClick: [
+              { $setLocal: 'tabFrom', value: { $: 'local.tab' } },
+              { $setLocal: 'tabPage', value: false },
+            ],
+          },
+          children: [
+            { type: 'we-icon', props: { name: 'caret-left' } },
+            { type: 'we-text', children: ['Back'] },
+          ],
+        },
+        ...TABS.map((tab): SchemaNode => ({
+          type: '$if',
+          props: {
+            condition: expr`local.tab == ${tab.key}`,
+            then: { type: 'we-text', props: { variant: 'heading-sm' }, children: [tab.label] },
+          },
+        })),
+      ],
+    },
+  },
+};
+
+/** `node`, except in the panel on a phone (`fill`), where the list and its sections stand in for it. */
+const phoneless = (fill: boolean | undefined, node: SchemaNode): SchemaNode =>
+  fill ? { type: '$if', props: { condition: { $: `!${PANEL_PHONE}` }, then: node } } : node;
+
+/**
+ * The space's workflows and their editor, as the Workflows page draws them: here so a template with
+ * no page of its own for them still leaves a way to write one. The workflow shown is this tab's own
+ * state rather than the address — the panel has no address of its own, and a link to a workflow
+ * opens a template's page, not this.
+ */
+const workflowsSection: SchemaNode = {
+  type: 'Column',
+  // On a card, as every other tab's contents are: the page's sunken chips would vanish on chrome.
+  props: { width: '100%', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  /*
+    Showing the workflow it was opened about, where it was: an inspector's "Open" in a template with
+    no Workflows page of its own asks for this tab with the workflow's name (`shell.openSpaceSettings`).
+  */
+  $localState: {
+    ...FLOWS_LOCALS,
+    flow: {
+      type: 'string',
+      initial: { $: "weApp.chrome.spaceSettingsTab == 'workflows' ? weApp.chrome.spaceSettingsFocus : ''" },
+    },
+  },
+  children: [workflowsPage({})],
+};
 
 /**
  * One tab's contents, mounted only while it is the open one.
@@ -1350,14 +1473,15 @@ const TABS = [
  *
  * `fill` is the panel's shape: the tab strip is pinned and *this* is what scrolls, so the tabs stay
  * reachable in a box a few hundred pixels tall. The page wants the opposite — it scrolls as a whole,
- * inside the overlay — and a scroll region there would be a second scrollbar inside the first.
+ * inside the overlay — and a scroll region there would be a second scrollbar inside the first. In the
+ * panel on a phone, no section is drawn while the list is (see `PANEL_PHONE`).
  */
 const tabPanel = (key: string, children: SchemaNode[], fill?: boolean): SchemaNode => {
   const body: SchemaNode = { type: 'Column', props: { gap: '400', width: '100%' }, children };
   return {
     type: '$if',
     props: {
-      condition: expr`local.tab == ${key}`,
+      condition: fill ? { $: `local.tab == '${key}' && !(${PANEL_PHONE_LIST})` } : expr`local.tab == ${key}`,
       then: fill ? { type: 'we-scroll-area', props: { flex: '1', width: '100%' }, children: [body] } : body,
     },
   };
@@ -1386,7 +1510,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
     /*
       The wrapper exists for one reason: the open tab must outlive the row.
 
-      `$each` renders through a reference-keyed `<For>`, and `spaceStore.spaceList` once built a
+      `$each` renders through a reference-keyed `<For>`, and the list of spaces once built a
       fresh object per row whenever the space changed — so a write to the space rebuilt this whole
       subtree. With the tab declared inside the loop, flicking a view or an extraction target
       destroyed the `$localState` holding it and re-created it at `'about'`. The rows now change in
@@ -1402,12 +1526,26 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
       elsewhere can point at the tab holding the setting it is about, and the reader is then free to
       walk away from it. Bound, they would be dragged back the moment anything re-evaluated.
     */
-    $localState: { tab: { type: 'string', initial: { $: 'shellStore.spaceSettingsTab' } } },
+    $localState: {
+      tab: { type: 'string', initial: { $: 'weApp.chrome.spaceSettingsTab' } },
+      /*
+        In the panel on a phone, whether a section is open rather than the list — see `PANEL_PHONE`.
+        Open from the start where the panel was opened on a section other than the first: a control
+        elsewhere pointing at the setting it is about lands on that section, not on the list.
+        `tabFrom` is the entry that opened it, for Back to give focus to.
+      */
+      ...(fill
+        ? {
+            tabPage: { type: 'boolean', initial: { $: "weApp.chrome.spaceSettingsTab != 'about'" } },
+            tabFrom: { type: 'string', initial: '' },
+          }
+        : {}),
+    },
     children: [
       {
         type: '$each',
         props: {
-          items: expr`filter(spaceStore.spaceList, { id: ${id} })`,
+          items: expr`filter(shell.spaces, { id: ${id}, kind: ['personal', 'shared', 'foreign'] })`,
           as: 'space',
         },
         children: [
@@ -1415,16 +1553,39 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
             type: 'Column',
             props: { gap: '400', width: '100%', ...fills },
             children: [
-              ...chrome,
+              // On a phone's section the header names it instead, and Back is first.
+              ...(fill
+                ? chrome.map((node): SchemaNode => ({
+                    type: '$if',
+                    props: { condition: { $: `!(${PANEL_PHONE_PAGE})` }, then: node },
+                  }))
+                : chrome),
+              /*
+                A space not on screen says who runs it once its rules have been read, which opening
+                this page asks for. Until then its controls wait rather than show as refused.
+              */
               {
                 type: '$if',
                 props: {
-                  condition: { $: 'space.isWeSpace' },
+                  condition: { $: "space.canAdminister == null && space.kind != 'foreign'" },
+                  then: {
+                    type: 'we-text',
+                    props: { variant: 'footnote', color: 'text-faint' },
+                    children: ['Checking who runs this space…'],
+                  },
+                },
+              },
+              {
+                type: '$if',
+                props: {
+                  condition: { $: "space.kind != 'foreign'" },
                   then: {
                     type: 'Column',
                     props: { gap: '400', width: '100%', ...fills },
                     children: [
-                      {
+                      ...(fill ? [phoneList, phonePageHeader] : []),
+                      // In the panel on a phone, the list above stands in for the strip.
+                      phoneless(fill, {
                         type: 'we-tabs',
                         props: {
                           selectedKey: { $: 'local.tab' },
@@ -1443,9 +1604,13 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                         },
                         children: TABS.map((tab) => ({
                           type: 'we-tab',
-                          props: { key: tab.key, label: tab.label, onClick: { $setLocal: 'tab', value: tab.key } },
+                          props: {
+                            key: tab.key,
+                            label: tab.label,
+                            onClick: { $setLocal: 'tab', value: tab.key },
+                          },
                         })),
-                      },
+                      }),
 
                       /*
                     About — the space's own identity, and the link that gets someone else into it.
@@ -1515,7 +1680,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                         'features',
                         [
                           groupHeading('What this space has', 'Two answers per row: yours, and the community’s.'),
-                          spaceSectionsSection,
+                          spaceViewsSection,
                           modulesSection,
                           groupHeading('Everyone in this space', 'What this space does on its own, for every member.', {
                             $: 'space.canAdminister',
@@ -1544,6 +1709,26 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                         ],
                         fill,
                       ),
+
+                      /*
+                    Flows — the rules the space's work moves by, and who has to agree. Read from
+                    the open dataset like Vocabulary, so it answers for the space you are in.
+                  */
+                      tabPanel(
+                        'workflows',
+                        [
+                          audienceNote('Everyone in this space works by these.', { $: 'space.canAdminister' }),
+                          workflowsSection,
+                        ],
+                        fill,
+                      ),
+
+                      /*
+                    Status — how sync of the space is going on this device, and the log of the code
+                    that syncs it. Nothing here is set; it is for finding out why a space does not
+                    sync. See `SpaceStatus.ts`.
+                  */
+                      tabPanel('status', [statusWatch(fill ? 'panel' : 'page'), spaceStatusSection], fill),
                     ],
                   },
                   // A row still loading is a space whose record the boot has not read yet — not a

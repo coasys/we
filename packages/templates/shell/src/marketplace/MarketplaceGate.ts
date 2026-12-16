@@ -17,7 +17,7 @@ const joinPrompt: SchemaNode = gatePrompt({
   iconGradient: 'accent',
   title: 'Module Marketplace',
   body: {
-    $: '`Browse and install templates, themes, blocks, and components shared by the ${templateStore.brand.name} community.`',
+    $: '`Browse and install templates, themes, blocks, and components shared by the ${appearance.brand.name} community.`',
   },
   bodyWidth: '420px',
   children: [
@@ -35,8 +35,8 @@ const joinPrompt: SchemaNode = gatePrompt({
             // silently moved you out of the space you were in — while still looking like an overlay
             // over that space. The marketplace's own routes name `datasetStore.marketplaceDataset`
             // explicitly, so it never needed to be the current one.
-            $invoke: 'spaceStore.joinSpace',
-            args: [{ $: 'datasetStore.marketplaceId' }, false],
+            $invoke: 'navigation.joinSpace',
+            args: [{ $: 'weApp.spaces.marketplaceId' }, false],
             onFinally: [{ $setLocal: 'joining', value: false }],
           },
         ],
@@ -49,7 +49,7 @@ const joinPrompt: SchemaNode = gatePrompt({
 export const marketplaceGate: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'datasetStore.marketplaceConfigured' },
+    condition: { $: 'weApp.spaces.marketplaceConfigured' },
     then: joinPrompt,
     else: notConfiguredPrompt,
   },

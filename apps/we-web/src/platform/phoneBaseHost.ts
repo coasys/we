@@ -1,0 +1,133 @@
+/**
+ * The phone's base host: the identity is the `DeviceKey` plugin's (its custody, `phoneCustody.ts`), and
+ * a session is had with the device key from a host the person added (Settings → Devices, also asked for
+ * at the connection choice). That is the one way in: the phone never shows AD4M Connect, and this
+ * module imports nothing of it.
+ *
+ * The first run's three doors all open here: "Create new identity" makes one with its 12 words and
+ * keeps its master key on this phone, "Link to another device" joins one by a device's offer, and
+ * "Restore with recovery phrase" brings one back. Every step leaves for the phone's identity page
+ * (`apps/we-mobile/src/identity`), the only place a secret is shown or typed, and the app boots again
+ * when that page sends the person back.
+ */
+import type {
+  BackendConnector,
+  BaseConnection,
+  BaseHost,
+  BaseHostEntry,
+  BaseHostList,
+  BaseIdentitySource,
+} from '@we/app-shell/shared';
+import { readCustody } from '@we/backend-ad4m';
+
+import type { DeviceKeyPlugin } from './deviceKey';
+import {
+  createDeviceKeyConnector,
+  type DeviceKeyConnectorDeps,
+  isUnreachable,
+  KeyLoginRefused,
+  KeyLoginUnreachable,
+} from './deviceKeyConnector';
+import { addHostAddress, joinDeclined, readHosts, removeHostAddress } from './keyHost';
+import { browserNav, identityPageUrl, type PageNav, phoneCustodyHost } from './phoneCustody';
+
+/** What the phone host is built from; the tests pass their own. */
+export interface PhoneHostDeps {
+  plugin: DeviceKeyPlugin;
+  /** The hosts the person added; the app's localStorage list by default. */
+  hosts?: BaseHostList;
+  joinDeclined?: () => boolean;
+  nav?: PageNav;
+  online?: () => boolean;
+  /** How the key login is made; `createDeviceKeyConnector` with the phone's own parts by default. */
+  keyConnector?: (deps: DeviceKeyConnectorDeps) => BackendConnector;
+}
+
+/** The phone's identity, read from its plugin, and its three doors to the identity page. */
+export function phoneIdentitySource(
+  plugin: DeviceKeyPlugin,
+  nav: PageNav = browserNav,
+  declined: () => boolean = joinDeclined,
+): BaseIdentitySource {
+  const custody = phoneCustodyHost(plugin, nav);
+  return {
+    state: async () => {
+      const state = await custody.publicState();
+      // A store it could not read says nothing of whether there is an identity: a read that failed,
+      // which the base app says and reads again, not "none" and the first run.
+      if (state.did === null && state.blocked) throw new Error(state.blocked);
+      return readCustody(state);
+    },
+    doors: {
+      make: { step: { kind: 'create' } },
+      link: { step: { kind: 'join' } },
+      words: { step: { kind: 'restore' } },
+    },
+    open(step) {
+      if (step.kind === 'join') {
+        nav.assign(identityPageUrl('join', nav.here()));
+        // The page is left; the app boots again when the identity page sends the person back.
+        return new Promise(() => {});
+      }
+      return custody.open(step);
+    },
+    // "Not now" on the phone's own join page is the same answer as "Skip for now" here.
+    skipped: declined,
+  };
+}
+
+/**
+ * What the list calls a host: its host and path, which is what a person typed. The path stays: two
+ * hosts behind one server (`host.example/team-a`, `host.example/team-b`) must read apart.
+ */
+export function hostEntry(address: string): BaseHostEntry {
+  let name = address;
+  try {
+    const url = new URL(address);
+    name = url.host + url.pathname.replace(/\/+$/, '');
+  } catch {
+    // Only http(s) URLs are listed; the whole of one is still a fair name.
+  }
+  return { address, name };
+}
+
+/** The hosts as the app's localStorage keeps them (`keyHost.ts`). */
+export const storedHosts: BaseHostList = {
+  list: () => Promise.resolve(readHosts().map(hostEntry)),
+  add: (address) => Promise.resolve().then(() => hostEntry(addHostAddress(address))),
+  remove: (address) => Promise.resolve().then(() => removeHostAddress(address)),
+};
+
+/** A host the person added, as a connection: the executor the phone's key logs in to there. */
+export function keyHostConnection(entry: BaseHostEntry): BaseConnection {
+  return {
+    // The host's address is its id: the choice is remembered by it, and a login goes to it.
+    id: entry.address,
+    kind: 'key-host',
+    label: entry.name,
+    detail: 'Signs in automatically',
+  };
+}
+
+export function phoneBaseHost(deps: PhoneHostDeps): BaseHost {
+  const hosts = deps.hosts ?? storedHosts;
+  const declined = deps.joinDeclined ?? joinDeclined;
+  const nav = deps.nav ?? browserNav;
+  const online = deps.online ?? (() => globalThis.navigator?.onLine ?? true);
+  const makeKeyConnector = deps.keyConnector ?? createDeviceKeyConnector;
+  return {
+    kind: 'phone',
+    identity: phoneIdentitySource(deps.plugin, nav, declined),
+    hosts,
+    connections: async () => (await hosts.list()).map(keyHostConnection),
+    // A login goes to the host that was picked (its id is its address), whichever one the join page
+    // last remembered.
+    connector: (connection) =>
+      Promise.resolve(makeKeyConnector({ plugin: () => deps.plugin, keyHost: () => connection.id, nav })),
+    isUnreachable: (error) => error instanceof KeyLoginUnreachable || isUnreachable(error, online()),
+    // The key login not made (the key not known there, revoked): back to the choice, where another
+    // host can be picked or added.
+    isRefused: (error) => error instanceof KeyLoginRefused,
+    online,
+  };
+}

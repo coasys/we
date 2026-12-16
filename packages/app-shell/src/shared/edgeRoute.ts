@@ -1,7 +1,7 @@
 /**
  * What pinning or clearing one end of a connection does to the record holding its route.
  *
- * A pure function, extracted for the reason `connect.ts` and `dockGeometry.ts` are: the call site is
+ * A pure function, extracted for the reason `connect.ts` and `kernels/dockLayout.ts` are: the call site is
  * three awaits against a peer-to-peer data layer and cannot be tested without one, while the *rule*
  * is a handful of branches and is where the behaviour actually lives.
  *

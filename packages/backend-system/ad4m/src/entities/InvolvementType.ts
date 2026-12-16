@@ -54,18 +54,18 @@ export type InvolvementSemantic = 'responsible' | 'reviewing' | 'committed' | 'i
  * ## Why `appliesTo`
  *
  * A community naming "Shepherd" wants it offered on a task and not on an event, and a picker that
- * offered every kind on everything would put "Going" in a task's assign menu. Entity names, joined
- * with commas — an entity name cannot contain one — and empty for every kind of record. A list in a
- * string rather than a relation because nothing queries by it; it is read to build a menu.
+ * offered every kind on everything would put "Going" in a task's assign menu. A list of entity names,
+ * empty or unwritten for every kind of record. A value rather than a relation because nothing queries
+ * by it; it is read whole to build a menu.
  *
  * ## No explicit order
  *
  * The semantic order above is the reading order, and nothing here is arranged into columns, so the
  * ordered relation `Space.taskStates` needs has no job to do yet.
  */
-@Model({ name: 'InvolvementType' })
+@Model({ name: 'InvolvementType', namespace: 'we://' })
 export class InvolvementType extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://involvement_type' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://InvolvementType' })
   flag: string = '';
 
   @Property({ through: 'we://name', required: true })
@@ -98,17 +98,17 @@ export class InvolvementType extends WeNode {
   semantic: InvolvementSemantic = 'responsible';
 
   /** Only the agent it is about may write it, and each agent holds at most one — see above. */
-  @Property({ through: 'we://reflexive' })
+  @Property({ through: 'we://reflexive', datatype: 'http://www.w3.org/2001/XMLSchema#boolean' })
   reflexive: boolean = false;
 
-  /** Entity names this kind is offered on, comma-separated; empty for all — see above. */
+  /** The entity names this kind is offered on, as a list; empty or unwritten for all — see above. */
   @Property({ through: 'we://applies_to' })
-  appliesTo: string = '';
+  appliesTo?: unknown;
 
   /** Withdrawn from use without stranding anybody holding it — see `SignalType.retired`. */
-  @Property({ through: 'we://retired' })
+  @Property({ through: 'we://retired', datatype: 'http://www.w3.org/2001/XMLSchema#boolean' })
   retired: boolean = false;
 
-  @Property({ through: 'we://schema_version' })
+  @Property({ through: 'we://schema_version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   schemaVersion: number = 1;
 }

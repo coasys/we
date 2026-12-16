@@ -11,7 +11,7 @@
  * executor is now chosen here, once, for the Electron app, the live tests and the workspace setup,
  * in this order:
  *
- * 1. `AD4M_EXECUTOR`, a path. CI's packaging sets it to the binary its executor action fetched.
+ * 1. `AD4M_EXECUTOR`, a path. CI's packaging sets it to the binary its executor action fetched, and ad4m's Coasys app build to the executor it built.
  * 2. The seed's `ad4m.executorPath`. A seed names one only to run a build of its own — someone
  *    working on ad4m pointing at their checkout's `target/release/ad4m-executor`.
  * 3. Otherwise the pinned commit's executor, in a cache outside both repositories:
@@ -76,8 +76,8 @@ export function chooseExecutor({ env = process.env, seed, commit, root = ROOT, d
 
 /**
  * The executor WE runs, for the pin and seed in this checkout. The pin is read only when it decides,
- * since reading a version pin asks npm (`executorCommit`: with npm out of reach, the custody crate's
- * commit).
+ * since reading a version pin asks npm (`executorCommit`: with npm out of reach, the commit the
+ * Rust manifests build against).
  */
 export async function resolveExecutor(env = process.env) {
   const seed = readSeed();

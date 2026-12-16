@@ -19,7 +19,10 @@ import type { AppDataset, DatasetStore } from '../DatasetStore';
 import type { SessionStore } from '../SessionStore';
 
 /** What the space store reads of the session: who is signed in, and the backend it reached. */
-export type SpaceSession = Pick<SessionStore, 'me' | 'lifecycle' | 'backendPorts' | 'bootState' | 'serverUrl'>;
+export type SpaceSession = Pick<
+  SessionStore,
+  'me' | 'ownDids' | 'lifecycle' | 'backendPorts' | 'bootState' | 'serverUrl'
+>;
 
 /** What the space store reads and asks of the datasets. */
 export type SpaceDatasets = Pick<
@@ -40,6 +43,7 @@ export type SpaceDatasets = Pick<
   | 'systemDatasetUuids'
   | 'agentSettings'
   | 'updateAgentSettings'
+  | 'reorderDatasets'
   | 'switchDataset'
   | 'trackDataset'
   | 'removeDataset'
@@ -50,10 +54,11 @@ export type SpaceDatasets = Pick<
 export interface SpaceContext {
   reactivity: ReactivityPort;
   /**
-   * The address links are built from, the document embedded apps are told through, and how a
-   * picture is encoded before it is stored.
+   * The address links are built from, the document embedded apps are told through, how a picture
+   * is encoded before it is stored, the clipboard a link is copied to, and the parts' timers and
+   * clocks.
    */
-  platform: Pick<PlatformPort, 'location' | 'document' | 'images'>;
+  platform: Pick<PlatformPort, 'location' | 'document' | 'images' | 'timers' | 'now' | 'elapsed' | 'copyText'>;
   toasts: Toasts;
   /** Whether work the first screen does not need may start yet. */
   firstScreen: Pick<FirstScreen, 'open' | 'whenOpen'>;
@@ -87,6 +92,11 @@ export interface SpaceContext {
   targetDataset: (spaceUuid?: string) => AppDataset | null;
   /** Whether a write is aimed at the space currently on screen — live UI switches only apply then. */
   isCurrent: (ds: AppDataset) => boolean;
+  /**
+   * The dataset an operation ran in, from the handle it was invoked with — for the host's work after
+   * it, which keeps the spaces list by dataset. Null for a dataset this agent does not hold.
+   */
+  heldDataset: (handle: unknown) => AppDataset | null;
 }
 
 export function createSpaceContext(deps: {
@@ -98,14 +108,13 @@ export function createSpaceContext(deps: {
   datasetStore: SpaceDatasets;
   operations: Operations;
 }): SpaceContext {
-  const { toasts, sessionStore: session, datasetStore } = deps;
+  const { toasts, datasetStore } = deps;
   return {
     ...deps,
     runCore: <T>(name: string, args: Record<string, unknown>, dataset?: DatasetProxy): Promise<T> => {
       const p = dataset ?? datasetStore.currentDataset()?.handle;
-      const invoker = session.me()?.did;
-      if (!p || !invoker) return Promise.reject(new Error('No space is open'));
-      return deps.operations.invoke(`core.${name}`, args, { dataset: p, invoker }) as Promise<T>;
+      if (!p) return Promise.reject(new Error('No space is open'));
+      return deps.operations.invoke(`core.${name}`, args, { dataset: p }) as Promise<T>;
     },
     reportOperation: (what, fallback, error) => {
       const message = operationFailureMessage(error, fallback);
@@ -118,6 +127,7 @@ export function createSpaceContext(deps: {
       return datasetStore.datasets().find((d) => d.id === spaceUuid) ?? null;
     },
     isCurrent: (ds) => datasetStore.currentDataset()?.id === ds.id,
+    heldDataset: (handle) => (handle ? (datasetStore.datasets().find((d) => d.handle === handle) ?? null) : null),
   };
 }
 

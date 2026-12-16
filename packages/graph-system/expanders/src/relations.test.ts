@@ -115,7 +115,7 @@ function contextOver(tables: Record<string, Record<string, unknown>[]>) {
         });
       }
     } else if (request.scope) {
-      const anchors = ([] as string[]).concat(request.scope.anchorId);
+      const anchors = ([] as (string | number)[]).concat(request.scope.anchorId).map(String);
       rows = rows.filter((row) =>
         ([] as unknown[]).concat(row[request.scope!.via]).some((v) => anchors.includes(v as string)),
       );

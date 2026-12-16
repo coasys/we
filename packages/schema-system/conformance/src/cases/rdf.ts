@@ -98,4 +98,15 @@ export const RDF_CASES: RdfCase[] = [
       ],
     },
   },
+  {
+    id: 'rdf.leave-guard',
+    note: 'a leaveGuard is one rdf:JSON literal holding the guard as written, its expression included',
+    template: {
+      schemaVersion: 1,
+      meta,
+      type: 'Column',
+      $localState: { draft: { type: 'string', initial: '' } },
+      leaveGuard: { when: { $: "local.draft != ''" }, message: 'Your note is not saved.' },
+    },
+  },
 ];

@@ -24,8 +24,8 @@ dispatcher: those are `@we/schema-shared`. A function that reads renderer state,
 deployment provides, is registered by the host through `defineFunction` (or as a host source) and
 is not core.
 
-The package depends on `@we/backend-shared` and nothing else, so that `@we/entities`, which
-depends only on the backend contract, can evaluate an operation's expressions.
+The package depends on `@we/query` and nothing else (for the `where` matcher), so that `@we/entities`
+can evaluate an operation's expressions, and a host with no backend contract can run the language.
 
 ## Core and host functions
 

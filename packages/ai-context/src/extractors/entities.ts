@@ -5,7 +5,7 @@ import type { EntityEntry, EntityFieldEntry, EntityRelationEntry } from '../type
  *
  * This used to parse the AD4M-decorated class sources with ts-morph — reasonable when the classes
  * were the source of truth, and backwards once they became artifacts of `@we/entities`' manifest.
- * Deriving the docs from `CORE_DEFS` closes the arrow: what CLAUDE.md says a model is, is what the
+ * Deriving the docs from `CORE_DEFS` closes the arrow: what the reference says a model is, is what the
  * manifest declares, definitionally — and a backend that never generates classes at all still
  * documents identically.
  *

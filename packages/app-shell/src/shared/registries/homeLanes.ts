@@ -29,19 +29,25 @@ export interface HomeLane {
   accepts: readonly string[];
 }
 
-const lanes = new Map<string, HomeLane>();
+export type HomeLanes = ReturnType<typeof createHomeLanes>;
 
-/** Publish an outlet. Returns the unregister. Re-registering a name replaces it. */
-export function registerHomeLane(entry: HomeLane): () => void {
-  lanes.set(entry.lane, entry);
-  return () => {
-    if (lanes.get(entry.lane) === entry) lanes.delete(entry.lane);
+/**
+ * The outlets of one composition's app, made where its stores are composed and held by its layout
+ * store: two compositions in one page each have their own.
+ */
+export function createHomeLanes() {
+  const lanes = new Map<string, HomeLane>();
+  return {
+    /** Publish an outlet. Returns the unregister. Re-registering a name replaces it. */
+    registerHomeLane: (entry: HomeLane): (() => void) => {
+      lanes.set(entry.lane, entry);
+      return () => {
+        if (lanes.get(entry.lane) === entry) lanes.delete(entry.lane);
+      };
+    },
+    /** Every outlet on screen. */
+    homeLanes: (): HomeLane[] => [...lanes.values()],
   };
-}
-
-/** Every outlet on screen. */
-export function homeLanes(): HomeLane[] {
-  return [...lanes.values()];
 }
 
 /** The attribute the outlet puts on each section's box, so its seams can be measured. */
@@ -50,7 +56,7 @@ export const HOME_SECTION_ATTR = 'data-we-section';
 /*
   How each lane frames its sections where a section's declaration does not say — the outlet's
   `frame`. A signal, so a frame follows a lane that changes its mind; read through
-  `shellStore.panelFrames`, which is what every frame draws from.
+  `layoutStore.panelFrames`, which is what every frame draws from.
 */
 export type LaneFrames = ReturnType<typeof createLaneFrames>;
 

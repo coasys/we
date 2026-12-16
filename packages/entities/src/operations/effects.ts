@@ -2,10 +2,11 @@
  * What an operation may write, worked out from its definition without running it.
  *
  * Per entity, the verbs it may perform — `create`, `edit`, `delete`, `add:<relation>`,
- * `remove:<relation>` — unioned over every branch (a `when` may skip a step; the summary says what it
- * could do, not what it will) and over every operation it calls. `bulk` when any write sits inside a
- * `forEach`, so one press may make many; `destructive` when it deletes or takes a record out of a
- * relation (an unlink, or a `setRelation`, which may drop members).
+ * `remove:<relation>`, `move:<relation>` — unioned over every branch (a `when` may skip a step; the
+ * summary says what it could do, not what it will) and over every operation it calls. `bulk` when any
+ * write sits inside a `forEach`, so one press may make many; `destructive` when it deletes or takes a
+ * record out of a relation (an unlink, or a `setRelation`, which may drop members). An unlink that
+ * moves the record to another holder (`moveTo`) takes nothing out of the graph, so it is a move.
  *
  * The capability group an operation needs is the host's to derive from this, through its own table of
  * entities to groups: this package knows entities, not what a host calls a permission.
@@ -14,7 +15,17 @@ import type { OneOfEntry, OperationCategory, OperationDefinition, OperationStep 
 
 import { stepParts } from './values';
 
-export type OperationEffectVerb = 'create' | 'edit' | 'delete' | 'deleteOwn' | `add:${string}` | `remove:${string}`;
+export type OperationEffectVerb =
+  | 'create'
+  | 'edit'
+  | 'delete'
+  | 'deleteOwn'
+  | 'deleteRestorable'
+  | 'deleteDuplicate'
+  | 'detach'
+  | `add:${string}`
+  | `remove:${string}`
+  | `move:${string}`;
 
 export interface OperationEffects {
   /**
@@ -84,14 +95,32 @@ export function effectSummary(op: OperationDefinition, opts: EffectOptions = {})
           break;
         case 'delete':
           // Only the invoker's own record, which the run refuses to go beyond: taking back what one
-          // gave is not destroying anything of anybody else's.
-          addChosen(body, body.own ? 'deleteOwn' : 'delete', inLoop);
+          // gave is not destroying anything of anybody else's. Or a record nothing points at and
+          // that holds nothing, kept so an undo makes it again: nothing is lost with it.
+          // A duplicate the run checks is one, whose removal a record that stays restates; or a record
+          // the run checks holds nothing at all, which nobody has answered or reacted to.
+          addChosen(
+            body,
+            body.own
+              ? 'deleteOwn'
+              : body.inverse
+                ? 'deleteRestorable'
+                : body.duplicateOf !== undefined
+                  ? 'deleteDuplicate'
+                  : body.unanswered
+                    ? 'detach'
+                    : 'delete',
+            inLoop,
+          );
           break;
         case 'link':
-        case 'unlink': {
-          addChosen(body, `${verb === 'link' ? 'add' : 'remove'}:${relationName(body)}`, inLoop);
+          addChosen(body, `add:${relationName(body)}`, inLoop);
           break;
-        }
+        case 'unlink':
+          // One that moves the record to another holder in the same step leaves it in the graph: the
+          // run cannot end with the record held by neither, so nothing is destroyed.
+          addChosen(body, `${body.moveTo === undefined ? 'remove' : 'move'}:${relationName(body)}`, inLoop);
+          break;
         case 'setRelation':
           addChosen(body, `add:${relationName(body)}`, inLoop);
           // One that keeps what it leaves out only orders and adds.

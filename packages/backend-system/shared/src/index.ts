@@ -15,17 +15,13 @@
 
 export type {
   DatasetHandle,
-  QueryOptions,
   EntityClass,
   MutationApi,
   DataSource,
-  QueryAdapter,
   RendererDataBindings,
   RendererStores,
 } from './dataSource';
 export { RENDERER_BINDING_NAMES } from './dataSource';
-export { combineLiveQueries, createLiveQuery, mapLiveQuery } from './liveQuery';
-export type { LiveQuery, Page as LivePage, Snapshot } from './liveQuery';
 
 export { createInMemoryEphemeralPort, InMemoryBus, inMemoryEphemeralCapabilities, planEphemeral } from './ephemeral';
 export type {
@@ -81,6 +77,7 @@ export {
   getEntity,
   getProperty,
   getRelation,
+  isIriPrefix,
   modelManifestSchema,
   OPERATION_CATEGORIES,
   OPERATION_VERBS,
@@ -94,12 +91,14 @@ export type {
   CallStep,
   CheckStep,
   CreateStep,
+  DeleteInverse,
   DeleteStep,
   FindStep,
   ForEachStep,
   LinkStep,
   OneOfEntry,
   OperationCategory,
+  OperationAgreement,
   OperationDefinition,
   OperationExpression,
   OperationParam,
@@ -109,6 +108,7 @@ export type {
   OperationValue,
   OperationVerb,
   SetRelationStep,
+  UnlinkStep,
   UpdateStep,
   EntityManifest,
   EntitySchema,
@@ -118,6 +118,41 @@ export type {
   Cardinality,
   ManifestError,
 } from './manifest';
+export {
+  allFields,
+  bundleNamespace,
+  classIri,
+  CORE_RECORD_NAMESPACE,
+  fieldIri,
+  manifestIris,
+  moduleNamespace,
+  namespaceOf,
+  operationIri,
+  workflowIri,
+} from './recordIris';
+export type { IriOptions, ManifestIris } from './recordIris';
+export {
+  blank,
+  canonicalDouble,
+  canonicalJson,
+  closedOptions,
+  iri,
+  literal,
+  propertyAnnotations,
+  propertyDatatype,
+  rdfList,
+  REC,
+  recordIri,
+  RECORDS_NAMESPACE,
+  recordTriples,
+  recordTypeTriples,
+  relationAnnotations,
+  TERM,
+  toNQuads,
+  typeAnnotations,
+  valueTerm,
+} from './recordRdf';
+export type { RecordInput, Term, Triple } from './recordRdf';
 
 /**
  * How one record names another that lives in a different dataset — the address a gathered item, an
@@ -137,34 +172,23 @@ export {
 } from './recordRef';
 export type { DatasetKind, RecordRef } from './recordRef';
 
-export { queryIRSchema, filterSchema, validateQueryIR } from './queryIR';
+/*
+  The query language is its own package, `@we/query`, and is imported from there: this package
+  re-exports none of it. What stays here needs the contract or zod: the IR's structural schemas,
+  validation against a manifest, and the union over model handles.
+*/
+export { queryIRSchema, filterSchema, validateQueryIR } from './queryIRSchema';
+export type { IRError } from './queryIRSchema';
 export { validateQueryAgainstManifest } from './queryValidation';
-export { planQuery } from './queryCapabilities';
-export type { AdapterCapabilities, AggregateFn, Disposition, CapabilityGap, QueryPlan } from './queryCapabilities';
-export { compileQuery, irToFlatQuery } from './queryCompiler';
-export type { FlatQuery, CompileResult } from './queryCompiler';
-export { routeQuery } from './queryRouting';
-export { combineEntityRows, entityNamesOf, unionByFanOut } from './queryUnion';
-export type { EntityRows, UnionPart } from './queryUnion';
-export type { QueryDiagnostic, QueryRouting } from './queryRouting';
-export { executeQueryIR } from './queryEngine';
-export { compareValue, filterMatches, isAbsent, matchesWhere } from './whereMatch';
-export { rangeCompare, isRangeOp, RANGE_OPS } from './rangeCompare';
-export type { RangeOp } from './rangeCompare';
-export type { Row, InMemoryDataset, InMemoryRelation } from './queryEngine';
-export type {
-  QueryIR,
-  Filter,
-  Op,
-  Scalar,
-  SortKey,
-  Page,
-  IncludeSpec,
-  IncludeMap,
-  Aggregation,
-  Scope,
-  IRError,
-} from './queryIR';
+export { unionByFanOut, withIncludesOf } from './queryUnion';
+export type { UnionPart } from './queryUnion';
+export { resolveRead } from './resolveRead';
+export { DEVELOPMENT_BUILD } from './devBuild';
+export { createLivePool, frozenInDev, pooledReads } from './livePool';
+export type { LivePool, LivePoolOptions, LivePoolTimers, LiveSource } from './livePool';
+export { readAcross } from './queryAcross';
+export type { AcrossPartSpec, AcrossRead, AcrossResult } from './queryAcross';
+export type { ReadSources, ResolvedRead } from './resolveRead';
 export type {
   AgentIdentity,
   AgentCredentials,
@@ -172,10 +196,23 @@ export type {
   AgentSessionStatus,
   DatasetChangeHandlers,
   DatasetLifecyclePort,
+  DatasetLog,
+  DatasetLogLevel,
+  DatasetLogLine,
   DatasetRef,
+  DatasetStatus,
+  DatasetSyncState,
   SharingOption,
 } from './lifecycle';
-export { isSessionTimeout, parseServerUrl, SessionTimeoutError } from './lifecycle';
+export {
+  AgentExistsError,
+  BackendUnsupportedError,
+  isAgentExists,
+  isBackendUnsupported,
+  isSessionTimeout,
+  parseServerUrl,
+  SessionTimeoutError,
+} from './lifecycle';
 export { manifestEntries } from './manifestEntry';
 export type { EntityManifestEntry, EntityManifestProperty } from './manifestEntry';
 export { NAME_CANDIDATES, nameFromProperties, namePropertyOf } from './recordName';
@@ -184,13 +221,18 @@ export { ANONYMOUS_AGENT_NAME, displayName, isProfileEmpty } from './profileType
 export type { AgentProfileSummary, PublishProfileFields } from './profileTypes';
 export { ModuleSchemasRefused } from './backendPorts';
 export type {
+  AuthorVerdict,
   BackendPorts,
   BackendPortsContext,
   DataBindingDeps,
   EntityHintState,
   ProfileDirectoryPort,
+  RecordUpgrade,
+  RecordUpgradePort,
   ReferencePort,
+  Referrer,
   SchemaPort,
+  SignerPort,
   UploadFile,
 } from './backendPorts';
 export type {
@@ -226,6 +268,7 @@ export type {
   ExecutorConfig,
   ExecutorConfigEntry,
   ExecutorConfigWrite,
+  ExecutorRestartRefused,
   InstalledLanguage,
   PeerRecords,
   RuntimeAdminPort,
@@ -251,7 +294,7 @@ export type {
   TypedWhere,
   WriteProperties,
 } from './recordContract';
-export { isRecordExists, RECORD_BASE_FIELDS, RECORD_TYPE_KEY, RecordExistsError, recordTypeOf } from './recordContract';
+export { isRecordExists, RECORD_BASE_FIELDS, RecordExistsError } from './recordContract';
 export { JsonValueError, readJsonValue, writtenJsonValue } from './jsonValue';
 export type {
   ConversationReply,
@@ -280,23 +323,39 @@ export {
   allowedMoves,
   approvalsFor,
   asksForMore,
+  completionOf,
+  consensusOf,
   evidenceFor,
+  needsConsensus,
+  partHolders,
+  resolveWho,
   isFinalState,
+  isSlotRef,
   itemFor,
+  roleHolders,
+  SLOT_NAME,
+  unwiredSlotOf,
   validateWorkflowDefinition,
 } from './workflows';
 export type {
   ApprovalsRequirement,
+  CompletionCall,
+  CompletionHeld,
+  CompletionReceipt,
   WorkflowCapabilities,
   WorkflowDefinition,
   EvidenceRequirement,
   WorkflowItem,
   MoveOptions,
   MoveResult,
+  OpenedRun,
+  OpenOptions,
+  OpenResult,
   WorkflowPort,
   Requirement,
   RequirementKind,
   AgentQuery,
+  SlotRef,
   WorkflowState,
   Move,
   WorkflowSummary,
@@ -305,14 +364,33 @@ export type {
   WorkflowView,
   Proposal,
 } from './workflows';
+export type { ConsensusRule, HoldersOf, Tally, VoteValue, Who } from './consensus';
+export { consensusHolds, isPlainCount, isWho, mapWho, ruleProblems, whosOf } from './consensus';
+export {
+  AGREED,
+  agreementProblems,
+  agreementRule,
+  agreementWorkflow,
+  agreementWorkflowName,
+  PROPOSED,
+} from './agreement';
 export type { CallPort, CallSessionOptions } from './call';
-export { NO_IDENTITY_CAPABILITIES } from './identity';
+export { MasterKeptError, NO_IDENTITY_CAPABILITIES, THIS_COMPUTER_ID, UnlinkUncertainError } from './identity';
 export { SELF_PERSONS } from './persons';
 export {
   actionOf,
+  allowedBy,
   describeRefusal,
   evaluate,
   isAction,
+  BUNDLE_INSTALL,
+  BUNDLE_UNINSTALL,
+  classOfName,
+  flowActionOf,
+  GOVERNANCE_CLASSES,
+  isFlowAction,
+  isGovernanceAction,
+  isGovernanceClass,
   isPolicyRefusal,
   needsRecord,
   permissionsFor,
@@ -322,12 +400,14 @@ export {
   policyWarnings,
   readPolicy,
   validatePolicy,
+  WIRING_EDIT,
 } from './policy';
 export type {
   ActionRequest,
   Actor,
   ActorFacts,
   Condition,
+  FlowVerb,
   Permission,
   Policy,
   PolicyCatalogue,
@@ -335,9 +415,13 @@ export type {
   WriteKind,
 } from './policy';
 export type { ShapeInput, ShapeStore, StoredShape } from './shapes';
+export { shapeNamespace } from './shapes';
 export type { PersonPort } from './persons';
 export type {
+  CustodyDeviceView,
   DeviceKeyView,
+  DeviceNameView,
+  DeviceRequestView,
   IdentityCapabilities,
   IdentityChange,
   IdentityChangeOutcome,
@@ -350,6 +434,10 @@ export type {
   KeyLogHead,
   KeyLogStoreBehind,
   KeyLogView,
+  AddServerOutcome,
+  ServingDeviceView,
+  ServingSessionEnded,
+  ServingView,
 } from './identity';
 export type { TranscriptionRecord, TranscriptionPort, TranscriptionSetup, TranscriptionStream } from './transcription';
 export type {
@@ -361,6 +449,7 @@ export type {
   TranscriptTurn,
   WatchRequest,
 } from './interpretation';
+export { transcriptLine, TURN_SOURCES, turnsOf } from './transcriptTurns';
 export {
   byActivityInterest,
   INTERPRETATION_ACTIVITY_TTL_MS,
@@ -371,3 +460,4 @@ export {
 export type { InterpretationActivity, InterpretationLlmExchange, InterpretationPhase } from './interpretationActivity';
 export { createInterpretationRelay, INTERPRETATION_ACTIVITY_CHANNEL } from './interpretationRelay';
 export type { InterpretationRelay, RelayOptions } from './interpretationRelay';
+export { didKeyFromPublicKey, publicKeyFromDidKey } from './didKey';

@@ -5,7 +5,7 @@
  * it is. And the list itself: every entry point the kernel names is asked, and every question names
  * an entry point the kernel still has.
  *
- * The helpers behind the entry points are tested in `dockGeometry.test.ts`, not here.
+ * The helpers behind the entry points are tested in `dockLayoutHelpers.test.ts`, not here.
  */
 import { readFileSync } from 'node:fs';
 
@@ -25,9 +25,10 @@ const askName = (ask: DockAsk) => ask.name ?? ask.as ?? ask.fn;
 
 describe('the dock layout kernel', () => {
   it('has vectors for every function it names, and names every function a vector asks', () => {
-    const named = Object.keys(kernel).sort();
+    const named = [...dockLayout.DOCK_LAYOUT_ENTRY_POINTS].sort();
     const asked = [...new Set(asks.map((ask) => ask.fn))].sort();
     expect(asked).toEqual(named);
+    for (const name of named) expect(typeof kernel[name], name).toBe('function');
   });
 
   it('has no two scenarios of the same name, and no two questions of the same name in one', () => {

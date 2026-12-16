@@ -114,21 +114,25 @@ export function createFirstScreen(deps: FirstScreenDeps): FirstScreen {
 
 /**
  * Whether what is on screen is the first screen, drawn: a template is up and, where the address names
- * a space, that space is the one on screen with its collection known (`spaceStore.rootLoaded`).
+ * a space, that space is the one on screen with its record there (`spaceShown`), and so its collection.
  *
- * The space is checked, not only `rootLoaded`: before any space is chosen there is no collection to
- * wait for, so `rootLoaded` is already true, and the boot screen's template counted as the first
- * screen — the held work started a second before the Feed did and sat beside its first read. An
- * address naming no space (home, settings) is drawn with its template.
+ * The space is checked as well as its record: before any space is chosen there is no record to wait
+ * for, and the boot screen's template counted as the first screen — the held work started a second
+ * before the Feed did and sat beside its first read. An address naming no space (home, settings) is
+ * drawn with its template.
  */
 export function firstScreenDrawn(screen: {
   templateId: string | undefined;
-  rootLoaded: boolean;
+  /**
+   * The space on screen's record is there — from the spaces list's row or its own read — or the
+   * dataset on screen is no space and has none to wait for.
+   */
+  spaceShown: boolean;
   segments: readonly string[];
   /** Whether the space on screen is the one the address names — `datasetAddressedBy`. */
   addresses: (segment: string) => boolean;
 }): boolean {
-  if (!screen.templateId || !screen.rootLoaded) return false;
+  if (!screen.templateId) return false;
   const [section, addressed] = screen.segments;
-  return section !== 'space' || screen.addresses(addressed ?? '');
+  return section !== 'space' || (screen.spaceShown && screen.addresses(addressed ?? ''));
 }

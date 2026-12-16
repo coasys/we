@@ -8,7 +8,8 @@
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CHOOSING_GIVE_UP_MS, createSpaceTemplateChoosing } from '../src/shared/stores/spaceTemplateChoosing';
+import { createTestPlatform } from '../src/shared/platform/testPlatform';
+import { CHOOSING_GIVE_UP_MS, createSpaceTemplateChoosing } from '../src/shared/stores/template/spaceTemplateChoosing';
 import { reactivityPorts } from './support/engines';
 
 describe.each(reactivityPorts)('a space waiting for its template, under %s', (_name, makePort) => {
@@ -18,7 +19,16 @@ describe.each(reactivityPorts)('a space waiting for its template, under %s', (_n
   function harness() {
     const [currentId, setCurrentId] = port.signal<string | null>('space-a');
     let choosing!: ReturnType<typeof createSpaceTemplateChoosing>;
-    disposers.push(port.root(() => (choosing = createSpaceTemplateChoosing({ reactivity: port, currentId }))));
+    disposers.push(
+      port.root(
+        () =>
+          (choosing = createSpaceTemplateChoosing({
+            reactivity: port,
+            timers: createTestPlatform().timers,
+            currentId,
+          })),
+      ),
+    );
     return { choosing, setCurrentId };
   }
 

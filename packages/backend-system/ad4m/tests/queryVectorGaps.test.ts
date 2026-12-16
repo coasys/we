@@ -5,8 +5,9 @@
  * vector the adapter refuses, or a refusal lifted, fails here before a live run has to find it.
  */
 import { queryVectorManifest, readQueryVectors } from '@we/backend-conformance';
-import { type FlatQuery, manifestEntries, routeQuery } from '@we/backend-shared';
+import { manifestEntries } from '@we/backend-shared';
 import { CORE_MANIFEST } from '@we/entities/manifest';
+import { type FlatQuery, routeQuery } from '@we/query';
 import { describe, expect, it } from 'vitest';
 
 import { createAd4mQueryAdapter } from '../src/ad4mAdapter';

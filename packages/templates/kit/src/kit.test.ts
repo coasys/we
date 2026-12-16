@@ -1,8 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
 import {
   buildValidationContext,
+  contextData,
   evaluateExpression,
   listFunctions,
   parseExpression,
@@ -12,9 +10,11 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import {
+  ADDRESS_FLOW,
   adminSection,
   agentByline,
   attributeRow,
+  cardFace,
   cardList,
   cardShell,
   composerModal,
@@ -26,6 +26,7 @@ import {
   field,
   formModal,
   gatePrompt,
+  heldRecordForm,
   marketplaceList,
   OTHER_APP_CLASS_NAMES,
   pageShell,
@@ -36,9 +37,9 @@ import {
   railItem,
   railShell,
   recordCard,
-  recordFormModal,
   sectionCard,
   signalDisplay,
+  stampFrame,
   statChip,
   taskBoard,
   TREE_LOCALS,
@@ -46,6 +47,8 @@ import {
   treeStrip,
   VOCABULARY_BUCKETS,
   VOCABULARY_OPENS,
+  workflowModals,
+  workflowPane,
   workflowsPage,
 } from './index.ts';
 
@@ -58,7 +61,6 @@ import {
 
 // The same generated context the validator CLI reads. This package deliberately does not depend on
 // `@we/ai-context` (a build tool — the dependency would point the wrong way).
-const contextData = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../ai-context/context.json'), 'utf-8'));
 const context = buildValidationContext(contextData);
 
 /** Representative expansions. Fragments with structural branches contribute one entry per branch. */
@@ -104,6 +106,25 @@ const portable: Record<string, SchemaNode> = {
     content: { type: 'BlockRenderer', props: { editorState: { $: 'post.editorState' } } },
     ghost: true,
   }),
+  cardFace: cardFace({ face: { type: 'we-text', children: ['words'] } }),
+  'cardFace (every corner, face down by expression)': cardFace({
+    face: { type: 'we-image', props: { src: { $: 'zome.face' } } },
+    faceDown: { $: 'zome.locked' },
+    back: { type: 'we-shape', props: { width: '30%', marks: [{ cx: 50, cy: 50, r: 48 }] } },
+    topLeft: { type: 'we-icon', props: { name: 'key' } },
+    topRight: { type: 'we-icon', props: { name: 'microphone' } },
+    bottomLeft: { type: 'we-shape', props: { marks: [{ cx: 50, cy: 50, r: 48 }] } },
+    bottomRight: stampFrame(cardFace({ face: { type: 'we-text', children: ['x'] }, mini: true })),
+    unread: { $: 'zome.unread' },
+    saturation: { $: 'zome.colour' },
+    label: { $: 'zome.title' },
+  }),
+  'cardFace (static unread, fixed fade)': cardFace({
+    face: { type: 'we-text', children: ['x'] },
+    unread: true,
+    saturation: 0.4,
+    topLeft: { type: 'we-icon', props: { name: 'key' } },
+  }),
   'statChip (value)': statChip({ icon: 'lock-simple', label: 'Access', value: 'Shared' }),
   cardShell: cardShell({ header: [{ type: 'we-text', children: ['h'] }], body: [] }),
   'cardList (query)': cardList({
@@ -124,19 +145,19 @@ const portable: Record<string, SchemaNode> = {
     title: 'Delete?',
     body: 'Gone forever.',
     confirmLabel: 'Delete',
-    confirm: { $invoke: 'spaceStore.deleteCollection', args: [{ $: 'post.id' }] },
+    confirm: { $invoke: 'record.delete', args: ['CollectionBlock', { $: 'post.id' }] },
     busyLocal: 'deleting',
   }),
   composerModal: composerModal({
     openLocal: 'composeOpen',
     title: 'New post',
-    saveAction: { $invoke: 'spaceStore.createPost', args: [{ $: 'arg' }] },
+    writes: { kind: 'post', container: { $: 'spaceSettings.currentSpace.root' } },
   }),
   'composerModal (unguarded)': composerModal({
     openLocal: 'composeOpen',
     title: 'New post',
     guardDraft: false,
-    saveAction: { $invoke: 'spaceStore.createPost', args: [{ $: 'arg' }] },
+    writes: { kind: 'post', container: { $: 'spaceSettings.currentSpace.root' } },
   }),
   'formModal (guarded)': formModal({
     open: { $: 'local.formOpen' },
@@ -173,8 +194,8 @@ const portable: Record<string, SchemaNode> = {
         label: 'Spaces',
         badge: '3',
         reorderable: true,
-        onReorder: { $invoke: 'datasetStore.reorderDatasets', args: [{ $: 'arg.detail' }] },
-        action: { icon: 'plus', label: 'Create a space', onClick: { $invoke: 'shellStore.setCreateSpaceOpen' } },
+        onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
+        action: { icon: 'plus', label: 'Create a space', onClick: { $invoke: 'weApp.chrome.setCreateSpaceOpen' } },
         children: [
           railItem({
             id: { $: 'space.uuid' },
@@ -235,7 +256,12 @@ const weDomain: Record<string, SchemaNode> = {
   'discussionSection (flat)': discussionSection({ record: 'row', fractal: "navigation.params.threads != 'flat'" }),
   'signalDisplay (compact)': signalDisplay({ record: 'card', mode: 'compact', as: 'cardSig' }),
   'signalDisplay (total)': signalDisplay({ record: 'card', mode: 'total', as: 'cardTot' }),
-  adminSection: adminSection({ title: 'Models', icon: 'sparkle', refresh: 'runtimeStore.loadAiModels', children: [] }),
+  adminSection: adminSection({
+    title: 'Models',
+    icon: 'sparkle',
+    refresh: 'weApp.ai.loadAiModels',
+    children: [],
+  }),
   marketplaceList: marketplaceList({
     entity: 'Template',
     as: 'template',
@@ -416,8 +442,7 @@ describe('the portable tier names no store and no agent machinery', () => {
         if ('$store' in n) offences.push(`$store: ${String(n.$store)}`);
         if (n.type === '$agent') offences.push('$agent node');
       });
-      // confirmModal's `confirm` is caller input — filter the one store path this test passed in.
-      expect(offences.filter((o) => !o.includes('spaceStore.deleteCollection'))).toEqual([]);
+      expect(offences).toEqual([]);
     });
   }
 });
@@ -556,8 +581,7 @@ describe('contracts call sites depend on', () => {
 
   it('a thread that is still fetching more replies refuses a second press, and says so', () => {
     /*
-      There is no "the query is running" signal to read — `local.<name>Loaded` latches true after
-      the first answer — so the note infers it from the two numbers already on screen: the limit it
+      The note infers "the query is running" (which its status would say as `stale`) from the two numbers already on screen: the limit it
       asked for against what has arrived. Both the refusal and the wheel hang off the SAME
       expression, which is the part worth pinning: two spellings of "in flight" is how a button ends
       up spinning forever while still taking clicks.
@@ -708,12 +732,12 @@ describe('contracts call sites depend on', () => {
       if (condition === 'count(local.discussionEdit) && local.discussionEditing') gated = true;
     });
     expect(gated).toBe(true);
-    let saves: unknown;
+    // The composer writes the edit itself, of the reply the id names.
+    let edits: unknown;
     walk(section, (n) => {
-      if ((n as { $invoke?: string }).$invoke === 'spaceStore.updatePost') saves = (n as { args?: unknown }).args;
+      if (n.type === 'BlockComposer') edits ??= (n.props as { post?: unknown }).post;
     });
-    // The id first: `updatePost(postId, json)` takes the tree second.
-    expect(saves).toEqual([{ $: 'local.discussionEditing' }, { $: 'arg' }]);
+    expect(edits).toEqual({ $: 'local.discussionEditing' });
   });
 
   it('a reply draws its words flush, through the renderer rather than a wrapper', () => {
@@ -761,22 +785,15 @@ describe('contracts call sites depend on', () => {
     });
     expect(conditions).toContain("navigation.params.threads != 'flat'");
     /*
-      The record's own way in is the INLINE composer at the foot, which writes straight to
-      `createPost` rather than opening the modal — so this looks for the write, not for
-      `discussionReplyTo`. The modal is what a reply to a REPLY still uses, and flat is exactly the
+      The record's own way in is the INLINE composer at the foot, which writes the reply itself rather
+      than opening the modal — so this looks for that composer, not for `discussionReplyTo`. The modal is what a reply to a REPLY still uses, and flat is exactly the
       mode that withholds those.
     */
     let recordReply = false;
     walk(weDomain['discussionSection (flat)'], (n) => {
-      const props = (n.props ?? {}) as Record<string, unknown>;
-      for (const handler of Object.values(props)) {
-        for (const step of Array.isArray(handler) ? handler : [handler]) {
-          const call = step as { $invoke?: string; args?: unknown[] } | undefined;
-          if (call?.$invoke !== 'spaceStore.createPost') continue;
-          const parent = (call.args?.[1] as { parentId?: { $?: string } } | undefined)?.parentId?.$;
-          if (parent?.includes('row.id')) recordReply = true;
-        }
-      }
+      if (n.type !== 'BlockComposer') return;
+      const props = (n.props ?? {}) as { kind?: string; respondsTo?: { $?: string } };
+      if (props.kind === 'reply' && props.respondsTo?.$?.includes('row.id')) recordReply = true;
     });
     expect(recordReply).toBe(true);
   });
@@ -1021,18 +1038,14 @@ describe('contracts call sites depend on', () => {
     ).toBe(true);
   });
 
-  it('names the record it is ordering, so the order can be settled once', () => {
+  it('orders its types with a pure call, holding no order of its own', () => {
     /*
-      It settled the order into a `$localState` initial — evaluated at mount and never again, which
-      looked like exactly the right semantics. It was not: a reaction surface sits inside an `$each`
-      over a query, a subscription answers with fresh objects, and Solid's keyed `<For>` therefore
-      remounts the row and takes the snapshot with it. Writing a reaction re-runs the query that
-      feeds the row you wrote it on, so the snapshot was re-taken on precisely the events it existed
-      to be stable across — which is why the column still jumped, and why it jumped late.
-
-      So the template names the record (`of`) and the host holds the order. What is pinned here is
-      that every list passes `of`: without it there is nothing to key on and the live order comes
-      back, which is the bug with no symptom until somebody presses something.
+      `signalTypesByUse` is pure: the same options give the same answer. An order settled earlier is
+      an option (`order`) a caller passes, never something the function remembers by record, so no
+      list here names a record for the host to hold an order against. Nor does the template keep an
+      order in a `$localState` initial: a reaction surface sits inside an `$each` over a query, a
+      subscription answers with fresh objects, and the keyed row remounts and takes the snapshot with
+      it.
     */
     const full = signalDisplay({ record: 'row', mode: 'full', as: 'sig' });
     const lists: string[] = [];
@@ -1043,10 +1056,9 @@ describe('contracts call sites depend on', () => {
 
     expect(lists.length, 'nothing draws a list of types').toBeGreaterThan(0);
     expect(
-      lists.every((e) => e.includes('of: row.id')),
-      `a list ordered itself live: ${lists.join(' | ')}`,
-    ).toBe(true);
-    // And nothing tries to keep the order in the template any more.
+      lists.some((e) => e.includes('of:')),
+      `a list names a record to hold an order against: ${lists.join(' | ')}`,
+    ).toBe(false);
     expect(JSON.stringify(full)).not.toContain('signalTypeOrder');
   });
 
@@ -1313,7 +1325,7 @@ describe('handler arrays are never nested', () => {
     const node = composerModal({
       openLocal: 'editOpen',
       title: 'Edit',
-      saveAction: { $invoke: 'spaceStore.updatePost', args: ['x', { $: 'arg' }] },
+      writes: { post: 'x' },
       onClose: [{ $invoke: 'presence.clearActivity', args: ['edit', 'x'] }],
     });
     expect(nestedHandlerArrays(node)).toEqual([]);
@@ -1479,7 +1491,7 @@ describe('Back through a discard guard', () => {
       back,
     });
     expect(nested(composer)).toBe(false);
-    expect(nested(recordFormModal({ back }))).toBe(false);
+    expect(nested(heldRecordForm({ back }))).toBe(false);
   });
 });
 
@@ -1504,40 +1516,119 @@ describe('the vocabulary map’s uses, by class', () => {
 
 /*
   Another app's classes are one expression, read by the vocabulary map's "From other apps" bucket and by
-  the tree alike — so a plumbing class WE's own older version wrote is on neither.
+  the tree alike — so a class something here declares is on neither.
 */
 describe('the vocabulary map’s classes from other apps', () => {
+  // `recordTypes.declared` as the record catalog answers it: each class once, from where its name resolves.
   const roots = {
-    datasetStore: {
-      currentDatasetEntities: [
-        { name: 'Question', targetClass: 'conv://Question' },
-        { name: 'Space', targetClass: 'old://Space' },
-        { name: 'Sighting', targetClass: 'birds://Sighting' },
-        { name: 'Topic', targetClass: 'old://Topic' },
-        { name: 'Question', targetClass: 'conv://Question' },
+    recordTypes: {
+      creatable: [{ value: 'Sighting', label: 'Sighting' }],
+      declared: [
+        { name: 'Sighting', source: 'space', plumbing: false, properties: [] },
+        { name: 'Space', source: 'core', plumbing: true, properties: [] },
+        { name: 'Topic', source: 'core', plumbing: false, properties: [] },
+        { name: 'Question', source: 'foreign', plumbing: false, properties: [] },
       ],
     },
-    recordStore: {
-      creatableEntities: [{ value: 'Sighting', label: 'Sighting' }],
-      plumbingClasses: ['Space'],
-    },
-    workflowStore: { workflows: [] },
+    workflows: { list: [] },
     spaceStore: { policy: { sentences: [] } },
   };
 
-  it('leaves plumbing, the space’s models and WE’s vocabulary out, and lists a name once', () => {
+  it('lists only the classes nothing here declares', () => {
     const buckets = evaluate(VOCABULARY_BUCKETS, roots) as { key: string; models?: { name: string }[] }[];
     expect(buckets.find((b) => b.key === 'other')!.models).toEqual([{ name: 'Question' }]);
     expect(evaluate(OTHER_APP_CLASS_NAMES, roots)).toEqual(['Question']);
   });
 });
 
+describe('the flows page', () => {
+  it('labels the new flow’s name field, so it is seen and not only announced', () => {
+    const field = JSON.stringify(workflowModals[0]);
+    expect(field).toContain('"type":"we-form-field","props":{"label":"Name"}');
+    expect(field).toContain('local.workflowLabel');
+  });
+
+  // Which workflow is shown is the page's own state: its local, or the address where a link opens it.
+  it('shows the workflow its own state names, read from the workflows contract', () => {
+    const local = JSON.stringify(workflowsPage({}));
+    expect(local).toContain('"condition":{"$":"workflows.details[local.flow]"}');
+    expect(local).toContain('"$setLocal":"flow","value":{"$":"workflow.name"}');
+    expect(local).not.toContain('workflowStore.open');
+    const address = JSON.stringify(workflowsPage({}, ADDRESS_FLOW));
+    expect(address).toContain('"condition":{"$":"workflows.details[navigation.params.flow]"}');
+    expect(address).toContain('"$invoke":"navigation.setParam","args":["flow",{"$":"workflow.name"},{"push":true}]');
+    // A record's moves are read into its workflow's history, and drawn from there.
+    expect(address).toContain(
+      '"$invoke":"workflows.loadMoves","args":[{"$":"navigation.params.flow"},{"$":"rec.record"}]',
+    );
+    expect(address).toContain('workflows.moves[navigation.params.flow][rec.record]');
+    // Putting one away is the operation, judged by the space's policy.
+    expect(address).toContain(
+      '"$invoke":"ops.core.setWorkflowArchived","args":[{"$":"{ space: spaceSettings.currentSpace.id, workflow: navigation.params.flow, archived: !workflows.details[navigation.params.flow].archived }"}]',
+    );
+    expect(address).not.toContain('spaceStore.setWorkflowArchived');
+    // The workflow being written is the page's own, opened from the definition of the one shown.
+    expect(address).toContain(
+      '"$setLocal":"workflowEdit","value":{"$":"workflowDraftOpen({ definition: workflows.details[navigation.params.flow].definition })"}',
+    );
+    // Only saving is the host's, handed what the draft says.
+    expect(address).toContain(
+      '"$invoke":"workflows.save","args":[{"$":"workflowDefinition({ edit: local.workflowEdit })"}',
+    );
+    expect(address).not.toMatch(
+      /workflowStore\.(draft|newWorkflow|editWorkflow|cancelDraft|saveDraft|addStep|updateStep)/,
+    );
+  });
+});
+
 describe('the flows page’s records', () => {
-  // A record chosen from the space tree opened the page at its flow with nothing to say which it was:
-  // choosing another record of the same flow changed nothing on screen.
-  it('marks the record chosen as a selection is marked everywhere else', () => {
-    const page = JSON.stringify(workflowsPage({}));
-    expect(page).toContain("(rec.record == navigation.params.card) ? '1px solid accent' : '1px solid border'");
-    expect(page).toContain("(rec.record == navigation.params.card) ? 'accent-soft' : 'surface'");
+  type Branch = { props: { condition: { $: string }; then: Branch; else: Branch; items: { $: string } } };
+  // workflowPane: not editing → a flow shown → a record of it named, or the flow.
+  const named = (workflowPane(ADDRESS_FLOW) as unknown as Branch).props.else.props.then;
+  const records = [
+    { record: 'r1', title: 'Should we rebuild sync?' },
+    { record: 'r2', title: 'Ship v2.4' },
+  ];
+  const evaluate = (source: string, card: string) => {
+    const scope: Record<string, unknown> = {
+      navigation: { params: { flow: 'decision', card } },
+      workflows: { details: { decision: { label: 'Decision', records } } },
+    };
+    return evaluateExpression(parseExpression(source), {
+      root: (name) => ({ bound: name in scope, value: scope[name] }),
+      call: (name, args) =>
+        listFunctions()
+          .find((f) => f.name === name)
+          ?.impl(args, { context: {}, stores: {} }),
+    });
+  };
+
+  // A record opened from the tree or the Flows page drew the whole flow, with the record one row of it.
+  it('gives a record of the flow that the address names the page to itself', () => {
+    expect(evaluate(named.props.condition.$, 'r2')).toBeTruthy();
+    expect(evaluate(named.props.then.props.items.$, 'r2')).toEqual([records[1]]);
+  });
+
+  it('shows the flow when the address names no record of it', () => {
+    expect(evaluate(named.props.condition.$, '')).toBeFalsy();
+    expect(evaluate(named.props.condition.$, 'elsewhere')).toBeFalsy();
+  });
+});
+
+describe('railShell on a touch screen', () => {
+  const rows = [{ type: 'we-text', children: ['row'] }];
+  const props = (node: unknown) => (node as { props: Record<string, unknown> }).props;
+
+  it('opens under the pointer when nothing says the screen is compact', () => {
+    expect(props(railShell({ children: rows })).onMouseEnter).toEqual({ $setLocal: 'expanded', value: true });
+  });
+
+  it('does not open under the pointer while compact, since a tap is the pointer arriving and never leaving', () => {
+    const shell = props(railShell({ children: rows, compact: { $: 'shellStore.narrowWindow' } }));
+    expect(shell.onMouseEnter).toEqual({
+      $if: { condition: { $: '!shellStore.narrowWindow' }, then: { $setLocal: 'expanded', value: true } },
+    });
+    // Leaving still closes it, so the next tap outside an opened rail puts it away.
+    expect(shell.onMouseLeave).toEqual(props(railShell({ children: rows })).onMouseLeave);
   });
 });

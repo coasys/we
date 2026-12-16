@@ -16,9 +16,9 @@ import { ClockRegistry } from '@we/clock';
 import { hostSlot } from './hostSlot';
 import type { PlatformPort } from './platform/port';
 
-/** The app's clock registry, playing on the platform's frames and the runtime's clock. */
-export function createAppClocks(platform: Pick<PlatformPort, 'frame'>): ClockRegistry {
-  return new ClockRegistry({ now: () => performance.now(), frame: (callback) => platform.frame(callback) });
+/** The app's clock registry, playing on the platform's frames and its forward-only clock. */
+export function createAppClocks(platform: Pick<PlatformPort, 'frame' | 'elapsed'>): ClockRegistry {
+  return new ClockRegistry({ now: () => platform.elapsed(), frame: (callback) => platform.frame(callback) });
 }
 
 const lent = hostSlot<ClockRegistry>();

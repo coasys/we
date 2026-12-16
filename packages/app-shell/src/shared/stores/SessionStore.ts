@@ -19,21 +19,26 @@ import {
   type DatasetLifecyclePort,
   type EphemeralPort,
   type IdentityCapabilities,
+  type IdentityStatusView,
+  isAgentExists,
+  isBackendUnsupported,
   isSessionTimeout,
   NO_IDENTITY_CAPABILITIES,
   trace,
 } from '@we/backend-shared';
 import { DEV_FEATURES, devToolsEnabled, setDevToolsMuted, setTestPeopleOn, testPeopleEnabled } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
+import { type ActionOutcome, done, refused } from '@we/schema-shared';
 
-import type { BackendAccountInfo, BackendConnector, BackendHostInfo } from '../backend/types';
+import type { BackendAccountInfo, BackendConnectionDetails, BackendConnector, BackendHostInfo } from '../backend/types';
 import type { Credential } from '../credential';
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
 import type { PlatformAdapter } from '../platform/types';
+import { selfAcrossDevices } from '../selfAcrossDevices';
+import { describeSignIn, type SignInStepView } from '../signInFlow';
 import { type SignInStep, signInStep as stepOf } from '../signInStep';
 import type { AccountStore } from './AccountStore';
-import type { ChatStore } from './ChatStore';
 
 /**
  * Where boot has got to.
@@ -49,9 +54,22 @@ export type BootState = 'initialising' | 'login' | 'createAgent' | 'finishing' |
 const SESSION_TIMEOUT_MESSAGE =
   'Your account is taking longer than usual to start. It may still be finishing — try again in a moment.';
 
-/** The authenticated identity as the shell holds it — neutral `id` plus the backend's own fields
- * (`did` is template-facing vocabulary: `$me.did`). */
-export type SessionIdentity = AgentIdentity & { did?: string };
+/** What signing up says where the backend already has an account: the person signs in instead. */
+const AGENT_EXISTS_MESSAGE = 'This computer already has an account. Sign in instead.';
+
+/**
+ * The authenticated identity as the shell holds it — neutral `id` plus the backend's own fields
+ * (`did` is template-facing vocabulary: `$me.did`).
+ *
+ * `did` is this device's key, the `author` of everything it writes. `person` and `dids` are the same
+ * agent across all of its devices (see `shared/selfAcrossDevices.ts`): host fields, which a template
+ * reads only as `identity.ownDids` — never on `me`.
+ */
+export type SessionIdentity = AgentIdentity & {
+  did?: string;
+  person?: string;
+  dids?: string[];
+};
 
 export interface SessionStore {
   // State
@@ -61,6 +79,12 @@ export interface SessionStore {
    * asks rather than working it out from the boot state and the accounts itself.
    */
   signInStep: Accessor<SignInStep>;
+  /**
+   * The current step of signing in, described as data — what it asks for, what can be done, why the
+   * last attempt failed — for a template drawing sign-in in its own style. See `shared/signInFlow.ts`
+   * and `docs/spec/host-contracts/session.md`.
+   */
+  signIn: Accessor<SignInStepView>;
   /** Why the boot failed, when it did. Empty otherwise. */
   bootError: Accessor<string>;
   passwordError: Accessor<boolean>;
@@ -83,6 +107,20 @@ export interface SessionStore {
   /** The full port bundle the connector supplied. Null until connected. */
   backendPorts: Accessor<BackendPorts | null>;
   me: Accessor<SessionIdentity | undefined>;
+  /**
+   * Every DID that is the person signed in: this device's key first, their other devices' keys, then
+   * the person's own DID. `[me.did]` without a key log, and empty with nobody signed in. Templates
+   * read it as `identity.ownDids`, the one answer to "is this me".
+   */
+  ownDids: Accessor<string[]>;
+  /**
+   * What the backend said of this device's identity at the last `refreshMe` — the same read `me`'s
+   * person came from, so the identity store and every "is this me" never answer from two reads. Null
+   * before one, without a key log, and once nobody is signed in.
+   */
+  identityStatus: Accessor<IdentityStatusView | null>;
+  /** Why the last read of it failed, or ''. `identityStatus` then holds the read before. */
+  identityStatusError: Accessor<string>;
   port: Accessor<number | undefined>;
   token: Accessor<string | undefined>;
   serverUrl: Accessor<string | undefined>;
@@ -112,12 +150,10 @@ export interface SessionStore {
    * identity port, so Settings draws those sections as "coming soon" rather than hiding them.
    */
   identityCapabilities: Accessor<IdentityCapabilities>;
-  /** Whether this is a development build. A fact about the build, and only that. */
-  isDevelopment: Accessor<boolean>;
   /**
    * Whether this build has developer features: a dev server, or a deploy of work in progress
    * (Netlify's `dev` and its previews). The ceiling for every developer affordance, and what shows
-   * Settings → Developer. Not `isDevelopment`, which a preview is not. See `DEV_FEATURES`.
+   * Settings → Developer. Not the platform's `isDevelopment`, which a preview is not. See `DEV_FEATURES`.
    */
   devFeatures: Accessor<boolean>;
   /**
@@ -126,7 +162,7 @@ export interface SessionStore {
    * A dev build with the switch thrown looks like a shipped one, so a developer can check what a
    * user actually sees without building for production. Settings → Developer holds the switch.
    *
-   * Gate developer-only UI on this rather than on `isDevelopment`, which stays honest about the
+   * Gate developer-only UI on this rather than on the platform's `isDevelopment`, which stays honest about the
    * build and so cannot be overridden without lying.
    */
   devTools: Accessor<boolean>;
@@ -158,7 +194,10 @@ export interface SessionStore {
    * see `credential.ts` — so this is what a Sign in button is gated on.
    */
   credentialEntered: Accessor<boolean>;
-  /** A new password has been typed twice and the same both times. What Create account is gated on. */
+  /**
+   * A new password of at least 8 characters has been typed twice and the same both times. What
+   * Create account is gated on.
+   */
   credentialConfirmed: Accessor<boolean>;
 
   // Actions
@@ -222,11 +261,28 @@ export interface SessionStore {
   markReady: () => void;
   /** Register the post-unlock loader. Runs on boot when already unlocked, and after login(). */
   onSessionUnlocked: (handler: () => Promise<void>) => void;
+  /**
+   * Answer the current sign-in step with one of its actions and the values of its fields, by name. Ends
+   * as every action does: done, or refused with a `why` (`no-step` when the step has moved on,
+   * `invalid` for a value it refuses, `failed`). The password is read from the host's own field,
+   * never from `values`.
+   */
+  submitSignIn: (action: string, values?: Record<string, unknown>) => Promise<ActionOutcome>;
+  /**
+   * What answering a step needs from the stores built after this one: the profile's account setup,
+   * the picture a person chose, the AI step. Lent once, by the composition.
+   */
+  provideSignInSteps: (steps: SignInStepHandlers) => void;
 }
 
-/** What the session store reads of the shell store: whose kept panels it holds. */
-export interface SessionShell {
-  provideAgentDid: (did: () => string | undefined) => void;
+/** What answering a sign-in step needs from the stores built after the session. */
+export interface SignInStepHandlers {
+  /** Make the account with the host field's password, and publish its name and pending picture. */
+  completeAccountSetup: (name: string) => Promise<void>;
+  /** Hold the picture a person chose, as their upload answered it (a file token), for the setup to publish. */
+  choosePicture: (picked: unknown) => Promise<void>;
+  /** Leave the AI choice for later. */
+  skipAiSetup: () => void;
 }
 
 export interface SessionStoreDeps {
@@ -238,12 +294,10 @@ export interface SessionStoreDeps {
   /** The host's first-screen gate, held from the moment the backend starts coming up. */
   firstScreen: Pick<FirstScreen, 'hold' | 'whenOpen'>;
   accountStore: Pick<AccountStore, 'switchingTo' | 'creating'>;
-  chatStore: Pick<ChatStore, 'provideAgentDid'>;
-  shellStore: SessionShell;
 }
 
 export function createSessionStore(deps: SessionStoreDeps): SessionStore {
-  const { reactivity, platform, backend, credential, firstScreen, shellStore, chatStore } = deps;
+  const { reactivity, platform, backend, credential, firstScreen } = deps;
   const { memo, effect, untrack, batch } = reactivity;
   // Every flag and message here is written again with what it holds — a password field clears its
   // error on each keystroke — and nothing reading one should wake for that.
@@ -269,26 +323,48 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     }),
   );
 
+  const signIn = memo(() =>
+    describeSignIn({
+      step: signInStep(),
+      passwordError: passwordError(),
+      loginError: loginError(),
+      bootError: bootError(),
+      createAgentError: createAgentError(),
+      loginLoading: loginLoading(),
+      createAgentLoading: createAgentLoading(),
+    }),
+  );
+  let signInSteps: SignInStepHandlers | null = null;
+
   // Set for the duration of a first run, so markReady() lands on 'finishing' instead of 'ready'.
   let settingUp = false;
   const [client, setClient] = flag<unknown>(undefined);
   const [agentSession, setAgentSession] = flag<AgentSessionPort | null>(null);
   const [lifecycle, setLifecycle] = flag<DatasetLifecyclePort | null>(null);
   const [me, setMe] = flag<SessionIdentity | undefined>(undefined);
+  const [identityStatus, setIdentityStatus] = flag<IdentityStatusView | null>(null);
+  const [identityStatusError, setIdentityStatusError] = flag('');
+  // Held as one string, so a `me` replaced with the same DIDs hands back the same list.
+  const ownDidsKey = memo(() => {
+    const self = me();
+    const did = self?.did ?? self?.id;
+    return (self?.dids?.length ? self.dids : did ? [did] : []).join('\n');
+  });
+  const ownDids = memo(() => {
+    const key = ownDidsKey();
+    return key ? key.split('\n') : [];
+  });
   const [port, setPort] = flag<number | undefined>(undefined);
-  const [token, setToken] = flag<string | undefined>(undefined);
+  // The connection details as the connector handed them over, kept whole rather than copied out:
+  // a connector whose token renews defines `token` as a getter (see BackendConnectionDetails), so
+  // `token()` reads it each time it is asked and an embedded app never gets a token that has expired.
+  const [connectionDetails, setConnectionDetails] = flag<BackendConnectionDetails | undefined>(undefined);
+  const token = (): string | undefined => connectionDetails()?.token;
   const [serverUrl, setServerUrl] = flag<string | undefined>(undefined);
   const [isGuest, setIsGuest] = flag(false);
   const [identityCapabilities, setIdentityCapabilities] = flag<IdentityCapabilities>(NO_IDENTITY_CAPABILITIES);
   const [host, setHost] = flag<BackendHostInfo | undefined>(undefined);
   const [hostAccount, setHostAccount] = flag<BackendAccountInfo | undefined>(undefined);
-
-  // Whose kept panel instances the shell reads and writes — follows the signed-in agent, empty
-  // while nobody is, so a logout that does not reload drops the last agent's records from reach.
-  shellStore.provideAgentDid(() => me()?.did);
-  // Whose chats the store remembers — same DID, same reason: a remembered conversation or a
-  // pending question is one agent's, not the next sign-in's.
-  chatStore.provideAgentDid(() => me()?.did);
 
   const [backendPorts, setBackendPorts] = flag<BackendPorts | null>(null);
   // Supplied by connectors whose session is the connection rather than an unlocked keystore.
@@ -342,7 +418,16 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       pendingLoad = true;
       return;
     }
-    await loadUserData();
+    try {
+      await loadUserData();
+    } catch (error) {
+      // However the session was reached, so the sign-in form does not stay up with nothing said.
+      if (isBackendUnsupported(error)) {
+        setBootError(error.message);
+        setBootState('error');
+      }
+      throw error;
+    }
   }
 
   /**
@@ -364,14 +449,35 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     const session = agentSession();
     if (!session) return;
     try {
-      setMe(await session.me());
+      const identity = (await session.me()) as SessionIdentity;
+      const did = identity.did ?? identity.id;
+      // Drawn first with what was known (this device alone, on a first read), so nothing waits on
+      // the key log to know who is signed in, and a re-read does not flicker back to one device.
+      const before = me();
+      const known =
+        before && (before.did ?? before.id) === did && before.person && before.dids
+          ? { person: before.person, dids: before.dids }
+          : { person: did, dids: did ? [did] : [] };
+      setMe({ ...identity, ...known });
+      // A key log that cannot be read now keeps what was known, rather than dropping my other devices.
+      const { status, error, ...self } = await selfAcrossDevices(did, backendPorts()?.identity, known);
+      if (agentSession() !== session) return;
+      // Set again only when the key log changed the answer: everything keyed on `me` re-reads on a
+      // new value, and without a key log there is nothing new to read. The status comes from the same
+      // read, so it is set in the same change; a failed read keeps the status read before.
+      const changed = self.person !== known.person || self.dids.join() !== known.dids.join();
+      batch(() => {
+        if (changed) setMe({ ...identity, ...self });
+        if (!error) setIdentityStatus(status);
+        setIdentityStatusError(error);
+      });
     } catch (error) {
       console.error('SessionStore: refreshMe error', error);
     }
   }
 
   async function initialise(): Promise<void> {
-    const started = performance.now();
+    const started = platform.elapsed();
     /*
       From here until the first screen is drawn, the reads it does not need wait — see
       `shared/firstScreen.ts`. Before the backend comes up, because the backend's own setup is among
@@ -390,7 +496,11 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
         host: hostInfo,
         account,
         guest,
-      } = await backend.initialize({ selfId: () => me()?.did, afterFirstScreen: () => firstScreen.whenOpen() });
+      } = await backend.initialize({
+        selfId: () => me()?.did,
+        afterFirstScreen: () => firstScreen.whenOpen(),
+        timers: platform.timers,
+      });
       disconnectBackend = disconnect ?? null;
       setHost(hostInfo);
       setHostAccount(account);
@@ -398,6 +508,12 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       setClient(c);
       setBackendPorts(ports);
       const session = ports.agentSession;
+      // Another backend is another person, or the same one reached afresh: nothing read of who this
+      // device speaks for carries over.
+      batch(() => {
+        setIdentityStatus(null);
+        setIdentityStatusError('');
+      });
       setAgentSession(session);
       setLifecycle(ports.lifecycle);
 
@@ -406,15 +522,15 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
         // flush effect reads all three), so url must be in place before port/token trigger it.
         if (connection.url) setServerUrl(connection.url);
         setPort(connection.port);
-        setToken(connection.token);
+        setConnectionDetails(connection);
       }
 
       trace('boot', 'connected', {
-        ms: Math.round(performance.now() - started),
-        sincePageStartMs: Math.round(performance.now()),
+        ms: Math.round(platform.elapsed() - started),
+        sincePageStartMs: Math.round(platform.elapsed()),
       });
       const status = await session.status();
-      trace('boot', 'status', { unlocked: status.unlocked, sincePageStartMs: Math.round(performance.now()) });
+      trace('boot', 'status', { unlocked: status.unlocked, sincePageStartMs: Math.round(platform.elapsed()) });
 
       // If no agent exists, go to create agent screen
       if (!status.hasAgent) {
@@ -490,6 +606,48 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     credential.clear();
   }
 
+  async function submitSignIn(action: string, values: Record<string, unknown> = {}): Promise<ActionOutcome> {
+    const step = untrack(signIn);
+    if (!step.actions.some((offered) => offered.id === action))
+      return refused('no-step', 'That is not something this step offers any more.');
+    try {
+      switch (action) {
+        case 'unlock': {
+          if (!credential.entered()) return refused('invalid', 'Enter your password.');
+          // A refused sign-in throws and also sets the store's own error: report it from there, so a
+          // wrong password is `invalid` and a slow backend is `failed`, with the words the screen shows.
+          const thrown = await unlock().then(
+            () => null,
+            (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
+          );
+          if (untrack(passwordError)) return refused('invalid', 'Incorrect password.');
+          const timedOut = untrack(loginError);
+          if (timedOut) return refused('failed', timedOut);
+          if (thrown) throw thrown;
+          return done();
+        }
+        case 'create': {
+          const name = typeof values.name === 'string' ? values.name.trim() : '';
+          if (!name) return refused('invalid', 'A name is needed.');
+          if (!signInSteps) return refused('failed', 'This host cannot make an account from here.');
+          if (values.picture) await signInSteps.choosePicture(values.picture);
+          await signInSteps.completeAccountSetup(name);
+          const failed = untrack(createAgentError);
+          return failed ? refused('failed', failed) : done();
+        }
+        case 'skip':
+          signInSteps?.skipAiSetup();
+          return done();
+        case 'retry':
+          platform.reload();
+          return done();
+      }
+    } catch (error) {
+      return refused('failed', error instanceof Error ? error.message : String(error));
+    }
+    return refused('no-step');
+  }
+
   /** Create the agent, then run the same post-sign-in load login does. */
   async function createAgent(password: string): Promise<void> {
     const session = agentSession();
@@ -506,8 +664,17 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
         await session.signUp({ kind: 'password', password });
       } catch (err) {
         console.error('SessionStore: agent creation failed', err);
-        // Leave bootState on 'createAgent' so the user can retry against the same screen.
         settingUp = false;
+        // An account was made since the boot read said there was none, and the backend will not make
+        // another over it: send the person to sign in, and say why on that screen too.
+        if (isAgentExists(err)) {
+          setCreateAgentError(AGENT_EXISTS_MESSAGE);
+          setPasswordError(false);
+          setLoginError(AGENT_EXISTS_MESSAGE);
+          setBootState('login');
+          throw err;
+        }
+        // Leave bootState on 'createAgent' so the user can retry against the same screen.
         setCreateAgentError(
           isSessionTimeout(err)
             ? SESSION_TIMEOUT_MESSAGE
@@ -581,6 +748,12 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       return;
     }
 
+    /*
+      Every live read is ended first, whoever holds one, however the session ends: nothing is left
+      subscribed on a session that is going, and nothing asked after the next sign-in in this page
+      joins one of this session's reads, or is answered with what it last said.
+    */
+    backendPorts()?.livePool.dispose();
     try {
       if (await session.signOut()) {
         // Ended by the port.
@@ -600,7 +773,11 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     } catch (err) {
       console.error('SessionStore: could not end the session cleanly', err);
     } finally {
-      setMe(undefined);
+      batch(() => {
+        setMe(undefined);
+        setIdentityStatus(null);
+        setIdentityStatusError('');
+      });
       setIdentityCapabilities(NO_IDENTITY_CAPABILITIES);
       settingUp = false;
       setBootState('login');
@@ -614,6 +791,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
   const store: SessionStore = {
     bootState,
     signInStep,
+    signIn,
     bootError,
     passwordError,
     loginError,
@@ -625,6 +803,9 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     lifecycle,
     backendPorts,
     me,
+    ownDids,
+    identityStatus,
+    identityStatusError,
     port,
     token,
     serverUrl,
@@ -632,7 +813,6 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     hostAccount,
     isGuest,
     identityCapabilities,
-    isDevelopment: () => platform.isDevelopment,
     devFeatures: () => DEV_FEATURES,
     devTools,
     setDevTools,
@@ -659,6 +839,10 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       void loadIdentityCapabilities();
     },
     onSessionUnlocked,
+    submitSignIn,
+    provideSignInSteps: (steps) => {
+      signInSteps = steps;
+    },
   };
 
   return store;

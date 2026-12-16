@@ -24,6 +24,7 @@ const setup = { bootState: 'ready', created: 0, finished: 0, asking: false };
 
 const sessionStub = {
   me: () => ({ did: DID }),
+  ownDids: () => [DID],
   backendPorts: () => ({ profiles: profilePort }),
   // Read by `needsName`, which gates the name prompt on the app being up.
   bootState: () => setup.bootState,
@@ -59,7 +60,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     let store!: ProfileStore;
     disposers.push(
       reactivity.root(() => {
-        store = createProfileStore({
+        ({ store } = createProfileStore({
           reactivity,
           firstScreen: options.firstScreen ?? { open: () => true, whenOpen: () => Promise.resolve() },
           credential,
@@ -72,8 +73,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           sessionStore: (options.session ?? sessionStub) as never,
           platform: createTestPlatform(),
           accountStore: accountsStub,
-          runtimeStore: runtimeStub,
-        });
+          modelAdminStore: runtimeStub,
+        }));
       }),
     );
     return store;
@@ -281,6 +282,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     let meDid: string | undefined;
     const session = {
       me: () => (meDid ? { did: meDid } : undefined),
+      ownDids: () => (meDid ? [meDid] : []),
       backendPorts: () => ({ profiles: profilePort }),
       bootState: () => 'ready',
     };

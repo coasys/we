@@ -1,13 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { render } from '@solidjs/testing-library';
+import { type RendererStores } from '@we/backend-shared';
 import {
   type AdapterCapabilities,
+  createLiveView,
   irToFlatQuery,
   planQuery,
   type QueryAdapter,
   type QueryIR,
-  type RendererStores,
-} from '@we/backend-shared';
+} from '@we/query';
 import type { SchemaNode } from '@we/schema-shared';
 import { createRoot, createSignal } from 'solid-js';
 import { render as webRender } from 'solid-js/web';
@@ -210,6 +211,32 @@ describe('$query token', () => {
     // Initially empty
     const el = container.querySelector('[data-testid="data"]');
     expect(el?.textContent).toBe('[]');
+  });
+
+  it("draws a view's rows when it answers after failing to open", async () => {
+    // A backend's pooled view: its question failed to open, and is opened again until it answers.
+    const view = createLiveView<{ results: unknown[] }>(() => undefined);
+    const MockEntity = { query: vi.fn(() => view.live), findAll: vi.fn() };
+    const onError = vi.fn();
+    const stores = {
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
+      $getEntity: () => MockEntity,
+      $onError: onError,
+    };
+    const node: SchemaNode = {
+      type: 'DataDisplay',
+      props: { data: { $query: { entity: 'Post', subscribe: true } } },
+    };
+    const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
+    await tick();
+
+    view.fail(new Error('the dataset is still loading'));
+    await tick();
+    expect(onError).toHaveBeenCalledOnce();
+
+    view.offer({ results: [{ id: 'p1', title: 'Back' }] });
+    await tick();
+    expect(container.querySelector('[data-testid="data"]')?.textContent).toBe('[{"id":"p1","title":"Back"}]');
   });
 
   it('updates when subscription pushes new results', async () => {
@@ -787,9 +814,9 @@ describe('$query when', () => {
       type: 'DataDisplay',
       $queries: {
         board: { entity: 'Board', limit: 1 },
-        pool: { entity: 'Task', when: { $: 'local.boardLoaded' } },
+        pool: { entity: 'Task', when: { $: 'answered(local.boardStatus)' } },
       },
-      props: { data: { $: '[local.poolLoaded, local.pool]' } },
+      props: { data: { $: '[answered(local.poolStatus), local.pool]' } },
     };
 
     const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
@@ -840,7 +867,7 @@ describe('$query when', () => {
           when: { $: 'navigation.params.card' },
         },
       },
-      props: { data: { $: '[local.cardLoaded, local.card]' } },
+      props: { data: { $: '[answered(local.cardStatus), local.card]' } },
     };
 
     const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
@@ -897,6 +924,73 @@ describe('$query when', () => {
   });
 });
 
+describe('a hoisted query’s read status', () => {
+  /*
+    `local.<name>Status` is the one read status (`ReadStatus`): loading, then ready; stale while it
+    is asked again over rows it already holds; error when the first read fails, with why.
+  */
+  it('reads loading, then ready, then stale while asked again, then ready', async () => {
+    let answer!: (rows: unknown[]) => void;
+    const Task = {
+      query: vi.fn(),
+      findAll: vi.fn(() => new Promise<unknown[]>((resolve) => (answer = resolve))),
+    };
+    const [params, setParams] = createSignal<Record<string, string>>({ status: 'open' });
+    const stores = {
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
+      $getEntity: () => Task,
+      navigation: {
+        get params() {
+          return params();
+        },
+      },
+    };
+    const node: SchemaNode = {
+      type: 'DataDisplay',
+      $queries: { tasks: { entity: 'Task', subscribe: false, where: { status: { $: 'navigation.params.status' } } } },
+      props: { data: { $: '[local.tasksStatus.state, answered(local.tasksStatus), local.tasks]' } },
+    };
+    const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
+    const el = () => JSON.parse(container.querySelector('[data-testid="data"]')?.textContent ?? '[]');
+    await tick();
+    expect(el()).toEqual(['loading', false, []]);
+
+    answer([{ id: 't1' }]);
+    await tick();
+    expect(el()).toEqual(['ready', true, [{ id: 't1' }]]);
+
+    setParams({ status: 'done' });
+    await tick();
+    // The open tasks stand until the done ones arrive, and say they are an earlier answer.
+    expect(el()).toEqual(['stale', true, [{ id: 't1' }]]);
+
+    answer([{ id: 't2' }]);
+    await tick();
+    expect(el()).toEqual(['ready', true, [{ id: 't2' }]]);
+  });
+
+  it('reads error, with why, when the first read fails, and that counts as answered', async () => {
+    const Task = { query: vi.fn(), findAll: vi.fn(() => Promise.reject(new Error('no such dataset'))) };
+    const stores = {
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
+      $getEntity: () => Task,
+      $onError: vi.fn(),
+    };
+    const node: SchemaNode = {
+      type: 'DataDisplay',
+      $queries: { tasks: { entity: 'Task', subscribe: false } },
+      props: { data: { $: '[local.tasksStatus, answered(local.tasksStatus)]' } },
+    };
+    const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
+    await tick();
+    await tick();
+    expect(JSON.parse(container.querySelector('[data-testid="data"]')?.textContent ?? '[]')).toEqual([
+      { state: 'error', why: 'no such dataset' },
+      true,
+    ]);
+  });
+});
+
 describe('$query over several entities', () => {
   /*
     `entity: ['TaskBlock', 'EventBlock']` — one question over records of more than one kind. Backends
@@ -919,7 +1013,7 @@ describe('$query over several entities', () => {
       $queries: {
         found: { entity: ['TaskBlock', 'EventBlock'], order: { at: 'asc' }, limit: 2, subscribe: true },
       },
-      props: { data: { $: '[local.foundLoaded, local.found.map(r, [r.id, r.__subjectClass])]' } },
+      props: { data: { $: '[answered(local.foundStatus), local.found.map(r, [r.id, r.__subjectClass])]' } },
     };
 
     const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
@@ -966,7 +1060,7 @@ describe('$query over several entities', () => {
       type: 'DataDisplay',
       $localState: { kinds: { type: 'array', initial: [] } },
       $queries: { found: { entity: { $: 'local.kinds' } } },
-      props: { data: { $: '[local.foundLoaded, local.found]' } },
+      props: { data: { $: '[answered(local.foundStatus), local.found]' } },
     };
 
     const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);

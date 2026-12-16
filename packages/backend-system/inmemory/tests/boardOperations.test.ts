@@ -7,6 +7,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createInMemoryBackendPorts } from '../src/lifecycle';
 
+/** Ask this check before every write, in place of the one this file registered before. */
+let releaseWriteCheck = (): void => {};
+const useWriteCheck = (check: Parameters<typeof registerEntityWriteCheck>[0]): void => {
+  releaseWriteCheck();
+  releaseWriteCheck = registerEntityWriteCheck(check);
+};
+
 const ME = 'did:test:me';
 
 interface Row {
@@ -34,7 +41,7 @@ beforeEach(async () => {
   dataset = (await ports.lifecycle.get('ds-board-ops'))!.handle;
 });
 
-afterEach(() => registerEntityWriteCheck(null));
+afterEach(() => releaseWriteCheck());
 
 describe('core.createBoard', () => {
   it('makes the board and a column per state, in order, inside its container', async () => {
@@ -57,7 +64,7 @@ describe('core.createBoard', () => {
   });
 
   it('leaves nothing behind when a write is refused part-way', async () => {
-    registerEntityWriteCheck(({ data }) => {
+    useWriteCheck(({ data }) => {
       if ((data as { slug?: string } | undefined)?.slug === 'done')
         throw Object.assign(new Error('Not that column.'), { name: 'PolicyRefusal' });
     });

@@ -42,10 +42,10 @@ export function PreviewBootstrap(props: { datasetId: string; route: string }) {
     void (async () => {
       await datasetStore.switchDataset(props.datasetId);
       routeStore.navigate(props.route);
-      // The shell deliberately boots onto the landing-page overlay, which sits *over* the template.
+      // The shell deliberately boots onto the About overlay, which sits *over* the template.
       // Correct for the real app — a first-run user should meet the pitch, not an empty space — and
       // wrong for a host whose entire job is photographing what is underneath it.
-      shellStore.closeShellView();
+      shellStore.closeView();
       // A space's theme covers only the space's own content by default, which is right for the app —
       // your chrome should not restyle itself every time you visit somebody's community. It is wrong
       // for a host whose whole output is a photograph of one template: shell chrome in the *agent's*

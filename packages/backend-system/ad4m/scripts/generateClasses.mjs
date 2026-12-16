@@ -31,6 +31,10 @@ const { CORE_DEFS } = await import(resolve(here, '../../../entities/src/manifest
 // Imported rather than reimplemented: the default for an untyped relation is stated once, so a
 // generated class and a compiled one cannot disagree about which relations are polymorphic.
 const { CONTAINMENT_PREDICATE, resolvesPolymorphically } = await import(resolve(here, '../../shared/src/manifest.ts'));
+// A core type's IRI by the Records spec's rule, the one the compiler forms a declared type's by.
+const { CORE_RECORD_NAMESPACE, namespaceOf } = await import(resolve(here, '../../shared/src/recordIris.ts'));
+// The statement a record says what it is with, as the compiler writes it.
+const { RDF_TYPE } = await import(resolve(here, '../src/iris.ts'));
 // Containment is stored as AD4M's own `has_child`; the same translation the compiler applies, so
 // a generated class and a compiled one write the same links.
 const { toAd4mPredicate } = await import(resolve(here, '../src/containment.ts'));
@@ -85,6 +89,11 @@ function propertyDecorator(spec) {
   const opts = [`through: ${q(toAd4mPredicate(spec.containment ? CONTAINMENT_PREDICATE : spec.predicate))}`];
   if (spec.required) opts.push('required: true');
   if (spec.identity) opts.push('identity: true');
+  // AD4M infers a property's datatype from the value a constructed instance holds, and a
+  // declaration with no default leaves that value unset, so the property was stored as a string.
+  // Number and boolean say so, as the manifest compiler's classes do.
+  if (spec.type === 'number') opts.push(`datatype: 'http://www.w3.org/2001/XMLSchema#decimal'`);
+  if (spec.type === 'boolean') opts.push(`datatype: 'http://www.w3.org/2001/XMLSchema#boolean'`);
   // The closed value set, as `sh:in`. Absent on a `vocabulary` property — its real list is the
   // space's own, and once the executor enforces `sh:in` a fixed list would reject it (options.ts).
   const options = toAd4mOptions(spec);
@@ -146,7 +155,13 @@ export function renderEntity(name, def) {
   if (parent === 'WeNode') addRelative('./WeNode', 'WeNode');
   else if (parent && parent !== name) addRelative(`./${parent}`, parent);
   else ad4mImports.add('Ad4mModel');
-  if (e.flag) ad4mImports.add('Flag');
+  // Every concrete type says what its records are with `rdf:type` and its IRI. An abstract one has
+  // no records of its own, and an untyped one (`typed: false`) is known by its required fields.
+  const typed = e.abstract !== true && e.typed !== false;
+  // Named rather than left to the SDK, which otherwise takes the scheme of the first field — the
+  // type statement's `http://www.w3.org/…`.
+  const namespace = namespaceOf({ entities: { [name]: e } }, name, CORE_RECORD_NAMESPACE);
+  if (typed) ad4mImports.add('Flag');
   if (Object.keys(e.properties).length) ad4mImports.add('Property');
   if (Object.values(e.properties).some((p) => p.format === 'file'))
     addRelative('@we/entities', 'FILE_STORAGE_LANGUAGE');
@@ -196,14 +211,21 @@ export function renderEntity(name, def) {
   if (def.unions) L.push('');
 
   if (classDoc) L.push(classDoc);
-  const modelOpts = [`name: ${q(name)}`];
+  const modelOpts = [`name: ${q(name)}`, `namespace: ${q(namespace)}`];
   if (e.abstract === true) modelOpts.push('abstract: true');
   if (e.interpretationHint !== undefined) modelOpts.push(`interpretationHint: ${q(e.interpretationHint)}`);
   L.push(`@Model({ ${modelOpts.join(', ')} })`);
   L.push(`export class ${name} extends ${parent ?? 'Ad4mModel'} {`);
 
-  if (e.flag) {
-    L.push(`  @Flag({ through: ${q(e.flag.predicate)}, value: ${q(e.flag.value)} })`);
+  if (e.appendOnly === true) {
+    // Read by `checkEntityWrite`, which refuses an edit, a delete or a relation change on one.
+    L.push('  /** Append-only: once written, a record of this type is never edited or deleted. */');
+    L.push('  static readonly appendOnly = true;');
+    L.push('');
+  }
+
+  if (typed) {
+    L.push(`  @Flag({ through: ${q(RDF_TYPE)}, value: ${q(`${namespace}${name}`)} })`);
     L.push(`  flag: string = '';`);
     L.push('');
   }

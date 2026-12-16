@@ -6,7 +6,7 @@
  * Coverage: every function the bundle calls has at least three cases, one of them with an
  * `undefined` argument (the library's contract is totality — wrong input answers with the empty
  * value of its kind). The rest of the built-ins carry two each: a happy path and a bad-input one.
- * Host functions have their own file (`hostFunctions.ts`) and are excluded here even where the
+ * Catalog functions have their own file (`functionCatalogs.ts`) and are excluded here even where the
  * bundle calls them — the coverage test checks either file.
  */
 import type { EncodedValue } from '../encode';
@@ -100,6 +100,38 @@ export const FUNCTION_CASES: FunctionCase[] = numbered([
   F('round', 3.7),
   F('round', 3.14159, 2),
   F('round', U),
+  F('time', '2026-12-13T21:26:00.000Z'),
+  F('time', '2026-12-13T22:26:00+01:00'),
+  F('time', '2026-12-13'),
+  F('time', 1765661160000),
+  F('time', 'not a date'),
+  F('time', ''),
+  F('time', U),
+  F('iso', 1765661160000),
+  F('iso', '2026-12-13T22:26:00+01:00'),
+  F('iso', 'not a date'),
+  F('iso', U),
+  F('abs', -3.5),
+  F('abs', 'x'),
+  F('abs', 2),
+  F('runs', [{ at: 10, to: 20 }, { at: 0, to: 5 }, { at: 22 }, { at: 'x' }], 'at', 'to', 2),
+  F(
+    'runs',
+    [
+      { at: 0, to: 5 },
+      { at: 6, to: 9 },
+    ],
+    'at',
+    'to',
+  ),
+  F('runs', [{ at: 5, to: 1 }], 'at', ''),
+  F('runs', U, 'at', 'to'),
+  F('hash', 'post-1'),
+  F('hash', 'post-1', 3),
+  F('hash', { id: 'post-1', title: 'ignored' }, 3),
+  F('hash', 'café'),
+  F('hash', U),
+  F('hash', 'x', 0),
   F('min', [3, 1, 2]),
   F('min', U),
   F('max', [3, 1, 2]),
@@ -113,8 +145,38 @@ export const FUNCTION_CASES: FunctionCase[] = numbered([
   F('valid', U),
   F('touched', 'name'),
   F('touched', U),
+  F('answered', { state: 'ready' }),
+  F('answered', { state: 'loading' }),
+  F('answered', { state: 'error', why: 'no such dataset' }),
+  F('answered', U),
   F('formValid'),
   F('formValid', U),
+  // The oldest untyped link places a card. A newer one is a reference, a typed one is not in the tree.
+  F(
+    'spanningForest',
+    [{ id: 'goal' }, { id: 'task' }, { id: 'other' }, { id: 'alone' }],
+    [
+      { id: 'l2', source: 'other', target: 'task', createdAt: '2026-12-02T00:00:00Z' },
+      { id: 'l1', source: 'goal', target: 'task', createdAt: '2026-12-01T00:00:00Z' },
+      {
+        id: 'l3',
+        source: 'goal',
+        target: 'alone',
+        relationshipTypeId: 'depends-on',
+        createdAt: '2026-11-01T00:00:00Z',
+      },
+    ],
+  ),
+  // A link that closes a cycle is a reference; equal times fall back to the link id.
+  F(
+    'spanningForest',
+    [{ id: 'a' }, { id: 'b' }],
+    [
+      { id: 'y', source: 'b', target: 'a', createdAt: 5 },
+      { id: 'x', source: 'a', target: 'b', createdAt: 5 },
+    ],
+  ),
+  F('spanningForest', U, U),
 
   /* ---- semantics worth pinning down ---- */
   // count/first/last/reverse on non-lists and empties
@@ -220,6 +282,9 @@ export const FUNCTION_CASES: FunctionCase[] = numbered([
   F('concat', [1], 'notalist', [{ id: 'x' }]),
   F('concat', U, [1]),
   F('concat'),
+  F('flat', [[1, 2], [], [3, [4]], 5]),
+  F('flat', [[{ id: 'a' }], [{ id: 'b' }]]),
+  F('flat', U),
   F('without', [1, 2, 3, 2], 2),
   F('without', [{ id: 'a' }, { id: 'b' }], 'a', { id: 'b' }),
   F('without', U, 1),
@@ -302,4 +367,51 @@ export const FUNCTION_CASES: FunctionCase[] = numbered([
   F('round', [2.6]),
   F('sum', [[1], '2', true, ' 3']),
   F('max', '7', [9]),
+  // one key of an object field, judged by the rules passed: the message waits for the field's touch
+  FC(
+    'error',
+    { $localMeta: { values: meta(true) }, $local: { values: { $accessor: { name: '' } } } },
+    'values',
+    'name',
+    [{ rule: 'required', message: 'Name is required.' }],
+  ),
+  FC(
+    'error',
+    { $localMeta: { values: meta(false) }, $local: { values: { $accessor: { name: '' } } } },
+    'values',
+    'name',
+    [{ rule: 'required', message: 'Name is required.' }],
+  ),
+  FC(
+    'error',
+    { $localMeta: { values: meta(true) }, $local: { values: { $accessor: { name: 'Ann' } } } },
+    'values',
+    'name',
+    [{ rule: 'required' }, { rule: 'minLength', value: 5, message: 'Too short' }],
+  ),
+  FC('error', { $localMeta: { values: meta(true) }, $local: { values: { $accessor: {} } } }, 'values', 'name', U),
+  FC(
+    'valid',
+    { $localMeta: { values: meta(false) }, $local: { values: { $accessor: { count: 'x' } } } },
+    'values',
+    'count',
+    [{ rule: 'min', value: 0 }],
+  ),
+  FC(
+    'valid',
+    { $localMeta: { values: meta(false) }, $local: { values: { $accessor: { count: 3 } } } },
+    'values',
+    'count',
+    [{ rule: 'min', value: 0 }],
+  ),
+  FC('valid', { $localMeta: { values: meta(false) }, $local: { values: { $accessor: null } } }, 'values', 'name', [
+    { rule: 'required' },
+  ]),
+  FC(
+    'valid',
+    { $localMeta: { values: meta(false) }, $local: { values: { $accessor: { a: 'x', b: 'y' } } } },
+    'values',
+    'b',
+    [{ rule: 'match', field: 'a' }],
+  ),
 ]);

@@ -6,8 +6,8 @@
  * in-memory backend pushes on every write in the dataset, including ones that touch no template.
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
-import type { LivePage, LiveQuery } from '@we/backend-shared';
 import { getEntity } from '@we/entities';
+import type { LivePage, LiveQuery } from '@we/query';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { TEMPLATE_WATCH_FIELDS, templateChanges, type TemplateStamp } from '../src/shared/templateSync';

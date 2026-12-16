@@ -18,11 +18,13 @@
  * prediction a round trip after the gesture, which is the delay drawing it exists to remove. Only a
  * read nothing on screen holds goes to the backend, and then the prediction waits for it.
  */
-import { checkEntityWrite, getEntityForDataset } from '../entityRegistry';
+import { checkEntityWrite as checkWrite, type EntityWrite, getEntityForDataset } from '../entityRegistry';
 import { CORE_MANIFEST } from '../manifest';
 import { withPredictedRows } from '../predictions/live';
 import { readShapeOf } from '../predictions/overlay';
 import type { PredictedWrite, Predictions } from '../predictions/registry';
+import type { Inverse } from './inverse';
+import { revertInverse, type RevertResult } from './revert';
 import { type OperationView, runOperation, type RunOperationOptions } from './run';
 
 /** What a speculative run predicts. */
@@ -84,15 +86,61 @@ export function onSpeculationMiss(listener: ((miss: SpeculationMiss) => void) | 
 export async function speculateOperation(
   name: string,
   args: Record<string, unknown> | undefined,
-  options: RunOperationOptions & {
-    invocationId: string;
-    invokedAt: string;
-    /** The host's predictions: what it holds, and what it has already predicted, are read first. */
-    predictions: Predictions;
-  },
+  options: RunOperationOptions & SpeculationOptions,
 ): Promise<Speculation> {
+  const { view, writes } = speculativeView(name, options);
+  const { preview: _preview, ...run } = options;
+  const result = await runOperation(name, args, { ...run, view });
+  return { result, writes };
+}
+
+/** What a speculative run is told beside the run's own options. */
+export interface SpeculationOptions {
+  dataset: unknown;
+  invoker: string;
+  /**
+   * Every DID that is the invoker, as the real run will be given them: a speculation matching
+   * authorship against the invoker alone would draw a refusal the real run does not give.
+   */
+  invokerDids?: readonly string[];
+  invocationId: string;
+  invokedAt: string;
+  /** The host's predictions: what it holds, and what it has already predicted, are read first. */
+  predictions: Predictions;
+  /**
+   * A preview's run: nothing real follows it. The write check is told every write is speculative
+   * either way (`speculative: 'run'`, or `'preview'` here), so it says nothing to the person about a
+   * refusal — a real run's is said by the real run.
+   */
+  preview?: boolean;
+}
+
+/**
+ * Replay an inverse as `revertInverse` would, writing nothing: what an undo draws before it lands.
+ * Its guards read what the screen holds, predictions included, so an undo a peer's change has made
+ * inapplicable predicts nothing.
+ */
+export async function speculateRevert(
+  inverse: Inverse,
+  options: SpeculationOptions & { admitChosen?: (entity: string) => boolean },
+): Promise<{ replay: RevertResult; writes: PredictedWrite[] }> {
+  const { view, writes } = speculativeView('undo', options);
+  const replay = await revertInverse(inverse, {
+    dataset: options.dataset,
+    invoker: options.invoker,
+    invocationId: options.invocationId,
+    ...(options.admitChosen ? { admitChosen: options.admitChosen } : {}),
+    view,
+  });
+  return { replay, writes: replay.applied ? writes : [] };
+}
+
+/** A view that reads what the host holds with its predictions over it, and records each write it is asked for. */
+function speculativeView(name: string, options: SpeculationOptions): { view: OperationView; writes: PredictedWrite[] } {
   const writes: PredictedWrite[] = [];
   const { dataset, invoker, predictions } = options;
+  const speculative: EntityWrite['speculative'] = options.preview ? 'preview' : 'run';
+  const checkEntityWrite = (write: EntityWrite) => checkWrite({ ...write, speculative });
 
   /** A record as a step holds it: its fields, and a save and delete that record what they would do. */
   const instance = (entity: string, row: Row, made: boolean): Row => {
@@ -179,7 +227,5 @@ export async function speculateOperation(
     // Nothing is written, so there is nothing to group.
     transaction: (_ds, fn) => fn({}),
   };
-
-  const result = await runOperation(name, args, { ...options, view });
-  return { result, writes };
+  return { view, writes };
 }

@@ -52,7 +52,7 @@ When more than one route of a list matches, the more specific wins: a literal se
 param over the rest of the address.
 
 **Params** are readable by expressions through the
-[navigation profile](../profiles/members.md#navigation) (`navigation.params.<name>`), with the
+[navigation contract](../host-contracts/members.md#navigation) (`navigation.params.<name>`), with the
 address's query parameters beside them, as text.
 
 **A record's id belongs in the query, not the path.** A writer SHOULD put a record's id in a query
@@ -108,6 +108,74 @@ are read relative to its root, and its links are written relative or from `~/`.
 Implemented by: [`buildRoutes.tsx`](../../../packages/app-shell/src/frameworks/solid/utils/buildRoutes.tsx).
 Pinned by: render vectors `render.routes.start`, `render.routes.nested`.
 
+## A space not held
+
+A host draws a space's template at the space's address only once the space can be drawn. Two kinds
+of space cannot be: one whose dataset the person does not hold, and a dataset held that the host's
+own records are not in (in WE, one another app made). For those the host draws a **gate** of its own
+in place of the template, and decides which by what it knows, in this order:
+
+1. The address is not a space's: the template is drawn.
+2. A dataset is on screen: the template is drawn if it is the host's kind of space, and the gate
+   (to set it up) if not.
+3. The datasets the person holds are known and none answers to the address's space: the gate (to
+   join it).
+4. Otherwise nothing is settled, and nothing is drawn: neither the gate nor the template.
+
+While the gate stands, or nothing is drawn, **no part of the template is mounted**: not its root,
+not its routes and not its panels, so none of its queries is asked of a dataset that is not there or
+not the host's. A template therefore never needs a gate of its own, and MUST NOT rely on being
+mounted at a space's address before the space can be drawn.
+
+What the gate draws is the host's. In WE it is the slot `core:spaceGate`, which an app or a
+deployment may redraw; see `docs/architecture/apps-as-data.md`.
+
+---
+
+Implemented by: [`spaceGate.ts`](../../../packages/schema-system/shared/src/spaceGate.ts) (`spaceGateFor`),
+[`TemplateProvider.tsx`](../../../packages/app-shell/src/frameworks/solid/providers/TemplateProvider.tsx).
+Pinned by: render vectors `render.space-gate.unjoined`, `render.space-gate.not-we-space`,
+`render.space-gate.unknown-draws-nothing`, `render.space-gate.no-space-template-mounts`,
+`render.space-gate.we-space-draws-template`.
+
+## Leaving with unsaved work
+
+A node MAY carry `leaveGuard`, an object with two keys:
+
+| Key       | Value                                                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `when`    | REQUIRED. An expression in the node's scope, its own `$localState` included. Truthy: the node holds work a leave would lose. |
+| `message` | Text: what is at stake, in the template's words. Absent, the host words the question itself.                                 |
+
+While a node with a truthy `when` is mounted, a host MUST ask the person before an in-app navigation
+or Back leaves the address, and navigate only if they agree; declining leaves the address, the page
+and what was typed in it as they were. The rule is the simple one: a guard asks whatever the
+navigation, including one that would leave its node mounted (a change of a layout's child route).
+The question is the host's own, drawn and answered by the host: a template cannot restyle it, read
+whether it is up, or answer it. A host SHOULD ask too when the window is closed or reloaded, where
+the platform lets it. `when` is read at the moment somebody navigates, so it holds whatever the work
+is by then. Writing view state into the address's query (`syncParam`) is not a navigation, and is
+not asked about.
+
+> **Why.** Local state is created when its node mounts and destroyed when it unmounts
+> ([Local state](handlers.md#local-state)), so a form's draft goes with its route, silently, the
+> moment somebody follows a link. Only the template knows when there is work to lose; only the host
+> sees every navigation, and only a question the host asks cannot be made to disappear by the page it
+> is about.
+
+---
+
+Implemented by: [`types.ts`](../../../packages/schema-system/shared/src/types.ts) (`LeaveGuard`,
+`LeaveGuardsBinding`), [`SchemaRenderer.tsx`](../../../packages/schema-system/frameworks/solid/src/SchemaRenderer.tsx),
+[`leaveGuards.ts`](../../../packages/app-shell/src/shared/leaveGuards.ts),
+[`askBeforeLeaving.ts`](../../../packages/app-shell/src/frameworks/solid/layouts/askBeforeLeaving.ts),
+[`LeavePrompt.schema.ts`](../../../packages/templates/shell/src/LeavePrompt.schema.ts).
+Pinned by: render vector `render.routes.leave-guard`; browser case
+[`leaveGuard.mjs`](../../../packages/app-shell/tests/browser/cases/leaveGuard.mjs);
+[`leaveGuards.test.ts`](../../../packages/app-shell/tests/leaveGuards.test.ts),
+[`zodSchemas.test.ts`](../../../packages/schema-system/shared/tests/zodSchemas.test.ts),
+[`semanticValidation.test.ts`](../../../packages/schema-system/shared/src/semanticValidation.test.ts).
+
 ## Relative paths
 
 One rule decides where every path a template writes leads, for a navigation and a link's `href`
@@ -124,11 +192,11 @@ alike:
 **A link is the renderer's to resolve.** A relative `href` on any element (`we-link`, `we-button`, an
 `a`) is drawn as the address the rule above gives, so a link and a press on it lead to the same
 place. The renderer computes it itself, from the path, the depth of the route the node is drawn in,
-and three members of the [navigation profile](../profiles/members.md#navigation): `currentPath`,
+and three members of the [navigation contract](../host-contracts/members.md#navigation): `currentPath`,
 `segments` and `templateSegments`. The template's root is the segments on screen less the template's
 own; a node outside every route resolves from that root. Nothing of the host's router is asked, so a
-host that provides the navigation profile draws a template's links as WE does. A renderer with no
-navigation profile draws the `href` as written. While `currentPath` is empty — the host's router has
+host that provides the navigation contract draws a template's links as WE does. A renderer with no
+navigation contract draws the `href` as written. While `currentPath` is empty — the host's router has
 not told the profile where it is yet — a host MAY give the renderer its own address and template
 root (`$routeParams.address()`), and the link resolves from those, as a press would; without them it
 resolves from `/`.

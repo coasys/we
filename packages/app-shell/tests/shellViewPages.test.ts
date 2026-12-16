@@ -15,14 +15,26 @@ describe('a bundle’s pages', () => {
   });
 
   it('stand in for the host’s About when the brand names one', () => {
-    expect(resolveShellView('landing-page', { page, aboutPage: 'coasys--about' })?.()?.schema).toBe(about);
+    expect(resolveShellView('about', { page, aboutPage: 'coasys--about' })?.()?.schema).toBe(about);
   });
 
   it('leave the host’s views alone otherwise', () => {
-    const landing = resolveShellView('landing-page', { page })?.()?.schema;
+    const landing = resolveShellView('about', { page })?.()?.schema;
     expect(landing).toBeDefined();
     expect(landing).not.toBe(about);
     expect(resolveShellView('settings', { page, aboutPage: 'coasys--about' })?.()?.schema).not.toBe(about);
     expect(resolveShellView('coasys--missing', { page })).toBeNull();
+  });
+
+  // The app in use opens its own pages by the bare ids it gave them (`specs`), so a bare id reaches a
+  // bundle page too. A host view's id must not: a page the app named `settings` would otherwise take
+  // the host's Settings from every caller.
+  it('never take a host view by a bare id', () => {
+    const named = (id: string) => ({ id, type: 'Column', meta: { name: id, role: 'page' } }) as TemplateSchema;
+    const bare = (id: string) => named(`mine--${id}`);
+    for (const host of ['settings', 'profile', 'marketplace', 'about']) {
+      expect(resolveShellView(host, { page: bare })?.()?.page, host).toBeUndefined();
+    }
+    expect(resolveShellView('specs', { page: bare })?.()?.schema.id).toBe('mine--specs');
   });
 });

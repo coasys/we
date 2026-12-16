@@ -12,6 +12,7 @@
 import { type DatasetProxy, Space, SpaceLandmark } from '@we/entities';
 
 import { isoOf } from './interpretation/callExport';
+import { relationId } from './spaceSync';
 
 /** The space's landmarks, by name → the id of the record that is it. The newest wins a name. */
 export async function readSpaceLandmarks(dataset: DatasetProxy): Promise<Record<string, string>> {
@@ -33,104 +34,6 @@ export function landmarksByName(
     if (!byName[landmark.name] || at > byName[landmark.name].at) byName[landmark.name] = { id: node, at };
   }
   return Object.fromEntries(Object.entries(byName).map(([name, { id }]) => [name, id]));
-}
-
-/** A space's record and its collection (`Space.root`), by id. `root` is empty for a space without one. */
-export interface SpaceRoot {
-  id: string;
-  root: string;
-}
-
-/*
-  Read once per dataset and kept. The space record and its collection are written at the create press
-  and never change, and opening a space asks for them from several places at once — the space store,
-  the module host, the board actions, extraction's filing — so one read is shared while it is in
-  flight and kept once it has found the collection.
-
-  Not kept: a failure, no space, or a space with no collection yet. The create press writes the space
-  a moment before its root, so a read in that moment must be asked again; and a space made before
-  spaces had a collection pays a read per caller, as it always did.
-
-  It assumes one Space record per dataset: if a dataset held two, the first read that finds a
-  collection is the answer for as long as the handle lives.
-*/
-const spaceRoots = new WeakMap<object, Promise<SpaceRoot | null>>();
-
-/**
- * The space list's read of each dataset's own record, while it is the newest one asked.
- *
- * The list reads every space's record at boot. When a space opens before its row has arrived — the
- * list publishes only once every space has answered — `readSpaceRoot` used to read the same record
- * again. It waits for the list's read of that dataset instead, and reads for itself only when the
- * row carries no collection.
- */
-const listedSpaces = new WeakMap<object, Promise<{ id?: string; root?: unknown } | null | undefined>>();
-
-/** The space's record id and its collection's id — one read per dataset, shared and kept. */
-export function readSpaceRoot(dataset: DatasetProxy): Promise<SpaceRoot | null> {
-  // A dataset handle is an object whatever the backend; `DatasetProxy` is opaque to say no more.
-  const key = dataset as object;
-  const known = spaceRoots.get(key);
-  if (known) return known;
-  const listed = listedSpaces.get(key);
-  const read = (async (): Promise<SpaceRoot | null> => {
-    const row = listed ? await listed.catch(() => null) : null;
-    const rowRoot = relationId(row?.root);
-    if (row?.id && rowRoot) return { id: row.id, root: rowRoot };
-    const space = await Space.findOne(dataset, { include: { root: true } });
-    if (!space) return null;
-    return { id: space.id, root: relationId(space.root) };
-  })();
-  spaceRoots.set(key, read);
-  const forget = () => {
-    if (spaceRoots.get(key) === read) spaceRoots.delete(key);
-  };
-  read.then((found) => !found?.root && forget(), forget);
-  return read;
-}
-
-/**
- * Keep a space row already read as its dataset's answer, so opening the space reads nothing more.
- *
- * The space list reads every space's record before one is opened, and a row read without an include
- * still carries its collection's id — a to-one relation is stored as a property of the row. Reading
- * the record again with the collection included cost a whole round trip, on the path to the Feed's
- * first rows, to learn what the list already held.
- *
- * Keeps nothing for a row without a collection, and leaves an answer already kept, or a read already
- * in flight, alone. The caller vouches that the row is the dataset's own space.
- */
-export function seedSpaceRoot(dataset: DatasetProxy, space: { id?: string; root?: unknown } | null | undefined): void {
-  const key = dataset as object;
-  const root = relationId(space?.root);
-  if (!space?.id || !root || spaceRoots.has(key)) return;
-  spaceRoots.set(key, Promise.resolve({ id: space.id, root }));
-}
-
-/**
- * The space list's read of this dataset's own record, handed over while it is still in flight.
- *
- * Kept as the answer the moment it arrives (see `seedSpaceRoot`), and until then the read
- * `readSpaceRoot` waits on rather than repeating. The caller vouches, as for `seedSpaceRoot`, that
- * the row is the dataset's own space.
- */
-export function shareListedSpace(
-  dataset: DatasetProxy,
-  row: Promise<{ id?: string; root?: unknown } | null | undefined>,
-): void {
-  const key = dataset as object;
-  listedSpaces.set(key, row);
-  row.then(
-    (space) => seedSpaceRoot(dataset, space),
-    () => {},
-  );
-}
-
-/** A to-one relation's id: the id itself, or the record when the read included it. */
-function relationId(value: unknown): string {
-  if (typeof value === 'string') return value;
-  const id = (value as { id?: unknown } | null | undefined)?.id;
-  return typeof id === 'string' ? id : '';
 }
 
 /** Record that `nodeId` is the landmark `name` of the space whose record is `spaceId`. */

@@ -1,24 +1,19 @@
 /**
  * The shell store's prompts part: the host's own screen picker, and the one confirmation every
- * destructive action a template names asks for — answered once, in its final words where the host
- * finds them out in time. Under each reactivity port.
+ * destructive action a template names asks for — answered once. Under each reactivity port.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import { describeDestructive } from '../src/shared/destructiveWording';
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import type { ScreenSource } from '../src/shared/platform/types';
 import type { ShellStoreDeps } from '../src/shared/stores/ShellStore';
 import { reactivityPorts } from './support/engines';
 import { buildParts } from './support/shellPorts';
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
   afterEach(() => {
     disposers.splice(0).forEach((dispose) => dispose());
-    vi.useRealTimers();
   });
   const build = (platform?: Pick<ShellStoreDeps['platform'], 'screenSources'>) => {
     const parts = buildParts(makePort(), { ...createTestPlatform(), ...platform });
@@ -47,8 +42,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   it('resolves with the answer, and clears the question', async () => {
     const prompts = build();
-    const answer = prompts.requestDestructive('spaceStore.deleteCollection', ['CollectionBlock', 'c1']);
-    expect(prompts.pendingDestructive()).toMatchObject({ path: 'spaceStore.deleteCollection' });
+    const answer = prompts.requestDestructive('record.delete', ['CollectionBlock', 'c1']);
+    expect(prompts.pendingDestructive()).toMatchObject({ path: 'record.delete' });
     prompts.confirmDestructive();
     await expect(answer).resolves.toBe(true);
     expect(prompts.pendingDestructive()).toBe(null);
@@ -56,31 +51,33 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   it('answers no to a question still open when a second is asked', async () => {
     const prompts = build();
-    const first = prompts.requestDestructive('spaceStore.deleteCollection', ['CollectionBlock', 'c1']);
-    const second = prompts.requestDestructive('spaceStore.deleteCollection', ['CollectionBlock', 'c2']);
+    const first = prompts.requestDestructive('record.delete', ['CollectionBlock', 'c1']);
+    const second = prompts.requestDestructive('record.delete', ['CollectionBlock', 'c2']);
     await expect(first).resolves.toBe(false);
     prompts.cancelDestructive();
     await expect(second).resolves.toBe(false);
   });
 
-  it('waits for what a delete takes with it, and rewords a question asked without it only for news', async () => {
-    const path = 'spaceStore.deleteCollection';
-    const args = ['CollectionBlock', 'c1'];
+  it("asks before leaving, with the guard's words, and answers with the person's", async () => {
     const prompts = build();
-    void prompts.requestDestructive(path, args, Promise.resolve({ responses: 3 }));
-    expect(prompts.pendingDestructive()).toBe(null);
-    await flush();
-    expect(prompts.pendingDestructive()?.body).toBe(describeDestructive(path, args, { responses: 3 }).body);
-    prompts.cancelDestructive();
+    const leave = prompts.requestLeave('Your note is not saved.');
+    expect(prompts.pendingLeave()).toEqual({ message: 'Your note is not saved.' });
+    prompts.confirmLeave();
+    await expect(leave).resolves.toBe(true);
+    expect(prompts.pendingLeave()).toBe(null);
 
-    vi.useFakeTimers();
-    let late!: (facts: { responses?: number }) => void;
-    void prompts.requestDestructive(path, args, new Promise((resolve) => (late = resolve)));
-    vi.advanceTimersByTime(600);
-    const asked = prompts.pendingDestructive();
-    expect(asked?.body).toBe(describeDestructive(path, args).body);
-    late({});
-    await vi.advanceTimersByTimeAsync(0);
-    expect(prompts.pendingDestructive()).toBe(asked);
+    const stay = prompts.requestLeave('');
+    prompts.cancelLeave();
+    await expect(stay).resolves.toBe(false);
+    expect(prompts.pendingLeave()).toBe(null);
+  });
+
+  it('answers no to a leave still open when a second navigation asks', async () => {
+    const prompts = build();
+    const first = prompts.requestLeave('');
+    const second = prompts.requestLeave('');
+    await expect(first).resolves.toBe(false);
+    prompts.confirmLeave();
+    await expect(second).resolves.toBe(true);
   });
 });

@@ -69,7 +69,7 @@ describe('GraphView gestures', () => {
     pointer('pointermove', 200);
     pointer('pointerup', 200, 0);
 
-    expect(ends).toEqual([{ id: 'card', x: 200, y: 100 }]);
+    expect(ends).toEqual([{ id: 'card', x: 200, y: 100, cards: [] }]);
   });
 
   it('still takes a genuinely different behaviour list', async () => {

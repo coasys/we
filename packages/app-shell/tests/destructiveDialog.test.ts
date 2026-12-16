@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { describeDestructive } from '../src/shared/destructiveWording';
 
 describe('deleting a set of records', () => {
-  const ask = (records: unknown) => describeDestructive('recordStore.deleteRecords', [records]);
+  const ask = (records: unknown) => describeDestructive('ops.core.deleteRecords', [{ records }]);
 
   it('counts what is in the list', () => {
     /*
@@ -20,9 +20,9 @@ describe('deleting a set of records', () => {
       the difference between three and thirty is the difference between yes and no.
     */
     const many = ask([
-      { recordId: 'a', recordType: 'TaskBlock' },
-      { recordId: 'b', recordType: 'TaskBlock' },
-      { recordId: 'c', recordType: 'TaskBlock' },
+      { id: 'a', entity: 'TaskBlock' },
+      { id: 'b', entity: 'TaskBlock' },
+      { id: 'c', entity: 'TaskBlock' },
     ]);
 
     expect(many.title).toBe('Delete 3 TaskBlocks?');
@@ -32,13 +32,13 @@ describe('deleting a set of records', () => {
   it('names the kind where the set agrees on one', () => {
     // A sweep usually catches one kind of thing, and naming it says what is about to be lost where
     // a bare count says only how much.
-    expect(ask([{ recordId: 'a', recordType: 'EventBlock' }]).title).toBe('Delete this EventBlock?');
+    expect(ask([{ id: 'a', entity: 'EventBlock' }]).title).toBe('Delete this EventBlock?');
   });
 
   it('falls back to "records" for a mixed selection', () => {
     const mixed = ask([
-      { recordId: 'a', recordType: 'TaskBlock' },
-      { recordId: 'b', recordType: 'EventBlock' },
+      { id: 'a', entity: 'TaskBlock' },
+      { id: 'b', entity: 'EventBlock' },
     ]);
 
     expect(mixed.title).toBe('Delete 2 records?');
@@ -48,35 +48,23 @@ describe('deleting a set of records', () => {
     // The direction to fail in: a destructive action whose arguments surprise this still gets a
     // dialog, rather than a confident sentence about a count of zero.
     expect(ask(undefined).title).toBe('Delete 0 records?');
-    expect(ask([{ recordId: 'a' }]).title).toBe('Delete this record?');
-  });
-});
-
-describe('deleting a collection', () => {
-  const ask = (facts?: Parameters<typeof describeDestructive>[2]) =>
-    describeDestructive('spaceStore.deleteCollection', ['c1'], facts);
-
-  it('names the responses that go with a reply', () => {
-    // The question the template's own dialog used to ask, now asked once, by the host, from the data.
-    expect(ask({ reply: true, responses: 3 }).title).toBe('Delete this reply and the 3 responses under it?');
-    expect(ask({ reply: true, responses: 1 }).title).toBe('Delete this reply and the 1 response under it?');
-  });
-
-  it('asks plainly about a reply nobody answered', () => {
-    expect(ask({ reply: true, responses: 0 }).title).toBe('Delete this reply?');
-  });
-
-  it('counts the responses to anything else, and keeps the plain question when there are none', () => {
-    expect(ask({ responses: 2 }).body).toContain('and the 2 responses to it');
-    expect(ask().title).toBe('Delete this and everything in it?');
+    expect(ask([{ id: 'a' }]).title).toBe('Delete this record?');
   });
 });
 
 describe('removing an app', () => {
   it('says what goes and, as plainly, what stays', () => {
-    const { title, body } = describeDestructive('bundleStore.removeBundle', ['field-guide']);
+    const { title, body } = describeDestructive('weApp.bundles.removeBundle', ['field-guide']);
     expect(title).toBe('Remove this app?');
     expect(body).toMatch(/go from your library/);
     expect(body).toMatch(/kinds of record it added.*stay/);
+  });
+});
+
+describe('deleting a shape', () => {
+  it('says the records made with it stay', () => {
+    const { title, body } = describeDestructive('shell.deleteRecordType', ['shape-1']);
+    expect(title).toBe('Delete this shape?');
+    expect(body).toMatch(/Records already created keep their data/);
   });
 });

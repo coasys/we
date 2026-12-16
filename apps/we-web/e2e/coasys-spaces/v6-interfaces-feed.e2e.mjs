@@ -8,9 +8,9 @@ import assert from 'node:assert/strict';
 import { getEntityForDataset } from '@we/backend-ad4m';
 
 import { createSpace } from '../steps/space.mjs';
+import { feedPositions, showCanvas, showFeed } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical } from './context.mjs';
 import { DNA, installDnaThroughUi, spacePerspective } from './dna.mjs';
-import { LINES } from './stub-llm.mjs';
 import { callThatFinds, enableTargets, expectedRecords, FEED_BUG, openSpacePath, openSpaceSettings } from './steps.mjs';
 
 const SPACE = 'Our interfaces';
@@ -64,25 +64,28 @@ vertical('V6 interfaces: the Feed, page and canvas, a theme', (v) => {
   v.todo(`the Feed shows the call, its lines and what was found: ${FEED_BUG}`);
   v.todo(`a line's call in the Feed opens the call it was said in: ${FEED_BUG}`);
 
-  v.step('the space reads as a canvas, and as a page again', async () => {
+  v.step('the space reads as a canvas, and as the Feed again', async () => {
     const { page } = alice;
     await openSpacePath(page, shared);
-    await page.getByRole('button', { name: 'Canvas', exact: true }).click();
-    // In the canvas's own element: the Interpretation panel lists the same titles.
-    const canvas = page.locator('.we-graph');
-    for (const title of titles) await canvas.getByText(title).first().waitFor({ timeout: SLOW });
-    if (STUB) {
-      // The canvas draws records, not the conversation they came from.
-      assert.equal(await canvas.getByText(Object.values(LINES)[0]).count(), 0, 'no transcript line on the canvas');
-    }
-    await page.getByRole('button', { name: 'Page', exact: true }).click();
-    // The page in place of the canvas. What the page lists is the Feed, which is a todo above.
-    await canvas.first().waitFor({ state: 'detached', timeout: 30_000 });
-    assert.equal(
-      await page.getByRole('button', { name: 'Canvas', exact: true }).isVisible(),
-      true,
-      'the page offers the canvas again',
-    );
+    await showCanvas(page);
+    const canvas = page.locator('.we-graph').first();
+    await canvas.waitFor({ timeout: SLOW });
+    // A call is a place, never a card: the space's canvas has no node for it.
+    assert.equal(await canvas.locator('.we-graph__node[data-type="origin"]').count(), 0, 'no node for the call');
+    // What the call found is on the space's canvas, in its "Not placed yet" tray: every kind the call
+    // can find, as on "This call".
+    for (const title of titles) await canvas.getByText(title, { exact: true }).first().waitFor({ timeout: SLOW });
+    const loose = await feedPositions(page);
+
+    await showFeed(page);
+    // The Feed in place of the canvas. What the Feed lists is a todo above.
+    await canvas.waitFor({ state: 'detached', timeout: 30_000 });
+    // The canvas mounts again, with nothing moved.
+    await showCanvas(page);
+    await canvas.waitFor({ timeout: SLOW });
+    assert.deepEqual(await feedPositions(page), loose, 'leaving and returning moved nothing on the canvas');
+    await showFeed(page);
+    await canvas.waitFor({ state: 'detached', timeout: 30_000 });
   });
 
   v.step(`Alice switches the space to the ${THEME} theme, for herself`, async () => {

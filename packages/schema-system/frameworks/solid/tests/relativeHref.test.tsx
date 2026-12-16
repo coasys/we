@@ -1,8 +1,8 @@
 /**
  * A relative `href` goes where a press on it would: resolved by the renderer's own rule
- * (`resolveHref`), from the route the node is in, against the address the navigation profile reads.
+ * (`resolveHref`), from the route the node is in, against the address the navigation contract reads.
  * Left to the browser it was resolved against the address bar, a rule nothing else in a template
- * follows. No router is passed here: the renderer needs only the profile's members.
+ * follows. No router is passed here: the renderer needs only the contract's members.
  */
 import { render } from '@solidjs/testing-library';
 import type { SchemaNode } from '@we/schema-shared';
@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import { RenderSchema } from '../src/SchemaRenderer';
 
-/** A navigation profile on `/space/abc/board`, mounted under `/space/abc`. */
+/** A navigation contract on `/space/abc/board`, mounted under `/space/abc`. */
 function navigationAt(path: string) {
   const [currentPath, setPath] = createSignal(path);
   const segments = () => currentPath().split('/').filter(Boolean);
@@ -46,7 +46,7 @@ describe('a relative href', () => {
     expect(link.href()).toBe('/space/abc/wall?sort=new');
   });
 
-  it('is left as written where no navigation profile is provided', () => {
+  it('is left as written where no navigation contract is provided', () => {
     const node: SchemaNode = { type: 'a', props: { href: './cards' }, children: ['link'] };
     const { container } = render(() => <RenderSchema node={node} stores={{}} registry={{}} />);
     expect(container.querySelector('a')?.getAttribute('href')).toBe('./cards');

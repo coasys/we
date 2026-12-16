@@ -139,7 +139,7 @@ export function watchBotMessages(deps: BotWatchDeps): void {
     // Known not to be a bot: nothing to hold. Not known yet: ask, and judge it when the burst ends.
     const who = identities?.get(line.author);
     if (who && who.kind !== 'bot') return;
-    if (!who) identities?.fetch(line.author);
+    if (!who) void identities?.fetch(line.author);
     const burst = held.get(line.author);
     const where = { id: line.id, call: line.call };
     if (burst) {

@@ -12,6 +12,7 @@
  * bundle judge does, and so does this package's own test of its core operations.
  */
 import {
+  agreementProblems,
   type EntityManifest,
   type EntitySchema,
   inCategory,
@@ -25,13 +26,14 @@ import {
 } from '@we/backend-shared';
 import { checkExpression, EXPRESSION_KEYWORDS, parseExpression, referencedRoots } from '@we/expressions';
 
+import { isProtectedEntity } from '../entityRegistry';
+import { notLeafReason } from './inverse';
 import {
   expressionsIn,
   INVOCATION_NAMES,
   isExpressionToken,
   isPlainObject,
   MAX_FOREACH_DEPTH,
-  PROTECTED_ENTITIES,
   stepParts,
 } from './values';
 
@@ -92,9 +94,33 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
     return opts.operations?.(qualified);
   };
 
+  /** Every entity in view, inherited fields kept where they are declared. */
+  const inView = () => Object.fromEntries(entityNames().map((name) => [name, declared(name)!]));
+  const allOperations = () => [
+    ...Object.values(operations),
+    ...Object.values(operations)
+      .flatMap((op) => callsOf(op))
+      .map((name) => lookup(name))
+      .filter((op): op is OperationDefinition => !!op),
+  ];
+
   for (const [opName, op] of Object.entries(operations)) {
     const base = `operations.${opName}`;
     const issue = (path: string, message: string) => issues.push({ path, message });
+
+    /**
+     * An `inverse` create or delete names one entity, and a leaf: one nothing typed points at and that
+     * holds no records, so an undo making it again leaves nothing pointing at nothing.
+     */
+    const leaf = (body: Record<string, unknown>, path: string) => {
+      if (typeof body.entity !== 'string') {
+        issue(path, 'an undo makes or deletes one known entity; this step’s entity is chosen when it runs');
+        return;
+      }
+      if (!view(body.entity)) return;
+      const reason = notLeafReason(body.entity, inView(), allOperations());
+      if (reason) issue(path, `${body.entity} cannot be made again by an undo: ${reason}`);
+    };
 
     const params = Object.keys(op.params ?? {});
     /** A word the expression language reads as itself can name nothing an expression reads. */
@@ -110,6 +136,19 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
       if (INVOCATION_NAMES.includes(param))
         issue(`${base}.params.${param}`, `"${param}" is bound for every operation, so a param cannot take the name`);
       keyword(param, `${base}.params.${param}`, 'a param');
+    }
+
+    /*
+      Needing agreement, it runs as a workflow's completion when the agreement holds, so it reads only
+      the closed list: what the record it is on reaches, and the ids its args name.
+    */
+    if (op.agreement !== undefined) {
+      for (const problem of agreementProblems(op, base)) issue(`${base}.agreement`, problem);
+      if (op.agreement.on && !view(op.agreement.on.entity))
+        issue(`${base}.agreement.on.entity`, `unknown entity "${op.agreement.on.entity}"`);
+      const self = `${opts.namespace ?? 'this'}.${opName}`;
+      for (const problem of completionProblems({ call: self }, (q) => (q === self ? op : lookup(q))))
+        issue(`${base}.agreement`, problem);
     }
 
     /** Check every expression in a value against the names bound where it sits. */
@@ -147,7 +186,7 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
         issue(path, `unknown entity "${name}"`);
         return undefined;
       }
-      if (write && PROTECTED_ENTITIES.has(name))
+      if (write && isProtectedEntity(name))
         issue(path, `an operation may not write ${name} — who may write what is never changed by one`);
       return found;
     };
@@ -318,6 +357,7 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
                   issue(`${bp}.identity.${i}`, `"${field}" is the record’s identity, and this create does not give it`);
               });
             }
+            if (body.inverse) leaf(body, `${bp}.inverse`);
             const parent = body.parent as { id: unknown; relation: string; entity?: string } | undefined;
             if (parent) {
               checkValue(parent.id, scope, `${bp}.parent.id`);
@@ -351,16 +391,84 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
             });
             break;
           }
-          case 'delete':
+          case 'delete': {
             checkValue(body.id, scope, `${bp}.id`);
-            chosenEntities(body, scope, bp).entities.forEach(({ entity, path: entityPath }) =>
-              knownEntity(entity, entityPath, true),
-            );
+            const chosen = chosenEntities(body, scope, bp).entities.map(({ entity, path: entityPath }) => ({
+              entity,
+              target: knownEntity(entity, entityPath, true),
+            }));
+            const inverse = body.inverse as
+              | { fields: string[]; parent?: { id: unknown; relation: string; entity?: string }; unless?: unknown }
+              | undefined;
+            if (inverse) {
+              leaf(body, `${bp}.inverse`);
+              if (inverse.parent) checkValue(inverse.parent.id, scope, `${bp}.inverse.parent.id`);
+              checkValue(inverse.unless, scope, `${bp}.inverse.unless`);
+              for (const { entity, target } of chosen) {
+                if (!target) continue;
+                inverse.fields.forEach((field, i) => {
+                  if (!(field in target.properties) && !target.relations[field])
+                    issue(`${bp}.inverse.fields.${i}`, `${entity} has no field "${field}" to keep`);
+                });
+                checkWhere(entity, target, inverse.unless, `${bp}.inverse.unless`);
+              }
+            }
+            /*
+              The delete forms that are not destructive each say why in a way the run checks; one step
+              says one of them, since each is a different promise about what is lost.
+            */
+            const forms = ['own', 'inverse', 'duplicateOf', 'unanswered'].filter((key) => body[key] !== undefined);
+            if (forms.length > 1)
+              issue(bp, `a delete says one of own, inverse, duplicateOf or unanswered, not ${forms.join(' and ')}`);
+            const under = body.under as { anchor: string; via: string; anchorId: unknown } | undefined;
+            if (body.duplicateOf !== undefined) {
+              checkValue(body.duplicateOf, scope, `${bp}.duplicateOf`);
+              if (!body.same) issue(`${bp}.same`, 'a duplicate is a duplicate in named fields: give "same"');
+              if (!under) issue(`${bp}.under`, 'a duplicate is one under the same parent: give "under"');
+              for (const { entity, target } of chosen)
+                ((body.same as string[] | undefined) ?? []).forEach((field, i) => {
+                  if (target && !(field in target.properties) && !target.relations[field])
+                    issue(`${bp}.same.${i}`, `${entity} has no field "${field}"`);
+                });
+            } else {
+              if (body.same) issue(`${bp}.same`, '"same" goes with "duplicateOf"');
+              if (under) issue(`${bp}.under`, '"under" goes with "duplicateOf"');
+            }
+            if (under) {
+              checkValue(under.anchorId, scope, `${bp}.under.anchorId`);
+              const anchor = knownEntity(under.anchor, `${bp}.under.anchor`, false);
+              if (anchor && !anchor.relations[under.via])
+                issue(`${bp}.under.via`, `${under.anchor} has no relation "${under.via}"`);
+            }
+            const unanswered = body.unanswered as string[] | undefined;
+            if (unanswered) {
+              if (typeof body.entity !== 'string')
+                issue(
+                  `${bp}.unanswered`,
+                  'a record holding nothing is judged for one known entity; this step’s entity is chosen when it runs',
+                );
+              const target = typeof body.entity === 'string' ? view(body.entity) : undefined;
+              if (target) {
+                unanswered.forEach((relation, i) => {
+                  if (target.relations[relation]?.cardinality !== 'many')
+                    issue(`${bp}.unanswered.${i}`, `${String(body.entity)} has no to-many relation "${relation}"`);
+                });
+                const missing = Object.entries(target.relations)
+                  .filter(([name, rel]) => rel.cardinality === 'many' && !unanswered.includes(name))
+                  .map(([name]) => name);
+                if (missing.length)
+                  issue(
+                    `${bp}.unanswered`,
+                    `${String(body.entity)} also holds records through ${missing.join(', ')}: name every one, so the step deletes only a record holding nothing`,
+                  );
+              }
+            }
             break;
+          }
           case 'link':
           case 'unlink':
           case 'setRelation': {
-            for (const key of ['id', 'target', 'targets'])
+            for (const key of ['id', 'target', 'targets', 'moveTo'])
               if (key in body) checkValue(body[key], scope, `${bp}.${key}`);
             // A relation an expression chooses is judged by the backend when the step runs.
             const named = typeof body.relation === 'string' ? body.relation : undefined;
@@ -486,4 +594,60 @@ function findCycle(
     return null;
   };
   return visit(op);
+}
+
+/**
+ * What stops an operation running as a workflow's completion, as sentences — empty when nothing does.
+ * A completion reads only within its closed list (the record that completed, what its relations
+ * reach, what the run makes), so a `find` that is neither scoped under a record nor names its records
+ * by id would read the dataset at large, and is refused here, in the operation and in every operation
+ * it calls. A find that is scoped or names ids is judged again when it runs, against the records it
+ * actually names. An operation that is not registered, or calls one that is not, is refused too.
+ */
+export function completionProblems(
+  completion: { call: string; args?: Record<string, unknown> },
+  lookup: (qualified: string) => OperationDefinition | undefined,
+): string[] {
+  const name = completion.call;
+  const problems: string[] = [];
+  // The args read the record and the move, and nothing else a completion could be handed.
+  for (const { source, path } of expressionsIn(completion.args ?? {}, 'args')) {
+    let roots: string[];
+    try {
+      roots = [...referencedRoots(parseExpression(source))];
+    } catch (error) {
+      problems.push(`The completion's ${path} does not parse: ${(error as Error).message}`);
+      continue;
+    }
+    for (const root of roots)
+      if (root !== 'this' && root !== 'receipt')
+        problems.push(
+          `The completion's ${path} reads "${root}"; it reads only "this" (the record) and "receipt" (the move).`,
+        );
+  }
+  const seen = new Set<string>();
+  const visitOp = (qualified: string, path: string) => {
+    if (seen.has(qualified)) return;
+    seen.add(qualified);
+    const op = lookup(qualified);
+    if (!op) {
+      problems.push(`${path} calls "${qualified}", which is not a registered operation.`);
+      return;
+    }
+    const visit = (steps: OperationStep[], at: string) => {
+      for (const [index, step] of steps.entries()) {
+        const { verb, body } = stepParts(step);
+        const here = `${at}.${index}.${verb}`;
+        if (verb === 'find' && !body.scope && !(isPlainObject(body.where) && 'id' in body.where))
+          problems.push(
+            `${qualified} ${here} reads every ${String(body.entity)} record; a workflow's completion reads only the record it is on and what its relations reach.`,
+          );
+        if (verb === 'forEach') visit(body.steps as OperationStep[], `${here}.steps`);
+        if (verb === 'call') visitOp(body.operation as string, `${qualified} ${here}`);
+      }
+    };
+    visit(op.steps, 'steps');
+  };
+  visitOp(name, 'The completion');
+  return problems;
 }

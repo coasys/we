@@ -47,7 +47,7 @@ const stores = {
   },
   datasetStore: { datasets: () => [] },
   spaceStore: { mySpaces: () => [] },
-  shellStore: { openPanel },
+  layoutStore: { openPanel, narrowViewport: () => false },
 } as unknown as Partial<StoreRegistry>;
 
 /** The chat store itself, over the stubs above — composed as the host composes it. */
@@ -55,7 +55,7 @@ function ChatStores(props: ParentProps) {
   const chatStore = createChatStore({
     reactivity: solidReactivity,
     platform: createBrowserPlatform(),
-    shellStore: stores.shellStore!,
+    layoutStore: stores.layoutStore!,
   });
   return (
     <StoreRegistryContext.Provider value={{ ...stores, chatStore }}>{props.children}</StoreRegistryContext.Provider>

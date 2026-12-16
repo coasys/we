@@ -28,7 +28,11 @@ export const homeRoute: RouteSchema = {
           props: { variant: 'body', textAlign: 'center' },
           children: ['Select a space to open it, or create and join new ones.'],
         },
-        // Space cards grid
+        /*
+          Space cards, in the person's own order. The list is the host's chrome (`shell`), which a host
+          drawing no app chrome does not provide: there the grid is empty and so is the note below,
+          rather than saying the person has no spaces.
+        */
         {
           type: 'Row',
           props: { gap: '400', wrap: true, ax: 'center', minHeight: '80px' },
@@ -36,7 +40,7 @@ export const homeRoute: RouteSchema = {
             {
               type: '$each',
               props: {
-                items: { $: 'spaceStore.orderedSidebarItems' },
+                items: { $: 'shell.spaces' },
                 as: 'space',
               },
               children: [
@@ -92,7 +96,7 @@ export const homeRoute: RouteSchema = {
         {
           type: '$if',
           props: {
-            condition: { $: '!count(spaceStore.orderedSidebarItems)' },
+            condition: { $: 'shell && !count(shell.spaces)' },
             then: {
               type: 'Card',
               props: { ax: 'center', bg: 'surface', width: '100%' },

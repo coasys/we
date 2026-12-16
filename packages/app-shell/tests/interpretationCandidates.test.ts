@@ -6,7 +6,7 @@
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { describe, expect, it } from 'vitest';
 
-import { foreignInterpretationCandidates, WE_PLUMBING_CLASSES } from '../src/shared/shapes/interpretationCandidates';
+import { foreignInterpretationCandidates, WE_PLUMBING_CLASSES } from '../src/shared/kernels/recordCatalog';
 
 const NATIVE = ['TaskBlock', 'EventBlock', 'Relationship', 'Topic', 'Space', 'CollectionBlock', 'AgentSettings'];
 

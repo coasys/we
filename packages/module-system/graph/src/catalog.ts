@@ -8,7 +8,7 @@
  * generated context — until it got one (`GLOBE_LAYER_CATALOG` in `@we/module-globe`).
  *
  * So the catalog is declared here and picked up by `@we/ai-context` (`context: { type: 'plugins' }` in
- * this package's `package.json`), landing in CLAUDE.md alongside the component registry. A module
+ * this package's `package.json`), landing in `packages/graph-system/AGENTS.md`. A module
  * contributing its own expander adds to its own catalog and is documented the same way — which is what
  * makes "describe the graph you want" keep working for plugins that did not exist when the engine was
  * written.
@@ -61,7 +61,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'canvas',
       category: 'seed',
       description:
-        "A container's contents at the positions somebody put them. Membership is ordinary containment, so a card composed onto the canvas is found like any child; position comes from Placement records parented to the same canvas, which is why the same note can sit on two canvases in two places. Pair with layout: manual and drag-node { pin: true }, and persist a drop through recordStore.placeOnCanvas. Loads nothing until a canvas is chosen.",
+        "A container's contents at the positions somebody put them. Membership is ordinary containment, so a card composed onto the canvas is found like any child; position comes from Placement records parented to the same canvas, which is why the same note can sit on two canvases in two places. Pair with layout: manual and drag-node { pin: true }, and persist a drop through ops.core.placeCards with the drag's event.cards. Loads nothing until a canvas is chosen.",
       options: [
         { name: 'canvas', type: 'string', description: 'Record id of the canvas (required).' },
         {
@@ -87,7 +87,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           name: 'routes',
           type: 'string',
           description:
-            'Entity holding how this canvas draws its connections — WE passes "EdgeRoute". Read onto each edge as `sourceAnchor` / `targetAnchor`, which pin which SIDE of a card a line leaves and arrives on (`n`, `e`, `s`, `w`) instead of letting the geometry decide. Per canvas, like a placement: the same connection shown on two canvases is tidied on each separately. Also carries the points a line is bent through, read onto the edge as `waypoints`. Pair with onEdgeAnchor/recordStore.anchorOnCanvas and onEdgeReroute/recordStore.rerouteOnCanvas to let people set them.',
+            'Entity holding how this canvas draws its connections — WE passes "EdgeRoute". Read onto each edge as `sourceAnchor` / `targetAnchor`, which pin which SIDE of a card a line leaves and arrives on (`n`, `e`, `s`, `w`) instead of letting the geometry decide. Per canvas, like a placement: the same connection shown on two canvases is tidied on each separately. Also carries the points a line is bent through, read onto the edge as `waypoints`. Pair with onEdgeAnchor/weApp.content.anchorOnCanvas and onEdgeReroute/weApp.content.rerouteOnCanvas to let people set them.',
         },
         {
           name: 'pending',
@@ -117,7 +117,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           name: 'weigh',
           type: '{ signalTypeId: string; aggregate?: string; mode?: string; rangeMin?: number; rangeMax?: number; step?: number; excludeAuthors?: string[]; me?: string }',
           description:
-            "Weigh each card by one reaction type, read onto its data as `weight` (with `weightCount`, `weightMine` — what `me` gave — and `weightType`). Read the way every reaction surface reads the type: a toggle counts, a vote nets out, a rating or slider averages, and the community's own `aggregate` where the mode can express it. Absent for a vote or rating nobody has given; zero for a count. What a forest's `sortBy: 'weight'` and a heat rule read. Pass the type's `rangeMin`, `rangeMax` and `step` too, so the pretend people a development build can add answer within its range.",
+            "Weigh each card by one reaction type, read onto its data as `weight` (with `weightCount`, `weightMine` — what `me` gave — and `weightType`). Pass `me` as `identity.ownDids`, so the reader's devices count as one voice. Read the way every reaction surface reads the type: a toggle counts, a vote nets out, a rating or slider averages, and the community's own `aggregate` where the mode can express it. Absent for a vote or rating nobody has given; zero for a count. What a forest's `sortBy: 'weight'` and a heat rule read. Pass the type's `rangeMin`, `rangeMax` and `step` too, so the pretend people a development build can add answer within its range.",
         },
         {
           name: 'weights',
@@ -126,6 +126,30 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
             "How much each person's voice counts in `weigh` — `did=50,did=0` in whole percent, anyone not named in full; 0 leaves them out. Applied to the answers already read, so changing it re-weighs the canvas with no query — a slider can drive it. The seed reports who answered as `onSeedSummary`'s `voices`: `{ author, cards, mean }`, the busiest first.",
         },
         { name: 'limit', type: 'number', description: 'Rows per type. Default 200.' },
+        {
+          name: 'members',
+          type: '{ id: string; via: string }',
+          description:
+            'Where the cards come from, when they are not the canvas\'s own contents: any record and a relation on it. Placements stay the canvas\'s. `{ "id": <space collection>, "via": "children" }` draws a space; `{ "id": <call>, "via": "extracted" }` draws what was interpreted from a call.',
+        },
+        {
+          name: 'neighbours',
+          type: 'boolean',
+          description:
+            "Also draw what the cards relate to, one hop out, both directions, through every relation their class declares. Needed on a canvas over one record's finds (`members`), where a line to a record outside would otherwise end nowhere. The extra cards are unplaced and carry `data.neighbour: true`, for a style rule to mark them as belonging elsewhere. Not walked from.",
+        },
+        {
+          name: 'origin',
+          type: 'string',
+          description:
+            'The relation saying where each record came from — WE passes "extractedFrom". Read onto its card as `data.origin`, the id of that record.',
+        },
+        {
+          name: 'group',
+          type: '{ entity: string; where?: object; untitled?: string; icon?: string }',
+          description:
+            'Draw what came from one record as that record\'s single node. Cards whose `data.origin` (needs `origin`) is a record of `entity` matching `where` leave the canvas, and the record is drawn once as a node of `kind: \'cluster\'`, labelled with its title (or `untitled`). Its data carries what a host draws it from: `holds` (how many are inside), `holding` (the kind of each, space separated), `suggested` (how many are still pending), `createdAt` and `icon`. The node takes a placement like any card. A grouped card stays off, with its lines, even where it has a placement of its own; to see what is inside, draw the record\'s own canvas, whose placements are its own. For example, on a space\'s canvas `{ "origin": "extractedFrom", "group": { "entity": "CollectionBlock", "where": { "kind": "call" } } }` makes each call one node holding what was interpreted from it, and `{ "canvas": <call>, "members": { "id": <call>, "via": "extracted" } }` draws what is inside one.',
+        },
       ],
       example: `{ "source": "canvas", "options": { "canvas": { "$": "local.canvasId" } } }`,
     },
@@ -144,6 +168,64 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         { name: 'limit', type: 'number', description: 'Records read per entity bucket. Default 200.' },
       ],
       example: `{ "source": "vocabulary", "options": { "buckets": [{ "key": "signals", "label": "Signal types", "entity": "SignalType" }] } }`,
+    },
+    {
+      id: 'social-dna',
+      category: 'seed',
+      description:
+        "A space's Social DNA as one graph: its flows (with their steps), its models (with their fields) and its templates, joined by what the data says — `applies` (a flow runs on a model's records), `changes` (a flow's moves write a field of a model, labelled `Model.field`), `refers` (a model's relation to another model) and `renders` (a template draws a model). Models' fields and relations are read from the dataset's schema; flows and templates are given. The models listed are drawn in full, a card listing up to eight fields (those with a badge are kept first) and how many more there are. A model that is only linked to (named by a flow or a template, or the target of a listed model's relation) is drawn as a reference: name and icon, `data.builtIn`, no fields and no lines of its own. A model nothing links to is not drawn. Every node says its band and its box, so pair it with `layout: { type: 'bands' }`, `content: 'definition'` where the host offers it, and `width`/`height` of `{ \"from\": \"data.width\" }` / `{ \"from\": \"data.height\" }`. Node types are `dna-flow`, `dna-model`, `dna-template` and `dna-add`; `data.name` is the flow's or model's name or the template's id.",
+      options: [
+        {
+          name: 'flows',
+          type: '{ name, label?, entities?, steps?: { name, label, final? }[], moves?: { from, to }[], field? }[]',
+          description:
+            'The flows. `entities` are the models whose records go through one. `field` is the field of those models its moves write — give it only where they do, since it turns an `applies` line into a `changes` line and marks the field on the model.',
+        },
+        {
+          name: 'models',
+          type: '{ name, label?, icon?, version? }[]',
+          description:
+            'The models to draw in full, such as the ones the space can change. `version` is any value that changes when the definition does, so the graph redraws its fields.',
+        },
+        {
+          name: 'templates',
+          type: '{ id, name, icon?, renders? }[]',
+          description: 'The templates, each with the names of the models it declares it draws.',
+        },
+        {
+          name: 'known',
+          type: '{ name, label?, icon? }[]',
+          description: 'What to call a model that is drawn only as a reference, and the icon it takes.',
+        },
+        {
+          name: 'add',
+          type: '{ flows?: string; models?: string; templates?: string }',
+          description:
+            'Bands that end in a `dna-add` card, and what each says. Act on a press with onNodeClick; `data.name` is the band.',
+        },
+      ],
+      example: `{ "source": "social-dna", "options": { "models": [{ "name": "Question" }], "flows": [{ "name": "TaskStates", "entities": ["TaskBlock"], "field": "status", "steps": [{ "name": "todo", "label": "To do" }] }] } }`,
+    },
+    {
+      id: 'static',
+      category: 'seed',
+      description:
+        "A graph given whole: the nodes and edges written out in its options, reading no records. For a map of something that is not records — a diagram, a family of documents, the parts of a system. Each node is addressed under its own `type`, so style rules match on `type` and `data` as on any node; an edge whose ends are not both among the nodes is dropped, so an interface can filter the nodes alone. Nothing opens: pair with `layout: manual` and `x`/`y` in each node's data for a fixed drawing, or with a forest or force layout.",
+      options: [
+        {
+          name: 'nodes',
+          type: '{ id: string; label?: string; type?: string; data?: Record<string, string | number | boolean | null>; leaf?: boolean }[]',
+          description:
+            "The nodes. `id` is unique among all the nodes, whatever their `type` (default `static`): an edge names its ends by `id` alone, so a later node with an `id` already used is dropped. It is part of the node's address, so it must stay the same between loads. Only scalar `data` is kept. A click reports it whole as `data`, and as `fields` for a panel to list: without nulls, empty strings and `data:` URLs, and with long values cut to 240 characters.",
+        },
+        {
+          name: 'edges',
+          type: '{ source: string; target: string; type?: string; label?: string; data?: Record<string, string | number | boolean | null> }[]',
+          description:
+            'The edges, by the `id`s of the nodes at their ends. `type` (default `static`) is what a style rule matches.',
+        },
+      ],
+      example: `{ "source": "static", "options": { "nodes": [{ "id": "a", "label": "A", "data": { "x": 0, "y": 0 } }, { "id": "b", "label": "B", "data": { "x": 240, "y": 0 } }], "edges": [{ "source": "a", "target": "b" }] } }`,
     },
     {
       id: 'dataset',
@@ -252,8 +334,57 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         { name: 'distance', type: 'number', description: 'Preferred edge length. Default 90.' },
         { name: 'charge', type: 'number', description: 'Repulsion; more negative spreads further. Default -220.' },
         { name: 'collide', type: 'number', description: 'Minimum spacing. Default 28.' },
+        {
+          name: 'seed',
+          type: 'number',
+          description: 'Seed the layout, so the same graph lays out the same way on every load.',
+        },
+        {
+          name: 'settle',
+          type: 'boolean',
+          description: 'Run the simulation to the end before the first paint: a still drawing.',
+        },
+        {
+          name: 'boxes',
+          type: '{ gapX?: number, gapY?: number }',
+          description:
+            'Keep chips and cards apart by their real drawn sizes, with this much clear space. Use with `shape: chip`.',
+        },
+        { name: 'distanceBy', type: 'Record<string, number>', description: 'Preferred edge length by edge type.' },
+        {
+          name: 'groupBy',
+          type: 'string',
+          description:
+            "Dotted field path (`data.topic`) whose value names each node's group; groups gather round their homes.",
+        },
+        {
+          name: 'groupStrength',
+          type: 'number',
+          description: 'How hard a group pulls its members home, 0–1. Default 0.12.',
+        },
+        {
+          name: 'groups',
+          type: 'Record<string, { at?: [x, y], label?: string, color?: string }>',
+          description: "Each group's home, name and colour, by the value `groupBy` reads. Homes default to a ring.",
+        },
+        {
+          name: 'hulls',
+          type: 'boolean',
+          description: 'Draw each group as a hull round its members, in its colour, named on its top edge.',
+        },
+        {
+          name: 'groupCounts',
+          type: 'boolean',
+          description: 'Follow each hull\'s name with how many nodes it holds: "Garden 6".',
+        },
+        {
+          name: 'hullGap',
+          type: 'number',
+          description:
+            'Clear space kept between two groups once settled; whole groups move apart until no hulls overlap. Default 28.',
+        },
       ],
-      example: `{ "type": "force", "options": { "distance": 140 } }`,
+      example: `{ "type": "force", "options": { "seed": 5, "settle": true, "boxes": { "gapX": 10, "gapY": 12 }, "groupBy": "data.topic", "hulls": true } }`,
     },
     {
       id: 'tree',
@@ -267,6 +398,22 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         },
         { name: 'levelGap', type: 'number', description: 'Distance between one rank and the next.' },
         { name: 'siblingGap', type: 'number', description: 'Distance between neighbours on the same rank.' },
+        {
+          name: 'rank',
+          type: "'shortest' | 'longest'",
+          description:
+            '`longest` puts a node one rank after its slowest predecessor — the order a dependency chain needs.',
+        },
+        {
+          name: 'levelLabel',
+          type: 'string',
+          description: 'Name each rank and draw it as a region: `"Step {n}"` numbers from 1.',
+        },
+        {
+          name: 'align',
+          type: "'centre' | 'start'",
+          description: '`start` lines boxes up by their leading edge on the rank.',
+        },
       ],
       example: `{ "type": "tree", "options": { "direction": "right", "levelGap": 200 } }`,
     },
@@ -337,8 +484,55 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           description:
             'What the zone is called; the count is appended. Default "Unconnected", and an empty string leaves it unlabelled.',
         },
+        {
+          name: 'direction',
+          type: "'down' | 'right' | 'left' | 'sides'",
+          description:
+            "Which way the trees grow. `sides` puts the root in the middle and its branches out to both sides (a mind map); a branch's `data.side` chooses.",
+        },
+        {
+          name: 'align',
+          type: "'centre' | 'start'",
+          description:
+            'Sideways trees: `start` lines boxes up by the edge nearest their parent and packs each rank to its widest box.',
+        },
+        {
+          name: 'stack',
+          type: "'leaves'",
+          description:
+            "Hang each parent's leaves in a short column beneath it rather than spreading them across — a compact org chart.",
+        },
       ],
       example: `{ "type": "forest", "options": { "spine": { "field": "data.relationshipTypeId", "value": { "$": "local.spine" } }, "sortBy": "weight", "sortDirection": "desc", "card": { "width": 180, "height": 120 } } }`,
+    },
+    {
+      id: 'matrix',
+      category: 'layout',
+      description:
+        'Each node in the row and column two of its fields name — a week and a weekday, a stage and a team — with the rows drawn as named bands and the column names above. For a graph whose places are decided by the data, where the lines between them are the point.',
+      options: [
+        {
+          name: 'rows',
+          type: '{ field: string, labels?: string[], size?: number }',
+          description: 'The field whose value is the row, and what each row is called.',
+        },
+        {
+          name: 'columns',
+          type: '{ field: string, labels?: string[], size?: number }',
+          description: 'The field whose value is the column, and what each column is called.',
+        },
+        {
+          name: 'gutter',
+          type: 'number',
+          description: 'Room left of the first column for the row names. Default 100.',
+        },
+        {
+          name: 'align',
+          type: "'centre' | 'start'",
+          description: "`start` lines each node's left edge up with its column.",
+        },
+      ],
+      example: `{ "type": "matrix", "options": { "rows": { "field": "data.week", "labels": ["Nov 16", "Nov 23"] }, "columns": { "field": "data.day", "labels": ["M", "T", "W", "T", "F", "S", "S"] } } }`,
     },
     {
       id: 'radial',
@@ -356,6 +550,27 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         { name: 'sortBy', type: 'string', description: 'Node data field to order by.' },
       ],
       example: `{ "type": "grid", "options": { "columns": 6, "sortBy": "name" } }`,
+    },
+    {
+      id: 'bands',
+      category: 'layout',
+      description:
+        'Horizontal bands stacked top to bottom, one per kind of thing, each wrapped to a width, named and counted. Each node says its band in `data.band` and its box in `data.width`/`data.height`; a node marked `data.placeholder` (an "add" card) goes last and is not counted. For a picture of how a few kinds of thing depend on each other. A line between two cards of a band that are not side by side is routed through the clear space between rows, with its own point on each card, and a line between bands goes through a gap in a wrapped row that is in its way. A first framing never zooms out past 0.92, so 12px text stays at 11px; a larger graph starts at its top and is panned.',
+      options: [
+        {
+          name: 'bands',
+          type: '{ id, label? }[]',
+          description: 'The bands, top to bottom. `label` is the caption, followed by how many things are in it.',
+        },
+        {
+          name: 'anchor',
+          type: 'string',
+          description:
+            'The band the others are read against. Its nodes with a line to a band above come first and those with a line to a band below last; the other bands are sorted by where their neighbours in it fall, so lines cross less.',
+        },
+        { name: 'maxWidth', type: 'number', description: 'How wide a band runs before it wraps. Default 1200.' },
+      ],
+      example: `{ "type": "bands", "options": { "bands": [{ "id": "flows", "label": "Flows" }, { "id": "models", "label": "Models" }], "anchor": "models" } }`,
     },
     {
       id: 'manual',
@@ -384,8 +599,15 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         },
         { name: 'heightField', type: 'string', description: 'The same, for height.' },
         { name: 'margin', type: 'number', description: 'Clear space around a parked card. Default 24 with `size`.' },
+        {
+          name: 'unplacedLabel',
+          type: 'string',
+          description:
+            'Gather every card with no stored position in a box to the right of the placed cards, captioned with this and a count ("Not placed yet · 12"). The box is worked out from the placed cards, so it is in the same place on every visit; without it, unplaced cards are parked in the view and move with the camera. A card dragged out of the box is placed where it is dropped.',
+        },
+        { name: 'unplacedColumns', type: 'number', description: 'How many cards wide that box is. Default 4.' },
       ],
-      example: `{ "type": "manual", "options": { "size": { "width": 180, "height": 135 } } }`,
+      example: `{ "type": "manual", "options": { "size": { "width": 180, "height": 135 }, "unplacedLabel": "Not placed yet" } }`,
     },
 
     // ─── Presentation ──────────────────────────────────────────────────────────
@@ -425,10 +647,17 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       example: `"edgeStyle": [{ "style": { "scaleWithZoom": false } }]`,
     },
     {
+      id: 'labelPlate',
+      category: 'style',
+      description:
+        'Edge style. Draws the label as a chip (body-sized text on a plate that covers the line under it), for a label that is part of what the drawing says. Pair it with `showLabel`.',
+      example: `"edgeStyle": [{ "style": { "showLabel": true, "labelPlate": true } }]`,
+    },
+    {
       id: 'content',
       category: 'style',
       description:
-        "Node style, cards only. Names a host-supplied component to draw INSIDE the card instead of a text label — WE registers `block`, which renders a CollectionBlock's composed content the way a post card does, `record`, which does the same for a note and draws any other record as its kind, its name and every value it holds, and `property`, which draws a property node's name quietly and its value in bold. A label can only ever be the first line, so a card holding an image and three paragraphs shows sixty characters and gives no sign the rest exists. Clipped, not scrolled: a card is a preview, and what does not fit is reached by opening it. Falls back to the label when the host supplies no component by that name.",
+        "Node style, cards only. Names a host-supplied component to draw INSIDE the card instead of a text label — WE registers `block`, which renders a CollectionBlock's composed content the way a post card does, `record`, which does the same for a note and draws any other record as its kind, its name and every value it holds, `property`, which draws a property node's name quietly and its value in bold, and `definition`, which draws a `social-dna` node: its name, and its fields or steps. A label can only ever be the first line, so a card holding an image and three paragraphs shows sixty characters and gives no sign the rest exists. Clipped, not scrolled: a card is a preview, and what does not fit is reached by opening it. Falls back to the label when the host supplies no component by that name.",
       example: `"nodeStyle": [{ "style": { "shape": "card", "width": 180, "content": "block" } }]`,
     },
     {
@@ -547,7 +776,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'select',
       category: 'behaviour',
       description:
-        'Click to select, shift-click to extend, background to clear. Emits onNodeClick, and onSelectionChange with an empty list when a background click clears it. Must be listed BEFORE pan-zoom, which claims the background press it needs to see.',
+        'Click to select, shift-click to extend, background to clear. Emits onNodeClick and onEdgeClick; on the background, onSelectionChange with an empty list when it clears one, and onCanvasClick always. Must be listed BEFORE pan-zoom, which claims the background press it needs to see.',
     },
     {
       id: 'marquee-select',
@@ -614,7 +843,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'connect-nodes',
       category: 'behaviour',
       description:
-        "Drag from one node to another to connect them, emitting onEdgeCreate with both ends. Writes nothing — what a connection means is the template's decision, so it answers by creating whatever record it thinks the connection is. List it BEFORE drag-node: both claim a press on a node and the first wins. Arm it from a control the user can see rather than a modifier key, which is undiscoverable and absent on a touchscreen.",
+        "Drag from one node to another to connect them, emitting onEdgeCreate with both ends; let go on empty canvas instead to emit onEdgeDrop with the source and the world point. Writes nothing — what a connection means is the template's decision, so it answers by creating whatever record it thinks the connection is. List it BEFORE drag-node: both claim a press on a node and the first wins. Arm it from a control the user can see rather than a modifier key, which is undiscoverable and absent on a touchscreen.",
       options: [
         {
           name: 'armed',

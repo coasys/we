@@ -90,11 +90,6 @@ export interface InterpretationKernel {
    */
   unwatchCollection: (collectionId: string, target?: DatasetTarget) => Promise<void>;
   /**
-   * Attach anything a standing pass produced but did not attach, and report how many. Returns 0 where
-   * there was nothing to repair.
-   */
-  reconcileCollection: (collectionId: string) => Promise<number>;
-  /**
    * A pass has left records on this collection; let the host do whatever follows from that.
    *
    * Named for what happened rather than for what follows, because what follows is the host's business

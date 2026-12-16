@@ -65,8 +65,8 @@
  * pass that builds a knowledge map from this text, and it would rather re-segment raw utterances than
  * unpick someone else's structure. It now has somewhere to hang that summary when it arrives.
  */
-import { threadLinesFunction } from '@we/messages';
-import { defineModule, type ModuleHost, type ModuleStoreDeps } from '@we/module-shared';
+import { threadLines } from '@we/messages';
+import { defineModule, type ModuleFunction, type ModuleHost, type ModuleStoreDeps } from '@we/module-shared';
 
 import { CALL_CONTROLS_ANCHOR, callControl } from './CallControl.schema';
 import {
@@ -100,6 +100,22 @@ export {
 } from './Panel.schema';
 export { createTranscribeStore, TRANSCRIBE_ACTIVITY, type TranscribeStatus } from './store';
 export { WORKLET_NAME, WORKLET_SOURCE } from './workletSource';
+
+/**
+ * `threadLines` from `@we/messages`, lent to expressions under this module's name. The Feed reads the
+ * same function from code; the transcript's fragments call it from a template.
+ */
+const transcribeThreadLinesFunction: ModuleFunction = {
+  name: 'transcribeThreadLines',
+  options: [
+    { name: 'rows', type: 'Line[]', doc: 'The page, read with `include: { thread: true }`.' },
+    { name: 'newestFirst', type: 'boolean', optional: true, doc: 'Newest first rather than oldest.' },
+  ],
+  answers: 'Line[]',
+  doc: 'A page of a conversation’s lines with every reply to them, each once, in time order. A reply is a child of nothing: it is in the `thread` of the line it answers, and this flattens each line’s thread in beside it, leaving out any call held about a line. Each reply carries `replyTo: { id, author, text }`, its direct parent, for the quote drawn above it, and a line with marks carries `content`, the one block a BlockRenderer draws it from.',
+  example: 'transcribeThreadLines({ rows: local.utterances, newestFirst: !modules.transcribe.transcriptFromStart })',
+  fn: threadLines,
+};
 
 export const transcribeModule = defineModule({
   manifest: {
@@ -220,6 +236,16 @@ export const transcribeModule = defineModule({
         label: 'What to interpret',
         description: 'Which kinds of thing a call is turned into.',
       },
+      /*
+        The interpretation panel's body, so a page can hold it in a drawer of its own (the call's
+        page does) rather than the user docking the panel. Same node as the panel — one UI, two homes.
+        No `subject`: the panel follows the call the address names, which is the page's call.
+      */
+      interpretation: {
+        node: interpretationPanel,
+        label: 'Interpretation',
+        description: 'What a call is turned into, and the suggestions waiting to be kept or dropped.',
+      },
       pendingUtterance: {
         node: pendingUtterance,
         label: 'Being heard',
@@ -332,8 +358,8 @@ export const transcribeModule = defineModule({
       },
     ],
 
-    // Lines with their replies flattened in, for any template drawing a conversation — see `thread.ts`.
-    functions: [threadLinesFunction],
+    // Lines with their replies flattened in, for any template drawing a conversation.
+    functions: [transcribeThreadLinesFunction],
 
     /**
      * What a space, and an agent, may decide about recording.
@@ -402,3 +428,5 @@ export const transcribeModule = defineModule({
  * framework component lent to it.
  */
 export const createModule = (_host: ModuleHost) => transcribeModule;
+
+export { type Dictation, type DictationOptions, DictationUnavailable, startDictation } from './dictation';

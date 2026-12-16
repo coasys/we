@@ -1,21 +1,44 @@
 import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
-import { FLOWS_LOCALS, lineComposer, workflowsPage } from '@we/template-kit';
+import {
+  ADDRESS_FLOW,
+  emptyNote,
+  FLOWS_LOCALS,
+  lineComposer,
+  NEW_FLOW_TITLE,
+  WORKFLOW,
+  workflowModals,
+  workflowPane,
+} from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
+import { canvasPane } from './canvas.ts';
 import { groupRoutes } from './groups.ts';
 import { exportTranscriptButton, liveDot } from './marks.ts';
-import { CHANNEL, groupPath, IN_ROOT_EXPR, ROOT_KNOWN_EXPR } from './paths.ts';
+import {
+  CHANNEL,
+  CHANNEL_EXPR,
+  CHAT_COVERS,
+  groupPath,
+  IN_ROOT_EXPR,
+  ROOT_KNOWN_EXPR,
+  slotTitle,
+  SPACE_SUBJECT,
+  viewSlot,
+} from './paths.ts';
 import { personRoute } from './person.ts';
 import { dnaRoute } from './socialDna.ts';
 import { LATEST_CALLS } from './tree.ts';
 
 /**
- * The pages beside the tree: the Feed, the space's workflows, and — as its own page — a call. Each is
- * what a row of the tree shows in Page mode; Canvas mode is `canvas.ts`.
+ * The pages beside the tree: the Feed, the space's flows, the canvas (`canvas.ts`), and — as its
+ * own page — a call. Each is what a row of the tree shows, in the main view or docked.
  */
 
 /** The channel record, for its title. The root channel is the space's own collection: the Feed. */
-const CHANNEL_TITLE = `${IN_ROOT_EXPR} ? 'Feed' : (first(local.channelRecord).title ? first(local.channelRecord).title : 'Channel')`;
+const CHANNEL_TITLE = slotTitle(
+  'channel',
+  `(${IN_ROOT_EXPR} ? 'Feed' : (first(local.channelRecord).title ? first(local.channelRecord).title : 'Channel'))`,
+);
 
 /** Go to an address, an expression. */
 export const navigateTo = (path: string): SchemaProp => ({ $invoke: 'navigation.navigate', args: [{ $: path }] });
@@ -38,7 +61,7 @@ const channelQueries = {
  * announced as what it does. It lights under the pointer — an accent border and a glow, as a
  * highlighted card is in Nico's design; how bright the glow is, is the theme's.
  */
-const hint = (icon: string, title: string, body: string, onClick?: SchemaProp, disabled?: SchemaProp): SchemaNode => {
+const hint = (icon: string, title: string, body: string, onClick?: SchemaProp): SchemaNode => {
   const card: SchemaNode = {
     type: 'Card',
     props: {
@@ -59,7 +82,7 @@ const hint = (icon: string, title: string, body: string, onClick?: SchemaProp, d
   if (!onClick) return { type: 'Column', props: { flex: '1 1 200px' }, children: [card] };
   return {
     type: 'we-button',
-    props: { variant: 'bare', label: title, flex: '1 1 200px', onClick, ...(disabled ? { disabled } : {}) },
+    props: { variant: 'bare', label: title, flex: '1 1 200px', onClick },
     children: [card],
   };
 };
@@ -68,7 +91,7 @@ const firstSteps: SchemaNode = {
   type: '$if',
   props: {
     condition: {
-      $: `(${IN_ROOT_EXPR}) && local.anyCallLoaded && !count(local.anyCall)`,
+      $: `(${IN_ROOT_EXPR}) && answered(local.anyCallStatus) && !count(local.anyCall)`,
     },
     then: {
       type: 'Column',
@@ -96,13 +119,20 @@ const firstSteps: SchemaNode = {
           type: 'Row',
           props: { gap: '300', wrap: true },
           children: [
-            hint(
-              'phone',
-              'Start a call',
-              'Everyone here can join. What is said is written down, and what is decided becomes work you can see.',
-              { $invoke: 'modules.call.goToCall' },
-              { $: '!modules.call.canCall' },
-            ),
+            // Only once a call can start here: a card for something not yet possible is not offered,
+            // not shown dimmed. A new shared space gains it when its publish lands.
+            {
+              type: '$if',
+              props: {
+                condition: { $: 'modules.call.canCall' },
+                then: hint(
+                  'phone',
+                  'Start a call',
+                  'Everyone here can join. What is said is written down, and what is decided becomes work you can see.',
+                  { $invoke: 'modules.call.goToCall' },
+                ),
+              },
+            },
             hint('chat-circle', 'Say hello', 'Write in the box below. Everyone in the space reads the Feed.'),
           ],
         },
@@ -215,7 +245,28 @@ const subChannelChat: SchemaNode = {
 const chatRoute: RouteSchema = {
   path: '/',
   type: 'Column',
-  props: { width: '100%', height: '100%' },
+  props: {
+    width: '100%',
+    height: '100%',
+    /*
+      A phone's thread is the whole window once the tree is folded — the app's bar included, so the
+      conversation has the whole screen. Marked `"window"` rather than `"true"`: that asks for the
+      chrome with the page, and the host answers by taking its own furniture away — the frame holds
+      no bands and the app's bar is not drawn — so the cover fills the window from inside the
+      surface that holds it. The rest of the cover's work is the host's either way: everything else
+      inert, Tab inside, focus back to the row that opened it. `position`/`zIndex` do the covering
+      and are dead properties while the column is static; the lane's fold, not this, says when — so
+      Back unfolding it is also what uncovers the window.
+    */
+    position: { $: `${CHAT_COVERS} ? 'fixed' : 'static'` },
+    top: '0',
+    left: '0',
+    right: '0',
+    bottom: '0',
+    zIndex: 'modal',
+    bg: 'page',
+    'data-we-covers-window': { $: `${CHAT_COVERS} ? 'window' : 'false'` },
+  },
   $queries: {
     ...channelQueries,
     // Whether the space has a call yet: the sidebar's question, so one subscription answers both.
@@ -239,32 +290,47 @@ const chatRoute: RouteSchema = {
         { label: { $: CHANNEL_TITLE } },
       ],
       { $: `!(${ROOT_KNOWN_EXPR}) ? '' : (${IN_ROOT_EXPR}) ? 'chats-circle' : 'hash'` },
+      [],
+      [],
+      { $: CHAT_COVERS },
     ),
-    {
-      // One mount: which of the two this channel is, is decided once the root is known — see
-      // `ROOT_KNOWN_EXPR`.
-      type: '$if',
-      props: {
-        condition: { $: ROOT_KNOWN_EXPR },
-        then: {
-          type: '$if',
-          props: {
-            condition: { $: IN_ROOT_EXPR },
-            then: rootFeed,
-            else: subChannelChat,
+    viewSlot(
+      'channel',
+      'Channel',
+      { subject: 'record', entity: 'CollectionBlock', kind: 'channel' },
+      `{ type: 'record', entity: 'CollectionBlock', kind: 'channel', id: ${CHANNEL_EXPR} }`,
+      {
+        // One mount: which of the two this channel is, is decided once the root is known — see
+        // `ROOT_KNOWN_EXPR`.
+        type: '$if',
+        props: {
+          condition: { $: ROOT_KNOWN_EXPR },
+          then: {
+            type: '$if',
+            props: {
+              condition: { $: IN_ROOT_EXPR },
+              then: rootFeed,
+              else: subChannelChat,
+            },
           },
         },
       },
-    },
+    ),
   ],
 };
 
 /**
- * The space's workflows: WE's own Workflows page — every workflow down the left, the one chosen beside it with
- * the records going through it, and the editor for a new or changed one. `?new=1` opens the new-flow
- * dialog, which is what the + on the tree's Flows row, under Social DNA, goes to. Its crumb says Flows, as
- * the tree does.
+ * One of the space's flows: the flow chosen in the address at the full width, with the records going
+ * through it, or one of those records alone (`card`), and the editor for a new or changed one. There is
+ * no list of flows: the sidebar lists them, under Social DNA. The flow's name in the bar goes back from
+ * a record to the flow. `?new=1` opens the new-flow dialog, which is what the + on the sidebar's Flows
+ * heading goes to.
  */
+/** The flow the address names. */
+const OPEN_FLOW = WORKFLOW('navigation.params.flow');
+/** The record of the open flow that the address names (`card`): the page shows it alone. */
+const OPEN_RUN = `find(${OPEN_FLOW}.records ?? [], { record: navigation.params.card })`;
+
 const workflowsRoute: RouteSchema = {
   path: '/workflows',
   type: 'Column',
@@ -274,24 +340,37 @@ const workflowsRoute: RouteSchema = {
     viewBar(
       [
         {
-          label: 'Flows',
-          onClick: [{ $invoke: 'workflowStore.closeWorkflow' }, navigateTo(groupPath('workflows'))],
+          // A new flow being made is named, not the flow it was started from or the page's own name.
+          label: { $: `(${NEW_FLOW_TITLE}) ? (${NEW_FLOW_TITLE}) : ${OPEN_FLOW} ? ${OPEN_FLOW}.label : 'Flows'` },
+          onClick: { $invoke: 'navigation.setParam', args: ['card', ''] },
         },
-        { label: { $: 'workflowStore.open.label' }, when: 'workflowStore.open' },
+        { label: { $: `${OPEN_RUN}.title` }, when: OPEN_RUN },
       ],
       'flow-arrow',
+      [],
     ),
-    {
+    viewSlot('flows', 'Flows', { subject: 'space' }, SPACE_SUBJECT, {
       type: 'Column',
-      props: { flex: '1', minHeight: '0', overflowY: 'auto' },
-      children: [workflowsPage({ pt: '500', pb: '600' })],
-    },
+      props: { flex: '1', minHeight: '0', overflowY: 'auto', ax: 'center', px: '400' },
+      children: [
+        {
+          type: 'Column',
+          props: { width: '100%', maxWidth: 'var(--we-layout-lg)', gap: '400', pt: '500', pb: '600' },
+          children: [workflowPane(ADDRESS_FLOW, emptyNote('Choose a flow in the sidebar.'))],
+        },
+        ...workflowModals,
+      ],
+    }),
   ],
 };
+
+/** The space's canvas, a page like the others: the tree's Canvas row goes to it, and a dock can hold it. */
+const canvasRoute: RouteSchema = { ...canvasPane, path: '/canvas' };
 
 export const spaceRoutes: RouteSchema[] = [
   chatRoute,
   workflowsRoute,
+  canvasRoute,
   ...groupRoutes,
   dnaRoute,
   personRoute,
@@ -301,6 +380,9 @@ export const spaceRoutes: RouteSchema[] = [
 /** The call on its own page is the record the address names. */
 const CALL_ID = 'navigation.params.id';
 
+/** Whether this agent is in the call the page is about: then the page holds the call itself. */
+const IN_THIS_CALL = `modules.call.callRecordId == ${CALL_ID}`;
+
 /**
  * The conversation the interpretation panel shows — its own subject, written out as the panel writes
  * it (`INTERPRETATION_SUBJECT_EXPR` in `@we/module-transcribe`), so the count on the button is what
@@ -309,14 +391,14 @@ const CALL_ID = 'navigation.params.id';
  */
 const INTERPRETATION_SUBJECT =
   'navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : ' +
-  'spaceStore.root)';
+  'spaceSettings.currentSpace.root)';
 
 /**
- * Whether the space has transcription on. The panel the button opens belongs to the transcribe
- * module, and `launchModule` opens nothing for a module the space has turned off, so the button is
- * not offered there.
+ * Whether the host has transcription. The panel the button opens belongs to the transcribe module,
+ * which this template requires, so a space showing it has the module on; the button is still gated on
+ * it, so a host that draws the template without it offers nothing that opens nothing.
  */
-const TRANSCRIBE_ON = "'transcribe' in spaceStore.activeModules";
+const TRANSCRIBE_ON = '!!modules.transcribe';
 
 /** How many suggestions on it nobody has kept or dropped yet. */
 const WAITING = `count(modules.transcribe.proposalsFor[${INTERPRETATION_SUBJECT}])`;
@@ -327,13 +409,13 @@ const WAITING = `count(modules.transcribe.proposalsFor[${INTERPRETATION_SUBJECT}
  *
  * The way in is for somebody not in the call: Join while it runs, Pick it back up once it has ended.
  * Somebody in it has the call's own controls instead. The button and the badge are `sm` so they
- * stand the height of the Page / Canvas switch beside them rather than over it. The export is
+ * stand the height of the bar's other buttons beside them rather than over them. The export is
  * offered whether the call is running or over, to everyone — see `exportTranscriptButton`.
  *
- * The Interpretation button does what the panel's rail entry does in WE — `launchModule` on the
- * panel's dock id, so a press toggles it and an open-but-hidden one is brought forward rather than
- * closed — because this interface has no rail for it to live on. The panel opens only by hand, so
- * without it there would be no way to it at all.
+ * The Transcript and Interpretation buttons open the call page's own side drawer (`toggleDrawer`),
+ * not a docked panel: the call is one page, and what is said and what was made of it sit beside it.
+ * The Canvas button minimises the call — the canvas with this call's graph open, the call itself
+ * shrunk to the small floating stage.
  *
  * So the button says what the panel holds: a badge counting the suggestions waiting on somebody, and
  * none at zero, and a spinner in place of its glyph while a pass runs, as the rail's button has. The
@@ -366,6 +448,31 @@ export const callBarAside = (callId: string): SchemaNode[] => {
       },
     },
     {
+      // In the call only: for everybody else the page's middle already is the transcript.
+      type: '$if',
+      props: {
+        condition: { $: `modules.call.callRecordId == ${callId}` },
+        then: {
+          type: 'we-tooltip',
+          props: { content: 'Transcript', placement: 'bottom' },
+          children: [
+            {
+              type: 'we-button',
+              props: {
+                variant: 'ghost',
+                size: 'md',
+                square: true,
+                label: 'Transcript',
+                expanded: { $: `local.drawer == 'transcript'` },
+                onClick: toggleDrawer('transcript'),
+              },
+              children: [{ type: 'we-icon', props: { name: 'waveform' } }],
+            },
+          ],
+        },
+      },
+    },
+    {
       type: '$if',
       props: {
         condition: { $: TRANSCRIBE_ON },
@@ -382,8 +489,8 @@ export const callBarAside = (callId: string): SchemaNode[] => {
                 label: {
                   $: `${WAITING} ? \`Interpretation, \${${WAITING}} \${plural(${WAITING}, 'suggestion', 'suggestions')} to review\` : 'Interpretation'`,
                 },
-                expanded: { $: 'modules.transcribe.interpretationOpen' },
-                onClick: { $invoke: 'spaceStore.launchModule', args: ['transcribe:interpretation'] },
+                expanded: { $: `local.drawer == 'interpretation'` },
+                onClick: toggleDrawer('interpretation'),
               },
               children: [
                 {
@@ -412,23 +519,58 @@ export const callBarAside = (callId: string): SchemaNode[] => {
       },
     },
     exportTranscriptButton(callId),
+    /*
+      Minimise: the canvas on "This call" (this call is the one held, so the address needs no id), and the call shrunk to its small floating stage. The way back is that stage's own "go to the call". In the call only: "This call" is a canvas only while somebody is in it.
+    */
+    {
+      type: '$if',
+      props: {
+        condition: { $: `modules.call.callRecordId == ${callId}` },
+        then: {
+          type: 'we-tooltip',
+          props: { content: 'Back to the canvas', placement: 'bottom' },
+          children: [
+            {
+              type: 'we-button',
+              props: {
+                variant: 'soft',
+                size: 'sm',
+                onClick: navigateTo(`navigation.spacePath + '/canvas?canvas=call'`),
+              },
+              children: [{ type: 'we-icon', props: { name: 'squares-four' } }, 'Canvas'],
+            },
+          ],
+        },
+      },
+    },
   ];
 };
+
+/**
+ * Open the call page's side drawer on `which`, or shut it if it is the one already open. One drawer
+ * at a time, held in the page's own `drawer` local; the empty string is shut.
+ */
+const toggleDrawer = (which: 'transcript' | 'interpretation'): SchemaProp => ({
+  $setLocal: 'drawer',
+  value: { $: `local.drawer == '${which}' ? '' : '${which}'` },
+});
 
 /**
  * A call, as its own page: what is being said and written in it.
  *
  * The space template's page for a call's record (`meta.recordViews`), so wherever a call is linked —
- * the tree, a message, a search — it opens here rather than as a generic record. Its body is the
- * Feed, pointed at this call: every line said, typed and answered in it, with the space Feed's own
- * Everything / Messages / Bots and its box, which writes into the call. Neither the controls nor the
- * people in the call are here: the call module's bar holds the controls on every page and its panel
- * draws everyone in the call, connecting and all, so a second set of either would be the same thing
- * twice. What the page adds, for somebody not in the call, is the way into it, in its bar.
+ * the tree, a message, a search — it opens here rather than as a generic record. Starting or joining
+ * a call lands here, full page. For somebody in the call its centre is the call module's stage —
+ * everyone's video and the controls — and the transcript (the Feed pointed at this call) and the
+ * interpretation open as a side drawer from the bar. For anybody else it is the Feed itself, with the
+ * space Feed's own Everything / Messages / Bots and its box, which writes into the call, and the
+ * way into the call in its bar. While this page shows the stage, the floating stage steps aside.
  */
 export const callPage: SchemaNode = {
   type: 'Column',
   props: { width: '100%', height: '100%', bg: 'page' },
+  // Which side drawer is open: 'transcript', 'interpretation', or '' for none.
+  $localState: { drawer: { type: 'string', initial: '' } },
   $queries: {
     callRecord: { entity: 'CollectionBlock', where: { id: { $: CALL_ID } }, limit: 1, when: { $: CALL_ID } },
   },
@@ -445,15 +587,66 @@ export const callPage: SchemaNode = {
         { type: '$part', props: { id: 'call.renameCallButton', subject: { $: CALL_ID } } },
       ],
     ),
-    /*
-      The call's Feed, pointed at the call the address names — the same for somebody in the call,
-      somebody outside it and somebody reading it after it ended: anybody here can write into it.
-      One column, so a phone holds it as a desk does.
-    */
     {
-      type: 'Column',
-      props: { flex: '1', minHeight: '0', minWidth: '0', px: '500', pb: '500' },
-      children: [{ type: '$part', props: { id: 'feed.callFeed', subject: { $: CALL_ID } } }],
+      type: 'Row',
+      props: { flex: '1', minHeight: '0', minWidth: '0' },
+      children: [
+        /*
+          The middle. In this call: the stage — everyone's video and the controls, the one copy of
+          them on screen (the floating stage steps aside while this page is up). Otherwise the call's
+          Feed pointed at the call the address names — somebody outside it, or reading it after it
+          ended: anybody here can write into it. One column, so a phone holds it as a desk does.
+        */
+        {
+          type: 'Column',
+          props: { flex: '1', minHeight: '0', minWidth: '0', px: '500', pb: '500' },
+          children: [
+            {
+              type: '$if',
+              props: {
+                condition: { $: IN_THIS_CALL },
+                then: { type: '$part', props: { id: 'call.stage' } },
+                else: { type: '$part', props: { id: 'feed.callFeed', subject: { $: CALL_ID } } },
+              },
+            },
+          ],
+        },
+        /*
+          The side drawer, shut until a bar button opens it: the transcript (the call's Feed) or the
+          interpretation panel's own body. Scrolls by itself so the stage beside it never moves.
+        */
+        {
+          type: '$if',
+          props: {
+            // The transcript only beside the stage: without it the page's middle is that same Feed.
+            condition: { $: `local.drawer == 'interpretation' || (local.drawer == 'transcript' && ${IN_THIS_CALL})` },
+            then: {
+              type: 'Column',
+              props: {
+                width: '400px',
+                flexShrink: '0',
+                minHeight: '0',
+                overflowY: 'auto',
+                borderLeft: '1px solid border',
+              },
+              children: [
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: `local.drawer == 'interpretation'` },
+                    then: { type: '$part', props: { id: 'transcribe.interpretation' } },
+                    else: {
+                      type: 'Column',
+                      props: { flex: '1', minHeight: '0', p: '300' },
+                      children: [{ type: '$part', props: { id: 'feed.callFeed', subject: { $: CALL_ID } } }],
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      ],
     },
   ],
 };

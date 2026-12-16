@@ -4,7 +4,7 @@ import { weProps } from '@we/design-utils/solid';
 import { PANEL_TITLE_PROPS } from '@we/schema-kit';
 import { createEffect, createSignal, For, Show } from 'solid-js';
 
-import type { EditorAssistantStatus, EditorChatMessage as ChatMessage } from '../host';
+import type { ChatMessage, EditorAssistantStatus } from '../host';
 import { useEditorHost } from '../host';
 
 export function AiPanel() {
