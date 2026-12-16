@@ -45,7 +45,7 @@ export function createVisModule(visChartComponent: unknown): ModuleDefinition {
       name: 'Charts',
       description:
         'Charts drawn from a declarative spec — bars, lines, areas, rings and timelines, with template nodes placed in them and time axes that scroll a clock.',
-      icon: 'chart',
+      icon: 'chart-bar',
       requires: { frameworks: ['solid'] },
     },
     contributes: {
@@ -68,7 +68,7 @@ export function createVisModule(visChartComponent: unknown): ModuleDefinition {
         },
         eventsTimeline: {
           node: sampleTimeline,
-          label: 'Events timeline',
+          label: 'Scrolling timeline',
           description: 'Moments and stretches on a time axis that scrolls the main clock.',
         },
         activityChart: {
@@ -78,7 +78,7 @@ export function createVisModule(visChartComponent: unknown): ModuleDefinition {
         },
         roadmap: {
           node: sampleRoadmap,
-          label: 'Roadmap',
+          label: 'Work in lanes',
           description: 'Work in lanes on a time axis, coloured by state.',
         },
         ...LIBRARY_PARTS,

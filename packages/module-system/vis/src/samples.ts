@@ -1557,3 +1557,30 @@ export const ATTENDANCE: Datum[] = [
   { type: 'Socials', attendance: 164, name: 'Harvest fair ’26' },
   { type: 'Workshops', attendance: 61, name: 'Seed swap' },
 ];
+
+/**
+ * A space's collections, each under the one it sits in, with the items filed directly in it (`own`).
+ * `more` is how many sub-collections a folded one hides.
+ */
+export const COLLECTIONS: Datum[] = [
+  { id: 'space', parent: null, name: 'Riverside Commons', own: 0 },
+  { id: 'garden', parent: 'space', name: 'Garden', own: 7 },
+  { id: 'plans', parent: 'garden', name: 'Planting plans', own: 12 },
+  { id: 'maps', parent: 'garden', name: 'Plot maps', own: 6 },
+  { id: 'compost', parent: 'garden', name: 'Compost', own: 9 },
+  { id: 'rotas', parent: 'compost', name: 'Rota archive', own: 14 },
+  { id: 'repair', parent: 'space', name: 'Repair café', own: 4 },
+  { id: 'logs', parent: 'repair', name: 'Fix logs', own: 22 },
+  { id: 'guides', parent: 'repair', name: 'Guides', own: 3 },
+  { id: 'solder', parent: 'guides', name: 'Soldering', own: 4 },
+  { id: 'elec', parent: 'guides', name: 'Electrical safety', own: 5 },
+  { id: 'tools', parent: 'space', name: 'Tool library', own: 2 },
+  { id: 'inv', parent: 'tools', name: 'Inventory', own: 18 },
+  { id: 'lend', parent: 'tools', name: 'Lending records', own: 13 },
+  { id: 'meet', parent: 'space', name: 'Meetings', own: 0 },
+  { id: 'mins', parent: 'meet', name: 'Minutes 2026', own: 15 },
+  { id: 'dec', parent: 'meet', name: 'Decisions', own: 11 },
+  { id: 'events', parent: 'space', name: 'Events', own: 3 },
+  { id: 'pot', parent: 'events', name: 'Potlucks', own: 7 },
+  { id: 'work', parent: 'events', name: 'Workshops', own: 12, more: 3 },
+];

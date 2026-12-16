@@ -306,7 +306,7 @@ Needs: permissions network:gibs.earthdata.nasa.gov, network:cesium-ion, network:
 ### Graph (`graph`)
 A general-purpose graph engine — knowledge maps, schema maps, hierarchies and diagrams, with pluggable expanders, layouts and behaviours.
 - No store: everything this module does is declared.
-- Parts: `graph.schemaMap`, `graph.contentTree`, `graph.staticDiagram`, `graph.knowledgeMapPosts`
+- Parts: `graph.schemaMap`, `graph.contentTree`, `graph.staticDiagram`, `graph.knowledgeMapPosts`, `graph.knowledgeMap`, `graph.conversationTree`, `graph.peopleNetwork`, `graph.mindMap`, `graph.rolesChart`, `graph.taskDependencies`, `graph.timeBands`, `graph.topicMap`, `graph.crossSpace`
 - Components: GraphView
 - Functions (a call names this module in meta.requires):
   - graphVoices(options) — Whose reactions a weighted score was made from, as a list a reader turns voices up and down in, the busiest first. `weight` is how much the voice counts (0–100) and `share` its part of everybody’s say. Answers { did, name, avatar, cards, mean, weight, share, mine, pretend }[]. Options: summary ({ type, voices }) — What a GraphView’s onSeedSummary reported: the canvas seed’s summary; param? (string) — The weights as the address holds them, `did=50,did=0`; profiles (Profile[]) — The members’ profiles; me? (string) — The viewer’s DID  e.g. graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did })
@@ -317,7 +317,7 @@ A general-purpose graph engine — knowledge maps, schema maps, hierarchies and 
 ### Charts (`vis`)
 Charts drawn from a declarative spec — bars, lines, areas, rings and timelines, with template nodes placed in them and time axes that scroll a clock.
 - No store: everything this module does is declared.
-- Parts: `vis.seasonsWheel`, `vis.eventsTimeline`, `vis.activityChart`, `vis.roadmap`, `vis.stackedBars`, `vis.rangeLine`, `vis.sparklineList`, `vis.donut`, `vis.activityHeatmap`, `vis.scatter`, `vis.histogram`, `vis.gantt`, `vis.yearTimeline`, `vis.cycleWheel`, `vis.streamgraph`, `vis.slopeChart`, `vis.kpiTiles`, `vis.waffle`, `vis.treemap`, `vis.beeswarm`
+- Parts: `vis.seasonsWheel`, `vis.eventsTimeline`, `vis.activityChart`, `vis.roadmap`, `vis.stackedBars`, `vis.rangeLine`, `vis.sparklineList`, `vis.donut`, `vis.activityHeatmap`, `vis.scatter`, `vis.histogram`, `vis.gantt`, `vis.yearTimeline`, `vis.cycleWheel`, `vis.streamgraph`, `vis.slopeChart`, `vis.kpiTiles`, `vis.waffle`, `vis.treemap`, `vis.beeswarm`, `vis.collectionTree`
 - Components: VisChart
 - Functions (a call names this module in meta.requires):
   - visProblems(options) — What a VisChart spec uses that the chart grammar does not draw, each with where it is and what to do instead. Empty when the spec is drawn as written. Answers { path, message }[]. Options: spec (VisSpec) — A VisChart spec  e.g. visProblems({ spec: local.chart })

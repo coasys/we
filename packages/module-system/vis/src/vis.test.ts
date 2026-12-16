@@ -108,7 +108,7 @@ describe('eventsTimeline', () => {
       const n = node as { type?: string; props?: { spec?: Record<string, unknown> }; children?: unknown[] };
       return [...(n.type === 'VisChart' && n.props?.spec ? [n.props.spec] : []), ...(n.children ?? []).flatMap(charts)];
     };
-    expect(Object.keys(LIBRARY_PARTS)).toHaveLength(16);
+    expect(Object.keys(LIBRARY_PARTS)).toHaveLength(17);
     for (const [id, part] of Object.entries(LIBRARY_PARTS)) {
       const specs = charts(part.node);
       expect(specs.length, id).toBeGreaterThan(0);

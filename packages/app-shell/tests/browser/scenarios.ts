@@ -9,6 +9,7 @@ import { resolveParts } from '@shared/registries/moduleParts';
 import { provenanceOf } from '@shared/stores/BundleStore';
 import { type CaptureItem, createCaptureStore, indexedDbStorage } from '@we/module-capture';
 import { feedView } from '@we/module-feed';
+import { GRAPH_LIBRARY_PARTS } from '@we/module-graph';
 import { markAction, markState } from '@we/module-shared';
 import { transcriptLines } from '@we/module-transcribe';
 import { LIBRARY_PARTS, ringChart, sampleActivity, sampleRoadmap, sampleTimeline, seasonsWheel } from '@we/module-vis';
@@ -99,6 +100,8 @@ export interface Scenario {
    * the app does, for a tree that places one of WE's own parts (`HostPartBody`).
    */
   registry?: 'chrome';
+  /** Lends the page's bag over the scenario's stores, for a tree that draws a template small (`TemplatePreview`). */
+  pageBag?: boolean;
   /**
    * The app's own stores, for a component that reads them through `useStore` rather than the template
    * bag: the graph view, which reaches for datasets, layout and records as the app composes them.
@@ -1146,6 +1149,37 @@ const visLibrary = (index = 0): Scenario => ({
       type: 'Column',
       props: { id: `vis-${id}`, ax: 'start' },
       children: [part.node],
+    })),
+  },
+  tables: {},
+});
+
+/**
+ * The graph library's parts, each in its card, under the light theme (`scale` 0) or the dark one (1) —
+ * the side-by-side against the hand-built targets. Each card carries `graph-<part>` as its id.
+ */
+/** A part's tree with its graphs drawn by the host-free view — see `PlainGraphView` in the entry. */
+const plainGraphs = (node: SchemaNode): SchemaNode => ({
+  ...node,
+  ...(node.type === 'GraphView' ? { type: 'PlainGraphView' } : {}),
+  ...(Array.isArray(node.children)
+    ? {
+        children: (node.children as SchemaNode[]).map((child) =>
+          typeof child === 'object' && child !== null ? plainGraphs(child) : child,
+        ),
+      }
+    : {}),
+});
+
+const graphLibrary = (index = 0): Scenario => ({
+  node: {
+    type: 'Column',
+    theme: THEME_PRESETS[index === 1 ? 'dark' : 'light'].parameters,
+    props: { bg: 'page', p: '500', gap: '500', ax: 'start' },
+    children: Object.entries(GRAPH_LIBRARY_PARTS).map(([id, part]) => ({
+      type: 'Column',
+      props: { id: `graph-${id}`, ax: 'start' },
+      children: [plainGraphs(part.node)],
     })),
   },
   tables: {},
@@ -3042,6 +3076,55 @@ const hoverKeepsTier = (): Scenario => ({
 });
 
 /** Two grid cells of different heights: one asked to sit at the top of its row, one left to stretch. */
+/** Parts as the library draws them, each in a 300px box: cut to what they draw, and pressable or not. */
+const partPreviews = (): Scenario => {
+  const box = (width: string, props: Record<string, unknown> = {}, words = 'Words') => ({
+    type: 'Column',
+    props: { width: '100%' },
+    children: [
+      {
+        type: 'Column',
+        props: { width, height: '60px', bg: 'accent', class: 'drawn', ...props },
+        children: words ? [words] : [],
+      },
+    ],
+  });
+  const press = { onClick: { $invoke: 'navigation.navigate', args: ['~/'] } };
+  const parts: Record<string, SchemaNode> = {
+    narrow: box('200px'),
+    wide: box('900px'),
+    bare: box('100%', { bg: 'transparent', border: '1px solid border' }, ''),
+    looks: box('100%'),
+    acts: box('100%', press),
+  } as Record<string, SchemaNode>;
+  return {
+    node: {
+      type: 'Column',
+      // Read as data, as the library reads them: written in place, their handlers would be wired here.
+      $localState: { parts: { type: 'object', initial: parts } },
+      props: { gap: '300', ax: 'start' },
+      children: Object.keys(parts).map((id) => ({
+        type: 'Column',
+        props: { id: `part-${id}`, width: '300px' },
+        children: [
+          {
+            type: 'TemplateRecordPreview',
+            props: {
+              schema: { $: `local.parts.${id}` },
+              fitContent: true,
+              samplesOnly: true,
+              interactive: true,
+              empty: 'Nothing of its own',
+            },
+          },
+        ],
+      })),
+    },
+    pageBag: true,
+    tables: {},
+  };
+};
+
 const gridAlign = (): Scenario => ({
   node: {
     type: 'Grid',
@@ -4443,6 +4526,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
   'grid:align': gridAlign,
+  'library:part-previews': partPreviews,
   'hover:keeps-tier': hoverKeepsTier,
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
@@ -4511,6 +4595,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'capture:uses': captureBarUses,
   'vis:charts': visCharts,
   'vis:library': visLibrary,
+  'graph:library': graphLibrary,
   'ds:gradient-buttons': gradientButtons,
   'ds:crowded-square-row': crowdedSquareRow,
   'ds:pinned-page': pinnedPage(120),

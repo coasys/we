@@ -34,7 +34,17 @@ export const CHANNELS = [
   'detail',
   'tooltip',
 ] as const;
-export const TRANSFORMS = ['filter', 'calculate', 'aggregate', 'fold', 'bin', 'quantile', 'waffle', 'treemap'] as const;
+export const TRANSFORMS = [
+  'filter',
+  'calculate',
+  'aggregate',
+  'fold',
+  'bin',
+  'quantile',
+  'waffle',
+  'treemap',
+  'tree',
+] as const;
 export const AGGREGATES = ['count', 'sum', 'mean', 'min', 'max', 'median', 'q1', 'q3', 'distinct'] as const;
 export const FIELD_TYPES = ['quantitative', 'nominal', 'ordinal', 'temporal'] as const;
 export const SCALE_TYPES = [
@@ -86,6 +96,7 @@ const MARK_KEYS = new Set([
   'halo',
   'fit',
   'contain',
+  'sub',
   'background',
   'edge',
   'label',
@@ -366,6 +377,9 @@ function unit(u: unknown, path: string, problems: VisProblem[], root: boolean) {
         } else if ('waffle' in tr) {
           if (typeof tr.waffle !== 'string')
             problems.push({ path: `${at}.waffle`, message: 'names the field the cells are shared out by' });
+        } else if ('tree' in tr) {
+          if (typeof tr.tree !== 'string')
+            problems.push({ path: `${at}.tree`, message: "names the field holding each node's own amount" });
         } else if ('treemap' in tr) {
           if (typeof tr.treemap !== 'string')
             problems.push({ path: `${at}.treemap`, message: 'names the field that sizes each leaf' });

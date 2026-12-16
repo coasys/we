@@ -1680,6 +1680,24 @@ function withParts(k: Label, m: MarkDef, resolve: (n: string) => string): SceneM
   if (sub) {
     const fs = (k.fontSize ?? 11) - 1;
     const box = labelBox(k);
+    if (m.sub === 'after') {
+      // On the label's own line, a little after its end — read off the same width estimate the box is.
+      const x = k.anchor === 'end' ? (k.x as number) : box.right + fs * 0.45;
+      out.push({
+        ...main,
+        role: 'label',
+        selectable: false,
+        title: undefined,
+        text: sub,
+        fontSize: fs,
+        fontWeight: undefined,
+        anchor: 'start',
+        x,
+        fill: resolve('text-muted'),
+        centre: { x, y: k.y as number },
+      });
+      return out;
+    }
     const y = box.top + (k.fontSize ?? 11) * 1.2;
     out.push({
       ...main,

@@ -3,7 +3,7 @@
  * grammar. Run under the light and the dark theme; `WE_BROWSER_SHOTS=<dir>` photographs each card
  * for the side-by-side against its hand-built target.
  */
-export const name = 'Chart library: sixteen parts drawn in light and dark';
+export const name = 'Chart library: seventeen parts drawn in light and dark';
 export const scenario = 'vis:library';
 export const widths = [1400];
 export const scales = [0, 1];
@@ -20,7 +20,7 @@ export async function check({ evaluate, screenshot }, _width, scale) {
     })),
   );
   const problems = [];
-  if (counts.length !== 16) problems.push(`expected 16 parts, found ${counts.length}`);
+  if (counts.length !== 17) problems.push(`expected 17 parts, found ${counts.length}`);
   for (const c of counts)
     if (!c.charts || !c.marks) problems.push(`${c.id} drew ${c.marks} marks in ${c.charts} charts`);
   return problems;

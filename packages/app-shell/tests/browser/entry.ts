@@ -16,6 +16,7 @@ import '@we/primitives';
 // The block system's stylesheet, as the app imports it (`@solid/index.ts`): a composer or a
 // renderer measured without it is measured without its padding, its placeholder and its field.
 import '@we/block-solid/styles';
+import '@we/graph-solid/styles';
 
 import { edgeOfSnap, NARROW_WINDOW_PX } from '@shared/kernels/dockLayout';
 import { createLeaveGuards } from '@shared/leaveGuards';
@@ -68,6 +69,7 @@ import {
   ThemePanel,
   ViewOnItsOwnBar,
 } from '@we/editor';
+import { GraphView } from '@we/graph-solid';
 import { solidReactivity } from '@we/reactivity-solid';
 import {
   EDIT_SURFACE_ATTR,
@@ -107,6 +109,12 @@ import { type Scenario, scenarios } from './scenarios';
 // The graph module's view, as the module contributes it when the host registers modules: a page that
 // draws a graph, like Coasys's spec map, needs it to be measured at all.
 registerModuleComponents({ GraphView: GraphViewOnDemand });
+/*
+  The engine's own view, with no host: a graph whose seeds are written out reads no records, so it
+  needs neither the stores nor the host bindings the app's view lends — which a page here composes
+  none of. The graph library's scenario draws its parts through this.
+*/
+registerModuleComponents({ PlainGraphView: GraphView as never });
 /*
   The chart, with clocks of its own: the host's version reads the app's clocks, which only the composed
   stores lend, and a page here composes none. A spec naming a clock still binds to one.
@@ -200,11 +208,14 @@ let mountedActions: Scenario['actions'];
 
 /** The chrome bag lent for the mounted scenario, when it draws WE's own parts — see `Scenario.registry`. */
 let releaseChromeBag: (() => void) | undefined;
+let releasePageBag: (() => void) | undefined;
 
 function mount(name: string, width: number, scale?: number): void {
   disposeMount?.();
   releaseChromeBag?.();
   releaseChromeBag = undefined;
+  releasePageBag?.();
+  releasePageBag = undefined;
   const make = scenarios[name];
   if (!make) throw new Error(`unknown scenario "${name}" — have: ${Object.keys(scenarios).join(', ')}`);
   // A scenario that takes a scale seeds that many rows; one that does not ignores it, so every
@@ -267,6 +278,8 @@ function mount(name: string, width: number, scale?: number): void {
   // A placed part of WE's own (`HostPartBody`) draws with the chrome bag, as the app lends it.
   const chrome = scenario.registry === 'chrome';
   if (chrome) releaseChromeBag = provideChromeBag(buildTemplateBag(stores, { grants: CHROME_TIER }) as never);
+  // A part drawn small (`TemplatePreview`) reads the page's bag, as the app provides it.
+  if (scenario.pageBag) releasePageBag = provideTemplateBag(buildTemplateBag(stores, { grants: SPACE_TIER }) as never);
   const registry = chrome ? chromeComponentRegistry : componentRegistry;
   /*
     What the app's layer has (`TemplateProvider`): an element that covers the window — a phone's
