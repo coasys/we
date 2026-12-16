@@ -17,6 +17,15 @@ describe('hosting instructions for an AI agent', () => {
     expect(text).toContain('Certificate file already selected: yes');
     expect(text).toContain('Private key file already selected: no');
     for (const phrase of [
+      'What this is:',
+      'in the background',
+      '/api/v1/ws',
+      'TCP passthrough',
+      'HoloFuel payments are separate',
+      'existing reverse proxy',
+      'several machines',
+      'another validation machine',
+      'Re-saving alone does not reload',
       'CGNAT',
       'FRITZ!Box',
       'DNS-only',
@@ -32,7 +41,8 @@ describe('hosting instructions for an AI agent', () => {
       'Do not run unknown scripts',
     ])
       expect(text).toContain(phrase);
-    expect(text.split('\n').length).toBeLessThanOrEqual(42);
+    expect(text.split('\n').length).toBeGreaterThanOrEqual(60);
+    expect(text.split('\n').length).toBeLessThanOrEqual(80);
     expect(text).not.toMatch(/ad4m-executor|--tls-/);
   });
   it('defaults unknown facts safely and never serializes extra secrets or unsafe URLs', () => {

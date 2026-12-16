@@ -23,6 +23,8 @@ export async function check({ evaluate, type, click, screenshot }) {
   if (!copied.label) problems.push('copy did not confirm Copied');
   if (!copied.text?.includes('https://host.example:12001') || !copied.text?.includes('TLS port: 12001'))
     problems.push('clipboard prompt did not contain current URL and port');
+  if (!copied.text?.includes('What this is:') || !copied.text?.includes('/api/v1/ws'))
+    problems.push('clipboard prompt lacks setup context');
   if (!copied.text?.includes('Never share the private key'))
     problems.push('clipboard prompt lacks safety instructions');
   await screenshot('hosting-agent-copy');
