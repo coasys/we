@@ -455,6 +455,11 @@ export interface EntitySchema {
    * the guess is wrong, which is exactly what `control` is for on a property.
    */
   display?: {
+    /**
+     * What the type is called on screen, when its class name is not the word people use: a class
+     * `StateOfAffair` shown as "Goal". Display only — the class name stays the type's identity.
+     */
+    label?: string;
     /** Property that names the instance. */
     title?: string;
     /** Property shown beneath the title, one line. */
@@ -845,6 +850,7 @@ const entitySchema = z.object({
   composed: z.boolean().optional(),
   display: z
     .object({
+      label: z.string().optional(),
       title: z.string().optional(),
       summary: z.string().optional(),
       media: z.string().optional(),

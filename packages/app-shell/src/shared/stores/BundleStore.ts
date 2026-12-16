@@ -73,6 +73,7 @@ import type { SessionStore } from './SessionStore';
 import type { ShapeStore } from './ShapeStore';
 import type { TemplateStore } from './TemplateStore';
 import type { ThemeStore } from './ThemeStore';
+import type { WorkflowStore } from './WorkflowStore';
 
 /** Bigger than any app has reason to be, small enough that reading one cannot hang the page. */
 const MAX_BUNDLE_BYTES = 5 * 1024 * 1024;
@@ -133,6 +134,11 @@ export interface InstalledBundleView {
   shapes: string[];
   /** The names of the flows it brings. */
   flows: string[];
+  /**
+   * The ids of the views it brings, as they land (`project-management--board`): a view's id in a slot's
+   * options, for a space's Social DNA to put each under the bundle that brought it.
+   */
+  views: string[];
   /**
    * Whether the spaces this agent may set up for it have what the app needs — its record types and
    * sections. `none` when it needs nothing or this agent may set up no space; `done` when every one of them is set up;
@@ -302,6 +308,11 @@ export interface BundleStoreDeps {
    * (`mayOffer`), and judges the set-up at the press (`may`).
    */
   policyStore: Pick<PolicyStore, 'governance' | 'may' | 'mayOffer' | 'wireApp'>;
+  /**
+   * Read again after a space on screen is set up, so the flows an app brought are in the list the
+   * sidebar and the pickers read: the list is read when a space is entered, not when one is written.
+   */
+  workflowStore: Pick<WorkflowStore, 'refreshWorkflows'>;
   /** Where the boot snapshot is kept, and the clock an install is dated by. */
   platform: Pick<PlatformPort, 'storage' | 'now' | 'images'>;
   /** The host's safety prompts, where an app read from a file waits for a person's answer. */
@@ -486,6 +497,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       from: 'deployment' as const,
       shapes: pieces.recordTypes.map((type) => type.name),
       flows: pieces.workflows.map((flow) => flow.name),
+      views: pieces.views.map((view) => view.id),
       setUp: setUpState(sources().find((s) => s.id === pieces.bundleId)!),
     })),
     ...installedList().map((entry) => ({
@@ -496,6 +508,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       from: entry.from,
       shapes: entry.recordTypes.map((type) => type.name),
       flows: (entry.workflows ?? []).map((flow) => flow.name),
+      views: entry.views,
       setUp: setUpState(sources().find((s) => s.id === entry.id)!),
     })),
   ]);
@@ -877,6 +890,9 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
           if (!enabled.has(section)) await spaceStore.setViewEnabled(section, true, spaceId);
       },
     });
+    // Flows the set-up wrote into the space on screen: its list was read before them.
+    if (source.workflows.length && spaceId === datasetStore.currentDataset()?.id)
+      await deps.workflowStore.refreshWorkflows();
     if (problems.length) console.warn(`Not setting a space up for “${source.name}”:`, problems);
     return { problems, unwired };
   }

@@ -326,13 +326,14 @@
   Marks something outside the graph put on the canvas — see `GraphDecoration`.
 
   The same zero-size anchoring the nodes use, so a mark's own origin lands exactly on its world
-  coordinates whatever it draws. Its own stacking context for the reason the nodes have one: a
-  cursor lifts itself above the cards deliberately, and without a context here it could rise past
-  the selection chrome as well.
+  coordinates whatever it draws. Above the cards and their chrome: a mark is somebody's pointer, and
+  a pointer hidden under the card it points at says nothing. It takes no pointer events, so it
+  covers nothing it is drawn over.
 */
 .we-graph__decorations {
   position: absolute;
   inset: 0;
+  z-index: 1;
   isolation: isolate;
   pointer-events: none;
 }
@@ -905,6 +906,41 @@
   display: flex;
   z-index: 2;
   pointer-events: auto;
+}
+
+/*
+  The people on a card's record — see `GraphViewProps.presence`. Small, on the top-left corner and
+  straddling the top edge, the opposite side from the corner controls. Inert, like the card: they are
+  a mark, not a control.
+*/
+.we-graph__presence {
+  position: absolute;
+  left: var(--we-space-200);
+  top: 0;
+  z-index: 2;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.we-graph__presence-face {
+  --we-avatar-size: 14px;
+
+  /* The ring follows the circle, not the element's square box. */
+  border-radius: var(--we-radius-full);
+  box-shadow: 0 0 0 1.5px var(--we-role-surface);
+}
+
+.we-graph__presence-face + .we-graph__presence-face {
+  margin-inline-start: -4px;
+}
+
+.we-graph__presence-count {
+  margin-inline-start: 3px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--we-role-text-muted);
 }
 
 /*
