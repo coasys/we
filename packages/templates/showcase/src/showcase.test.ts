@@ -651,7 +651,7 @@ describe('the workshop template’s call selection', () => {
     // over the corner spoke for one of the three and stood beside the panel already saying it.
     expect(json).not.toContain('Pending acceptance hidden');
     /*
-      Parked in slots a card fits, and pinned where it is drawn when kept.
+      Parked in slots a card fits. Keeping one changes trust only: placing it is a drag, a separate act.
 
       Inside the layout expression now, because the canvas has a second reading — see `canvasTree` in the kit.
       Asserted as the branch rather than as the whole prop: what matters is that the freeform side is
@@ -659,7 +659,7 @@ describe('the workshop template’s call selection', () => {
     */
     expect(json).toContain(`{ type: 'manual', options: { size: { width: 180, height: 135 }`);
     expect(json).toContain(
-      `"$invoke":"ops.core.placeCard","args":[{"$":"{ canvas: (${SPACE_CANVAS_EXPR}), node: event.recordId, nodeType: event.recordType, fields: { x: event.x, y: event.y } }"}`,
+      `{"$if":{"condition":{"$":"event.action == 'accept'"},"then":{"$invoke":"modules.transcribe.acceptProposal","args":[{"$":"event.recordId"}]}}}`,
     );
     // The calendar reads its events through the same filter the board does.
     expect(json).toContain(

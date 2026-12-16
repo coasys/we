@@ -2162,6 +2162,8 @@ export class GraphEngine {
     });
     // The camera goes with the cards, and a fit with no travel lands at once.
     if (fitted && this.travel.running) this.beginCameraTravel(cameraFrom);
+    // Landed at once, the camera still moved: whoever reads the view region has to hear about it.
+    else if (fitted) this.notify('viewport');
     this.reindex();
     this.routeEdges();
     this.notify('positions');

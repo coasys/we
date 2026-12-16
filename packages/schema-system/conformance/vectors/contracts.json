@@ -11256,6 +11256,44 @@
               "subject": "space"
             },
             "chosen": "",
+            "id": "plan",
+            "label": "Plan",
+            "options": [
+              {
+                "editable": false,
+                "fromSpace": false,
+                "icon": "tree-structure",
+                "id": "project-management--goals",
+                "name": "Goals"
+              },
+              {
+                "editable": false,
+                "fromSpace": false,
+                "icon": "list-numbers",
+                "id": "project-management--backlog",
+                "name": "Backlog"
+              },
+              {
+                "editable": false,
+                "fromSpace": false,
+                "icon": "kanban",
+                "id": "project-management--board",
+                "name": "Board"
+              },
+              {
+                "editable": false,
+                "fromSpace": false,
+                "icon": "check-square",
+                "id": "project-management--item",
+                "name": "Work item"
+              }
+            ]
+          },
+          {
+            "accepts": {
+              "subject": "space"
+            },
+            "chosen": "",
             "id": "dna",
             "label": "Social DNA",
             "options": []

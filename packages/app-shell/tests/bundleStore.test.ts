@@ -53,6 +53,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
   let toasts: string[];
   let written: string[];
+  let refreshes: string[];
   let settingsWrites: unknown[];
   let platform: TestPlatform;
   let files: FileTable;
@@ -65,6 +66,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       space?: SpaceFacts;
       signer?: Awaited<ReturnType<typeof newSigner>>;
       spaces?: BundleSpaceRow[];
+      /** The id of the space on screen, if any. */
+      onScreen?: string;
       /** Whether this agent may set each space up for an app, by its id: as offered, and at the press. */
       mayInstall?: Record<string, { offered: boolean | null; now: boolean }>;
       /** The space's roles and kinds of involvement, which fill an app's slots of the same name. */
@@ -92,6 +95,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           prompts: createHostPrompts(reactivity),
           files,
           toasts: { success: (message) => toasts.push(message), error: (message) => toasts.push(message) },
+          workflowStore: { refreshWorkflows: async () => void refreshes.push('list') },
           policyStore: {
             governance: () => Promise.resolve(null),
             mayOffer: (id, action) =>
@@ -117,7 +121,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           datasetStore: {
             marketplaceDataset: () => (options.marketplace ? ({ handle: options.marketplace } as never) : null),
             agentSettings: settings as never,
-            currentDataset: () => null,
+            currentDataset: () => (options.onScreen ? ({ id: options.onScreen } as never) : null),
             datasets: () => (options.spaces ?? []).map((space) => ({ id: space.id, handle: {} })) as never,
             async updateAgentSettings(updates) {
               settingsWrites.push(updates);
@@ -170,6 +174,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     reactivity = makePort();
     toasts = [];
     written = [];
+    refreshes = [];
     settingsWrites = [];
     platform = createTestPlatform();
     files = createFileTable(platform);
@@ -209,6 +214,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(files.take(token)).toBeUndefined();
   });
 
+  it('reads the space on screen’s flows again once setting it up has installed them', async () => {
+    const installs: WorkflowDefinition[] = [];
+    const store = mount({
+      spaces: [{ id: 'space-1', name: 'Launch', avatar: '', kind: 'personal' }],
+      onScreen: 'space-1',
+      mayInstall: { 'space-1': { offered: true, now: true } },
+      installs,
+    });
+    store.openSetUp('project-management');
+    await store.confirmSetUp();
+    // The Work flow is written, and the list the sidebar reads is asked again, after it.
+    expect(installs.map((flow) => flow.name)).toEqual(['Work']);
+    expect(refreshes).toEqual(['list']);
+  });
+
   it('installs through the template library and the settings, then says so', async () => {
     const store = mount();
     await store.installFromFile(fileOf(GARDEN));
@@ -221,6 +241,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     // Beside the deployment's own, which are built in.
     const fromFiles = () => store.installed().filter((entry) => entry.from === 'file');
     expect(fromFiles().map((entry) => entry.id)).toEqual(['garden']);
+    // Each entry says which views it brings, for a space's Social DNA to list them under it; a shell is not one.
+    expect(fromFiles()[0].views).toEqual([]);
+    expect(store.installed().every((entry) => Array.isArray(entry.views))).toBe(true);
 
     // The same file again changes nothing, and says so rather than offering a button.
     await store.installFromFile(fileOf(GARDEN));

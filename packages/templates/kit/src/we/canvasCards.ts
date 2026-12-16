@@ -121,7 +121,7 @@ export const BACK_TO_CHOOSER: SchemaProp[] = [{ $setLocal: 'chooserOpen', value:
  * (`openRecordForm`) on the kind picked, aimed at the canvas and the point. Nothing is written until
  * the form or the composer is saved.
  */
-export function newThingChooser(canvas: SchemaProp): SchemaNode {
+export function newThingChooser(canvas: SchemaProp, home?: SchemaProp): SchemaNode {
   const close: SchemaProp = { $setLocal: 'chooserOpen', value: false };
   return {
     type: '$if',
@@ -147,7 +147,12 @@ export function newThingChooser(canvas: SchemaProp): SchemaNode {
                 $if: {
                   condition: { $: `${kind}.via == 'composer'` },
                   then: { $setLocal: 'newNoteOpen', value: true },
-                  else: openRecordForm({ entity: { $: `${kind}.value` }, canvas, at: { $: 'local.newAt' } }),
+                  else: openRecordForm({
+                    entity: { $: `${kind}.value` },
+                    canvas,
+                    at: { $: 'local.newAt' },
+                    ...(home !== undefined && { home }),
+                  }),
                 },
               },
             ],

@@ -498,7 +498,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
         as a view for the slot itself, and every view for any record was listed under the inspector.
       */
       // Not the slot's own page: that is what is shown with no choice, so it is no choice to list.
-      options: slotCandidates(slot.accepts, slotViewPool())
+      options: slotCandidates(slot.accepts, slotViewPool(), 'subject', slot.id)
         .filter(({ view, when }) => when === '' && !slotOfViewId(view.id))
         .map(({ view }) => {
           const stored = templateStore.allTemplates().find((t) => t.id === view.id);
