@@ -114,6 +114,7 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
       name: fixture.space.name,
       description: fixture.space.description,
       ...(fixture.space.avatar ? { avatar: fixture.space.avatar } : {}),
+      ...(fixture.space.coverImage ? { coverImage: fixture.space.coverImage } : {}),
       discovery: 'hidden',
       // What the space opens as. Without these the preview shows whichever template the *agent*
       // defaults to, which is `default` — so every fixture would photograph the same layout.

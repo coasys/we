@@ -37,23 +37,30 @@ export type InstalledDesign = Pick<
  * its reactions, task states and rules — less the template and theme, which are the design's.
  */
 function plainStarter(design: InstalledDesign, seed: readonly SpaceStarter[] | undefined): SpaceStarter {
-  const { template: _template, settings, ...base } = seed?.[0] ?? { id: design.id };
-  const { defaultTemplateId: _drawn, defaultThemeId: _look, ...kept } = settings ?? {};
+  const { template: _template, ...base } = seed?.[0] ?? { id: design.id };
   return {
     ...base,
     id: design.id,
     name: design.name,
     description: design.description ?? '',
     icon: design.icon,
-    ...(Object.keys(kept).length ? { settings: kept } : {}),
   };
+}
+
+/**
+ * A starter without the template and theme it names. They are named by their ids in the bundle, and
+ * a space started from an installed design gets copies of its own to point at instead.
+ */
+function withoutLook({ settings, ...starter }: SpaceStarter): SpaceStarter {
+  const { defaultTemplateId: _drawn, defaultThemeId: _look, ...kept } = settings ?? {};
+  return { ...starter, ...(Object.keys(kept).length ? { settings: kept } : {}) };
 }
 
 /** The starters an installed design is offered by, under ids no other choice can have. */
 function designStarters(design: InstalledDesign, seed: readonly SpaceStarter[] | undefined): SpaceStarter[] {
   if (!design.spaceTemplates?.length) return [];
   const starters = design.starters?.length ? design.starters : [plainStarter(design, seed)];
-  return starters.map((starter) => ({ ...starter, id: `${design.id}:${starter.id}` }));
+  return starters.map((starter) => ({ ...withoutLook(starter), id: `${design.id}:${starter.id}` }));
 }
 
 /** Whether the app in use brings starters of its own, which take the place of every other. */
@@ -158,6 +165,8 @@ const RECORD_WORDS: Record<string, [string, string]> = {
   TaskState: ['task state', 'task states'],
   InvolvementType: ['way to be involved', 'ways to be involved'],
   Role: ['role', 'roles'],
+  Topic: ['topic', 'topics'],
+  RelationshipType: ['kind of connection', 'kinds of connection'],
 };
 
 /**
