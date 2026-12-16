@@ -338,8 +338,10 @@ Two opt-in mirrors, for two kinds of state:
   selected tab, a sort, a filter, a search. A write sets the URL query parameter; with `push: true`
   it adds a history entry, and otherwise replaces the current one.
 - **`persist`** is for a preference, what a link must not impose: a display density, a collapsed
-  rail. A write stores the value on the device under the key `we-local:<persist>`. The key is global
-  to the deployment, so two templates naming the same key share the preference.
+  rail. A write stores the value on the device under the key `we-local:<did>:<persist>`, where
+  `<did>` is the DID of the signed-in agent (`$me.did`), so two accounts on one device keep their own;
+  before anyone is signed in the key is `we-local:<persist>`. The `<persist>` part is global to the
+  deployment, so two templates naming the same key, for the same agent, share the preference.
 
 Neither applies to a `function` or `file` field.
 

@@ -34,6 +34,8 @@ import {
   expectedRecords,
   openSpacePath,
   spaceTree,
+  openCalls,
+  openKnowledge,
   treeRow,
   untilInterpreted,
 } from './steps.mjs';
@@ -64,6 +66,8 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
     callId = await startCall(alice.page);
     assert.match(callId, /^ad4m:\/\//);
     await treeRow(alice.page, /^Calls 1/).waitFor({ timeout: 60_000 });
+    // The tree starts closed: the call is a row of Calls, once it is opened.
+    await openCalls(alice.page);
     await treeRow(alice.page, 'Call Live').waitFor({ timeout: 60_000 });
   });
 
@@ -203,16 +207,21 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
         connection: `${a.title} → ${b.title}: leads to`,
       });
       // The tree draws a connected card; one filed in the space is a row whether or not anyone placed it.
+      // The tree starts closed: the rows are opened (all the way down: a record's children are its rows) until the card shows.
       for (const card of [a, b]) {
-        await treeRow(alice.page, card.title, 'Knowledge')
-          .first()
-          .waitFor({ timeout: 30_000 })
-          .catch(async () => {
-            const tree = await spaceTree(alice.page, 'Knowledge')
-              .ariaSnapshot()
-              .catch(() => 'no snapshot');
-            assert.fail(`"${card.title}" is not listed under "Space canvas" in the tree.\nThe tree: ${tree}`);
-          });
+        await until(
+          async () => {
+            await openKnowledge(alice.page);
+            return treeRow(alice.page, card.title, 'Knowledge').count();
+          },
+          (n) => n > 0,
+          { timeout: 30_000, what: `"${card.title}" under "Space canvas"` },
+        ).catch(async () => {
+          const tree = await spaceTree(alice.page, 'Knowledge')
+            .ariaSnapshot()
+            .catch(() => 'no snapshot');
+          assert.fail(`"${card.title}" is not listed under "Space canvas" in the tree.\nThe tree: ${tree}`);
+        });
       }
       await shoot(alice.page, 'tree-under-root');
     },
@@ -356,7 +365,14 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
     if (!STUB) return;
     await showCanvas(alice.page);
     for (const card of space().cards.slice(0, 2)) {
-      await treeRow(alice.page, card.title, 'Knowledge').first().waitFor({ timeout: SLOW });
+      await until(
+        async () => {
+          await openKnowledge(alice.page);
+          return treeRow(alice.page, card.title, 'Knowledge').count();
+        },
+        (n) => n > 0,
+        { timeout: SLOW, what: `"${card.title}" under "Space canvas"` },
+      );
       assert.equal(await treeRow(alice.page, card.title, 'Knowledge').count(), 1, `"${card.title}" is one row`);
     }
     await shoot(alice.page, 'tree-under-root-linked');

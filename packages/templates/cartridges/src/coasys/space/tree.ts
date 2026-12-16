@@ -65,7 +65,7 @@ import {
  */
 const INSET = '300';
 
-/** Open groups and channels, by row value. Kept on this device, not in the address. */
+/** Open rows, by row value — every fold in the tree. Empty by default; kept on this device for the signed-in account, not in the address. */
 const OPEN = 'local.openRows';
 const isOpen = (value: string): SchemaProp => ({ $: `'${value}' in ${OPEN}` });
 const toggle = (value: SchemaProp): SchemaProp => ({ $toggleLocalIn: 'openRows', value });
@@ -292,8 +292,8 @@ function cardRows(items: string, depth: number): SchemaNode {
         ...(flat
           ? {}
           : {
-              open: { $: `!((${cardValue(p)}) in local.closedRows)` },
-              onOpenChange: { $toggleLocalIn: 'closedRows', value: { $: cardValue(p) } },
+              open: { $: `(${cardValue(p)}) in ${OPEN}` },
+              onOpenChange: toggle({ $: cardValue(p) }),
               expandable: { $: `${below}.length > 0 || ${OF('references', p)}.length > 0` },
               children: [cardRows(CARDS(below), depth + 1), ...(last ? [] : [referenceRows(p, depth)])],
             }),
@@ -313,8 +313,8 @@ const knowledgeRoot = treeRow({
   value: KNOWLEDGE_ROOT,
   label: SPACE_CANVAS_LABEL,
   icon: 'graph',
-  open: { $: `!('${KNOWLEDGE_ROOT}' in local.closedRows)` },
-  onOpenChange: { $toggleLocalIn: 'closedRows', value: KNOWLEDGE_ROOT },
+  open: isOpen(KNOWLEDGE_ROOT),
+  onOpenChange: toggle(KNOWLEDGE_ROOT),
   expandable: true,
   badge: { type: 'we-badge', props: { tone: 'success', size: 'xs' }, children: ['root'] },
   children: [knowledgeItems],
@@ -1364,14 +1364,9 @@ export const treeSection: SchemaNode = {
   type: 'Column',
   props: { width: '100%', height: '100%', zoom: '0.77' },
   $localState: {
-    openRows: {
-      type: 'array',
-      // Calls starts open: what is going on in the space, before what it has defined.
-      initial: ['group|calls'],
-      persist: 'coasys.tree.open',
-    },
-    // Rows open unless closed — the space's own row in Knowledge.
-    closedRows: { type: 'array', initial: [], persist: 'coasys.tree.closed' },
+    // The one state of the tree's folds: a row is open when its value is here. Nothing is open until
+    // the person opens it (the long tree stays short); what they opened is remembered, per account.
+    openRows: { type: 'array', initial: [], persist: 'coasys.tree.open' },
   },
   $queries: { calls: LATEST_CALLS, typeStyles: KIND_STYLES_QUERY, ...KNOWLEDGE_QUERIES },
   children: [

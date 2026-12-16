@@ -1545,7 +1545,8 @@ function dockProbeBoxes(): Record<
  */
 let coverProbeShell: (ShellStore & LayoutStore) | undefined;
 function coverProbe(dock = false): void {
-  for (const key of Object.keys(localStorage)) if (key.startsWith('we-local:shell.')) localStorage.removeItem(key);
+  // `we-local:shell.<key>`, or `we-local:<did>:shell.<key>` once a field is kept for the signed-in agent.
+  for (const key of Object.keys(localStorage)) if (/^we-local:(.+:)?shell\./.test(key)) localStorage.removeItem(key);
   const address = window.location.pathname;
   window.history.replaceState({}, '', '/space/probe');
   const entry = {

@@ -98,6 +98,13 @@ click still goes to the page in the main view, and both ask the same mapping (`R
 
 Calls, channels and boards are places, never cards on a canvas, and the space's canvas does not draw
 them. A call's page holds the stage, with Transcript and Interpretation drawers and a Canvas button.
+The tree starts closed: every row (the space's own in Knowledge, a card, Calls, a call, a bundle, a class)
+is open only when its value is in `local.openRows`, which starts empty. The section titles (Knowledge,
+Space, Social DNA, Look) are not rows and always show their first rows. Opening a row writes the list to
+the device under `we-local:<did>:coasys.tree.open`, so the tree is as the signed-in person left it, and
+another account on the same device starts closed. Pressing a call row opens that call's row too, as it
+opens the call's page. There is no second list of rows closed.
+
 In the tree a call opens into three rows, Transcript, Interpretation and Canvas (`callpart|<id>|<part>`):
 the first two open the call's page with that drawer open (`?drawer=`), the third its canvas. The canvas
 is `?canvas=call&call=<id>`, so a call that has ended has one too. That canvas is the call: what was

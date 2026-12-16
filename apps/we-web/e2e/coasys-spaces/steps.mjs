@@ -53,6 +53,40 @@ export const spaceTree = (page, tree = 'This space') =>
 export const treeRow = (page, name, tree = 'This space') => spaceTree(page, tree).getByRole('treeitem', { name });
 
 /**
+ * Opens a row of a sidebar tree, as a person does: the tree starts with every row closed, and a row
+ * stays open for that person once opened. Waits for the row, and presses its caret only if it is closed,
+ * so a row left open by an earlier step is not closed again. `row` is a locator.
+ */
+export async function expandRow(row) {
+  await row.first().waitFor({ timeout: 60_000 });
+  if ((await row.first().getAttribute('aria-expanded')) !== 'true') await row.first().locator('[part="caret"]').click();
+  await until(
+    () => row.first().getAttribute('aria-expanded'),
+    (open) => open === 'true',
+    { timeout: 30_000, what: 'the row to open' },
+  );
+}
+
+/** The Calls group, open: the calls are its rows. */
+export const openCalls = (page) => expandRow(treeRow(page, /^Calls\b/));
+
+/**
+ * The Knowledge tree, open all the way down: the space's own row, then every card with something under it
+ * (a record's children and its connections are rows of that record). A person opens the rows one by one;
+ * this presses each closed one's caret until none is left.
+ */
+export async function openKnowledge(page) {
+  const tree = spaceTree(page, 'Knowledge');
+  await expandRow(tree.getByRole('treeitem'));
+  for (let pressed = 0; pressed < 30; pressed++) {
+    await page.waitForTimeout(500);
+    const closed = tree.getByRole('treeitem', { expanded: false });
+    if ((await closed.count()) === 0) return;
+    await closed.first().locator('[part="caret"]').click();
+  }
+}
+
+/**
  * The count a row of the Social DNA tree shows at its end ("This space 35", "Software team v1.0 4"):
  * how many shapes, flows and views it holds. A row with nothing to count shows no pill, which is 0.
  * Read from the row's accessible name: the digits are a `we-badge`'s shadow content, which

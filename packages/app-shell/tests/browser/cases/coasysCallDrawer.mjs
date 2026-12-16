@@ -95,7 +95,7 @@ export async function check({ evaluate, dragBy, key, screenshot, scrollers }) {
 
   // Its width is kept for the person: written under the key the template names.
   await dragBy(HANDLE, -60, 0);
-  const kept = await evaluate(() => localStorage.getItem('we-local:coasys.call.drawer') ?? 'nothing kept');
+  const kept = await evaluate(() => localStorage.getItem('we-local:did:me:coasys.call.drawer') ?? 'nothing kept');
   if (kept !== '380') problems.push(`the kept width is ${kept}, not 380`);
   await screenshot('call-drawer-resized');
 

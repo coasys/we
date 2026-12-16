@@ -1,7 +1,7 @@
 /**
  * The Coasys tree with a finished call, and the records its interpretation filed.
  *
- * - The call row opens into Transcript, Interpretation and Canvas.
+ * - The tree starts closed; opening the call row (and the root) shows Transcript, Interpretation and Canvas.
  * - The tree under the root lists the filed records (none is placed on the space's canvas) and the
  *   connections between them.
  * - The root row says "Space canvas".
@@ -32,8 +32,7 @@ export async function check({ evaluate, screenshot }) {
   await evaluate(async () => {
     for (const v of ['call|call-1', 'knowledge|root']) {
       const row = [...document.querySelectorAll('we-tree-item')].find((i) => i.value === v);
-      row?.dispatchEvent(new CustomEvent('we-open-change', { detail: { open: true }, bubbles: true }));
-      if (row) row.open = true;
+      row?.setOpen(true);
       await new Promise((r) => setTimeout(r, 200));
     }
   });

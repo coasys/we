@@ -1501,6 +1501,53 @@ describe('the Coasys cartridge', () => {
     });
 
     /*
+      The tree is short until somebody opens it: one list of open rows, empty at the start, and every fold
+      in the tree (the space's own row, a card, a group, a call, a bundle, a class) is open only when its
+      value is on that list. There was a second list, rows open unless closed, which made it long.
+    */
+    it('starts with every row closed, and a row opens by its value being in the one list', () => {
+      const state = (treeSection.$localState ?? {}) as Record<string, { initial: unknown; persist?: string }>;
+      expect(Object.keys(state)).toEqual(['openRows']);
+      expect(state.openRows.initial).toEqual([]);
+      expect(state.openRows.persist).toBe('coasys.tree.open');
+      expect(JSON.stringify(treeSection)).not.toContain('closedRows');
+
+      const folds: Array<{ open: unknown; onOpenChange: unknown }> = [];
+      const collect = (node: unknown) => {
+        if (!node || typeof node !== 'object') return;
+        if (Array.isArray(node)) return node.forEach(collect);
+        const props = (node as { props?: Record<string, unknown> }).props;
+        if (props && 'onOpenChange' in props) folds.push(props as never);
+        Object.values(node).forEach(collect);
+      };
+      collect(treeSection);
+      expect(folds.length).toBeGreaterThan(5);
+      for (const fold of folds) {
+        expect(JSON.stringify(fold.open)).toContain('in local.openRows');
+        expect(JSON.stringify(fold.onOpenChange)).toContain('"$toggleLocalIn":"openRows"');
+      }
+
+      const root = look(treeSection, (n) => (n.props as { value?: unknown } | undefined)?.value === KNOWLEDGE_ROOT)!;
+      const rootOpen = (openRows: string[]) =>
+        at(['canvas'], {}, { local: { openRows } })((root.props as { open: unknown }).open);
+      expect(rootOpen([])).toBe(false);
+      expect(rootOpen([KNOWLEDGE_ROOT])).toBe(true);
+      // Toggling is the one operation: the same list, the row's value.
+      expect((root.props as { onOpenChange: unknown }).onOpenChange).toEqual({
+        $toggleLocalIn: 'openRows',
+        value: KNOWLEDGE_ROOT,
+      });
+
+      const call = look(treeSection, (n) =>
+        JSON.stringify((n.props as { open?: unknown } | undefined)?.open ?? '').includes("'call|' + call.id"),
+      )!;
+      const callOpen = (openRows: string[]) =>
+        at(['canvas'], {}, { local: { openRows }, call: { id: 'call-1' } })((call.props as { open: unknown }).open);
+      expect(callOpen([])).toBe(false);
+      expect(callOpen(['call|call-1'])).toBe(true);
+    });
+
+    /*
       One list of classes, under Record types: the space's own and other apps', another app's carrying
       its namespace. WE's built-in classes are not in the tree; the space's settings lead to them.
     */
@@ -1649,7 +1696,6 @@ describe('the Coasys cartridge', () => {
         knowledgePlacements: placements,
         knowledgeFiled: filed,
         knowledgeLinks: links,
-        closedRows: [],
       };
       const recordTypes = { displays };
       const text = (prop: unknown, scope: Record<string, unknown>) =>

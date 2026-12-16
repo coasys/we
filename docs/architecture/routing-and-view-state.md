@@ -82,7 +82,8 @@ Semantics:
 **3. Preferences — how I like things → `persist` (device) or AgentSettings (agent).**
 Display density, collapsed rails, panel widths. A shared link must NOT impose
 these on its recipient, so they stay out of the URL. `persist: '<key>'` keeps
-them on the device (explicit namespaced key, e.g. `'cards.displayMode'`);
+them on the device, for the signed-in agent (explicit namespaced key, e.g. `'cards.displayMode'`, stored as
+`we-local:<did>:cards.displayMode`);
 promote to `AgentSettings` when a preference should follow the agent across
 devices.
 

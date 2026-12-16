@@ -40,7 +40,17 @@ export const showCanvas = (page) =>
 export const showFeed = (page) => pressRow(page, /^Feed\b/);
 
 /** The call's own page, from the call's row in the tree. The row is named for the call: "Call Live" while it runs. */
-export const openCallPage = (page, name = 'Call Live') => pressRow(page, name);
+export const openCallPage = async (page, name = 'Call Live') => {
+  // The tree starts closed: a call is a row of the Calls group, so the group is opened first (if it is not).
+  const calls = page
+    .locator('we-tree')
+    .filter({ has: page.getByRole('tree', { name: 'This space', exact: true }) })
+    .getByRole('treeitem', { name: /^Calls\b/ })
+    .first();
+  await calls.waitFor({ timeout: 60_000 });
+  if ((await calls.getAttribute('aria-expanded')) !== 'true') await calls.locator('[part="caret"]').click();
+  await pressRow(page, name);
+};
 
 /**
  * One of the call page's side drawers, by the label on the header's button: "Transcript" or
