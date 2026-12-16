@@ -38,7 +38,7 @@ const stamp = (value: unknown): string => {
 const text = (value: unknown): string =>
   (typeof value === 'string' ? value : '')
     .replace(/\\/g, '\\\\')
-    .replace(/;/g, '\;')
+    .replace(/;/g, '\\;')
     .replace(/,/g, '\\,')
     .replace(/\r?\n/g, '\\n');
 
