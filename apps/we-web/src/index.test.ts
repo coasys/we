@@ -1,19 +1,16 @@
 /**
- * The web entry's own part of the page: the corner `ad4m-connect` pins its settings button to.
+ * The web entry's own part of the page: which host it hands the base app, and that it draws no
+ * chrome of a third party's connect screen.
  *
- * The button is drawn only where AD4M Connect is what connects, which is a browser, and the host
- * publishes the room it takes so that no floating panel lands under it. The phone connects with its
- * key and draws no button, so it keeps the whole window.
+ * A browser's host signs in by address and password; the phone's logs in with its key. Either way the
+ * entry draws the base app once the host is chosen.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const entry = vi.hoisted(() => ({
   plugin: null as object | null,
-  reserve: vi.fn(),
   render: vi.fn(),
-  connectorLoaded: vi.fn(),
-  // What `chooseHost` was given to load the browser's connector with.
-  webConnector: null as null | (() => Promise<unknown>),
+  chosen: vi.fn(),
 }));
 
 vi.mock('solid-js/web', () => ({ render: entry.render, createComponent: () => null }));
@@ -23,16 +20,11 @@ vi.mock('@we/app-shell/solid', () => ({
   App: () => null,
   BaseBoot: () => null,
   PlatformProvider: () => null,
-  registerHostChromeReserve: entry.reserve,
 }));
 vi.mock('./platform/randomUuidPolyfill', () => ({}));
-vi.mock('./platform/ad4mConnector', () => {
-  entry.connectorLoaded();
-  return { ad4mConnector: {} };
-});
 vi.mock('./platform/chooseBaseHost', () => ({
-  chooseHost: async (parts: { plugin: object | null; webConnector: () => Promise<unknown> }) => {
-    entry.webConnector = parts.webConnector;
+  chooseHost: async (parts: { plugin: object | null }) => {
+    entry.chosen(parts.plugin);
     return {};
   },
 }));
@@ -53,36 +45,24 @@ async function boot() {
 
 describe('the web entry', () => {
   beforeEach(() => {
-    entry.reserve.mockClear();
     entry.render.mockClear();
-    entry.connectorLoaded.mockClear();
-    entry.webConnector = null;
+    entry.chosen.mockClear();
     vi.stubGlobal('document', { getElementById: () => null });
     vi.stubGlobal('HTMLElement', class {});
   });
 
-  it("reserves AD4M Connect's corner in a browser", async () => {
+  it("hands a browser's host no device key and draws the base app", async () => {
     entry.plugin = null;
     await boot();
-    expect(entry.reserve).toHaveBeenCalledWith('ad4m-connect', { bottom: 54 });
+    expect(entry.chosen).toHaveBeenCalledWith(null);
     expect(entry.render).toHaveBeenCalledTimes(1);
   });
 
-  it('reserves nothing in the phone app, which draws no such button', async () => {
-    entry.plugin = {};
+  it("hands the phone app's host its device key and draws the base app", async () => {
+    const plugin = {};
+    entry.plugin = plugin;
     await boot();
-    expect(entry.reserve).not.toHaveBeenCalled();
+    expect(entry.chosen).toHaveBeenCalledWith(plugin);
     expect(entry.render).toHaveBeenCalledTimes(1);
-  });
-
-  it('loads AD4M Connect for a browser only, when its host asks for the connector', async () => {
-    entry.plugin = {};
-    await boot();
-    expect(entry.connectorLoaded).not.toHaveBeenCalled();
-    entry.plugin = null;
-    await boot();
-    expect(entry.connectorLoaded).not.toHaveBeenCalled();
-    await entry.webConnector!();
-    expect(entry.connectorLoaded).toHaveBeenCalledTimes(1);
   });
 });

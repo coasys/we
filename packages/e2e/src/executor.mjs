@@ -150,7 +150,7 @@ export async function startExecutor({
 }
 
 /**
- * An account on a multi-user executor, signed in: what ad4m-connect's email and password screen ends
+ * An account on a multi-user executor, signed in: what the email and password sign-in ends
  * with. No email is sent, and none is needed: the admin client grants the account free access.
  */
 export async function signUp(executor, email, password = 'test123') {

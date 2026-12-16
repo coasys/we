@@ -3249,6 +3249,83 @@
       "group": "session",
       "kind": "state"
     },
+    "baseStore.thisComputer": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.myHosts": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.canAddByAddress": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.byAddress": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.setByAddress": {
+      "group": "session",
+      "kind": "action",
+      "ambient": true
+    },
+    "baseStore.byAddressError": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.byAddressBusy": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.useAddress": {
+      "group": "session",
+      "kind": "action"
+    },
+    "baseStore.directory": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.findHosts": {
+      "group": "session",
+      "kind": "action",
+      "ambient": true
+    },
+    "baseStore.pickListed": {
+      "group": "session",
+      "kind": "action"
+    },
+    "baseStore.hostedSignIn": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.signInEmail": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.setSignInEmail": {
+      "group": "session",
+      "kind": "action",
+      "ambient": true
+    },
+    "baseStore.passwordReady": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.submitEmail": {
+      "group": "session",
+      "kind": "action",
+      "ambient": true
+    },
+    "baseStore.submitPassword": {
+      "group": "session",
+      "kind": "action"
+    },
+    "baseStore.signInBack": {
+      "group": "session",
+      "kind": "action",
+      "ambient": true
+    },
     "baseStore.canAddHosts": {
       "group": "session",
       "kind": "state"

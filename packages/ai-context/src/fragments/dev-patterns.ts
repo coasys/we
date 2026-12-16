@@ -671,11 +671,9 @@ What the SDK and executor do around a subscription, so a watch can rely on it:
 
 ### Reading and registering shapes from \`@we/backend-ad4m\`
 
-Where the browser signs in through AD4M Connect, the \`PerspectiveProxy\` the app holds comes from the SDK
-copy bundled inside \`@coasys/ad4m-connect\`, not from the \`@coasys/ad4m\` this repo pins: an SDK fix
-reaches that path only when ad4m-connect republishes, so measure performance work there against that
-copy. The desktop's local executor and the phone's key login open an \`Ad4mClient\` from the pinned
-\`@coasys/ad4m\` themselves.
+Every path opens its \`Ad4mClient\` from the one \`@coasys/ad4m\` this repo pins: the browser's sign-in to a
+host by address (\`apps/we-web/src/platform/hostedConnector.ts\`), the desktop's local executor and the
+phone's key login. No copy of the SDK is bundled inside another package.
 
 The executor holds a shape registry per perspective. Read it with \`perspective.shapes(names?)\`: one
 call, one record per registered class (\`name\` is the local name of the target class, sorted by

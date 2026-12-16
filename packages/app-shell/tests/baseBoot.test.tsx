@@ -504,8 +504,13 @@ describe('BaseBoot', () => {
     // The press itself needs a trusted event (the base app's gesture gate), which jsdom cannot make:
     // what the drawn control invokes is read from the deployment's own base, and invoked as a press would.
     const connect = findNode(deploymentBase(SEED)!.template, (n) => n.id === 'base__connect');
-    const button = connect && findNode(connect, (n) => n.type === 'we-button' && n.children?.[0] === 'Try again');
-    expect(button?.props?.onClick).toEqual({ $invoke: 'weApp.start.retry' });
+    // The list of hosts has a "Try again" of its own (it asks the index); this is the one that retries the choice.
+    const buttons: Node[] = [];
+    findNode(connect, (n) => {
+      if (n.type === 'we-button' && n.children?.[0] === 'Try again') buttons.push(n);
+      return false;
+    });
+    expect(buttons.map((b) => b.props?.onClick)).toContainEqual({ $invoke: 'weApp.start.retry' });
     const before = reads;
     await store.retry();
     expect(reads).toBeGreaterThan(before);

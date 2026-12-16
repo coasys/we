@@ -237,7 +237,7 @@ shell (the shell contract, 0.7.0):
 
 weApp.start (WE's own we://app/start contract, 0.1.0; needs WE):
 - State:
-  - stage: 'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)
+  - stage: 'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'sign-in' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `sign-in` for a host's email and password (a browser), `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)
   - page: '' | 'settings' | 'devices' | 'security' — a page open over the stage. `settings` (the menu) is offered only where `canAddHosts`; `devices` lists the hosts (added and removed there, where `canAddHosts`) and the linked devices; `security` is read-only
   - hostKind: 'computer' | 'phone' | 'browser' — what this device is
   - brand: { name, mark } — the deployment’s name and mark (an image URL) for the header; templateStore is not there before a session
@@ -251,8 +251,18 @@ weApp.start (WE's own we://app/start contract, 0.1.0; needs WE):
   - devices: { keyId, label, subtitle, icon, thisDevice, master }[] — the devices the identity's private record names, read-only before a session: `label` 'This computer' / 'This phone', the record's name, or 'Unnamed device'; `master` 'Has master key', 'Master key sent' or empty
   - doors: { make, link, words } each { open: boolean, note: string } — the three ways in as this device offers them: `open` the door runs a step here, else `note` says why not ('A phone joins an identity made on a computer'). Draw a closed door disabled with its note, never hide it
   - signInFirst: 'create-account' | 'sign-in' | '' — on a desktop whose account is not made yet or is locked, no door can run: draw, in place of the doors, a button labelled 'Create account' or 'Sign in' that invokes signIn. Empty once the doors can run, and always on a phone or in a browser
-  - connections: { id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'connect' (the browser's AD4M Connect screen, which asks where; never on a phone). Coasys cloud and the hosting index are not in it until they exist: a template says so in its own words rather than listing them
-  - canAddHosts: boolean — this device lets the person add hosts before a session (the phone). Where it is false there is no Settings button; the browser keeps AD4M Connect
+  - connections: { id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'hosted' (a host reached by its address: `address` is set; in a browser, picking one without a session opens the sign-in). Hosts listed by the hosting index are not in it until one is picked
+  - thisComputer: { id, kind, label, detail, icon, chosen }[] — the rows of `connections` of kind 'this-device': the backend this computer runs, or empty where the device runs none. Draw it under 'This computer'
+  - myHosts: { id, kind, label, detail, icon, chosen }[] — the rows of `connections` other than this computer: hosts used before. Draw them under 'My hosts'
+  - canAddByAddress: boolean — this device reaches a host by its address and reads the hosting index; offer 'Add a host by address' and 'Find a host' while it is true
+  - byAddress: string — the address typed in 'Add a host by address'
+  - byAddressError: string — why the address was not taken, ready to show; empty otherwise
+  - byAddressBusy: boolean — an address is being checked
+  - directory: { state: 'idle' | 'loading' | 'listed' | 'offline', hosts: { address, label, detail, imageUrl }[] } — the hosting index's list for 'Find a host'. `detail` is the place and price (HF), empty for a host that gave neither: show the address then. `offline` when the index does not answer: say so and offer findHosts as 'Try again'
+  - hostedSignIn: { step, host, email, problem } | null — the sign-in to a host by email and password, on the base's 'sign-in' stage. `step` 'address' | 'checking' | 'email' | 'password' | 'create' | 'working' | 'signed-in'; `host` the host's name; `problem` words ready to show, or empty. Null where the device signs in with its key
+  - signInEmail: string — the email typed in the sign-in
+  - passwordReady: boolean — the password field has what the step needs: something typed, or on `create` a matching password of enough length. The password is typed in a CredentialField and is never state
+  - canAddHosts: boolean — this device keeps a list of hosts the person adds in Settings before a session (the phone). Where it is false there is no Settings button
   - hosts: { address, name }[] — the hosts the person added, shown on the devices page
   - hostAddress: string — the address typed in the add-host input
   - hostError: string — why the last host could not be added, ready to show; empty otherwise
@@ -262,6 +272,14 @@ weApp.start (WE's own we://app/start contract, 0.1.0; needs WE):
   - error: string — why the last step, read or connection failed, ready to show; empty otherwise
   - offlineReason: string — why the offline state is up: no network, or the place chosen could not be reached
 - Actions:
+  - setByAddress(address): the address input’s value
+  - useAddress(): "Add host" — takes the typed address and goes on to sign in to that host; a failure is `byAddressError`
+  - findHosts(): "Try again" — reads the hosting index again
+  - pickListed(address): picks a host of `directory.hosts` and goes on as for a typed address
+  - setSignInEmail(email): the sign-in email input’s value
+  - submitEmail(create?): "Continue" on the email step; with true, "Create account" for a new one
+  - submitPassword(): "Sign in" / "Create account" — uses the password typed once; a wrong one stays on the step with `hostedSignIn.problem`
+  - signInBack(): "Back" — one step back in the sign-in; from its first step, to the connection choice
   - setHostAddress(address): the add-host input’s value
   - addHost(): "Add host" — adds the typed address to the hosts; a failure is `hostError`
   - removeHost(address): "Remove" — forgets one of the hosts

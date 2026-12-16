@@ -42,6 +42,7 @@ import { createSignal, type JSX, onCleanup, onMount, Show, untrack } from 'solid
 
 import type { WeSeedFile } from '../../../types/seed';
 import App from '../App';
+import { credential } from '../credential';
 import { PlatformProvider } from '../providers/PlatformProvider';
 import { componentRegistry } from '../registries/componentRegistry';
 
@@ -194,6 +195,8 @@ export function BaseBoot(props: BaseBootProps): JSX.Element {
     takeFirst: !base,
     reactivity: solidReactivity,
     platform,
+    // The host's password field, which no template reads: a sign-in to a host by email needs it.
+    credential,
   });
   function back(reason: string, to: BaseHandBack) {
     setSession(null);
