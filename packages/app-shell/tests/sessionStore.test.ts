@@ -56,7 +56,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   function mount(
     session: AgentSessionPort,
-    options: { onUnlock?: (store: SessionStore) => Promise<void>; identity?: Record<string, unknown> } = {},
+    options: {
+      onUnlock?: (store: SessionStore) => Promise<void>;
+      identity?: Record<string, unknown>;
+      /** What the backend answers its start with, beside the ports: the client, `hosted`. */
+      init?: Record<string, unknown>;
+    } = {},
   ) {
     let store!: SessionStore;
     const firstScreen = createFirstScreen({ signal: reactivity.signal });
@@ -77,7 +82,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         store = createSessionStore({
           reactivity,
           platform: platform as never,
-          backend: { initialize: () => Promise.resolve({ client: {}, ports }) } as never,
+          backend: { initialize: () => Promise.resolve({ client: {}, ports, ...options.init }) } as never,
           credential,
           firstScreen,
           accountStore: { switchingTo: () => null, creating: () => false },
@@ -330,6 +335,83 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.bootState()).toBe('login');
     expect(store.me()).toBeUndefined();
     expect(store.identityCapabilities()).toEqual(NO_IDENTITY_CAPABILITIES);
+  });
+
+  describe('the credit gate', () => {
+    /** A client whose host account the test sets; `onInsufficientCredits` is there to be listened to. */
+    function hostedClient(remainingCredits: string, freeAccess = false) {
+      type Snapshot = { state: string; value: { remainingCredits: string; freeAccess: boolean; email: string } };
+      let snapshot: Snapshot = { state: 'fresh', value: { remainingCredits, freeAccess, email: 'a@example.org' } };
+      const listeners = new Set<(next: Snapshot) => void>();
+      return {
+        /** The host's account changes: everybody following it is told. */
+        credit(next: string) {
+          snapshot = { state: 'fresh', value: { ...snapshot.value, remainingCredits: next } };
+          for (const listener of [...listeners]) listener(snapshot);
+        },
+        agent: {
+          hostingUserInfo: () => ({
+            getSnapshot: () => snapshot,
+            subscribe: (listener: (next: Snapshot) => void) => {
+              listeners.add(listener);
+              return () => listeners.delete(listener);
+            },
+          }),
+        },
+        onInsufficientCredits: () => () => {},
+      };
+    }
+
+    it('is up for a hosted session with no credits, and never for the operator of a local executor', async () => {
+      const hosted = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
+        init: { client: hostedClient('0'), hosted: true },
+      });
+      await flush();
+      expect(hosted.store.creditGate()).toMatchObject({ balance: '0 HF', status: 'idle' });
+
+      for (const init of [{ client: hostedClient('0') }, { client: hostedClient('0'), hosted: false }]) {
+        const local = mount(agentSession({ hasAgent: true, unlocked: true }).port, { init });
+        await flush();
+        expect(local.store.creditGate()).toBeNull();
+      }
+    });
+
+    it('is down for a host that gives free access, and for a balance above zero', async () => {
+      for (const client of [hostedClient('0', true), hostedClient('3')]) {
+        const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
+          init: { client, hosted: true },
+        });
+        await flush();
+        expect(store.creditGate()).toBeNull();
+      }
+    });
+
+    it('holds the load after unlock until credits arrive', async () => {
+      const client = hostedClient('0');
+      // As composeStores starts the load: it waits on the gate before anything is asked of the host.
+      const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
+        init: { client, hosted: true },
+        onUnlock: (s) => s.whenCreditsAllow(),
+      });
+      await flush();
+      expect(store.creditGate()).not.toBeNull();
+      expect(store.bootState()).not.toBe('ready');
+
+      client.credit('5');
+      await flush();
+      expect(store.creditGate()).toBeNull();
+      expect(store.bootState()).toBe('ready');
+    });
+
+    it('is down again once the session is signed out', async () => {
+      const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
+        init: { client: hostedClient('0'), hosted: true },
+      });
+      await flush();
+      expect(store.creditGate()).not.toBeNull();
+      await store.logout();
+      expect(store.creditGate()).toBeNull();
+    });
   });
 
   it('a backend that cannot connect is kept as a boot error', async () => {

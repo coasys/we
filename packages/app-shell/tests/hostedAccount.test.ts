@@ -1,0 +1,425 @@
+/**
+ * The hosted account: when does a person on a host that charges have to add credits before the app
+ * starts, and what do the stores do while that is asked.
+ *
+ * The decision is a pure function of the account and whether the session is hosted, so it is tested
+ * as one; the rest runs the module over a fake SDK client whose live account the test moves.
+ * Run once under each engine (Solid, the test port, Vue).
+ */
+import type { ReactivityPort } from '@we/reactivity';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  ACCOUNT_READ_PATIENCE_MS,
+  createHostedAccount,
+  creditsOf,
+  gateOpens,
+  type HostedAccount,
+  type HostingAccount,
+  isCreditRefusal,
+  needsCredits,
+} from '../src/shared/connect/hostedAccount';
+import { createTestPlatform } from '../src/shared/platform/testPlatform';
+import { reactivityPorts } from './support/engines';
+
+const account = (over: Partial<HostingAccount> = {}): HostingAccount => ({
+  email: 'a@example.org',
+  remainingCredits: '0',
+  freeAccess: false,
+  ...over,
+});
+
+describe('the gate decision', () => {
+  it('stays down for a host that gives this person free access', () => {
+    expect(gateOpens({ hosted: true, account: account({ freeAccess: true }) })).toBe(false);
+  });
+  it('stays down for a paid account with credit', () => {
+    expect(gateOpens({ hosted: true, account: account({ remainingCredits: '12.5' }) })).toBe(false);
+  });
+  it('opens for a paid account with none left', () => {
+    expect(gateOpens({ hosted: true, account: account({ remainingCredits: '0' }) })).toBe(true);
+    expect(gateOpens({ hosted: true, account: account({ remainingCredits: '0.000000' }) })).toBe(true);
+    expect(gateOpens({ hosted: true, account: account({ remainingCredits: '-3' }) })).toBe(true);
+  });
+  it('stays down for unlimited credits', () => {
+    expect(gateOpens({ hosted: true, account: account({ remainingCredits: 'unlimited' }) })).toBe(false);
+    expect(gateOpens({ hosted: true, account: account({ remainingCredits: 'Unlimited' }) })).toBe(false);
+  });
+  it('never opens for a local operator session, whatever the account says', () => {
+    expect(gateOpens({ hosted: false, account: account() })).toBe(false);
+  });
+  it('does not open on a balance it cannot read, or on no account at all', () => {
+    expect(gateOpens({ hosted: true, account: account({ remainingCredits: 'soon' }) })).toBe(false);
+    expect(gateOpens({ hosted: true, account: null })).toBe(false);
+    expect(needsCredits(undefined)).toBe(false);
+  });
+  it('reads balances as numbers, unlimited as infinite, and nonsense as null', () => {
+    expect(creditsOf('3.25')).toBe(3.25);
+    expect(creditsOf('unlimited')).toBe(Infinity);
+    expect(creditsOf('')).toBeNull();
+    expect(creditsOf(undefined)).toBeNull();
+  });
+  it('recognises the executor’s refusal by its words, in whatever shape the error arrives', () => {
+    expect(isCreditRefusal(new Error('403: Insufficient compute credits'))).toBe(true);
+    expect(isCreditRefusal({ message: 'insufficient compute credits' })).toBe(true);
+    expect(isCreditRefusal('Insufficient compute credits')).toBe(true);
+    expect(isCreditRefusal(new Error('offline'))).toBe(false);
+    expect(isCreditRefusal(null)).toBe(false);
+  });
+});
+
+type Snapshot = { state: string; value: HostingAccount | undefined };
+
+/** A fake SDK client: a live account the test moves, and the calls the screen makes. */
+function fakeClient(first: Snapshot) {
+  let snapshot = first;
+  const listeners = new Set<(s: Snapshot) => void>();
+  const refusals = new Set<(error: unknown) => void>();
+  const calls = { wallet: [] as string[], payment: [] as string[] };
+  const behaviour = {
+    payment: async (amount: string): Promise<{ success: boolean; amountHOT: string }> => ({
+      success: true,
+      amountHOT: amount,
+    }),
+    wallet: async (_address: string): Promise<boolean> => true,
+  };
+  return {
+    calls,
+    behaviour,
+    listeners,
+    move(next: Snapshot) {
+      snapshot = next;
+      for (const listener of [...listeners]) listener(next);
+    },
+    refuse(error: unknown = new Error('Insufficient compute credits')) {
+      for (const listener of [...refusals]) listener(error);
+    },
+    client: {
+      agent: {
+        hostingUserInfo: () => ({
+          getSnapshot: () => snapshot,
+          subscribe: (listener: (s: Snapshot) => void) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+          },
+        }),
+        setHotWalletAddress: async (address: string) => {
+          calls.wallet.push(address);
+          return behaviour.wallet(address);
+        },
+        requestPayment: async (amount: string) => {
+          calls.payment.push(amount);
+          return behaviour.payment(amount);
+        },
+      },
+      onInsufficientCredits: (callback: (error: unknown) => void) => {
+        refusals.add(callback);
+        return () => refusals.delete(callback);
+      },
+    },
+  };
+}
+
+const fresh = (value: HostingAccount): Snapshot => ({ state: 'fresh', value });
+
+describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) => {
+  let reactivity: ReactivityPort;
+  let hosted: HostedAccount;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    reactivity = makePort();
+    hosted = createHostedAccount({ reactivity, timers: createTestPlatform().timers });
+  });
+  afterEach(() => {
+    hosted.detach();
+    vi.useRealTimers();
+  });
+
+  it('opens the gate for a hosted paid account with nothing, showing the balance in HF', () => {
+    const fake = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
+    hosted.attach(fake.client, true);
+    expect(hosted.view()).toEqual({ balance: '0 HF', walletAddress: 'hw-1', status: 'idle', message: '' });
+  });
+
+  it('stays down for free access, for credit, for unlimited and for a session that is not hosted', () => {
+    for (const given of [
+      account({ freeAccess: true }),
+      account({ remainingCredits: '4' }),
+      account({ remainingCredits: 'unlimited' }),
+    ]) {
+      hosted.attach(fakeClient(fresh(given)).client, true);
+      expect(hosted.view()).toBeNull();
+    }
+    hosted.attach(fakeClient(fresh(account())).client, false);
+    expect(hosted.view()).toBeNull();
+  });
+
+  it('closes when credits arrive, and opens again if they run out', () => {
+    const fake = fakeClient(fresh(account()));
+    hosted.attach(fake.client, true);
+    expect(hosted.view()).not.toBeNull();
+
+    fake.move(fresh(account({ remainingCredits: '10' })));
+    expect(hosted.view()).toBeNull();
+
+    fake.move(fresh(account({ remainingCredits: '0' })));
+    expect(hosted.view()).not.toBeNull();
+  });
+
+  it('closes when the host starts giving free access', () => {
+    const fake = fakeClient(fresh(account()));
+    hosted.attach(fake.client, true);
+    fake.move(fresh(account({ freeAccess: true })));
+    expect(hosted.view()).toBeNull();
+  });
+
+  describe('a refusal from the host (onInsufficientCredits)', () => {
+    it('opens the gate on an account that still reads as having credit', () => {
+      const fake = fakeClient(fresh(account({ remainingCredits: '0.5' })));
+      hosted.attach(fake.client, true);
+      expect(hosted.view()).toBeNull();
+
+      fake.refuse();
+      expect(hosted.view()?.balance).toBe('0.5 HF');
+    });
+
+    it('closes only once the balance has grown past what it was at the refusal', () => {
+      const fake = fakeClient(fresh(account({ remainingCredits: '0.5' })));
+      hosted.attach(fake.client, true);
+      fake.refuse();
+
+      fake.move(fresh(account({ remainingCredits: '0.5' })));
+      expect(hosted.view()).not.toBeNull();
+      fake.move(fresh(account({ remainingCredits: '3' })));
+      expect(hosted.view()).toBeNull();
+    });
+
+    it('is ignored when the host gives free access, and on a session that is not hosted', () => {
+      const free = fakeClient(fresh(account({ freeAccess: true })));
+      hosted.attach(free.client, true);
+      free.refuse();
+      expect(hosted.view()).toBeNull();
+
+      const local = fakeClient(fresh(account({ remainingCredits: '5' })));
+      hosted.attach(local.client, false);
+      local.refuse();
+      expect(hosted.view()).toBeNull();
+    });
+
+    it('is no longer listened to once the session is over', () => {
+      const fake = fakeClient(fresh(account({ remainingCredits: '5' })));
+      hosted.attach(fake.client, true);
+      hosted.detach();
+      fake.refuse();
+      expect(hosted.view()).toBeNull();
+      expect(fake.listeners.size).toBe(0);
+    });
+  });
+
+  describe('a store that was refused', () => {
+    it('is told to stay quiet while the gate is up, and runs again once, after it closes', async () => {
+      const fake = fakeClient(fresh(account()));
+      hosted.attach(fake.client, true);
+      const retry = vi.fn();
+
+      expect(hosted.refused(new Error('403 Insufficient compute credits'), 'profile:name', retry)).toBe(true);
+      // A second refusal of the same work replaces the first retry rather than adding one.
+      expect(hosted.refused(new Error('Insufficient compute credits'), 'profile:name', retry)).toBe(true);
+      expect(retry).not.toHaveBeenCalled();
+
+      fake.move(fresh(account({ remainingCredits: '8' })));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(retry).toHaveBeenCalledTimes(1);
+
+      fake.move(fresh(account({ remainingCredits: '9' })));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(retry).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not told to stay quiet about any other error, or on a session that is not hosted', () => {
+      hosted.attach(fakeClient(fresh(account())).client, true);
+      expect(hosted.refused(new Error('offline'), 'k', vi.fn())).toBe(false);
+
+      hosted.attach(fakeClient(fresh(account())).client, false);
+      expect(hosted.refused(new Error('Insufficient compute credits'), 'k', vi.fn())).toBe(false);
+    });
+
+    it('raises the gate when the refusal is the first sign of it', () => {
+      const fake = fakeClient(fresh(account({ remainingCredits: '2' })));
+      hosted.attach(fake.client, true);
+      expect(hosted.refused(new Error('Insufficient compute credits'), 'dataset:system', vi.fn())).toBe(true);
+      expect(hosted.view()).not.toBeNull();
+    });
+
+    it('does not run a retry for a session that ended before credits came', async () => {
+      const fake = fakeClient(fresh(account()));
+      hosted.attach(fake.client, true);
+      const retry = vi.fn();
+      hosted.refused(new Error('Insufficient compute credits'), 'k', retry);
+      hosted.detach();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(retry).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('whenAllowed, which the load after unlock waits on', () => {
+    it('resolves at once for a session that is not hosted', async () => {
+      hosted.attach(fakeClient(fresh(account())).client, false);
+      await expect(hosted.whenAllowed()).resolves.toBeUndefined();
+    });
+
+    it('resolves at once for an account with credit', async () => {
+      hosted.attach(fakeClient(fresh(account({ remainingCredits: '3' }))).client, true);
+      await expect(hosted.whenAllowed()).resolves.toBeUndefined();
+    });
+
+    it('waits while the gate is up, and resolves when credits arrive', async () => {
+      const fake = fakeClient(fresh(account()));
+      hosted.attach(fake.client, true);
+      let done = false;
+      void hosted.whenAllowed().then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(10);
+      expect(done).toBe(false);
+
+      fake.move(fresh(account({ remainingCredits: '2' })));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(done).toBe(true);
+    });
+
+    it('waits for the first read of the account, and starts without it when the host never answers', async () => {
+      const fake = fakeClient({ state: 'loading', value: undefined });
+      hosted.attach(fake.client, true);
+      let done = false;
+      void hosted.whenAllowed().then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(ACCOUNT_READ_PATIENCE_MS - 1);
+      expect(done).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(done).toBe(true);
+      expect(hosted.view()).toBeNull();
+    });
+
+    it('resolves when the session ends, so nothing waits on a gate that is gone', async () => {
+      hosted.attach(fakeClient(fresh(account())).client, true);
+      let done = false;
+      void hosted.whenAllowed().then(() => (done = true));
+      hosted.detach();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(done).toBe(true);
+    });
+  });
+
+  describe('topping up', () => {
+    it('saves the wallet address, asks the host for the payment, and says it is waiting', async () => {
+      const fake = fakeClient(fresh(account()));
+      hosted.attach(fake.client, true);
+
+      await hosted.topUp('hw-9', '10');
+
+      expect(fake.calls).toEqual({ wallet: ['hw-9'], payment: ['10'] });
+      expect(hosted.view()?.status).toBe('waiting');
+      expect(hosted.view()?.message).toContain('10 HF');
+    });
+
+    it('does not save an address the host already has', async () => {
+      const fake = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
+      hosted.attach(fake.client, true);
+      await hosted.topUp('hw-1', '5');
+      expect(fake.calls).toEqual({ wallet: [], payment: ['5'] });
+    });
+
+    it('is requesting while the host is asked, and asks once however often it is pressed', async () => {
+      const fake = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
+      let finish!: () => void;
+      fake.behaviour.payment = (amount) =>
+        new Promise((resolve) => {
+          finish = () => resolve({ success: true, amountHOT: amount });
+        });
+      hosted.attach(fake.client, true);
+
+      const first = hosted.topUp('hw-1', '5');
+      void hosted.topUp('hw-1', '5');
+      expect(hosted.view()?.status).toBe('requesting');
+      await vi.advanceTimersByTimeAsync(0);
+      finish();
+      await first;
+
+      expect(fake.calls.payment).toEqual(['5']);
+      expect(hosted.view()?.status).toBe('waiting');
+    });
+
+    it('shows the host’s own sentence when the request fails, unchanged', async () => {
+      const sentence = 'The host is still syncing the Unyt currency network…';
+      const fake = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
+      fake.behaviour.payment = async () => {
+        throw new Error(sentence);
+      };
+      hosted.attach(fake.client, true);
+
+      await hosted.topUp('hw-1', '5');
+
+      expect(hosted.view()).toMatchObject({ status: 'failed', message: sentence });
+    });
+
+    it('drops the transport prefix from the host’s sentence', async () => {
+      const fake = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
+      fake.behaviour.payment = async () => {
+        throw new Error('RPC error 500: That is not a HoloFuel wallet address.');
+      };
+      hosted.attach(fake.client, true);
+
+      await hosted.topUp('hw-1', '5');
+
+      expect(hosted.view()).toMatchObject({ status: 'failed', message: 'That is not a HoloFuel wallet address.' });
+    });
+
+    it('says so in plain words for a missing address, an unusable amount and a refused request', async () => {
+      const fake = fakeClient(fresh(account()));
+      hosted.attach(fake.client, true);
+
+      await hosted.topUp('  ', '5');
+      expect(hosted.view()).toMatchObject({ status: 'failed', message: 'Enter your HoloFuel wallet address.' });
+
+      await hosted.topUp('hw-1', 'lots');
+      expect(hosted.view()).toMatchObject({ status: 'failed', message: 'Enter an amount above 0.' });
+      await hosted.topUp('hw-1', '0');
+      expect(hosted.view()?.message).toBe('Enter an amount above 0.');
+
+      fake.behaviour.payment = async () => ({ success: false, amountHOT: '5' });
+      await hosted.topUp('hw-1', '5');
+      expect(hosted.view()).toMatchObject({
+        status: 'failed',
+        message: 'The host did not accept the payment request.',
+      });
+
+      fake.behaviour.wallet = async () => false;
+      await hosted.topUp('hw-2', '5');
+      expect(hosted.view()?.message).toBe('The host did not accept that wallet address.');
+    });
+
+    it('can be tried again after a failure, and the screen closes when the credits arrive', async () => {
+      const fake = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
+      fake.behaviour.payment = async () => {
+        throw new Error('The host is still syncing the Unyt currency network…');
+      };
+      hosted.attach(fake.client, true);
+      await hosted.topUp('hw-1', '5');
+      expect(hosted.view()?.status).toBe('failed');
+
+      fake.behaviour.payment = async (amount) => ({ success: true, amountHOT: amount });
+      await hosted.topUp('hw-1', '5');
+      expect(hosted.view()?.status).toBe('waiting');
+
+      fake.move(fresh(account({ remainingCredits: '5', hotWalletAddress: 'hw-1' })));
+      expect(hosted.view()).toBeNull();
+    });
+
+    it('does nothing while the gate is down', async () => {
+      const fake = fakeClient(fresh(account({ remainingCredits: '5' })));
+      hosted.attach(fake.client, true);
+      await hosted.topUp('hw-1', '5');
+      expect(fake.calls).toEqual({ wallet: [], payment: [] });
+    });
+  });
+});

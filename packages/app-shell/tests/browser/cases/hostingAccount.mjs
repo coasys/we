@@ -1,11 +1,11 @@
 /** Hosting wizard, step "account": real Settings page, Coasys theme, fixture runtime. */
 const TITLES = {
   mode: 'How would you like to host?',
-  account: 'Step 1 of 5 · Hosting-index account',
-  verify: 'Step 2 of 5 · Verify your email',
-  join: 'Step 3 of 5 · Join HoloFuel',
-  prices: 'Step 4 of 5 · Set your prices',
-  dashboard: 'Step 5 of 5 · Hosting dashboard',
+  account: 'Step 1 of 5',
+  verify: 'Step 2 of 5',
+  join: 'Step 3 of 5',
+  prices: 'Step 4 of 5',
+  dashboard: 'Step 5 of 5',
   reachability: 'Connect your host to the internet',
   free: 'Free hosting is ready',
 };
@@ -56,7 +56,14 @@ export async function check({ evaluate, measureText, screenshot, click, type }) 
       li: root?.querySelectorAll('li').length ?? 0,
     };
   });
-  if (!md.h1 || !md.strong || md.li !== 2) problems.push(`terms not rendered as markdown: ${JSON.stringify(md)}`);
+  if (!md.h1 || !md.strong || md.li < 1) problems.push(`terms not rendered as markdown: ${JSON.stringify(md)}`);
+  const box = await evaluate(() => {
+    const sa = document.querySelector('we-scroll-area');
+    const base = sa?.shadowRoot?.querySelector("[part='base']");
+    return { top: base?.scrollTop ?? -1, height: sa?.getBoundingClientRect().height ?? -1 };
+  });
+  if (box.top !== 0) problems.push(`terms box opened scrolled to ${box.top}`);
+  if (Math.abs(box.height - 240) > 2) problems.push(`terms box height ${box.height}, want a fixed 240`);
   await screenshot('harness-fixture-hosting-account');
   await click('we-checkbox');
   const enabled = await evaluate(

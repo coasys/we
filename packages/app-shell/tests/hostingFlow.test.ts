@@ -85,7 +85,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     let flow!: ReturnType<typeof createHosting>;
     cleanups.push(
       r.root(() => {
-        flow = createHosting({ reactivity: r, port: active, desktop, credential, index });
+        flow = createHosting({ reactivity: r, port: active, desktop, timers: globalThis, credential, index });
       }),
     );
     return { flow, node, index, credential, setActive };
@@ -95,7 +95,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     const probe = vi.spyOn(reachability, 'verifyHostingReachability').mockResolvedValue({
       https: 'https://host.example',
       wss: 'wss://host.example/api/v1/ws',
-      checkedAt: 1,
+      reach: 'public',
       scope: 'this-browser',
     });
     await flow.hostingSetEnabled(true);
@@ -103,7 +103,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     flow.hostingWizardContinue();
     expect(flow.hostingWizardStep()).toBe('reachability');
     await flow.hostingVerifyReachability('https://host.example');
-    expect(probe).toHaveBeenCalledWith('https://host.example');
+    expect(probe).toHaveBeenCalledWith('https://host.example', { timers: globalThis });
     expect(flow.hostingWizardStep()).toBe('reachability');
     flow.hostingWizardContinue();
     expect(flow.hostingWizardStep()).toBe('dashboard');
@@ -129,7 +129,12 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingSetFreeAccess(true);
     const pending = flow.hostingVerifyReachability('https://old.example');
     flow.hostingPublicUrlChanged('https://new.example');
-    complete({ https: 'https://old.example', wss: 'wss://old.example/api/v1/ws', checkedAt: 1, scope: 'this-browser' });
+    complete({
+      https: 'https://old.example',
+      wss: 'wss://old.example/api/v1/ws',
+      reach: 'public',
+      scope: 'this-browser',
+    });
     await pending;
     expect(flow.hostingReachabilityVerified()).toBe(false);
     expect(flow.hostingWizardStep()).toBe('reachability');
@@ -142,7 +147,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     vi.spyOn(reachability, 'verifyHostingReachability').mockResolvedValue({
       https: 'https://host.example',
       wss: 'wss://host.example/api/v1/ws',
-      checkedAt: 1,
+      reach: 'public',
       scope: 'this-browser',
     });
     await flow.hostingVerifyReachability('https://host.example');
@@ -394,6 +399,67 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     flow.hostingWizardEdit('mode');
     await flow.hostingSetFreeAccess(false);
     expect(flow.hostingWizardStep()).toBe('account');
+  });
+  it('does not keep the free-access progress after switching to paid mode', async () => {
+    const { flow, node } = mount();
+    await flow.hostingSetEnabled(true);
+    await flow.hostingSetFreeAccess(true);
+    expect(flow.hostingProgress()).toBe('Free access saved.');
+    flow.hostingWizardEdit('mode');
+    await flow.hostingSetFreeAccess(false);
+    expect(node.setFreeAccess).toHaveBeenLastCalledWith(false);
+    expect(flow.hostingProgress()).toBe('Paid mode saved.');
+    expect(flow.hostingProgress()).not.toContain('Free access');
+  });
+  it('verifies a private-network address but refuses to publish it to the index', async () => {
+    const { flow, index, credential } = mount();
+    vi.spyOn(reachability, 'verifyHostingReachability').mockResolvedValue({
+      https: 'https://host.lan:12001',
+      wss: 'wss://host.lan:12001/api/v1/ws',
+      reach: 'private',
+      scope: 'this-browser',
+    });
+    await flow.hostingSetEnabled(true);
+    await flow.hostingSetFreeAccess(true);
+    await flow.hostingVerifyReachability('https://host.lan:12001');
+    expect(flow.hostingReachabilityVerified()).toBe(true);
+    expect(flow.hostingReachabilityPrivate()).toBe(true);
+    expect(flow.hostingReachabilityOutcome()).toBe('success');
+    expect(flow.hostingReachabilityStatus()).toContain('private network');
+    const update = vi.spyOn(index, 'updateUrl').mockResolvedValue();
+    vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+    credential.set('password');
+    await flow.hostingLogin('host@example.org');
+    await flow.hostingUpdateListingUrl('My host');
+    expect(flow.hostingError()).toContain('private network');
+    expect(update).not.toHaveBeenCalled();
+  });
+  it('reports the reachability outcome through idle, checking, success and failure', async () => {
+    const { flow } = mount();
+    expect(flow.hostingReachabilityOutcome()).toBe('idle');
+    let fail = true;
+    vi.spyOn(reachability, 'verifyHostingReachability').mockImplementation(async () => {
+      if (fail) throw new Error('TLS failed');
+      return {
+        https: 'https://host.example',
+        wss: 'wss://host.example/api/v1/ws',
+        reach: 'public',
+        scope: 'this-browser',
+      };
+    });
+    await flow.hostingSetEnabled(true);
+    await flow.hostingSetFreeAccess(true);
+    await flow.hostingVerifyReachability('https://host.example');
+    expect(flow.hostingReachabilityOutcome()).toBe('failure');
+    expect(flow.hostingReachabilityStatus()).toContain('TLS failed');
+    // The status line is this step's error surface; the shared error stays empty.
+    expect(flow.hostingError()).toBe('');
+    fail = false;
+    await flow.hostingVerifyReachability('https://host.example');
+    expect(flow.hostingReachabilityOutcome()).toBe('success');
+    flow.hostingPublicUrlChanged('https://other.example');
+    expect(flow.hostingReachabilityOutcome()).toBe('idle');
+    expect(flow.hostingReachabilityPrivate()).toBe(false);
   });
   it('keeps independent load errors on their own step and does not break free hosting', async () => {
     const { flow, node } = mount();

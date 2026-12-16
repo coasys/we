@@ -797,6 +797,16 @@ export const storeEntries: StoreEntry[] = [
       doors: { type: 'object' },
       signInFirst: { type: 'string' },
       connections: { type: 'array', properties: ['id', 'kind', 'label', 'detail', 'icon', 'chosen'] },
+      thisComputer: { type: 'array', properties: ['id', 'kind', 'label', 'detail', 'icon', 'chosen'] },
+      myHosts: { type: 'array', properties: ['id', 'kind', 'label', 'detail', 'icon', 'chosen'] },
+      canAddByAddress: { type: 'boolean' },
+      byAddress: { type: 'string' },
+      byAddressError: { type: 'string' },
+      byAddressBusy: { type: 'boolean' },
+      directory: { type: 'object', properties: ['state', 'hosts'] },
+      hostedSignIn: { type: 'object', properties: ['step', 'host', 'email', 'problem'] },
+      signInEmail: { type: 'string' },
+      passwordReady: { type: 'boolean' },
       busy: { type: 'boolean' },
       lastOutcome: { type: 'string' },
       error: { type: 'string' },
@@ -813,6 +823,14 @@ export const storeEntries: StoreEntry[] = [
       'showConnections',
       'openPage',
       'closePage',
+      'setByAddress',
+      'useAddress',
+      'findHosts',
+      'pickListed',
+      'setSignInEmail',
+      'submitEmail',
+      'submitPassword',
+      'signInBack',
     ],
   },
   {
@@ -1295,6 +1313,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'BackendAccountInfo | undefined — this agent\'s account with that node (email, remainingCredits, walletAddress, freeAccess). Check freeAccess before showing a balance: on a free node the credit figure means nothing and "0" reads as an account that has run dry',
       isGuest:
         'boolean — this identity was minted for somebody who arrived on a guest invite link rather than chosen by them. NOT the same question as `host`: an ordinary member of a hosted deployment has a host and is not a guest. Read it where the app explains itself to the person using it — why it is asking for a name, what "log out" would mean for an identity with no other way back',
+      creditGate:
+        "{ balance, walletAddress, status, message } | null — the host's own 'Add credits to start' screen's state: set while a hosted session on a paid host has no credits, null otherwise. Host chrome only (weApp.chrome.creditGate); nothing a template draws may read or answer it, since money is asked for there",
       identityCapabilities:
         'IdentityCapabilities — what the backend in use can do with the person\'s identity beyond this session, one boolean per part of Settings: password, passkey, masterKey, recoveryWords, keyLog, export, logOutEverywhere, deleteAccount, devices, linkDevice, switchDevice, plan, billing. All false until a backend reports otherwise, and all false on a backend with no identity support. Gate an identity control on its own flag rather than hiding the section — the kit\'s comingSoon fragment draws it greyed out with a "Coming soon" tag until the flag turns true',
       devFeatures:
@@ -1311,6 +1331,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'shows or hides developer affordances for this device. Takes the value a switch emits, so pass `event.detail` bare — wrapping it in another token would resolve at render time and send a constant. Cannot turn them ON in a production build; the build is the ceiling. Gate the control that calls this on devFeatures, NOT on devTools — gating the way to the switch on the switch makes turning it off a one-way door',
     },
     actions: {
+      topUp:
+        '(address: string, amount: string): saves the wallet address when it changed, then asks the host for a payment of that many HoloFuel. Never rejects: the outcome is in creditGate.status and creditGate.message. Host chrome only (weApp.chrome.topUp)',
       submitSignIn:
         "(action: string, values?: Record<string, unknown>): answers the current sign-in step (session.signIn) with one of its actions' ids and the values of its non-password fields by name. Ends done, or refused with why 'no-step', 'invalid' or 'failed' — handle it in onRefused with result.message. The password is read from the host's own field, never passed",
       unlock:
@@ -1384,6 +1406,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'string — result of the last public URL check (empty before any check); shown in the reachability step',
       hostingReachabilityVerified:
         'boolean — the entered public URL answered over HTTPS and WSS; gates continuing past the reachability step',
+      hostingReachabilityPrivate:
+        'boolean — the verified URL is reachable on a private network only (loopback, RFC1918, tailnet/local names); it can be probed but must not be published to the index',
+      hostingReachabilityOutcome:
+        "'idle' | 'checking' | 'success' | 'failure' — where the last reachability check stands; the step draws a status from it",
 
       canManageTrust: 'boolean — gate the trusted-agents section on this',
       canManageNetwork: 'boolean — gate the peer-network section on this',
@@ -2280,10 +2306,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   baseStore: {
     state: {
       stage:
-        "'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)",
+        "'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'sign-in' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `sign-in` for a host's email and password (a browser), `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)",
       page: "'' | 'settings' | 'devices' | 'security' — a page open over the stage. `settings` (the menu) is offered only where `canAddHosts`; `devices` lists the hosts (added and removed there, where `canAddHosts`) and the linked devices; `security` is read-only",
       canAddHosts:
-        'boolean — this device lets the person add hosts before a session (the phone). Where it is false there is no Settings button; the browser keeps AD4M Connect',
+        'boolean — this device keeps a list of hosts the person adds in Settings before a session (the phone). Where it is false there is no Settings button',
       hosts: '{ address, name }[] — the hosts the person added, shown on the devices page',
       hostAddress: 'string — the address typed in the add-host input',
       hostError: 'string — why the last host could not be added, ready to show; empty otherwise',
@@ -2308,7 +2334,23 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       signInFirst:
         "'create-account' | 'sign-in' | '' — on a desktop whose account is not made yet or is locked, no door can run: draw, in place of the doors, a button labelled 'Create account' or 'Sign in' that invokes signIn. Empty once the doors can run, and always on a phone or in a browser",
       connections:
-        "{ id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'connect' (the browser's AD4M Connect screen, which asks where; never on a phone). Coasys cloud and the hosting index are not in it until they exist: a template says so in its own words rather than listing them",
+        "{ id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'hosted' (a host reached by its address: `address` is set; in a browser, picking one without a session opens the sign-in). Hosts listed by the hosting index are not in it until one is picked",
+      thisComputer:
+        "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` of kind 'this-device': the backend this computer runs, or empty where the device runs none. Draw it under 'This computer'",
+      myHosts:
+        "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` other than this computer: hosts used before. Draw them under 'My hosts'",
+      canAddByAddress:
+        "boolean — this device reaches a host by its address and reads the hosting index; offer 'Add a host by address' and 'Find a host' while it is true",
+      byAddress: "string — the address typed in 'Add a host by address'",
+      byAddressError: 'string — why the address was not taken, ready to show; empty otherwise',
+      byAddressBusy: 'boolean — an address is being checked',
+      directory:
+        "{ state: 'idle' | 'loading' | 'listed' | 'offline', hosts: { address, label, detail, imageUrl }[] } — the hosting index's list for 'Find a host'. `detail` is the place and price (HF), empty for a host that gave neither: show the address then. `offline` when the index does not answer: say so and offer findHosts as 'Try again'",
+      hostedSignIn:
+        "{ step, host, email, problem } | null — the sign-in to a host by email and password, on the base's 'sign-in' stage. `step` 'address' | 'checking' | 'email' | 'password' | 'create' | 'working' | 'signed-in'; `host` the host's name; `problem` words ready to show, or empty. Null where the device signs in with its key",
+      signInEmail: 'string — the email typed in the sign-in',
+      passwordReady:
+        'boolean — the password field has what the step needs: something typed, or on `create` a matching password of enough length. The password is typed in a CredentialField and is never state',
       busy: 'boolean — an identity step or a connection is under way',
       lastOutcome: "'done' | 'cancelled' | 'failed' | '' — how the last identity step ended",
       error: 'string — why the last step, read or connection failed, ready to show; empty otherwise',
@@ -2335,6 +2377,16 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       setHostAddress: '(address): the add-host input’s value',
       addHost: '(): "Add host" — adds the typed address to the hosts; a failure is `hostError`',
       removeHost: '(address): "Remove" — forgets one of the hosts',
+      setByAddress: '(address): the address input’s value',
+      useAddress:
+        '(): "Add host" — takes the typed address and goes on to sign in to that host; a failure is `byAddressError`',
+      findHosts: '(): "Try again" — reads the hosting index again',
+      pickListed: '(address): picks a host of `directory.hosts` and goes on as for a typed address',
+      setSignInEmail: '(email): the sign-in email input’s value',
+      submitEmail: '(create?): "Continue" on the email step; with true, "Create account" for a new one',
+      submitPassword:
+        '(): "Sign in" / "Create account" — uses the password typed once; a wrong one stays on the step with `hostedSignIn.problem`',
+      signInBack: '(): "Back" — one step back in the sign-in; from its first step, to the connection choice',
     },
   },
   deviceStore: {

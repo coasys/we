@@ -58,6 +58,10 @@ export interface RuntimeStore {
   canManageHosting: Accessor<boolean>;
   hostingReachabilityStatus: Accessor<string>;
   hostingReachabilityVerified: Accessor<boolean>;
+  /** The verified URL is reachable on a private network only; it must not be published to the index. */
+  hostingReachabilityPrivate: Accessor<boolean>;
+  /** Where the last reachability check stands: idle, checking, success or failure. */
+  hostingReachabilityOutcome: Accessor<'idle' | 'checking' | 'success' | 'failure'>;
   hostingPublicUrlChanged: (input: string) => void;
   hostingVerifyReachability: (input: string) => Promise<void>;
   hostingUpdateListingUrl: (name?: string, description?: string, location?: string) => Promise<void>;
@@ -268,7 +272,7 @@ export interface RuntimeStoreDeps {
   reactivity: ReactivityPort;
   toasts: Pick<Toasts, 'success' | 'error'>;
   /** The host's hold on the backend it starts, where it starts one, and the clipboard. */
-  platform: Pick<PlatformAdapter, 'executor' | 'copyText'> & Partial<Pick<PlatformAdapter, 'platform'>>;
+  platform: Pick<PlatformAdapter, 'executor' | 'copyText' | 'timers'> & Partial<Pick<PlatformAdapter, 'platform'>>;
   credential?: Credential;
   sessionStore: RuntimeSession;
   shellStore: RuntimeShell;
@@ -321,6 +325,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     reactivity,
     port: () => runtime()?.hosting,
     desktop: platform.platform === 'electron' || platform.platform === 'tauri',
+    timers: platform.timers,
     credential: deps.credential,
   });
   const consent = createRuntimeConsent({ reactivity, calls, runtime, prompts, access });

@@ -26,6 +26,9 @@ import type {
 } from '@we/backend-shared';
 
 import type { BackendConnector } from '../backend';
+import { addressHost, type DirectoryDeps, parseHostAddress, readHostDirectory } from '../connect/hostDirectory';
+import { problemWords } from '../connect/hostedSignIn';
+import { DEFAULT_HOSTING_INDEX } from '../hosting/indexClient';
 import type { BaseConnection, BaseExecutor, BaseExecutorState, BaseHost, BaseIdentitySource } from './baseHost';
 
 /** A desktop shell's custody service: `State` is its public state as it answers it. */
@@ -45,6 +48,8 @@ export interface DesktopCustody<State> {
 export interface DesktopServers {
   list(): Promise<{ servers: { address: string; name: string }[]; serving: string | null }>;
   choose(address: string | null): Promise<void>;
+  /** Lists a server by its address; absent where the shell takes none from the base app. */
+  add?(server: { address: string; name: string }): Promise<void>;
 }
 
 export interface DesktopHostOptions<State> {
@@ -59,6 +64,10 @@ export interface DesktopHostOptions<State> {
   /** The connector to this computer's executor. */
   local: BackendConnector;
   servers?: DesktopServers;
+  /** What reads the hosting index: the page's `fetch` and timers by default. */
+  directory?: DirectoryDeps;
+  /** The hosting index's address; the build network's by default. */
+  index?: string;
 }
 
 /** How a desktop shell reports its executor: asked, heard, and tried again, all asynchronously. */
@@ -205,25 +214,54 @@ export function serverUnreachable(error: unknown): boolean {
   );
 }
 
+/** The page's own `fetch` and timers: a desktop shell's renderer has both. */
+function globalDirectoryDeps(): DirectoryDeps {
+  return {
+    fetch: (input, init) => fetch(input, init),
+    timers: { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (id) => clearTimeout(id as never) },
+  };
+}
+
+/** A server the account was given, as a row of the choice. */
+export function serverConnection(server: { address: string; name: string }): BaseConnection {
+  return {
+    id: `${SERVER_PREFIX}${server.address}`,
+    kind: 'server',
+    label: server.name || server.address,
+    detail: server.address,
+    address: server.address,
+  };
+}
+
 export function desktopBaseHost<State>(options: DesktopHostOptions<State>): BaseHost {
   const servers = options.servers;
+  const add = servers?.add ? (server: { address: string; name: string }) => servers.add!(server) : undefined;
   return {
     kind: 'computer',
     ...(options.custody
       ? { identity: custodyIdentitySource(options.custody, options.readCustody, options.readAgent) }
       : {}),
     ...(options.executor ? { executor: options.executor } : {}),
+    // A host by its address is a server of the account: this computer's executor signs in to it with
+    // its device key, so the row is added to the account's list and picked like any other.
+    ...(add
+      ? {
+          hosted: {
+            directory: () =>
+              readHostDirectory(options.index ?? DEFAULT_HOSTING_INDEX, options.directory ?? globalDirectoryDeps()),
+            async addByAddress(typed: string) {
+              const parsed = parseHostAddress(typed);
+              if (parsed.problem) throw new Error(problemWords(parsed.problem, typed));
+              const server = { address: parsed.address, name: addressHost(parsed.address) };
+              await add(server);
+              return serverConnection(server);
+            },
+          },
+        }
+      : {}),
     connections: async () => {
       const listed = servers ? (await servers.list()).servers : [];
-      return [
-        THIS_COMPUTER_CONNECTION,
-        ...listed.map((s): BaseConnection => ({
-          id: `${SERVER_PREFIX}${s.address}`,
-          kind: 'server',
-          label: s.name || s.address,
-          detail: s.address,
-        })),
-      ];
+      return [THIS_COMPUTER_CONNECTION, ...listed.map(serverConnection)];
     },
     connector: async (connection, how) => {
       /*

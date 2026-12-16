@@ -15,7 +15,7 @@ identity here, link to one, or use the 12 words), and the connection choice list
 in Settings → Devices (and a `we-phone/key-host` an older install kept; both are kept as `https://` origin and
 path, so one host is listed once). The join page asks for no host. The first run has no "Skip for now" on the phone: with no identity it
 could sign in to no host. A host address is `https://` only, as the release build allows no cleartext.
-AD4M Connect is not on the phone. With no network it shows the offline screen
+The phone has no email sign-in: it signs in with its key. With no network it shows the offline screen
 rather than a connect screen that cannot answer. WE's app mounts in the same page once a connection
 is chosen.
 
@@ -50,8 +50,8 @@ nothing builds it.
 
 ## How the phone connects
 
-Through a host the person adds in **Settings → Devices** (an address; the person's own executor too),
-signed in to with the device key. There is no AD4M Connect on the phone.
+Through a host the person adds by address on the connection choice or in **Settings → Devices** (the
+person's own executor too), signed in to with the device key. The phone has no email sign-in.
 The executor must be reachable over `https`/`wss` with a certificate the phone trusts. The release
 build allows no cleartext (`android/app/src/main/res/xml/network_security_config.xml`).
 

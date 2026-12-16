@@ -24,6 +24,8 @@
 - [Embedding External Apps](guides/embedding-external-apps.md): running an existing web app inside WE, and connecting it safely
 
 - [Desktop hosting](guides/hosting.md): Run this computer as a HoloFuel host from Settings
+- [Hosting connectivity](guides/hosting-connectivity.md): TLS, tunnels and checking a host
+- [Hosting end-to-end walkthrough](guides/hosting-e2e-2026-12-14.md): testing the hosting and payment flow
 
 ## Contributing
 

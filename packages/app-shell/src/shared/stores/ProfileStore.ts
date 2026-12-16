@@ -166,7 +166,10 @@ export interface ProfileStoreDeps {
   credential: Pick<Credential, 'confirmed' | 'touch' | 'read'>;
   /** What a failed write says, and where a module's `notify` lands. */
   toasts: Toasts;
-  sessionStore: Pick<SessionStore, 'me' | 'ownDids' | 'backendPorts' | 'bootState' | 'createAgent' | 'finishSetup'>;
+  sessionStore: Pick<
+    SessionStore,
+    'me' | 'ownDids' | 'backendPorts' | 'bootState' | 'createAgent' | 'finishSetup' | 'creditGate' | 'creditRefusal'
+  >;
   modelAdminStore: Pick<ModelAdminStore, 'openAiStep'>;
   accountStore: Pick<AccountStore, 'syncDisplay'>;
   /** How a picture is scaled down and encoded before it is stored, and the clock a retry is timed on. */
@@ -445,6 +448,8 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStoreWithLend
   const needsName = memo(() => {
     if (namePromptDismissed()) return false;
     if (session.bootState() !== 'ready') return false;
+    // The credit screen is the one question while it is up; the name is asked after it.
+    if (session.creditGate()) return false;
     if (!ownProfileLoaded()) return false;
     const mine = ownProfile();
     return !mine || (!mine.firstName && !mine.lastName && !mine.handle);
@@ -678,12 +683,18 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStoreWithLend
     const trimmed = name.trim();
     if (!trimmed) return;
     dismissNamePrompt();
-    try {
-      await updateOwnProfile({ firstName: trimmed });
-    } catch (err) {
-      console.error('ProfileStore: could not publish the name from the prompt', err);
-      toasts.error('Your name did not save. You can set it in your profile.');
-    }
+    const publish = async (): Promise<void> => {
+      try {
+        await updateOwnProfile({ firstName: trimmed });
+      } catch (err) {
+        // A host that charges refused for want of credits: the credit screen says so, and the name is
+        // published once it comes down. No toast of ours over the top of it.
+        if (session.creditRefusal(err, 'profile:name', publish)) return;
+        console.error('ProfileStore: could not publish the name from the prompt', err);
+        toasts.error('Your name did not save. You can set it in your profile.');
+      }
+    };
+    await publish();
   }
 
   async function setPendingAvatar(file: File): Promise<void> {

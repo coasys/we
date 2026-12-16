@@ -71,6 +71,17 @@ transcription per word. Suggested rates are 0 HOT per link, 0.01 per transcripti
 embedding token and 0.05 per LLM token. They save only on request. The editor separately shows actual
 unsaved executor defaults (0.25 per link, zero per model). No arbitrary/unmetered operation editor.
 
+## What a person with no credits sees
+
+On a paid host, an account with a zero balance cannot publish a name or create a space: the executor
+refuses every such call with "Insufficient compute credits". The app does not show those refusals.
+It shows one screen, **Add credits to start**, with the balance, the wallet address on record, an
+amount (5, 10, 25 or 50 HF, or typed) and **Top up**, which asks the host for a payment
+(`requestPayment`). The host's own sentence about the Unyt network still syncing is shown as it
+comes. The screen closes by itself when the balance grows, and the name prompt and spaces then load.
+**Choose another host** signs out. A host that gives a person free access, and a balance of
+`unlimited`, never show it. See `docs/architecture/protected-pieces.md`.
+
 ## Screenshots
 
 Screenshots are deterministic fixtures of each wizard step inside the real **Settings** layout,

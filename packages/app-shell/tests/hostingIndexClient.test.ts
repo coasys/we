@@ -50,6 +50,14 @@ describe('HostingIndexClient', () => {
     expect(body.has('rates')).toBe(false);
     expect(body.has('aiModels')).toBe(false);
   });
+  it('refuses to publish a private-network address', async () => {
+    const { c, fetch } = client(json(200, {}));
+    await expect(c.updateUrl(s, 'https://host.lan:12001')).rejects.toThrow('private network');
+    await expect(c.updateUrl(s, 'https://192.168.1.10')).rejects.toThrow('private network');
+    await expect(c.updateUrl(s, 'https://joshs-macbook-pro.tail300736.ts.net')).rejects.toThrow('private network');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('rejects a blank profile name without publishing', async () => {
     const { c, fetch } = client();
     await expect(c.updateUrl(s, 'https://host.example', { name: ' ', description: '', location: '' })).rejects.toThrow(

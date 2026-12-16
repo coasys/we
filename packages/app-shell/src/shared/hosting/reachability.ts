@@ -1,7 +1,60 @@
+import type { PlatformTimers } from '../platform/port';
+
 /** Credential-free connectivity probe. This browser's view is not an independent internet check. */
 export interface HostingPublicEndpoint {
   https: string;
   wss: string;
+  /**
+   * `private` addresses (loopback, RFC1918, link-local, CGNAT, tailnet/local names, single-label
+   * hosts) can be probed so a host can be tested on a private network, but they must never be
+   * published to the public index. A browser cannot see that a public-looking name resolves to a
+   * private address, so `public` is a statement about the name, not about where it points.
+   */
+  reach: 'private' | 'public';
+}
+
+function isPrivateIpv4(host: string): boolean {
+  const parts = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host)?.slice(1).map(Number);
+  if (!parts) return false;
+  const [a, b] = parts;
+  return (
+    a === 0 || // "this network", 0.0.0.0
+    a >= 224 || // multicast and reserved: never a host on the internet
+    a === 127 || // loopback
+    a === 10 || // RFC1918
+    (a === 172 && b >= 16 && b <= 31) || // RFC1918
+    (a === 192 && b === 168) || // RFC1918
+    (a === 169 && b === 254) || // link-local
+    (a === 100 && b >= 64 && b <= 127) // CGNAT 100.64.0.0/10
+  );
+}
+
+function isPrivateIpv6(host: string): boolean {
+  const h = host.replace(/^\[|\]$/g, '');
+  if (!h.includes(':')) return false;
+  if (h === '::1' || h === '::') return true; // loopback and unspecified
+  const first = parseInt(h.split(':')[0] || '0', 16);
+  if ((first >= 0xfc00 && first <= 0xfdff) || (first >= 0xfe80 && first <= 0xfebf)) return true; // ULA, link-local
+  // IPv4-mapped ::ffff:a.b.c.d arrives hex-encoded, e.g. ::ffff:7f00:1.
+  const mapped = /^::ffff:([0-9a-f]+):([0-9a-f]+)$/i.exec(h);
+  if (mapped) {
+    const hi = parseInt(mapped[1], 16);
+    const lo = parseInt(mapped[2], 16);
+    return isPrivateIpv4(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+  }
+  return false;
+}
+
+const PRIVATE_NAME_SUFFIXES = ['.localhost', '.local', '.internal', '.lan', '.home.arpa', '.ts.net'];
+
+/** Loopback, RFC1918, link-local, CGNAT, private IPv6 and local-only names are `private`. */
+function endpointReach(host: string): 'private' | 'public' {
+  const name = host.toLowerCase().replace(/\.$/, '');
+  if (name.includes(':')) return isPrivateIpv6(name) ? 'private' : 'public';
+  if (name === 'localhost' || !name.includes('.') || PRIVATE_NAME_SUFFIXES.some((s) => name.endsWith(s)))
+    return 'private';
+  if (isPrivateIpv4(name)) return 'private';
+  return 'public';
 }
 
 export function hostingPublicEndpoint(input: string): HostingPublicEndpoint {
@@ -15,25 +68,6 @@ export function hostingPublicEndpoint(input: string): HostingPublicEndpoint {
     throw new Error('Use HTTPS or WSS without credentials, query parameters or a fragment.');
   }
   const host = url.hostname.toLowerCase();
-  const ipv4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host)?.slice(1).map(Number);
-  if (
-    !host.includes('.') ||
-    host.endsWith('.localhost') ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal') ||
-    host.includes(':') ||
-    (ipv4 &&
-      (ipv4[0] === 0 ||
-        ipv4[0] === 10 ||
-        ipv4[0] === 127 ||
-        ipv4[0] >= 224 ||
-        (ipv4[0] === 169 && ipv4[1] === 254) ||
-        (ipv4[0] === 172 && ipv4[1] >= 16 && ipv4[1] <= 31) ||
-        (ipv4[0] === 192 && ipv4[1] === 168) ||
-        (ipv4[0] === 100 && ipv4[1] >= 64 && ipv4[1] <= 127)))
-  ) {
-    throw new Error('Use a public DNS name or public IPv4 address, not a local/private address.');
-  }
   // Match Ad4mClient: the executor lives at the origin; WS RPC lives at /api/v1/ws.
   if (!['', '/', '/api/v1/ws', '/api/v1/ws/'].includes(url.pathname)) {
     throw new Error('Use the executor origin or its /api/v1/ws endpoint, without a proxy path prefix.');
@@ -43,7 +77,7 @@ export function hostingPublicEndpoint(input: string): HostingPublicEndpoint {
   const https = url.origin;
   url.protocol = 'wss:';
   url.pathname = '/api/v1/ws';
-  return { https, wss: url.toString() };
+  return { https, wss: url.toString(), reach: endpointReach(host) };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -51,17 +85,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export interface HostingProbeOptions {
+  /** The platform's timers: a store reads no runtime clock of its own. */
+  timers: PlatformTimers;
   fetch?: typeof globalThis.fetch;
   openSocket?: (url: string) => WebSocket;
   timeoutMs?: number;
 }
 
 /** No admin/index/user token is ever sent to the operator-entered endpoint. */
-export async function verifyHostingReachability(input: string, options: HostingProbeOptions = {}) {
+export async function verifyHostingReachability(input: string, options: HostingProbeOptions) {
+  const { timers } = options;
   const endpoint = hostingPublicEndpoint(input);
   const timeoutMs = options.timeoutMs ?? 10000;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = timers.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await (options.fetch ?? globalThis.fetch)(`${endpoint.https}/`, {
       credentials: 'omit',
@@ -79,16 +116,19 @@ export async function verifyHostingReachability(input: string, options: HostingP
       `HTTPS check failed. Check certificate, DNS, firewall and browser CORS access. ${error instanceof Error ? error.message : ''}`,
     );
   } finally {
-    clearTimeout(timer);
+    timers.clearTimeout(timer);
   }
   await new Promise<void>((resolve, reject) => {
     const socket = (options.openSocket ?? ((url) => new WebSocket(url)))(endpoint.wss);
-    const timer = setTimeout(() => finish(new Error('WSS check timed out. Enable WebSocket forwarding.')), timeoutMs);
+    const timer = timers.setTimeout(
+      () => finish(new Error('WSS check timed out. Enable WebSocket forwarding.')),
+      timeoutMs,
+    );
     let done = false;
     function finish(error?: Error) {
       if (done) return;
       done = true;
-      clearTimeout(timer);
+      timers.clearTimeout(timer);
       socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
       socket.close();
       if (error) reject(error);
@@ -108,5 +148,5 @@ export async function verifyHostingReachability(input: string, options: HostingP
     socket.onclose = () =>
       finish(new Error('WSS closed before an RPC answer. Check anonymous access and proxy settings.'));
   });
-  return { ...endpoint, checkedAt: Date.now(), scope: 'this-browser' as const };
+  return { ...endpoint, scope: 'this-browser' as const };
 }

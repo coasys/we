@@ -195,6 +195,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     credential,
     firstScreen,
     accountStore,
+    prompts,
   });
   // Straight after the session: it reads only the port bundle, and its consent subscription must be
   // live before anything can mount an embedded app that asks for credentials.
@@ -857,6 +858,13 @@ export function startBoot({
 
   session.onSessionUnlocked(async () => {
     if (!session.lifecycle()) return;
+
+    /*
+      A paid host with nothing left to spend: the "Add credits to start" screen is up, and nothing is
+      loaded until the credit arrives — every read below would be refused, and each store would then
+      have its own error to show. A session that is not hosted, or is free, goes straight on.
+    */
+    await session.whenCreditsAllow();
 
     /*
       One list read, then everything that only needs the list, side by side.

@@ -357,26 +357,195 @@ const firstRun = screen('base__first-run', [
   failedAlert("weApp.start.lastOutcome != 'failed' && weApp.start.error != ''", 'weApp.start.error'),
 ]);
 
-const connectionRow: SchemaNode = {
-  type: '$each',
-  props: { items: { $: 'weApp.start.connections' }, as: 'place' },
-  children: [
-    row({
-      icon: { $: 'place.icon' },
-      title: { $: 'place.label' },
-      detail: { $: 'place.detail' },
-      onClick: { $invoke: 'weApp.start.choose', args: [{ $: 'place.id' }] },
-      end: {
-        type: '$if',
-        props: {
-          condition: { $: 'place.chosen' },
-          then: { type: 'we-tag', props: { tone: 'neutral' }, children: ['Last used'] },
-          else: { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+/** One row of the connection choice's lists: `items` is the store member that holds them. */
+function placeRows(items: string): SchemaNode {
+  return {
+    type: '$each',
+    props: { items: { $: items }, as: 'place' },
+    children: [
+      row({
+        icon: { $: 'place.icon' },
+        title: { $: 'place.label' },
+        detail: { $: 'place.detail' },
+        onClick: { $invoke: 'weApp.start.choose', args: [{ $: 'place.id' }] },
+        end: {
+          type: '$if',
+          props: {
+            condition: { $: 'place.chosen' },
+            then: { type: 'we-tag', props: { tone: 'neutral' }, children: ['Last used'] },
+            else: { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+          },
         },
+      }),
+    ],
+  };
+}
+
+const groupTitle = (words: string): SchemaNode => ({
+  type: 'we-text',
+  props: { variant: 'heading-md', tag: 'h2' },
+  children: [words],
+});
+
+const whileHostBusy = 'weApp.start.byAddressBusy';
+
+/**
+ * The connection choice, in the order a person looks for a place: this computer, the hosts used
+ * before, a host by its address, then the hosting index's list.
+ */
+const connectionGroups: SchemaNode[] = [
+  {
+    id: 'base__this-computer',
+    type: '$if',
+    props: {
+      condition: { $: 'weApp.start.thisComputer.length > 0' },
+      then: {
+        type: 'Column',
+        props: { gap: '200' },
+        children: [groupTitle('This computer'), card([placeRows('weApp.start.thisComputer')])],
       },
-    }),
-  ],
-};
+    },
+  },
+  {
+    id: 'base__my-hosts',
+    type: '$if',
+    props: {
+      condition: { $: 'weApp.start.myHosts.length > 0' },
+      then: {
+        type: 'Column',
+        props: { gap: '200' },
+        children: [groupTitle('My hosts'), card([placeRows('weApp.start.myHosts')])],
+      },
+    },
+  },
+  {
+    id: 'base__by-address',
+    type: '$if',
+    props: {
+      condition: { $: 'weApp.start.canAddByAddress' },
+      then: {
+        type: 'Column',
+        props: { gap: '200' },
+        children: [
+          groupTitle('Add a host by address'),
+          {
+            type: 'Row',
+            props: { gap: '200', ay: 'end' },
+            children: [
+              {
+                type: 'we-input',
+                props: {
+                  flex: '1',
+                  minWidth: '0',
+                  label: 'Host address',
+                  placeholder: 'host.example',
+                  value: { $: 'weApp.start.byAddress' },
+                  onInput: { $invoke: 'weApp.start.setByAddress', args: [{ $: 'event.detail' }] },
+                  onKeyDown: {
+                    $if: {
+                      condition: { $: "event.detail.key == 'Enter' && !event.detail.isComposing" },
+                      then: [{ $invoke: 'weApp.start.useAddress' }],
+                    },
+                  },
+                },
+              },
+              {
+                type: 'we-button',
+                props: {
+                  variant: 'solid',
+                  loading: { $: whileHostBusy },
+                  disabled: { $: `${whileHostBusy} || weApp.start.byAddress == ''` },
+                  onClick: { $invoke: 'weApp.start.useAddress' },
+                },
+                children: ['Add host'],
+              },
+            ],
+          },
+          failedAlert("weApp.start.byAddressError != ''", 'weApp.start.byAddressError'),
+        ],
+      },
+    },
+  },
+  {
+    id: 'base__find-a-host',
+    type: '$if',
+    props: {
+      condition: { $: 'weApp.start.canAddByAddress' },
+      then: {
+        type: 'Column',
+        props: { gap: '200' },
+        children: [
+          groupTitle('Find a host'),
+          {
+            type: '$if',
+            props: {
+              condition: { $: "weApp.start.directory.state == 'loading' || weApp.start.directory.state == 'idle'" },
+              then: {
+                type: 'Row',
+                props: { gap: '200', ay: 'center' },
+                children: [
+                  { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
+                  { type: 'we-text', props: { color: 'text-muted' }, children: ['Looking for hosts…'] },
+                ],
+              },
+            },
+          },
+          {
+            type: '$if',
+            props: {
+              condition: { $: "weApp.start.directory.state == 'offline'" },
+              then: {
+                type: 'Column',
+                props: { gap: '200', p: '400', r: 'surface', border: '1px dashed border', ax: 'start' },
+                children: [
+                  { type: 'we-text', children: ["Can't reach the host list."] },
+                  {
+                    type: 'we-text',
+                    props: { variant: 'footnote', color: 'text-muted' },
+                    children: ['You can still add a host by its address.'],
+                  },
+                  {
+                    type: 'we-button',
+                    props: { variant: 'secondary', onClick: { $invoke: 'weApp.start.findHosts' } },
+                    children: ['Try again'],
+                  },
+                ],
+              },
+            },
+          },
+          {
+            type: '$if',
+            props: {
+              condition: { $: "weApp.start.directory.state == 'listed'" },
+              then: {
+                type: '$if',
+                props: {
+                  condition: { $: 'weApp.start.directory.hosts.length > 0' },
+                  then: card([
+                    {
+                      type: '$each',
+                      props: { items: { $: 'weApp.start.directory.hosts' }, as: 'listed' },
+                      children: [
+                        row({
+                          icon: 'globe',
+                          title: { $: 'listed.label' },
+                          detail: { $: "listed.detail != '' ? listed.detail : listed.address" },
+                          off: whileHostBusy,
+                          onClick: { $invoke: 'weApp.start.pickListed', args: [{ $: 'listed.address' }] },
+                        }),
+                      ],
+                    },
+                  ]),
+                  else: { type: 'we-text', props: { color: 'text-muted' }, children: ['No hosts are listed yet.'] },
+                },
+              },
+            },
+          },
+        ],
+      },
+    },
+  },
+];
 
 const connect = screen('base__connect', [
   {
@@ -424,50 +593,7 @@ const connect = screen('base__connect', [
       },
     ],
   },
-  {
-    type: '$if',
-    props: { condition: { $: 'weApp.start.connections.length > 0' }, then: card([connectionRow]) },
-  },
-  // A phone reaches a host only by adding one: with none added, offer the one way in.
-  {
-    type: '$if',
-    props: {
-      condition: { $: 'weApp.start.canAddHosts && weApp.start.connections.length == 0' },
-      then: {
-        type: 'Row',
-        props: { ax: 'start' },
-        children: [
-          {
-            type: 'we-button',
-            props: { variant: 'solid', onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] } },
-            children: ['Add a host'],
-          },
-        ],
-      },
-    },
-  },
-  // Labelled, and empty: these arrive in a later release, and nothing stands in for them until then.
-  {
-    id: 'base__hosted',
-    type: 'Column',
-    props: { gap: '200', p: '400', r: 'surface', border: '1px dashed border' },
-    children: [
-      {
-        type: 'Row',
-        props: { gap: '200', ay: 'center' },
-        children: [
-          { type: 'we-icon', props: { name: 'cloud', color: 'text-muted' } },
-          { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Coasys cloud and community hosts'] },
-          { type: 'we-tag', props: { tone: 'neutral' }, children: ['Coming soon'] },
-        ],
-      },
-      {
-        type: 'we-text',
-        props: { variant: 'footnote', color: 'text-muted' },
-        children: ['Hosts run by Coasys and by communities will appear here.'],
-      },
-    ],
-  },
+  ...connectionGroups,
   failedAlert("weApp.start.error != ''", 'weApp.start.error'),
   // A reason here is one a second try may clear: an identity that could not be read, a place that
   // refused. "Try again" reads the identity and the places again, as a relaunch would.
@@ -887,6 +1013,136 @@ const securityPage = page('security', 'Security', [
   ]),
 ]);
 
+/** Signing in to a host by its address: the address checked, the email, then the password. */
+const signInStep = (condition: string, children: SchemaNode[]): SchemaNode => ({
+  type: '$if',
+  props: {
+    condition: { $: condition },
+    then: { type: 'Column', props: { gap: '400' }, children },
+  },
+});
+
+const signInHost: SchemaNode = {
+  type: 'we-text',
+  props: { color: 'text-muted' },
+  children: [{ $: 'weApp.start.hostedSignIn.host' }],
+};
+
+const signInBack: SchemaNode = {
+  type: 'we-button',
+  props: { variant: 'ghost', onClick: { $invoke: 'weApp.start.signInBack' } },
+  children: ['Back'],
+};
+
+const signInProblem = failedAlert("weApp.start.hostedSignIn.problem != ''", 'weApp.start.hostedSignIn.problem');
+
+const passwordStep = (create: boolean): SchemaNode =>
+  signInStep(`weApp.start.hostedSignIn.step == '${create ? 'create' : 'password'}'`, [
+    {
+      type: 'we-text',
+      props: { variant: 'heading-xl', tag: 'h1' },
+      children: [create ? 'Create an account' : 'Sign in'],
+    },
+    signInHost,
+    { type: 'we-text', props: { color: 'text-muted' }, children: [{ $: 'weApp.start.hostedSignIn.email' }] },
+    // The host's field: what is typed here is never template state (`CredentialField`).
+    {
+      type: 'CredentialField',
+      props: create
+        ? { purpose: 'new', label: 'Password', confirmLabel: 'Confirm password' }
+        : {
+            purpose: 'unlock',
+            placeholder: 'Password',
+            onSubmit: { $invoke: 'weApp.start.submitPassword' },
+          },
+    },
+    signInProblem,
+    {
+      type: 'Row',
+      props: { gap: '200' },
+      children: [
+        {
+          type: 'we-button',
+          props: {
+            variant: 'solid',
+            disabled: { $: '!weApp.start.passwordReady' },
+            onClick: { $invoke: 'weApp.start.submitPassword' },
+          },
+          children: [create ? 'Create account' : 'Sign in'],
+        },
+        signInBack,
+      ],
+    },
+  ]);
+
+const signIn = screen('base__sign-in', [
+  signInStep("weApp.start.hostedSignIn.step == 'checking'", [
+    { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Reaching the host…'] },
+    signInHost,
+    { type: 'we-animated-icon', props: { name: 'spinner', size: 'md' } },
+  ]),
+  signInStep("weApp.start.hostedSignIn.step == 'working'", [
+    { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Signing in…'] },
+    signInHost,
+    { type: 'we-animated-icon', props: { name: 'spinner', size: 'md' } },
+  ]),
+  signInStep("weApp.start.hostedSignIn.step == 'address' || weApp.start.hostedSignIn.step == 'signed-in'", [
+    { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Sign in'] },
+    signInHost,
+    signInProblem,
+    { type: 'Row', children: [signInBack] },
+  ]),
+  signInStep("weApp.start.hostedSignIn.step == 'email'", [
+    { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Sign in'] },
+    signInHost,
+    {
+      type: 'we-input',
+      props: {
+        label: 'Email',
+        type: 'email',
+        autocomplete: 'email',
+        placeholder: 'you@example.com',
+        value: { $: 'weApp.start.signInEmail' },
+        onInput: { $invoke: 'weApp.start.setSignInEmail', args: [{ $: 'event.detail' }] },
+        onKeyDown: {
+          $if: {
+            condition: { $: "event.detail.key == 'Enter' && !event.detail.isComposing" },
+            then: [{ $invoke: 'weApp.start.submitEmail' }],
+          },
+        },
+      },
+    },
+    signInProblem,
+    {
+      type: 'Row',
+      props: { gap: '200' },
+      children: [
+        {
+          type: 'we-button',
+          props: {
+            variant: 'solid',
+            disabled: { $: "weApp.start.signInEmail == ''" },
+            onClick: { $invoke: 'weApp.start.submitEmail' },
+          },
+          children: ['Sign in'],
+        },
+        {
+          type: 'we-button',
+          props: {
+            variant: 'secondary',
+            disabled: { $: "weApp.start.signInEmail == ''" },
+            onClick: { $invoke: 'weApp.start.submitEmail', args: [true] },
+          },
+          children: ['Create account'],
+        },
+        signInBack,
+      ],
+    },
+  ]),
+  passwordStep(false),
+  passwordStep(true),
+]);
+
 /** Each stage's screen, drawn while it is the one due. */
 const stage = (condition: string, then: SchemaNode): SchemaNode => ({
   type: '$if',
@@ -915,6 +1171,7 @@ export const coasysBase: TemplateSchema & { id: string } = {
     ),
     stage("weApp.start.stage == 'first-run'", firstRun),
     stage("weApp.start.stage == 'connect'", connect),
+    stage("weApp.start.stage == 'sign-in' && weApp.start.hostedSignIn != null", signIn),
     stage("weApp.start.stage == 'offline'", offline),
     settingsPage,
     devicesPage,
