@@ -4891,6 +4891,25 @@ export const contextData: ContextData = {
       destructive: ['removeSpace'],
     },
     {
+      name: 'weApp.inbox',
+      state: { available: { type: 'boolean' }, items: { type: 'array' }, unread: { type: 'number' } },
+      actions: ['markSeen', 'openItem'],
+      homes: {
+        available: 'inboxStore',
+        items: 'inboxStore',
+        unread: 'inboxStore',
+        markSeen: 'inboxStore',
+        openItem: 'inboxStore',
+      },
+      groups: {
+        available: 'chrome-only',
+        items: 'chrome-only',
+        markSeen: 'chrome-only',
+        openItem: 'chrome-only',
+        unread: 'chrome-only',
+      },
+    },
+    {
       name: 'weApp.policy',
       state: {},
       actions: [
@@ -4954,6 +4973,7 @@ export const contextData: ContextData = {
     { name: 'editorStore', state: {}, actions: [] },
     { name: 'historyStore', state: {}, actions: [] },
     { name: 'identityStore', state: {}, actions: [] },
+    { name: 'inboxStore', state: {}, actions: [] },
     { name: 'interpretationStore', state: {}, actions: [] },
     { name: 'layoutStore', state: {}, actions: [] },
     { name: 'modelAdminStore', state: {}, actions: [] },

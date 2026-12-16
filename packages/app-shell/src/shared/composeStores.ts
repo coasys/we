@@ -46,10 +46,12 @@ import { createLibrary } from './library/library';
 import type { LiveTemplates } from './liveTemplate';
 import type { PlatformPort } from './platform/port';
 import type { PlatformAdapter } from './platform/types';
+import { recordView } from './recordNavigation';
 import { exampleSummaries, loadExamples } from './registries/examples';
 import { moduleRegistry } from './registries/moduleRegistry';
 import { decideSafeMode } from './safeMode';
 import { getSeed } from './seedRegistry';
+import { isSpaceSelf, relationId } from './spaceSync';
 import { createAccountStore } from './stores/AccountStore';
 import { createAppearance } from './stores/appearance';
 import { createAppStore } from './stores/AppStore';
@@ -63,6 +65,7 @@ import { createEditorStore } from './stores/EditorStore';
 import { createEditTarget } from './stores/editTarget';
 import { createHistoryStore } from './stores/HistoryStore';
 import { createIdentityStore } from './stores/IdentityStore';
+import { createInboxStore, inboxOffered } from './stores/InboxStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
 import { createLayoutStore, type LayoutHostState } from './stores/LayoutStore';
 import { createModelAdminStore } from './stores/ModelAdminStore';
@@ -470,6 +473,32 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     now: () => Date.now(),
     examples: { summaries: () => [...exampleSummaries], load: loadExamples },
   });
+  /*
+    What happened across every space, for an app that has an inbox. Off it reads and watches nothing,
+    whichever deployment this is: the app in use says whether it has one, and silence is no.
+  */
+  const inboxStore = createInboxStore({
+    reactivity,
+    offered: () => inboxOffered(templateStore.appTemplate().meta),
+    whenOpen: () => firstScreen.whenOpen(),
+    timers: platform.timers,
+    spaces: () => {
+      if (sessionStore.bootState() === 'login') return [];
+      const records = spaceStore.mySpaces();
+      return datasetStore.datasets().flatMap((ds) => {
+        const space = records.find((record) => isSpaceSelf(record, ds));
+        if (!space) return [];
+        return [{ id: ds.id, name: space.name, avatar: space.avatar, root: relationId(space.root), handle: ds.handle }];
+      });
+    },
+    ownDataset: () => datasetStore.rootDataset()?.handle,
+    ownDids: () => sessionStore.ownDids(),
+    mutedDids: () => spaceStore.mutedDids(),
+    markRead: (node, space) =>
+      operations.invoke('core.markRead', { node, space }, { dataset: datasetStore.rootDataset()?.handle }),
+    openRecord: (spaceId, recordId, kind) =>
+      spaceStore.navigateToSpace(spaceId, recordView('CollectionBlock', recordId, kind)),
+  });
   const assistantStore = createAssistantStore({
     reactivity,
     // The app in use decides first (Coasys's says no), then the deployment; WE's says nothing, and so offers it.
@@ -805,6 +834,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     files,
     historyStore,
     identityStore,
+    inboxStore,
     interpretationStore,
     layoutStore,
     leaveGuards,

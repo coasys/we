@@ -2972,6 +2972,29 @@
       "kind": "action",
       "ambient": true
     },
+    "inboxStore.available": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "inboxStore.loaded": {
+      "wiring": true
+    },
+    "inboxStore.items": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "inboxStore.unread": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "inboxStore.markSeen": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "inboxStore.openItem": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
     "identityStore.available": {
       "wiring": true
     },

@@ -2130,6 +2130,20 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       delete: '(entity: string, id: string, options?: { dataset?: string }): deletes one record. Irreversible',
     },
   },
+  inboxStore: {
+    state: {
+      available:
+        'boolean — the app in use has an inbox (its meta.offersInbox). Show the way into one only where it is true',
+      items:
+        "{ id, kind: 'reply' | 'mention' | 'going' | 'maybe', author, at, text, about, opens, spaceId, spaceName, spaceAvatar, isNew }[] — what happened to this person across every space they are in, newest first: an answer to something they wrote, a message naming them, somebody coming to their event. `author` is who did it, `text` what they said, `about` what it was about in a few words, `isNew` whether it had not been seen when the inbox was last opened. Empty where the app has no inbox",
+      unread: 'number — how many have come since the inbox was last opened, for a dot or a count on the way into it',
+    },
+    actions: {
+      markSeen:
+        '(): says all of it has been seen, as of now, so `unread` goes to 0. Rows that were new keep `isNew` until it is called again. Call it from the press that opens the inbox',
+      openItem: '(id: string): goes to what a row is about, in its space',
+    },
+  },
   identityStore: {
     state: {
       canChange:

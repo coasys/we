@@ -1727,6 +1727,20 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   },
 
   /*
+    What happened to the person in every space they are in. `chrome-only`: a space's template sees only
+    the space it is in, and this is all of them at once — what was said to somebody, where, by whom.
+  */
+  inboxStore: {
+    available: state('chrome-only'),
+    // Read as the list's status (`STATUS_OF`), never by name.
+    loaded: WIRING,
+    items: state('chrome-only'),
+    unread: state('chrome-only'),
+    markSeen: action('chrome-only'),
+    openItem: action('chrome-only'),
+  },
+
+  /*
     Reading the identity and asking for a change to it. Neither action is `destructive`: the backend
     runs the change where it keeps the master key, and that is its own confirmation — it shows what
     will be signed and asks for the unlock — so a host dialog in front of it would be a second question.
@@ -2435,6 +2449,9 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'toggleVisualPanel',
     ],
   },
+  'weApp.inbox': {
+    inboxStore: ['available', 'items', 'unread', 'markSeen', 'openItem'],
+  },
   'weApp.keys': {
     identityStore: [
       'canChange',
@@ -2888,6 +2905,7 @@ export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: strin
         'entitiesLoaded',
       ],
       [['workflows.list', 'workflows.details'], 'workflowStore', 'listRead'],
+      [['weApp.inbox.items'], 'inboxStore', 'loaded'],
       [['weApp.keys.status'], 'identityStore', 'statusLoaded'],
       [['weApp.keys.keyLog'], 'identityStore', 'keyLogLoaded'],
       [['weApp.devices.devices'], 'deviceStore', 'devicesLoaded'],
