@@ -384,28 +384,34 @@ A bundle's `starters` are space starters in the format a seed's `spaceStarters` 
 the bundle's own template and theme by their ids in the bundle (`"defaultTemplateId": "space"`), and
 they land on the bundle's pieces (`coasys--space`).
 
-The create dialog offers, in order:
+The create dialog lists the **social DNAs** a space can install, from one registry
+(`weApp.spaces.socialDna`, built by `socialDnaList` in `packages/app-shell/src/shared/bundles/socialDna.ts`):
 
-1. the starters of the bundle whose app is in use, when the seed builds that bundle in and it brings
-   some; otherwise the seed's, which is what WE's own app offers;
-2. an empty space: no task states, reactions, canvas or board, drawn with the agent's own default
-   template and theme.
+1. one entry for every bundle the seed builds in, with the bundle's own name, description and icon.
+   Nothing filters the list by what a bundle holds. A bundle's first starter is what a space gets
+   from it beside its record types, workflows and sections;
+2. one entry for each of the seed's own starters (`spaceStarters`), unless the app in use came in a
+   bundle that brings a starter of its own.
 
-An app's kit takes the seed's place rather than sitting beside it: listed together, Coasys's kit and
-the Workshop starter it grew out of differed mostly in their look.
+Each row has a checkbox and says what it brings, counted from its records and shapes, so the line
+cannot drift from what it writes. The app in use is ticked until somebody ticks otherwise
+(`weApp.spaces.defaultSocialDna`): a space made inside Coasys is meant to be a Coasys space, but a
+space is the community's, so the dialog shows what is ticked rather than applying it silently. None
+ticked is an empty space: no task states, reactions, canvas or board, drawn with the agent's own
+default template and theme. The ticked ids are the one list `createSpace` takes; an id that is not in
+the registry is refused before a space exists. A space's settings list the same entries under
+Vocabulary, the ones it already has marked and an Add for the rest.
 
-The first is chosen until somebody changes it. The app's come first because a space made inside
-Coasys is meant to be a Coasys space; but a space is the community's, and the app somebody happens to
-be in should not decide its defaults silently, so the dialog's last field shows the starter that will
-apply, with Change to choose another (`weApp.spaces.starterChoices`, the id passed to `createSpace`).
-What each one includes is counted from its records, so the line cannot drift from what it writes.
+A marketplace would add entries to the same list, in the same shape; nothing that reads it changes.
 
 **Only a built-in bundle's starters are offered.** One installed from a file is somebody else's, and its
 starter would write into the space for everyone in it, so it is left out until choosing it can say
 so. A starter applies to new spaces only: changing one never changes a
-space made from an earlier version.
+space made from an earlier version. Where more than one entry with a starter is ticked, each writes
+its own records; the space takes one template of its own, one starting policy and the form's input
+setting from the first that names one, and the settings of all of them, a later entry's winning.
 
-**A space made from an app's starter is set up for that app.** Choosing the app's kit is choosing the
+**A space made with a bundle's social DNA ticked is set up for it.** Ticking it is choosing the
 app: the space gets the bundle's record types and workflows and has its sections switched on, as
 "Set up a space…" would do, and the dialog's line counts them among what the kit includes. An empty
 space gets none of it, and a dataset turned into a space is set up from Settings like any other.

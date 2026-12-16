@@ -287,7 +287,6 @@ import { firstScreen } from '../src/frameworks/solid/firstScreen';
 import { useBackend, usePlatform } from '../src/frameworks/solid/providers/PlatformProvider';
 import { solidLiveTemplates } from '../src/frameworks/solid/stores/liveTemplate';
 import { agentDataKernel } from '../src/shared/agentData';
-import { NO_STARTER } from '../src/shared/bundles/bundleStarter';
 import { startBoot } from '../src/shared/composeStores';
 import { createModuleStoreDeps, provideModuleHostServices } from '../src/shared/registries/moduleHostServices';
 import { moduleRegistry, moduleStores } from '../src/shared/registries/moduleRegistry';
@@ -1721,68 +1720,48 @@ describe('dataset lifecycle through the real stores', () => {
     await ready(stores);
     app.use({ id: 'coasys--app', source: { bundle: 'coasys' } });
     try {
-      const [kit, ...rest] = stores.spaces.starterChoices();
-      // In the starter's own words, with its own glyph and what it writes counted from its records.
-      expect(kit).toMatchObject({ app: 'Coasys', name: "Coasys's starter kit", icon: 'dna' });
-      expect(kit.description).toContain('Social DNA');
+      // The registry: every built-in bundle in the bundle's own words, whatever it holds.
+      const list = stores.spaces.socialDna();
+      expect(list.map((entry) => entry.id)).toEqual(['coasys', 'project-management']);
+      const [kit, pm] = list;
+      expect(kit).toMatchObject({ name: 'Coasys', icon: 'tree-structure' });
+      expect(kit.description).toContain('conversations');
       expect(kit.includes).toBe(
         '1 reaction · 3 task states · 5 ways to be involved · a canvas · a board · 5 record types · 2 workflows',
       );
-      // A template chooses by id; the records stay in the store.
+      expect(pm.includes).toBe('2 record types · 1 workflow');
+      // A template lists by id; the records stay in the store.
       expect(kit).not.toHaveProperty('starter');
-      expect(rest.map((c) => c.id)).toEqual([NO_STARTER]);
-      // Project management is one to add beside the kit, not a starter of its own.
-      expect(stores.spaces.addableBundles().map((b) => b.id)).toEqual(['project-management']);
+      // The app in use is ticked until somebody ticks otherwise.
+      expect(stores.spaces.defaultSocialDna()).toEqual(['coasys']);
       await stores.spaces.createSpace('In Coasys', '', 'personal', 'hidden');
       const added = vi.spyOn(stores.shapes, 'addRecordTypes');
-      await stores.spaces.createSpace(
-        'Coasys and projects',
-        '',
-        'personal',
-        'hidden',
-        undefined,
-        undefined,
-        null,
-        '',
-        '',
-        undefined,
-        ['project-management'],
-      );
+      const make = (name: string, ids?: string[]) =>
+        stores.spaces.createSpace(name, '', 'personal', 'hidden', undefined, undefined, null, '', '', ids);
+      await make('Coasys and projects', ['coasys', 'project-management']);
       const withProjects = (await lifecycle.list()).find((d) => d.name === 'Coasys and projects')!;
+      // Each ticked entry is installed, in the registry's order.
       expect(added.mock.calls.map(([bundle, , space]) => [bundle, space])).toEqual([
         ['coasys', withProjects.id],
         ['project-management', withProjects.id],
       ]);
       added.mockClear();
-      // One that is not offered is refused before a space exists.
-      await expect(
-        stores.spaces.createSpace('Odd', '', 'personal', 'hidden', undefined, undefined, null, '', '', undefined, [
-          'nope',
-        ]),
-      ).rejects.toThrow('nope');
+      // Only what is ticked: Project management alone is not Coasys.
+      await make('Projects only', ['project-management']);
+      expect(added.mock.calls.map(([bundle]) => bundle)).toEqual(['project-management']);
+      added.mockClear();
+      // An id the registry does not hold is refused before a space exists.
+      await expect(make('Odd', ['nope'])).rejects.toThrow('nope');
       expect((await lifecycle.list()).some((d) => d.name === 'Odd')).toBe(false);
+      expect(added).not.toHaveBeenCalled();
       added.mockRestore();
-      await stores.spaces.createSpace(
-        'Bare in Coasys',
-        '',
-        'personal',
-        'hidden',
-        undefined,
-        undefined,
-        null,
-        '',
-        '',
-        NO_STARTER,
-      );
-      // One no longer offered is refused before a space exists, rather than swapped for the default.
-      await expect(
-        stores.spaces.createSpace('Stale', '', 'personal', 'hidden', undefined, undefined, null, '', '', 'gone'),
-      ).rejects.toThrow('gone');
+      // Nothing ticked is an empty space.
+      await make('Bare in Coasys', []);
     } finally {
       app.use({ id: 'we-app' });
     }
-    // The test seed has no starter of its own, so in WE's app there is nothing to choose between.
-    expect(stores.spaces.starterChoices().map((c) => c.id)).toEqual([NO_STARTER]);
+    // The test seed has no starter of its own, so in WE's app nothing is ticked.
+    expect(stores.spaces.defaultSocialDna()).toEqual([]);
     await stores.spaces.createSpace('In WE', '', 'personal', 'hidden');
 
     const rowOf = async (name: string) => {
@@ -1792,7 +1771,6 @@ describe('dataset lifecycle through the real stores', () => {
     };
     expect((await rowOf('In Coasys')).defaultThemeId).toBe('coasys--glow');
     expect((await rowOf('Bare in Coasys')).defaultThemeId).not.toBe('coasys--glow');
-    expect((await lifecycle.list()).some((d) => d.name === 'Stale')).toBe(false);
     expect((await rowOf('In WE')).defaultThemeId).not.toBe('coasys--glow');
   }, 10000);
 

@@ -227,15 +227,14 @@ names `host.ui.app: "we-app"`.
 
 ### `spaceStarters`
 
-What a new space begins with, beyond the structure every space gets. It's a list, and the create
-dialog offers every entry, then an empty space, unless the app in use came in a built-in bundle that
-brings starters of its own (see `bundles` above), whose starters are offered instead. The first one offered is chosen until
-somebody changes it. `name`, `description` and `icon` are what the dialog shows; what a starter
-includes is counted from its records. Starters are a single choice; a built-in bundle that brings record
-types or workflows and no starters of its own (Project management) is not one of them. The dialog lists
-each such bundle under "Also add", unticked, and a ticked one is set up in the new space after the starter
-is applied, as "Set up a space…" would. A space's settings list the same bundles under Vocabulary, with
-an Add button, for a space that exists. The format is in
+What a new space begins with, beyond the structure every space gets. It's a list, and each entry is
+one row of the create dialog's Social DNA list, beside one row for every built-in bundle (see `bundles`
+above), unless the app in use came in a built-in bundle that brings a starter of its own, whose starter
+is the bundle's row. `name`, `description` and `icon` are what the row shows; what a starter
+includes is counted from its records. The app in use is ticked until somebody ticks otherwise, or the
+first entry here when it brings none, and each ticked row is installed in the new space: a bundle as
+"Set up a space…" would, with its starter. None ticked is an empty space. A space's settings list the
+same rows under Vocabulary, with an Add button, for a space that exists. The format is in
 `packages/schema-system/shared/src/spaceStarter.ts`, and `pnpm validate:seed` checks every starter.
 
 What it writes:
@@ -259,7 +258,7 @@ What it writes:
   of, as its default. The space can then change the copy, where `settings.defaultTemplateId` would
   point it at the shared one. A space started this way opens on its assistant, which builds the
   space from what people say it is for; while the copy is unchanged the app treats the space as new.
-  A starter with a `template` also stands in for "Empty space" in the create dialog.
+  A starter with a `template` is an entry like any other; tick it alone for a space its assistant builds.
 
 Two further rules:
 

@@ -6,7 +6,7 @@
  * the assertions live beside the cases, so one scenario can be measured several ways.
  */
 import { bundlePieces } from '@shared/bundles/bundlePieces';
-import { addableBundles, spaceStarterChoices } from '@shared/bundles/bundleStarter';
+import { defaultSocialDna, socialDnaEntry, socialDnaList } from '@shared/bundles/socialDna';
 import { resolveParts } from '@shared/registries/moduleParts';
 import { provenanceOf } from '@shared/stores/BundleStore';
 import { ToastContainer, toastService } from '@we/components/solid';
@@ -2469,10 +2469,22 @@ const bundleUpdatePrompt =
  * The safe-mode banner after an app did not finish loading, with another app to leave into. Which way
  * out was taken is marked on the body.
  */
+/** The social DNA registry the deployment ships, as the create dialog and the space settings read it. */
+const socialDnaFor = (() => {
+  const facts = {
+    app: { source: { bundle: 'coasys', version: '1', piece: 'app' } },
+    builtIn: [coasysBundle, projectManagementBundle].map((bundle) => bundlePieces(bundle as never)),
+    seed: undefined,
+  };
+  const all = socialDnaList(facts);
+  return { list: all.map(socialDnaEntry), defaults: defaultSocialDna(facts, all) };
+})();
+
 /**
  * The create-space modal on a deployment that can share a space both ways, listed as the AD4M
  * backend lists them: the server link language with AD4M's two link servers first, then
- * peer-to-peer. The sharing option and server `createSpace` was given are marked on the body.
+ * peer-to-peer. The sharing option and server `createSpace` was given are marked on the body, with the
+ * social DNA ids it was given.
  */
 const createSpaceShared = (): Scenario => ({
   node: createSpaceModal as SchemaNode,
@@ -2489,27 +2501,13 @@ const createSpaceShared = (): Scenario => ({
         { id: 'Qm-p2p', name: 'perspective-diff-sync', kind: 'peer-to-peer' },
       ]),
       defaultSharing: 'Qm-server',
-      starterChoices: [
-        {
-          id: 'coasys-default',
-          name: "Coasys's starter kit",
-          description: 'Social DNA, a canvas and a task board. You can change any of it later.',
-          icon: 'dna',
-          includes: '1 reaction · 3 task states · 5 ways to be involved · a canvas · a board',
-          app: 'Coasys',
-        },
-        {
-          id: '$none',
-          name: 'Empty space',
-          description: 'No task states, reactions, canvas or board. Set up your own in Social DNA.',
-          icon: 'circle-dashed',
-          includes: '',
-        },
-      ],
+      // The real registry, made from the built-in bundles the deployment ships: Coasys is the app in
+      // use, so it is ticked until somebody ticks otherwise.
+      socialDna: socialDnaFor.list,
+      defaultSocialDna: socialDnaFor.defaults,
       createSpace: async (...args: unknown[]) => {
         document.body.setAttribute('data-created', JSON.stringify(args.slice(7, 9)));
-        document.body.setAttribute('data-starter', String(args[9]));
-        document.body.setAttribute('data-also-add', JSON.stringify(args[10] ?? []));
+        document.body.setAttribute('data-social-dna', JSON.stringify(args[9] ?? null));
       },
     },
     shellStore: { setCreateSpaceOpen: () => {} },
@@ -2517,32 +2515,7 @@ const createSpaceShared = (): Scenario => ({
   },
 });
 
-/**
- * The create-space modal with the starters the app itself offers: the real choice list, made from the
- * built-in bundles the deployment ships (Coasys's kit is the app in use, Project management one to add).
- */
-const createSpaceStarters = (): Scenario => {
-  const base = createSpaceShared();
-  const pieces = [coasysBundle, projectManagementBundle].map((bundle) => bundlePieces(bundle as never));
-  const choices = spaceStarterChoices({
-    app: { source: { bundle: 'coasys', version: '1', piece: 'app' } },
-    builtIn: pieces,
-    seed: undefined,
-  }).map(({ starter: _starter, ...option }) => option);
-  return {
-    ...base,
-    stores: {
-      ...base.stores,
-      spaceStore: {
-        ...(base.stores?.spaceStore as object),
-        starterChoices: choices,
-        addableBundles: addableBundles(pieces),
-      },
-    },
-  };
-};
-
-/** The space settings at Vocabulary, with a built-in bundle that can be added to this space. */
+/** The space settings at Vocabulary, with the social DNAs this space can have: one set up, one to add. */
 const spaceVocabularyBundles = (): Scenario => ({
   node: { type: 'Column', props: { width: '100%', height: '900px' }, children: [spaceSettingsPanel] },
   tables: {},
@@ -2551,7 +2524,7 @@ const spaceVocabularyBundles = (): Scenario => ({
     shellStore: { spaceSettingsTab: 'vocabulary' },
     bundleStore: {
       busy: false,
-      addableHere: [{ id: 'project-management', name: 'Project management', icon: 'kanban' }],
+      socialDnaHere: socialDnaFor.list.map((entry) => ({ ...entry, installed: entry.id === 'coasys' })),
       addHere: async (id: string) => {
         document.body.setAttribute('data-added', id);
       },
@@ -4914,7 +4887,6 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'bundle:prompt': bundleInstallPrompt,
   'safe-mode:leaving': safeModeLeaving,
   'space:create-shared': createSpaceShared,
-  'space:create-starters': createSpaceStarters,
   'space:vocabulary-bundles': spaceVocabularyBundles,
   'coasys:tree-dna-plus': coasysTreeDnaPlus,
   'bundle:update-asks-more': bundleUpdatePrompt({

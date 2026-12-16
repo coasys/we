@@ -480,8 +480,8 @@ export const storeEntries: StoreEntry[] = [
         ],
       },
       firstScreenOpen: { type: 'boolean' },
-      starterChoices: { type: 'array' },
-      addableBundles: { type: 'array' },
+      socialDna: { type: 'array' },
+      defaultSocialDna: { type: 'array' },
       taskFlow: { type: 'string' },
       involvementKinds: {
         type: 'array',
@@ -1689,10 +1689,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'MutedAgent[] — the full mute records (did, description), for a settings list that wants the note as well as the DID',
       firstScreenOpen:
         "boolean — the first screen after boot is up: the Feed's first page drawn, or the screen drawn with no Feed on it. True from then on. Put it as the `when` of a $queries read the opening screen does not draw (a sidebar's list) so the read starts after that screen rather than beside it — { when: { $: 'weApp.spaces.firstScreenOpen' } }",
-      starterChoices:
-        "{ id, name, description, icon, includes, app? }[] — what a space made now can start with, the default first: the app's kit when the app in use came built in and brings one (app is its name), otherwise the deployment's own starter, then id '$none' (an empty space: no task states, reactions, canvas or board, drawn with the agent's own default template and theme). includes is what it writes, counted from its records (\"3 task states · a canvas · a board\"), empty for an empty space. Pass an id to createSpace; show the default as chosen while nothing is — { $: \"local.starter ? find(weApp.spaces.starterChoices, { id: local.starter }) : first(weApp.spaces.starterChoices)\" }. Installed apps' starters are never listed",
-      addableBundles:
-        '{ id, name, description, icon, includes }[] — the built-in bundles a new space can be set up for beside its starter: those that bring record types or workflows and no starter of their own (Project management). Pass the ticked ids to createSpace; a bundle with a starter is reached through that starter, and none is applied unless ticked',
+      socialDna:
+        "{ id, name, description, icon, includes }[] — the social DNAs a space can install, from a registry (today the bundles this deployment builds in, and the deployment's own starters when the app in use brings none): each the bundle's own name, description and icon, with what it brings counted (\"1 reaction · 3 task states · a canvas · 2 record types\"). Nothing filters it by what an entry holds. List one row per entry with a checkbox; pass the ticked ids to createSpace, none ticked being an empty space. Installed apps' starters are never listed",
+      defaultSocialDna:
+        'string[] — the ids of socialDna ticked until somebody ticks otherwise: the app in use. Show them ticked while nothing has been chosen — { $: "local.touched ? local.ticked : weApp.spaces.defaultSocialDna" }',
       spaceModuleSettings:
         "SettingRow[] — what each capability that declares settings is set to FOR THIS COMMUNITY, as rows a screen renders directly: { group, groupLabel, key, label, description, type, options, value, source, set, locked, lockedBy }. `value` is already resolved across every level that had an opinion; `source` names the level that decided it ('default' when nobody did); `set` says whether THIS level holds an opinion, so a reset has something to undo; `locked` says a level that BINDS this one has forced it and the control must be disabled rather than springing back — a member's private refusal does not bind the community, so it never locks this list. Built from what modules declare, so a module that adds a setting gets a control with nothing to register",
       agentModuleSettings:
@@ -1748,7 +1748,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       removeSpaceFromGlobal:
         "(spaceUuid: string): withdraws a space's listing from the global discovery space, leaving the space itself alone. Only its author may; removeSpace does this for you",
       createSpace:
-        "(name, description, access: 'personal' | 'shared', discovery: 'hidden' | 'listed', avatarFile?, coverImageFile?, location?, sharing?, server?, starter?, alsoAdd?): creates a new space with full setup. starter is an id from starterChoices; absent gives the first, and one not offered rejects before anything is created. alsoAdd is a list of ids from addableBundles to set the new space up for after it is made, as \"Set up a space…\" would; an id not offered rejects before anything is created. sharing is a value from sharingOptions and only matters for a shared space; empty uses the backend's default. server is the http(s) address a server option syncs through — one of its `servers` values or a typed one — and empty uses the option's first; one that is not an http(s) address rejects before anything is created. Resolves once the local space exists; sharing a shared one follows in the background, reported on `spaceInvites[id].sharing`, and the space stays local if it fails",
+        "(name, description, access: 'personal' | 'shared', discovery: 'hidden' | 'listed', avatarFile?, coverImageFile?, location?, sharing?, server?, socialDna?): creates a new space with full setup. socialDna is the list of ids from the socialDna registry to install in it: each is set up as \"Set up a space…\" would, with its starter content; absent gives defaultSocialDna, an empty list gives an empty space, and an id not in the registry rejects before anything is created. sharing is a value from sharingOptions and only matters for a shared space; empty uses the backend's default. server is the http(s) address a server option syncs through — one of its `servers` values or a typed one — and empty uses the option's first; one that is not an http(s) address rejects before anything is created. Resolves once the local space exists; sharing a shared one follows in the background, reported on `spaceInvites[id].sharing`, and the space stays local if it fails",
       shareSpace:
         '(uuid: string): shares a space that is still local — what retries a share that failed, with the sharing option and listing it was asked for. Watch `spaceInvites[uuid].sharing`',
       joinSpace:
@@ -2354,8 +2354,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ id, name, description, icon, labels: { archetype[], community[], mood[], density }, contents: { views[], themes[], parts[], kinds[] } }[] — WE's examples this deployment offers: whole designs (a space template with its views, themes, parts and kinds of record) to learn from and take pieces of. `density` is 'airy', 'balanced' or 'dense'. Enough for a card; the rest is in exampleDetails",
       exampleDetails:
         "{ id, name, …everything in examples, note, credit, parts: TemplateSchema[], bundle: { templates, themes, recordTypes, … }, sample: { route, agents, records } }[] — the examples whole, empty until they have been read. Reading it is what asks for them (they are kept off the app's first load), so a list or detail page bound to it fills in a moment after it first draws. Find one with `find(weApp.bundles.exampleDetails, { id: … })`; a part's `meta.sample` rows draw it on a card (TemplateRecordPreview), and a theme's `overrides` draw anything in it (a node's `theme`)",
-      addableHere:
-        '{ id, name, icon }[] — the apps built into this deployment that the space on screen does not have yet and whose rules let this agent set it up for: Project management, for one. Empty where there is nothing to add or the space’s rules do not allow it. What the space settings’ Bundles card lists',
+      socialDnaHere:
+        '{ id, name, description, icon, includes, installed }[] — the social DNAs the space on screen can have, from the same registry as weApp.spaces.socialDna, with installed true where the space is already set up for one. Empty where the space’s rules do not let this agent set it up. What the space settings’ Social DNA card lists',
       moduleParts:
         "{ id, name, description, module: { id, name, icon }, inputs: { name, description }[], schema }[] — the parts the modules in this deployment publish, by module then name: what the editor's parts palette offers, and the library's Parts shelf beside the examples' parts. `id` is what a `$part` names (`vis.streamgraph`); `schema` is the part opened, its module's own node, to draw on a card with TemplateRecordPreview. A space needs `module` on to draw one where it is placed",
     },
@@ -2370,7 +2370,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(bundleId: string): opens the set-up picker for an app, with the space on screen ticked when this agent may set it up',
       closeSetUp: '(): closes the set-up picker without setting anything up',
       addHere:
-        '(bundleId: string): sets the space on screen up for one of addableHere, in one press: what openSetUp then confirmSetUp does with only this space ticked — its record types and flows are written into the space for everybody in it (a built-in app’s sections are the space template’s, so none are copied). Judged again at the press, as confirmSetUp is. Host chrome only',
+        '(bundleId: string): sets the space on screen up for one of socialDnaHere, in one press: what openSetUp then confirmSetUp does with only this space ticked — its record types and flows are written into the space for everybody in it (a built-in app’s sections are the space template’s, so none are copied). Judged again at the press, as confirmSetUp is. Host chrome only',
       confirmSetUp:
         '(): adds the picker’s app’s record types to every ticked space, copies its views in and switches them on — for everybody in each. Only spaces whose rules let this agent set them up are ever offered, and each is judged again at the press',
       removeBundle:

@@ -11,7 +11,7 @@
  * reads the parts here and this surface fronts it, so it is built here and returned in `parts` for the
  * composition to hand on.
  */
-import type { AddableBundle } from '@shared/bundles/bundleStarter';
+import type { SocialDnaEntry } from '@shared/bundles/socialDna';
 import type { AgentProfileSummary } from '@we/backend-shared';
 import type { EntityWriteCheck, FileData, IdentityDomain, MutedAgent, Space } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
@@ -51,15 +51,7 @@ import { createSpaceList, type SpaceListDeps } from './space/spaces';
 import { createSpaceStatus, type SpaceLogView, type SpaceSettingsSurface, type SpaceStatusView } from './space/status';
 import type { SpaceSync } from './space/statusFormat';
 import { createSpaceTaskStates } from './space/taskStates';
-import type {
-  LauncherRow,
-  SpaceFeatures,
-  SpaceInvite,
-  SpaceRow,
-  StarterOption,
-  TaskStateView,
-  ViewSlotRow,
-} from './space/types';
+import type { LauncherRow, SpaceFeatures, SpaceInvite, SpaceRow, TaskStateView, ViewSlotRow } from './space/types';
 import { createSpaceUnread } from './space/unread';
 import { createSpaceVocabulary } from './space/vocabulary';
 import { createSpaceWrites } from './space/writes';
@@ -269,17 +261,17 @@ export interface SpaceStore {
   defaultSharing: Accessor<string>;
 
   /**
-   * What a space made now can start with, the default first: the app's kit when the app in use
-   * brings one, the deployment's own, and nothing. Each says what it writes (`includes`), counted
-   * from its records. Pass a choice's `id` to `createSpace`; a space is the community's, so the
-   * create dialog shows what it starts with rather than letting the app decide silently.
+   * The social DNAs a space can install, from the registry (`bundles/socialDna.ts`): each entry is
+   * what its bundle says about itself, with what it brings counted (`includes`). Nothing filters the
+   * list by what an entry holds. Pass the ticked `id`s to `createSpace`.
    */
-  starterChoices: Accessor<StarterOption[]>;
+  socialDna: Accessor<SocialDnaEntry[]>;
   /**
-   * The built-in bundles the create dialog offers to add beside the starter — those with record
-   * types or workflows and no starter of their own. Pass their `id`s to `createSpace`.
+   * The ids of `socialDna` ticked until somebody ticks otherwise: the app in use, a space made in
+   * Coasys being meant to be a Coasys space. A space is the community's, so the create dialog shows
+   * them rather than applying them silently.
    */
-  addableBundles: Accessor<AddableBundle[]>;
+  defaultSocialDna: Accessor<string[]>;
 
   // Actions
   /**
@@ -300,8 +292,7 @@ export interface SpaceStore {
     location?: LocationData | null,
     sharing?: string,
     server?: string,
-    starter?: string,
-    alsoAdd?: string[],
+    socialDna?: string[],
   ) => Promise<string | undefined>;
   /**
    * Share a space that is still local — what retries a share that failed. Uses the sharing option

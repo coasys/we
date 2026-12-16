@@ -1,43 +1,74 @@
 /**
- * The create dialog keeps the app's kit as the default starter and lists the built-in bundles with no
- * starter of their own under "Also add", unticked: Project management is not a starter, and ticking it
- * reaches `createSpace` beside the starter, so the space gets the kit and the bundle.
+ * The create dialog has one list, "Social DNA": a row per entry of the registry, each with a checkbox,
+ * its icon, its own name and description and what it brings. The app in use (Coasys) is ticked until
+ * somebody ticks otherwise; ticking Project management too, or unticking everything, reaches
+ * `createSpace` as the one list of ids. Nothing in it is a starter picker or an "Also add" group.
+ *
+ * `WE_BROWSER_SHOTS` photographs the list at each width.
  */
-export const name = 'the create dialog keeps the kit as the starter and offers Project management under Also add';
-export const scenario = 'space:create-starters';
-export const widths = [1280];
+export const name = 'the create dialog lists the social DNA to install, the app’s ticked, and passes the ticked ids';
+export const scenario = 'space:create-shared';
+export const widths = [1280, 560];
 
 export async function check({ click, count, type, hover, evaluate, screenshot }) {
   const problems = [];
   await type('we-input input', 'Garden');
-  await hover('text=Starts with');
-  if (!(await count("text=Coasys's starter kit"))) problems.push('the app’s kit is not the default');
-  if (!(await count('text=Also add'))) return [...problems, 'no Also add group'];
-  if (!(await count('text=Project management'))) problems.push('Also add does not list Project management');
-  const ticked = () =>
+  await hover('text=Social DNA');
+  for (const gone of ['Starts with', 'Also add', 'Change', 'Empty space'])
+    if (await count(`text=${gone}`)) problems.push(`the old “${gone}” is still in the dialog`);
+  const rows = () =>
     evaluate(() => [...document.querySelectorAll('we-checkbox')].map((box) => [box.label, Boolean(box.checked)]));
-  const before = await ticked();
-  if (JSON.stringify(before) !== JSON.stringify([['Project management', false]]))
-    problems.push(`Also add starts as ${JSON.stringify(before)}, not one unticked box`);
+  const sent = () => evaluate(() => document.body.getAttribute('data-social-dna'));
 
-  await click('we-button:has-text("Change")');
-  await hover('text=Empty space');
-  for (const choice of ["Coasys's starter kit", 'Empty space'])
-    if (!(await count(`we-button:has-text("${choice}")`))) problems.push(`Change does not offer ${choice}`);
-  if (await count('we-button:has-text("Project management")')) problems.push('Project management is still a starter');
-  await click('we-button:has-text("Coasys\'s starter kit")');
+  const first = await rows();
+  if (
+    JSON.stringify(first) !==
+    JSON.stringify([
+      ['Coasys', true],
+      ['Project management', false],
+    ])
+  )
+    problems.push(`the list starts as ${JSON.stringify(first)}, not the app ticked and the rest not`);
+  // Each row says what it is in the bundle's own words, with what it brings.
+  for (const text of ['Your community’s conversations', 'Goals as a tree', '5 record types · 2 workflows'])
+    if (!(await count(`text=${text}`))) problems.push(`no row says “${text}”`);
+  const icons = await evaluate(() =>
+    [...document.querySelectorAll('we-icon')]
+      .map((icon) => icon.name)
+      .filter((n) => n === 'tree-structure' || n === 'kanban'),
+  );
+  if (icons.length !== 2) problems.push(`rows do not show their own icons: ${JSON.stringify(icons)}`);
+  await screenshot?.('create-space-social-dna');
 
-  await click('we-checkbox');
-  const after = await ticked();
-  if (JSON.stringify(after) !== JSON.stringify([['Project management', true]]))
-    problems.push(`ticking left Also add as ${JSON.stringify(after)}`);
-  await hover('text=Starts with');
-  await screenshot?.('create-space-starters');
-
+  await click('we-checkbox >> nth=1');
+  const both = await rows();
+  if (
+    JSON.stringify(both) !==
+    JSON.stringify([
+      ['Coasys', true],
+      ['Project management', true],
+    ])
+  )
+    problems.push(`ticking Project management left ${JSON.stringify(both)}`);
   await click('we-button:has-text("Create Space")');
-  const added = await evaluate(() => document.body.getAttribute('data-also-add'));
-  if (added !== '["project-management"]') problems.push(`createSpace got also-add ${added}`);
-  const starter = await evaluate(() => document.body.getAttribute('data-starter'));
-  if (starter !== 'coasys-default') problems.push(`the starter reached createSpace as ${starter}, not the kit`);
+  if ((await sent()) !== '["coasys","project-management"]')
+    problems.push(`createSpace got ${await sent()}, not both ticked ids`);
+
+  // Unticking everything is an empty space: an empty list, not the default.
+  await click('we-checkbox >> nth=0');
+  await click('we-checkbox >> nth=1');
+  const none = await rows();
+  if (
+    JSON.stringify(none) !==
+    JSON.stringify([
+      ['Coasys', false],
+      ['Project management', false],
+    ])
+  )
+    problems.push(`unticking left ${JSON.stringify(none)}`);
+  await screenshot?.('create-space-social-dna-none');
+  await click('we-button:has-text("Create Space")');
+  if ((await sent()) !== '[]')
+    problems.push(`nothing ticked reached createSpace as ${await sent()}, not an empty list`);
   return problems;
 }

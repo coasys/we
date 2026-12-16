@@ -36,9 +36,16 @@ import {
 import type { LivePage, LiveQuery } from '@we/query';
 import { applyStarterRecords, linkSpaceRelations, type SpaceStarter, starterSettings } from '@we/schema-shared';
 
-import { addableBundles as listAddableBundles, spaceStarterChoices } from '../../bundles/bundleStarter';
 import { installBundleWorkflows } from '../../bundles/installWorkflows';
 import { setUpForApp } from '../../bundles/setUpForApp';
+import {
+  defaultSocialDna,
+  leadingStarter,
+  type SocialDna,
+  socialDnaEntry,
+  type SocialDnaFacts,
+  socialDnaList,
+} from '../../bundles/socialDna';
 import { datasetAddressedBy, datasetOfHandle, handleDatasetId } from '../../datasetIdentity';
 import { distinctSignal, updatingSignal } from '../../distinctSignal';
 import { buildGuestLink } from '../../guestLink';
@@ -354,30 +361,33 @@ export function createSpaceList(deps: SpaceListDeps) {
     );
   }
 
-  /** What a space made now can start with, the default first. See `bundleStarter.ts`. */
-  const starterChoiceList = memo(() =>
-    spaceStarterChoices({
-      app: templateStore.appTemplate(),
-      builtIn: seedBundlePieces,
-      seed: getSeed()?.spaceStarters,
-    }),
-  );
-  // The starters themselves stay in the store: a template chooses one by id and never handles records.
-  const starterChoices = memo(() => starterChoiceList().map(({ starter: _starter, ...option }) => option));
-  /** The built-in bundles the create dialog offers to add beside the starter. */
-  const addableBundles = memo(() => listAddableBundles(seedBundlePieces));
-  /** The choice a create applies — the default for none, and a refusal for one that is not offered. */
-  const chosenStarterChoice = (id: string | undefined) => {
-    const choices = starterChoiceList();
-    const choice = id ? choices.find((c) => c.id === id) : choices[0];
-    if (!choice) throw new Error(`${id} is not something a new space can start with here.`);
-    return choice;
+  /** What the social DNA list is made from, as of now. */
+  const socialDnaFacts = (): SocialDnaFacts => ({
+    app: templateStore.appTemplate(),
+    builtIn: seedBundlePieces,
+    seed: getSeed()?.spaceStarters,
+  });
+  /** Every social DNA a space can install. See `socialDna.ts`. */
+  const socialDnaAll = memo(() => socialDnaList(socialDnaFacts()));
+  // What installing one does stays in the store: a template lists entries by id and never handles records.
+  const socialDna = memo(() => socialDnaAll().map(socialDnaEntry));
+  /** The ids ticked in the create dialog until somebody ticks otherwise. */
+  const defaultSocialDnaIds = memo(() => defaultSocialDna(socialDnaFacts(), socialDnaAll()));
+  /**
+   * The entries a create installs, in the list's order — the default ones for none given, and a refusal
+   * for an id that is not in the list.
+   */
+  const chosenSocialDna = (ids: readonly string[] | undefined): SocialDna[] => {
+    const wanted = new Set(ids ?? defaultSocialDnaIds());
+    for (const id of wanted)
+      if (!socialDnaAll().some((entry) => entry.id === id))
+        throw new Error(`${id} is not social DNA a new space can install here.`);
+    return socialDnaAll().filter((entry) => wanted.has(entry.id));
   };
 
   /**
-   * A space made from an app's starter is set up for that app, as "Set up a space…" would: its record
-   * types, then the workflows they move through, then its sections. Choosing the app's kit is choosing
-   * the app; an empty space gets none of it. A built-in bundle's sections are built in, so nothing is
+   * A space made with a social DNA ticked is set up for it, as "Set up a space…" would: its record
+   * types, then the workflows they move through, then its sections. An empty space gets none of it. A built-in bundle's sections are built in, so nothing is
    * copied. What does not go in is reported and leaves the space as it is: the space exists.
    */
   async function setUpNewSpaceForApp(bundleId: string, spaceId: string, handle: DatasetHandle): Promise<void> {
@@ -780,8 +790,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     location?: LocationData | null,
     sharing?: string,
     server?: string,
-    starterId?: string,
-    alsoAdd: string[] = [],
+    socialDnaIds?: string[],
   ): Promise<string | undefined> {
     const lifecycle = session.lifecycle();
     if (!lifecycle) return undefined;
@@ -789,15 +798,12 @@ export function createSpaceList(deps: SpaceListDeps) {
     let made: string | undefined;
 
     try {
-      // Before anything exists, like the server check: a choice that is no longer offered is refused
-      // rather than quietly swapped for the default.
-      const choice = chosenStarterChoice(starterId);
-      const starter = choice.starter;
-      const offered = addableBundles();
-      const bundlesToAdd = [...new Set(alsoAdd)].map((id) => {
-        if (!offered.some((bundle) => bundle.id === id)) throw new Error(`${id} is not something a new space can add.`);
-        return id;
-      });
+      // Before anything exists, like the server check: an entry that is no longer listed is refused
+      // rather than quietly dropped. None ticked is an empty space; none given is the default.
+      const chosen = chosenSocialDna(socialDnaIds);
+      const starters = chosen.flatMap((entry) => (entry.starter ? [entry.starter] : []));
+      // What a space has one of — a template of its own, a policy, the settings — comes from them all.
+      const starter = leadingStarter(starters);
       // Sharing follows in the background, so a server it would refuse is caught here, before a
       // space exists that could then only be left unshared.
       if (access === 'shared' && server && !parseServerUrl(server)) {
@@ -851,7 +857,7 @@ export function createSpaceList(deps: SpaceListDeps) {
         What a new space begins with belongs to the starter, where a deployment that wants different
         defaults can say so without editing this file.
       */
-      await writeSpaceStructure(spaceHandle, spaceRecord, starter);
+      for (const own of starters) await writeSpaceStructure(spaceHandle, spaceRecord, own);
       /*
         Before the space is shared, so it is never shared without somebody who administers it — and
         written only here, by its creator: a member joining later must never write a first admin of
@@ -886,8 +892,8 @@ export function createSpaceList(deps: SpaceListDeps) {
       refresh(spaceRef.id);
       await whenListed(spaceRef.id);
       // Before sharing, so a member who joins finds the app's record types already there.
-      if (choice.bundleId) await setUpNewSpaceForApp(choice.bundleId, spaceRef.id, spaceHandle);
-      for (const bundleId of bundlesToAdd) await setUpNewSpaceForApp(bundleId, spaceRef.id, spaceHandle);
+      for (const entry of chosen)
+        if (entry.bundleId) await setUpNewSpaceForApp(entry.bundleId, spaceRef.id, spaceHandle);
 
       // Space.create returns relations unhydrated, so the listing is given avatarData,
       // coverImageData and locationData directly rather than reading them back from spaceRecord.
@@ -1015,8 +1021,9 @@ export function createSpaceList(deps: SpaceListDeps) {
       avatarData = dataURIToFileData(avatarValue, 'space-avatar');
     }
 
-    // Nobody chooses here — the dialog that turns a dataset into a space has no starter picker.
-    const starter = chosenStarterChoice(undefined).starter;
+    // Nobody chooses here — the dialog that turns a dataset into a space has no social DNA list.
+    const starters = chosenSocialDna(undefined).flatMap((entry) => (entry.starter ? [entry.starter] : []));
+    const starter = leadingStarter(starters);
     const spaceData: SpaceInput = {
       uuid: ds.id,
       url: ds.sharedId,
@@ -1029,7 +1036,7 @@ export function createSpaceList(deps: SpaceListDeps) {
 
     const spaceRecord = await createSpaceRecord(ds.handle, spaceData, undefined, starter);
     // A space made from a foreign dataset is still a new WE space, so it gets the same structure.
-    await writeSpaceStructure(ds.handle, spaceRecord, starter);
+    for (const own of starters) await writeSpaceStructure(ds.handle, spaceRecord, own);
 
     // Re-run switchDataset on the same uuid rather than hand-duplicating its
     // classes/registerDynamicEntities/manifest refresh: this atomically flips isWeSpace,
@@ -1274,8 +1281,8 @@ export function createSpaceList(deps: SpaceListDeps) {
     | 'joinError'
     | 'sharingOptions'
     | 'defaultSharing'
-    | 'starterChoices'
-    | 'addableBundles'
+    | 'socialDna'
+    | 'defaultSocialDna'
     | 'createSpace'
     | 'shareSpace'
     | 'joinSpace'
@@ -1295,8 +1302,8 @@ export function createSpaceList(deps: SpaceListDeps) {
     joinError,
     sharingOptions,
     defaultSharing,
-    starterChoices,
-    addableBundles,
+    socialDna,
+    defaultSocialDna: defaultSocialDnaIds,
     createSpace,
     shareSpace,
     joinSpace,

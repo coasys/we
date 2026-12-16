@@ -1233,11 +1233,11 @@
       "group": "space-admin",
       "kind": "state"
     },
-    "spaceStore.starterChoices": {
+    "spaceStore.socialDna": {
       "group": "space-admin",
       "kind": "state"
     },
-    "spaceStore.addableBundles": {
+    "spaceStore.defaultSocialDna": {
       "group": "space-admin",
       "kind": "state"
     },
@@ -2783,7 +2783,7 @@
       "kind": "action",
       "ambient": true
     },
-    "bundleStore.addableHere": {
+    "bundleStore.socialDnaHere": {
       "group": "library",
       "kind": "state"
     },
