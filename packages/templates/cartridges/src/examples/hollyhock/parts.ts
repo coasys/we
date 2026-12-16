@@ -7,6 +7,7 @@
  */
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
+import { NOTICE_QUERIES, noticeRow, NOTICES } from './notices.ts';
 import {
   $,
   avatar,
@@ -880,7 +881,7 @@ export const EVENT_QUERIES = {
 const placeOf = (at: string) =>
   `find(local.places, { id: ${at}.location }) ? find(local.places, { id: ${at}.location }).name : ''`;
 
-/** The time an event runs, `10:30–13:00`. */
+/** The time an event runs, `10:30–13:00`, or only when it starts where nobody has said when it ends. */
 export const timeRange = (at: string, props: Record<string, unknown> = {}): SchemaNode =>
   row(
     { gap: '0', ay: 'center' },
@@ -888,11 +889,13 @@ export const timeRange = (at: string, props: Record<string, unknown> = {}): Sche
       type: 'we-timestamp',
       props: { value: $(`${at}.startDate`), hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...props },
     },
-    t(props, '–'),
-    {
-      type: 'we-timestamp',
-      props: { value: $(`${at}.endDate`), hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...props },
-    },
+    when(
+      `time(${at}.endDate) > time(${at}.startDate)`,
+      row({ gap: '0', ay: 'center' }, t(props, '–'), {
+        type: 'we-timestamp',
+        props: { value: $(`${at}.endDate`), hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...props },
+      }),
+    ),
   );
 
 /** A topic as a soft chip: the colour's dot and its name on the colour's tint. */
@@ -1331,89 +1334,6 @@ export const handleLine = (did: string) =>
 /** What somebody is into, one entry per comma. */
 export const interestsOf = (did: string) => `split(${introOf(did)}.interests ?? '')`;
 
-// ============================================================================ a notification row
-
-const NOTICE_ICON = `{ mention: 'at', reply: 'chat-circle', reaction: 'heart', event: 'calendar-check', join: 'hand-waving', poll: 'chart-bar', role: 'shield-check' }`;
-const NOTICE_TONE = `{ mention: 'warning', reply: 'blue', reaction: 'pink', event: 'accent', join: 'purple', poll: 'orange', role: 'teal' }`;
-
-/** One notification: who, what to what, a line of it, when — unread ones marked and tinted. */
-export function noticeRow(n = 'notice'): SchemaNode {
-  const actors = `split(${n}.actors, ',')`;
-  return press(
-    [
-      {
-        $if: {
-          condition: $(`!${n}.read`),
-          then: { $invoke: 'record.update', args: ['Notice', $(`${n}.id`), { read: true }] },
-        },
-      },
-      go(
-        $(`'~/' + ${n}.page`),
-        `${n}.record ? (${n}.page == 'home' ? { post: ${n}.record } : { id: ${n}.record }) : {}`,
-      ),
-    ],
-    {
-      width: '100%',
-      gap: '400',
-      px: '500',
-      py: '400',
-      ay: 'start',
-      bg: $(`${n}.read ? 'transparent' : 'surface-raised'`),
-      borderBottom: '1px solid border',
-      hoverProps: { bg: 'surface-hover' },
-    },
-    [
-      col(
-        { position: 'relative', flex: '0 0 auto' },
-        avatar(`first(${actors})`, 'md'),
-        row(
-          {
-            position: 'absolute',
-            right: '-4px',
-            bottom: '-4px',
-            width: '20px',
-            height: '20px',
-            r: 'full',
-            ax: 'center',
-            ay: 'center',
-            border: '2px solid surface',
-            bg: $(`${NOTICE_TONE}[${n}.kind]`),
-          },
-          when(
-            `${n}.emoji`,
-            t({ fontSize: '10px', lineHeight: 'none' }, $(`${n}.emoji`)),
-            icon($(`${NOTICE_ICON}[${n}.kind]`), { size: '10px', weight: 'bold', color: 'white' }),
-          ),
-        ),
-      ),
-      col(
-        { flex: '1', minWidth: '0', gap: '100', ax: 'start' },
-        t(
-          { fontSize: '300', textAlign: 'left', lineHeight: 'snug' },
-          {
-            type: 'we-text',
-            props: { inline: true, fontWeight: 'semibold' },
-            children: [$(`join(${actors}.map(a, first(split(${profile('a')}.name, ' '))), ', ')`)],
-          },
-          ' ',
-          { type: 'we-text', props: { inline: true, color: 'text-muted' }, children: [$(`${n}.text`)] },
-          ' ',
-          { type: 'we-text', props: { inline: true, fontWeight: 'semibold' }, children: [$(`${n}.target`)] },
-        ),
-        when(
-          `${n}.snippet`,
-          t({ fontSize: '200', color: 'text-muted', truncate: true, maxWidth: '100%' }, $(`${n}.snippet`)),
-        ),
-        {
-          type: 'we-timestamp',
-          props: { value: $(`${n}.createdAt`), relative: true, fontSize: '100', color: 'text-faint' },
-        },
-      ),
-      when(`!${n}.read`, row({ width: '8px', height: '8px', r: 'full', bg: 'warning', mt: '200', flex: '0 0 auto' })),
-    ],
-  );
-}
-
 // ============================================================================ as parts
 
 const part = (
@@ -1654,31 +1574,28 @@ export const parts: Array<TemplateSchema & { id: string }> = [
   part(
     'notification-row',
     'Notification row',
-    'One notification: who did what to which thing, a line of it and when; unread ones tinted and marked.',
-    ['Notice'],
+    'One notification: who did what to which thing, a line of it and when; ones not seen before marked.',
+    ['CollectionBlock', 'Involvement'],
     {
-      notices: [
+      said: [
         {
-          id: 'sample-notice',
-          kind: 'mention',
-          recipient: READER,
-          actors: ROSA,
-          text: 'mentioned you in',
-          target: '#plot-swaps',
-          snippet: '@Iris the cold frame lid…',
-          page: 'chat',
-          read: false,
+          id: 'sample-mention',
+          kind: 'message',
+          author: ROSA,
+          partOf: 'sample-channel',
+          mentions: [READER],
+          textContent: '@Iris the cold frame lid would be perfect for the seedling bench.',
           createdAt: '2026-12-11T10:02:00.000Z',
         },
       ],
+      channels: [{ id: 'sample-channel', title: 'plot-swaps' }],
     },
-    listPart(
-      'notices',
-      'notice',
-      noticeRow('notice'),
-      { notices: { entity: 'Notice', order: { createdAt: 'desc' } } },
-      {},
-    ),
+    {
+      type: 'Column',
+      props: { width: '100%' },
+      $queries: NOTICE_QUERIES,
+      children: [each(NOTICES, 'notice', noticeRow('notice'))],
+    },
   ),
 ];
 

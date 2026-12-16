@@ -4,6 +4,7 @@
  */
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
+import { markSeen, NOTICE_QUERIES, noticeRow, NOTICES, SEEN } from '../notices.ts';
 import {
   dateTile,
   EVENT_QUERIES,
@@ -12,7 +13,6 @@ import {
   hostsOf,
   interestsOf,
   memberCard,
-  noticeRow,
   POST_INCLUDE,
   POST_QUERIES,
   POST_STATE,
@@ -535,8 +535,13 @@ const FILTERS = `[
   { id: 'reply', label: 'Replies' },
   { id: 'event', label: 'Events' }
 ]`;
-const MINE = 'local.notices.filter(n, n.recipient in identity.ownDids)';
-const SHOWN = `${MINE}.filter(n, local.kind == 'all' || n.kind == local.kind)`;
+const SHOWN = `${NOTICES}.filter(n, local.kind == 'all' || n.kind == local.kind || (local.kind == 'event' && n.kind in ['going', 'maybe']))`;
+
+/**
+ * How far the reader had looked before they opened the page. Opening it moves their marker, so the
+ * way in says where it was; come to by a link, it is where the marker is now.
+ */
+const SINCE = `(!navigation.params.since ? ${SEEN} : navigation.params.since == '0' ? 0 : time(navigation.params.since))`;
 
 const group = (label: string, filter: string): SchemaNode =>
   when(
@@ -546,7 +551,7 @@ const group = (label: string, filter: string): SchemaNode =>
       t({ variant: 'overline', fontSize: '100', color: 'text-muted', px: '100' }, label),
       col(
         { r: 'surface', bg: 'surface', border: '1px solid border', overflow: 'hidden', shadow: 'sm' },
-        each(`${SHOWN}.filter(n, ${filter})`, 'notice', noticeRow('notice')),
+        each(`${SHOWN}.filter(n, ${filter})`, 'notice', noticeRow('notice', `time(notice.at) > ${SINCE}`)),
       ),
     ),
   );
@@ -564,23 +569,21 @@ export const notificationsView: TemplateSchema & { id: string } = {
   type: 'Column',
   props: { ...PAGE, maxWidth: '760px' },
   $localState: { kind: { type: 'string', initial: 'all', syncParam: 'show' } },
-  $queries: { notices: { entity: 'Notice', order: { createdAt: 'desc' } } },
+  $queries: NOTICE_QUERIES,
   children: [
     pageHead(
-      `count(${MINE}.filter(n, !n.read)) + ' unread'`,
+      `count(${NOTICES}.filter(n, time(n.at) > ${SINCE})) + ' new'`,
       'Notifications',
-      press(
-        {
-          $invoke: 'ops.core.editRecords',
-          args: [
-            $(`{ records: ${MINE}.filter(n, !n.read).map(n, { entity: 'Notice', id: n.id, fields: { read: true } }) }`),
+      when(
+        `count(${NOTICES}.filter(n, time(n.at) > ${SINCE})) > 0`,
+        press(
+          [{ $invoke: 'navigation.navigate', args: ['~/notifications', $('{ query: {} }')] }, markSeen],
+          { gap: '6px', px: '300', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } },
+          [
+            icon('checks', { size: 'sm', color: 'text-muted' }),
+            t({ fontSize: '200', fontWeight: 'semibold', color: 'text-muted' }, 'Mark all read'),
           ],
-        },
-        { gap: '6px', px: '300', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } },
-        [
-          icon('checks', { size: 'sm', color: 'text-muted' }),
-          t({ fontSize: '200', fontWeight: 'semibold', color: 'text-muted' }, 'Mark all read'),
-        ],
+        ),
       ),
     ),
     row(
@@ -591,14 +594,14 @@ export const notificationsView: TemplateSchema & { id: string } = {
       `count(${SHOWN}) > 0`,
       col(
         { gap: '500' },
-        group('Today', `startsWith(n.createdAt, ${TODAY})`),
-        group('Earlier', `!startsWith(n.createdAt, ${TODAY})`),
+        group('Today', `time(n.at) >= time(${TODAY})`),
+        group('Earlier', `time(n.at) < time(${TODAY})`),
       ),
       card(
         { p: '800', ax: 'center', gap: '200' },
         icon('bell-simple', { size: 'xl', color: 'text-faint' }),
         t({ fontSize: '400', fontWeight: 'semibold' }, 'All caught up'),
-        t({ fontSize: '200', color: 'text-muted' }, 'Mentions, replies and invitations land here.'),
+        t({ fontSize: '200', color: 'text-muted' }, 'Replies, mentions and who is coming to your events show up here.'),
       ),
     ),
   ],

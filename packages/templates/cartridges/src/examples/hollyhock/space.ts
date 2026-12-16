@@ -6,11 +6,11 @@
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { VIEWS_MARKER } from '@we/schema-shared';
 
+import { NOTICE_QUERIES, openNotices, UNSEEN } from './notices.ts';
 import {
   $,
   addChannel,
   avatar,
-  CHANNELS,
   col,
   each,
   go,
@@ -32,7 +32,16 @@ import {
 /** The pages in the nav: every view but the profile, which is reached from a face. */
 const PAGES = "navigation.viewNav.filter(v, v.segment != 'profile')";
 const HERE = (segment: string) => `navigation.templateSegments[0] == ${segment}`;
-const UNREAD_NOTICES = 'count(local.notices.filter(n, !n.read && n.recipient in identity.ownDids))';
+const UNREAD_NOTICES = `count(${UNSEEN})`;
+
+/** Opens a page. Opening the notifications is also what marks them seen. */
+const OPEN_PAGE = {
+  $if: {
+    condition: $("page.segment == 'notifications'"),
+    then: openNotices,
+    else: go($('`~/${page.segment}`')),
+  },
+};
 
 /** One line of the sidebar: an icon or a mark, a label, and what is waiting there. */
 function navItem(opts: {
@@ -172,7 +181,7 @@ const sidebar: SchemaNode = col(
       PAGES,
       'page',
       navItem({
-        onClick: go($('`~/${page.segment}`')),
+        onClick: OPEN_PAGE,
         current: HERE('page.segment'),
         lead: icon($('page.icon'), { size: 'sm', color: $(`${HERE('page.segment')} ? 'accent-text' : 'text-muted'`) }),
         label: t(
@@ -263,7 +272,7 @@ const phoneBar: SchemaNode = row(
     PAGES,
     'page',
     press(
-      go($('`~/${page.segment}`')),
+      OPEN_PAGE,
       { direction: 'column', gap: '2px', ay: 'center', px: '300', py: '100', r: '400' },
       [
         row(
@@ -360,7 +369,6 @@ export const hollyhockSpace: TemplateSchema & { id: string } = {
   ],
   $queries: {
     ...PEOPLE_QUERIES,
-    channels: CHANNELS,
-    notices: { entity: 'Notice' },
+    ...NOTICE_QUERIES,
   },
 };
