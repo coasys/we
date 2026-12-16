@@ -29,6 +29,8 @@ export type HostingMembers = Pick<
   | 'canManageHosting'
   | 'hostingReachabilityStatus'
   | 'hostingReachabilityVerified'
+  | 'hostingReachabilityPrivate'
+  | 'hostingReachabilityOutcome'
   | 'hostingPublicUrlChanged'
   | 'hostingVerifyReachability'
   | 'hostingUpdateListingUrl'
@@ -132,8 +134,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [blockDetails, setBlockDetails] = r.signal('');
   const [publicUrl, setPublicUrl] = r.signal('');
   const [verifiedUrl, setVerifiedUrl] = r.signal('');
+  const [verifiedReach, setVerifiedReach] = r.signal<'' | 'private' | 'public'>('');
   const [reachabilityStatus, setReachabilityStatus] = r.signal('Not verified.');
+  const [reachabilityOutcome, setReachabilityOutcome] = r.signal<'idle' | 'checking' | 'success' | 'failure'>('idle');
   const reachabilityVerified = r.memo(() => !!verifiedUrl() && verifiedUrl() === publicUrl());
+  const reachabilityPrivate = r.memo(() => reachabilityVerified() && verifiedReach() === 'private');
   let probeGeneration = 0;
   const [busy, setBusy] = r.signal(false);
   const [error, setError] = r.signal('');
@@ -192,7 +197,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     signOut();
     probeGeneration++;
     setVerifiedUrl('');
+    setVerifiedReach('');
     setReachabilityStatus('Not verified.');
+    setReachabilityOutcome('idle');
     setSnapshot(null);
     setTerms(null);
     setRates([]);
@@ -338,37 +345,55 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     canManageHosting: allowed,
     hostingReachabilityStatus: reachabilityStatus,
     hostingReachabilityVerified: reachabilityVerified,
+    hostingReachabilityPrivate: reachabilityPrivate,
+    hostingReachabilityOutcome: reachabilityOutcome,
     hostingPublicUrlChanged: (input) => {
       if (input === publicUrl()) return;
       probeGeneration++;
       setPublicUrl(input);
       setVerifiedUrl('');
+      setVerifiedReach('');
       setReachabilityStatus('URL changed. Verify HTTPS and WSS again.');
+      setReachabilityOutcome('idle');
+      // The verified claim is void with the old address; do not leave it on the step.
+      setProgress('');
     },
     hostingVerifyReachability: (input) =>
       run('Checking public HTTPS and WSS…', async (_, current) => {
         setEditing('reachability');
         setPublicUrl(input);
         setVerifiedUrl('');
+        setVerifiedReach('');
         setReachabilityStatus('Checking HTTPS and WSS…');
+        setReachabilityOutcome('checking');
         const attempt = ++probeGeneration;
         try {
           const result = await verifyHostingReachability(input, { timers: deps.timers });
           if (!current() || attempt !== probeGeneration || publicUrl() !== input) return;
           setVerifiedUrl(input);
+          setVerifiedReach(result.reach);
+          setReachabilityOutcome('success');
           setReachabilityStatus(
-            `Verified HTTPS and WSS from this browser: ${result.https}. Also test from another network.`,
+            result.reach === 'private'
+              ? `Verified on this private network only: ${result.https}. People outside this network cannot connect.`
+              : `Verified HTTPS and WSS from this browser: ${result.https}. Also test from another network.`,
           );
           setProgress('Connectivity verified. Continue to your dashboard.');
         } catch (error) {
-          if (current() && attempt === probeGeneration)
+          // The status line is this step's error surface: reporting it through hostingError too
+          // would draw the same failure twice, once under the button and once at the card's foot.
+          if (current() && attempt === probeGeneration) {
+            setReachabilityOutcome('failure');
             setReachabilityStatus(error instanceof Error ? error.message : String(error));
-          throw error;
+            setProgress('');
+          }
         }
       }),
     hostingUpdateListingUrl: (name, description = '', location = '') =>
       run('Updating index profile URL…', async (_, current) => {
         if (!reachabilityVerified()) throw new Error('Verify the current public URL first.');
+        if (reachabilityPrivate())
+          throw new Error('This address is only reachable on a private network. The index lists public hosts only.');
         if (stage() !== 'ready') throw new Error('Sign in to a verified index account first.');
         const profile =
           name === undefined
@@ -505,7 +530,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           setFree(enabled);
           setModeConfirmed(true);
           setEditing(null);
-          setProgress('Free access saved.');
+          // Progress must name the mode just chosen; the other mode's text never survives a switch.
+          setProgress(enabled ? 'Free access saved.' : 'Paid mode saved.');
         }
       }),
     hostingRateRows: rateRows,

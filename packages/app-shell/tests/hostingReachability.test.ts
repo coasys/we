@@ -25,9 +25,48 @@ const fetchOk = () => vi.fn(async () => new Response(JSON.stringify({ name: 'AD4
 
 describe('public hosting endpoint', () => {
   it('normalizes HTTPS and the actual WSS RPC route', () => {
-    const expected = { https: 'https://host.example:12001', wss: 'wss://host.example:12001/api/v1/ws' };
+    const expected = {
+      https: 'https://host.example:12001',
+      wss: 'wss://host.example:12001/api/v1/ws',
+      reach: 'public',
+    };
     expect(hostingPublicEndpoint(' https://host.example:12001/ ')).toEqual(expected);
     expect(hostingPublicEndpoint('wss://host.example:12001/api/v1/ws')).toEqual(expected);
+  });
+  it.each([
+    'https://host.example',
+    'https://8.8.8.8',
+    'https://host.example.',
+    'https://[2606:4700:4700::1111]',
+    'https://172.15.0.1',
+  ])('classifies a publicly reachable address: %s', (input) => {
+    expect(hostingPublicEndpoint(input).reach).toBe('public');
+  });
+  it.each([
+    'https://localhost',
+    'https://host.localhost',
+    'https://127.0.0.1',
+    'https://0.0.0.0',
+    'https://0.1.2.3',
+    'https://224.0.0.1',
+    'https://10.1.1.1',
+    'https://192.168.1.2',
+    'https://172.31.0.1',
+    'https://169.254.169.254',
+    'https://100.64.0.1',
+    'https://[::1]',
+    'https://[::]',
+    'https://[fd00::1]',
+    'https://[fe80::1]',
+    'https://[::ffff:7f00:1]',
+    'https://host.local',
+    'https://host.internal',
+    'https://host.lan',
+    'https://host.home.arpa',
+    'https://joshs-macbook-pro.tail300736.ts.net',
+    'https://singlelabel',
+  ])('classifies a private-network address without refusing the probe: %s', (input) => {
+    expect(hostingPublicEndpoint(input).reach).toBe('private');
   });
   it.each([
     'http://host.example',
@@ -35,19 +74,9 @@ describe('public hosting endpoint', () => {
     'https://a:b@host.example',
     'https://host.example?token=secret',
     'https://host.example/#secret',
-    'https://localhost',
-    'https://127.0.0.1',
-    'https://10.1.1.1',
-    'https://192.168.1.2',
-    'https://172.31.0.1',
-    'https://169.254.169.254',
-    'https://100.64.0.1',
-    'https://[::1]',
-    'https://host.local',
-    'https://host.internal',
     'https://host.example/proxy',
     'not a url',
-  ])('refuses unsafe/non-public input: %s', (input) => {
+  ])('still refuses unsafe input: %s', (input) => {
     expect(() => hostingPublicEndpoint(input)).toThrow();
   });
 });
@@ -59,6 +88,7 @@ describe('actual HTTPS + WSS verification', () => {
     const openSocket = vi.fn(() => (ws = socket(answer)));
     const result = await verifyHostingReachability('https://host.example', { timers: globalThis, fetch, openSocket });
     expect(result.scope).toBe('this-browser');
+    expect(result.reach).toBe('public');
     expect(fetch).toHaveBeenCalledWith(
       'https://host.example/',
       expect.objectContaining({ credentials: 'omit', redirect: 'error' }),
@@ -117,18 +147,36 @@ describe('actual HTTPS + WSS verification', () => {
       vi.useRealTimers();
     }
   });
-  it('explains prerequisites and invokes verification rather than a pretend success button', () => {
+  it('probes a private-network address and reports it as private', async () => {
+    const result = await verifyHostingReachability('https://host.lan:12001', {
+      timers: globalThis,
+      fetch: fetchOk(),
+      openSocket: () => socket(),
+    });
+    expect(result.reach).toBe('private');
+    expect(result.https).toBe('https://host.lan:12001');
+  });
+  it('explains reachability in plain words and wires the real probe, not operator runbooks', () => {
     const schema = JSON.stringify(hostingReachabilityStep);
     for (const phrase of [
       'hostingVerifyReachability',
+      'hostingReachabilityOutcome',
+      'hostingReachabilityPrivate',
+      'Verify HTTPS and WSS',
+      'private address cannot be published',
+    ])
+      expect(schema).toContain(phrase);
+    for (const jargon of [
       'SMTP',
       'custody',
       'tunnel',
+      'cloudflared',
+      'runtime.tlsDomain',
+      'tls-cert-file',
       'Index listing',
-      'this browser',
-      '/api/v1/ws',
+      'Owner-only',
     ])
-      expect(schema).toContain(phrase);
+      expect(schema).not.toContain(jargon);
     expect(schema).not.toContain('hostingWizardContinue');
   });
 });

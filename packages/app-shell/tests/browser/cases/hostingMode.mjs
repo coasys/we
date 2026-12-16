@@ -27,6 +27,8 @@ async function noOverflow(evaluate) {
   });
   return m ? ['hosting settings overflow their surface'] : [];
 }
+const hasButton = (evaluate, label) =>
+  evaluate((words) => [...document.querySelectorAll('we-button')].some((b) => b.textContent.trim() === words), label);
 
 export const name = 'hosting mode choice';
 export const scenario = 'hosting:mode';
@@ -37,9 +39,15 @@ export async function check({ evaluate, measureText, screenshot, click, type }) 
   await screenshot('harness-fixture-hosting-mode');
   await click('we-button:text-is("Free for everyone")');
   problems.push(...(await onlyStep(evaluate, 'reachability')).map((p) => `free + continue: ${p}`));
+  // The collapsed mode step names the choice and offers the way back.
+  if (!(await hasButton(evaluate, '✓ Free for everyone · edit')))
+    problems.push('collapsed mode step does not show the free choice and edit control');
   await screenshot('harness-fixture-free-reachability');
-  await click('we-button:text-is("Hosting mode")');
+  await click('we-button:text-is("✓ Free for everyone · edit")');
+  problems.push(...(await onlyStep(evaluate, 'mode')).map((p) => `mode edit: ${p}`));
   await click('we-button:text-is("Paid with HoloFuel")');
   problems.push(...(await onlyStep(evaluate, 'account')).map((p) => `paid choice: ${p}`));
+  if (!(await hasButton(evaluate, '✓ Paid with HoloFuel · edit')))
+    problems.push('collapsed mode step does not show the paid choice and edit control');
   return problems;
 }

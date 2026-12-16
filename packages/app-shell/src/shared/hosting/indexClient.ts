@@ -246,8 +246,12 @@ export class HostingIndexClient {
     },
   ): Promise<void> {
     const path = `/hosts/${encodeURIComponent(s.hostId)}`;
+    const endpoint = hostingPublicEndpoint(input);
+    // The index lists publicly reachable hosts only; a private-network address must not publish.
+    if (endpoint.reach === 'private')
+      throw new Error('This address is only reachable on a private network. The index lists public hosts only.');
     const body = new FormData();
-    body.set('url', hostingPublicEndpoint(input).https);
+    body.set('url', endpoint.https);
     if (profile) {
       if (!profile.name.trim()) throw new Error('Enter a public host name before publishing a listing.');
       body.set('name', profile.name.trim());

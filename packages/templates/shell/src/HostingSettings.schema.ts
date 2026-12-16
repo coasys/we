@@ -164,8 +164,12 @@ export const hostingSection: SchemaNode = when(
           props: { gap: '200', wrap: true },
           children: [
             when(
-              "weApp.runtime.hostingWizardStep != 'mode'",
-              button('Hosting mode', 'hostingWizardEdit', ['mode'], { variant: 'ghost' }),
+              "weApp.runtime.hostingWizardStep != 'mode' && weApp.runtime.hostingFreeAccess",
+              button('✓ Free for everyone · edit', 'hostingWizardEdit', ['mode'], { variant: 'ghost' }),
+            ),
+            when(
+              "weApp.runtime.hostingWizardStep != 'mode' && !weApp.runtime.hostingFreeAccess",
+              button('✓ Paid with HoloFuel · edit', 'hostingWizardEdit', ['mode'], { variant: 'ghost' }),
             ),
             when(
               "!weApp.runtime.hostingFreeAccess && (weApp.runtime.hostingAccountStage != 'signed-out' || weApp.runtime.hostingSnapshot.joined)",
@@ -200,12 +204,12 @@ export const hostingSection: SchemaNode = when(
             ],
             {
               disabled: {
-                $: "weApp.runtime.hostingBusy || !weApp.runtime.hostingReachabilityVerified || weApp.runtime.hostingAccountStage != 'ready' || !local.hostingProfileName",
+                $: "weApp.runtime.hostingBusy || !weApp.runtime.hostingReachabilityVerified || weApp.runtime.hostingReachabilityPrivate || weApp.runtime.hostingAccountStage != 'ready' || !local.hostingProfileName",
               },
             },
           ),
           text(
-            'Listing is optional. Give this host a public name so people can recognize it. Saving publishes the verified URL, name, description, coarse location; no private credentials. Executor prices control billing; existing directory price/model metadata is unchanged. Sign in to a verified index account first; free hosting needs no index account.',
+            'Optional: list this host publicly so people can find it. Saving publishes the verified address, name, description and coarse location — never passwords or keys. Sign in to a verified index account first; free hosting needs no index account.',
           ),
           button('Continue to dashboard', 'hostingWizardContinue', [], {
             disabled: { $: 'weApp.runtime.hostingBusy || !weApp.runtime.hostingReachabilityVerified' },
@@ -263,7 +267,9 @@ export const hostingSection: SchemaNode = when(
                   disclosure('Read beta terms', 'hostingTermsOpen', [
                     {
                       type: 'we-scroll-area',
-                      props: { maxHeight: '240px' },
+                      // Fixed height: the terms arrive asynchronously, and a box that grows after
+                      // opening pushes the page's scroll position and lands mid-document.
+                      props: { height: '240px', maxHeight: '240px' },
                       children: [{ type: 'we-markdown', props: { content: value('hostingTerms') } }],
                     },
                   ]),
