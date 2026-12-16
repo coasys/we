@@ -264,10 +264,11 @@ Pinned by: render vector `render.panels.outlet`.
 
 Asks the host for the profile of the person `did` names, and draws all of its children, in order,
 with it bound once it has arrived. Draws nothing while `did` is not text or the profile has not
-arrived. What a profile holds is the [identity profile](../host-contracts/members.md#identity)'s.
+arrived, including when `did` changes from a person already drawn: one person's profile MUST NOT
+stand in for another's. What a profile holds is the [identity profile](../host-contracts/members.md#identity)'s.
 
 ---
 
 Implemented by: [`SchemaRenderer.tsx`](../../../packages/schema-system/frameworks/solid/src/SchemaRenderer.tsx)
 (the `$agent` branch).
-Pinned by: render vector `render.agent.profile`.
+Pinned by: render vectors `render.agent.profile` and `render.agent.person-changes`.

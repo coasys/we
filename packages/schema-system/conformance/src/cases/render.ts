@@ -1143,6 +1143,25 @@ export const RENDER_CASES: RenderCase[] = [
     },
     { data: { app: { author: 'did:ann' } }, identities: { 'did:ann': { did: 'did:ann', name: 'Ann' } } },
   ),
+  C(
+    'render.agent.person-changes',
+    '$agent draws nobody once `did` names a person whose profile has not arrived, or nobody at all, and the person again once it names them',
+    {
+      type: 'Column',
+      children: [
+        { type: '$agent', props: { did: { $: 'app.author' }, as: 'who' }, children: [text({ $: 'who.name' })] },
+      ],
+    },
+    {
+      data: { app: { author: 'did:ann' } },
+      identities: { 'did:ann': { did: 'did:ann', name: 'Ann' } },
+      steps: [
+        { op: 'data', store: 'app', member: 'author', value: 'did:unknown' },
+        { op: 'data', store: 'app', member: 'author', value: 'did:ann' },
+        { op: 'data', store: 'app', member: 'author', value: null },
+      ],
+    },
+  ),
   C('render.panels.outlet', 'a $panels outlet is handed to the host as a lane, its props untouched', {
     type: 'Column',
     children: [{ type: '$panels', props: { lane: 'left', direction: 'column' } }],

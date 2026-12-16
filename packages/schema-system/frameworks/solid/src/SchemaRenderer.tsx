@@ -1590,10 +1590,11 @@ function RenderNode(
       // resolveProp handles both '$post.author' strings and token objects like { $local: 'selectedPin.id' }
       const resolved = rawDid ? resolveProp(rawDid, stores, effectiveContext) : undefined;
       const did = typeof resolved === 'string' ? resolved : '';
-      if (!did) return;
-
       const identities = stores.$identities;
-      if (!identities) return;
+      if (!did || !identities) {
+        setHasAgent(false);
+        return;
+      }
 
       // `get` reads reactively, so this effect re-runs once a `fetch` lands and the profile appears.
       const cached = identities.get(did);
@@ -1603,6 +1604,8 @@ function RenderNode(
         setAgentStore(reconcile(copyPlain(cached), { merge: true }));
         setHasAgent(true);
       } else {
+        // Nobody is drawn until this person's own profile arrives: the one held is somebody else's.
+        setHasAgent(false);
         identities.fetch(did);
       }
     });
