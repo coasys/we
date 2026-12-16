@@ -63,6 +63,19 @@ const iso = (year: number, month: number, day: number) => `${year}-${pad(month +
 const daysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate();
 
 /**
+ * A `month` option as a moment of the viewer's own calendar.
+ *
+ * A date on its own names a day, not a moment, so it is read by its parts. `new Date('2026-12-01')`
+ * is midnight in UTC, which west of it is still the evening of 30 November: the grid drew November.
+ */
+function dayOf(month: string): Date {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(month);
+  const parsed = new Date(month);
+  if (!parts || Number.isNaN(parsed.getTime())) return parsed;
+  return new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]));
+}
+
+/**
  * The month a set of options points at, as a date anchored to the 1st.
  *
  * Anchored deliberately: stepping a month from the 31st lands on the 3rd of March coming out of
@@ -70,7 +83,7 @@ const daysInMonth = (year: number, month: number) => new Date(year, month + 1, 0
  * a template could not work around.
  */
 function anchorOf(options: CalendarMonthOptions): Date {
-  const parsed = options.month ? new Date(options.month) : new Date();
+  const parsed = options.month ? dayOf(options.month) : new Date();
   // An unparseable `month` would otherwise produce `NaN-NaN-NaN` cells rather than an obvious
   // failure, so fall back to the current month and let the grid still draw.
   const base = Number.isNaN(parsed.getTime()) ? new Date() : parsed;

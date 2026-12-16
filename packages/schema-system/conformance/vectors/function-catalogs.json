@@ -4227,6 +4227,394 @@
       "result": "2026"
     },
     {
+      "id": "calendar.calendarMonth.6",
+      "note": "calendarMonth, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarMonth",
+      "options": {
+        "month": "2020-03-01",
+        "fixedWeeks": false
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": [
+        {
+          "date": "2020-03-01",
+          "day": 1,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2020-03-02",
+          "day": 2,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2020-03-03",
+          "day": 3,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2020-03-04",
+          "day": 4,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2020-03-05",
+          "day": 5,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2020-03-06",
+          "day": 6,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2020-03-07",
+          "day": 7,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2020-03-08",
+          "day": 8,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2020-03-09",
+          "day": 9,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2020-03-10",
+          "day": 10,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2020-03-11",
+          "day": 11,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2020-03-12",
+          "day": 12,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2020-03-13",
+          "day": 13,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2020-03-14",
+          "day": 14,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2020-03-15",
+          "day": 15,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2020-03-16",
+          "day": 16,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2020-03-17",
+          "day": 17,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2020-03-18",
+          "day": 18,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2020-03-19",
+          "day": 19,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2020-03-20",
+          "day": 20,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2020-03-21",
+          "day": 21,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2020-03-22",
+          "day": 22,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2020-03-23",
+          "day": 23,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2020-03-24",
+          "day": 24,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2020-03-25",
+          "day": 25,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2020-03-26",
+          "day": 26,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2020-03-27",
+          "day": 27,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2020-03-28",
+          "day": 28,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2020-03-29",
+          "day": 29,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2020-03-30",
+          "day": 30,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2020-03-31",
+          "day": 31,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2020-04-01",
+          "day": 1,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2020-04-02",
+          "day": 2,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2020-04-03",
+          "day": 3,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2020-04-04",
+          "day": 4,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 6
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarMonths.4",
+      "note": "calendarMonths, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarMonths",
+      "options": {
+        "month": "2020-01-01"
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": [
+        {
+          "label": "Jan",
+          "month": 0,
+          "year": 2020,
+          "offset": -79,
+          "isThisMonth": false,
+          "isShown": true
+        },
+        {
+          "label": "Feb",
+          "month": 1,
+          "year": 2020,
+          "offset": -78,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Mar",
+          "month": 2,
+          "year": 2020,
+          "offset": -77,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Apr",
+          "month": 3,
+          "year": 2020,
+          "offset": -76,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "May",
+          "month": 4,
+          "year": 2020,
+          "offset": -75,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Jun",
+          "month": 5,
+          "year": 2020,
+          "offset": -74,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Jul",
+          "month": 6,
+          "year": 2020,
+          "offset": -73,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Aug",
+          "month": 7,
+          "year": 2020,
+          "offset": -72,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Sept",
+          "month": 8,
+          "year": 2020,
+          "offset": -71,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Oct",
+          "month": 9,
+          "year": 2020,
+          "offset": -70,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Nov",
+          "month": 10,
+          "year": 2020,
+          "offset": -69,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Dec",
+          "month": 11,
+          "year": 2020,
+          "offset": -68,
+          "isThisMonth": false,
+          "isShown": false
+        }
+      ]
+    },
+    {
+      "id": "calendar.monthLabel.4",
+      "note": "monthLabel, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "monthLabel",
+      "options": {
+        "month": "2020-03-01"
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": "March 2020"
+    },
+    {
+      "id": "calendar.yearLabel.4",
+      "note": "yearLabel, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "yearLabel",
+      "options": {
+        "month": "2020-01-01"
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": "2020"
+    },
+    {
       "id": "calendar.calendarFile.1",
       "note": "calendarFile, from the calendar catalog",
       "catalog": "calendar",

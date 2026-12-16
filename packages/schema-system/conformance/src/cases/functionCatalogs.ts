@@ -451,6 +451,11 @@ const CASES: FunctionCatalogCase[] = [
   H('yearLabel', { month: '2020-12-31', offset: 1 }, NOW),
   H('yearLabel', { offset: -13 }, NOW),
   H('yearLabel', U, NOW),
+  // A date on its own is a day in the viewer's calendar, so the 1st is in its own month in any zone.
+  H('calendarMonth', { month: '2020-03-01', fixedWeeks: false }, NOW),
+  H('calendarMonths', { month: '2020-01-01' }, NOW),
+  H('monthLabel', { month: '2020-03-01' }, NOW),
+  H('yearLabel', { month: '2020-01-01' }, NOW),
   H('calendarFile', {
     title: 'Seed swap, Hall; bring jars',
     start: '2026-12-13T10:30:00Z',
