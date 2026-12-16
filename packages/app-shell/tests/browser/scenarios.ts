@@ -6,7 +6,7 @@
  * the assertions live beside the cases, so one scenario can be measured several ways.
  */
 import { bundlePieces } from '@shared/bundles/bundlePieces';
-import { spaceStarterChoices } from '@shared/bundles/bundleStarter';
+import { addableBundles, spaceStarterChoices } from '@shared/bundles/bundleStarter';
 import { resolveParts } from '@shared/registries/moduleParts';
 import { provenanceOf } from '@shared/stores/BundleStore';
 import { type CaptureItem, createCaptureStore, indexedDbStorage } from '@we/module-capture';
@@ -2506,6 +2506,7 @@ const createSpaceShared = (): Scenario => ({
       createSpace: async (...args: unknown[]) => {
         document.body.setAttribute('data-created', JSON.stringify(args.slice(7, 9)));
         document.body.setAttribute('data-starter', String(args[9]));
+        document.body.setAttribute('data-also-add', JSON.stringify(args[10] ?? []));
       },
     },
     shellStore: { setCreateSpaceOpen: () => {} },
@@ -2515,7 +2516,7 @@ const createSpaceShared = (): Scenario => ({
 
 /**
  * The create-space modal with the starters the app itself offers: the real choice list, made from the
- * built-in bundles the deployment ships (Coasys's kit is the app in use, Project management one more).
+ * built-in bundles the deployment ships (Coasys's kit is the app in use, Project management one to add).
  */
 const createSpaceStarters = (): Scenario => {
   const base = createSpaceShared();
@@ -2527,7 +2528,14 @@ const createSpaceStarters = (): Scenario => {
   }).map(({ starter: _starter, ...option }) => option);
   return {
     ...base,
-    stores: { ...base.stores, spaceStore: { ...(base.stores?.spaceStore as object), starterChoices: choices } },
+    stores: {
+      ...base.stores,
+      spaceStore: {
+        ...(base.stores?.spaceStore as object),
+        starterChoices: choices,
+        addableBundles: addableBundles(pieces),
+      },
+    },
   };
 };
 

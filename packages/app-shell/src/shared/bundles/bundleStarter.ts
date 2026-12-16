@@ -45,9 +45,8 @@ export interface StarterChoice {
 /**
  * Everything a new space can start with, the one it gets by default first: the app's starters when
  * the app in use came in a built-in bundle that brings some, otherwise the deployment's, then an
- * empty space — unless one of them already starts the space on a blank template of its own. After
- * those, each other built-in bundle that brings record types or workflows and no starter of its own
- * (Project management): a space made from it is set up for it, as "Set up a space…" would.
+ * empty space — unless one of them already starts the space on a blank template of its own. A bundle
+ * with no starter of its own is not among them: it is one to add beside the choice (`addableBundles`).
  */
 export function spaceStarterChoices(facts: StarterFacts): StarterChoice[] {
   const bundleId = facts.app?.source?.bundle;
@@ -75,25 +74,7 @@ export function spaceStarterChoices(facts: StarterFacts): StarterChoice[] {
     somebody can say something to; offered beside it, "Empty space" is the same choice without the
     way to fill it.
   */
-  // After the empty space, so the default stays the first kit, or the empty space, and never one of these.
-  const bundles: StarterChoice[] = facts.builtIn
-    .filter(
-      (other) =>
-        other.bundleId !== bundleId &&
-        !other.starters?.length &&
-        (other.recordTypes.length > 0 || other.workflows.length > 0),
-    )
-    .map((other) => ({
-      id: `bundle:${other.bundleId}`,
-      name: other.name,
-      description: 'Set up with its shapes, flows and views.',
-      icon: other.icon ?? 'package',
-      includes: appIncludes(other.recordTypes.length, other.workflows.length),
-      starter: undefined,
-      app: other.name,
-      bundleId: other.bundleId,
-    }));
-  if (kits.some((kit) => kit.starter?.template)) return [...kits, ...bundles];
+  if (kits.some((kit) => kit.starter?.template)) return kits;
   return [
     ...kits,
     {
@@ -105,8 +86,34 @@ export function spaceStarterChoices(facts: StarterFacts): StarterChoice[] {
       includes: '',
       starter: undefined,
     },
-    ...bundles,
   ];
+}
+
+/** A built-in bundle a new space can be set up for beside what it starts with. */
+export interface AddableBundle {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  /** What it brings, counted — "1 record type · 1 workflow". */
+  includes: string;
+}
+
+/**
+ * The built-in bundles a person can tick to add in the create dialog: those that bring record types or
+ * workflows and no starter of their own (Project management). One with a starter is reached through
+ * that starter, which is what sets a space up for it. Each installs as "Set up a space…" would.
+ */
+export function addableBundles(builtIn: StarterFacts['builtIn']): AddableBundle[] {
+  return builtIn
+    .filter((bundle) => !bundle.starters?.length && (bundle.recordTypes.length > 0 || bundle.workflows.length > 0))
+    .map((bundle) => ({
+      id: bundle.bundleId,
+      name: bundle.name,
+      description: 'Set up with its shapes, flows and views.',
+      icon: bundle.icon ?? 'package',
+      includes: appIncludes(bundle.recordTypes.length, bundle.workflows.length),
+    }));
 }
 
 /** The app's record types and workflows, as an includes line counts them. */

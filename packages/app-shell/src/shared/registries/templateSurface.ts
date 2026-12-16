@@ -825,6 +825,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     sharingOptions: state('space-admin'),
     defaultSharing: state('space-admin'),
     starterChoices: state('space-admin'),
+    addableBundles: state('space-admin'),
     enabledModules: WIRING,
     /*
       Reading it is `space-settings`, writing it is still admin-gated below.
@@ -2691,6 +2692,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'sharingOptions',
       'defaultSharing',
       'starterChoices',
+      'addableBundles',
       'spaceModuleSettings',
       'agentModuleSettings',
       'interpretationTargets',

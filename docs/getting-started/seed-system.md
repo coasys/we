@@ -231,9 +231,10 @@ What a new space begins with, beyond the structure every space gets. It's a list
 dialog offers every entry, then an empty space, unless the app in use came in a built-in bundle that
 brings starters of its own (see `bundles` above), whose starters are offered instead. The first one offered is chosen until
 somebody changes it. `name`, `description` and `icon` are what the dialog shows; what a starter
-includes is counted from its records. After those, each other built-in bundle that brings record types or
-workflows and no starters of its own (Project management) is offered by name, and a space made from it is
-set up for it, as "Set up a space…" would. A space's settings list the same bundles under Vocabulary, with
+includes is counted from its records. Starters are a single choice; a built-in bundle that brings record
+types or workflows and no starters of its own (Project management) is not one of them. The dialog lists
+each such bundle under "Also add", unticked, and a ticked one is set up in the new space after the starter
+is applied, as "Set up a space…" would. A space's settings list the same bundles under Vocabulary, with
 an Add button, for a space that exists. The format is in
 `packages/schema-system/shared/src/spaceStarter.ts`, and `pnpm validate:seed` checks every starter.
 

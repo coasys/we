@@ -4750,6 +4750,7 @@ export const contextData: ContextData = {
         sharingOptions: { type: 'array' },
         defaultSharing: { type: 'string' },
         starterChoices: { type: 'array' },
+        addableBundles: { type: 'array' },
         spaceModuleSettings: { type: 'array' },
         agentModuleSettings: { type: 'array' },
         interpretationTargets: { type: 'array' },
@@ -4810,6 +4811,7 @@ export const contextData: ContextData = {
         sharingOptions: 'spaceStore',
         defaultSharing: 'spaceStore',
         starterChoices: 'spaceStore',
+        addableBundles: 'spaceStore',
         spaceModuleSettings: 'spaceStore',
         agentModuleSettings: 'spaceStore',
         interpretationTargets: 'spaceStore',
@@ -4823,6 +4825,7 @@ export const contextData: ContextData = {
       },
       groups: {
         activeModules: 'navigation',
+        addableBundles: 'space-admin',
         agentModuleSettings: 'space-settings',
         copyGuestLink: 'chrome-only',
         copyShareLink: 'chrome-only',
