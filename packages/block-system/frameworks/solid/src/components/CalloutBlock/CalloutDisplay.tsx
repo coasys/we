@@ -17,14 +17,14 @@ const VARIANT_ICONS: Record<string, string> = {
 const VARIANT_COLORS: Record<string, string> = {
   info: 'accent-100',
   warning: 'warning-100',
-  error: 'error-100',
+  error: 'danger-100',
   success: 'success-100',
 };
 
 const VARIANT_BORDER_COLORS: Record<string, string> = {
   info: 'accent-300',
   warning: 'warning-300',
-  error: 'error-300',
+  error: 'danger-300',
   success: 'success-300',
 };
 
