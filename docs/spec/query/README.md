@@ -120,13 +120,14 @@ where it applies.
 
 ## Pending renames
 
-The prose uses the data model's words. Two JSON keys keep the names WE's implementation reads today,
+The prose uses the data model's words. These JSON keys keep the names WE's implementation reads today,
 to be renamed once, when the shared syntax is agreed:
 
-| Key today      | Means                                | Proposed           |
-| -------------- | ------------------------------------ | ------------------ |
-| `entity`       | the record type, or types, asked for | `type`             |
-| `scope.anchor` | the anchors' record type             | `scope.anchorType` |
+| Key today        | Means                                | Proposed           |
+| ---------------- | ------------------------------------ | ------------------ |
+| `entity`         | the record type, or types, asked for | `type`             |
+| `scope.anchor`   | the anchors' record type             | `scope.anchorType` |
+| `__subjectClass` | a row's record type, on the row      | `type`             |
 
 ## Versioning
 

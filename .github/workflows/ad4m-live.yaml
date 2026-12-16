@@ -1,8 +1,9 @@
 # `pnpm verify:ad4m` in CI: WE's live tests against an executor built from the AD4M commit the pin
-# stands for (`scripts/ad4m-pin.mjs`). Two files run (`packages/backend-system/ad4m/tests/live/`): the capability
-# check, which says whether every query feature `ad4mCapabilities` claims really holds, and the
-# shared backend conformance suite, which says whether AD4M behaves the way the contract says
-# through the same ports the app uses. docs/contributing/ad4m-and-deploys.md has what each result
+# stands for (`scripts/ad4m-pin.mjs`). Every `*.live.ts` file in
+# `packages/backend-system/ad4m/tests/live/` runs. The two broadest are the capability check, which
+# says whether every query feature `ad4mCapabilities` claims really holds, and the shared backend
+# conformance suite, which says whether AD4M behaves the way the contract says through the same ports
+# the app uses. The rest each cover one behaviour. docs/contributing/ad4m-and-deploys.md has what each result
 # means.
 #
 # Not a required check, and not meant to become one: the suite lists cases AD4M is known to fail,

@@ -465,13 +465,23 @@ The first phrase is drawn in full before anything types, so the line reads right
 - we-video (LayoutVisualElement)
   Props: src: string = '', poster?: string | undefined, controls: boolean = false, preload: 'none' | 'metadata' | 'auto' = 'metadata', fit: '' | 'cover' | 'contain' | 'fill' | 'none' | 'scale-down' = '', autoplay: boolean = false, loop: boolean = false, muted: boolean = false, playsinline: boolean = false, tracks: VideoTrack[] = [], crossorigin?: 'anonymous' | 'use-credentials' | undefined, stream?: MediaStream | null | undefined
 
-@we/components:
+@we/block-solid:
 - AudioDisplay
   Props: title: string | undefined, artist: string | undefined, audioUrl: string | undefined, duration: number | undefined, albumArt: string | undefined
 - BlockComposer (DesignSystemElement)
   Props: editorState?: EditorStateInput, dataset?: unknown, onSave?: ((document: ContentDocument) => void), kind?: string, container?: string, respondsTo?: string, post?: string, onSaved?: ((post: string) => void), onSaveFailed?: ((message: string) => void), onReady?: ((api: { save: () => void; submit: () => void; focus: () => void; }) => void), onDirtyChange?: ((dirty: boolean) => void), mentions?: MentionCandidate[], collaborate?: string, autoFocus?: boolean, focusToken?: unknown, handles?: boolean, compact?: boolean, onSubmit?: ((line: { text: string; marks: StandoffMark[]; }) => void), placeholder?: string
+  ContentBlock: TextContentBlock | CustomContentBlock
+  TextContentBlock: { _type: "block", _key?: string, style?: BlockStyle, listItem?: ListItemKind, level?: number, checked?: boolean, align?: string, direction?: string, text: string, marks?: StandoffMark[], children?: PortableTextSpan[], markDefs?: PortableTextMarkDef[] }
+  CustomContentBlock: { _type: string, _key?: string }
+  ContentDocument: { _type: "document", blocks: ContentBlock[], base?: string[] }
+  MentionCandidate: { did: string, name: string, avatar?: string }
 - BlockRenderer (DesignSystemElement)
   Props: editorState?: EditorStateInput, dataset?: unknown, blockDrag?: BlockDragSource, rootClass?: string
+  ContentBlock: TextContentBlock | CustomContentBlock
+  TextContentBlock: { _type: "block", _key?: string, style?: BlockStyle, listItem?: ListItemKind, level?: number, checked?: boolean, align?: string, direction?: string, text: string, marks?: StandoffMark[], children?: PortableTextSpan[], markDefs?: PortableTextMarkDef[] }
+  CustomContentBlock: { _type: string, _key?: string }
+  ContentDocument: { _type: "document", blocks: ContentBlock[], base?: string[] }
+  BlockDragSource: { within: string, author?: string, datasetKey?: string, source?: string }
 - CalloutDisplay
   Props: text: string | undefined, variant: string | undefined, icon: string | undefined
 - CodeDisplay
@@ -494,10 +504,14 @@ The first phrase is drawn in full before anything types, so the line reads right
   Props: title: string | undefined, description: string | undefined, status: string | undefined, priority: string | undefined, dueDate: string | undefined, assignee: string | undefined
 - VideoDisplay
   Props: url: string | undefined, title: string | undefined, thumbnail: string | undefined, provider: string | undefined, width: number | undefined
+
+@we/components:
 - AvatarStack
   Props: avatars: AvatarInfo[], max?: number, size?: "xs" | "sm" | "md" | "lg" | "xl" | "xxs" | "xxl", overlap?: number, edge?: string, ringWidth?: string, styles?: Record<string, string | number>
+  AvatarInfo: { image?: string, hash?: string, initials?: string, icon?: string, tone?: "" | AvatarTone }
 - Calendar
   Props: value?: string, events?: CalendarEvent[], onSelect?: ((date: string) => void), styles?: Record<string, string | number>
+  CalendarEvent: { id?: string, date: string, label: string, color?: string }
 - Canvas (DesignSystemElement)
   Props: artboard: { width: number; height: number; }, fit?: "contain" | "none" | "stretch" | "scale", onMeasure?: ((box: { width: number; height: number; scale: number; }) => void)
 - CaptureBar
@@ -512,12 +526,16 @@ The first phrase is drawn in full before anything types, so the line reads right
 - Column (DesignSystemElement)
 - Combobox (DesignSystemElement)
   Props: options: string[] | ComboboxOption[], value?: string, placeholder?: string, size?: "xs" | "sm" | "md" | "lg" | "xl", onChange?: ((value: string) => void)
+  ComboboxOption: { label: string, value: string }
 - CountMark
   Props: icon: string, count?: number, mine?: boolean, size?: "xs" | "sm" | "md", countTone?: "text" | "glyph", countFirst?: boolean, emphasis?: "quiet" | "present", onPress?: (() => void), label?: string, disabled?: boolean, class?: string, styles?: Record<string, string | number>
 - Deck
   Props: children?: JSX.Element, view?: DeckView, onViewChange?: ((view: DeckView) => void), showViewToggle?: boolean, spreadLabel?: string, stackLabel?: string, index?: number, onMove?: ((move: DeckMove) => void), onEnd?: ((move: DeckMove) => void), endText?: string, label?: string, minItemWidth?: string, stackWidth?: string, gap?: string, class?: string, styles?: Record<string, string | number>
 - DropdownMenu — Flexible dropdown menu for actions, toggles, and grouped items. Use for context menus, settings panels, layer controls, and command palettes.
   Props: styles?: Record<string, string | number>, class?: string, onSelect?: ((item: DropdownMenuAction | DropdownMenuToggle) => void), searchable?: boolean, searchPlaceholder?: string, placement?: Placement, triggerLabel?: string, triggerIcon?: string, triggerVariant?: "solid" | "soft" | "outline" | "ghost" | "bare", triggerTone?: ToneName, triggerTitle?: string, size?: "xs" | "sm" | "md" | "lg" | "xl", itemSize?: "xs" | "sm" | "md" | "lg" | "xl", items: SolidDropdownMenuEntry[], children?: JSX.Element
+  SolidDropdownMenuEntry: DropdownMenuAction | SolidDropdownMenuToggle | Omit<DropdownMenuGroup, "items"> & { items: SolidDropdownMenuEntry[]; } | { type: "divider"; }
+  DropdownMenuAction: { type?: "action", tone?: ToneName, selected?: boolean, id: string, label: string, icon?: string, avatar?: { image?: string; hash?: string; tone?: AvatarTone | ""; }, disabled?: boolean, hidden?: boolean }
+  SolidDropdownMenuToggle: { hidden?: boolean, id: string, avatar?: { image?: string; hash?: string; tone?: AvatarTone | ""; }, type: "toggle", label: string, icon?: string, disabled?: boolean, checked: boolean | Accessor<boolean> }
 - EditableImage (DesignSystemElement)
   Props: src?: string, alt?: string, fit?: "cover" | "contain" | "none" | "fill" | "scale-down", placeholderIcon?: string, onImageChange?: ((file: File) => void), onImageHeld?: ((token: FileToken) => void), onImageRemove?: (() => void), uploadLabel?: string, editLabel?: string, class?: string, aspect?: number, maxSize?: number
 - FlipCard
@@ -528,17 +546,21 @@ The first phrase is drawn in full before anything types, so the line reads right
   Props: srcs: string[], initialIndex: number, onClose: () => void
 - RecordForm
   Props: entity?: string, canvas?: string, at?: { x: number; y: number; }, link?: RecordFormLink, home?: string, nested?: boolean, modal?: boolean, onSaved?: ((id: string) => void), onCancel?: (() => void)
+  RecordFormLink: { source: string, sourceType: string, target: string, targetType: string, sourceTitle: string, targetTitle: string }
 - Row (DesignSystemElement)
 - Search (DesignSystemElement)
   Props: placeholder?: string, value?: string, onSearch?: ((value: string) => void), debounce?: number
 - Select (DesignSystemElement)
   Props: options: SelectOption[], value?: string, placeholder?: string, searchable?: boolean, label?: string, size?: "xs" | "sm" | "md" | "lg" | "xl", onChange?: ((value: string) => void)
+  SelectOption: { label: string, value: string, icon?: string, group?: string }
 - SignalControl
   Props: signalType: SignalTypeData, size?: "xs" | "sm" | "md", signals?: SignalData[], myDids?: readonly string[], onSignal?: ((value: number | null) => void), disabled?: boolean, preview?: boolean, class?: string, styles?: Record<string, string | number>
+  SignalTypeData: { icon: string, iconSecondary?: string, rangeMin: number, rangeMax: number, step?: number, mode: SignalMode, aggregate?: SignalAggregate }
+  SignalData: { signalTypeId: string, value: number, author: string, id?: string, createdAt?: string | number }
 - ToastContainer
   Props: position?: "top-right" | "top-left" | "bottom-right" | "bottom-left" | "top-center" | "bottom-center", styles?: Record<string, string | number>
 
-@we/widgets:
+@we/graph-solid:
 - GraphView — A general-purpose graph view: knowledge maps, schema maps, hierarchies, cluster maps and
 free-positioned canvases, all from the same engine.
 
@@ -555,8 +577,19 @@ the relations between them. Picks up model types added later with no template ch
 - **A canvas with a grid** — `backdrop: { pattern: 'dots', gap: 24 }`, or `'lines'`; it pans and
 zooms with the canvas and is coloured from a role (`border` unless `color` says otherwise).
   Props: seeds?: SeedSpec | SeedSpec[], expansion?: ExpansionSpec, revision?: string | number | boolean, live?: boolean, layout?: LayoutSpec, nodeStyle?: NodeStyleRules, edgeStyle?: EdgeStyleRules, behaviours?: BehaviourSpec[], reified?: Record<string, { source: string; target: string; type?: string; sourceType?: string; targetType?: string; }>, width?: string, height?: string, bg?: string, backdrop?: GraphBackdrop, showStatus?: boolean, fitMargin?: number, emphasis?: { on?: "hover" | "select"; depth?: number; }, empty?: string, emptyIcon?: string, emptyGradient?: string, emptyAction?: JSX.Element, pressableCards?: boolean, showControls?: boolean, controls?: string[], onNodeClick?: ((node: GraphNode & { recordId?: string; recordType?: string; fields: { name: string; value: string; }[]; }) => void), expandRequest?: { id: string; expanders?: string[]; direction?: "in" | "out" | "both"; } | null, onNodeDoubleClick?: ((node: GraphNode & { recordId?: string; recordType?: string; }) => void), onEdgeClick?: ((edge: GraphEdge & { recordId?: string; recordType?: string; }) => void), onEdgeRetarget?: ((payload: { id: string; end: "source" | "target"; nodeId: string; nodeType: string; recordId?: string; recordType?: string; }) => void), onEdgeReroute?: ((payload: { id: string; points: EdgeWaypoint[]; recordId?: string; recordType?: string; }) => void), onEdgeAnchor?: ((payload: { id: string; end: "source" | "target"; side: "" | "n" | "e" | "s" | "w"; recordId?: string; recordType?: string; }) => void), onEdgeCreate?: ((payload: { source: GraphNode; target: GraphNode; sourceId: string; sourceType: string; targetId: string; targetType: string; sourceLabel: string; targetLabel: string; }) => void), onEdgeDrop?: ((payload: { x: number; y: number; sourceId: string; sourceType: string; sourceLabel: string; }) => void), onCanvasDoubleClick?: ((payload: { x: number; y: number; }) => void), onCanvasClick?: ((payload: { x: number; y: number; }) => void), onSelectionChange?: ((ids: string[]) => void), onNodeDragEnd?: ((payload: { id: string; x: number; y: number; recordId?: string; recordType?: string; opened?: boolean; carried?: { recordId: string; recordType: string; x: number; y: number; }[]; cards: { recordId: string; recordType: string; x: number; y: number; }[]; }) => void), onSeedSummary?: ((payload: { source: string; } & Record<string, unknown>) => void), onNodeArrange?: ((payload: { id: string; into: "child" | "sibling" | "loose"; recordId: string; recordType: string; pending?: boolean; changed?: boolean; edge?: { id: string; type: string; data?: Record<string, GraphValue>; }; targetId?: string; targetType?: string; before?: boolean; order?: string[]; x: number; y: number; }) => void), resizable?: boolean, onNodeResize?: ((payload: { id: string; x: number; y: number; width: number; height: number; recordId?: string; recordType?: string; }) => void), onDrop?: ((payload: { entity: string; id: string; dataset?: string; label: string; x: number; y: number; within?: { entity: string; id: string; }; preview?: { thumbnail?: string; author?: string; source?: string; }; }) => void), nodeActions?: NodeAction[], onNodeAction?: ((payload: { action: string; id: string; recordId?: string; recordType?: string; value?: unknown; preview?: boolean; x: number; y: number; }) => void), focus?: string, focusCentre?: boolean, presence?: Record<string, GraphPresence[]>, folded?: string[], onNodeFold?: ((payload: { id: string; recordId?: string; recordType?: string; folded: boolean; count: number; }) => void), open?: string[], onNodeOpen?: ((payload: { id: string; recordId?: string; recordType?: string; open: boolean; }) => void), onDeleteSelection?: ((payload: { recordId?: string; recordType?: string; kind?: "node" | "edge"; count: number; records?: { recordId: string; recordType: string; }[]; }) => void), carry?: boolean, selectionActions?: NodeAction[], onSelectionAction?: ((payload: { action: string; records: { recordId: string; recordType: string; }[]; count: number; value?: unknown; preview?: boolean; }) => void), onUndo?: (() => void), onRedo?: (() => void), onEscape?: (() => void), onPointerAt?: ((at: { x: number; y: number; } | null) => void), onViewport?: ((region: GraphRegion) => void), region?: GraphRegion | null, reframeOn?: string | number | boolean | null, host?: GraphHostBindings
+  SeedSpec: { literal: true; } & GraphFragment | { source: string; options?: Record<string, unknown>; }
+  ExpansionSpec: { defaultDepth?: number, direction?: "in" | "out" | "both", limit?: number, expanders?: string[], edgeTypes?: string[], auto?: AutoExpandRule[], maxNodes?: number }
+  LayoutSpec: { type: string, options?: Record<string, unknown> }
+  StyleRule: { when?: MatchClause, style: NodeStyle }
+  GraphBackdrop: { pattern?: "dots" | "lines" | "none", gap?: number, size?: number, color?: string }
+  NodeAction: { id: string, icon?: string, control?: string, value?: { from: string; }, title?: string, when?: MatchClause, tone?: "positive" | "danger", corner?: boolean }
+  GraphRegion: { x: number, y: number, width: number, height: number }
+  GraphHostBindings: { nodeContent?: Record<string, NodeContent>, nodeBadges?: Record<string, NodeBadge>, nodeControls?: Record<string, NodeControl> }
+
+@we/vis-solid:
 - VisChart
   Props: spec?: VisSpec, data?: Datum[], clock?: string, clocks?: VisClocks, selection?: "point" | "interval" | "none", onSelect?: ((datum: Datum | null) => void), onHover?: ((datum: Datum | null) => void), onBrush?: ((brush: VisBrush | null) => void), canvasAbove?: number, showTable?: boolean, children?: JSX.Element
+  VisSpec: { width?: number, height?: number, padding?: number | Padding, description?: string, title?: string, slots?: SlotDef[], time?: TimeDef, name?: string, data?: DataDef, mark?: MarkType | MarkDef, encoding?: Partial<Record<Channel, ChannelDef>>, transform?: Transform[], layer?: UnitSpec[] }
 
 ---
 

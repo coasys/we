@@ -75,6 +75,42 @@ A route with `keepAlive` that has no `routes` and no `redirect` is mounted once 
 while its siblings are shown, so whatever it holds (a scene, a map) is not rebuilt on return. A
 `view` template's `meta.keepAlive` becomes its route's `keepAlive`.
 
+---
+
+Implemented by: [`buildRoutes.tsx`](../../../packages/app-shell/src/frameworks/solid/utils/buildRoutes.tsx).
+
+Pinned by: render vectors `render.routes.redirect-bare` and `render.routes.keep-alive`.
+
+> **Not yet in WE.** A `redirect` starting `./` or `../` is resolved against the redirecting route
+> itself rather than its parent, so it misses the page meant. No vector pins it yet. A bare one works.
+
+## The space's views
+
+```json
+{ "path": "$views" }
+```
+
+A route whose `path` is `$views` is a marker in a `space` template: where the space's own list of
+views is routed. The host puts in its place one route per view the space could show, at `/` and the
+view's segment, drawing the view template's root. The segment is the space's choice, the view's
+`meta.segment` being only a suggestion. The marker MAY stand at any depth of the template's `routes`,
+and nothing else on it is read.
+
+- A view the space does not offer is not drawn at its address: the host says so there instead.
+- A host MAY add routes of its own at the marker, such as a record's own page.
+- A template without the marker has only the routes it declares.
+
+Which views a space has is the [space settings contract](../host-contracts/members.md#space-settings)'s,
+which is what a template's navigation strip reads.
+
+---
+
+Implemented by: [`viewRoutes.ts`](../../../packages/schema-system/shared/src/viewRoutes.ts).
+
+Pinned by: render vector `render.routes.views-marker`.
+
+> **Planned.** A vector for a view the space does not offer.
+
 ## A route's scope
 
 A route body is drawn where its parent's `$routes` outlet is, but its scope is where it is written:
@@ -127,13 +163,14 @@ not its routes and not its panels, so none of its queries is asked of a dataset 
 not the host's. A template therefore never needs a gate of its own, and MUST NOT rely on being
 mounted at a space's address before the space can be drawn.
 
-What the gate draws is the host's. In WE it is the slot `core:spaceGate`, which an app or a
-deployment may redraw; see `docs/architecture/apps-as-data.md`.
+What the gate draws is the host's.
 
 ---
 
 Implemented by: [`spaceGate.ts`](../../../packages/schema-system/shared/src/spaceGate.ts) (`spaceGateFor`),
 [`TemplateProvider.tsx`](../../../packages/app-shell/src/frameworks/solid/providers/TemplateProvider.tsx).
+In WE the gate is the slot `core:spaceGate`, which an app or a deployment may redraw
+([Apps as data](../../architecture/apps-as-data.md)).
 Pinned by: render vectors `render.space-gate.unjoined`, `render.space-gate.not-we-space`,
 `render.space-gate.unknown-draws-nothing`, `render.space-gate.no-space-template-mounts`,
 `render.space-gate.we-space-draws-template`.

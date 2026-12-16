@@ -1,27 +1,29 @@
-# WE Architecture
+# Codebase map
 
-The depth companion to the **Architecture Orientation** section in the root `AGENTS.md` and the
-package map in `packages/AGENTS.md`. Those are the map agents load; this doc holds the detail that
-doesn't need to sit in every agent's context.
-
-> This file is **hand-maintained** — it is _not_ auto-generated. Update it directly. The concise
-> orientation lives in `packages/ai-context/src/fragments/architecture.ts`; keep the two in sync
-> when the high-level model changes.
+For somebody about to change WE's code: what each directory holds, which way the dependencies run, and
+how the main systems work. Getting it running is
+[Developer Setup](../getting-started/developer-setup.md); which slot a contribution belongs in is
+[Contribution Surfaces](../contributing/surfaces.md).
 
 ## Contents
 
-- [The composability stack](#the-composability-stack)
+- [The stack WE sits in](#the-stack-we-sits-in)
+- [What is where](#what-is-where)
+- [Which way dependencies run](#which-way-dependencies-run)
 - [AD4M runtime & data model](#ad4m-runtime--data-model)
 - [Schema render pipeline](#schema-render-pipeline)
 - [Framework-agnosticism strategy](#framework-agnosticism-strategy)
 - [Theming](#theming)
-- [Block & editor system](#block--editor-system) _(to expand)_
-- [Seed system & deployment](#seed-system--deployment) _(to expand)_
-- [Local dev, build & test loop](#local-dev-build--test-loop) _(to expand)_
+- [Graph system](#graph-system)
+- [Visualisation system](#visualisation-system)
+- [The two fragment kits](#the-two-fragment-kits)
+- [Block & editor system](#block--editor-system)
+- [Seeds and bundles](#seeds-and-bundles)
+- [Checking a change](#checking-a-change)
 
 ---
 
-## The composability stack
+## The stack WE sits in
 
 WE is the UI layer of a three-part stack for distributed collective intelligence:
 
@@ -29,12 +31,63 @@ WE is the UI layer of a three-part stack for distributed collective intelligence
 2. **AD4M** — ontological layer for data, meaning, and agent coordination (how data flows/connects).
 3. **Holochain** — trust, validation, and sync (how agreements are enforced, how peers sync).
 
-Contributions are **modules**, not apps, at every level of abstraction: design tokens →
-primitives → components → widgets → templates (whole interfaces) and views (one section of one —
-see `views.md`), plus blocks, themes, template fragments
-(`@we/template-kit` — see `template-fragments.md`), and feature modules (call, notes, transcribe,
-globe, graph). All are shareable through one module marketplace. A finished "app" is a **seed**
-that composes modules. See `VISION.md` for the full rationale.
+People contribute pieces rather than whole apps, at every level: design tokens, primitives,
+components, templates (whole interfaces), views (one section of one, see [views.md](views.md)),
+blocks, themes, template fragments ([template-fragments.md](template-fragments.md)) and feature
+modules (call, notes, transcribe, globe, graph). Those that are data (templates, views, parts, themes,
+apps, kinds of record, flows) are shared through the marketplace; those that are code are merged here
+or named by a deployment's seed. [Distribution](module-marketplace.md) says which is which.
+
+A finished app is a **bundle** ([apps-as-data.md](apps-as-data.md)); a **seed** says which bundles
+and modules a deployment ships. See [VISION.md](../../VISION.md) for the full rationale.
+
+## What is where
+
+One row per directory. The package-by-package table is in
+[`packages/AGENTS.md`](../../packages/AGENTS.md).
+
+| Directory                                        | What it holds                                                                                       | Read next                                                                                            |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `apps/we-web`                                    | The browser app, whose build the phone app also ships                                               | [README](../../apps/we-web/README.md)                                                                |
+| `apps/we-electron`                               | The supported desktop app                                                                           | [README](../../apps/we-electron/README.md)                                                           |
+| `apps/we-tauri`                                  | A second desktop app: maintained, but not fully tested or offered to users                          | [README](../../apps/we-tauri/README.md)                                                              |
+| `apps/we-mobile`                                 | The phone app, the web build in a Capacitor shell                                                   | [README](../../apps/we-mobile/README.md)                                                             |
+| `apps/we-preview`                                | The whole app over an in-memory backend, for looking at a change without a node                     | [README](../../apps/we-preview/README.md)                                                            |
+| `apps/playgrounds`                               | Small standalone pages for trying or measuring one thing                                            |                                                                                                      |
+| `packages/app-shell`                             | The application: stores, boot, registries, what a template may reach                                | [README](../../packages/app-shell/README.md), [conventions](../../packages/app-shell/CONVENTIONS.md) |
+| `packages/design-system`                         | Tokens, themes, primitives, components, widgets, and drag                                           | [README](../../packages/design-system/README.md), [theming](theming.md)                              |
+| `packages/schema-system`                         | The template format, its expressions, validation and the Solid renderer                             | [README](../../packages/schema-system/README.md)                                                     |
+| `packages/templates`                             | The templates, views, parts and bundles WE ships, and the kit they are written with                 | [README](../../packages/templates/README.md), [fragments](template-fragments.md)                     |
+| `packages/editor`                                | The visual template editor                                                                          | [README](../../packages/editor/README.md)                                                            |
+| `packages/block-system`                          | Composed content: its model, the composer and the renderer                                          | [README](../../packages/block-system/README.md)                                                      |
+| `packages/module-system`                         | The module contract, and the feature modules                                                        | [README](../../packages/module-system/README.md), [writing a module](../guides/writing-a-module.md)  |
+| `packages/graph-system`                          | The graph engine                                                                                    | [README](../../packages/graph-system/README.md)                                                      |
+| `packages/vis-system`                            | The chart engine                                                                                    | [visualisation](visualisation.md)                                                                    |
+| `packages/entities`                              | The kinds of record WE defines, and the operations that write them                                  | [README](../../packages/entities/README.md), [conventions](../../packages/entities/CONVENTIONS.md)   |
+| `packages/backend-system`                        | The backend contract, the AD4M and in-memory backends, and the suite both run                       | [README](../../packages/backend-system/README.md)                                                    |
+| `packages/query`                                 | The query language, depending on nothing                                                            | [README](../../packages/query/README.md)                                                             |
+| `packages/reactivity-system`                     | The reactivity port stores are written against, and Solid's implementation                          | [README](../../packages/reactivity-system/shared/README.md)                                          |
+| `packages/agent-tools`                           | The tools an AI agent works WE with, and the assistant built on them                                | [README](../../packages/agent-tools/README.md), [agents](agents.md)                                  |
+| `packages/ai-context`                            | Generates the `AGENTS.md` files and the schema reference                                            | [README](../../packages/ai-context/README.md)                                                        |
+| `packages/clock`, `packages/calendar`            | The moment being looked at, and calendar systems as data                                            | [time and calendars](time-and-calendars.md)                                                          |
+| `packages/optimism`, `packages/history`          | A write drawn before it has come back, and undo                                                     |                                                                                                      |
+| `packages/identity-window`                       | The window the desktop apps ask identity questions in, and the screens the phone app shares with it |                                                                                                      |
+| `packages/e2e`                                   | What the end-to-end tests stand on                                                                  | [end-to-end tests](../testing/e2e.md)                                                                |
+| `packages/brand`, `packages/csp`, `packages/cli` | The mark and its icons, the content security policy, and command-line tools                         |                                                                                                      |
+
+## Which way dependencies run
+
+An arrow means "depends on":
+
+```
+app-shell ──▶ templates ──▶ template-kit ──▶ schema-kit ──▶ schema-shared ──▶ backend-shared ──▶ query
+app-shell ──▶ modules ──▶ module-shared ──▶ schema-shared, entities, backend-shared
+
+backend-ad4m, backend-inmemory ──▶ backend-shared, entities, query
+```
+
+A template or a module never imports the shell. The rules, and who may import `@coasys/*`, are in
+[Package Conventions](package-conventions.md#dependency-direction).
 
 ## AD4M runtime & data model
 
@@ -69,27 +122,19 @@ without the backend contract, and is imported from there by everything that spea
 `@we/backend-conformance` holds one suite of the contract's behaviour that every backend runs: the
 in-memory one in its ordinary tests, the AD4M one against a real executor (`test:live`).
 Stores (`sessionStore`, `datasetStore`, `spaceStore`, …) sit above the ports and expose reactive
-state to schemas. The renderer, the design system and the module contract never import
-`@coasys/*`.
+state to schemas. Only a few places may import `@coasys/*`: see
+[Package Conventions](package-conventions.md#who-may-import-coasys).
 
 The stores are in `app-shell/src/shared/stores/`, every one written against the reactivity port, and
 `composeStores` (`shared/composeStores.ts`, called by `BootController`) composes them once, each given
-the stores it reads. The largest are an
-interface and a composition over parts, one per job (`stores/space/`, `stores/shell/`,
-`stores/layout/`, `stores/policy/`, `stores/records/`, `stores/template/`, `stores/runtime/`), so a
-template still reads `spaceStore.x`.
-The workflow store is composed over `stores/workflow/`: one watch per workflow, built before the space
-store, and the space's task states as a workflow, which the space store builds and fronts. The
-interpretation store is composed over `stores/interpretation/`: what each space extracts and the
-extraction runtime, which the space store builds and fronts too.
+the stores it reads. The largest are an interface and a composition over parts, one part per job, in a
+directory of the same name; a template still reads one store. How to write one is "Stores" in
+[`app-shell/CONVENTIONS.md`](../../packages/app-shell/CONVENTIONS.md#stores).
 What every safety prompt is waiting on is held once, by the host's prompts (`stores/prompts.ts`). Components reach them with
 `useStore` (`frameworks/solid/stores/`, the only Solid piece). The pure algorithms a second host has
 to agree with — board arrangement, tree ranks, connection keys, the dock layout, block flattening —
 are kernels with recorded vectors (`app-shell/src/shared/kernels/`, `flattenBlocks` in
 `@we/block-shared`); "Kernels" in `package-conventions.md` lists them.
-
-> **To expand:** exact connection/bootstrap flow, personal vs shared perspective lifecycle, how
-> `switchPerspective` registers SHACL models as dynamic classes, and the sync/conflict model.
 
 ## Schema render pipeline
 
@@ -163,14 +208,11 @@ Reusable template fragments — authoring-time helpers that expand to plain sche
 **two** packages, split by whether the fragment names a store.
 
 - **`@we/schema-kit`** is the portable tier: `cardShell`, `emptyState`, `confirmModal`, `formModal`,
-  `railShell`. It names no store, which `kit.test.ts` enforces by reading the source,
+  `railShell`. It names no store, which `portable.test.ts` enforces by reading the source,
   so a fragment here works on any deployment whose renderer registers the same components.
 - **`@we/template-kit`** is the same idea for fragments that read WE's own stores —
   `marketplaceList`, `installedList`, `agentByline`. It re-exports the portable kit, so a caller
   importing from `@we/template-kit` gets both and does not have to know which tier a fragment is in.
-
-Attributing `cardShell`/`emptyState` to `@we/template-kit` was true before the split and is the
-reason the tier is worth stating: they are the examples of the portable half.
 
 What belongs in a kit, the extraction threshold, and the options-object API are documented in
 `packages/templates/kit/CONVENTIONS.md` — it governs both; the direction of travel is
@@ -217,21 +259,29 @@ typeahead, the selection toolbar — is plugins and Solid overlays.
 so it and the composer cannot draw different DOM (`tests/renderParity.test.tsx`), and no editor is
 instantiated to show a post.
 
-## Seed system & deployment
+## Seeds and bundles
 
-Every deployment starts from a **seed file** (`we-seed.json`): which modules to include, how to
-arrange/theme them, and platform settings — making white-labeling a matter of swapping the seed.
+Every deployment starts from a **seed file** (`we-seed.json`): which modules, templates, views and
+bundles to ship, which theme, and the platform settings. White-labelling WE is a matter of swapping
+the seed. Its sections, and how to check one, are in
+[The Seed System](../getting-started/seed-system.md).
 
-> **To expand:** seed schema, `scripts/validate-seed.cjs`, and how a seed maps to installed
-> templates/themes/modules at boot. See `docs/getting-started/seed-system.md`.
+A **bundle** is a whole app as JSON: the app around every space, its templates and sections, a theme,
+and the kinds of record it is about. A seed can build bundles in, and a person can install one from a
+file or the marketplace. See [Apps as data](apps-as-data.md).
 
-## Local dev, build & test loop
+## Checking a change
 
-- Run: `pnpm dev:web` / `pnpm dev:electron` / `pnpm dev:tauri`.
-- Build: `pnpm build` (all packages) or per-target `build:web` / `build:electron` / `build:tauri`.
-- Validate schemas: `pnpm --filter @we/schema-shared validate`.
-- Regenerate AI context: `pnpm --filter @we/ai-context generate-context`.
+Commands to run and build each app are in
+[Developer Setup](../getting-started/developer-setup.md). To check a change:
 
-> **To expand:** test setup and where tests live, the AD4M executor binary rebuild flow (see the
-> generated Developer Patterns section), and what "verify a change" means without spinning up the
-> full backend.
+- **Unit tests** sit in each package: `pnpm --filter <package> test`, or `pnpm test` for all of them.
+  Store tests run without a DOM, under several reactivity engines.
+- **Types and lint**: `pnpm typecheck` and `pnpm lint`.
+- **Template schemas**: `pnpm validate:schemas`.
+- **On screen, without a node**: `pnpm --filter @we/app-preview dev` runs the whole app over the
+  in-memory backend.
+- **Layout in a real browser, the backend contract against a real executor, and whole journeys**:
+  [End-to-end tests](../testing/e2e.md).
+- **Generated agent context**: `pnpm --filter @we/ai-context generate-context` rebuilds the
+  `AGENTS.md` files after a change to what they describe.

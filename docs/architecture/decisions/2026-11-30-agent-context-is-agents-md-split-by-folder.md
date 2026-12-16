@@ -1,6 +1,6 @@
 # Agent context is AGENTS.md only, split by folder
 
-**Status:** Accepted
+**Status:** Accepted — 2026-11-30
 
 **Decision.** `@we/ai-context` writes a short root `AGENTS.md` (orientation, commands, key rules and an
 index) and puts each reference section in the `AGENTS.md` of the folder it describes, or in

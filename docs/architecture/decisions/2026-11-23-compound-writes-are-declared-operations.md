@@ -1,6 +1,6 @@
 # A write of several records is a declared operation, not store code
 
-**Status:** Accepted
+**Status:** Accepted — 2026-11-23
 
 **Decision.** Writes that model CRUD can't express — several writes in a set order, or a read that
 decides the next write — are declared as data in a model manifest's `operations`, from a closed set of

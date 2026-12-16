@@ -13,8 +13,7 @@
  *
  * > **If it must still be there after a refresh, it is not ephemeral.**
  *
- * Durable messaging (chat, DMs) therefore belongs to `DataSource`, never here — see
- * notes/we/August-2026/presence-port.md.
+ * Durable messaging (chat, DMs) therefore belongs to `DataSource`, never here.
  *
  * **Shape.** A scope is bound to one dataset (a space, a DM); within a scope, each
  * protocol takes a named `channel(tag)`. Both are load-bearing: a call happens *in* a space, and a

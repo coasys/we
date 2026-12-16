@@ -47,5 +47,5 @@ is added for you. See docs/contributing/pull-requests.md.
 
 ## Test plan
 
-<!-- What was actually verified, ticked. What is still to do, unticked — those block the merge.
+<!-- What was actually verified, ticked. What is still to do, unticked — those fail a check.
      What was decided against is a bullet beginning **Deferred —**, with the reason. -->

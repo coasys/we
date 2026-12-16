@@ -1,7 +1,7 @@
 # ADR: Context Discovery Architecture
 
-**Date:** 2025-04-09
-**Status:** Accepted
+**Date:** 2026-04-10
+**Status:** Accepted. Since: the output is now split by folder; see [Agent context is AGENTS.md only](2026-11-30-agent-context-is-agents-md-split-by-folder.md).
 **Relates to:** PR #11 — Declarative Context Discovery
 
 ## Context

@@ -190,7 +190,7 @@ export function renderEntity(name, def) {
   L.push(` * GENERATED from src/manifest/${name}.ts — do not edit here.`);
   L.push(' *');
   L.push(' * The manifest module is the source of truth: its schema, hints and prose. Rebuild with');
-  L.push(' * `pnpm --filter @we/entities generate:classes` after changing it.');
+  L.push(' * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.');
   L.push(' */');
   // One package-import group (the sorter keeps @coasys and @we lines adjacent), a blank line,
   // then the relative imports — so the file lints clean exactly as generated.

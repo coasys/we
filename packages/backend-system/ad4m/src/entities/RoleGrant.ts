@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/RoleGrant.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Ad4mModel, Flag, Model, Property } from '@coasys/ad4m';
 

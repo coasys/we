@@ -2,10 +2,10 @@
 
 How work is arranged in WE, and why the arrangement is a different fact from the work.
 
-This is the reasoning behind `taskBoard` in `@we/template-kit`, `arrangedBoard` in the app shell's
-host sources, the board actions on `spaceStore`, and the `Boards` view. Read it before changing any of
-them — most of what follows is decisions that look arbitrary from the code alone, and three of them
-are the difference between a board that loses work and one that cannot.
+This is the reasoning behind `taskBoard` in `@we/template-kit`, `arrangedBoard` in the app shell's host
+sources, the board operations (`ops.core.*`), and the `Boards` view. Read it before changing any of them
+— most of what follows is decisions that look arbitrary from the code alone, and three of them are the
+difference between a board that loses work and one that cannot.
 
 ## The founding decision
 
@@ -112,11 +112,11 @@ cards **directly** is how a made board keeps work that is on it but in no column
 column leaves behind.
 
 **Curating is safe only because Everything exists.** It gathers, it is unanchored, and nothing in the
-space can hide from it — so a card nobody has triaged is always somewhere, and every other board is
-free to hold only what it is about. That is the whole reason the catch-all is a _board_ rather than a
-fallback inside every board. It is also why a board with no record shows **nothing** rather than
-everything: the view gates on `boardLoaded`, so that state reads as loading, and an empty made board
-stays distinguishable from a broken one.
+space can hide from it — so a card nobody has triaged is always somewhere, and every other board is free
+to hold only what it is about. That is the whole reason the catch-all is a _board_ rather than a fallback
+inside every board. It is also why a board with no record shows **nothing** rather than everything: the
+fragment waits for its board query to answer (`answered(local.boardStatus)`), so that state reads as
+loading, and an empty made board stays distinguishable from a broken one.
 
 ## Two kinds of column
 
@@ -237,15 +237,15 @@ state changed elsewhere) follow after it; where they sit cannot matter, since no
 What to avoid is writing an order that moves cards nobody touched, which claims positions and can
 overwrite somebody else's concurrent drag.
 
-**The whole order is not always what `we-sortable` hands over.** A column showing all of itself
-hands over all of itself, and that used to be the only case. A column showing _part_ of itself —
-the people filter hiding cards, or one person's row — hands over only the part, and "that, then
-everything else" sends every card the reader could not see to the bottom of the column, for
-everyone, with nothing on screen to say so. So every drag also passes the column's order as the
-board draws it unfiltered (`contents[column].order`), and `spliceSubsetOrder` puts the moved cards
-back into the slots they occupied: hidden cards keep theirs, and a card arriving from another column
-is seated beside the visible neighbour it was dropped next to. A column showing everything hands
-over the same list either way, so the splice changes nothing there.
+**The whole order is not always what `we-sortable` hands over.** A column showing all of itself hands
+over all of itself, and that used to be the only case. A column showing _part_ of itself — the people
+filter hiding cards, or one person's row — hands over only the part, and "that, then everything else"
+sends every card the reader could not see to the bottom of the column, for everyone, with nothing on
+screen to say so. So every drag also passes the column's order as the board draws it unfiltered
+(`contents[column].order`), as the `order` param of `core.arrangeColumn`. The operation puts the moved
+cards back into the slots the shown ones occupied, and hidden cards keep theirs. A card arriving from
+another column is seated by the fragment, beside the visible neighbour it was dropped next to. A column
+showing everything hands over the same list either way, so this changes nothing there.
 
 **A move is one transaction.** Leaving one column, joining another and — for a bound column — the
 status write land as a batch, so no reader catches the card in two columns or in none. Removing a
@@ -412,11 +412,11 @@ refuses what it cannot judge: a read that has not answered must not count as "no
 **What moving into a state asks for is changed only by whoever administers the space.** Otherwise, where
 the policy lets every member edit anything, a member could lower a state's approvals, write the state,
 and put them back. So `core.updateTaskState` (when it is given approvals, an approver kind or evidence),
-`core.addTaskStateEvidence`, `core.removeTaskStateEvidence` and `core.setTaskWorkflowRule` (which
-moves between states the space allows) read the invoker's admin grant inside the operation and fail
-with `notAdmin` without one. The gate is in the operation, so it holds under every
-preset and for every caller of it; a rename or a colour needs no admin. The grant names a person and the
-invoker is the key they write with, so this holds where a person is one key, as the policy does.
+`core.addTaskStateEvidence`, `core.removeTaskStateEvidence` and `core.setTaskWorkflowRule` (which moves
+between states the space allows) are for admins only. The write check holds this for every write, and
+those operations say it first (`notAdmin`), where the backend enforces the space's rules; a rename or a
+colour needs no admin. On AD4M the rules are not enforced yet, so any member can change what a state asks
+for. See [space-policy.md](./space-policy.md), "What agreement asks for".
 
 **A suggestion is kept by asking.** A pass's writes and a backend's own `accept` of a staged suggestion are
 made by the backend, and on a backend whose accept commits the staged values itself they never reach the
@@ -506,15 +506,15 @@ module writing `tag: 'transcript'` into `TextBlock.style`. Which board is canoni
 
 ## Where the pieces are
 
-| Piece              | File                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The board fragment | `packages/templates/kit/src/we/taskBoard.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| The working out    | `packages/app-shell/src/shared/kernels/boardArrangement.ts` (the pure kernel, with recorded vectors) and `packages/app-shell/src/shared/sources/arrangedBoard.ts` (people, workflow, vocabulary)                                                                                                                                                                                                                                                                                                                                                                  |
-| The view           | `packages/templates/views/src/views/BoardsView/index.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| The writes         | Declared operations in `packages/entities/src/manifest/operations/boards.ts` (`core.createBoard`, `core.makeSpaceBoard`, `core.openBoardFor`, `core.moveCard` …), which a template invokes itself; a task's move into a state that asks for agreement through `workflows.move` (`stores/workflow/taskStateWorkflow.ts`). The board write nobody asks for — a board for a container once extraction leaves work in it — is the host's, in `packages/app-shell/src/shared/boards.ts`; a column on the space's board for a new state is `core.createTaskState`'s own |
-| The vocabulary     | `packages/entities/src/manifest/TaskState.ts`, and Settings → Vocabulary                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Who is on the work | `packages/entities/src/manifest/Involvement.ts` and `InvolvementType.ts`; the writes in `packages/app-shell/src/shared/involvements.ts`; the read in `sources/involvement.ts`; the filter in `packages/templates/kit/src/we/peopleFilter.ts`                                                                                                                                                                                                                                                                                                                      |
-| Agreement          | `packages/app-shell/src/shared/taskWorkflow.ts` (what task states mean as a workflow), `packages/app-shell/src/shared/stores/workflow/taskStateWorkflow.ts` (the one ask, and the rule beside the policy in the write check), `packages/app-shell/src/shared/kernels/taskStatusWrite.ts` (the rule, with recorded vectors), and the workflow port in `packages/backend-system/shared/src/workflows.ts` with its implementations                                                                                                                                   |
-| The order splice   | `packages/app-shell/src/shared/shapes/subsetOrder.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| The anchor         | `packages/templates/kit/src/we/anchor.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| The showcase       | `packages/templates/showcase/src/TrelloTemplate.schema.ts` — the same fragment, over posts, as lanes                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Piece                    | File                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The board fragment       | `packages/templates/kit/src/we/taskBoard.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| The working out          | `packages/app-shell/src/shared/kernels/boardArrangement.ts` (the pure kernel, with recorded vectors) and `packages/app-shell/src/shared/sources/arrangedBoard.ts` (people, workflow, vocabulary)                                                                                                                                                                                                                                                                                                                                                                  |
+| The view                 | `packages/templates/views/src/views/BoardsView/index.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| The writes               | Declared operations in `packages/entities/src/manifest/operations/boards.ts` (`core.createBoard`, `core.makeSpaceBoard`, `core.openBoardFor`, `core.moveCard` …), which a template invokes itself; a task's move into a state that asks for agreement through `workflows.move` (`stores/workflow/taskStateWorkflow.ts`). The board write nobody asks for — a board for a container once extraction leaves work in it — is the host's, in `packages/app-shell/src/shared/boards.ts`; a column on the space's board for a new state is `core.createTaskState`'s own |
+| The vocabulary           | `packages/entities/src/manifest/TaskState.ts`, and Settings → Vocabulary                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Who is on the work       | `packages/entities/src/manifest/Involvement.ts` and `InvolvementType.ts`; the writes in `packages/app-shell/src/shared/involvements.ts`; the read in `sources/involvement.ts`; the filter in `packages/templates/kit/src/we/peopleFilter.ts`                                                                                                                                                                                                                                                                                                                      |
+| Agreement                | `packages/app-shell/src/shared/taskWorkflow.ts` (what task states mean as a workflow), `packages/app-shell/src/shared/stores/workflow/taskStateWorkflow.ts` (the one ask, and the rule beside the policy in the write check), `packages/app-shell/src/shared/kernels/taskStatusWrite.ts` (the rule, with recorded vectors), and the workflow port in `packages/backend-system/shared/src/workflows.ts` with its implementations                                                                                                                                   |
+| A partial column's order | `core.arrangeColumn` in `packages/entities/src/manifest/operations/boards.ts`, and `dropOrder` in `packages/templates/kit/src/we/taskBoard.ts` for a card arriving from another column                                                                                                                                                                                                                                                                                                                                                                            |
+| The anchor               | `packages/templates/kit/src/we/anchor.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| The showcase             | `packages/templates/showcase/src/TrelloTemplate.schema.ts` — the same fragment, over posts, as lanes                                                                                                                                                                                                                                                                                                                                                                                                                                                              |

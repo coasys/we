@@ -5,7 +5,10 @@ The schema system provides a framework-agnostic, schema-driven UI renderer desig
 ## Packages
 
 - **`@we/schema-shared`** (`shared/`) — Framework-agnostic types, validators, prop resolvers, and mutations
-- **`@we/schema-solid`** (`solid/`) — SolidJS renderer implementation
+- **`@we/expressions`** (`expressions/`) — The expression language: grammar, checker, evaluator and core functions
+- **`@we/schema-kit`** (`kit/`) — Portable fragments, for templates and modules alike
+- **`@we/schema-solid`** (`frameworks/solid/`) — SolidJS renderer implementation
+- **`@we/template-conformance`** (`conformance/`) — Recorded vectors that a second renderer is checked against
 
 ## Features
 
@@ -41,24 +44,26 @@ text — a reference is always `{ $: '…' }`.
 
 Operators that appear as the `type` field and control rendering structure:
 
-| Operator         | Purpose                                         |
-| ---------------- | ----------------------------------------------- |
-| `$if` (node)     | Conditional rendering with optional transitions |
-| `$each`          | List rendering with context injection           |
-| `$routes`        | Route outlet placeholder                        |
-| Fragment         | Renders children without wrapper (no `type`)    |
-| HTML passthrough | Lowercase types render as native elements       |
+| Operator       | Purpose                                         |
+| -------------- | ----------------------------------------------- |
+| `$if` (node)   | Conditional rendering with optional transitions |
+| `$each`        | List rendering with context injection           |
+| `$routes`      | Route outlet placeholder                        |
+| Fragment       | Renders children without wrapper (no `type`)    |
+| Native element | An allowed HTML tag, such as `div`              |
+
+[OPERATORS.md](./OPERATORS.md) has the full list, with the ones the host resolves before rendering.
 
 ### Other Features
 
 - **Slots:** Named slots for layout composition
-- **Component registry:** PascalCase → registered component, `we-*` → web component, lowercase → HTML element
+- **Component registry:** PascalCase → registered component, a hyphenated name → web component, an allowed lowercase name → HTML element
 - **REACTIVE_ACCESSOR:** Signal tagging for web component prop unwrapping
 - **Schema validation:** Zod-based validation with `validateSchema()`
 - **Schema mutations:** `findMutations()` for diff-based updates, `updateSchema()` for applying changes
 - **Schema versioning:** `schemaVersion` field for future migrations
 - **Transitions:** `TransitionConfig` for animated `$if` node show/hide (`fade`, `slide`, `scale`)
-- **Operator token types:** `StoreToken`, `ConcatToken`, `InvokeToken`, `OperatorToken`, etc. for typed schema authoring
+- **Operator token types:** `ExpressionToken`, `InvokeToken`, `QueryToken`, `OperatorToken`, etc. for typed schema authoring
 
 See [OPERATORS.md](./OPERATORS.md) for the full operator reference.
 
@@ -93,7 +98,7 @@ See [OPERATORS.md](./OPERATORS.md) for the full operator reference.
 ## Extending to Other Frameworks
 
 - Shared types and prop resolvers are in `shared/`.
-- Framework-specific renderers are in `solid/` (add `react/`, etc. for other frameworks).
+- Framework-specific renderers are in `frameworks/` (`frameworks/solid/`; another framework's goes beside it).
 - To add support for another framework, implement a renderer that uses the shared logic and passes the correct JSX type.
 
 ## API
@@ -101,8 +106,8 @@ See [OPERATORS.md](./OPERATORS.md) for the full operator reference.
 ### `@we/schema-shared`
 
 - **Types:** `SchemaNode`, `TemplateSchema`, `RouteSchema`, `SchemaProp`, `ComponentRegistry`, `RenderProps`, `RendererOutput`, `TransitionConfig`
-- **Operator token types:** `ExpressionToken`, `StoreToken`, `InvokeToken`, `IfToken`, `MapToken`, `PickToken`, `EqToken`, `NeToken`, `NotToken`, `AndToken`, `OrToken`, `OperatorToken`
-- **Expressions:** `parseExpression()`, `printExpression()`, `evaluateExpression()`, `checkExpression()`, `defineFunction()`, `listFunctions()`, `operatorToExpr()`, `exprToOperator()`
+- **Operator token types:** `ExpressionToken`, `InvokeToken`, `IfToken`, `QueryToken`, `SetLocalToken`, `TouchToken`, `ResetLocalToken`, `ToggleLocalToken`, and `OperatorToken`, the union of every token
+- **Expressions** (from `@we/expressions`): `parseExpression()`, `printExpression()`, `evaluateExpression()`, `checkExpression()`, `defineFunction()`, `listFunctions()`
 - **Functions:** `resolveProp()`, `resolveProps()`, `splitProps()`, `validateSchema()`, `findMutations()`, `hasToken()`
 - **Constants:** `REACTIVE_ACCESSOR`
 

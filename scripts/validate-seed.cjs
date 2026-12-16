@@ -6,7 +6,7 @@
  * Validates the we-seed.json configuration file for correctness.
  * Checks JSON syntax, required fields, and path existence.
  *
- * Usage: pnpm validate
+ * Usage: pnpm validate:seed
  */
 
 const fs = require('fs');
@@ -257,13 +257,25 @@ function main() {
       info(`  ID: ${app.id}`);
     }
 
-    if (!app.name) {
-      warn(`  App ${index + 1}: Missing 'name' field`);
+    // What the app itself requires of an entry. It stops at the first seed it cannot use, before any
+    // feature module registers, so one incomplete app here would leave the deployment without calls,
+    // notes or the globe. See `validateSeedForLauncher` in packages/app-shell/src/shared/integrationComposer.ts.
+    for (const field of ['name', 'icon']) {
+      if (typeof app[field] !== 'string' || !app[field].trim()) {
+        error(`  App ${index + 1}: Missing required field '${field}'`);
+      }
+    }
+    if (!Array.isArray(app.capabilities)) {
+      error(`  App ${index + 1}: Missing required field 'capabilities' (a list, which may be empty)`);
     }
 
     if (!app.paths) {
       error(`  App ${index + 1}: Missing required field 'paths'`);
     } else {
+      if (!app.paths.projectRoot) {
+        error(`  App ${index + 1}: Missing required field 'paths.projectRoot'`);
+      }
+
       if (!app.paths.dist) {
         error(`  App ${index + 1}: Missing required field 'paths.dist'`);
       } else {
@@ -303,7 +315,7 @@ function main() {
     if (fs.existsSync(repoPath)) {
       success(`AD4M repo found at ${seed.ad4m.repoPath}`);
     } else {
-      error(`AD4M repo not found at ${seed.ad4m.repoPath}`);
+      warn(`AD4M repo not found at ${seed.ad4m.repoPath} - only the Tauri build needs it`);
     }
   }
 
@@ -545,6 +557,7 @@ function validateBundles(seed) {
     const file = path.join(WORKSPACE_ROOT, 'bundles', `${id}.bundle.json`);
     if (!fs.existsSync(file)) {
       error(`bundles: "${id}" names no file — expected bundles/${id}.bundle.json`);
+      info('  WE\'s own are build output: run pnpm --filter "@we/template-cartridges..." build, or pnpm build, first');
       continue;
     }
     let bundle;
@@ -576,6 +589,7 @@ function validateExamples(seed) {
     const file = path.join(WORKSPACE_ROOT, 'bundles', 'examples', `${id}.example.json`);
     if (!fs.existsSync(file)) {
       error(`examples: "${id}" names no file — expected bundles/examples/${id}.example.json`);
+      info('  WE\'s own are build output: run pnpm --filter "@we/template-cartridges..." build, or pnpm build, first');
       continue;
     }
     let example;

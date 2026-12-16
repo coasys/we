@@ -92,11 +92,12 @@ members' software rather than a server, and warns about ties where the backend s
   one authority would hold one: each record's state, its waiting asks, its history. `server`,
   `first`.
 - **AD4M** (`backend-system/ad4m/src/workflowPort.ts`, `flowRuns.ts`) compiles a definition to a
-  `SHACLFlow` with a hidden entry state, evidence to the engine's `requires` guards with `linkedTo` (the relation's storage
-  predicate, looked up by name), and reads the engine's runs and proposals back as records. It reads a
-  definition back with `fromShaclFlow` and calls it editable only when that round-trips link for link
-  — a workflow another app wrote, carrying what the contract cannot hold, shows read-only. `peers`,
-  `stall`, sealed.
+  `SHACLFlow` with a hidden entry state, evidence to the engine's `requires` guards with `linkedTo` (the
+  relation's storage predicate, looked up by name), and reads the engine's runs and proposals back as
+  records. It counts a role by its grants alone, so a person whose role was revoked still counts toward a
+  state that asks for that role. It reads a definition back with `fromShaclFlow` and calls it editable
+  only when that round-trips link for link — a workflow another app wrote, carrying what the contract
+  cannot hold, shows read-only. `peers`, `stall`, sealed.
 
 The conformance suite (`backend-system/conformance`, `workflows.*`) pins the behaviour both share.
 
@@ -122,31 +123,33 @@ that asks for agreement.
 
 ## The store
 
-`workflowStore` (`app-shell/src/shared/stores/WorkflowStore.ts`) is a host store, because the
-board, a record's inspector and the Workflows page all call it, and templates read it as the
-`workflows` host contract (`docs/spec/host-contracts/`): the list, every running workflow's runs, each
-workflow drawn (`details`), a record's place in each (`byRecord`) and its moves (`history`), with
-`start`, `move` and `withdraw`. It watches every workflow the space has not put away, so which one a
-page shows is the page's own state (`workflows.details[local.flow]`, the kit's `WORKFLOW(name)`), not
-something opened in the store. A workflow being written is not in the store at all: the page holds it
-in one local (`workflowEdit: { draft, saved, refused }`), opens it with `workflowDraftOpen` (from a preset,
-or from `workflowStore.definitions[name]`), changes it one command at a time with `workflowDraftApply` (a
-refused command leaves the draft as it was and says why in `refused`), draws it with `workflowDraftView`
-and asks before leaving while it is `dirty` (`leaveGuard`). Those are the `requirements` function catalog
+`workflowStore` (`app-shell/src/shared/stores/WorkflowStore.ts`) is a host store, because the board, a
+record's inspector and the Workflows page all call it, and templates read it as the `workflows` host
+contract (`docs/spec/host-contracts/`): the list, every running workflow's runs, each workflow drawn
+(`details`), a record's place in each (`byRecord`) and its moves (`history`), with `start`, `move` and
+`withdraw`. It watches every workflow the space has not put away, so which one a page shows is the page's
+own state (`workflows.details[local.flow]`, the kit's `WORKFLOW(name)`), not something opened in the
+store. A workflow being written is not in the store at all: the page holds it in one local
+(`workflowEdit: { draft, saved, refused }`), opens it with `workflowDraftOpen` (from a preset, or from
+`workflowStore.definitions[name]`), changes it one command at a time with `workflowDraftApply` (a refused
+command leaves the draft as it was and says why in `refused`), draws it with `workflowDraftView` and asks
+before leaving while it is `dirty` (`leaveGuard`). Those are the `requirements` function catalog
 (`shared/sources/workflowEdit.ts`), with a vector for every command and every refusal. Saving is
 `workflowStore.saveWorkflow(workflowDefinition(…), isNew)`, which is WE's own, as is deleting, on the
 Workflows page and in the space's settings under Workflows. The store is composed over two parts in
 `stores/workflow/`: `watches.ts`, one watch per workflow however many readers follow it, and
 `taskStateWorkflow.ts`, the space's task states compiled into a workflow, installed by whoever
 administers the space, watched for the board, and moved, agreed with or withdrawn from there. The space
-store builds that one, since it compiles the space's task states and `spaceStore` fronts it
-(`taskFlow`, read as `vocabulary.taskFlow`, and `archivedWorkflows`); the rule moves follow is written by `core.setTaskWorkflowRule`,
-which refuses anybody who does not administer the space. Its logic is in three framework-neutral
+store builds that one, since it compiles the space's task states and `spaceStore` fronts it (`taskFlow`,
+read as `vocabulary.taskFlow`, and `archivedWorkflows`); the rule moves follow is written by
+`core.setTaskWorkflowRule`, which is for whoever administers the space. Its logic is in framework-neutral
 files beside the lanes kernel (`kernels/workflowLanes.ts`): `workflowDraft.ts` (every edit to a workflow
-being written, and the presets) and
-`workflowViews.ts` (steps, requirements and a record's walk, in words). Saving, deleting and archiving are
-for whoever administers the space; whoever the space's policy lets (every member, under the presets)
-may start a workflow on a record and ask for a move, and anybody may take back their own ask. Archived workflows are listed on the space (`Space.archivedWorkflows`).
+being written, and the presets) and `workflowViews.ts` (steps, requirements and a record's walk, in
+words). Saving, deleting and archiving are for whoever administers the space; whoever the space's policy
+lets (every member, under the presets) may start a workflow on a record and ask for a move, and anybody
+may take back their own ask. Who administers the space is only held to where the backend enforces the
+space's rules; on AD4M today every member may do all of this ([space-policy.md](./space-policy.md)).
+Archived workflows are listed on the space (`Space.archivedWorkflows`).
 
 The task-state workflow is listed and shown read-only: it is written from the space's task states. A
 record moves through any workflow by `workflows.move(workflow, record, to, note?)`, which answers what

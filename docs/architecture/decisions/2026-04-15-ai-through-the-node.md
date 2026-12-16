@@ -1,7 +1,7 @@
 # Decision: AI Integration — Extend AD4M vs Direct in We
 
-**Status:** Accepted — shipped in we#206 ("AI through the node"): AI features run on the node's
-language model through `BackendPorts.languageModel`; personal API keys are a fallback.
+**Status:** Accepted — shipped in we#206 ("AI through the node"): AI features run only on the
+node's language model (`BackendPorts.languageModel`). The personal-key fallback was removed on 2026-10-26.
 
 ## Context
 

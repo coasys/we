@@ -1,6 +1,6 @@
 # A template is stored whole, and addressed by node id — no section index
 
-**Status:** Accepted — supersedes [Template storage: monolith + stored index](2026-04-02-template-storage.md)
+**Status:** Accepted — 2026-10-20. Supersedes [Template storage: monolith + stored index](2026-04-02-template-storage.md)
 
 **Decision.** A `Template` record's `schema` file holds `{ schema }`, plus `savedAt` on a save of an
 existing record, and nothing derived from the schema. Anything that needs a part of a template finds

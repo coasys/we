@@ -92,7 +92,10 @@ Documented in full in the generated reference; the short list:
 - **Queries** — `{ $query: … }` in a prop, `$queries` hoisted on a node.
 - **Local state** — `$localState` with `validate`, `persist`, `syncParam`.
 - **Structure** — `$each`, node-level `$if` (with transitions), `$animate`, `$single`, `$routes`,
-  `$surface`, `$slot`, `$agent`.
+  `$surface`, `$agent`, and `$ref`, which draws a shape named in the template's `$defs`.
+- **Structure the host resolves** — `$part`, `$panels`, `$page` and `$slot` are rewritten by the host
+  (`@we/app-shell`) into ordinary nodes before the renderer sees them. A renderer used without that host
+  draws a missing marker for them.
 
 ## Security
 
