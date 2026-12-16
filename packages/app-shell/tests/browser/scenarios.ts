@@ -2525,7 +2525,8 @@ const assistantTop = (): Scenario => ({
   },
 });
 
-const appRail = (): Scenario => {
+/** `extra` spaces beside the two, for a rail taller than its window. */
+const appRail = (extra = 0): Scenario => {
   const space = (id: string, name: string) =>
     railItem({
       id,
@@ -2568,7 +2569,11 @@ const appRail = (): Scenario => {
               id: 'spaces',
               label: 'Spaces',
               reorderable: true,
-              children: [space('s1', 'Garden'), space('s2', 'A space with a name long enough to truncate')],
+              children: [
+                space('s1', 'Garden'),
+                space('s2', 'A space with a name long enough to truncate'),
+                ...Array.from({ length: extra }, (_, i) => space(`x${i}`, `Extra ${i}`)),
+              ],
               after: [menu('Create a space', railItem({ icon: 'plus', label: 'Add a space' }))],
             }),
           ],
@@ -4540,7 +4545,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'settings:devices-enc-mismatch': devicesEncMismatch,
   'settings:devices-ended-holders': devicesEndedHolders,
   'tree:caret-end': treeCaretEnd,
-  'rail:app': appRail,
+  'rail:app': () => appRail(),
+  'rail:full': () => appRail(16),
   'assistant:top': assistantTop,
   'shell:settings': shellSettings,
   'shell:space-settings': spaceSettingsPanelScenario,
