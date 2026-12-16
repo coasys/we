@@ -225,23 +225,38 @@ final class ClaimPoll: @unchecked Sendable {
         self.uptime = uptime
     }
 
-    /// Sends the claim just prepared. A POST that got no answer leaves the claim pending, and `wait`
-    /// sends it again.
+    /// Sends the claim just prepared. A POST the store did not take (no answer, or a non-2xx answer
+    /// that leaves the claim waiting, such as 503) leaves the claim pending, and `wait` sends it again.
     func join(offerId: String, claimUrl: String, body: String) throws -> ClaimProgress {
         let mine: Int = lock.withLock {
             attempt += 1
             unsent = nil
             return attempt
         }
-        do {
-            return try answered(offerId, try post(claimUrl, body, StoreHttp.deadline))
-        } catch is StoreHttp.Failure {
-            // A later join owns the slot now: this one's failure is not its to record.
-            lock.withLock {
-                if attempt == mine { unsent = Unsent(offerId: offerId, url: claimUrl, json: body) }
+        // A later join owns the slot now: this one's failure is not its to record.
+        let keep = {
+            self.lock.withLock {
+                if self.attempt == mine { self.unsent = Unsent(offerId: offerId, url: claimUrl, json: body) }
             }
+        }
+        let answer: StoreHttp.Answer
+        do {
+            answer = try post(claimUrl, body, StoreHttp.deadline)
+        } catch is StoreHttp.Failure {
+            keep()
             return .waiting(state: "unreachable")
         }
+        let progress = try answered(offerId, answer)
+        if Self.notTaken(answer, progress) { keep() }
+        return progress
+    }
+
+    /// The store answered at once without taking the request: a non-2xx answer that leaves the
+    /// claim waiting (a 5xx, a 429, an answer it could not read). A 2xx answer took the claim, and
+    /// an ended claim needs no resend.
+    private static func notTaken(_ answer: StoreHttp.Answer, _ progress: ClaimProgress) -> Bool {
+        guard case .waiting = progress else { return false }
+        return !(200..<300).contains(answer.status)
     }
 
     /// Clears the retry data when it is the claim `offerId`'s; another claim's is left.
@@ -267,22 +282,22 @@ final class ClaimPoll: @unchecked Sendable {
             do {
                 if let again = lock.withLock({ unsent?.offerId == offerId ? unsent : nil }) {
                     let answer = try post(again.url, again.json, min(StoreHttp.deadline, remaining + Self.slack))
-                    clearUnsent(of: offerId)
-                    refused = answer.status >= 500 || answer.status == 429
                     progress = try answered(offerId, answer)
+                    refused = Self.notTaken(answer, progress)
+                    if !refused { clearUnsent(of: offerId) }
                 } else {
                     let hold = min(remaining, Self.stateWaitSeconds)
                     let answer = try get("\(pending.stateUrl)&wait=\(Int(hold))", hold + Self.slack)
-                    refused = answer.status >= 500 || answer.status == 429
                     progress = try answered(offerId, answer)
+                    refused = Self.notTaken(answer, progress)
                 }
             } catch is StoreHttp.Failure {
                 refused = true
                 progress = .waiting(state: "unreachable")
             }
             if case .waiting = progress { waiting = true } else { waiting = false }
-            // A failed request, or a store that answers at once that it is busy, is not asked again
-            // at once; a long poll that simply timed out is.
+            // A failed request, or a store that answers at once without taking it, is not asked
+            // again at once; a long poll that simply timed out is.
             if waiting && refused { sleep(min(Self.backoff, max(deadline - uptime(), 0))) }
         } while waiting && uptime() < deadline
         // Cancelled or replaced while the last request was out: the claim this wait is for is gone.

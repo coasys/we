@@ -194,7 +194,7 @@ final class DeviceKeysTests: XCTestCase {
                 asks.append(Ask(method: "POST", url: url, body: json, deadline: deadline))
                 if !reachable { throw StoreHttp.Failure("down") }
                 clock.now += 1
-                return StoreHttp.Answer(status: 503, headers: [], body: Data())
+                return Self.taken
             },
             get: { url, deadline in
                 asks.append(Ask(method: "GET", url: url, body: nil, deadline: deadline))
@@ -217,6 +217,58 @@ final class DeviceKeysTests: XCTestCase {
         XCTAssertEqual(asks[1].body, claim.body)
         XCTAssertTrue(asks.dropFirst(2).allSatisfy { $0.method == "GET" })
         XCTAssertGreaterThan(asks.count, 2)
+    }
+
+    /// The store's answer when it takes a claim.
+    static let taken = StoreHttp.Answer(status: 202, headers: [], body: Data(#"{"state":"claimed"}"#.utf8))
+    static let busy = StoreHttp.Answer(status: 503, headers: [], body: Data())
+
+    /// A claim POST the store answers with 503 is kept: the wait sends it again after the backoff
+    /// until the store takes it, and only then polls. `firstPost` is how the join's own POST fails.
+    private func assertABusyPostIsSentUntilTaken(firstPost: @escaping () throws -> StoreHttp.Answer) throws {
+        let keys = try deviceKeys()
+        let claim = try pendingClaim(keys)
+        let clock = Clock()
+        var asks: [Ask] = []
+        var sleeps: [TimeInterval] = []
+        var posts = 0
+        let poll = ClaimPoll(
+            keys: keys,
+            post: { url, json, deadline in
+                asks.append(Ask(method: "POST", url: url, body: json, deadline: deadline))
+                posts += 1
+                clock.now += 0.1
+                switch posts {
+                case 1: return try firstPost()
+                case 2: return Self.busy
+                default: return Self.taken
+                }
+            },
+            get: { url, deadline in
+                asks.append(Ask(method: "GET", url: url, body: nil, deadline: deadline))
+                clock.now += 1
+                return StoreHttp.Answer(status: 200, headers: [], body: Data(#"{"state":"claimed"}"#.utf8))
+            },
+            sleep: { sleeps.append($0); clock.now += $0 },
+            uptime: { clock.now })
+
+        guard case .waiting = try poll.join(offerId: claim.offerId, claimUrl: claim.claimUrl, body: claim.body)
+        else { return XCTFail("a claim the store did not take waits") }
+        _ = try poll.wait(seconds: 5)
+        XCTAssertEqual(Array(asks.map(\.method).prefix(4)), ["POST", "POST", "POST", "GET"])
+        XCTAssertTrue(asks.prefix(3).allSatisfy { $0.url == claim.claimUrl && $0.body == claim.body })
+        XCTAssertTrue(asks.dropFirst(3).allSatisfy { $0.method == "GET" })
+        XCTAssertEqual(sleeps.first, ClaimPoll.backoff, "the busy resend is not repeated at once")
+    }
+
+    /// The join's POST gets 503: the store never took the claim, so a poll alone cannot create it.
+    func testAClaimPostAnsweredBusyIsSentAgainUntilTheStoreTakesIt() throws {
+        try assertABusyPostIsSentUntilTaken { Self.busy }
+    }
+
+    /// The join's POST fails, and the resend gets 503: the claim is still kept for the next resend.
+    func testAResendAnsweredBusyIsSentAgainUntilTheStoreTakesIt() throws {
+        try assertABusyPostIsSentUntilTaken { throw StoreHttp.Failure("down") }
     }
 
     /// A wait stays with the offer it began with: once that claim is replaced it ends, and asks
