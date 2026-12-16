@@ -1,5 +1,8 @@
 import { getAd4mConnect } from '@coasys/ad4m-connect';
-import { type BackendConnector, type BackendInitResult, lendScopeCan } from '@we/app-shell/shared';
+// From source, not `@we/app-shell/shared` (that export is the built dist, a second module
+// instance whose lent CAN the renderer's `can()`, compiled from source through `@shared`, never sees).
+import { lendScopeCan } from '@shared/scopeCan';
+import type { BackendConnector, BackendInitResult } from '@we/app-shell/shared';
 import { capabilitiesFromToken, createAd4mBackendPorts, holdsOperatorCredential } from '@we/backend-ad4m';
 import { createScopeBackendPortsForAd4mClient } from '@we/backend-scope';
 import weSeed from '@we/seed-file';
