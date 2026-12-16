@@ -39,8 +39,11 @@ project, which nothing builds, still states the id and name itself.
 The app adds one page of its own: the page Capacitor opens when the phone's Android System WebView
 is too old to run WE, or when WE's page fails to load (`src/error/`).
 
-Android is built and checked in CI (`.github/workflows/phone-app.yaml`). The iOS project is in the
-tree, and `cap sync ios` works, but nothing builds it.
+This repository's CI (`phone-app.yaml`) builds the Android debug APK and runs the package's tests. ad4m
+also builds the Coasys app's Android release from the WE commit its `we.ref` pins, with
+`seeds/coasys.seed.json` (see [ad4m and Deploys](../../docs/contributing/ad4m-and-deploys.md)). Build it
+here (below) to check a native change. The iOS project is in the tree, and `cap sync ios` works, but
+nothing builds it.
 
 ## How the phone connects
 
@@ -118,12 +121,16 @@ built for Android with uniffi bindings:
 
 The device key once had no screens of its own (the identity page, below, is how a person does it
 now). The hosts are the localStorage list `we-phone/hosts` (Settings → Devices writes it); `we-phone/key-host` (an http(s) URL; Settings adds `https://` only, an `http://` loopback one is for a debug build) still counts as a host; the
-plugin's calls can still be driven from DevTools:
+plugin's calls can still be driven from DevTools. Each call names the document that is to get the
+answer (`CallerDelivery`, below), and `create`, `join` and `waitJoined` are the identity page's
+alone. Open the app's Join flow (the identity page on `?join`; without `?join` or `?change=` the
+page goes straight back to WE) and leave it on the offer screen: it has made the keys if there were
+none. Run every command against that page with `--page` (without it the first page is used, which
+may be the main one and answers `NotAllowed`), and pass the page's own mark:
 
 ```sh
-node scripts/cdp-eval.mjs "JSON.stringify(await Capacitor.Plugins.DeviceKey.create())"
-node scripts/cdp-eval.mjs "JSON.stringify(await Capacitor.Plugins.DeviceKey.join({link: '<offer link>', hint: 'My phone'}))"
-node scripts/cdp-eval.mjs "JSON.stringify(await Capacitor.Plugins.DeviceKey.waitJoined({seconds: 120}))"
+node scripts/cdp-eval.mjs --page identity.html "JSON.stringify(await Capacitor.Plugins.DeviceKey.join({link: '<offer link>', hint: 'My phone', document: window.__weDeviceKeyDocument}))"
+node scripts/cdp-eval.mjs --page identity.html "JSON.stringify(await Capacitor.Plugins.DeviceKey.waitJoined({seconds: 120, document: window.__weDeviceKeyDocument}))"
 node scripts/cdp-eval.mjs "(localStorage.setItem('we-phone/key-host', 'http://127.0.0.1:<port>'), location.reload())"
 ```
 
@@ -289,6 +296,14 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   them is done. The page shows words with the window marked secure (`setSecure({on})`: no
   screenshots, no recent-apps thumbnail), and nothing touches the clipboard.
 
+  **An answer goes to the document that asked.** Capacitor sends an answer to whatever document is
+  there when it arrives (on Android, to whichever page spoke last), and one can load after the
+  plugin's last ticket check. So `deviceKey.ts` gives each document a random mark
+  (`window.__weDeviceKeyDocument`) and sends it with every call as `document`, and the plugin hands
+  back a result as a script that runs only in a window holding that mark (`CallerDelivery`). A call
+  with no mark gets no result. Refusals, and the empty answer of `setSecure`, carry no data and go
+  Capacitor's way.
+
   A make that kept its identity and could not publish it leaves it pending. The make's stop screen
   says so, and its Try again publishes it. Only the identity page may publish it. The phone's
   custody host asks for it (`finishPending()`) whenever it reads the identity and finds none but a
@@ -453,7 +468,7 @@ scripts/build-android-rust.sh  # ad4m-phone-custody (via rust/) for the phone, a
 cd android && ./gradlew :app:testDebugUnitTest assembleDebug
 ```
 
-The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Every debug build, CI's included, is
+The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Every debug build is
 signed with the checked-in `android/app/debug.keystore`, so a new APK installs over an older one and
 keeps its data. A debug build is its own app, the seed's id with `.debug` (`org.coasys.app.debug`),
 named "Coasys Dev": it installs beside the release app and never over it.
@@ -475,6 +490,10 @@ properties (`~/.gradle/gradle.properties` or `-P`):
 
 A release build with any of them missing fails before it builds, and never falls back to the debug
 key. Keep the release keystore and its passwords out of the repo and out of CI logs.
+
+`WE_VERSION_CODE` and `WE_VERSION_NAME` in the environment set the APK's `versionCode` and
+`versionName` (`1` and `1.0` without them). `CARGO_TARGET_DIR` moves where `build-android-rust.sh`
+compiles, and `AD4M_CHECKOUT` makes it build the custody crate from that ad4m checkout.
 
 Gradle needs JDK 21 and an Android
 SDK (`JAVA_HOME`, `ANDROID_HOME`). The Rust half needs rustup (the crate's `rust-toolchain.toml`
@@ -612,7 +631,7 @@ WebView version, not an Android version. `minSdk` stays 30.
 | `android/app/src/test/…/IdentityStepsJvmTest.kt`                                | The make flow through the plugin's handle, and the steps' JSON, on the JVM                                                |
 | `android/app/src/test/…/UnreadEndJvmTest.kt`                                    | How long an ended device link keeps its unread result, on the JVM                                                         |
 | `android/app/src/androidTest/…/KeystoreSealerTest.kt`                           | The Keystore half, on a device or emulator                                                                                |
-| `rust/`                                                                         | The cdylib wrapper over ad4m's `ad4m-phone-custody` (keys, claim and session statements, in Rust)                         |
+| `rust/`                                                                         | The wrapper over ad4m's `ad4m-phone-custody` (keys, claim and session statements, in Rust)                                |
 | ad4m `ad4m-phone-custody/src/{ports,identity,vault,holder,checkpoint}.rs`       | The store over the phone's ports, the identity flows, the master key's vault, adding a device, checkpoints                |
 | ad4m `ad4m-phone-custody/src/steps.rs`                                          | Make, restore and rotate with the words                                                                                   |
 | ad4m `ad4m-identity-steps/`                                                     | The steps of make, restore and rotate, and the publish driver, shared with the desktop's `ad4m-custody`                   |

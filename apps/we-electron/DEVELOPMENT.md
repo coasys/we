@@ -62,6 +62,24 @@ damaged. Clear the quarantine flag after moving the app to Applications:
 xattr -cr /Applications/WE.app
 ```
 
+ad4m builds its own Coasys app from this package too: it pins one WE commit in `we.ref` and builds
+it with `seeds/coasys.seed.json` (see [ad4m and Deploys](../../docs/contributing/ad4m-and-deploys.md)).
+`electron-builder.config.js` sets `publish: null`, so a packaging run in any CI uploads nothing; the
+workflow that owns the release publishes.
+
+### Inputs a build can be handed
+
+Two binaries go into the package, and a build can be handed both:
+
+| Variable        | The binary                           | Without it                                                                          |
+| --------------- | ------------------------------------ | ----------------------------------------------------------------------------------- |
+| `AD4M_EXECUTOR` | the executor                         | the seed's, or the pinned commit's download                                         |
+| `AD4M_CUSTODY`  | the custody service (`ad4m-custody`) | built from `AD4M_CHECKOUT`, or from the pinned commit (`scripts/build-custody.mjs`) |
+
+A relative `AD4M_EXECUTOR` or `AD4M_CUSTODY` is taken from the repository root. `AD4M_CHECKOUT` is
+resolved from the working directory, which is `apps/we-electron` during `electron:build`, so give it an
+absolute path.
+
 ## The executor: how the app runs it
 
 The app starts the person's AD4M executor as a child process and supervises it by the executor's
