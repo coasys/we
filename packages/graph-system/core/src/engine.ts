@@ -2918,15 +2918,16 @@ export class GraphEngine {
   }
 
   /**
-   * Frame everything currently placed — or, with `'contain'`, centre it without zooming in. Nothing to
-   * frame is not a failure — it is an empty graph. A layout that names its own frame is fitted to it.
-   */
-  /**
-   * What a fit frames when the layout named no frame: every placed node with its drawn box — a chip as
-   * wide as its label, a card its size — and a little room round a mark, plus the regions the layout
-   * drew, so a hull or a band is not cut at the edge.
+   * What a fit frames when the layout named no frame: a little room round every placed node's centre.
+   *
+   * A graph that states its own `fitMargin` is framed by what is drawn instead: each node's box — a chip
+   * as wide as its label, a card its size — and the regions the layout drew, so a hull or a band is not
+   * cut at the edge. Only then, because the default margin already leaves room for a card's overhang,
+   * and counting the box as well would open every canvas of cards smaller.
    */
   private contentBounds() {
+    if (this.spec.fitMargin === undefined)
+      return boundsOf([...this.positions.values()].map((p) => ({ ...p, radius: 30 })));
     const sizes = this.layoutSizes();
     const points: (Point & { radius: number })[] = [];
     for (const [id, at] of this.positions) {
@@ -2947,6 +2948,10 @@ export class GraphEngine {
     return boundsOf(points);
   }
 
+  /**
+   * Frame everything currently placed — or, with `'contain'`, centre it without zooming in. Nothing to
+   * frame is not a failure — it is an empty graph. A layout that names its own frame is fitted to it.
+   */
   private fitToContent(mode: Fit = true): boolean {
     const frame = mode === 'contain' ? undefined : this.layoutFrame;
     const bounds = frame?.bounds ?? this.contentBounds();

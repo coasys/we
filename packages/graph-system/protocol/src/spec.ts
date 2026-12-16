@@ -95,6 +95,9 @@ export interface GraphSpec {
   /**
    * Room a fit leaves round the content, in screen pixels. Default 60, which keeps a map's outermost
    * nodes clear of the corner controls; a graph drawn in a card with no chrome wants less.
+   *
+   * Stated, the fit frames what is drawn — every node's whole box, and the layout's regions — and the
+   * margin is exactly the room left round it. Absent, it frames the nodes' centres.
    */
   fitMargin?: number;
   /** Starting camera. Absent fits the seeds to the viewport. */
