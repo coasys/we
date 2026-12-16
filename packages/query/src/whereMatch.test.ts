@@ -44,6 +44,25 @@ describe('an absent value matches no comparison', () => {
     });
   }
 
+  it('takes an empty clause as one every record satisfies, wherever it stands', () => {
+    const all = ROWS.map((row) => row.id);
+    for (const [where, expected] of [
+      [{}, all],
+      [{ NOT: {} }, []],
+      [{ OR: [{}] }, all],
+      [{ OR: [{}, { assignee: 'Ann' }] }, all],
+      [{ OR: [{ NOT: {} }, { assignee: 'Ann' }] }, ['set']],
+      [{ AND: [{}, { assignee: 'Ann' }] }, ['set']],
+      [{ AND: [{}] }, all],
+      [{ NOT: { OR: [{}] } }, []],
+      [{ NOT: { NOT: {} } }, all],
+      [{ OR: [] }, []],
+      [{ AND: [] }, all],
+    ] as [Record<string, unknown>, string[]][]) {
+      expect(both(where), JSON.stringify(where)).toEqual({ client: expected, query: expected });
+    }
+  });
+
   it('asks about absence only through exists', () => {
     expect(both({ assignee: { exists: false } }).client).toEqual(['never', 'null', 'empty']);
     expect(both({ assignee: { exists: true } }).client).toEqual(['set', 'other']);

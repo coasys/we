@@ -1027,6 +1027,72 @@
       }
     },
     {
+      "id": "query.core.where-or-empty-branch",
+      "level": "core",
+      "note": "a branch holding no condition holds of every record",
+      "query": {
+        "entity": "Person",
+        "where": {
+          "OR": [
+            {},
+            {
+              "age": 34
+            }
+          ]
+        }
+      },
+      "expect": {
+        "rows": [
+          {
+            "id": "urn:example:ann"
+          },
+          {
+            "id": "urn:example:bob"
+          },
+          {
+            "id": "urn:example:abe"
+          }
+        ]
+      }
+    },
+    {
+      "id": "query.core.where-and-empty-branch",
+      "level": "core",
+      "note": "an empty branch of AND narrows nothing",
+      "query": {
+        "entity": "Person",
+        "where": {
+          "AND": [
+            {},
+            {
+              "age": 34
+            }
+          ]
+        }
+      },
+      "expect": {
+        "rows": [
+          {
+            "id": "urn:example:ann"
+          }
+        ]
+      }
+    },
+    {
+      "id": "query.core.where-not-empty",
+      "level": "core",
+      "note": "NOT of a clause every record satisfies matches nothing",
+      "query": {
+        "entity": "Person",
+        "where": {
+          "NOT": {}
+        }
+      },
+      "expect": {
+        "rows": []
+      }
+    },
+    {
       "id": "query.core.where-some",
       "level": "core",
       "note": "some holds when a member matches",

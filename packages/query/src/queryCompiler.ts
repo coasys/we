@@ -136,17 +136,32 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+/**
+ * A where-object as a filter, or `undefined` when it holds of every record, as `{}` does.
+ *
+ * Both constants are worked out here rather than left in the filter, so no backend is handed an empty
+ * clause to have an opinion about: an `OR` with a branch that always holds is no condition, and a
+ * `NOT` of one is a filter nothing passes, written as the `OR` of no branches.
+ *
+ * An empty branch is taken at its word. A template whose operand has no value yet drops the branch
+ * before the query gets here (`pruneUnresolvedWhere`); read here as "no branch", `{ NOT: {} }` would
+ * answer with everything.
+ */
 function translateWhere(where: Record<string, unknown>, unsupported: string[]): Filter | undefined {
   const clauses: Filter[] = [];
-  const branch = (clause: Record<string, unknown>) => translateWhere(clause, unsupported);
+  const branches = (value: unknown) =>
+    (value as Record<string, unknown>[]).map((clause) => translateWhere(clause, unsupported));
+  const narrows = (filter: Filter | undefined): filter is Filter => filter !== undefined;
   for (const [key, cond] of Object.entries(where)) {
     if (key === 'OR') {
-      clauses.push({ or: (cond as Record<string, unknown>[]).map(branch).filter(Boolean) as Filter[] });
+      const any = branches(cond);
+      if (any.every(narrows)) clauses.push({ or: any });
     } else if (key === 'AND') {
-      clauses.push({ and: (cond as Record<string, unknown>[]).map(branch).filter(Boolean) as Filter[] });
+      const all = branches(cond).filter(narrows);
+      if (all.length) clauses.push({ and: all });
     } else if (key === 'NOT') {
-      const f = branch(cond as Record<string, unknown>);
-      if (f) clauses.push({ not: f });
+      const negated = translateWhere(cond as Record<string, unknown>, unsupported);
+      clauses.push(negated ? { not: negated } : { or: [] });
     } else {
       clauses.push(translateCondition(key, cond, unsupported));
     }
