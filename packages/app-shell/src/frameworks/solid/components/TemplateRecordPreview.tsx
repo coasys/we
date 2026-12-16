@@ -6,7 +6,7 @@
  * card of a post list with no posts in it shows nothing of what was kept. Anything else is drawn as
  * it is, reading what it would read where the card is.
  */
-import { partWithSamples } from '@we/agent-tools';
+import { onlySamples, partWithSamples } from '@we/agent-tools';
 import { decodeTemplateFile } from '@we/entities';
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { createMemo, Show } from 'solid-js';
@@ -18,6 +18,19 @@ export interface TemplateRecordPreviewProps {
   schema: unknown;
   /** The tallest the drawing may be, in pixels. */
   maxHeight?: number;
+  /** How wide it is laid out before it is scaled. 0: as wide as the room it is given. */
+  layoutWidth?: number;
+  /** Cut to what is drawn, rather than showing the page's empty side. */
+  fitContent?: boolean;
+  /** Let a part that only draws be hovered and scrolled. One that does anything stays a picture. */
+  interactive?: boolean;
+  /**
+   * Read nothing from the space on screen: a query with no example rows answers with none. For a part
+   * from the library, whose records the space may have no model for, and would be refused out loud.
+   */
+  samplesOnly?: boolean;
+  /** Said in place of a drawing that shows nothing. */
+  empty?: string;
 }
 
 export function TemplateRecordPreview(props: TemplateRecordPreviewProps) {
@@ -27,11 +40,21 @@ export function TemplateRecordPreview(props: TemplateRecordPreviewProps) {
         ? (props.schema as TemplateSchema)
         : decodeTemplateFile<TemplateSchema>(props.schema);
     if (!read) return undefined;
-    return read.meta?.role === 'part' ? partWithSamples(read) : read;
+    const drawn = read.meta?.role === 'part' ? partWithSamples(read) : read;
+    return props.samplesOnly ? onlySamples(drawn) : drawn;
   });
   return (
     <Show when={template()}>
-      {(drawn) => <TemplatePreview template={drawn()} maxHeight={props.maxHeight ?? 160} />}
+      {(drawn) => (
+        <TemplatePreview
+          template={drawn()}
+          maxHeight={props.maxHeight ?? 160}
+          layoutWidth={props.layoutWidth}
+          fitContent={props.fitContent}
+          interactive={props.interactive}
+          empty={props.empty}
+        />
+      )}
     </Show>
   );
 }

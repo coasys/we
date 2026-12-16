@@ -36,6 +36,8 @@ export type { ModuleLint } from './lint';
 export type {
   AgentDataKernel,
   ClocksKernel,
+  FilePayload,
+  FilesKernel,
   ComposedDocument,
   CopiedIn,
   DocumentAccess,

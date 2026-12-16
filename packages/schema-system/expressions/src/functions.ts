@@ -459,6 +459,44 @@ defineFunction({
   },
 });
 
+/*
+  Runs: entries that each cover a stretch, joined where the stretches meet. A day's recordings into
+  unbroken sessions, a calendar's bookings into busy blocks, days of activity into streaks — each is
+  "merge the intervals, keep what fell in each", and no comprehension can carry the running end from
+  one entry to the next. Numbers only (instants as ms, through `time()`), so every host agrees.
+*/
+defineFunction({
+  name: 'runs',
+  category: 'list',
+  params: ['items', 'startKey', 'endKey', 'gap?'],
+  doc: "The entries joined into runs where their stretches meet: each entry covers the numbers from its `startKey` field to its `endKey` field (dot paths; `endKey` absent or '' means it covers only its start), and an entry starting no more than `gap` (default 0) after the run so far ends joins it. Answers `{ start, end, items }` per run, in order of start, each run's entries in order of start. Entries without a finite number at `startKey` are left out; an end before its start counts as the start. Anything that is not a list gives [].",
+  example:
+    "runs(local.sessions.map(s, { start: time(s.startedAt), end: time(s.endedAt), id: s.id }), 'start', 'end', 60000)",
+  impl: ([items, startKey, endKey, gap]) => {
+    if (typeof startKey !== 'string' || startKey === '') return [];
+    const slack = Math.max(0, Number.isFinite(asNumber(gap)) ? asNumber(gap) : 0);
+    const spans = asList(items)
+      .map((entry) => {
+        const start = readPath(entry, startKey);
+        if (typeof start !== 'number' || !Number.isFinite(start)) return null;
+        const rawEnd = typeof endKey === 'string' && endKey !== '' ? readPath(entry, endKey) : start;
+        const end = typeof rawEnd === 'number' && Number.isFinite(rawEnd) ? Math.max(start, rawEnd) : start;
+        return { entry, start, end };
+      })
+      .filter((span): span is { entry: unknown; start: number; end: number } => span !== null)
+      .sort((a, b) => a.start - b.start);
+    const out: { start: number; end: number; items: unknown[] }[] = [];
+    for (const span of spans) {
+      const last = out[out.length - 1];
+      if (last && span.start <= last.end + slack) {
+        last.end = Math.max(last.end, span.end);
+        last.items.push(span.entry);
+      } else out.push({ start: span.start, end: span.end, items: [span.entry] });
+    }
+    return out;
+  },
+});
+
 // ── Text ────────────────────────────────────────────────────────────────────
 
 defineFunction({
@@ -621,6 +659,50 @@ defineFunction({
   doc: 'The largest of the numbers given, or of the entries of a list when it is the only argument. Non-numbers count as 0; no numbers at all (or an empty list) gives 0.',
   example: 'max(local.page - 1, 0)',
   impl: (values) => extremeOf(values, Math.max),
+});
+
+/*
+  Instants as numbers, so a template can do arithmetic on dates: how far apart two records are, a
+  week after a moment, which of a list is nearest to one. Records carry ISO strings; `time` turns one
+  into milliseconds since 1970 and `iso` turns milliseconds back into the form a datetime field is
+  written in. A bare date (`2026-12-13`) is midnight UTC, as `Date.parse` reads it. Neither knows
+  what time it is now: both answer the same for the same argument.
+*/
+const instantOf = (value: unknown): number | null => {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  const ms = Date.parse(value);
+  return Number.isNaN(ms) ? null : ms;
+};
+
+defineFunction({
+  name: 'time',
+  category: 'number',
+  params: ['value'],
+  doc: 'An instant as milliseconds since 1970: an ISO date or date-time, or a number already in milliseconds. Null for anything that is not one. Subtract two to get how far apart they are.',
+  example: 'abs(time(row.eventAt) - time(here.eventAt))',
+  impl: ([value]) => instantOf(value),
+});
+
+defineFunction({
+  name: 'iso',
+  category: 'number',
+  params: ['value'],
+  doc: 'An instant written as an ISO date-time in UTC (`2026-12-13T21:26:00.000Z`), from milliseconds since 1970 or another ISO string — what a datetime field takes. Empty text for anything that is not an instant.',
+  example: 'iso(time(item.takenAt) + 7 * 86400000)',
+  impl: ([value]) => {
+    const ms = instantOf(value);
+    return ms === null || Math.abs(ms) > 8.64e15 ? '' : new Date(ms).toISOString();
+  },
+});
+
+defineFunction({
+  name: 'abs',
+  category: 'number',
+  params: ['value'],
+  doc: 'The number without its sign. Non-numbers count as 0.',
+  example: 'abs(time(a.eventAt) - time(b.eventAt))',
+  impl: ([value]) => plainZero(Math.abs(asNumber(value))),
 });
 
 // ── Objects ─────────────────────────────────────────────────────────────────

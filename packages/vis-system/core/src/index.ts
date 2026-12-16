@@ -4,8 +4,19 @@
  * into a scene of positioned marks. No DOM and no framework: renderers draw the scene.
  */
 export type * from './types';
-export { layout, flatten, channelValue, markDef, timeExtent, type LayoutOptions, type Leaf } from './layout';
-export { describe, type VisDescription, type VisTable } from './describe';
+export {
+  layout,
+  flatten,
+  channelValue,
+  markDef,
+  timeExtent,
+  sequenceRows,
+  isPolarSpec,
+  SEQUENCE_LIMIT,
+  type LayoutOptions,
+  type Leaf,
+} from './layout';
+export { describe, emphasisRuns, type TextRun, type VisDescription, type VisTable } from './describe';
 export {
   validateSpec,
   MARKS,
@@ -22,7 +33,9 @@ export {
   calendarTicks,
   CATEGORY_COLOURS,
   formatNumber,
+  formatTime,
   gregorianTicks,
+  groupedBandScale,
   linearScale,
   niceDomain,
   niceTicks,

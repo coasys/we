@@ -170,6 +170,8 @@ function emittedFor(prop: string, value: unknown, style: Record<string, unknown>
       return style['text-decoration'];
     case 'textTransform':
       return style['text-transform'];
+    case 'fontStretch':
+      return style['font-stretch'];
     case 'whiteSpace':
       return style['white-space'];
     case 'overflowWrap':

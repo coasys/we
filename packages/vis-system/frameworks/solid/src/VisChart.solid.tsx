@@ -11,7 +11,7 @@
  * moves with the chart and the chart with them. Without a clock the view is the chart's own.
  */
 import { colorValueCss } from '@we/design-utils';
-import { describe, layout, type Scene, type SceneMark, timeExtent } from '@we/vis-core';
+import { describe, isPolarSpec, layout, type Scene, type SceneMark, timeExtent, toTime } from '@we/vis-core';
 import {
   children as resolveChildren,
   createEffect,
@@ -94,13 +94,20 @@ export function VisChart(props: VisChartProps) {
   );
 
   // The chart's data reaches into the clock's range, so a scrubber on the same clock covers it.
+  // Compared by value and withdrawn only when the clock changes or the chart goes: data that reads
+  // the clock (a stack as wide as the view) redraws on every clock change, and withdrawing and
+  // re-adding the same span each time would be two more changes, and so on without end.
+  const extent = createMemo(() => timeExtent(spec(), props.data, now()), null, {
+    equals: (a, b) => (a === null ? b === null : b !== null && a[0] === b[0] && a[1] === b[1]),
+  });
+  let contributed: ReturnType<typeof clock>;
   createEffect(() => {
     const c = clock();
-    if (!c) return;
-    const extent = timeExtent(spec(), props.data, now());
-    c.contribute(`vis:${id}`, extent);
-    onCleanup(() => c.contribute(`vis:${id}`, null));
+    if (contributed && contributed !== c) contributed.contribute(`vis:${id}`, null);
+    contributed = c;
+    c?.contribute(`vis:${id}`, extent());
   });
+  onCleanup(() => contributed?.contribute(`vis:${id}`, null));
 
   const view = () => (clock() ? clockView() : localView()) ?? undefined;
   const setView = (from: number, to: number) => {
@@ -109,6 +116,24 @@ export function VisChart(props: VisChartProps) {
     if (c) c.setView(a, b);
     else setLocalView([a, b]);
   };
+
+  // The range the spec asks to open at: applied when it changes, compared by content, so a redraw
+  // that hands the same range again does not undo a drag.
+  const asked = createMemo(
+    () => {
+      const v = spec().time?.view;
+      if (!v) return null;
+      const [from, to] = [toTime(v.from), toTime(v.to)];
+      return Number.isFinite(from) && Number.isFinite(to) && to > from ? ([from, to] as const) : null;
+    },
+    null,
+    { equals: (a, b) => a?.[0] === b?.[0] && a?.[1] === b?.[1] },
+  );
+  createEffect(
+    on([asked, clock], ([range]) => {
+      if (range) setView(range[0], range[1]);
+    }),
+  );
 
   const scene = createMemo<Scene>(() => {
     const { width, height } = box();
@@ -127,6 +152,8 @@ export function VisChart(props: VisChartProps) {
       .marks.map((m, i) => (m.selectable && m.role === 'data' ? i : -1))
       .filter((i) => i >= 0),
   );
+  /** A polar chart given no width or height: drawn as a square, as wide as its box. */
+  const square = createMemo(() => !!props.spec && !props.spec.width && !props.spec.height && isPolarSpec(props.spec));
   const useCanvas = createMemo(() => scene().marks.length > (props.canvasAbove ?? 1500));
   const markId = (m: SceneMark) => `${m.layer}:${m.key ?? m.index}`;
 
@@ -348,8 +375,11 @@ export function VisChart(props: VisChartProps) {
       style={{
         position: 'relative',
         width: props.spec?.width ? `${props.spec.width}px` : '100%',
-        height: props.spec?.height ? `${props.spec.height}px` : '100%',
-        'min-height': props.spec?.height ? undefined : '120px',
+        // A polar chart with no size is a square as wide as its box: a ring has no use for spare
+        // height, and a small one (a dial in a corner) must not be pushed off-centre by a minimum.
+        height: props.spec?.height ? `${props.spec.height}px` : square() ? 'auto' : '100%',
+        'aspect-ratio': square() ? '1' : undefined,
+        'min-height': props.spec?.height || square() ? undefined : '120px',
         'font-family': 'var(--we-font-family)',
         color: 'var(--we-role-text)',
         'touch-action': interactive() ? 'none' : undefined,
@@ -388,7 +418,7 @@ export function VisChart(props: VisChartProps) {
               <SvgMark
                 mark={mark()}
                 index={i}
-                clip={!scene().polar && mark().role === 'data' ? `url(#${id}-plot)` : undefined}
+                clip={!scene().polar && mark().role === 'data' && !mark().unclipped ? `url(#${id}-plot)` : undefined}
                 emphasis={emphasis(mark(), i)}
               />
             )}
@@ -434,7 +464,9 @@ export function VisChart(props: VisChartProps) {
         {focusedTitle()}
       </div>
       <div id={`${id}-table`} style={props.showTable ? { 'margin-top': `${scene().height + 8}px` } : VISUALLY_HIDDEN}>
-        <p>{text().summary}</p>
+        <p>
+          <For each={text().runs}>{(run) => (run.strong ? <strong>{run.text}</strong> : run.text)}</For>
+        </p>
         <For each={text().tables}>
           {(table) => (
             <table>
@@ -515,7 +547,10 @@ function SvgMark(props: {
       <Match when={m().kind === 'text'}>
         <text
           {...common()}
-          stroke={undefined}
+          stroke={m().halo}
+          stroke-width={m().halo ? String(m().haloWidth ?? 4) : undefined}
+          stroke-linejoin={m().halo ? 'round' : undefined}
+          paint-order={m().halo ? 'stroke' : undefined}
           x={m().x}
           y={m().y}
           font-size={String(m().fontSize ?? 11)}

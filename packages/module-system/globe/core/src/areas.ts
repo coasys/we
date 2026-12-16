@@ -2,7 +2,7 @@
  * Areas: GeoJSON shapes, and the set of countries rows can name instead of drawing.
  */
 import type { LonLat } from './geo';
-import { isLonLat } from './geo';
+import { EARTH_RADIUS, isLonLat } from './geo';
 
 /** One polygon: an outer ring, then any holes. */
 export type Polygon = LonLat[][];
@@ -22,6 +22,34 @@ export function polygonsOf(geometry: unknown): Polygon[] {
   if (type === 'Polygon') return [polygon(coordinates)].filter((p) => p.length);
   if (type === 'MultiPolygon' && Array.isArray(coordinates)) return coordinates.map(polygon).filter((p) => p.length);
   return [];
+}
+
+/**
+ * A circle on the ground: `metres` from a centre, as a polygon of `steps` points. Computed on the
+ * sphere, so a large one keeps its true size at any latitude rather than being a circle on the map.
+ * A circle reaching a pole, or across the antimeridian, is left as the sphere draws it: the polygon's
+ * longitudes run on past 180 rather than being cut, which both engines draw.
+ */
+export function circlePolygon(longitude: number, latitude: number, metres: number, steps = 64): Polygon {
+  const toRad = Math.PI / 180;
+  const angular = metres / EARTH_RADIUS;
+  const lat = latitude * toRad;
+  const lon = longitude * toRad;
+  const ring: LonLat[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const bearing = ((i % steps) / steps) * 2 * Math.PI;
+    const pointLat = Math.asin(
+      Math.sin(lat) * Math.cos(angular) + Math.cos(lat) * Math.sin(angular) * Math.cos(bearing),
+    );
+    const pointLon =
+      lon +
+      Math.atan2(
+        Math.sin(bearing) * Math.sin(angular) * Math.cos(lat),
+        Math.cos(angular) - Math.sin(lat) * Math.sin(pointLat),
+      );
+    ring.push([pointLon / toRad, pointLat / toRad] as const);
+  }
+  return [ring];
 }
 
 export interface NamedArea {
