@@ -88,8 +88,14 @@ export interface VocabularyMapOptions {
   focus?: SchemaProp;
   /** Centre `focus` and keep it centred while the map opens around it — see GraphView's `focusCentre`. */
   focusCentre?: boolean;
-  /** What pressing a node does. */
+  /** What pressing a node does. Select, light, move the focus: not open — that is the double-click. */
   onNodeClick?: SchemaProp;
+  /**
+   * What double-clicking a node does — open it. Given, the double-click is this and not the graph's
+   * default of opening or closing the node (a node's caret still does that), since one gesture
+   * cannot be both.
+   */
+  onNodeDoubleClick?: SchemaProp;
   /** Rules dimming what is not in focus — see `focusDimWhere` in `canvas.ts`. Last, so they win. */
   focusRules?: SchemaProp[];
 }
@@ -183,6 +189,9 @@ export function vocabularyMap(opts: VocabularyMapOptions = {}): SchemaNode {
           ...(opts.focus !== undefined ? { focus: opts.focus } : {}),
           ...(opts.focusCentre ? { focusCentre: true } : {}),
           ...(opts.onNodeClick !== undefined ? { onNodeClick: opts.onNodeClick } : {}),
+          ...(opts.onNodeDoubleClick !== undefined
+            ? { onNodeDoubleClick: opts.onNodeDoubleClick, behaviours: ['select', 'pan-zoom', 'node-double-click'] }
+            : {}),
           showStatus: true,
         },
       },

@@ -5,8 +5,8 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@coasys/ad4m': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49
-  '@coasys/ad4m-connect': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@184d4c656d198d53e3888df45a12067197c53b49
+  '@coasys/ad4m': 0.13.1-staging.29
+  '@coasys/ad4m-connect': 0.13.1-staging.29
   prettier: 3.9.10
   '@xmldom/xmldom': '>=0.9.12'
   plist: ^3.1.1
@@ -251,8 +251,8 @@ importers:
         version: 14.0.3
     devDependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -403,8 +403,8 @@ importers:
   apps/we-tauri:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@tauri-apps/api':
         specifier: 2.12.4
         version: 2.12.4
@@ -464,11 +464,11 @@ importers:
   apps/we-web:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@coasys/ad4m-connect':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@184d4c656d198d53e3888df45a12067197c53b49
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@184d4c656d198d53e3888df45a12067197c53b49
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@we/app-shell':
         specifier: workspace:*
         version: link:../../packages/app-shell
@@ -632,8 +632,8 @@ importers:
   packages/app-shell:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@solidjs/router':
         specifier: ^0.16.3
         version: 0.16.3(solid-js@1.9.18)
@@ -863,9 +863,6 @@ importers:
 
   packages/backend-system/ad4m:
     dependencies:
-      '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49
       '@we/backend-shared':
         specifier: workspace:*
         version: link:../shared
@@ -876,6 +873,9 @@ importers:
         specifier: workspace:*
         version: link:../../query
     devDependencies:
+      '@coasys/ad4m':
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -1479,11 +1479,11 @@ importers:
   packages/e2e:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@coasys/ad4m-connect':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@184d4c656d198d53e3888df45a12067197c53b49
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@184d4c656d198d53e3888df45a12067197c53b49
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@we/csp':
         specifier: workspace:*
         version: link:../csp
@@ -1838,11 +1838,10 @@ importers:
         version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/module-system/flux:
-    dependencies:
-      '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49
     devDependencies:
+      '@coasys/ad4m':
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@we/cli':
         specifier: workspace:*
         version: link:../../cli
@@ -2890,13 +2889,11 @@ packages:
     resolution: {integrity: sha512-ui0Rp2FR9H8QKsoR9iID/JZZbC7V8Kc6djewuFn7zXPlWa/cb4/vZ8ogIrRneZHFxh0vBrieYDaLeNn346bcEw==}
     engines: {node: '>=22.0.0'}
 
-  '@coasys/ad4m-connect@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@184d4c656d198d53e3888df45a12067197c53b49':
-    resolution: {integrity: sha512-7dMcfFvJHkpaSH1fdm/QKH65Zy37nfaRZ0bSBU4kyPzT7nmeXPX7ep28FHu6sX+mNkLwxr/DLI03uL9Bk9M28g==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@184d4c656d198d53e3888df45a12067197c53b49}
-    version: 0.13.1-staging.28
+  '@coasys/ad4m-connect@0.13.1-staging.29':
+    resolution: {integrity: sha512-TrL+ZQWKIdH+VtK/Z+ROjk1xA3UgOazQfzwAQ5hKlFim47h+fAF2nlqilFtQoC4QKeZnYoIuOHxoMi8vnVrv0w==}
 
-  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49':
-    resolution: {integrity: sha512-aallGIyt+rLMOlXM0kgOeOAI1pVJeTru353gD8BIBqJxKWT01/w1+R5DY6xNSVTh3OdP2Dj9dzwvC4lQVW435g==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49}
-    version: 0.13.1-staging.28
+  '@coasys/ad4m@0.13.1-staging.29':
+    resolution: {integrity: sha512-RubFPImvToVhZmq1l0WVDEXpfJsfqm1Sgl+42RCFzPFcOmX1piQrimXhLclJplu74RQWEIkwu2TiVPcV30Extg==}
     engines: {node: '>=22'}
 
   '@codemirror/autocomplete@6.20.3':
@@ -7826,14 +7823,14 @@ snapshots:
       '@cesium/engine': 26.4.0
       nosleep.js: 0.12.0
 
-  '@coasys/ad4m-connect@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@184d4c656d198d53e3888df45a12067197c53b49':
+  '@coasys/ad4m-connect@0.13.1-staging.29':
     dependencies:
       '@undecaf/barcode-detector-polyfill': 0.9.23
       '@undecaf/zbar-wasm': 0.9.16
       auto-bind: 5.0.1
       lit: 2.8.0
 
-  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@184d4c656d198d53e3888df45a12067197c53b49':
+  '@coasys/ad4m@0.13.1-staging.29':
     dependencies:
       '@holochain/client': 0.16.0
       base64-js: 1.5.1

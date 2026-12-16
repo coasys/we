@@ -188,7 +188,8 @@ describe('openOnCanvas on the canvas the graph draws', () => {
     // After setContent: an init script does not survive the document it replaces.
     await page.evaluate(() => {
       document.addEventListener(
-        'click',
+        // The opening event: a single click only selects, and a double-click opens the card.
+        'dblclick',
         (event) => {
           // As the surface does: the card whose box holds the press. A press on anything else (the
           // call window over the canvas) reaches no card.

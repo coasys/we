@@ -3419,6 +3419,17 @@ export function GraphView(props: GraphViewProps) {
   function onKeyDown(event: KeyboardEvent) {
     if (typingIn(event)) return;
     /*
+      Escape, reported for the interface to put something away — an inspector beside the canvas.
+      Skipped while typing (above), so Escape in the chrome's own field is that field's.
+    */
+    if (event.key === 'Escape') {
+      const report = props.onEscape;
+      if (!report) return;
+      event.preventDefault();
+      report();
+      return;
+    }
+    /*
       Undo and redo, on the surface for exactly the reason delete is.
 
       A document-level listener would revert a card move while somebody is typing a label into the
@@ -3721,7 +3732,7 @@ export function GraphView(props: GraphViewProps) {
           nothing. `0` rather than `-1` so the keyboard can reach it at all: a canvas only a mouse can
           focus is a canvas only a mouse can delete from.
         */
-        tabIndex={props.onDeleteSelection || props.onUndo || props.onRedo ? 0 : undefined}
+        tabIndex={props.onDeleteSelection || props.onUndo || props.onRedo || props.onEscape ? 0 : undefined}
         onPointerDown={(event) => {
           (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
           /*

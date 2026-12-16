@@ -1192,6 +1192,50 @@ describe('the undo keys', () => {
 });
 
 /**
+ * Escape, on the keyboard.
+ *
+ * Reported and never performed, like the undo keys: the graph does not know what Escape puts away
+ * (an inspector, a menu), only that the canvas has focus and the key was pressed outside a field.
+ */
+describe('the escape key', () => {
+  const surfaceOf = (host: HTMLElement) => host.querySelector('.we-graph__surface') as HTMLElement;
+  const press = (el: HTMLElement, key: string) =>
+    el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+  it('reports Escape while the canvas has focus', () => {
+    const seen: string[] = [];
+    const surface = surfaceOf(mount({ onEscape: () => seen.push('escape') }));
+
+    press(surface, 'Escape');
+    press(surface, 'Enter');
+
+    expect(seen).toEqual(['escape']);
+  });
+
+  it('makes the canvas a tab stop on its own', () => {
+    expect(surfaceOf(mount({ onEscape: () => undefined })).getAttribute('tabindex')).toBe('0');
+  });
+
+  it('leaves Escape alone while somebody is typing into the chrome', () => {
+    const seen: string[] = [];
+    const host = mount({ onEscape: () => seen.push('escape') });
+
+    const field = document.createElement('input');
+    host.querySelector('.we-graph')!.append(field);
+    press(field, 'Escape');
+
+    expect(seen).toEqual([]);
+  });
+
+  it('leaves the event alone when nothing is bound', () => {
+    const surface = surfaceOf(mount({ onUndo: () => undefined }));
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    surface.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+});
+
+/**
  * The two ways a selection used to be lost.
  *
  * Both were invisible from the code and obvious the moment somebody used it: shift-click built a

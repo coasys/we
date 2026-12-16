@@ -769,6 +769,14 @@ export interface GraphViewProps {
   /** Ctrl/Cmd+Shift+Z, and Ctrl+Y — both spellings, because both are in use. */
   onRedo?: () => void;
   /**
+   * Escape, while the graph has focus and nothing in it is being typed into.
+   *
+   * Reported, never performed: what it puts away (an inspector, a menu) is the interface's. Like
+   * `onUndo` it is on the surface rather than the document, so Escape in a text field elsewhere —
+   * a find box, a chat input — is that field's and never reaches it.
+   */
+  onEscape?: () => void;
+  /**
    * The pointer moved, reported in the canvas's **own world coordinates**, or `null` as it leaves.
    *
    * World units rather than screen pixels because that is the frame the canvas's content is stored
