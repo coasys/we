@@ -175,6 +175,7 @@ A permission is **well formed** when:
 A policy is **valid** when:
 
 - `format` is a whole number from 1 to the format the reader implements;
+- `frozen`, where it has one, is `true` or `false`;
 - every permission is well formed, and its `by` is not empty;
 - it is `frozen`, and no permission names `Policy.edit`; or it is not, and some permission lets some
   actor take `Policy.edit`.

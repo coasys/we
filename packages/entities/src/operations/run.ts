@@ -27,6 +27,7 @@ import {
   type ConsensusRule,
   isPolicyRefusal,
   isRecordExists,
+  isSlotRef,
   type OneOfEntry,
   type OperationCategory,
   type OperationDefinition,
@@ -34,6 +35,8 @@ import {
   type OperationScope,
   type OperationStep,
   RECORD_BASE_FIELDS,
+  resolveWho,
+  type Who,
   whosOf,
 } from '@we/backend-shared';
 import {
@@ -264,6 +267,12 @@ function once<T>(fn: () => T): () => T {
   return () => (held ??= { value: fn() }).value;
 }
 
+/** Whether who counts is read from the record moved, so counting on another record names other people. */
+function countedInRecord(who: Who): boolean {
+  const query = resolveWho(who);
+  return query !== null && !isSlotRef(query) && query.recordField !== undefined;
+}
+
 /**
  * Run a registered operation by qualified name (`core.createPost`), and answer with its `returns`.
  * Fails with an `OperationError` — static or precondition — and then nothing it wrote has landed.
@@ -336,12 +345,13 @@ export async function runOperation(
           ]);
           given = resolve(options.completion.args, scope, 'completion.args') as Record<string, unknown>;
         }
-        // Who holds a part was counted on the record that moved, so that is the record it must be on.
+        // Whoever is counted in the record that moved (a part, or a query with a `recordField`) was counted
+        // on that record, so it must be the one the operation is on.
         const on = op.agreement?.on;
         if (
           on &&
           given[on.param] !== options.completion.record &&
-          whosOf(agreementRule(op.agreement!)).some((who) => typeof who === 'object' && 'part' in who)
+          whosOf(agreementRule(op.agreement!)).some(countedInRecord)
         )
           throw staticError('needsAgreement', `${name} was agreed on another record than its "${on.param}"`);
       }

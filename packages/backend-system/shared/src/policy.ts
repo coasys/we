@@ -225,7 +225,8 @@ function wildcardCovers(pattern: string, action: string, classIri?: string): boo
 /**
  * The permissions that govern `action`: those naming it exactly, or, when none does, the wildcards
  * covering it. A permission whose action is not one, in a policy as {@link readPolicy} reads it, may have
- * been narrowing any of them, so no wildcard covers anything beside it. `classIri` is the class of the record a write is to, as for {@link isGovernanceAction}.
+ * been narrowing any of them, so no wildcard covers anything beside it. `classIri` is
+ * the class of the record a write is to, as for {@link isGovernanceAction}.
  */
 export function permissionsFor(
   policy: Policy,
@@ -552,6 +553,9 @@ export function validatePolicy(policy: Policy, catalogue?: PolicyCatalogue): str
   else if (policy.format > POLICY_FORMAT) {
     problems.push(`The policy is format ${policy.format}; this version reads up to ${POLICY_FORMAT}.`);
   }
+  // Any other value reads as not frozen, so saving one would leave the rules open to change.
+  if (policy.frozen !== undefined && typeof policy.frozen !== 'boolean')
+    problems.push('The policy has a "frozen" that is not true or false.');
   if (!Array.isArray(policy.permissions)) return [...problems, 'The policy has no list of permissions.'];
   const formed = policy.permissions.map((permission, i) => {
     const action: unknown = isPlainObject(permission) ? permission.action : undefined;

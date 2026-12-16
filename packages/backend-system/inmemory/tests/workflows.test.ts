@@ -580,6 +580,31 @@ describe('in-memory workflows: runs opened apart from records', () => {
       });
       expect(await title()).toBe('Ship it');
     });
+
+    // The run's params reach the task, so nothing but the record the part was counted on stops this.
+    it.each([
+      { part: 'reviewer' },
+      { entity: 'Involvement', agentField: 'agent', where: { kind: 'reviewer' }, recordField: 'node' },
+    ])('holds a run opened on one record to act on another, counting %o', async (from) => {
+      needing({ count: 1, from, on: { param: 'task', entity: 'TaskBlock' } });
+      const { id: other } = await (
+        getEntity('TaskBlock') as unknown as { create(d: unknown, f: object): Promise<{ id: string }> }
+      ).create(dataset, { title: 'Mine' });
+      await (getEntity('Involvement') as unknown as { create(d: unknown, f: object): Promise<unknown> }).create(
+        dataset,
+        { kind: 'reviewer', agent: ALICE, node: other },
+      );
+      await workflows.install(
+        dataset,
+        sneak([{ kind: 'approvals', rule: { atLeast: 1, of: from } }], 'receipt.params.task'),
+      );
+      const opened = await workflows.open(dataset, 'Sneak', { to: 'done', record: other, params: { task } });
+      expect(await title()).toBe('Ship it');
+      expect(opened.result).toMatchObject({
+        outcome: 'waiting',
+        held: { by: 'operation', error: { code: 'needsAgreement' } },
+      });
+    });
   });
 
   it('a backend without the runs level refuses the workflow an operation is short for', () => {

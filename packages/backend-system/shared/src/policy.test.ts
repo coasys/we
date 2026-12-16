@@ -277,6 +277,12 @@ describe('validatePolicy', () => {
     expect(validatePolicy({ ...POLICY, frozen: true })).toEqual([expect.stringContaining('frozen and also')]);
   });
 
+  it('refuses a frozen that is not true or false, which reads as a policy somebody may change', () => {
+    const misread = { format: 1, frozen: 'true', permissions: [{ action: '*', by: ['member'] }] };
+    expect(readPolicy(misread)?.frozen).toBeUndefined();
+    expect(validatePolicy(misread as never)).toEqual([expect.stringContaining('"frozen" that is not true or false')]);
+  });
+
   it('refuses malformed permissions', () => {
     const bad: Policy = {
       format: 1,

@@ -126,7 +126,7 @@ A workflow of any kind may call it on completion, when the rule the move met
 completes, not only when the workflow is installed, because the operation may have come to ask for
 agreement, or for more of it, since: the run then fails `needsAgreement` with nothing written, and the
 move is held until the workflow is installed again asking for as much. Where the operation's rule
-counts a `{ "part" }` and it has an `on`, the param `on` names MUST be the record that completed, which
+counts a `{ "part" }`, or a query with a `recordField`, and it has an `on`, the param `on` names MUST be the record that completed, which
 is where the part was counted; otherwise it fails `needsAgreement` too.
 
 Invoking it instead, a host:
