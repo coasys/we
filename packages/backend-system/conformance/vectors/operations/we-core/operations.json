@@ -901,6 +901,9 @@
         "avatar": {
           "type": "string"
         },
+        "calendars": {
+          "type": "json"
+        },
         "coverImage": {
           "type": "string"
         },

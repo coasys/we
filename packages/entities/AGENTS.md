@@ -340,6 +340,7 @@ Space extends WeNode:
   - enabledModules: json [we://enabled_modules]
   - enabledViews: json [we://enabled_views]
   - slotViews: json [we://slot_views]
+  - calendars: json [we://calendars]
   - placedViews: json [we://placed_views]
   - extractionTargets: json [we://extraction_targets]
   - autoInterpret: boolean = true [we://auto_interpret]
@@ -821,6 +822,11 @@ An app installed at runtime brings its own, which this list does not show.
 
 - ops.core.setSlotView — Choose the view a view slot shows in this space when a reader has chosen none, for every member; an empty view goes back to the template’s own.
   Params: space: string (required) — The space record’s id.; slot: string (required) — The slot’s id, or `<slot>:<Entity>[:<kind>]` for a slot that takes any record.; view: string (required) — The view’s id; empty clears the choice.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
+
+- ops.core.setSpaceCalendar — Keep a calendar in this space under its id, replacing the one kept there; no calendar removes it. Templates read the space’s calendars as spaceSettings.currentSpace.calendars.
+  Params: space: string (required) — The space record’s id.; id: string (required) — The calendar’s id: what a template names it by.; calendar: object — The calendar document (format, id, name, epoch, units, …). Absent: remove the calendar kept under id.
   Returns: a value, read in onSuccess as result
   Writes: edits a Space
 

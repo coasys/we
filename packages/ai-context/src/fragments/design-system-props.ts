@@ -167,6 +167,7 @@ we-animated-icon, we-divider, we-icon, we-menu-group, we-popover, we-tooltip
 | maxWidth | string | Maximum width |
 | maxHeight | string | Maximum height |
 | aspectRatio | string | Width to height, as CSS writes it ('16 / 9', '1'): the box keeps that shape at any width, before what is inside has loaded |
+| containerUnits | boolean | This box is what \`cqw\`/\`cqi\` measure inside it, so a card sized in its own width scales as one piece and a smaller copy nests by the same rule. Its width must come from outside; not a surface (\`mdUpProps\` still answer to the surface) |
 | position | "relative" \\| "absolute" \\| "fixed" \\| "sticky" | CSS position |
 | top | SpaceValue | Top offset — space token or CSS length |
 | right | SpaceValue | Right offset — space token or CSS length |
@@ -324,6 +325,7 @@ pointer.
 | letterSpacing | "tighter" \\| "tight" \\| "normal" \\| "wide" \\| "wider" \\| "widest" | Letter spacing token |
 | textDecoration | "underline" \\| "line-through" \\| "overline" \\| "none" | Text decoration |
 | textTransform | "uppercase" \\| "lowercase" \\| "capitalize" \\| "none" | Text transform |
+| fontStretch | string | How wide a face with a width axis is set ('118%', 'condensed'); a face without one ignores it |
 | whiteSpace | "normal" \\| "nowrap" \\| "pre" \\| "pre-wrap" \\| "pre-line" \\| "break-spaces" | How whitespace and line breaks in the source text are treated |
 | overflowWrap | "normal" \\| "break-word" \\| "anywhere" | Where a line may break inside a word too long to fit. **Defaults to \`anywhere\`** — see below |
 

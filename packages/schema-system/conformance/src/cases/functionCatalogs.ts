@@ -463,6 +463,37 @@ const CASES: FunctionCatalogCase[] = [
   H('calendarFile', { title: 'No start' }),
   H('calendarFile', U),
 
+  /* ---- a community's own calendars: a shipped one by id, a document, and nothing that reads ---- */
+  H('calendarPlace', { calendar: 'mementer', at: '2021-12-05T12:00:00+01:00' }),
+  H('calendarPlace', { calendar: 'mementer', at: '2021-12-31T12:00:00Z' }),
+  H('calendarPlace', { calendar: 'sprints', at: 0 }),
+  H('calendarPlace', { calendar: 'no-such', at: 0 }),
+  H('calendarPlace', U),
+  H('calendarBoundaries', {
+    calendar: 'mementer',
+    unit: 'spin',
+    from: '2026-11-01T00:00:00.000Z',
+    to: '2027-01-10T00:00:00.000Z',
+  }),
+  H('calendarBoundaries', { calendar: 'mementer', unit: 'wheel', from: '2026-06-01', to: '2027-04-01' }),
+  H('calendarBoundaries', U),
+  H('calendarSpan', { calendar: 'mementer', position: { game: 7, spin: 10 } }),
+  H('calendarSpan', { calendar: 'mementer', position: { game: 1, 'out-of-time': 2 } }),
+  H('calendarSpan', { calendar: 'mementer', position: { game: 2, spin: 14 } }),
+  H('calendarSpan', U),
+  H('calendarLabel', { calendar: 'mementer', at: '2021-01-01T12:00:00+01:00' }),
+  H('calendarLabel', { calendar: 'thirteen-moon', at: '2026-07-25T12:00:00Z' }),
+  H('calendarLabel', { calendar: 'mementer', at: '2021-01-01T12:00:00+01:00', units: ['spin', 'play'] }),
+  H('calendarLabel', U),
+  H('calendarGloss', { calendar: 'mementer', unit: 'play', index: 11 }),
+  H('calendarGloss', { calendar: 'mementer', unit: 'moment' }),
+  H('calendarGloss', U),
+  H('calendarProblems', { calendar: { format: 1, id: 'x', name: 'X', epoch: '2026-02-30', units: [] } }),
+  H('calendarProblems', { calendar: 'academic-terms' }),
+  H('calendarProblems', U),
+  H('calendarExamples', {}),
+  H('calendarExamples', U),
+
   /* ---- arrangedBoard: a board from its records, and the task workflow's runs ---- */
   H('arrangedBoard', {
     board: { id: 'b:1', children: ['c:1', 'c:2'], gathers: true },
@@ -572,6 +603,21 @@ const CASES: FunctionCatalogCase[] = [
   ...RECORD_FORM_CASES(),
   /* ---- t: a template's own words in the viewer's language ---- */
   ...MESSAGE_CASES(),
+
+  /* ---- inArea: whether a place is inside an area ---- */
+  H('inArea', { latitude: 51.5, longitude: -0.12, area: { west: -1, south: 51, east: 1, north: 52 } }),
+  H('inArea', { latitude: 48.85, longitude: 2.35, area: { west: -1, south: 51, east: 1, north: 52 } }),
+  // Edges are inside; latitudes and longitudes as text are numbers.
+  H('inArea', { latitude: '51', longitude: '1', area: { west: -1, south: 51, east: 1, north: 52 } }),
+  // An area across the antimeridian is the two stretches either side of it.
+  H('inArea', { latitude: -17.7, longitude: 178.1, area: { west: 170, south: -30, east: -170, north: 0 } }),
+  H('inArea', { latitude: -14.3, longitude: -170.7, area: { west: 170, south: -30, east: -170, north: 0 } }),
+  H('inArea', { latitude: -14.3, longitude: 0, area: { west: 170, south: -30, east: -170, north: 0 } }),
+  // No area yet, or no place: false.
+  H('inArea', { latitude: 51.5, longitude: -0.12 }),
+  H('inArea', { latitude: 91, longitude: 0, area: { west: -180, south: -90, east: 180, north: 90 } }),
+  H('inArea', { longitude: 0, area: { west: -180, south: -90, east: 180, north: 90 } }),
+  H('inArea', U),
 ];
 
 /** The tables the `t` cases are written against: English as the template's own, Welsh, and a regional English. */

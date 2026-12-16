@@ -127,7 +127,7 @@ and operations:
 "requires": {
   "contracts": { "navigation": "^0.5", "view-state": { "version": "^0.2", "depth": ["whole"] } },
   "optionalContracts": { "shell": "^0.7" },
-  "functions": { "calendar": "^0.2" },
+  "functions": { "calendar": "^0.3" },
   "modules": { "call": "*" },
   "optionalModules": { "flux": "*" },
   "parts": { "host.sidebar": "^1" },

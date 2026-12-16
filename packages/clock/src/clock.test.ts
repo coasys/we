@@ -142,6 +142,75 @@ describe('Clock', () => {
   });
 });
 
+describe('the range in view', () => {
+  it('is unset by default, and set, ordered and cleared', () => {
+    const clock = new Clock();
+    expect(clock.get()).toMatchObject({ viewFrom: null, viewTo: null });
+    const causes: string[] = [];
+    clock.subscribe((_, cause) => causes.push(cause));
+    clock.setView(10 * DAY, 2 * DAY);
+    expect(clock.get()).toMatchObject({ viewFrom: 2 * DAY, viewTo: 10 * DAY });
+    clock.setView(2 * DAY, 10 * DAY); // the same: nothing heard
+    clock.setView(5 * DAY, null);
+    expect(clock.get()).toMatchObject({ viewFrom: null, viewTo: null });
+    expect(causes).toEqual(['view', 'view']);
+  });
+
+  it('is not kept inside the playing range, and neither moves the moment', () => {
+    const clock = new Clock({ from: 0, to: 10 * DAY });
+    clock.seek(5 * DAY);
+    clock.setView(-20 * DAY, 30 * DAY);
+    expect(clock.get()).toMatchObject({ at: 5 * DAY, viewFrom: -20 * DAY, viewTo: 30 * DAY });
+    clock.seek(6 * DAY);
+    expect(clock.get().viewFrom).toBe(-20 * DAY);
+  });
+
+  it('zooms around the moment, else the middle, starting from the playing range', () => {
+    const clock = new Clock({ from: 0, to: 100 * DAY });
+    clock.zoomView(0.5);
+    expect(clock.get()).toMatchObject({ viewFrom: 25 * DAY, viewTo: 75 * DAY });
+    clock.seek(25 * DAY); // at the view's left edge: it stays there
+    clock.zoomView(2);
+    expect(clock.get()).toMatchObject({ viewFrom: 25 * DAY, viewTo: 125 * DAY });
+    clock.zoomView(0.5, 75 * DAY);
+    expect(clock.get()).toMatchObject({ viewFrom: 50 * DAY, viewTo: 100 * DAY });
+    clock.zoomView(1e-12);
+    expect(clock.get().viewTo! - clock.get().viewFrom!).toBe(1000);
+  });
+
+  it('pans, and does nothing without a view or a range', () => {
+    const clock = new Clock();
+    clock.zoomView(2);
+    clock.panView(DAY);
+    expect(clock.get().viewFrom).toBeNull();
+    clock.setView(0, 10 * DAY);
+    clock.panView(-DAY);
+    expect(clock.get()).toMatchObject({ viewFrom: -DAY, viewTo: 9 * DAY });
+  });
+
+  it('is configured with the rest of the settings', () => {
+    const clock = new Clock({ viewFrom: 0, viewTo: DAY });
+    expect(clock.get()).toMatchObject({ viewFrom: 0, viewTo: DAY });
+    clock.configure({ viewTo: 2 * DAY });
+    expect(clock.get()).toMatchObject({ viewFrom: 0, viewTo: 2 * DAY });
+    clock.configure({ viewFrom: null });
+    expect(clock.get().viewFrom).toBeNull();
+  });
+
+  it('is paced by throttle like a tick', () => {
+    vi.useFakeTimers();
+    const time = manual();
+    const clock = new Clock({}, time.scheduler);
+    const heard: (number | null)[] = [];
+    throttle(clock, 100, (state) => heard.push(state.viewFrom), time.scheduler);
+    for (let i = 1; i <= 10; i++) clock.setView(i, i + DAY);
+    expect(heard).toEqual([1]);
+    vi.advanceTimersByTime(200);
+    expect(heard).toEqual([1, 10]);
+    vi.useRealTimers();
+  });
+});
+
 describe('throttle', () => {
   it('passes changes at once and ticks at most once an interval', () => {
     vi.useFakeTimers();

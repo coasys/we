@@ -1659,6 +1659,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     marketplaceLoading: state('library'),
     examples: state('library'),
     exampleDetails: state('library'),
+    moduleParts: state('library'),
     installExample: action('library'),
   },
 
@@ -1706,6 +1707,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setSpeed: ambient('view-state'),
     setLoop: ambient('view-state'),
     configure: ambient('view-state'),
+    setView: ambient('view-state'),
+    zoomView: ambient('view-state'),
+    panView: ambient('view-state'),
   },
 
   /*
@@ -2072,7 +2076,20 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'closePanel',
     ],
     shellStore: ['scrollToId'],
-    clockStore: ['clocks', 'play', 'pause', 'toggle', 'seek', 'seekProgress', 'setSpeed', 'setLoop', 'configure'],
+    clockStore: [
+      'clocks',
+      'play',
+      'pause',
+      'toggle',
+      'seek',
+      'seekProgress',
+      'setSpeed',
+      'setLoop',
+      'configure',
+      'setView',
+      'zoomView',
+      'panView',
+    ],
     spaceStore: ['reactionOrders', 'holdReactionOrder'],
   },
   session: {
@@ -2285,6 +2302,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'marketplaceLoading',
       'examples',
       'exampleDetails',
+      'moduleParts',
       'installExample',
     ],
   },

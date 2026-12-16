@@ -109,7 +109,8 @@ export const packageArchitecture = `
 | \`@we/block-shared\` | block-system/shared | Block content types + serialization | Agnostic |
 | \`@we/reactivity\` · \`@we/reactivity-solid\` | reactivity-system/* | The reactivity port every store, module store and the prop resolvers take (signal, memo, effect, untrack, batch, root, onCleanup), its three timing guarantees, a second implementation for tests, and Solid's implementation | **Agnostic** (Solid only in \`-solid\`) |
 | \`@we/optimism\` | packages/optimism | A write drawn before it has been seen come back — hold, baseline, settle, and when to stop believing it | Agnostic |
-| \`@we/clock\` | packages/clock | A moment being looked at and the playback that moves it — clocks by name, so a globe, a scrubber and a module follow the same one | Agnostic |
+| \`@we/clock\` | packages/clock | A moment being looked at, the playback that moves it and the range in view — clocks by name, so a globe, a scrubber, a timeline and a module follow the same one | Agnostic |
+| \`@we/calendar\` | packages/calendar | Calendar systems as data: a community's own units of time as a JSON document — where a moment falls, the boundaries over a range, the words for each | Agnostic |
 | \`@we/history\` | packages/history | Undo as a stack of this agent's own inverse writes, replayed **forwards** — the only shape that is safe on shared, last-write-wins data | Agnostic (signal injected) |
 | \`@we/drag\` | design-system/drag | The drag session and its payload — references, never DOM — plus the ghost, the zone registry and the press-to-drag threshold | Agnostic |
 | \`@we/entities\` | packages/entities | WE's domain models: the authored neutral manifest (src/manifest, the source of truth), the neutral type contract, and the entity proxies backends register into | **Agnostic** |

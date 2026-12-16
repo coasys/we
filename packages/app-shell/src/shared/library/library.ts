@@ -45,6 +45,8 @@ import {
   type TemplateSchema,
 } from '@we/schema-shared';
 
+import { inlineAssets } from '../bundles/assets';
+
 /** What a listing brings, as its `kind` field says it and as a shelf asks for it. */
 export const LISTING_KINDS: Record<Exclude<Keepable, 'theme'>, string> = {
   kind: 'recordType',
@@ -270,7 +272,9 @@ export function createLibrary(deps: LibraryDeps) {
       if (source === 'examples') {
         const at = splitPieceId(id);
         const example = at && (await exampleOf(at.example));
-        return example?.parts.find((p) => p.id === at!.piece);
+        const part = example?.parts.find((p) => p.id === at!.piece);
+        // Used, it is kept: its files go in as their bytes, never as this deployment's URLs.
+        return part && (await inlineAssets(part, { ...example!.bundle.assets, ...example!.assets }));
       }
       const dataset = where(source);
       if (!dataset) return undefined;

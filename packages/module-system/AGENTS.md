@@ -313,17 +313,17 @@ Needs: kernels agentData, records.
 
 ### Globe (`globe`)
 A globe with a modular layer system — data on the earth, borders, the sky — drawn by Cesium or MapLibre.
-Needs: permissions network:gibs.earthdata.nasa.gov, network:cesium-ion, network:arcgis.com, network:mapbox.com.
+Needs: permissions network:gibs.earthdata.nasa.gov, network:cesium-ion, network:arcgis.com, network:mapbox.com, network:tiles.openfreemap.org.
 - State (read in an expression as `modules.globe.<name>`):
   - drawsSpace — Whether the globe draws the space around the earth — the skybox, stars and solar system. False on MapLibre.
   - engine — Which engine draws the globe here — "cesium" or "maplibre" — from the setting and this device.
-- Settings: `engine` (enum; deployment, agent) — Globe engine; `imagery` (enum; deployment, agent) — Globe imagery; `ionAccessToken` (string; deployment, agent) — Cesium ion access token; `esriApiKey` (string; deployment, agent) — Esri API key; `mapboxAccessToken` (string; deployment, agent) — Mapbox access token
+- Settings: `engine` (enum; deployment, agent) — Globe engine; `imagery` (enum; deployment, agent) — Globe imagery; `ionAccessToken` (string; deployment, agent) — Cesium ion access token; `esriApiKey` (string; deployment, agent) — Esri API key; `mapboxAccessToken` (string; deployment, agent) — Mapbox access token; `streetsStyle` (string; deployment, agent) — Street map style
 - Components: CesiumGlobe
 
 ### Graph (`graph`)
 A general-purpose graph engine — knowledge maps, schema maps, hierarchies and diagrams, with pluggable expanders, layouts and behaviours.
 - No store: everything this module does is declared.
-- Parts: `graph.schemaMap`, `graph.contentTree`, `graph.staticDiagram`, `graph.knowledgeMapPosts`
+- Parts: `graph.schemaMap`, `graph.contentTree`, `graph.staticDiagram`, `graph.knowledgeMapPosts`, `graph.knowledgeMap`, `graph.conversationTree`, `graph.peopleNetwork`, `graph.mindMap`, `graph.rolesChart`, `graph.taskDependencies`, `graph.timeBands`, `graph.topicMap`, `graph.crossSpace`
 - Components: GraphView
 - Functions (a call names this module in meta.requires):
   - graphVoices(options) — Whose reactions a weighted score was made from, as a list a reader turns voices up and down in, the busiest first. `weight` is how much the voice counts (0–100) and `share` its part of everybody’s say. Answers { did, name, avatar, cards, mean, weight, share, mine, pretend }[]. Options: summary ({ type, voices }) — What a GraphView’s onSeedSummary reported: the canvas seed’s summary; param? (string) — The weights as the address holds them, `did=50,did=0`; profiles (Profile[]) — The members’ profiles; me? (string) — The viewer’s DID  e.g. graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did })
@@ -331,11 +331,47 @@ A general-purpose graph engine — knowledge maps, schema maps, hierarchies and 
   - graphTreeSpines(options) — The choices a tree-mode spine picker offers: the space’s named connection kinds, then every typed relation the models declare, grouped under "Model relations" and spelled rel:Class.prop, plus rel:* for all of them. Answers { label, value, icon, group }[]. Options: kinds (RelationshipType[]) — The space’s named connection kinds, from a query; shapes? (Shape[]) — The models the space adopted; foreign? (Entity[]) — The models of a foreign dataset  e.g. graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.recordTypes.spaceDefined, foreign: weApp.spaces.currentDatasetEntities })
   - graphTreeSpine(options) — A tree spine as the tree reads it, from the picker’s value: its kind (any, relationship with id, or relation with class and prop for one, without for all), `selector` (the forest layout’s spine), `offSpine` (the `when` of a rule drawing the other lines faint; absent for any) and `relations` (whether the canvas seed should draw the models’ relations). The one reader of the spelling, so pass this rather than the value to anything that needs the spine. Answers { kind, value, selector, offSpine, relations }. Options: value (string) — The picker’s value  e.g. graphTreeSpine({ value: local.spine }).selector
 
+### Charts (`vis`)
+Charts drawn from a declarative spec — bars, lines, areas, rings and timelines, with template nodes placed in them and time axes that scroll a clock.
+- No store: everything this module does is declared.
+- Parts: `vis.seasonsWheel`, `vis.eventsTimeline`, `vis.activityChart`, `vis.roadmap`, `vis.stackedBars`, `vis.rangeLine`, `vis.sparklineList`, `vis.donut`, `vis.activityHeatmap`, `vis.scatter`, `vis.histogram`, `vis.gantt`, `vis.yearTimeline`, `vis.cycleWheel`, `vis.streamgraph`, `vis.slopeChart`, `vis.kpiTiles`, `vis.waffle`, `vis.treemap`, `vis.beeswarm`, `vis.collectionTree`
+- Components: VisChart
+- Functions (a call names this module in meta.requires):
+  - visProblems(options) — What a VisChart spec uses that the chart grammar does not draw, each with where it is and what to do instead. Empty when the spec is drawn as written. Answers { path, message }[]. Options: spec (VisSpec) — A VisChart spec  e.g. visProblems({ spec: local.chart })
+
 ### Flux (`flux`)
 Reads conversations a Flux community keeps, in a space synced in from Flux.
 Needs: backends ad4m.
 - Actions (`{ "$invoke": "modules.flux.<name>" }`):
   - subgroupMessages — The messages in one of Flux’s conversation subgroups, oldest first — { id, author, timestamp, body }. Read when asked, since a subgroup’s messages are not a relation a $query can follow.
+
+### Capture (`capture`)
+Record voice, take photos and films, and attach files — kept on this device until they are sent.
+Needs: kernels media, files, records; permissions microphone, camera.
+- State (read in an expression as `modules.capture.<name>`):
+  - drafts — Recordings that were interrupted and kept, waiting for somebody to send or discard them.
+  - elapsedMs — How long the running recording has been going, in milliseconds.
+  - error — Why the last capture could not start or was not kept, in a sentence; empty otherwise.
+  - items — Everything captured on this device and not yet sent, plus what was sent this session.
+  - lapProgress — How far into the current moment the recording is, 0 to 1.
+  - laps — How many whole moments the running recording has filled.
+  - level — The microphone level now, 0 to 1.
+  - levels — The recent levels, oldest first, for a wave to draw.
+  - locked — Whether the running recording is hands-free: it carries on until sent or cancelled.
+  - maxMs — The length the running recording stops at, or 0 for none.
+  - momentMs — The moment length the running recording was started with, or 0.
+  - recording — Whether a voice recording is running.
+  - waiting — How many items are still waiting to be sent.
+- Actions (`{ "$invoke": "modules.capture.<name>" }`):
+  - attach — Send files: a bar files event, or a list of files. Options: submit, kind.
+  - cancel — Stop the running recording and keep nothing.
+  - discard — Remove an item from the device without sending it.
+  - lock — Make the running recording hands-free.
+  - retry — Send an item now: a draft, or one that failed.
+  - send — Stop the running recording and send it.
+  - start — Start recording voice. Options: maxMs, momentMs, locked, submit (the record to make).
+- Parts: `capture.bar` (needs parent — optional: { id, relation, entity } — the record each capture is put under), `capture.item` (needs row — an item from modules.capture.items)
+- Panels (`meta.panels[].dock`): `outbox` "Outbox"
 
 ### Polls (`polls`)
 Ask the space a question and watch the answer arrive.

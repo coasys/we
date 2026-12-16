@@ -13,9 +13,11 @@
  * Environment:
  * - `WE_BROWSER_ONLY=<text>` — run only the cases whose file name contains it.
  * - `WE_BROWSER_PART=<n>/<parts>` — run only part n of the case files (every parts-th, from the nth).
- * - `WE_BROWSER_SHOTS=<dir>` — let a case photograph the page (`screenshot(label)`); off otherwise.
+ * - `WE_BROWSER_SHOTS=<dir>` — let a case photograph the page (`screenshot(label)`) or one element of it
+ *   (`screenshot(label, selector)`); off otherwise.
  * - `WE_BROWSER_CPU=1` — profile each case and print where the time went.
  * - `WE_BROWSER_CHAIN`, `WE_BROWSER_MEASURE`, `WE_BROWSER_DUMP` — layout diagnostics; see below.
+ * - Chrome runs with its fake microphone and camera, granted without a prompt.
  * - `WE_CHROME`, `WE_BROWSER_PORT` — which browser (else the one `chromePath()` in `@we/e2e`
  *   finds), and where to serve.
  *
@@ -184,8 +186,17 @@ async function main() {
   });
   await new Promise((r) => server.listen(PORT, r));
 
-  const browser = await chromium.launch({ executablePath: CHROME });
-  const page = await browser.newPage();
+  /*
+    Chrome's fake microphone and camera, granted without asking: a case about recording drives the
+    real MediaRecorder on a steady tone rather than stubbing the browser out. Nothing else reaches for
+    a device, so the flags change nothing for the rest.
+  */
+  const browser = await chromium.launch({
+    executablePath: CHROME,
+    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+  });
+  // `WE_BROWSER_DPR=2` photographs at a retina density, for side-by-sides against targets shot so.
+  const page = await browser.newPage({ deviceScaleFactor: Number(process.env.WE_BROWSER_DPR ?? 1) });
   // The window a case did not move is put back this way — see `setViewport` below.
   const defaultViewport = page.viewportSize();
   const pageErrors = [];
@@ -278,9 +289,17 @@ async function main() {
           A picture of the page, for a case whose subject is how something looks — written only when
           `WE_BROWSER_SHOTS` names a directory, so an ordinary run stays a check rather than a camera.
         */
-        screenshot: async (label) => {
+        // With a selector, the picture is of that element alone.
+        screenshot: async (label, selector) => {
           const dir = process.env.WE_BROWSER_SHOTS;
           if (!dir) return;
+          if (selector) {
+            await page
+              .locator(selector)
+              .first()
+              .screenshot({ path: join(dir, `${label}-${width}.png`) });
+            return;
+          }
           // The app's base rules hold the document to the viewport, so a full-page shot stops at the
           // fold. Grow the viewport to the mount for the shot, then put it back.
           const before = page.viewportSize();
@@ -296,6 +315,8 @@ async function main() {
         // `nth` because a control can be several elements that share a name — a fold is a caret and
         // a line, and which of them answers the pointer is exactly the sort of thing worth asking.
         hover: (sel, nth = 0) => page.locator(sel).nth(nth).hover({ timeout: 3000 }),
+        // The pointer to a page point, over whatever is there — for things with no box of their own to hover.
+        pointTo: (x, y) => page.mouse.move(x, y),
         /*
           How many of something there are, through Playwright's own engine rather than the page's.
 

@@ -1264,6 +1264,33 @@ describe('framing', () => {
 
     expect(engine.viewport.get().x).not.toBe(500);
   });
+
+  it('opens a canvas of cards by their centres, and by their boxes only when a margin is stated', async () => {
+    const framed = async (width: number, fitMargin?: number) => {
+      const registry = new PluginRegistry({ seeds: [seedOf(4)], layouts });
+      const engine = engineWith(
+        {
+          seeds: { source: 'test' },
+          layout: { type: 'grid' },
+          nodeStyle: [{ style: { shape: 'card', width, height: 120 } }],
+          ...(fitMargin === undefined ? {} : { fitMargin }),
+        },
+        registry,
+      );
+      await engine.start();
+      engine.resize(800, 600);
+      return engine;
+    };
+    const plain = (await framed(170)).viewport.get().zoom;
+    expect((await framed(900)).viewport.get().zoom).toBe(plain);
+
+    const stated = await framed(900, 12);
+    expect(stated.viewport.get().zoom).toBeLessThan(plain);
+    for (const { x, y } of stated.getPositions().values()) {
+      expect(stated.viewport.toScreen({ x: x - 450, y }).x).toBeGreaterThanOrEqual(11.9);
+      expect(stated.viewport.toScreen({ x: x + 450, y }).x).toBeLessThanOrEqual(788.1);
+    }
+  });
 });
 
 describe('hit areas follow what is drawn', () => {

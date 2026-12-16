@@ -10,6 +10,8 @@ packages:
   - packages/backend-system/*
   - packages/graph-system/*
   - packages/graph-system/frameworks/*
+  - packages/vis-system/*
+  - packages/vis-system/frameworks/*
   - packages/reactivity-system/*
   - packages/reactivity-system/frameworks/*
   - packages/templates/*

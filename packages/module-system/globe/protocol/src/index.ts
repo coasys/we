@@ -38,7 +38,12 @@ export interface LayerEventBus {
 export interface LayerClock {
   /** The moment shown, in milliseconds since 1970, or `null` for no particular moment. */
   at(): number | null;
-  /** Hear each change of the moment — every frame while it plays. Returns the unsubscribe. */
+  /**
+   * The range in view, `[from, to]` in milliseconds, or `null` when nothing has narrowed it — what a
+   * timeline beside the globe is scrolled to. A layer that follows the view draws only rows within it.
+   */
+  view(): readonly [number, number] | null;
+  /** Hear each change of the moment or the view — every frame while it plays. Returns the unsubscribe. */
   subscribe(listener: () => void): () => void;
   /** The span this layer's data covers, so the clock's range includes it. `null` withdraws it. */
   extent(span: readonly [number, number] | null): void;

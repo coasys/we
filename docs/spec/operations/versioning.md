@@ -83,18 +83,21 @@ versions:
 
 | `formatVersion` | Contents                                                                                                                                                                       |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `1`             | A bundle without operations.                                                                                                                                                   |
+| `1`             | A bundle without operations, slots or files.                                                                                                                                   |
 | `2`             | Format 1, plus `operations`.                                                                                                                                                   |
 | `3`             | Format 2, plus slots: `needsRoles` and `needsParts`, each a list of `{ slot, hint }` its workflows count people by ([Apps as data](../../architecture/apps-as-data.md#slots)). |
+| `4`             | Format 3, plus `assets`: files the bundle refers to by hash.                                                                                                                   |
 
 - A reader MUST refuse a `formatVersion` it does not know.
 - A writer MUST stamp the lowest format that holds what the bundle carries, so a bundle without
   operations stays format 1 and a host that reads only format 1 still reads it.
-- A reader MUST refuse a file claiming format 1 that carries `operations`, and one claiming format 1
-  or 2 that carries slots.
+- A reader MUST refuse a file claiming format 1 that carries `operations`, one claiming format 1 or 2
+  that carries slots, and one claiming a format below 4 that carries `assets`.
 - A slot name is lowercase letters, digits and dashes, starting with a letter, and unique across both
   lists. A reader MUST refuse a bundle whose workflows count a slot (`"from": { "slot" }`) it does not
   declare.
+- A reader MUST refuse a bundle that refers (`asset:sha256-…`) to a file its `assets` does not
+  list, and, for a bundle read from a file, one that lists a file without carrying its bytes.
 - A bundle MUST NOT be installed under a namespace something else (a module, the host's own
   vocabulary, another bundle) already holds.
 
@@ -103,9 +106,11 @@ versions:
 Implemented by: [`registry.ts`](../../../packages/entities/src/operations/registry.ts)
 (`registerOperations` with `version`), [`run.ts`](../../../packages/entities/src/operations/run.ts)
 (`versionMismatch`), [`bundle.ts`](../../../packages/schema-system/shared/src/bundle.ts)
-(`bundleFormatVersionFor`),
+(`bundleFormatVersionFor`), [`assets.ts`](../../../packages/schema-system/shared/src/assets.ts)
+(`assetProblems`),
 [`bundleOperations.ts`](../../../packages/app-shell/src/shared/bundles/bundleOperations.ts) (a
 bundle's namespace).
 Pinned by: [`bundle.test.ts`](../../../packages/schema-system/shared/tests/bundle.test.ts),
+[`assets.test.ts`](../../../packages/schema-system/shared/tests/assets.test.ts),
 [`inmemory/tests/operations.test.ts`](../../../packages/backend-system/inmemory/tests/operations.test.ts)
 ("static errors at run time").
