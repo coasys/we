@@ -24,6 +24,7 @@ import { readFileSync } from 'node:fs';
 import {
   actionOf,
   type ActionRequest,
+  type ConsensusRule,
   type DatasetHandle,
   type EntitySchema,
   evaluate,
@@ -233,6 +234,8 @@ export interface VectorCompletion {
   receipt?: Record<string, unknown>;
   /** What an opened run was asked with: every id they name is on the closed list. */
   params?: Record<string, unknown>;
+  /** The rule the move met. An operation needing agreement runs only when it asks at least as much. */
+  agreed?: ConsensusRule;
 }
 
 /** A property as a vector states it: only what changes what an operation reads or writes. */
@@ -2182,6 +2185,7 @@ const CASES: OperationCase[] = [
       entity: 'Item',
       args: { item: { $: 'receipt.params.item' }, title: { $: 'receipt.params.title' } },
       params: { item: 'urn:example:task', title: 'Renamed' },
+      agreed: { atLeast: 2 },
       receipt: {
         workflow: 'vectorsRenameOnceAgreed',
         record: 'urn:example:task',
@@ -2196,6 +2200,23 @@ const CASES: OperationCase[] = [
       },
     },
     invocationId: '00000000-0000-4000-8000-0000000000e6',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'completion-agreed-by-fewer',
+    note: 'run as the completion of a move that took less agreement than it needs, an operation needing agreement fails as needsAgreement, and nothing lands',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Item', id: 'urn:example:task', fields: { kind: 'task', title: 'Ship it' } }],
+    operation: 'renameOnceAgreed',
+    args: {},
+    completion: {
+      record: 'urn:example:task',
+      entity: 'Item',
+      args: { item: { $: 'this.id' }, title: 'Renamed' },
+      agreed: { atLeast: 1 },
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000e9',
     invokedAt: AT,
     observe: [ITEMS],
   },

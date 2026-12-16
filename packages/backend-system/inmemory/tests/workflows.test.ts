@@ -5,9 +5,17 @@
  * calls. That is the whole reason these tests can exist without an executor: against a real backend,
  * two people agreeing on one move needs two identities sharing one dataset.
  */
-import type { DatasetHandle, WorkflowDefinition, WorkflowPort, WorkflowView } from '@we/backend-shared';
+import type {
+  DatasetHandle,
+  OperationAgreement,
+  OperationDefinition,
+  WorkflowDefinition,
+  WorkflowPort,
+  WorkflowView,
+} from '@we/backend-shared';
 import { itemFor, PolicyRefusal, validateWorkflowDefinition } from '@we/backend-shared';
 import {
+  completionProblems,
   type FlowAction,
   getEntity,
   registerFlowActionCheck,
@@ -485,6 +493,93 @@ describe('in-memory workflows: runs opened apart from records', () => {
       getEntity('TextBlock') as unknown as { findAll(d: unknown): Promise<{ text?: string }[]> }
     ).findAll(dataset);
     expect(notes.filter((n) => n.text === 'agreed note')).toHaveLength(1);
+  });
+
+  describe('calling an operation that needs agreement', () => {
+    const needing = (agreement?: OperationAgreement) =>
+      registerOperations('wf-agree', {
+        close: {
+          description: 'Close a task.',
+          params: { task: { type: 'string', required: true } },
+          steps: [{ update: { entity: 'TaskBlock', id: { $: 'task' }, fields: { title: 'Closed' } } }],
+          ...(agreement ? { agreement } : {}),
+        },
+      });
+    const sneak = (
+      requires?: WorkflowDefinition['states'][number]['requires'],
+      arg = 'this.id',
+    ): WorkflowDefinition => ({
+      name: 'Sneak',
+      entities: ['TaskBlock'],
+      states: [
+        { name: 'open' },
+        {
+          name: 'done',
+          ...(requires ? { requires } : {}),
+          onComplete: { call: 'wf-agree.close', args: { task: { $: arg } } },
+        },
+      ],
+      transitions: [{ from: 'open', to: 'done' }],
+    });
+    afterEach(() => unregisterOperations('wf-agree'));
+
+    it('refuses to install a workflow asking for less, and takes one asking for as much', async () => {
+      needing({ count: 3 });
+      await expect(workflows.install(dataset, sneak())).rejects.toThrow(/needsAgreement.*wf-agree\.close/);
+      await expect(workflows.install(dataset, sneak([{ kind: 'approvals', count: 2 }]))).rejects.toThrow(
+        'needsAgreement',
+      );
+      expect(await workflows.read(dataset, 'Sneak')).toBeNull();
+      await workflows.install(dataset, sneak([{ kind: 'approvals', count: 3 }]));
+      expect(await workflows.read(dataset, 'Sneak')).not.toBeNull();
+    });
+
+    it('holds a move when the operation asks for agreement only after the workflow was installed', async () => {
+      needing();
+      await workflows.install(dataset, sneak());
+      unregisterOperations('wf-agree');
+      needing({ count: 3 });
+      expect(await workflows.move(dataset, 'Sneak', task, 'done')).toMatchObject({
+        outcome: 'waiting',
+        state: 'open',
+        held: { by: 'operation', error: { class: 'static', code: 'needsAgreement' } },
+      });
+      expect(await title()).toBe('Ship it');
+      // Installed again asking for as much, the record moves once three have asked.
+      await workflows.install(dataset, sneak([{ kind: 'approvals', count: 3 }]));
+      await as(BOB, () => workflows.move(dataset, 'Sneak', task, 'done'));
+      expect(await as(CAROL, () => workflows.move(dataset, 'Sneak', task, 'done'))).toMatchObject({ outcome: 'moved' });
+      expect(await title()).toBe('Closed');
+    });
+
+    it('refuses an operation that calls one needing agreement, whatever was agreed', () => {
+      const ops: Record<string, OperationDefinition> = {
+        'a.close': { description: 'Close.', steps: [], agreement: { count: 2 } },
+        'a.wrap': { description: 'Close, through a call.', steps: [{ call: { operation: 'a.close' } }] },
+      };
+      expect(completionProblems({ call: 'a.wrap' }, (name) => ops[name], { atLeast: 5 })).toEqual([
+        expect.stringMatching(/needsAgreement.*"a\.close"/),
+      ]);
+    });
+
+    it('holds a move agreed by the people with a part in another record than the one the operation is on', async () => {
+      needing({ count: 1, from: { part: 'reviewer' }, on: { param: 'task', entity: 'TaskBlock' } });
+      const { id: other } = await (
+        getEntity('TaskBlock') as unknown as { create(d: unknown, f: object): Promise<{ id: string }> }
+      ).create(dataset, { title: 'Mine' });
+      await (getEntity('Involvement') as unknown as { create(d: unknown, f: object): Promise<unknown> }).create(
+        dataset,
+        { kind: 'reviewer', agent: ALICE, node: other },
+      );
+      const definition = sneak([{ kind: 'approvals', rule: { atLeast: 1, of: { part: 'reviewer' } } }]);
+      definition.states[1].onComplete!.args = { task };
+      await workflows.install(dataset, definition);
+      expect(await workflows.move(dataset, 'Sneak', other, 'done')).toMatchObject({
+        outcome: 'waiting',
+        held: { by: 'operation', error: { code: 'needsAgreement' } },
+      });
+      expect(await title()).toBe('Ship it');
+    });
   });
 
   it('a backend without the runs level refuses the workflow an operation is short for', () => {

@@ -105,7 +105,9 @@ So:
 
 An operation a workflow's final state names is also checked when the workflow is installed: a `find`
 in it, or in any operation it calls, that is neither scoped nor names its records by `id` would read
-the dataset at large, and the definition is refused. So is an operation that is not registered, and
+the dataset at large, and the definition is refused. So is an operation that is not registered, one
+needing more agreement than the state asks for ([Needing agreement](#needing-agreement)), one calling
+an operation that needs agreement, and
 args reading any name but `this` and `receipt`. A scoped find, or one by id, is judged again when it
 runs, against the records it actually names.
 
@@ -117,7 +119,17 @@ runs, against the records it actually names.
 
 An operation with [`agreement`](format.md#agreement) is never run by a call. Run straight, by a call
 or by another operation's `call` step, it fails with static **`needsAgreement`** before anything is
-read. Invoking it instead, a host:
+read.
+
+A workflow of any kind may call it on completion, when the rule the move met
+[covers](format.md#covering-an-agreement) the operation's. A runner MUST judge that each time it
+completes, not only when the workflow is installed, because the operation may have come to ask for
+agreement, or for more of it, since: the run then fails `needsAgreement` with nothing written, and the
+move is held until the workflow is installed again asking for as much. Where the operation's rule
+counts a `{ "part" }` and it has an `on`, the param `on` names MUST be the record that completed, which
+is where the part was counted; otherwise it fails `needsAgreement` too.
+
+Invoking it instead, a host:
 
 1. checks the args against the params, as for any call ([Args](#args)); args that would fail fail
    the invocation, and nothing is opened;
@@ -729,7 +741,7 @@ way; the fault is in the definition or the call.
 | `notAList`         | A `forEach`'s `in` or a `setRelation`'s `targets` is not a list.                                                                                                                                                                              |
 | `callDepth`        | Calls nest more than 16 deep.                                                                                                                                                                                                                 |
 | `closedRead`       | Run as a workflow's completion, a step reads or writes a record beyond the [closed list](#the-closed-list).                                                                                                                                   |
-| `needsAgreement`   | An operation with `agreement` is run by a call, or called by another operation, rather than invoked to ask for the agreement ([Needing agreement](#needing-agreement)).                                                                       |
+| `needsAgreement`   | An operation with `agreement` is run by a call, or called by another operation, rather than invoked to ask for the agreement, or run as the completion of a move that took less than it needs ([Needing agreement](#needing-agreement)).      |
 
 **`precondition`**: the data was not as the operation requires. Running it again later may succeed.
 
