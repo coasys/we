@@ -39,7 +39,6 @@ import type {
   DatasetHandle,
   EvidenceRequirement,
   MoveResult,
-  Proposal,
   Refusal,
   Requirement,
   WorkflowDefinition,
@@ -193,11 +192,6 @@ export function workflowStateOf(view: TaskWorkflowView | null | undefined, taskI
   return itemFor(view?.view, taskId)?.state ?? undefined;
 }
 
-/** The one move a task is waiting on — the earliest asked — or `undefined`. */
-export function openMoveOf(view: TaskWorkflowView | null | undefined, taskId: string): Proposal | undefined {
-  return itemFor(view?.view, taskId)?.waiting[0];
-}
-
 /** What a card shows about the move it is waiting on. */
 export interface TaskMoveCard {
   /** The state asked for. */
@@ -214,6 +208,13 @@ export interface TaskMoveCard {
   canApprove: boolean;
   /** The kind whose holders' approval counts, or empty for anybody's. */
   approverKind: string;
+  /**
+   * Nobody has asked for it: a conversation suggested the move and left the choice to a person. The
+   * card says "Suggested" and offers to accept or dismiss it, rather than to approve it.
+   */
+  suggested: boolean;
+  /** Why it was suggested, or empty. */
+  note: string;
 }
 
 /**
@@ -234,9 +235,13 @@ export function taskMoveCard(
   holders: (kind: string) => readonly string[],
   me: string | readonly string[] | null | undefined,
 ): TaskMoveCard | undefined {
-  const move = openMoveOf(view, taskId);
-  if (!move || !view) return undefined;
+  if (!view) return undefined;
   const self = selfDids(me);
+  // A suggested move the viewer dismissed is answered for them, so it gives way to the next one.
+  const move = itemFor(view.view, taskId)?.waiting.find(
+    (w) => w.approvers.length || !(w.rejecters ?? []).some((did) => self.has(did)),
+  );
+  if (!move) return undefined;
   const signer = [...self][0];
   const rule = view.rules[move.to] ?? { approvals: 1, approverKind: '' };
   const eligible = rule.approverKind ? new Set(holders(rule.approverKind)) : null;
@@ -250,6 +255,8 @@ export function taskMoveCard(
     mine,
     canApprove: Boolean(signer && !mine && counts(signer)),
     approverKind: rule.approverKind,
+    suggested: move.approvers.length === 0,
+    note: move.note ?? '',
   };
 }
 

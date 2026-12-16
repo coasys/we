@@ -893,6 +893,17 @@ describe('the canvas seed — changed and hidden records', () => {
     expect(nodes.find((n) => n.id.endsWith('c2'))?.data).not.toHaveProperty('changed');
   });
 
+  it('marks a record suggested for removal apart from a pending or a changed one', async () => {
+    const { context: ctx } = context(twoCards);
+    const { nodes } = await canvasSeed().seed({ canvas: 'b1', pending: ['c2'], removing: ['c1'] }, ctx);
+
+    const removing = nodes.find((n) => n.id.endsWith('c1'));
+    expect(removing?.data?.removing).toBe(true);
+    expect(removing?.data).not.toHaveProperty('pending');
+    expect(removing?.data).not.toHaveProperty('changed');
+    expect(nodes.find((n) => n.id.endsWith('c2'))?.data).not.toHaveProperty('removing');
+  });
+
   it('leaves a hidden record off, with the connections that reach it', async () => {
     const { context: ctx } = context(twoCards);
     const { nodes, edges } = await canvasSeed().seed(

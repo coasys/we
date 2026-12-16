@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest';
 
 import { cartridgeBundles } from '../bundles.ts';
 import { BUNDLE_ID, flatten, projectManagementBundle, projectManagementShapes } from './index.ts';
-import { FLOW, STEPS, workFlow } from './model.ts';
+import { DROPPED, FLOW, STEPS, workFlow } from './model.ts';
 import { backlogView, boardView, goalsView, goalView, itemView, planViews } from './views.ts';
 
 type Entity = {
@@ -127,18 +127,44 @@ describe('the classes', () => {
 });
 
 describe('the Work flow', () => {
-  it('has five steps in order and five moves', () => {
+  it('has five steps in order, a Dropped state and a move into it from every step not finished', () => {
     expect(workFlow.name).toBe(FLOW);
     expect(workFlow.entities).toEqual(['WorkItem']);
-    expect(workFlow.states.map((s) => s.name)).toEqual([...STEPS]);
+    expect(workFlow.states.map((s) => s.name)).toEqual([...STEPS, DROPPED]);
     expect(workFlow.transitions.map((t) => `${t.from} → ${t.name} → ${t.to}`)).toEqual([
       'Backlog → Make ready → Ready',
       'Ready → Start → Doing',
       'Doing → Ask for review → Review',
       'Review → Finish → Done',
       'Review → Send back → Doing',
+      'Backlog → Drop → Dropped',
+      'Ready → Drop → Dropped',
+      'Doing → Drop → Dropped',
+      'Review → Drop → Dropped',
     ]);
     for (const state of workFlow.states) expect(state.hint, `${state.name} has no hint`).toBeTruthy();
+  });
+});
+
+describe('Dropped', () => {
+  const into = workFlow.transitions.filter((t) => t.to === DROPPED);
+
+  it('is reachable from every state that is not final, with nothing required first', () => {
+    const finals = new Set(['Done', DROPPED]);
+    const from = workFlow.states.filter((s) => !finals.has(s.name)).map((s) => s.name);
+    expect(into.map((t) => t.from)).toEqual(from);
+    for (const move of into) expect(move).not.toHaveProperty('requires');
+    expect(workFlow.states.find((s) => s.name === DROPPED)).not.toHaveProperty('requires');
+  });
+
+  it('is where work ends, with no move out of it or out of Done', () => {
+    expect(workFlow.transitions.filter((t) => t.from === DROPPED || t.from === 'Done')).toEqual([]);
+  });
+
+  it('is no column on the board, and not a step in the list of steps', () => {
+    expect([...STEPS]).not.toContain(DROPPED);
+    const { texts } = draw(boardView, roots());
+    expect(texts).not.toContain(DROPPED);
   });
 });
 
@@ -362,6 +388,51 @@ const roots = (handed?: { entity: string; id: string }) => ({
   subject: handed ? { type: 'record', ...handed } : { type: 'space', id: 'space' },
   navigation: { params: {}, spacePath: '/space/plan' },
   workflows: { runs: { [FLOW]: runs }, moves: { [FLOW]: {} } },
+});
+
+describe('work a conversation suggested dropping, on the board', () => {
+  const victim = items.find((w) => w.at === 'Doing')!;
+  const drawn = (waiting: unknown[], own = 'did:me') => {
+    const asked = runs.map((run) => (run.record === victim.id ? { ...run, waiting } : run));
+    return draw(boardView, {
+      ...roots(),
+      workflows: { runs: { [FLOW]: asked }, moves: { [FLOW]: {} } },
+      identity: { ownDids: [own] },
+    });
+  };
+  const suggestion = { to: DROPPED, approvers: [], note: 'Said to be a duplicate of the launch task.' };
+
+  it('says Suggested: move to Dropped, with the reason and the two actions', () => {
+    const { texts } = drawn([suggestion]);
+    expect(texts).toContain(`Suggested: move to ${DROPPED}`);
+    expect(texts).toContain(suggestion.note);
+    expect(texts).toContain('Accept');
+    expect(texts).toContain('Dismiss');
+  });
+
+  it('says nothing where nothing is waiting, or somebody asked for the move themselves', () => {
+    expect(drawn([]).texts).not.toContain('Accept');
+    expect(drawn([{ ...suggestion, approvers: ['did:bob'] }]).texts).not.toContain('Accept');
+  });
+
+  it('does not offer it again to somebody who dismissed it', () => {
+    expect(drawn([{ ...suggestion, rejecters: ['did:me'] }]).texts).not.toContain('Accept');
+    expect(drawn([{ ...suggestion, rejecters: ['did:me'] }], 'did:other').texts).toContain('Accept');
+  });
+
+  it('accepts by asking for the move, and dismisses by voting against it', () => {
+    const json = JSON.stringify(boardView);
+    expect(json).toContain('"$invoke":"workflows.move","args":["Work",{"$":"item.id"},{"$":"ask.to"}]');
+    expect(json).toContain('"$invoke":"workflows.reject","args":["Work",{"$":"item.id"},{"$":"ask.to"}]');
+  });
+
+  it('keeps dropped work out of the backlog and out of what a goal counts', () => {
+    const asDropped = runs.map((run) => (run.record === victim.id ? { ...run, state: DROPPED } : run));
+    const dropped = { ...roots(), workflows: { runs: { [FLOW]: asDropped }, moves: { [FLOW]: {} } } };
+    expect(draw(backlogView, dropped).texts).not.toContain(victim.title);
+    expect(draw(backlogView, roots()).texts).toContain(victim.title);
+    expect(draw(goalsView, dropped).texts).toContain('2 of 14 done');
+  });
 });
 
 describe('the four views, drawn with the seed data', () => {

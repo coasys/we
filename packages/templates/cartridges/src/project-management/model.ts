@@ -30,6 +30,12 @@ export const SIZES = ['S', 'M', 'L'] as const;
 /** The steps of the Work flow, in order. */
 export const STEPS = ['Backlog', 'Ready', 'Doing', 'Review', 'Done'] as const;
 export const FLOW = 'Work';
+/**
+ * Where work goes when it will not be done. Not a step: it has no column and nothing leads on from it.
+ * Every step that is not finished can move here, and nothing is required first — so a conversation can
+ * suggest the move and a person can accept it in one press.
+ */
+export const DROPPED = 'Dropped';
 
 /**
  * The links SoA v1 draws between nodes. Each is many-valued and points at another node, under the
@@ -193,7 +199,7 @@ export const workItemShape = shape('WorkItem', {
   },
 });
 
-/** How a piece of work goes from an idea to done. */
+/** How a piece of work goes from an idea to done, or is dropped on the way. */
 export const workFlow: BundleWorkflow = {
   name: FLOW,
   entities: ['WorkItem'],
@@ -204,6 +210,7 @@ export const workFlow: BundleWorkflow = {
     { name: 'Doing', hint: 'Somebody is working on it.' },
     { name: 'Review', hint: 'Built, and waiting for a second pair of eyes.' },
     { name: 'Done', hint: 'Reviewed and merged.' },
+    { name: DROPPED, hint: 'Will not be done.' },
   ],
   transitions: [
     { from: 'Backlog', to: 'Ready', name: 'Make ready' },
@@ -211,5 +218,7 @@ export const workFlow: BundleWorkflow = {
     { from: 'Doing', to: 'Review', name: 'Ask for review' },
     { from: 'Review', to: 'Done', name: 'Finish' },
     { from: 'Review', to: 'Doing', name: 'Send back' },
+    // From every state that is not finished; the move asks for nothing first.
+    ...STEPS.filter((step) => step !== 'Done').map((from) => ({ from, to: DROPPED, name: 'Drop' })),
   ],
 };

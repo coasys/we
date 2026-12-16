@@ -1057,9 +1057,22 @@ function waitingLine(waiting: string, as: string): SchemaNode {
             props: { fontSize: '200', flex: '1 1 auto', minWidth: '0' },
             children: [
               {
-                $: `\`To \${${stateName}} · \${wait.counted} of \${wait.needs}\${wait.approverKind ? ' ' + lower(${kindName}) : ''}\``,
+                // A move a conversation suggested has no asker yet, so it has no count to show.
+                $: `wait.suggested ? \`Suggested: move to \${${stateName}}\` : \`To \${${stateName}} · \${wait.counted} of \${wait.needs}\${wait.approverKind ? ' ' + lower(${kindName}) : ''}\``,
               },
             ],
+          },
+          // Why it was suggested, on a line of its own under the title.
+          {
+            type: '$if',
+            props: {
+              condition: { $: 'wait.suggested && wait.note' },
+              then: {
+                type: 'we-text',
+                props: { fontSize: '100', color: 'text-muted', flex: '1 1 100%', minWidth: '0' },
+                children: [{ $: 'wait.note' }],
+              },
+            },
           },
           {
             type: 'AvatarStack',
@@ -1086,7 +1099,26 @@ function waitingLine(waiting: string, as: string): SchemaNode {
                     args: [{ $: 'vocabulary.taskFlow' }, { $: `${as}.id` }, { $: 'wait.to' }],
                   },
                 },
-                children: ['Approve'],
+                children: [{ $: "wait.suggested ? 'Accept' : 'Approve'" }],
+              },
+            },
+          },
+          // Turning a suggestion down is a vote against the move, as it is anywhere else.
+          {
+            type: '$if',
+            props: {
+              condition: { $: 'wait.suggested && wait.canApprove' },
+              then: {
+                type: 'we-button',
+                props: {
+                  size: 'xs',
+                  variant: 'ghost',
+                  onClick: {
+                    $invoke: 'workflows.reject',
+                    args: [{ $: 'vocabulary.taskFlow' }, { $: `${as}.id` }, { $: 'wait.to' }],
+                  },
+                },
+                children: ['Dismiss'],
               },
             },
           },

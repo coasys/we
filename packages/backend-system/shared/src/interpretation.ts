@@ -189,8 +189,14 @@ export interface InterpretationScope {
 export interface InterpretationProposal {
   /** The instance the suggestion sits on. */
   id: string;
-  /** Whether the model authored the whole instance, or proposed changes to an existing one. */
-  kind: 'create' | 'update';
+  /**
+   * Whether the model authored the whole instance (`create`), proposed changes to an existing one
+   * (`update`), or proposed deleting an existing one (`remove`). A `remove` deletes nothing by itself:
+   * accepting it deletes the record and its links, rejecting it keeps the record.
+   */
+  kind: 'create' | 'update' | 'remove';
+  /** Why the model proposes the removal — set on a `remove`, absent on the other kinds. */
+  reason?: string;
   /**
    * Which model this is a suggestion of — `'TaskBlock'`, or a shape the community defined.
    *
@@ -304,6 +310,7 @@ export interface InterpretationPort {
 
   /**
    * Commit a staged suggestion: the whole instance, or one property of it by host-facing name.
+   * Accepting a `'remove'` deletes the record and its links; a single property of one is refused.
    *
    * Returns whether anything changed, so a UI acting on a proposal another agent already resolved
    * can say so instead of silently doing nothing.
@@ -312,7 +319,7 @@ export interface InterpretationPort {
 
   /**
    * Drop a staged suggestion. Rejecting a `'create'` removes the instance; rejecting an `'update'`
-   * leaves the existing value alone.
+   * leaves the existing value alone; rejecting a `'remove'` keeps the record.
    *
    * Like {@link accept}, answers `false` for a suggestion that is no longer staged rather than
    * throwing — somebody else getting there first is the ordinary case in a shared space.

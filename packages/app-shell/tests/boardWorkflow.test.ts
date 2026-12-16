@@ -42,7 +42,7 @@ const unplacedZone = find((n) => n.type === 'we-sortable' && props(n).zone === '
 const moveMenu = find((n) => n.type === 'DropdownMenu' && props(n).triggerTitle === 'Move this card');
 const columnMenu = find((n) => n.type === 'DropdownMenu' && props(n).triggerTitle === 'Column options');
 const button = (label: string) =>
-  find((n) => n.type === 'we-button' && Array.isArray(n.children) && n.children.includes(label));
+  find((n) => n.type === 'we-button' && Array.isArray(n.children) && JSON.stringify(n.children).includes(label));
 /** The add modal's submit: the handler on its primary button. */
 const addSubmit = find(
   (n) =>
@@ -67,6 +67,7 @@ function bag(orders: Record<string, string[]> = {}, opts: { answer?: string; tas
     opts.answer ? done({ outcome: opts.answer }) : pending('approvals', { outcome: 'waiting' }),
   );
   const withdrawRecord = vi.fn(async (..._args: unknown[]) => undefined);
+  const rejectRecord = vi.fn(async (..._args: unknown[]) => undefined);
   const core = {
     moveCard: vi.fn(async () => undefined),
     arrangeColumn: vi.fn(async () => undefined),
@@ -74,7 +75,7 @@ function bag(orders: Record<string, string[]> = {}, opts: { answer?: string; tas
     removeBoardColumn: vi.fn(async () => undefined),
   };
   const stores = {
-    workflows: { move: moveRecord, withdraw: withdrawRecord },
+    workflows: { move: moveRecord, withdraw: withdrawRecord, reject: rejectRecord },
     ops: { core },
     vocabulary: {
       taskStates: STATES,
@@ -90,7 +91,7 @@ function bag(orders: Record<string, string[]> = {}, opts: { answer?: string; tas
       entryFor,
     },
   };
-  return { stores, moveRecord, withdrawRecord, core };
+  return { stores, moveRecord, withdrawRecord, rejectRecord, core };
 }
 
 const context = (extra: Node = {}) => ({
@@ -248,6 +249,83 @@ describe('a task waiting on a move', () => {
     const { stores, withdrawRecord } = bag();
     await fire(props(button('Withdraw')).onClick, stores, context({ card, wait }));
     expect(withdrawRecord).toHaveBeenCalledWith('TaskStates', 't1');
+  });
+});
+
+describe('a task a conversation suggested moving', () => {
+  const card = { id: 't1' };
+  const wait = {
+    to: 'dropped',
+    canApprove: true,
+    mine: false,
+    suggested: true,
+    note: 'Said to be a duplicate.',
+    counted: 0,
+    needs: 1,
+    approverKind: '',
+    approvers: [],
+  };
+  const words = (extra: Node = {}) => {
+    const { stores } = bag();
+    const line = find((n) => n.type === 'we-text' && JSON.stringify(n.children ?? []).includes('Suggested: move to'));
+    const [text] = line.children as Node[];
+    const ctx = context({ card, wait: { ...wait, ...extra } });
+    return resolveProp(
+      text,
+      {
+        ...stores,
+        vocabulary: { ...stores.vocabulary, taskStates: [{ slug: 'dropped', name: 'Dropped' }], involvementKinds: [] },
+        identity: { profiles: [] },
+      },
+      ctx,
+    );
+  };
+
+  it('says it is a suggestion, to the state it names, instead of counting approvals', () => {
+    expect(words()).toBe('Suggested: move to Dropped');
+    expect(words({ suggested: false, counted: 1, needs: 2 })).toBe('To Dropped · 1 of 2');
+  });
+
+  it('shows the reason on its own line, only for a suggestion', () => {
+    const line = find(
+      (n) => n.type === '$if' && JSON.stringify(props(n).condition ?? null) === '{"$":"wait.suggested && wait.note"}',
+    );
+    const { stores } = bag();
+    expect(resolveProp(props(line).condition, stores, context({ card, wait }))).toBeTruthy();
+    expect(
+      resolveProp(props(line).condition, stores, context({ card, wait: { ...wait, suggested: false } })),
+    ).toBeFalsy();
+    expect(JSON.stringify(props(line).then)).toContain('"wait.note"');
+  });
+
+  it('is accepted by asking for the same move', async () => {
+    const { stores, moveRecord } = bag();
+    await fire(props(button('Accept')).onClick, stores, context({ card, wait }));
+    expect(moveRecord).toHaveBeenCalledWith('TaskStates', 't1', 'dropped');
+  });
+
+  it('is dismissed with a vote against the move', async () => {
+    const { stores, rejectRecord, moveRecord } = bag();
+    await fire(props(button('Dismiss')).onClick, stores, context({ card, wait }));
+    expect(rejectRecord).toHaveBeenCalledWith('TaskStates', 't1', 'dropped');
+    expect(moveRecord).not.toHaveBeenCalled();
+  });
+
+  it('offers Dismiss only where the viewer could accept', () => {
+    const gate = find(
+      (n) =>
+        n.type === '$if' &&
+        JSON.stringify(props(n).then ?? '').includes('Dismiss') &&
+        !JSON.stringify(props(n).then ?? '').includes('$if'),
+    );
+    const { stores } = bag();
+    expect(resolveProp(props(gate).condition, stores, context({ card, wait }))).toBe(true);
+    expect(resolveProp(props(gate).condition, stores, context({ card, wait: { ...wait, canApprove: false } }))).toBe(
+      false,
+    );
+    expect(resolveProp(props(gate).condition, stores, context({ card, wait: { ...wait, suggested: false } }))).toBe(
+      false,
+    );
   });
 });
 

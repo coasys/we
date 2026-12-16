@@ -501,7 +501,7 @@ async function withoutUnchanged(
 }
 
 /**
- * What kind of suggestion an overlay is, as the two words it means.
+ * What kind of suggestion an overlay is, as the three words it means: `create`, `update` or `remove`.
  *
  * ## Why this has to decode at all
  *
@@ -516,13 +516,14 @@ async function withoutUnchanged(
  * board and canvas looked accepted, and no change was ever recognised as one.
  *
  * Decoded here, unwrapping the envelope the way the executor's own `parse_literal_value` does, and a
- * few levels deep in case the envelope's data is itself a literal. Anything that is not `update` is
- * `create`: provisional is the safe misreading — a draft drawn as a draft — where the other way
+ * few levels deep in case the envelope's data is itself a literal. Anything that is not `update` or
+ * `remove` is `create`: provisional is the safe misreading — a draft drawn as a draft — where the other way
  * round draws a suggestion as agreed, which is the bug this exists to end. Correct against an
  * executor that already decodes it, too: a bare word passes through untouched.
  */
-export function overlayKind(raw: unknown): 'create' | 'update' {
-  return unwrapped(raw) === 'update' ? 'update' : 'create';
+export function overlayKind(raw: unknown): 'create' | 'update' | 'remove' {
+  const kind = unwrapped(raw);
+  return kind === 'update' || kind === 'remove' ? kind : 'create';
 }
 
 /** A link target as the value it holds: decoded, and out of an expression envelope if it is in one. */
@@ -1340,7 +1341,8 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined, embed
       const names = await predicateNames(perspective, entities.values());
       const proposals = await Promise.all(
         staged.map(async (o): Promise<InterpretationProposal | null> => {
-          const entity = entities.get(o.base);
+          // A `remove` names its record's class itself, for a record whose class the read could not find.
+          const entity = entities.get(o.base) ?? (o.class || undefined);
           const kind = overlayKind(o.kind);
           // The model's own names where the model is known, the dataset-wide table where it is not.
           // See `NameTables` for why the difference matters more than it looks.
@@ -1354,7 +1356,13 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined, embed
             const name = table.get(predicate) ?? names.flat.get(predicate);
             if (name) values[name] = decode(value);
           }
-          return { id: o.base, kind, ...(entity ? { entity } : {}), values };
+          return {
+            id: o.base,
+            kind,
+            ...(entity ? { entity } : {}),
+            ...(kind === 'remove' && o.reason ? { reason: o.reason } : {}),
+            values,
+          };
         }),
       );
       return proposals.filter((p): p is InterpretationProposal => p !== null);

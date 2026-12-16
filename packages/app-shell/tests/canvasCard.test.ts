@@ -240,7 +240,7 @@ describe('CANVAS_RECORD_CARD', () => {
 
   it('says "suggested" on a draft, floated clear of the shape, and nothing on an agreed card', () => {
     // A draft on a board and in the calendar carries the badge; the canvas said it by fade alone.
-    const badge = expressions.find((source) => source.startsWith('card.pending ?')) ?? '';
+    const badge = expressions.find((source) => source.startsWith('(card.pending || card.removing) ?')) ?? '';
     expect(evaluate(badge, { card: { pending: true } })).toContain('float: right');
     expect(evaluate(badge, { card: { pending: false } })).toBe('display: none;');
     expect(evaluate(badge, { card: { pending: true } })).toContain('var(--we-role-warning)');
@@ -248,6 +248,21 @@ describe('CANVAS_RECORD_CARD', () => {
       true,
     );
     expect(canvasCard({ type: 'TaskBlock', label: 'x', data: {}, display: task, states }).pending).toBe(false);
+  });
+
+  it('says "suggested removal" on an agreed card a pass suggests deleting, in the same badge', () => {
+    const badge = expressions.find((source) => source.startsWith('(card.pending || card.removing) ?')) ?? '';
+    const words =
+      expressions.find((source) => source.startsWith('card.removing ?') && source.includes('suggested')) ?? '';
+    expect(evaluate(badge, { card: { pending: false, removing: true } })).toContain('float: right');
+    expect(evaluate(badge, { card: { pending: false, removing: false } })).toBe('display: none;');
+    expect(evaluate(words, { card: { removing: true } })).toBe('suggested removal');
+    expect(evaluate(words, { card: { removing: false } })).toBe('suggested');
+    const card = (data: Record<string, unknown>) =>
+      canvasCard({ type: 'TaskBlock', label: 'x', data, display: task, states });
+    expect(card({ removing: true }).removing).toBe(true);
+    expect(card({ removing: true }).pending).toBe(false);
+    expect(card({}).removing).toBe(false);
   });
 
   it('says "by AI" on a card a model made, and nothing on one a person made', () => {

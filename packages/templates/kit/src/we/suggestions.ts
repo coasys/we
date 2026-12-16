@@ -46,6 +46,16 @@ export const UNCONFIRMED = 'modules.transcribe.unconfirmedIds';
 /** Agreed records carrying a suggested change, by id. Mark these; never fade or hide them. */
 export const CHANGED = 'modules.transcribe.changedIds';
 
+/**
+ * Agreed records a pass suggests deleting, by id. Mark these; never fade or hide them: the record
+ * stays exactly as it is until a person says Remove.
+ */
+export const REMOVING = 'modules.transcribe.removalIds';
+
+/** The model's reason for suggesting one record's removal, as expression source. Empty when it gave none. */
+export const removalReason = (record: string) =>
+  `find(modules.transcribe.pendingProposals, { id: ${record}.id }).reason`;
+
 /** The address parameter holding the reader's choice. */
 export const SUGGESTIONS_PARAM = 'suggestions';
 
@@ -97,6 +107,72 @@ export function answerButton(opts: { tone: 'success' | 'danger'; label: string; 
         children: [{ type: 'we-icon', props: { name: opts.tone === 'success' ? 'check' : 'x', weight: 'bold' } }],
       },
     ],
+  };
+}
+
+/**
+ * A suggestion to delete one agreed record, answered Remove or Keep.
+ *
+ * Remove deletes the record and its links; Keep drops the suggestion and leaves the record alone. The
+ * reason the model gave is the secondary line. Nothing at all for a record with no removal suggested,
+ * so a surface can place it unconditionally.
+ */
+export function suggestedRemoval(opts: { record: string }): SchemaNode {
+  const reason = removalReason(opts.record);
+  return {
+    type: '$if',
+    props: {
+      condition: { $: `${opts.record}.id in ${REMOVING}` },
+      then: {
+        type: 'Row',
+        props: {
+          gap: '200',
+          ay: 'center',
+          width: '100%',
+          p: '200',
+          r: '300',
+          border: '1px solid danger',
+        },
+        children: [
+          {
+            type: 'Column',
+            props: { gap: '100', flex: '1', minWidth: '0' },
+            children: [
+              {
+                type: 'we-text',
+                props: { fontSize: '200', fontWeight: 'semibold', color: 'danger-text', text: 'Suggested: remove' },
+              },
+              {
+                type: '$if',
+                props: {
+                  condition: { $: reason },
+                  then: { type: 'we-text', props: { fontSize: '200', color: 'text-muted', text: { $: reason } } },
+                },
+              },
+            ],
+          },
+          {
+            type: 'we-button',
+            props: {
+              variant: 'ghost',
+              size: 'xs',
+              onClick: { $invoke: 'modules.transcribe.rejectProposal', args: [{ $: `${opts.record}.id` }] },
+            },
+            children: ['Keep'],
+          },
+          {
+            type: 'we-button',
+            props: {
+              variant: 'outline',
+              size: 'xs',
+              color: 'danger-text',
+              onClick: { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: `${opts.record}.id` }] },
+            },
+            children: ['Remove'],
+          },
+        ],
+      },
+    },
   };
 }
 

@@ -1124,7 +1124,7 @@ describe('the interpretation panel', () => {
       Keep and Discard on it, and showed only the new value. The changes are their own group now:
       the record as it is, each change as old → new, applied or dismissed per field.
     */
-    expect(json).toContain(".filter(p, p.kind != 'update')");
+    expect(json).toContain(".filter(p, p.kind != 'update' && p.kind != 'remove')");
     expect(json).toContain(".filter(p, p.kind == 'update')");
     expect(json).toContain('"children":["Pending changes"]');
     expect(json).toContain('"$invoke":"modules.transcribe.applyChange"');
@@ -2055,7 +2055,7 @@ describe('the history of what was read', () => {
       toggle twice. A heading carrying an action — Logs' export — is split into two toggles around
       it, the name and the count, so a field may have two; the name is always one of them.
     */
-    const fields = ['proposalsOpen', 'changesListOpen', 'extractedOpen', 'logsOpen'];
+    const fields = ['proposalsOpen', 'changesListOpen', 'removalsListOpen', 'extractedOpen', 'logsOpen'];
     const found: Record<string, string[]> = {};
 
     const walk = (node: unknown): void => {
@@ -2076,6 +2076,7 @@ describe('the history of what was read', () => {
     for (const [field, label] of [
       ['proposalsOpen', 'Pending acceptance'],
       ['changesListOpen', 'Pending changes'],
+      ['removalsListOpen', 'Suggested removals'],
       ['extractedOpen', 'Accepted'],
       ['logsOpen', 'Logs'],
     ]) {
@@ -2098,13 +2099,73 @@ describe('the history of what was read', () => {
     const logs = json.indexOf('"Logs"');
     const awaiting = json.indexOf('"Pending acceptance"');
     const changes = json.indexOf('"Pending changes"');
+    const removals = json.indexOf('"Suggested removals"');
     const extracted = json.indexOf('"Accepted"');
 
     expect(chips).toBeGreaterThan(-1);
     expect(logs).toBeGreaterThan(chips);
     expect(awaiting).toBeGreaterThan(logs);
     expect(changes).toBeGreaterThan(awaiting);
-    expect(extracted).toBeGreaterThan(changes);
+    expect(removals).toBeGreaterThan(changes);
+    expect(extracted).toBeGreaterThan(removals);
+  });
+});
+
+describe('a suggested removal in the panel', () => {
+  const rows = [
+    { id: 'n1', kind: 'create', entity: 'WorkItem' },
+    { id: 'c1', kind: 'update', entity: 'WorkItem' },
+    { id: 'r1', kind: 'remove', entity: 'WorkItem', reason: 'Said to be a duplicate.' },
+  ];
+  const read = (source: string) =>
+    evaluateExpression(parseCached(source), {
+      root: (name) => {
+        const roots: Record<string, unknown> = {
+          navigation: { params: { call: 'c1' } },
+          modules: { transcribe: { callId: '', proposalsFor: { c1: rows } } },
+          spaceSettings: { currentSpace: { root: 'space' } },
+          local: { hiddenShapes: [] },
+        };
+        return name in roots ? { bound: true, value: roots[name] } : { bound: false, value: undefined };
+      },
+      call: (name, args) =>
+        listFunctions()
+          .find((f) => f.name === name)
+          ?.impl(args, { context: {}, stores: {} }),
+    });
+  const panel = JSON.stringify(interpretationPanel);
+
+  it('is not counted or drawn among the new records', () => {
+    expect((read(SHOWN_NEW_PROPOSALS) as { id: string }[]).map((p) => p.id)).toEqual(['n1']);
+    expect(read(PROPOSAL_SHAPES)).toEqual(['WorkItem']);
+  });
+
+  it('says Suggested: remove and shows the reason, with Keep and Remove', () => {
+    expect(panel).toContain('Suggested: remove');
+    expect(panel).toContain("p.kind == 'remove'");
+    expect(panel).toContain('"proposal.reason"');
+    expect(panel).toContain('"Keep"');
+    expect(panel).toContain('"Remove"');
+  });
+
+  it('keeps with the reject of the record and removes with its accept', () => {
+    const groupAt = panel.indexOf('"Suggested removals"');
+    const group = panel.slice(groupAt);
+    const keep = group.indexOf('"Keep"');
+    const remove = group.indexOf('"Remove"');
+    expect(group.slice(0, keep).lastIndexOf('modules.transcribe.rejectProposal')).toBeGreaterThan(-1);
+    expect(
+      group.slice(keep, remove + 1).includes('modules.transcribe.acceptProposal') ||
+        group.slice(remove - 400, remove).includes('modules.transcribe.acceptProposal'),
+    ).toBe(true);
+  });
+
+  it('opens by default, and remembers whether it was', () => {
+    // The field sits beside the other lists' toggles, in the `$localState` of the section column.
+    const declared = JSON.stringify(interpretationPanel);
+    expect(declared).toContain(
+      '"removalsListOpen":{"type":"boolean","initial":true,"persist":"transcribe.removalsListOpen"}',
+    );
   });
 });
 

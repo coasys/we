@@ -50,6 +50,12 @@ export interface CanvasCard {
    */
   pending: boolean;
   /**
+   * An agreed record a pass suggests deleting — the seed's `data.removing`. Drawn with the same
+   * badge, worded "suggested removal": the record is still there and still whole, and the badge is
+   * what says somebody is being asked whether it should stay.
+   */
+  removing: boolean;
+  /**
    * A record a model made — the seed's `data.madeBy`, the run that wrote it, or `data.origin`, the
    * conversation it was extracted from. Said in words in the header, since a canvas card takes no
    * pointer and so cannot carry the hover the board's sparkle does.
@@ -187,6 +193,7 @@ export function canvasCard(input: CanvasCardInput): CanvasCard {
     lines,
     prose,
     pending: data.pending === true,
+    removing: data.removing === true,
     generated: Boolean(data.madeBy) || Boolean(data.origin),
     signals: count(data.signalsCount),
     responses: count(data.responsesCount),
@@ -253,10 +260,10 @@ export const CANVAS_RECORD_CARD: SchemaNode = {
           type: 'span',
           props: {
             style: {
-              $: "card.pending ? 'float: right; margin-inline-start: 0.4em; padding: 0 0.5em; border-radius: 0.4em; font-size: 0.8em; font-weight: 400; line-height: 1.5; background: var(--we-role-warning); color: var(--we-role-on-warning);' : 'display: none;'",
+              $: "(card.pending || card.removing) ? 'float: right; margin-inline-start: 0.4em; padding: 0 0.5em; border-radius: 0.4em; font-size: 0.8em; font-weight: 400; line-height: 1.5; background: var(--we-role-warning); color: var(--we-role-on-warning);' : 'display: none;'",
             },
           },
-          children: ['suggested'],
+          children: [{ $: "card.removing ? 'suggested removal' : 'suggested'" }],
         },
         {
           type: 'span',

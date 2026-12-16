@@ -233,8 +233,13 @@ export interface ProposalField {
  */
 export interface ProposalView {
   id: string;
-  /** `create` proposed a whole record; `update` proposed changes to one that exists. */
+  /**
+   * `create` proposed a whole record; `update` proposed changes to one that exists; `remove`
+   * proposed deleting one that exists — it carries no values, only the {@link reason}.
+   */
   kind: string;
+  /** Why the model proposes removing the record: set on a `remove`, empty on the other kinds. */
+  reason: string;
   /**
    * Which model this is a suggestion of, or `''` when the backend could not say.
    *
@@ -1087,7 +1092,14 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
           : await interpretation.proposals(callTarget(), key);
       const rows = staged.map((p) => {
         const fields = fieldsOf(p.values);
-        return { id: p.id, kind: p.kind, entity: p.entity ?? '', fields, summary: summarise(fields) };
+        return {
+          id: p.id,
+          kind: p.kind,
+          reason: p.reason ?? '',
+          entity: p.entity ?? '',
+          fields,
+          summary: summarise(fields),
+        };
       });
       setProposalsByCall({ ...proposalsByCall(), [key]: rows });
     } catch {
@@ -1159,6 +1171,18 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
   const changedIds = (): string[] =>
     markedProposals()
       .filter((p) => p.kind === 'update')
+      .map((p) => p.id);
+
+  /**
+   * Agreed records a pass suggests **deleting** — `remove` proposals, by id.
+   *
+   * Settled like a change, never provisional: the record is somebody's and stays exactly as it is
+   * until a person accepts the removal. A surface marks these — never fades or hides them — and
+   * answers them Remove or Keep.
+   */
+  const removalIds = (): string[] =>
+    markedProposals()
+      .filter((p) => p.kind === 'remove')
       .map((p) => p.id);
 
   /**
@@ -1251,6 +1275,8 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
    */
   async function tiesOf(id: string, kind: 'accept' | 'reject'): Promise<TiedDecision | null> {
     if (typeof interpretation?.connections !== 'function') return null;
+    // Keeping a record a pass suggested deleting discards nothing, so nothing is tied to that decision.
+    if (kind === 'reject' && allProposals().some((p) => p.id === id && p.kind === 'remove')) return null;
     let ties: Awaited<ReturnType<NonNullable<typeof interpretation.connections>>> = null;
     try {
       ties = await interpretation.connections(id, callTarget());
@@ -3513,7 +3539,10 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
      * proposed has to find the proposal and read it, which ids cannot answer. Both are the union
      * across every call asked about, for the reason `pendingIds` gives at length.
      */
-    pendingProposals: state(allProposals, 'The same suggestions as rows — { id, kind, entity, fields, summary }.'),
+    pendingProposals: state(
+      allProposals,
+      'The same suggestions as rows — { id, kind, reason, entity, fields, summary }.',
+    ),
     /**
      * Records a pass made that nobody has kept — draw them as provisional, and let a reader hide them.
      * See {@link pendingIds} for why this is a union across calls rather than keyed by one.
@@ -3534,6 +3563,11 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
     tiedBusy: state(tiedBusy, 'Whether a confirmed tied decision is still being written.'),
     /** Agreed records carrying a suggested change — mark them, never fade or hide them. */
     changedIds: state(changedIds, 'Agreed records carrying a suggested change, by id.'),
+    /**
+     * Agreed records a pass suggests deleting — mark them as such, and answer them Remove or Keep.
+     * Like {@link changedIds}, never faded or hidden: the record is settled until somebody accepts.
+     */
+    removalIds: state(removalIds, 'Agreed records a pass suggests removing, by id.'),
     /**
      * The same, for the call this agent is in.
      *
