@@ -60,7 +60,8 @@ function endpointReach(host: string): 'private' | 'public' {
 export function hostingPublicEndpoint(input: string): HostingPublicEndpoint {
   let url: URL;
   try {
-    url = new URL(input.trim());
+    const address = input.trim();
+    url = new URL(address.includes('://') ? address : `https://${address}`);
   } catch {
     throw new Error('Enter a public HTTPS or WSS URL, for example https://host.example:12001.');
   }

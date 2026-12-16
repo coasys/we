@@ -27,6 +27,7 @@ import { describeTransfer, reviewTransfer, TRANSFER_CONFIRMATION, type TransferR
 export type HostingMembers = Pick<
   RuntimeStore,
   | 'canManageHosting'
+  | 'hostingPublicUrl'
   | 'hostingReachabilityStatus'
   | 'hostingReachabilityVerified'
   | 'hostingReachabilityPrivate'
@@ -365,6 +366,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingReachabilityVerified: reachabilityVerified,
     hostingReachabilityPrivate: reachabilityPrivate,
     hostingReachabilityOutcome: reachabilityOutcome,
+    hostingPublicUrl: publicUrl,
     hostingPublicUrlChanged: (input) => {
       if (input === publicUrl()) return;
       probeGeneration++;

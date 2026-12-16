@@ -410,11 +410,21 @@ weApp.devices (WE's own we://app/devices contract, 0.1.0; needs WE):
 weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
 - State:
   - canManageHosting: boolean — desktop local operator only; gate the hosting route and nav on this
+  - hostingServerFields: { tlsEnabled, tlsCertPath, tlsKeyPath, tlsPort, smtpEnabled, smtpHost, smtpPort, smtpUser, smtpFrom, smtpPasswordFile } — the TLS/SMTP form, read from the executor config file when settings open. Ports are strings (defaults 12001 and 587). No password field: use the protected credential field
+  - hostingServerBusy: boolean — a server-settings save, file choice, restart or re-check is running
+  - hostingServerStatus: string — progress of the last server-settings action
+  - hostingServerError: string — why the last server-settings action failed (validation, a refused write, a failed re-check)
+  - hostingServerRestartPending: boolean — server settings were saved that apply at the next executor start
+  - canConfigureHostingServer: boolean — this desktop can write the executor TLS/SMTP settings; gate the section on it
+  - hostingCanChooseServerFile: boolean — the host can pick certificate, key and password files
+  - hostingCanSaveSmtpPassword: boolean — the host can keep a typed SMTP password; when false, ask for a password file (hostingChooseServerFile smtp-password)
+  - hostingCanRestartServer: boolean — hostingRestartServer can be offered
   - hostingEnabled: boolean | null — executor multi-user setting; null until read; false means personal use only
   - hostingBlockReason: string — older-executor custody-channel refusal with update guidance; disables hosting until the backend connection changes
   - hostingBlockDetails: string — raw refusal for a collapsed Details disclosure only
   - hostingWizardStep: 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard' — current expanded hosting decision
   - hostingStepErrors: Partial<Record<HostingWizardStep, string>> — step-local read or action errors; render only with their step
+  - hostingPublicUrl: string — current public HTTPS/WSS address, restored after a desktop restart for automatic verification
   - hostingReachabilityStatus: string — result of the last public URL check (empty before any check); shown in the reachability step
   - hostingReachabilityVerified: boolean — the entered public URL answered over HTTPS and WSS; gates continuing past the reachability step
   - hostingReachabilityPrivate: boolean — the verified URL is reachable on a private network only (loopback, RFC1918, tailnet/local names); it can be probed but must not be published to the index
@@ -466,6 +476,10 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - pendingConsent: ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)
   - consentSecret: string — a code an approval returned, to be relayed to the asking app
 - Actions:
+  - hostingServerSet(field: keyof hostingServerFields, value: string | boolean): edits the TLS/SMTP form; nothing is written until hostingSaveServerSettings
+  - hostingChooseServerFile(kind: 'cert' | 'key' | 'smtp-password'): asks the host for a file path and puts it in the form; only when hostingCanChooseServerFile
+  - hostingSaveServerSettings(): writes TLS and SMTP into multi_user_config, keeping the hosting switch and other keys. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServerError and nothing is applied
+  - hostingRestartServer(publicUrl: string): restarts the executor so saved server settings apply, then re-checks HTTPS and WSS at publicUrl (on desktop after the window reloads). Success shows only through hostingReachabilityVerified
   - hostingSetEnabled(enabled: boolean): sets the executor multi-user switch; operator credential required
   - hostingWizardContinue(): confirms the current mode/prices decision and collapses the edit
   - hostingWizardEdit(step: HostingWizardStep): reopens a completed decision; ignored when hosting is off

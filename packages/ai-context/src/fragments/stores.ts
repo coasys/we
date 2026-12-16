@@ -117,6 +117,30 @@ export const storeEntries: StoreEntry[] = [
       hostingRatesUnsaved: { type: 'boolean' },
       hostingEarnings: { type: 'object', properties: ['total', 'count', 'recent', 'perUser', 'scope'] },
       hostingTransferReview: { type: 'string' },
+      hostingPublicUrl: { type: 'string' },
+      hostingServerFields: {
+        type: 'object',
+        properties: [
+          'tlsEnabled',
+          'tlsCertPath',
+          'tlsKeyPath',
+          'tlsPort',
+          'smtpEnabled',
+          'smtpHost',
+          'smtpPort',
+          'smtpUser',
+          'smtpFrom',
+          'smtpPasswordFile',
+        ],
+      },
+      hostingServerBusy: { type: 'boolean' },
+      hostingServerStatus: { type: 'string' },
+      hostingServerError: { type: 'string' },
+      hostingServerRestartPending: { type: 'boolean' },
+      canConfigureHostingServer: { type: 'boolean' },
+      hostingCanChooseServerFile: { type: 'boolean' },
+      hostingCanSaveSmtpPassword: { type: 'boolean' },
+      hostingCanRestartServer: { type: 'boolean' },
 
       canManageTrust: { type: 'boolean' },
       canManageNetwork: { type: 'boolean' },
@@ -169,6 +193,10 @@ export const storeEntries: StoreEntry[] = [
       'hostingReviewTransfer',
       'hostingCancelTransfer',
       'hostingConfirmTransfer',
+      'hostingServerSet',
+      'hostingChooseServerFile',
+      'hostingSaveServerSettings',
+      'hostingRestartServer',
 
       'setMcpEnabled',
       'setMcpPort',
@@ -1402,6 +1430,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingEarnings:
         'HostingEarnings | null — incoming HOT on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{email, total, count}] when payers match hosted users, scope note',
       hostingTransferReview: 'string — the transfer awaiting typed SEND confirmation; empty when none',
+      hostingPublicUrl:
+        'string — current public HTTPS/WSS address, restored after a desktop restart for automatic verification',
       hostingReachabilityStatus:
         'string — result of the last public URL check (empty before any check); shown in the reachability step',
       hostingReachabilityVerified:
@@ -1460,6 +1490,19 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       pendingConsent:
         "ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)",
       consentSecret: 'string — a code an approval returned, to be relayed to the asking app',
+      hostingServerFields:
+        '{ tlsEnabled, tlsCertPath, tlsKeyPath, tlsPort, smtpEnabled, smtpHost, smtpPort, smtpUser, smtpFrom, smtpPasswordFile } — the TLS/SMTP form, read from the executor config file when settings open. Ports are strings (defaults 12001 and 587). No password field: use the protected credential field',
+      hostingServerBusy: 'boolean — a server-settings save, file choice, restart or re-check is running',
+      hostingServerStatus: 'string — progress of the last server-settings action',
+      hostingServerError:
+        'string — why the last server-settings action failed (validation, a refused write, a failed re-check)',
+      hostingServerRestartPending: 'boolean — server settings were saved that apply at the next executor start',
+      canConfigureHostingServer:
+        'boolean — this desktop can write the executor TLS/SMTP settings; gate the section on it',
+      hostingCanChooseServerFile: 'boolean — the host can pick certificate, key and password files',
+      hostingCanSaveSmtpPassword:
+        'boolean — the host can keep a typed SMTP password; when false, ask for a password file (hostingChooseServerFile smtp-password)',
+      hostingCanRestartServer: 'boolean — hostingRestartServer can be offered',
     },
     actions: {
       hostingSetEnabled: '(enabled: boolean): sets the executor multi-user switch; operator credential required',
@@ -1490,6 +1533,14 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory',
       hostingConfirmTransfer:
         "(confirmation: string): sends the held transfer when confirmation is 'SEND'; one send per review",
+      hostingServerSet:
+        '(field: keyof hostingServerFields, value: string | boolean): edits the TLS/SMTP form; nothing is written until hostingSaveServerSettings',
+      hostingChooseServerFile:
+        "(kind: 'cert' | 'key' | 'smtp-password'): asks the host for a file path and puts it in the form; only when hostingCanChooseServerFile",
+      hostingSaveServerSettings:
+        '(): writes TLS and SMTP into multi_user_config, keeping the hosting switch and other keys. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServerError and nothing is applied',
+      hostingRestartServer:
+        '(publicUrl: string): restarts the executor so saved server settings apply, then re-checks HTTPS and WSS at publicUrl (on desktop after the window reloads). Success shows only through hostingReachabilityVerified',
 
       setMcpEnabled: '(enabled: boolean): turns MCP on or off for the backend next start',
       setMcpPort: '(port: number): sets the MCP port. The host refuses one outside 1024-65535',

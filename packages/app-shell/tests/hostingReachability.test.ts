@@ -164,19 +164,30 @@ describe('actual HTTPS + WSS verification', () => {
       'hostingReachabilityPrivate',
       'Verify HTTPS and WSS',
       'private address can’t be published',
-      'How to make this host reachable',
+      'No certificate? Use a tunnel',
       'What the check proves',
       'Email for hosted users',
       // Each help body sits in a `$if` on its toggle, so it renders only when opened.
       'local.hostingHelpReach',
       'local.hostingHelpCheck',
       'local.hostingHelpEmail',
-      'cloudflared tunnel --url http://127.0.0.1:12000',
-      '--tls-cert-file /path/fullchain.pem --tls-key-file /path/privkey.pem --tls-port 12001',
-      'runtime.tlsDomain',
+      'hostingSaveServerSettings',
+      'hostingChooseServerFile',
+      'hostingRestartServer',
+      'TLS certificate file',
       'SMTP',
     ])
       expect(schema).toContain(phrase);
     expect(schema).not.toContain('hostingWizardContinue');
+    expect(schema).not.toContain('ad4m-executor');
+    expect(schema).not.toContain('--tls-cert');
+  });
+});
+
+it('accepts a public host name with the secure port without requiring a URL scheme', () => {
+  expect(hostingPublicEndpoint('host.example:12001')).toEqual({
+    https: 'https://host.example:12001',
+    wss: 'wss://host.example:12001/api/v1/ws',
+    reach: 'public',
   });
 });

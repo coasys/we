@@ -33,6 +33,21 @@ mode/prices confirmations are held in memory and reset on reconnect. Status erro
 own decision, rather than a global red banner. Refresh retries independent reads, so a failed wallet
 or an old SDK cannot hide free hosting or account setup.
 
+## Connect this computer to the internet
+
+Other people's apps connect to this computer over the internet. They need a public address and a trusted HTTPS certificate.
+In **Connect your host to the internet**, enter the public host URL. For direct HTTPS, turn on **Use certificate files on this computer**, choose the TLS certificate and private key files, and check the TLS port (default **12001**). A desktop with no native picker accepts the same local paths as text. Forward only that secure port through the router/firewall; keep the private key local and renew the certificate before expiry.
+
+**Email for hosted users (optional)** configures an SMTP host, port, username, password and From address for verification mail. The SMTP password uses its own protected host field, separate from the hosting-index login. Electron writes it to an owner-only local file; the configuration contains only `smtp_config.password_file`, never the password. A desktop without that native secret writer instead asks for an existing private password file. Leaving the password blank retains the saved file reference.
+
+**Save connection settings** writes the existing executor configuration through `runtime.setConfig`, merging `multi_user_config.tls_config` and `multi_user_config.smtp_config` without replacing other settings. Refused or pinned settings remain visible as errors. These settings apply at the next start: **Restart the node now** uses the desktop supervisor and then automatically rechecks HTTPS/WSS. If the desktop reloads the window during restart, only the public URL and matching config-file identity are kept briefly to resume that check; no credential is stored with them.
+
+**No certificate? Use a tunnel** is the secondary option. A managed tunnel service supplies a trusted public address and forwards HTTP/WebSocket traffic to the private local listener. Paste the supplied address into the same URL field and verify it. Temporary addresses may change when the tunnel restarts.
+
+### Advanced / headless
+
+Operators starting a standalone node without the desktop app can supply TLS configuration in its config file or with `--tls-cert-file`, `--tls-key-file` and `--tls-port`. SMTP secrets must be referenced through `password_file` (or the supported secret environment variables), not pasted into `runtime.setConfig`. These command-line options are not needed in the desktop setup flow.
+
 ## Credentials and compatibility
 
 The index defaults to `https://hosting.ad4m.dev`, matching `ad4m unyt`. The password is held by the

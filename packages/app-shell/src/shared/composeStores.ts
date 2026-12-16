@@ -97,6 +97,8 @@ export interface StoreCompositionDeps {
   firstScreen: FirstScreen;
   /** The host's password field state — see `shared/credential.ts`. */
   credential: Credential;
+  /** Separate host-only SMTP credential, never shared with sign-in. */
+  smtpCredential?: Credential;
   /** How the host holds a live template document — see `shared/liveTemplate.ts`. */
   liveTemplates: LiveTemplates;
   /** What the layout store reads of the page: whether a cover asks for the whole window. */
@@ -207,6 +209,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     shellStore,
     prompts,
     credential,
+    smtpCredential: deps.smtpCredential,
     // Made below; read only when somebody asks for an upgrade.
     datasets: () => datasetStore.datasets(),
   });

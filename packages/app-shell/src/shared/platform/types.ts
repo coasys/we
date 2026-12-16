@@ -180,6 +180,15 @@ export interface ExecutorHost {
    * take a path on *its* filesystem, so a browser File, which carries no path, cannot serve them.
    */
   chooseFile?(options: { save: boolean; defaultName?: string }): Promise<string | null>;
+  /**
+   * Keep the hosting SMTP password where the backend reads it, and resolve to that file's path for
+   * `smtp_config.password_file` (the backend refuses an inline password).
+   *
+   * The host picks the path — a fixed file in the current account's data folder, owner-only — so
+   * this writes one secret, not any file. Absent where the host cannot; callers then ask for a
+   * password file through {@link chooseFile}. Never store the password in browser storage.
+   */
+  saveHostingSmtpPassword?(password: string): Promise<string>;
 }
 
 /**

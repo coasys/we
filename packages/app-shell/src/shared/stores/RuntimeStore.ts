@@ -48,6 +48,7 @@ import type { HostingWizardStep } from './runtime/hosting';
 import { createHosting } from './runtime/hosting';
 import type { HostingEarnings } from './runtime/hostingEarnings';
 import type { HostingRateRow } from './runtime/hostingRates';
+import { createHostingServer, type HostingServerFields } from './runtime/hostingServer';
 import { createNetworkDiagnostics } from './runtime/network';
 import { createRecordUpgrades, type RecordUpgradeRow, type UpgradableDataset } from './runtime/recordUpgrade';
 import type { SessionStore } from './SessionStore';
@@ -56,6 +57,7 @@ export interface RuntimeStore {
   // Local desktop operator hosting. Index credentials never enter these members.
 
   canManageHosting: Accessor<boolean>;
+  hostingPublicUrl: Accessor<string>;
   hostingReachabilityStatus: Accessor<string>;
   hostingReachabilityVerified: Accessor<boolean>;
   /** The verified URL is reachable on a private network only; it must not be published to the index. */
@@ -114,6 +116,31 @@ export interface RuntimeStore {
   hostingReviewTransfer: (recipient: string, amount: string) => Promise<void>;
   hostingCancelTransfer: () => void;
   hostingConfirmTransfer: (confirmation: string) => Promise<void>;
+
+  // Hosting server: the executor's HTTPS/WSS listener and SMTP account (`multi_user_config`), applied
+  // by a restart. The SMTP password is read from the host credential, never an argument or a field.
+  /** The form, loaded from the config file. Defaults: TLS port 12001, SMTP port 587. */
+  hostingServerFields: Accessor<HostingServerFields>;
+  hostingServerSet: (field: keyof HostingServerFields, value: string | boolean) => void;
+  /** Ask the host for a path: TLS certificate, TLS key, or an SMTP password file. */
+  hostingChooseServerFile: (kind: 'cert' | 'key' | 'smtp-password') => Promise<void>;
+  /**
+   * Write TLS/SMTP into a fresh read of `multi_user_config`, keeping `enabled` and unknown keys. A typed
+   * password goes to the host's owner-only file; none typed keeps the configured `password_file`.
+   */
+  hostingSaveServerSettings: () => Promise<void>;
+  /** Restart the executor, then re-check the public URL (after the window reload, where there is one). */
+  hostingRestartServer: (publicUrl: string) => Promise<void>;
+  hostingServerBusy: Accessor<boolean>;
+  hostingServerStatus: Accessor<string>;
+  hostingServerError: Accessor<string>;
+  /** Server settings were written that the running executor has not picked up: next start required. */
+  hostingServerRestartPending: Accessor<boolean>;
+  canConfigureHostingServer: Accessor<boolean>;
+  hostingCanChooseServerFile: Accessor<boolean>;
+  /** The host can keep a typed SMTP password; otherwise offer a password file. */
+  hostingCanSaveSmtpPassword: Accessor<boolean>;
+  hostingCanRestartServer: Accessor<boolean>;
 
   // ── Capability flags (schemas gate sections on these) ────────────────────────
   /** True when this backend exposes any runtime administration at all. */
@@ -272,8 +299,11 @@ export interface RuntimeStoreDeps {
   reactivity: ReactivityPort;
   toasts: Pick<Toasts, 'success' | 'error'>;
   /** The host's hold on the backend it starts, where it starts one, and the clipboard. */
-  platform: Pick<PlatformAdapter, 'executor' | 'copyText' | 'timers'> & Partial<Pick<PlatformAdapter, 'platform'>>;
+  platform: Pick<PlatformAdapter, 'executor' | 'copyText' | 'timers'> &
+    Partial<Pick<PlatformAdapter, 'platform' | 'storage' | 'now'>>;
   credential?: Credential;
+  /** The host field the SMTP password is typed into (`CredentialField purpose="hosting-smtp"`). */
+  smtpCredential?: Credential;
   sessionStore: RuntimeSession;
   shellStore: RuntimeShell;
   /** The host's safety prompts, where the consent dialog's state is held. */
@@ -328,6 +358,21 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     timers: platform.timers,
     credential: deps.credential,
   });
+  const hostingServer = createHostingServer({
+    reactivity,
+    runtime,
+    desktop: platform.platform === 'electron' || platform.platform === 'tauri',
+    executorHost: () => platform.executor,
+    credential: deps.smtpCredential,
+    storage: platform.storage,
+    timers: platform.timers,
+    now: platform.now,
+    verify: hosting.hostingVerifyReachability,
+    verified: hosting.hostingReachabilityVerified,
+    reachabilityStatus: hosting.hostingReachabilityStatus,
+    hostingBusy: hosting.hostingBusy,
+    afterWrite: () => void executor.loadExecutorSettings(),
+  });
   const consent = createRuntimeConsent({ reactivity, calls, runtime, prompts, access });
 
   const recordUpgrades = createRecordUpgrades({
@@ -349,6 +394,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     void session.backendPorts();
     const wanted = {
       hosting: hosting.canManageHosting(),
+      hostingServer: hostingServer.canConfigureHostingServer(),
       trust: access.canManageTrust(),
       apps: access.canManageApps(),
       languages: access.canManageLanguages(),
@@ -356,6 +402,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     };
     untrack(() => {
       if (wanted.hosting) void hosting.hostingLoad();
+      if (wanted.hostingServer) void hostingServer.loadHostingServer();
       if (wanted.trust) void access.loadTrustedAgents();
       if (wanted.apps) void access.loadAuthorizedApps();
       if (wanted.languages) void access.loadLanguages();
@@ -366,6 +413,10 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   return {
     ...access,
     ...hosting,
+    ...(({ loadHostingServer: _load, ...members }) => members)(hostingServer),
+    hostingLoad: async () => {
+      await Promise.all([hosting.hostingLoad(), hostingServer.loadHostingServer()]);
+    },
     ...executor.members,
     ...network,
     ...consent,

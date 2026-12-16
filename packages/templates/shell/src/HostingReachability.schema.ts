@@ -61,7 +61,6 @@ export const disclosure = (label: string, key: string, children: SchemaNode[]): 
 
 /** Parent wizard supplies the runtime actions; no credentials/configuration are kept in template state. */
 export const hostingReachabilityLocalState = {
-  hostingPublicUrl: { type: 'string' as const, initial: '' },
   hostingHelpReach: { type: 'boolean' as const, initial: false },
   hostingHelpCheck: { type: 'boolean' as const, initial: false },
   hostingHelpEmail: { type: 'boolean' as const, initial: false },
@@ -74,36 +73,158 @@ const statusAlert = (tone: 'success' | 'danger'): SchemaNode => ({
   children: [{ type: 'we-text', children: [value('hostingReachabilityStatus')] }],
 });
 
-/** The three ways to get a public HTTPS address, and the commands that go with them. */
-const reachHelp = disclosure('How to make this host reachable', 'hostingHelpReach', [
-  hint(
-    'The address must be public HTTPS, and the same executor must accept secure WebSocket (WSS) at /api/v1/ws. A local address is not enough for people outside your network.',
+/** Direct HTTPS is configured here; a managed tunnel is the secondary alternative. */
+const reachHelp = disclosure('No certificate? Use a tunnel', 'hostingHelpReach', [
+  body(
+    'A tunnel service, such as Cloudflare Tunnel, gives this computer a public HTTPS address without certificate files or router port forwarding.',
   ),
-  subsection('Option 1: direct TLS', [
-    body(
-      'Get a trusted certificate, for example from Let’s Encrypt. Give the executor the certificate, the key and a TLS port, normally 12001. Forward only that port on your firewall or router. Keep the private key on this host.',
-    ),
-    body('Add these options to your existing ad4m-executor command:'),
-    command('--tls-cert-file /path/fullchain.pem --tls-key-file /path/privkey.pem --tls-port 12001'),
-    hint('Renewing the certificate is your job. Setting runtime.tlsDomain does not get one.'),
-  ]),
-  subsection('Option 2: reverse proxy or tunnel', [
-    body(
-      'Serve trusted TLS at your public host name and forward HTTP and WebSocket upgrades to the executor. A tunnel works behind NAT, so you need no router port forwarding.',
-    ),
-    hint(
-      'Keep the executor’s unencrypted listener private. Never publish the admin, custody or Holochain admin ports.',
-    ),
-  ]),
-  subsection('Option 3: temporary tunnel', [
-    body('On the executor computer, run this and leave it running:'),
-    command('cloudflared tunnel --url http://127.0.0.1:12000'),
-    body(
-      'Paste the https://…trycloudflare.com address it prints into the field above. You need no certificate files, but the address changes each time the tunnel restarts.',
-    ),
-    hint('Set a non-empty admin credential before you open the tunnel, to protect privileged calls.'),
-  ]),
+  body(
+    'Install and open the tunnel service on this computer. Connect it to the local node, allow WebSocket connections, then paste its public HTTPS address above.',
+  ),
+  hint('A temporary tunnel address changes when the tunnel restarts. A named tunnel keeps the same address.'),
+  hint('Keep the local unencrypted connection private. Never expose administrator, custody or Holochain admin ports.'),
 ]);
+
+const serverValue = (field: string): ExpressionToken => value(`hostingServerFields.${field}`);
+const serverField = (label: string, field: string, type = 'text', placeholder = ''): SchemaNode => ({
+  type: 'we-form-field',
+  props: { label },
+  children: [
+    {
+      type: 'we-input',
+      props: {
+        type,
+        placeholder,
+        value: serverValue(field),
+        disabled: value('hostingServerBusy'),
+        onInput: { $invoke: 'weApp.runtime.hostingServerSet', args: [field, { $: 'event.detail' }] },
+      },
+    },
+  ],
+});
+const serverToggle = (label: string, field: string): SchemaNode => ({
+  type: 'we-checkbox',
+  props: {
+    label,
+    checked: serverValue(field),
+    disabled: value('hostingServerBusy'),
+    onChange: { $invoke: 'weApp.runtime.hostingServerSet', args: [field, { $: 'event.detail' }] },
+  },
+  children: [label],
+});
+const chooseServerFile = (label: string, kind: string): SchemaNode =>
+  when('weApp.runtime.hostingCanChooseServerFile', {
+    type: 'we-button',
+    props: {
+      variant: 'soft',
+      size: 'sm',
+      alignSelf: 'start',
+      disabled: value('hostingServerBusy'),
+      onClick: { $invoke: 'weApp.runtime.hostingChooseServerFile', args: [kind] },
+    },
+    children: [label],
+  });
+const serverSettings = when(
+  'weApp.runtime.canConfigureHostingServer',
+  stack(
+    [
+      subsection('HTTPS certificate', [
+        hint(
+          'Other people’s apps connect to this computer over the internet. A public address and a trusted HTTPS certificate keep that connection private.',
+        ),
+        serverToggle('Use certificate files on this computer', 'tlsEnabled'),
+        when(
+          'weApp.runtime.hostingServerFields.tlsEnabled',
+          stack([
+            serverField('TLS certificate file', 'tlsCertPath', 'text', '/path/to/fullchain.pem'),
+            chooseServerFile('Choose certificate file', 'cert'),
+            serverField('TLS private key file', 'tlsKeyPath', 'text', '/path/to/privkey.pem'),
+            chooseServerFile('Choose private key file', 'key'),
+            serverField('TLS port', 'tlsPort', 'number', '12001'),
+            hint(
+              'The default secure port is 12001. Allow this port through your router or firewall. Keep the private key on this computer and renew the certificate before it expires.',
+            ),
+          ]),
+        ),
+      ]),
+      disclosure('Email for hosted users (optional)', 'hostingHelpEmail', [
+        body(
+          'Configure your email provider so this computer can send verification codes to hosted users. This is separate from verifying your own hosting-index account.',
+        ),
+        serverToggle('Send verification emails', 'smtpEnabled'),
+        when(
+          'weApp.runtime.hostingServerFields.smtpEnabled',
+          stack([
+            serverField('SMTP host', 'smtpHost', 'text', 'smtp.example.com'),
+            serverField('SMTP port', 'smtpPort', 'number', '587'),
+            serverField('SMTP username', 'smtpUser'),
+            when('weApp.runtime.hostingCanSaveSmtpPassword', {
+              type: 'we-form-field',
+              props: {
+                label: 'SMTP password',
+                description: 'Leave blank to keep the saved password. Stored only in a private file on this computer.',
+              },
+              children: [{ type: 'CredentialField', props: { purpose: 'hosting-smtp', placeholder: 'SMTP password' } }],
+            }),
+            when(
+              '!weApp.runtime.hostingCanSaveSmtpPassword',
+              stack([
+                serverField('SMTP password file', 'smtpPasswordFile', 'text', '/path/to/private-password-file'),
+                chooseServerFile('Choose password file', 'smtp-password'),
+                hint(
+                  'This desktop version needs the password in a private local file. Choose that file; its contents never enter the page.',
+                ),
+              ]),
+            ),
+            serverField('From email address', 'smtpFrom', 'email', 'host@example.com'),
+          ]),
+        ),
+      ]),
+      {
+        type: 'we-button',
+        props: {
+          variant: 'soft',
+          alignSelf: 'start',
+          loading: value('hostingServerBusy'),
+          disabled: value('hostingServerBusy'),
+          onClick: { $invoke: 'weApp.runtime.hostingSaveServerSettings' },
+        },
+        children: ['Save connection settings'],
+      },
+      when('weApp.runtime.hostingServerStatus', hint(value('hostingServerStatus'))),
+      when('weApp.runtime.hostingServerError', {
+        type: 'we-alert',
+        props: { tone: 'danger' },
+        children: [body(value('hostingServerError'))],
+      }),
+      when(
+        'weApp.runtime.hostingServerRestartPending',
+        stack([
+          hint(
+            'Saved settings apply the next time this node starts. Restart now, then the public address will be checked again automatically.',
+          ),
+          {
+            type: 'we-button',
+            props: {
+              variant: 'solid',
+              alignSelf: 'start',
+              loading: value('hostingServerBusy'),
+              disabled: {
+                $: '!weApp.runtime.hostingCanRestartServer || weApp.runtime.hostingServerBusy || !weApp.runtime.hostingPublicUrl',
+              },
+              onClick: {
+                $invoke: 'weApp.runtime.hostingRestartServer',
+                args: [{ $: 'weApp.runtime.hostingPublicUrl' }],
+              },
+            },
+            children: ['Restart the node now'],
+          },
+        ]),
+      ),
+    ],
+    '300',
+  ),
+);
 
 /** What a passing check does and does not tell you. */
 const checkHelp = disclosure('What the check proves', 'hostingHelpCheck', [
@@ -112,17 +233,6 @@ const checkHelp = disclosure('What the check proves', 'hostingHelpCheck', [
   ),
   body('Test from another network too, for example a phone with Wi-Fi off.'),
   hint('If you change the address, check it again.'),
-]);
-
-/** Hosted users' email is its own, optional setting; the index account's is not. */
-const emailHelp = disclosure('Email for hosted users', 'hostingHelpEmail', [
-  body(
-    'The hosting-index account must verify its email before a paid HoloFuel invitation. Email verification for hosted users is separate and optional.',
-  ),
-  body(
-    'To turn it on, set the SMTP host, port, username, password and From address on the executor, then send a test email. Without SMTP, hosted users sign in with email and password and get no email codes.',
-  ),
-  hint('Don’t enter SMTP passwords here.'),
 ]);
 
 /** Listing is a separate act from joining HoloFuel and from checking the address. */
@@ -140,7 +250,7 @@ export const hostingReachabilityStep: SchemaNode = stack([
   {
     type: 'we-form-field',
     props: {
-      label: 'HTTPS or WSS address',
+      label: 'Public host name or HTTPS URL',
       description:
         'It must also accept secure WebSocket (WSS) at /api/v1/ws. A local address only works on your network.',
     },
@@ -150,16 +260,14 @@ export const hostingReachabilityStep: SchemaNode = stack([
         props: {
           type: 'url',
           placeholder: 'https://host.example:12001',
-          value: { $: 'local.hostingPublicUrl' },
+          value: { $: 'weApp.runtime.hostingPublicUrl' },
           disabled: { $: 'weApp.runtime.hostingBusy' },
-          onInput: [
-            { $setLocal: 'hostingPublicUrl', value: { $: 'event.detail' } },
-            { $invoke: 'weApp.runtime.hostingPublicUrlChanged', args: [{ $: 'event.detail' }] },
-          ],
+          onInput: [{ $invoke: 'weApp.runtime.hostingPublicUrlChanged', args: [{ $: 'event.detail' }] }],
         },
       },
     ],
   },
+  serverSettings,
   {
     type: 'Row',
     props: { gap: '200', wrap: true },
@@ -170,9 +278,12 @@ export const hostingReachabilityStep: SchemaNode = stack([
           variant: 'solid',
           loading: { $: "weApp.runtime.hostingReachabilityOutcome == 'checking'" },
           disabled: {
-            $: "weApp.runtime.hostingBusy || !local.hostingPublicUrl || weApp.runtime.hostingReachabilityVerified || weApp.runtime.hostingReachabilityOutcome == 'checking'",
+            $: "weApp.runtime.hostingBusy || !weApp.runtime.hostingPublicUrl || weApp.runtime.hostingReachabilityVerified || weApp.runtime.hostingReachabilityOutcome == 'checking'",
           },
-          onClick: { $invoke: 'weApp.runtime.hostingVerifyReachability', args: [{ $: 'local.hostingPublicUrl' }] },
+          onClick: {
+            $invoke: 'weApp.runtime.hostingVerifyReachability',
+            args: [{ $: 'weApp.runtime.hostingPublicUrl' }],
+          },
         },
         children: ['Verify HTTPS and WSS'],
       },
@@ -192,5 +303,4 @@ export const hostingReachabilityStep: SchemaNode = stack([
   when('weApp.runtime.hostingReachabilityPrivate', hint('A private address can’t be published to the index.')),
   reachHelp,
   checkHelp,
-  emailHelp,
 ]);

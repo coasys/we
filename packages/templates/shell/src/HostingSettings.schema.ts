@@ -342,7 +342,7 @@ const listing: SchemaNode = stack([
       ],
       {
         disabled: {
-          $: "weApp.runtime.hostingBusy || !local.hostingPublicUrl || !weApp.runtime.hostingReachabilityVerified || weApp.runtime.hostingReachabilityPrivate || weApp.runtime.hostingAccountStage != 'ready' || !local.hostingProfileName",
+          $: "weApp.runtime.hostingBusy || !weApp.runtime.hostingPublicUrl || !weApp.runtime.hostingReachabilityVerified || weApp.runtime.hostingReachabilityPrivate || weApp.runtime.hostingAccountStage != 'ready' || !local.hostingProfileName",
         },
       },
     ),
@@ -366,12 +366,15 @@ const reachabilityStep = step(
       button('Continue to dashboard', 'hostingWizardContinue', [], {
         variant: 'solid',
         disabled: {
-          $: 'weApp.runtime.hostingBusy || !local.hostingPublicUrl || !weApp.runtime.hostingReachabilityVerified',
+          $: 'weApp.runtime.hostingBusy || !weApp.runtime.hostingPublicUrl || !weApp.runtime.hostingReachabilityVerified',
         },
       }),
     ]),
   ],
-  { blurb: 'Enter the public HTTPS address people use to reach this host.' },
+  {
+    blurb:
+      'Other people’s apps need a public address and a trusted HTTPS certificate to connect to this computer. Configure them below.',
+  },
 );
 
 const modeStep = step(
@@ -721,8 +724,7 @@ export const hostingSection: SchemaNode = when(
             when(
               "weApp.runtime.hostingWizardStep == 'dashboard'",
               row([
-                // The editor's local URL does not survive leaving Hosting, while the runtime keeps its
-                // verified URL. Clear that verification on edit so a blank field never counts as verified.
+                // The runtime owns the displayed URL and verification together, including after a restart.
                 {
                   type: 'we-button',
                   props: {
@@ -730,7 +732,10 @@ export const hostingSection: SchemaNode = when(
                     size: 'sm',
                     disabled: value('hostingBusy'),
                     onClick: [
-                      { $invoke: 'weApp.runtime.hostingPublicUrlChanged', args: [{ $: 'local.hostingPublicUrl' }] },
+                      {
+                        $invoke: 'weApp.runtime.hostingPublicUrlChanged',
+                        args: [{ $: 'weApp.runtime.hostingPublicUrl' }],
+                      },
                       { $invoke: 'weApp.runtime.hostingWizardEdit', args: ['reachability'] },
                     ],
                   },

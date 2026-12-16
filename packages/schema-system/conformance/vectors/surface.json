@@ -353,6 +353,62 @@
       "group": "runtime-admin",
       "kind": "action"
     },
+    "runtimeStore.hostingServerFields": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingServerSet": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingChooseServerFile": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingSaveServerSettings": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingRestartServer": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingServerBusy": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingServerStatus": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingServerError": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingServerRestartPending": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.canConfigureHostingServer": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingCanChooseServerFile": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingCanSaveSmtpPassword": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingCanRestartServer": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingPublicUrl": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.hostingReachabilityStatus": {
       "group": "runtime-admin",
       "kind": "state"

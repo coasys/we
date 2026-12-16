@@ -8,7 +8,8 @@
 import { resolveParts } from '@shared/registries/moduleParts';
 import { provenanceOf } from '@shared/stores/BundleStore';
 import { createHosting } from '@shared/stores/runtime/hosting';
-import type { HostingAdminPort } from '@we/backend-shared';
+import { createHostingServer } from '@shared/stores/runtime/hostingServer';
+import type { ExecutorConfig, HostingAdminPort, RuntimeAdminPort } from '@we/backend-shared';
 import { type CaptureItem, createCaptureStore, indexedDbStorage } from '@we/module-capture';
 import { feedView } from '@we/module-feed';
 import { GRAPH_LIBRARY_PARTS } from '@we/module-graph';
@@ -81,6 +82,7 @@ import {
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
 import { hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
+import { smtpCredential } from '../../src/frameworks/solid/credential';
 import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
 import { overlaySurfaceStyle } from '../../src/shared/overlaySurface';
 import { sharingPickerOptions } from '../../src/shared/sharingOptions';
@@ -4574,6 +4576,9 @@ const hostingSettings = (
     port: () => connectivityPort,
   });
   const runtimeStore = {
+    get hostingPublicUrl() {
+      return connectivity.hostingPublicUrl();
+    },
     hostingPublicUrlChanged: connectivity.hostingPublicUrlChanged,
     hostingVerifyReachability: connectivity.hostingVerifyReachability,
     hostingUpdateListingUrl: record('listing'),
@@ -4831,7 +4836,95 @@ const hostingScrolled = (): Scenario => {
   };
 };
 
+/** Real server-config store over a deterministic desktop supervisor/config RPC. */
+const hostingServerSettings = (): Scenario => {
+  const scenario = hostingSettings('reachability', { free: true });
+  const source = scenario.stores!.runtimeStore as Record<string, unknown>;
+  let config: ExecutorConfig = {
+    file: '/fixture/host/config.json',
+    restartPending: false,
+    entries: [
+      {
+        key: 'multi_user_config',
+        kind: 'object',
+        writableFrom: 'this-machine',
+        pinned: false,
+        value: {
+          enabled: true,
+          tls_config: { enabled: true, cert_file_path: '', key_file_path: '', tls_port: 12001 },
+          smtp_config: null,
+        },
+      },
+    ],
+  };
+  const port: RuntimeAdminPort = {
+    onThisMachine: true,
+    executorConfig: async () => config,
+    setExecutorConfig: async (set) => {
+      document.body.setAttribute('data-hosting-config-write', JSON.stringify(set));
+      config = {
+        ...config,
+        restartPending: true,
+        entries: config.entries.map((entry) => ({ ...entry, value: set[entry.key] ?? entry.value })),
+      };
+      return { restartPending: true, refused: [] };
+    },
+  };
+  let selected = 0;
+  const storage = new Map<string, string>();
+  const server = createHostingServer({
+    reactivity: solidReactivity,
+    runtime: () => port,
+    desktop: true,
+    executorHost: () => ({
+      chooseFile: async () => (++selected === 1 ? '/fixture/fullchain.pem' : '/fixture/privkey.pem'),
+      saveHostingSmtpPassword: async () => '/fixture/host/smtp-password',
+      restart: async () => {
+        document.body.setAttribute('data-hosting-node-restarted', 'true');
+        config = { ...config, restartPending: false };
+      },
+    }),
+    credential: smtpCredential,
+    storage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => {
+        storage.set(key, value);
+      },
+      removeItem: (key) => {
+        storage.delete(key);
+      },
+    },
+    timers: globalThis,
+    now: Date.now,
+    verify: source.hostingVerifyReachability as (url: string) => Promise<void>,
+    verified: () => source.hostingReachabilityVerified as boolean,
+    reachabilityStatus: () => source.hostingReachabilityStatus as string,
+    hostingBusy: () => source.hostingBusy as boolean,
+    retry: { attempts: 2, delayMs: 1, busyWaitMs: 100 },
+  });
+  const runtimeStore = Object.defineProperties({}, Object.getOwnPropertyDescriptors(source)) as Record<string, unknown>;
+  const state = new Set([
+    'hostingServerFields',
+    'hostingServerBusy',
+    'hostingServerStatus',
+    'hostingServerError',
+    'hostingServerRestartPending',
+    'canConfigureHostingServer',
+    'hostingCanChooseServerFile',
+    'hostingCanSaveSmtpPassword',
+    'hostingCanRestartServer',
+  ]);
+  for (const [key, member] of Object.entries(server)) {
+    if (state.has(key))
+      Object.defineProperty(runtimeStore, key, { enumerable: true, get: () => (member as () => unknown)() });
+    else runtimeStore[key] = member;
+  }
+  void server.loadHostingServer();
+  return { ...scenario, stores: { ...scenario.stores, runtimeStore } };
+};
+
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
+  'hosting:server-settings': hostingServerSettings,
   'hosting:reachability': () => hostingSettings('reachability'),
   'hosting:terms-scroll': hostingScrolled,
   'hosting:reachability-free': () => hostingSettings('reachability', { free: true }),
