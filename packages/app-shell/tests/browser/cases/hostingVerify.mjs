@@ -1,11 +1,11 @@
 /** Hosting wizard, step "verify": real Settings page, Coasys theme, fixture runtime. */
 const TITLES = {
   mode: 'How would you like to host?',
-  account: 'Step 1 of 5 · Hosting-index account',
-  verify: 'Step 2 of 5 · Verify your email',
-  join: 'Step 3 of 5 · Join HoloFuel',
-  prices: 'Step 4 of 5 · Set your prices',
-  dashboard: 'Step 5 of 5 · Hosting dashboard',
+  account: 'Step 1 of 5',
+  verify: 'Step 2 of 5',
+  join: 'Step 3 of 5',
+  prices: 'Step 4 of 5',
+  dashboard: 'Step 5 of 5',
   reachability: 'Connect your host to the internet',
   free: 'Free hosting is ready',
 };
@@ -38,7 +38,7 @@ export async function check({ evaluate, measureText, screenshot, click, type }) 
   if (!label.includes('Email verification code')) problems.push(`code field missing: ${JSON.stringify(label)}`);
   if (
     !(await measureText(
-      'Enter the code sent to operator@example.org. Email verification is required before the index can invite this computer to HoloFuel.',
+      'Enter the code sent to operator@example.org. The index needs it before it can invite this computer to HoloFuel.',
     ))
   )
     problems.push('verify explanation missing');

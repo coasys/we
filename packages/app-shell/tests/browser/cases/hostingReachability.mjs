@@ -6,7 +6,7 @@ export async function check({ evaluate, click, type, screenshot }) {
   const problems = [];
   const free =
     (await evaluate(() => document.getElementById('mount').textContent)).includes(
-      'free hosting needs no index account.',
+      'Free hosting needs no index account.',
     ) && !(await evaluate(() => document.getElementById('mount').textContent)).includes('✓ Account');
   const shot = (label) => screenshot(`${label}-${free ? 'free' : 'paid'}`);
   const disabled = () =>
@@ -18,9 +18,7 @@ export async function check({ evaluate, click, type, screenshot }) {
   const listingDisabled = () =>
     evaluate(
       () =>
-        [...document.querySelectorAll('we-button')].find(
-          (b) => b.textContent.trim() === 'Save verified URL to index profile',
-        )?.disabled,
+        [...document.querySelectorAll('we-button')].find((b) => b.textContent.trim() === 'List this host')?.disabled,
     );
   const verifyState = () =>
     evaluate(() => {

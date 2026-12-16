@@ -1,11 +1,11 @@
 /** Hosting wizard, step "account": real Settings page, Coasys theme, fixture runtime. */
 const TITLES = {
   mode: 'How would you like to host?',
-  account: 'Step 1 of 5 · Hosting-index account',
-  verify: 'Step 2 of 5 · Verify your email',
-  join: 'Step 3 of 5 · Join HoloFuel',
-  prices: 'Step 4 of 5 · Set your prices',
-  dashboard: 'Step 5 of 5 · Hosting dashboard',
+  account: 'Step 1 of 5',
+  verify: 'Step 2 of 5',
+  join: 'Step 3 of 5',
+  prices: 'Step 4 of 5',
+  dashboard: 'Step 5 of 5',
   reachability: 'Connect your host to the internet',
   free: 'Free hosting is ready',
 };

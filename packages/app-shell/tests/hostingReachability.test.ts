@@ -156,27 +156,27 @@ describe('actual HTTPS + WSS verification', () => {
     expect(result.reach).toBe('private');
     expect(result.https).toBe('https://host.lan:12001');
   });
-  it('explains reachability in plain words and wires the real probe, not operator runbooks', () => {
+  it('wires the real probe and keeps the operator help behind disclosures', () => {
     const schema = JSON.stringify(hostingReachabilityStep);
     for (const phrase of [
       'hostingVerifyReachability',
       'hostingReachabilityOutcome',
       'hostingReachabilityPrivate',
       'Verify HTTPS and WSS',
-      'private address cannot be published',
+      'private address can’t be published',
+      'How to make this host reachable',
+      'What the check proves',
+      'Email for hosted users',
+      // Each help body sits in a `$if` on its toggle, so it renders only when opened.
+      'local.hostingHelpReach',
+      'local.hostingHelpCheck',
+      'local.hostingHelpEmail',
+      'cloudflared tunnel --url http://127.0.0.1:12000',
+      '--tls-cert-file /path/fullchain.pem --tls-key-file /path/privkey.pem --tls-port 12001',
+      'runtime.tlsDomain',
+      'SMTP',
     ])
       expect(schema).toContain(phrase);
-    for (const jargon of [
-      'SMTP',
-      'custody',
-      'tunnel',
-      'cloudflared',
-      'runtime.tlsDomain',
-      'tls-cert-file',
-      'Index listing',
-      'Owner-only',
-    ])
-      expect(schema).not.toContain(jargon);
     expect(schema).not.toContain('hostingWizardContinue');
   });
 });

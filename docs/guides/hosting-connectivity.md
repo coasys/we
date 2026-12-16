@@ -34,7 +34,7 @@ its host is loopback, `0.0.0.0/8`, multicast or reserved (224.0.0.0 and up), RFC
 else is `public`.
 
 A private result verifies normally and the wizard says the host is reachable on the private
-network only — people outside it cannot connect. **Save verified URL to index profile** stays
+network only — people outside it cannot connect. **List this host** stays
 disabled, and the index client refuses to publish a private URL: the index lists public hosts
 only. Classification reads the address's host text, not where it resolves — a browser cannot see
 that a public-looking name points at a private IP, so `public` is a statement about the name, not
@@ -127,8 +127,8 @@ and executor certificate reload/restart as required by that version. Verify
 
 ## Updating the index endpoint
 
-After successful verification, a signed-in verified index account can press **Save verified URL to
-index profile** after entering a recognizable public name, description and optional coarse location.
+After successful verification, a signed-in verified index account can press **List this host**
+after entering a recognizable public name, description and optional coarse location.
 This sends authenticated `PUT /hosts/:id` with multipart `url`, `name`, `description` and `location`,
 using the in-memory index session. Existing directory rates/models and profile image are untouched;
 the deployed index rejects explicit empty model arrays and zero-priced rates. Executor prices
