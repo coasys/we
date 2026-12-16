@@ -497,6 +497,18 @@ describe('layout travel — the camera', () => {
 
     expect(engine.viewport.get().x).not.toBe(before.x);
   });
+
+  it('tells a reader of the view region when a fit lands at once, with no travel', async () => {
+    const engine = await started();
+    const heard: string[] = [];
+    engine.subscribe((reason) => heard.push(reason));
+
+    engine.setSpec({ seeds: { source: 'test' }, layout: { type: 'away' } });
+    engine.relayout({ fit: true });
+
+    // The camera moved with no tween to announce it, so the positions notice alone left the region stale.
+    expect(heard).toContain('viewport');
+  });
 });
 
 /**

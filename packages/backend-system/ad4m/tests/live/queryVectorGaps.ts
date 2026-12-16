@@ -44,6 +44,8 @@ export const EXECUTOR_QUERY_VECTORS: Record<string, string> = {
     'with no `limit` the executor sorts in memory, and `sort_instances` reverses the whole comparison for `desc`, the rule that puts no value last included, so a record with no value comes first; the SPARQL sort, taken with a `limit`, keeps it last both ways (ad4m-issue:desc-null-order)',
   'query.core.projection-first':
     "a projection's `order` honours only `id`/`base` and drops any other key, so `stars` is ignored and the member returned is whichever SPARQL yields first (build_projection_order_clause; coasys/ad4m#1417)",
+  'query.traversal.scope-levels-through-types':
+    'a `levels` walk asks each level for records of the queried class alone (`walk_levels`), so it stops at the first record of another class and its bound does not count it; a transitive walk is a property path and goes through (ad4m-issue:levels-through-classes)',
 };
 
 export const QUERY_VECTOR_GAPS: Record<string, string> = { ...REFUSED_QUERY_VECTORS, ...EXECUTOR_QUERY_VECTORS };

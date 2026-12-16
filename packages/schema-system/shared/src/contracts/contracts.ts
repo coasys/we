@@ -10,13 +10,15 @@ const INVOLVEMENT_KIND_ROWS =
   "{ id: string, slug: string, name: string, semantic: 'responsible' | 'reviewing' | 'committed' | 'interested' | 'declined', reflexive: boolean, appliesTo: string[], icon: string, color: string, retired: boolean }[]";
 
 /** A move asked for and not made yet, as a run lists it. */
-const PROPOSAL = '{ to: string, approvers: string[], askedAt?: number, note?: string }';
+const PROPOSAL =
+  '{ to: string, approvers: string[], rejecters?: string[], abstainers?: string[], askedAt?: number, note?: string }';
 
 /** One record going through a workflow, as the backend reports it. */
 const RUN = `{ record: string, state: string | null, since?: number, lastActivity?: number, waiting: ${PROPOSAL}[], stalled: boolean }`;
 
-/** A move asked for, as a record's own view of it reads: where to, who agreed, how many it needs. */
-const ASK = '{ to: string, toLabel: string, approvers: string[], needs: number, note: string, mine: boolean }';
+/** A move asked for, as a record's own view of it reads: where to, who agreed, who is against, how many it needs. */
+const ASK =
+  '{ to: string, toLabel: string, approvers: string[], rejecters: string[], needs: number, note: string, mine: boolean }';
 
 /** A step of a workflow, as its detail draws it. */
 const STEP =
@@ -211,7 +213,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'view-state',
     namespace: 'viewState',
-    version: '0.2.0',
+    version: '0.4.0',
     title: 'View state',
     description:
       'What the person is looking at that is not the address and is never stored in a space: the panels a template declared, which of them are open and with what, scrolling to something, and named clocks. Every host that draws a template has these, a phone and a page rendered once included.',
@@ -260,6 +262,35 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         events: ['panels'],
       },
       {
+        path: 'viewState.dragPanel',
+        kind: 'action',
+        group: 'view-state',
+        args: [
+          { name: 'panelId', type: 'string' },
+          { name: 'inputs', type: 'object', optional: true },
+          { name: 'pointer', type: '{ x: number, y: number, pointerId?: number }' },
+          { name: 'options', type: '{ key?: string, title?: string }', optional: true },
+        ],
+        description:
+          'Takes an instance out by the pointer that is dragging it. Nothing opens while the pointer is held: the snap guides and an outline show where it would go, and the instance is opened as `openPanel` does at the snap point or lane edge under the pointer when it is released there. Released over none, or cancelled, nothing opens. An instance already open with these inputs is moved, not opened again. Only while a press is held. Answers when the pointer is let go: the instance id, or an empty string where nothing opened.',
+        ambient: true,
+        events: ['panels'],
+      },
+      {
+        path: 'viewState.revealPanel',
+        kind: 'action',
+        group: 'view-state',
+        args: [
+          { name: 'panelId', type: 'string' },
+          { name: 'inputs', type: 'object', optional: true },
+          { name: 'options', type: '{ key?: string }', optional: true },
+        ],
+        description:
+          'Brings forward the instance `openPanel` opened with these inputs, and answers its id; answers an empty string, and does nothing, where none is open.',
+        ambient: true,
+        events: [],
+      },
+      {
         path: 'viewState.closePanel',
         kind: 'action',
         group: 'view-state',
@@ -282,9 +313,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         kind: 'state',
         group: 'view-state',
         shape:
-          'Record<string, { at: number | null, atIso: string, atLabel: string, from: number | null, to: number | null, progress: number, playing: boolean, speed: number, loop: boolean, canPlay: boolean }>',
+          'Record<string, { at: number | null, atIso: string, atLabel: string, from: number | null, to: number | null, progress: number, playing: boolean, speed: number, loop: boolean, canPlay: boolean, viewFrom: number | null, viewFromIso: string, viewTo: number | null, viewToIso: string }>',
         description:
-          'Named clocks: a moment being looked at and the playback that moves it. Everything naming a clock follows the same one. `at` is milliseconds since 1970, or null for "show everything".',
+          'Named clocks: a moment being looked at and the playback that moves it. Everything naming a clock follows the same one. `at` is milliseconds since 1970, or null for "show everything". `viewFrom`/`viewTo` are the range in view — what a timeline is scrolled to, and what layers following the view draw — or null when nothing has narrowed it.',
         events: ['clock'],
       },
       {
@@ -370,11 +401,52 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
           { name: 'name', type: 'string' },
           {
             name: 'settings',
-            type: '{ from?: number | string, to?: number | string, speed?: number, duration?: number | string, rate?: number, loop?: boolean }',
+            type: '{ from?: number | string, to?: number | string, speed?: number, duration?: number | string, rate?: number, loop?: boolean, viewFrom?: number | string | null, viewTo?: number | string | null }',
           },
         ],
         description:
-          'Sets several things at once: a fixed range, how long the whole range takes to play, or a fixed pace (`rate` 1 is real time).',
+          'Sets several things at once: a fixed range, how long the whole range takes to play, a fixed pace (`rate` 1 is real time), or the range in view.',
+        ambient: true,
+        events: ['clock'],
+      },
+      {
+        path: 'viewState.setView',
+        kind: 'action',
+        group: 'view-state',
+        args: [
+          { name: 'name', type: 'string' },
+          { name: 'from', type: 'number | string | null' },
+          { name: 'to', type: 'number | string | null' },
+        ],
+        description:
+          'Shows that range — milliseconds or ISO dates, either order — on everything following the clock; null for either clears it, and followers show everything again. Not kept inside the playing range, and the moment does not move.',
+        ambient: true,
+        events: ['clock'],
+      },
+      {
+        path: 'viewState.zoomView',
+        kind: 'action',
+        group: 'view-state',
+        args: [
+          { name: 'name', type: 'string' },
+          { name: 'factor', type: 'number' },
+          { name: 'around', type: 'number | string | null', optional: true },
+        ],
+        description:
+          'Zooms the range in view: 2 shows twice as long, 0.5 half as long, keeping `around` in place (by default the moment, else the middle). With no view yet it zooms the playing range; never narrower than a second.',
+        ambient: true,
+        events: ['clock'],
+      },
+      {
+        path: 'viewState.panView',
+        kind: 'action',
+        group: 'view-state',
+        args: [
+          { name: 'name', type: 'string' },
+          { name: 'by', type: 'number | string' },
+        ],
+        description:
+          'Moves the range in view later by milliseconds or a span (`"7d"`), earlier when negative (`"-7d"`). Does nothing with no view.',
         ambient: true,
         events: ['clock'],
       },
@@ -790,7 +862,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'space-settings',
     namespace: 'spaceSettings',
-    version: '0.5.0',
+    version: '0.6.0',
     title: 'Space settings',
     description:
       'The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. What every member sees is data: the space’s own record (its name, pictures and defaults, read as `currentSpace`) and its rules (`policy`), changed by the space’s operations. What only this person sees is the host’s: the sections and modules they hide and their own module settings.',
@@ -812,7 +884,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         group: 'navigation',
         shape: 'boolean',
         description:
-          'Whether this person administers the space on screen: they hold its `admin` role, or made it while nobody does; a personal space is its owner’s. The same answer the operations only an administrator may run check, under every set of rules — including rules nobody may change, or that give changing them to another role, since whether somebody may change the rules is a separate question (`can` with `Policy.edit`). Gate a settings control on it, not on who wrote a record.',
+          'Whether this person administers the space on screen: they hold its `admin` role, or made it while nobody does; a personal space is its owner’s. Where the backend does not enforce the space’s rules it is true for everybody in the space: to show whether they hold the `admin` role, read `spaceSettings.policy.roles`. The same answer the operations only an administrator may run check, under every set of rules — including rules nobody may change, or that give changing them to another role, since whether somebody may change the rules is a separate question (`can` with `Policy.edit`). Gate a settings control on it, not on who wrote a record.',
         events: ['space'],
       },
       {
@@ -831,9 +903,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         kind: 'state',
         group: 'navigation',
         shape:
-          '{ id: string, label: string, accepts: { subject: string, entity?: string, kind?: string }, options: { id: string, name: string, icon: string, entity?: string, kind?: string, editable: boolean, fromSpace: boolean }[], chosen: string }[]',
+          '{ id: string, label: string, accepts: { subject: string, entity?: string, kind?: string }, options: { id: string, name: string, icon: string, entity?: string, kind?: string, editable: boolean, fromSpace: boolean }[], recordOptions?: { id: string, name: string, icon: string, entity?: string, kind?: string, editable: boolean, fromSpace: boolean }[], chosen: string }[]',
         description:
-          "The view slots (`$viewSlot`) of the space template on screen, each with the views that fit what it shows and the view the community chose for it: what a switcher beside a slot lists and the space’s settings offer. `chosen` is the community’s choice, empty for the template’s own; a reader’s own choice is the address’s (`navigation.params['view-<slot>']`), and the community’s changes through the space’s operation (`ops.core.setSlotView`). An option is `editable` where it can be changed where it is drawn, and `fromSpace` where it is the space’s own.",
+          "The view slots (`$viewSlot`) of the space template on screen, each with the views that fit what it shows and the view the community chose for it: what a switcher beside a slot lists and the space’s settings offer. `chosen` is the community’s choice, empty for the template’s own; a reader’s own choice is the address’s (`navigation.params['view-<slot>']`), and the community’s changes through the space’s operation (`ops.core.setSlotView`). An option is `editable` where it can be changed where it is drawn, and `fromSpace` where it is the space’s own. A slot that takes any record also has `recordOptions`: the views that draw one type of record (a work item’s page), each with its `entity`, which a list of views draws under that type’s shape. They are not choices for the slot, so `options` leaves them out.",
         events: ['space'],
       },
       {
@@ -891,9 +963,21 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         shape:
           '{ loaded: boolean, preset: string | null, format: number, permissions: object[], frozen: boolean, me: string | null, roles: string[], sentences: string[] }',
         description:
-          'The space on screen’s policy, as the host reads it for the viewing person: what `can({ policy, action, record })` decides from. `preset` names the preset it is exactly, or is null for one the community wrote; `permissions` are its rules as the space holds them; `roles` the roles the viewing person holds here; `sentences` each rule in the host’s words. It decides what to offer only; every write is judged again when it is made.',
+          'The space on screen’s policy, as the host reads it for the viewing person: what `canAt({ record })` — every action on a record, open or closed with why — and `can({ policy, action, record })` decide from. `preset` names the preset it is exactly, or is null for one the community wrote; `permissions` are its rules as the space holds them; `roles` the roles the viewing person holds here; `sentences` each rule in the host’s words. It decides what to offer only; every write is judged again when it is made.',
         events: ['policy'],
         freshness: { own: 'landed', peers: 'live' },
+        definedBy: 'policy/README.md',
+      },
+      {
+        path: 'spaceSettings.wirings',
+        kind: 'state',
+        group: 'space-settings',
+        shape:
+          "{ bundle: string, slots: { slot: string, kind: 'role' | 'part', hint: string, to?: string, uses: { workflow: string, state: string }[] }[] }[]",
+        description:
+          'Which of the space on screen’s roles and kinds of involvement fill each installed app’s slots — the names an app’s workflows count people by — one entry per app that declares any, read from the newest version of the app’s `Wiring` record. A role slot is filled by a role’s slug, a part slot by a kind of involvement’s; `to` is absent while a slot is unwired, and a step counting an unwired slot refuses every ask into it as `unwired`. `uses` lists the steps that count the slot. Changed only by whoever may take `Wiring.edit`.',
+        events: ['wiring'],
+        freshness: { own: 'landed', peers: 'on-visit' },
         definedBy: 'policy/README.md',
       },
     ],
@@ -913,6 +997,11 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         name: 'policy',
         changes: ['spaceSettings.policy'],
         description: 'The space’s policy changed, or a different space is on screen.',
+      },
+      {
+        name: 'wiring',
+        changes: ['spaceSettings.wirings'],
+        description: 'An app’s slots were wired again in this space, or a different space is on screen.',
       },
     ],
   },
@@ -1312,10 +1401,10 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'workflows',
     namespace: 'workflows',
-    version: '0.3.0',
+    version: '0.6.0',
     title: 'Workflows',
     description:
-      'The space’s workflows — rules over a record’s state, each a set of steps, the moves allowed between them and what entering a step takes (people agreeing, or something being there) — and the records going through them. Every workflow the space runs is read here, the one the host keeps from the space’s task states (`vocabulary.taskFlow`) included; which one a template shows is the template’s own state, read as `workflows.details[name]`, and laid out as lanes by the `workflowLanes` function. Whoever administers the space writes and removes a workflow (`save`, `remove`); putting one away is the operation `ops.core.setWorkflowArchived`. Asking for a move and agreeing with one are the same call (`move`): there is no separate approval.',
+      'The space’s workflows — rules over a record’s state, each a set of steps, the moves allowed between them and what entering a step takes (people agreeing, or something being there) — and the records going through them. Every workflow the space runs is read here, the one the host keeps from the space’s task states (`vocabulary.taskFlow`) included; which one a template shows is the template’s own state, read as `workflows.details[name]`, and laid out as lanes by the `workflowLanes` function. Whoever administers the space writes and removes a workflow (`save`, `remove`); putting one away is the operation `ops.core.setWorkflowArchived`. Asking for a move and agreeing with one are the same call (`move`): there is no separate approval. Voting against a move asked for, or abstaining, is `reject` or `abstain`; a person’s last vote on a move is the one that counts. A final step may call a declared operation when a record enters it (`onComplete`): the operation’s writes land with the move, as whoever’s ask completed it. An operation needing agreement runs as one of these: invoking it opens a run of the one-step workflow it is short for, apart from the record, and others agree through `move` on that run (`canAt()` names it).',
     definedBy: 'workflows/README.md',
     members: [
       {
@@ -1334,9 +1423,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         kind: 'state',
         group: 'content',
         shape:
-          "{ requirements: ('approvals' | 'evidence')[], enforcement: 'server' | 'peers', sealedEvidence: boolean, contention: 'stall' | 'first' } | null",
+          "{ requirements: ('approvals' | 'evidence' | 'consensus' | 'completion' | 'runs')[], enforcement: 'server' | 'peers', sealedEvidence: boolean, contention: 'stall' | 'first' } | null",
         description:
-          'What the backend holding the space can enforce, and how: the kinds of requirement it holds a step to, whether a rule holds against software that ignores it (`server`) or only on screens that apply it (`peers`), whether a move’s evidence is sealed, and what happens when two moves out of a step are both agreed (`stall`: neither happens until somebody withdraws; `first`: the earlier wins). Null without workflows. Fixed for the backend, so it promises no freshness.',
+          'What the backend holding the space can enforce, and how: the kinds of requirement it holds a step to (`consensus`: a step’s agreement may be a rule richer than a count — a ratio, a majority, everyone, no objection, or a combination; `completion`: a final step may call a declared operation whose writes land with the move; `runs`: a run may be opened apart from any record, as an operation needing agreement opens one for each invocation — without it, such an operation is refused when its bundle is installed), whether a rule holds against software that ignores it (`server`) or only on screens that apply it (`peers`), whether a move’s evidence is sealed, and what happens when two moves out of a step are both agreed (`stall`: neither happens until somebody withdraws; `first`: the earlier wins). Null without workflows. Fixed for the backend, so it promises no freshness.',
         events: ['workflows'],
       },
       {
@@ -1380,7 +1469,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         kind: 'state',
         loads: true,
         group: 'content',
-        shape: `Record<string, { name: string, label: string, hint: string, entities: string[], editable: boolean, archived: boolean, rule: 'next' | 'next-and-back' | 'any', definition: { name: string, entities: string[], hint?: string, states: { name: string, requires?: Record<string, unknown>[], hint?: string }[], transitions: { from: string, to: string, name?: string }[] }, steps: ${STEP}[], transitions: { from: string, to: string, fromLabel: string, toLabel: string }[], records: { id: string, record: string, title: string, kind: string, startedAt: string, state: string | null, stateLabel: string, stalled: boolean, waiting: ${ASK}[], walk: { name: string, label: string, at: 'done' | 'current' | 'ahead' }[], next: { name: string, label: string }[] }[], recordsStatus: ${READ_STATUS_SHAPE} }>`,
+        shape: `Record<string, { name: string, label: string, hint: string, entities: string[], editable: boolean, archived: boolean, rule: 'next' | 'next-and-back' | 'any', definition: { name: string, entities: string[], hint?: string, states: { name: string, requires?: Record<string, unknown>[], hint?: string, onComplete?: { call: string, args?: Record<string, unknown> } }[], transitions: { from: string, to: string, name?: string }[] }, steps: ${STEP}[], transitions: { from: string, to: string, fromLabel: string, toLabel: string }[], records: { id: string, record: string, title: string, kind: string, startedAt: string, state: string | null, stateLabel: string, stalled: boolean, waiting: ${ASK}[], walk: { name: string, label: string, at: 'done' | 'current' | 'ahead' }[], next: { name: string, label: string }[] }[], recordsStatus: ${READ_STATUS_SHAPE} }>`,
         description:
           'By name, every workflow not put away, once its definition is read: the definition as stored (what an editor opens it from, `workflowDraftOpen`), each step with what entering it takes in words, every move it allows (`transitions`), the sequence rule its moves follow (`next`: only forward, one step at a time; `next-and-back`: and one back; `any`: anywhere), and each record going through it, newest first, as a walk — the steps taken, the one it is at, the ones ahead — with what it is called, the moves waiting on it and where it may go next. How it is drawn as lanes is not state: `workflowLanes` lays a definition out. `recordsStatus` is the records’ read status.',
         events: ['workflows', 'runs'],
@@ -1435,7 +1524,35 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
           { name: 'note', type: 'string', optional: true },
         ],
         description:
-          "Asks for a record to move to a step, and ends as the ask came to: done once it has moved (or already stood there); pending with `why` `approvals` while it is recorded and short of agreement, `unconfirmed` while the engine has not answered (it usually carries on), `stalled` while two agreed moves wait for one to be withdrawn; refused with `why` `not-allowed` (no move from where it stands to there) or `unmet` (what the step asks to be there is not). Each carries `outcome`, the engine's own word (`moved`, `already-there`, `waiting`, `already-approved`, `slow`, …). The same call whether this person is first to ask or agreeing with somebody who did. A move through the task workflow that happens writes the task's state too; a board that also places the card does it in `onSuccess`.",
+          "Asks for a record to move to a step, and ends as the ask came to: done once it has moved (or already stood there); pending with `why` `approvals` while it is recorded and short of agreement, `unconfirmed` while the engine has not answered (it usually carries on), `stalled` while two agreed moves wait for one to be withdrawn, `held` when this ask agreed a move into a final step that calls an operation and completing it was refused to this person or the operation failed (`message` says which; the ask is recorded, and somebody who may complete it moves the record by asking); refused with `why` `not-allowed` (no move from where it stands to there) or `unmet` (what the step asks to be there is not). Each carries `outcome`, the engine's own word (`moved`, `already-there`, `waiting`, `already-approved`, `slow`, …). `record` may instead be a run opened apart from a record, as `canAt()` gives it (`run`), to agree with an invocation of an operation needing agreement. The same call whether this person is first to ask or agreeing with somebody who did, and it replaces any vote of theirs against the move. A task's state is read from its run once it has one, so a move through the task workflow writes nothing to the task; a board that also places the card does it in `onSuccess`, keeping the state (`keepState`).",
+        events: ['workflows', 'runs'],
+      },
+      {
+        path: 'workflows.reject',
+        definedBy: 'workflows/moves.md#voting-against',
+        kind: 'action',
+        group: 'content',
+        args: [
+          { name: 'workflow', type: 'string' },
+          { name: 'record', type: 'string' },
+          { name: 'to', type: 'string' },
+        ],
+        description:
+          "Votes against a move somebody has asked for, as this person's last vote on it: an ask of theirs for the same move goes. Ends pending with `why` `approvals` once recorded; refused with `why` `not-asked` when nobody has asked for that move, or by the space's rules, which judge it as a vote (`<workflow>.<step>.vote`). Never moves the record. Whether a vote against stops a move is the step's rule: a count ignores it, a majority weighs it, `noVeto` is stopped by it.",
+        events: ['workflows', 'runs'],
+      },
+      {
+        path: 'workflows.abstain',
+        definedBy: 'workflows/moves.md#voting-against',
+        kind: 'action',
+        group: 'content',
+        args: [
+          { name: 'workflow', type: 'string' },
+          { name: 'record', type: 'string' },
+          { name: 'to', type: 'string' },
+        ],
+        description:
+          "Abstains on a move somebody has asked for — neither for nor against — as this person's last vote on it. As `reject` otherwise: an ask of theirs for the move goes, nobody having asked refuses `not-asked`, and it never moves the record.",
         events: ['workflows', 'runs'],
       },
       {
@@ -1448,7 +1565,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
           { name: 'record', type: 'string' },
         ],
         description:
-          'Takes back what this person asked for on the moves a record is waiting on. Never anybody else’s ask, nor a move that has happened.',
+          'Takes back every vote this person has on the moves a record is waiting on — for, against or abstaining. Never anybody else’s ask, nor a move that has happened.',
         events: ['workflows', 'runs'],
       },
       {
@@ -1793,10 +1910,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'shell.editView',
         kind: 'action',
         group: 'appearance',
-        ambient: true,
         args: [{ name: 'id', type: 'string' }],
         description:
-          'Opens the host’s editor on a stored view where the space draws it — the way back to one made for a slot. Answers whether it opened: a view that is not a stored copy (a built-in, a module’s) is not edited in place.',
+          'Opens the host’s editor on a view where the space draws it — the way back to one made for a slot. A built-in view or page (a module’s too) is first copied into the space and the copy edited (a section’s copy takes its place for every member; a slot’s page stays and its copy is a new view, shown in that slot for this reader); only whoever runs the space may. Answers whether it opened.',
         events: [],
       },
       {

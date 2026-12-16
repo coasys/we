@@ -295,6 +295,8 @@ export function createCallStore(deps: ModuleStoreDeps) {
     onDispose,
     callOnScreen,
     showCallOnScreen,
+    callPageOnScreen,
+    showCallPage,
     state,
     action,
   } = deps;
@@ -374,6 +376,10 @@ export function createCallStore(deps: ModuleStoreDeps) {
    * Closing is deliberately not routed through this: `closeStage` is how you leave the stage, not
    * how you reach it.
    */
+  const stageOnPage = (): boolean => {
+    const record = callRecord();
+    return !!record && callPageOnScreen?.() === record;
+  };
   const showStage = () => {
     setStageReveal(stageReveal() + 1);
     setVisible(true);
@@ -1740,7 +1746,11 @@ export function createCallStore(deps: ModuleStoreDeps) {
       whether to write; this only says which record, and which space it is in.
     */
     const record = callRecord();
-    if (record) showCallOnScreen?.(record, anchor?.datasetUri ?? uri);
+    if (record) {
+      // The call's own page, full screen, where the host can go there; otherwise just name it.
+      if (showCallPage) showCallPage(record, anchor?.datasetUri ?? uri);
+      else showCallOnScreen?.(record, anchor?.datasetUri ?? uri);
+    }
 
     controller = createMediaController({
       devices: mediaKernel
@@ -2382,15 +2392,25 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * declaration's `open` key. Module-owned because it is a fact about the call, not the screen:
      * `join` raises it and `teardown` lowers it, and the host reads rather than holds it.
      */
-    stageOpen: visible,
+    stageOpen: () => visible() && !stageOnPage(),
     /**
-     * Whether the tiles are hidden inside an open stage — the "Video" menu line's check.
+     * Whether the call's own page is on screen for this call. The page draws the stage in its middle,
+     * so the floating panel is closed (`stageOpen`) and its stand-in strip is not shown while this is
+     * true — never two copies of the video. Leaving the page with the call running turns it false and
+     * the floating stage comes back.
      *
-     * Unmarked, with `stageOpen`: plumbing a chrome-tier fragment reads, not state a template asks
-     * for — a space template hides a panel it does not own through `meta.panels`, never through
-     * this.
+     * Marked, as is every member the `stage` and `tile` parts read: a template places those parts on
+     * its own pages, and a part placed there sees only marked members. An unmarked one reads as
+     * missing, so the page drew an empty stage while the dock drew the same node whole.
      */
-    tilesHidden,
+    stageOnPage: state(
+      stageOnPage,
+      "Whether this call's own page is on screen. The page shows the stage, so the floating one is closed.",
+    ),
+    /**
+     * Whether the tiles are hidden inside the stage — the "Video" menu line's check.
+     */
+    tilesHidden: state(tilesHidden, 'Whether the pictures are hidden in the stage (the "Video" menu line is off).'),
     /**
      * The panel declaration's `reveal` — bumped by every way back to the call, so the host can
      * bring an open-but-out-of-sight stage forward. Unmarked, and never read into a schema: a
@@ -2423,7 +2443,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
       { ambient: true },
     ),
     arrangement: state(arrangement, 'The { columns, rows } the stage is currently laid out in.'),
-    setStageBox,
+    setStageBox: action(setStageBox, "Report the stage grid's measured { width, height }.", { ambient: true }),
     solo: state(solo, 'Whether the spotlight has the stage to itself, with everyone else hidden.'),
 
     /**
@@ -2436,21 +2456,21 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * Spotlight is not a span in the equal grid: tracks solved for N tiles of one size would make
      * the spotlight only ever two of them. The tracks are the spotlight's own.
      */
-    stageTemplate: (): string | undefined => {
+    stageTemplate: state((): string | undefined => {
       if (focusedId() === null) return undefined;
       if (solo()) return '1fr';
       const strip = stripLayout();
       const track = strip.scroll ? `${strip.tile}px` : '1fr';
       return strip.side ? `1fr ${strip.thickness}px` : `repeat(${strip.count}, ${track})`;
-    },
+    }, "The stage grid's column tracks while somebody has the spotlight; undefined otherwise."),
 
-    stageRows: (): string | undefined => {
+    stageRows: state((): string | undefined => {
       if (focusedId() === null) return undefined;
       if (solo()) return '1fr';
       const strip = stripLayout();
       const track = strip.scroll ? `${strip.tile}px` : '1fr';
       return strip.side ? `repeat(${strip.count}, ${track})` : `1fr ${strip.thickness}px`;
-    },
+    }, "The stage grid's row tracks while somebody has the spotlight; undefined otherwise."),
 
     /**
      * The picture box's own sizing.
@@ -2462,11 +2482,14 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * The container query is what makes that possible: `container-type: size` on the cell (see
      * `tileCells`) is what `100cqh` measures.
      */
-    pictureStyle: (): Record<string, string> => ({
-      'aspect-ratio': '16 / 9',
-      width: 'min(100%, calc(100cqh * 16 / 9))',
-      margin: 'auto',
-    }),
+    pictureStyle: state(
+      (): Record<string, string> => ({
+        'aspect-ratio': '16 / 9',
+        width: 'min(100%, calc(100cqh * 16 / 9))',
+        margin: 'auto',
+      }),
+      "A tile picture's 16:9 box styles.",
+    ),
 
     /**
      * Each participant's face, looked up by id exactly as their volatile flags are.
@@ -2477,10 +2500,13 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * blink out precisely when their avatar loaded, which is a strange enough symptom to be worth
      * naming twice.
      */
-    tileFaces: (): { id: string; image?: string; hash: string; name?: string }[] =>
-      tiles().map((entry) => ({ id: entry.id, ...faceOf(entry.did) })),
+    tileFaces: state(
+      (): { id: string; image?: string; hash: string; name?: string }[] =>
+        tiles().map((entry) => ({ id: entry.id, ...faceOf(entry.did) })),
+      "Each participant's face (picture, hash, name), by tile id.",
+    ),
 
-    tileCells: (): { id: string; style: Record<string, string | number> }[] => {
+    tileCells: state((): { id: string; style: Record<string, string | number> }[] => {
       const focus = focusedId();
       /*
         Where the spotlight sits in the tracks `stageTemplate` wrote.
@@ -2532,7 +2558,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
         if (entry.id === focus) return { id: entry.id, style: { ...cell, ...(focus ? spotlight : {}) } };
         return { id: entry.id, style: focus !== null && solo() ? hidden : cell };
       });
-    },
+    }, "Each tile's grid cell styles, by tile id."),
     /**
      * The box inside each tile that the picture is measured against.
      *
@@ -2545,7 +2571,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * `position: sticky` rather than anything measured per frame: the browser holds it against the
      * scroll for free, and the height it is held at is the one number the stage already reports.
      */
-    tilePins: (): { id: string; style: Record<string, string | number> }[] => {
+    tilePins: state((): { id: string; style: Record<string, string | number> }[] => {
       const focus = focusedId();
       const box = stageBox();
       const strip = stripLayout();
@@ -2558,7 +2584,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
         id: entry.id,
         style: entry.id === focus && !solo() && strip.scroll ? pinned : base,
       }));
-    },
+    }, "Each tile's picture box styles, by tile id; the spotlight's is pinned while the strip scrolls."),
 
     /**
      * Which way the stage scrolls, which is only ever the axis the strip runs along.
@@ -2567,14 +2593,14 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * box and the strip is one line. A stage that scrolled both ways would be hiding a bug rather
      * than offering a feature.
      */
-    stageOverflow: (): Record<string, string> => {
+    stageOverflow: state((): Record<string, string> => {
       if (focusedId() === null || solo()) return { overflow: 'hidden' };
       const strip = stripLayout();
       if (!strip.scroll) return { overflow: 'hidden' };
       return strip.side
         ? { 'overflow-y': 'auto', 'overflow-x': 'hidden' }
         : { 'overflow-x': 'auto', 'overflow-y': 'hidden' };
-    },
+    }, 'The stage grid overflow styles: it scrolls only along the strip, and only when the strip overflows.'),
 
     /**
      * True when this agent is in a call — the call bar's visibility condition, and the key
@@ -2714,6 +2740,13 @@ export function createCallStore(deps: ModuleStoreDeps) {
       // The call is somewhere else: take the user to it, and show it when they land. `returnToCall`
       // is left alone to be pure navigation — it is the bar's button, and the bar is already in the
       // call, so it has no business deciding whether the video is up.
+      // The call's own page is where the call is: the stage fills it, so going to the call is going there.
+      const record = callRecord();
+      if (record && showCallPage) {
+        showStage();
+        showCallPage(record, anchor?.datasetUri ?? datasetUri?.() ?? null);
+        return;
+      }
       if (callIsElsewhere()) {
         showStage();
         returnToCall();
@@ -2905,11 +2938,14 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * pictures are the only thing that answer:
      * `tilesHidden` gates the grid and nothing else, so the panel the menu lives in stays up.
      *
-     * Unmarked, with `closeStage` and `openStage`: the panel declaration names two of them and the
-     * bar's Video toggle calls the third, all at chrome tier. A space template opens the stage by
-     * declaring the panel in its `meta.panels`, which is the host's door, not this one.
+     * Marked, because the stage's own menu calls it wherever the stage is placed. `closeStage` and
+     * `openStage` stay unmarked: only the panel declaration names them, and a space template opens
+     * the stage by declaring the panel in its `meta.panels`, which is the host's door.
      */
-    toggleStage: () => setTilesHidden(!tilesHidden()),
+    toggleStage: action(
+      () => setTilesHidden(!tilesHidden()),
+      'Hide or show the pictures in the stage (the "Video" menu line). The controls stay.',
+    ),
     /** Put the video away. The panel declaration's `close`, so the titlebar has a way to dismiss it. */
     closeStage: () => setVisible(false),
 

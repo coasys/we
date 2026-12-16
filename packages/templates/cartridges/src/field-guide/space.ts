@@ -14,7 +14,7 @@ export const fieldGuideSpace: TemplateSchema & { id: string } = {
     icon: 'binoculars',
     requires: {
       catalogs: { core: '^1' },
-      contracts: { navigation: '^0.5', 'space-settings': '^0.5' },
+      contracts: { navigation: '^0.5', 'space-settings': '^0.6' },
       functions: { messages: '^0.1' },
     },
     // Its own words, in English and Welsh: the Levels group writes in both.

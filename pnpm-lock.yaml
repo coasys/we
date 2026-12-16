@@ -5,14 +5,11 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@coasys/ad4m': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556
-  '@coasys/ad4m-connect': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@0a6273b798110c1c9080326faa9c958d35b34556
+  '@coasys/ad4m': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124
+  '@coasys/ad4m-connect': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@33da2c095ad9aa4bb49b45c8e9426ce861e76124
   prettier: 3.9.10
   '@xmldom/xmldom': '>=0.9.12'
-  plist: '>=3.1.1'
-  '@capacitor/cli>plist': ^3.1.1
-  simple-plist>plist: ^3.1.1
-  native-run>plist: ^3.1.1
+  plist: ^3.1.1
   app-builder-lib: '>=26.15.0'
   brace-expansion@<1.1.18: '>=1.1.18'
   brace-expansion@>=4.0.0 <5.0.9: '>=5.0.9'
@@ -254,8 +251,8 @@ importers:
         version: 14.0.3
     devDependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -406,8 +403,8 @@ importers:
   apps/we-tauri:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124
       '@tauri-apps/api':
         specifier: 2.12.4
         version: 2.12.4
@@ -467,11 +464,11 @@ importers:
   apps/we-web:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124
       '@coasys/ad4m-connect':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@0a6273b798110c1c9080326faa9c958d35b34556
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@0a6273b798110c1c9080326faa9c958d35b34556
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@33da2c095ad9aa4bb49b45c8e9426ce861e76124
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@33da2c095ad9aa4bb49b45c8e9426ce861e76124
       '@we/app-shell':
         specifier: workspace:*
         version: link:../../packages/app-shell
@@ -586,6 +583,9 @@ importers:
       '@we/module-call':
         specifier: workspace:*
         version: link:../module-system/call
+      '@we/module-capture':
+        specifier: workspace:*
+        version: link:../module-system/capture
       '@we/module-feed':
         specifier: workspace:*
         version: link:../module-system/feed
@@ -616,6 +616,9 @@ importers:
       '@we/module-transcribe':
         specifier: workspace:*
         version: link:../module-system/transcribe
+      '@we/module-vis':
+        specifier: workspace:*
+        version: link:../module-system/vis
       prettier:
         specifier: 3.9.10
         version: 3.9.10
@@ -635,8 +638,8 @@ importers:
   packages/app-shell:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124
       '@solidjs/router':
         specifier: ^0.16.3
         version: 0.16.3(solid-js@1.9.18)
@@ -658,6 +661,9 @@ importers:
       '@we/block-solid':
         specifier: workspace:*
         version: link:../block-system/frameworks/solid
+      '@we/calendar':
+        specifier: workspace:*
+        version: link:../calendar
       '@we/clock':
         specifier: workspace:*
         version: link:../clock
@@ -694,6 +700,9 @@ importers:
       '@we/module-call':
         specifier: workspace:*
         version: link:../module-system/call
+      '@we/module-capture':
+        specifier: workspace:*
+        version: link:../module-system/capture
       '@we/module-feed':
         specifier: workspace:*
         version: link:../module-system/feed
@@ -724,6 +733,9 @@ importers:
       '@we/module-transcribe':
         specifier: workspace:*
         version: link:../module-system/transcribe
+      '@we/module-vis':
+        specifier: workspace:*
+        version: link:../module-system/vis
       '@we/optimism':
         specifier: workspace:*
         version: link:../optimism
@@ -769,6 +781,9 @@ importers:
       '@we/tokens':
         specifier: workspace:*
         version: link:../design-system/1-tokens
+      '@we/vis-solid':
+        specifier: workspace:*
+        version: link:../vis-system/frameworks/solid
       '@we/widgets':
         specifier: workspace:*
         version: link:../design-system/5-widgets
@@ -827,6 +842,9 @@ importers:
       '@we/e2e':
         specifier: workspace:*
         version: link:../e2e
+      '@we/template-cartridges':
+        specifier: workspace:*
+        version: link:../templates/cartridges
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -874,8 +892,8 @@ importers:
         version: link:../../query
     devDependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -925,6 +943,9 @@ importers:
       '@we/expressions':
         specifier: workspace:*
         version: link:../../schema-system/expressions
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
       jsonld:
         specifier: ^8.3.3
         version: 8.3.3(web-streams-polyfill@3.3.3)
@@ -1131,6 +1152,24 @@ importers:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
+
+  packages/calendar:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      '@we/cli':
+        specifier: workspace:*
+        version: link:../cli
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/cli:
     devDependencies:
@@ -1476,11 +1515,11 @@ importers:
   packages/e2e:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124
       '@coasys/ad4m-connect':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@0a6273b798110c1c9080326faa9c958d35b34556
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@0a6273b798110c1c9080326faa9c958d35b34556
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@33da2c095ad9aa4bb49b45c8e9426ce861e76124
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@33da2c095ad9aa4bb49b45c8e9426ce861e76124
       '@we/csp':
         specifier: workspace:*
         version: link:../csp
@@ -1803,6 +1842,37 @@ importers:
         specifier: ^5.0.5
         version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/module-system/capture:
+    dependencies:
+      '@we/backend-shared':
+        specifier: workspace:*
+        version: link:../../backend-system/shared
+    devDependencies:
+      '@we/cli':
+        specifier: workspace:*
+        version: link:../../cli
+      '@we/module-shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@we/module-testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@we/schema-kit':
+        specifier: workspace:*
+        version: link:../../schema-system/kit
+      '@we/schema-shared':
+        specifier: workspace:*
+        version: link:../../schema-system/shared
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/module-system/feed:
     dependencies:
       '@we/block-shared':
@@ -1837,8 +1907,8 @@ importers:
   packages/module-system/flux:
     devDependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124
       '@we/cli':
         specifier: workspace:*
         version: link:../../cli
@@ -2274,6 +2344,31 @@ importers:
         specifier: ^5.0.5
         version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/module-system/vis:
+    dependencies:
+      '@we/vis-core':
+        specifier: workspace:*
+        version: link:../../vis-system/core
+    devDependencies:
+      '@we/cli':
+        specifier: workspace:*
+        version: link:../../cli
+      '@we/module-shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@we/schema-shared':
+        specifier: workspace:*
+        version: link:../../schema-system/shared
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/optimism:
     devDependencies:
       '@types/node':
@@ -2518,6 +2613,9 @@ importers:
       '@we/expressions':
         specifier: workspace:*
         version: link:../expressions
+      '@we/query':
+        specifier: workspace:*
+        version: link:../../query
       '@we/reactivity':
         specifier: workspace:*
         version: link:../../reactivity-system/shared
@@ -2555,6 +2653,9 @@ importers:
 
   packages/templates/cartridges:
     dependencies:
+      '@we/calendar':
+        specifier: workspace:*
+        version: link:../../calendar
       '@we/schema-shared':
         specifier: workspace:*
         version: link:../../schema-system/shared
@@ -2672,6 +2773,71 @@ importers:
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/vis-system/core:
+    dependencies:
+      '@we/calendar':
+        specifier: workspace:*
+        version: link:../../calendar
+      '@we/expressions':
+        specifier: workspace:*
+        version: link:../../schema-system/expressions
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      '@we/cli':
+        specifier: workspace:*
+        version: link:../../cli
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/vis-system/frameworks/solid:
+    dependencies:
+      '@we/vis-core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@we/cli':
+        specifier: workspace:*
+        version: link:../../../cli
+      '@we/clock':
+        specifier: workspace:*
+        version: link:../../../clock
+      '@we/design-utils':
+        specifier: workspace:*
+        version: link:../../../design-system/utils
+      esbuild-plugin-solid:
+        specifier: ^0.6.0
+        version: 0.6.0(esbuild@0.28.2)(solid-js@1.9.18)
+      happy-dom:
+        specifier: ^21.0.4
+        version: 21.0.4
+      solid-js:
+        specifier: ^1.9.18
+        version: 1.9.18
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vite:
+        specifier: ^8.3.5
+        version: 8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1)
+      vite-plugin-solid:
+        specifier: ^2.11.15
+        version: 2.11.15(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
       vitest:
         specifier: ^5.0.5
         version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
@@ -2886,13 +3052,13 @@ packages:
     resolution: {integrity: sha512-ui0Rp2FR9H8QKsoR9iID/JZZbC7V8Kc6djewuFn7zXPlWa/cb4/vZ8ogIrRneZHFxh0vBrieYDaLeNn346bcEw==}
     engines: {node: '>=22.0.0'}
 
-  '@coasys/ad4m-connect@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@0a6273b798110c1c9080326faa9c958d35b34556':
-    resolution: {integrity: sha512-cDsZUaML+itElduvvwAPQCzejX5LhR+oMvvgBePDgpna4RiFBjx8a5kTEIfQrLUKrGmby7UcUaAY8H07uM32rQ==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@0a6273b798110c1c9080326faa9c958d35b34556}
-    version: 0.13.1-staging.28
+  '@coasys/ad4m-connect@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@33da2c095ad9aa4bb49b45c8e9426ce861e76124':
+    resolution: {integrity: sha512-cEJyIen1iluDuBFMnbl2yXrKH9plC+XriNgsmKys1xMn2zMjoehANFSGomzns+22Gxid0ki9YpA+YFoNyKcucw==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@33da2c095ad9aa4bb49b45c8e9426ce861e76124}
+    version: 0.13.1-staging.29
 
-  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556':
-    resolution: {integrity: sha512-tbeE/aD/5+mk7J7LB/A2LM9sA0xttByGn2VNioHMo9Xk++tHwSZ4cpRSDe/lye3OF8WYRDcCHiG+X6JZonfDJg==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556}
-    version: 0.13.1-staging.28
+  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124':
+    resolution: {integrity: sha512-81Cdkjhx1b+q4nS8uxIGSWTtNrLJ1vanFNe89aBT99HT+n4bnfJbmFBfXtwirB9EwKmQEoJoDTFzDSDncHx0VA==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124}
+    version: 0.13.1-staging.29
     engines: {node: '>=22'}
 
   '@codemirror/autocomplete@6.20.3':
@@ -6342,10 +6508,6 @@ packages:
     resolution: {integrity: sha512-ZIfcLJC+7E7FBFnDxm9MPmt7D+DidyQ26lewieO75AdhA2ayMtsJSES0iWzqJQbcVRSrTufQoy0DR94xHue0oA==}
     engines: {node: '>=10.4.0'}
 
-  plist@5.0.0:
-    resolution: {integrity: sha512-20N+g1DvMm/DFRbsvER7tT4wDryq0WunK7VMkDaiJcKNapAnUMkTsAnacFYf8n420F4Hf6/hefgmJRkMb1M0fg==}
-    engines: {node: '>=18'}
-
   postcss-cli@12.0.0:
     resolution: {integrity: sha512-57J2u1NuXuqGXftaK9JFEr/J3vtLzWpdN+RHs8GeeKUlvX7PU18VQJA57t0Rzf4CmbSfQApCwJIPrSFanQu5tQ==}
     engines: {node: '>=22'}
@@ -7826,14 +7988,14 @@ snapshots:
       '@cesium/engine': 26.4.0
       nosleep.js: 0.12.0
 
-  '@coasys/ad4m-connect@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@0a6273b798110c1c9080326faa9c958d35b34556':
+  '@coasys/ad4m-connect@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@33da2c095ad9aa4bb49b45c8e9426ce861e76124':
     dependencies:
       '@undecaf/barcode-detector-polyfill': 0.9.23
       '@undecaf/zbar-wasm': 0.9.16
       auto-bind: 5.0.1
       lit: 2.8.0
 
-  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@0a6273b798110c1c9080326faa9c958d35b34556':
+  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124':
     dependencies:
       '@holochain/client': 0.16.0
       base64-js: 1.5.1
@@ -8028,7 +8190,7 @@ snapshots:
       fs-extra: 10.1.0
       isbinaryfile: 4.0.10
       minimist: 1.2.8
-      plist: 5.0.0
+      plist: 3.1.1
     transitivePeerDependencies:
       - supports-color
 
@@ -8051,7 +8213,7 @@ snapshots:
       dir-compare: 4.2.0
       fs-extra: 11.4.1
       minimatch: 9.0.9
-      plist: 5.0.0
+      plist: 3.1.1
     transitivePeerDependencies:
       - supports-color
 
@@ -9227,7 +9389,7 @@ snapshots:
       lazy-val: 1.0.5
       minimatch: 10.2.6
       pkijs: 3.4.3
-      plist: 5.0.0
+      plist: 3.1.1
       proper-lockfile: 4.1.2
       resedit: 1.7.2
       semver: 7.7.4
@@ -11306,11 +11468,6 @@ snapshots:
     dependencies:
       '@xmldom/xmldom': 0.9.12
       base64-js: 1.5.1
-      xmlbuilder: 15.1.1
-
-  plist@5.0.0:
-    dependencies:
-      '@xmldom/xmldom': 0.9.12
       xmlbuilder: 15.1.1
 
   postcss-cli@12.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(yaml@2.9.1):

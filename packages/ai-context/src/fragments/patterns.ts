@@ -51,7 +51,7 @@ array, a missing model).
 **If the list filters on a search box**, say so instead of claiming the space is empty:
 
 \`\`\`json
-{ "$": "local.searchText ? 'No posts match your search.' : \"This space doesn't have any posts.\"" }
+{ "$": "local.searchText ? 'No posts match your search.' : 'This space has no posts.'" }
 \`\`\`
 
 ### A list with its empty state — hoist the query so the count is readable
@@ -65,19 +65,26 @@ array, a missing model).
     {
       "type": "$if",
       "props": {
-        "condition": { "$": "count(local.postRows)" },
+        "condition": { "$": "answered(local.postRowsStatus)" },
         "then": {
-          "type": "Grid",
-          "props": { "columns": 1, "gap": "400", "width": "100%" },
-          "children": [
-            {
-              "type": "$each",
-              "props": { "items": { "$": "local.postRows" }, "as": "post" },
-              "children": [{ "type": "Card", "children": ["…"] }]
-            }
-          ]
+          "type": "$if",
+          "props": {
+            "condition": { "$": "count(local.postRows)" },
+            "then": {
+              "type": "Grid",
+              "props": { "columns": 1, "gap": "400", "width": "100%" },
+              "children": [
+                {
+                  "type": "$each",
+                  "props": { "items": { "$": "local.postRows" }, "as": "post" },
+                  "children": [{ "type": "Card", "children": ["…"] }]
+                }
+              ]
+            },
+            "else": { "…": "the empty state above" }
+          }
         },
-        "else": { "…": "the empty state above" }
+        "else": { "type": "we-skeleton", "props": { "height": "140px", "width": "100%" } }
       }
     }
   ]
@@ -86,7 +93,9 @@ array, a missing model).
 
 Hoisting into \`$queries\` rather than leaving the query on the \`$each\` is what makes the count
 readable from outside the loop, and it means one subscription answers both branches — so the
-placeholder and the grid can never disagree about how many rows there are.
+placeholder and the grid can never disagree about how many rows there are. \`answered(local.postRowsStatus)\`
+is false until that query answers: the skeleton holds until then, so the empty state only ever says
+"answered, and empty".
 
 ### Gate / prompt page — an icon, what this is, and what to do about it
 
@@ -131,8 +140,7 @@ Each keeps a gutter between itself and the edge of the screen, so a modal on a p
 edge-to-edge. Do **not** write \`"width": "100%"\` beside a \`"maxWidth"\` — that is what \`size\`
 replaced, and \`100%\` of a viewport-wide host is the viewport.
 
-Without a size, \`[part='base']\` shrink-wraps to its widest line of text: a short confirmation comes
-out too narrow to read and a wordy one too wide, from the same rule. \`width\`/\`maxWidth\` still
+Without a size it is \`md\`. \`width\`/\`maxWidth\` still
 override \`size\` for the rare modal that genuinely needs its own number.
 
 ### Confirm dialog
@@ -147,13 +155,15 @@ confirmModal({
   title: 'Archive this workflow?',
   body: 'Its records keep going through it; it is not offered for anything new.',
   confirmLabel: 'Archive',
-  confirm: { $invoke: 'ops.core.setWorkflowArchived', args: [{ workflow: { $: 'workflow.name' }, archived: true }] },
+  confirm: { $invoke: 'ops.core.setWorkflowArchived', args: [{ space: { $: 'spaceSettings.currentSpace.id' }, workflow: { $: 'workflow.name' }, archived: true }] },
 })
 \`\`\`
 
-**Never in front of a delete.** The host asks before every destructive action a space template runs
-— \`record.delete\`, \`recordStore.deleteRecords\`, \`ops.core.deleteRecords\` and the rest —
-in its own words, saying what goes with it. Call one straight from the button. A dialog of your own
+**Never in front of a delete.** The host asks before a destructive action a space template runs
+— \`record.delete\`, \`ops.core.deleteRecords\`, \`ops.core.deleteRecords\` and the rest —
+in its own words, saying what goes with it. It does not ask before a delete of the space's content
+alone (cards, lines, notes, posts): a template may rewrite that content with no question already.
+Call one straight from the button. A dialog of your own
 in front of it is a second question about one click, and the validator warns about it.
 
 It returns the \`$if\` as well as the modal, and clears \`open\` from all three exits — the backdrop,
@@ -311,7 +321,7 @@ composed onto a canvas with its place — hands the tree to \`onSave\` as \`arg\
 (\`we-validate-schemas\` rejects \`onSave\` without \`onReady\`).
 
 **Taking a post back** is \`ops.core.deletePost\` with the post and its blocks, which needs no
-question: it removes only what the person wrote. It is refused (\`result.code\` is
+question: it removes only what the person wrote. It is refused (\`result.why\` is
 \`othersBuiltOnIt\`) when somebody else has replied to it, is on it, or reacted to something in it —
 then a moderator may delete it with \`ops.core.deleteRecords\`, which the host asks about. The kit's
 \`deletePost\` handler does both.
@@ -440,7 +450,7 @@ resolved once in the store so a template switches on one word. Add branches for 
 
 The \`$localState\` holding the display is a convenience: \`recordTypes.displays['Sighting']\` could be
 read in place each time. For a feed of *mixed* types, index by the row instead —
-\`recordTypes.displays[row.type]\` — and the same card draws every kind of record the space holds.
+\`recordTypes.displays[row.__subjectClass]\` — and the same card draws every kind of record the space holds.
 
 **A picture held by relation.** A community model carries its photo as a relation to an
 \`ImageBlock\` rather than as a string, so \`display.media\` is empty and \`display.mediaRelation\`
@@ -482,7 +492,7 @@ unresolved id does not widen it to every image in the space:
       "type": "AvatarStack",
       "props": {
         "avatars": { "$": "identity.memberDids.map(d, { image: find(identity.profiles, { did: d }).avatar, hash: d })" },
-        "max": 5, "size": "sm", "ring": "0 0 0 2px var(--we-ring-color)"
+        "max": 5, "size": "sm"
       }
     },
     {
@@ -609,6 +619,116 @@ hero, a chapter opener, a landing page. It fills its box, so it goes behind cont
   grabbed and thrown. Only where nothing in front of it needs the clicks.
 - **Reduced motion is handled:** for somebody who asked for less motion it draws one still frame
   and moves only in answer to input. It also stops while off-screen.
+
+### A drawn mark — we-shape
+
+\`we-shape\` draws paths, circles and rectangles in its own coordinates (\`viewBox\`, default
+\`0 0 100 100\`), scaled to its box: a logo mark, a seal, a badge, a corner glyph. Colours are
+roles or palette positions, so the theme reaches it.
+
+\`\`\`json
+{
+  "type": "we-shape",
+  "props": {
+    "width": "48px",
+    "aspectRatio": "1",
+    "label": "Circle with a dot",
+    "marks": [
+      { "cx": 50, "cy": 50, "r": 48, "stroke": "text", "strokeWidth": 4 },
+      { "cx": 50, "cy": 50, "r": 4, "fill": "text" }
+    ]
+  }
+}
+\`\`\`
+
+- **A mark is a circle (\`r\`), a rectangle (\`width\` + \`height\`) or a path (\`d\`).** Unset fill
+  is the element's \`color\`; a mark with only a stroke is not filled.
+- **Give it a size.** \`width\` with \`aspectRatio\` matching the viewBox.
+- **\`marks\` can be an expression**, so the drawing can follow data — a choice by \`hash(name, n)\`,
+  a list filtered by a count — but every coordinate is written out: nothing computes geometry.
+- No \`label\`, and it is decoration, hidden from screen readers.
+
+### Sized in its own width — containerUnits
+
+\`containerUnits: true\` makes a box the one \`cqw\` measures inside it. Then a card's corner marks, its
+type and its padding can be written as shares of the card (\`"width": "25cqw"\`, \`"fontSize": "8.4cqw"\`)
+and the whole card scales as one piece; a smaller copy nested inside lays itself out by the same
+rule. The box's width must come from outside (a grid track, \`width\`).
+
+### One at a time, or all at once — Deck
+
+A \`Deck\` holds a finite set of items (each top-level child is one): a **spread** lays them in a
+grid to scan, a **stack** shows one at a time to swipe, arrow-key or step through, with "n of N".
+It stops at the last item and says \`endText\` — a deck always ends.
+
+\`\`\`json
+{
+  "type": "Deck",
+  "props": { "view": "stack", "endText": "That's all of them.", "label": "Your cards" },
+  "children": [
+    { "type": "$each", "props": { "items": { "$": "local.cards" }, "as": "card" }, "children": ["…one item…"] }
+  ]
+}
+\`\`\`
+
+- Without \`view\` it has its own Spread / One at a time control; with \`view\` and \`showViewToggle: false\`
+  the template owns the switch (a link, a segmented control).
+- \`onMove\` and \`onEnd\` receive \`{ index, count, atEnd }\`. Moving on pauses any recording or film
+  playing in the item left behind.
+- A card face for its items: the kit's \`cardFace\` (an A-series index card with four corner slots,
+  face down, a header rule for unread) and \`stampFrame\` (a perforated frame for a card drawn small).
+
+### Write, speak, film or attach — CaptureBar and the capture module
+
+A \`CaptureBar\` is one bar like a messaging app's composer: a paperclip, a field and one button. Hold
+the button to speak and let go to send, flick up to lock (then the arrow or Cancel), slide left to
+cancel, tap to film; typing turns it into the arrow that sends words. It records nothing: it emits
+events and draws what it is given. The capture module (\`modules.capture.*\`) is the recorder and the
+offline outbox — wire one to the other, and say with \`submit\` what record each capture becomes.
+
+\`\`\`json
+{
+  "type": "CaptureBar",
+  "props": {
+    "placeholder": "Message",
+    "maxMs": 90000,
+    "momentMs": 90000,
+    "recording": { "$": "modules.capture.recording" },
+    "locked": { "$": "modules.capture.locked" },
+    "elapsedMs": { "$": "modules.capture.elapsedMs" },
+    "levels": { "$": "modules.capture.levels" },
+    "notice": { "$": "modules.capture.error" },
+    "onVoiceStart": { "$invoke": "modules.capture.start", "args": [{ "maxMs": 90000, "momentMs": 90000, "submit": { "parent": { "id": { "$": "record.id" }, "relation": "children" } } }] },
+    "onVoiceLock": { "$invoke": "modules.capture.lock" },
+    "onVoiceSend": { "$invoke": "modules.capture.send" },
+    "onVoiceCancel": { "$invoke": "modules.capture.cancel" },
+    "onFiles": { "$invoke": "modules.capture.attach", "args": [{ "$": "event" }, { "submit": { "parent": { "id": { "$": "record.id" }, "relation": "children" } } }] },
+    "onWords": { "$invoke": "record.create", "args": ["TextBlock", { "text": { "$": "event.text" } }] }
+  }
+}
+\`\`\`
+
+- \`kinds\` limits what the bar takes: \`text\`, \`voice\`, \`video\`, \`photo\`, \`file\` (default all). A comment
+  box that forbids media is \`["text"]\`; a photo logger is \`["photo"]\` (the paperclip opens the camera
+  on a phone, a file chooser on a laptop); a voice-only answer is \`["voice"]\`.
+- \`onWords\` receives \`{ text }\`, \`onFiles\` \`{ files, kind }\`; the voice events receive nothing. The bar
+  writes no record — the template does, for words directly and for media through \`submit\`.
+- \`submit\` (on \`start\` and \`attach\`): \`entity\` and \`fields\` (default \`AudioBlock\` for voice,
+  \`ImageBlock\` for a photo, \`FileBlock\` for a film or file), \`fileField\` (where the address goes),
+  \`parent\`, \`topLevel\`, or \`update: { entity, id, field }\` to put the file in a record that exists.
+- Every capture waits in \`modules.capture.items\` (\`status\`: draft, queued, uploading, landed, failed;
+  \`progress\`, \`takenAt\`, \`place\` from a photo's EXIF) until it lands, across reloads. An interrupted
+  recording comes back as a draft; \`retry(id)\` sends it, \`discard(id)\` lets it go. The module's
+  Outbox panel lists them.
+- Children are drawn before the paperclip and hidden while recording — a switch, a picker.
+- Give \`maxMs\` to \`start\` as well as to the bar: the store stops the recording at its length itself,
+  while the bar's own send at the length comes from no press and is refused by the gesture gate.
+- \`CapturePad\` is the bar's button at any size, drawn by its children: a large sign to hold and speak.
+  It takes \`kinds\` (\`voice\`, \`video\`, \`photo\`, \`file\`), \`recording\`, and the same voice events and
+  \`onFiles\`. A tap does the first kind that is not \`voice\`. Never draw a large microphone that is not
+  a pad: people press it.
+- \`modules.capture.laps\` and \`lapProgress\` count the moments a recording has filled, for a sign that
+  fills as somebody speaks.
 
 ### Titled section on a card
 

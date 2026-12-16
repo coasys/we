@@ -65,6 +65,7 @@ export const layoutKeys = [
   'maxWidth',
   'maxHeight',
   'aspectRatio',
+  'containerUnits',
   'position',
   'top',
   'right',
@@ -77,6 +78,7 @@ export const layoutKeys = [
   'overflowY',
   'scrollbarWidth',
   'scrollbarGutter',
+  'zoom',
   ...marginKeys,
 ] as const;
 
@@ -136,6 +138,7 @@ export const typographyKeys = [
   'letterSpacing',
   'textDecoration',
   'textTransform',
+  'fontStretch',
   'whiteSpace',
   'overflowWrap',
 ] as const;
@@ -958,6 +961,7 @@ export const HOST_LAYOUT_SPECS: PropSpec[] = [
   ['max-width', 'max-width'],
   ['max-height', 'max-height'],
   ['aspect-ratio', 'aspect-ratio'],
+  ['container-type', 'container-type'],
   ['position', 'position'],
   ['top', 'top'],
   ['right', 'right'],
@@ -1027,6 +1031,7 @@ export const BASE_LAYOUT_SPECS: PropSpec[] = [
   ['overflow-y', 'overflow-y', 'var({p}overflow)'],
   ['scrollbar-width', 'scrollbar-width'],
   ['scrollbar-gutter', 'scrollbar-gutter'],
+  ['zoom', 'zoom'],
 ];
 
 export const BASE_FLEX_SPECS: PropSpec[] = [
@@ -1048,6 +1053,7 @@ export const BASE_TYPOGRAPHY_SPECS: PropSpec[] = [
   ['letter-spacing', 'letter-spacing'],
   ['text-decoration', 'text-decoration'],
   ['text-transform', 'text-transform'],
+  ['font-stretch', 'font-stretch'],
   ['white-space', 'white-space'],
   /*
     Text breaks rather than pushing its container off the screen — the design system's answer, not
@@ -1458,6 +1464,7 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.letterSpacing) style['letter-spacing'] = tokenVar('letter-spacing', props.letterSpacing);
   if (props.textDecoration) style['text-decoration'] = props.textDecoration;
   if (props.textTransform) style['text-transform'] = props.textTransform;
+  if (props.fontStretch) style['font-stretch'] = props.fontStretch;
   if (props.whiteSpace) style['white-space'] = props.whiteSpace;
   if (props.overflowWrap) style['overflow-wrap'] = props.overflowWrap;
 
@@ -1480,6 +1487,7 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.maxWidth) style['max-width'] = props.maxWidth;
   if (props.maxHeight) style['max-height'] = props.maxHeight;
   if (props.aspectRatio) style['aspect-ratio'] = props.aspectRatio;
+  if (props.containerUnits) style['container-type'] = 'inline-size';
   const { main, cross } = mapFlexAxes(props, props.reverse ? `${direction}-reverse` : direction);
   if (main !== undefined) style['justify-content'] = main;
   if (cross !== undefined) style['align-items'] = cross;
@@ -1489,6 +1497,7 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.overflowY) style['overflow-y'] = props.overflowY;
   if (props.scrollbarWidth) style['scrollbar-width'] = props.scrollbarWidth;
   if (props.scrollbarGutter) style['scrollbar-gutter'] = props.scrollbarGutter;
+  if (props.zoom !== undefined) style.zoom = String(props.zoom);
   if (props.zIndex !== undefined) style['z-index'] = zIndexVar(props.zIndex);
   if (props.position) style.position = props.position;
   // Offsets resolve space tokens, like margin and padding do. They were raw passthrough, which

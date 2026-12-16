@@ -6,6 +6,7 @@
  * through are stand-ins that record.
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
+import type { WorkflowDefinition } from '@we/backend-shared';
 import { BundleListing, type DatasetProxy } from '@we/entities';
 import type { ReactivityPort, Setter } from '@we/reactivity';
 import { newSigner, signWork, type TemplateSchema } from '@we/schema-shared';
@@ -17,6 +18,7 @@ import { createTestPlatform, type TestPlatform } from '../src/shared/platform/te
 import { provideSeed } from '../src/shared/seedRegistry';
 import { type BundleSpaceRow, type BundleStore, createBundleStore } from '../src/shared/stores/BundleStore';
 import { createHostPrompts } from '../src/shared/stores/prompts';
+import { type SpaceFillers, wiringFor } from '../src/shared/wiring';
 import { reactivityPorts } from './support/engines';
 
 provideSeed({ name: 'test', modules: [] } as never);
@@ -51,6 +53,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
   let toasts: string[];
   let written: string[];
+  let writtenTemplates: TemplateSchema[];
+  let refreshes: string[];
   let settingsWrites: unknown[];
   let platform: TestPlatform;
   let files: FileTable;
@@ -58,7 +62,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let setLibrary: Setter<TemplateSchema[]>;
 
   function mount(
-    options: { marketplace?: DatasetProxy; space?: SpaceFacts; signer?: Awaited<ReturnType<typeof newSigner>> } = {},
+    options: {
+      marketplace?: DatasetProxy;
+      space?: SpaceFacts;
+      signer?: Awaited<ReturnType<typeof newSigner>>;
+      spaces?: BundleSpaceRow[];
+      /** The id of the space on screen, if any. */
+      onScreen?: string;
+      /** Whether this agent may set each space up for an app, by its id: as offered, and at the press. */
+      mayInstall?: Record<string, { offered: boolean | null; now: boolean }>;
+      /** The space's roles and kinds of involvement, which fill an app's slots of the same name. */
+      fillers?: SpaceFillers;
+      /** Every workflow installed into a space, as the port was handed it. */
+      installs?: WorkflowDefinition[];
+    } = {},
   ): BundleStore {
     let store!: BundleStore;
     const [loading, writeLoading] = reactivity.signal(true);
@@ -68,7 +85,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       // The app in use is one of this agent's own, so there is something worth keeping for a reload.
       appTemplateId: 'kept',
     });
-    const [spaces] = reactivity.signal<BundleSpaceRow[]>([]);
+    const [spaces] = reactivity.signal<BundleSpaceRow[]>(options.spaces ?? []);
     setLoading = writeLoading;
     setLibrary = writeLibrary;
     disposers.push(
@@ -79,18 +96,34 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           prompts: createHostPrompts(reactivity),
           files,
           toasts: { success: (message) => toasts.push(message), error: (message) => toasts.push(message) },
-          policyStore: { governance: () => Promise.resolve(null) },
+          workflowStore: { refreshWorkflows: async () => void refreshes.push('list') },
+          policyStore: {
+            governance: () => Promise.resolve(null),
+            mayOffer: (id, action) =>
+              action === 'Bundle.install' ? (options.mayInstall?.[id]?.offered ?? false) : false,
+            may: (id, action) =>
+              Promise.resolve(action === 'Bundle.install' && (options.mayInstall?.[id]?.now ?? false)),
+            wireApp: (_id, app) =>
+              Promise.resolve({
+                entries: wiringFor(app.slots, app.workflows, options.fillers ?? { roles: [], kinds: [] }),
+                problems: [],
+              }),
+          },
           sessionStore: {
             me: () => ({ id: DID, did: DID }),
-            backendPorts: () => (options.signer ? ({ signer: options.signer } as never) : null),
+            backendPorts: () =>
+              ({
+                ...(options.signer ? { signer: options.signer } : {}),
+                workflows: { install: async (_dataset: unknown, w: WorkflowDefinition) => options.installs?.push(w) },
+              }) as never,
             ownDids: () => [DID],
           },
           spaceFacts: () => options.space ?? null,
           datasetStore: {
             marketplaceDataset: () => (options.marketplace ? ({ handle: options.marketplace } as never) : null),
             agentSettings: settings as never,
-            currentDataset: () => null,
-            datasets: () => [],
+            currentDataset: () => (options.onScreen ? ({ id: options.onScreen } as never) : null),
+            datasets: () => (options.spaces ?? []).map((space) => ({ id: space.id, handle: {} })) as never,
             async updateAgentSettings(updates) {
               settingsWrites.push(updates);
               setSettings({ ...reactivity.untrack(settings), ...updates });
@@ -102,6 +135,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             allTemplates: library,
             async writeLibraryTemplates(templates) {
               written.push(...templates.map((t) => `template:${t.id}`));
+              writtenTemplates.push(...templates);
               writeLibrary([...reactivity.untrack(library), ...templates]);
             },
             writeSpaceTemplates: async () => {},
@@ -142,6 +176,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     reactivity = makePort();
     toasts = [];
     written = [];
+    writtenTemplates = [];
+    refreshes = [];
     settingsWrites = [];
     platform = createTestPlatform();
     files = createFileTable(platform);
@@ -181,6 +217,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(files.take(token)).toBeUndefined();
   });
 
+  it('reads the space on screen’s flows again once setting it up has installed them', async () => {
+    const installs: WorkflowDefinition[] = [];
+    const store = mount({
+      spaces: [{ id: 'space-1', name: 'Launch', avatar: '', kind: 'personal' }],
+      onScreen: 'space-1',
+      mayInstall: { 'space-1': { offered: true, now: true } },
+      installs,
+    });
+    store.openSetUp('project-management');
+    await store.confirmSetUp();
+    // The Work flow is written, and the list the sidebar reads is asked again, after it.
+    expect(installs.map((flow) => flow.name)).toEqual(['Work']);
+    expect(refreshes).toEqual(['list']);
+  });
+
   it('installs through the template library and the settings, then says so', async () => {
     const store = mount();
     await store.installFromFile(fileOf(GARDEN));
@@ -193,6 +244,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     // Beside the deployment's own, which are built in.
     const fromFiles = () => store.installed().filter((entry) => entry.from === 'file');
     expect(fromFiles().map((entry) => entry.id)).toEqual(['garden']);
+    // Each entry says which views it brings, for a space's Social DNA to list them under it; a shell is not one.
+    expect(fromFiles()[0].views).toEqual([]);
+    expect(store.installed().every((entry) => Array.isArray(entry.views))).toBe(true);
 
     // The same file again changes nothing, and says so rather than offering a button.
     await store.installFromFile(fileOf(GARDEN));
@@ -203,6 +257,128 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(written).toContain('delete:garden--garden-shell');
     expect(fromFiles()).toEqual([]);
     expect(toasts.at(-1)).toBe('“Garden” removed');
+  });
+
+  it('installs the files a bundle carries as their bytes, and refuses one that leaves them out', async () => {
+    const picture = new TextEncoder().encode('a picture, or near enough');
+    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', picture))]
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    const data = btoa(String.fromCharCode(...picture));
+    const withPicture = {
+      ...GARDEN,
+      formatVersion: 4,
+      templates: [{ ...shell('garden-shell', 'Garden shell'), props: { src: `asset:sha256-${hash}` } }],
+      assets: { [hash]: { type: 'image/png', size: picture.length, data } },
+    };
+    const store = mount();
+    await store.installFromFile(fileOf(withPicture));
+    await store.confirmInstall();
+    expect(toasts).toEqual(['“Garden” installed']);
+    // Kept as the bytes, as a picture always was: no reference, no URL of this deployment's.
+    expect((writtenTemplates[0] as { props?: unknown }).props).toEqual({ src: `data:image/png;base64,${data}` });
+
+    // A file somebody shares cannot lean on a deployment's copy of its files.
+    const { data: _left, ...withoutBytes } = withPicture.assets[hash];
+    await store.installFromFile(fileOf({ ...withPicture, assets: { [hash]: withoutBytes } }));
+    expect(store.pendingInstall()).toBeNull();
+    expect(toasts.at(-1)).toContain('This file does not carry its bytes');
+  });
+
+  it('offers, and sets up, only the spaces whose rules let this agent set them up for an app', async () => {
+    const FIELD = {
+      ...GARDEN,
+      id: 'field',
+      name: 'Field',
+      recordTypes: [
+        {
+          name: 'Species',
+          manifest: {
+            version: '1',
+            entities: {
+              Species: {
+                extends: 'WeNode',
+                properties: { name: { type: 'string', predicate: 'we://shape/test/name' } },
+                relations: {},
+              },
+            },
+          },
+        },
+      ],
+    };
+    const row = (id: string): BundleSpaceRow => ({ id, name: id, avatar: '', kind: 'shared' });
+    const store = mount({
+      spaces: [row('ours'), row('theirs'), row('unread'), row('changed')],
+      mayInstall: {
+        ours: { offered: true, now: true },
+        theirs: { offered: false, now: false },
+        unread: { offered: null, now: false },
+        // The rules changed after the list was drawn: judged again at the press.
+        changed: { offered: true, now: false },
+      },
+    });
+    await store.installFromFile(fileOf(FIELD));
+    expect(store.pendingInstall()).toMatchObject({ needsSpace: true });
+    expect(store.spaceChoices().map((choice) => choice.id)).toEqual(['ours', 'changed']);
+    store.toggleSpace('ours');
+    store.toggleSpace('changed');
+    await store.confirmInstall();
+    expect(toasts.at(-1)).toContain('rules do not let you set it up for an app');
+  });
+
+  it('wires an app’s slots as a space is set up, and says which wait to be wired', async () => {
+    const REVIEW = {
+      ...GARDEN,
+      formatVersion: 3,
+      id: 'review',
+      name: 'Review',
+      needsRoles: [{ slot: 'reviewer', hint: 'Who signs a piece off' }],
+      needsParts: [{ slot: 'reviewing', hint: 'The people reviewing a piece' }],
+      workflows: [
+        {
+          name: 'review',
+          entities: ['Note'],
+          states: [
+            { name: 'draft' },
+            { name: 'checked', requires: [{ kind: 'approvals', count: 1, from: { slot: 'reviewing' } }] },
+            { name: 'signed', requires: [{ kind: 'approvals', count: 1, from: { slot: 'reviewer' } }] },
+          ],
+          transitions: [
+            { from: 'draft', to: 'checked' },
+            { from: 'checked', to: 'signed' },
+          ],
+        },
+      ],
+    };
+    const installs: WorkflowDefinition[] = [];
+    const store = mount({
+      spaces: [{ id: 'ours', name: 'Ours', avatar: '', kind: 'shared' }],
+      mayInstall: { ours: { offered: true, now: true } },
+      // A kind of involvement of the part slot's name, and no role of the role slot's.
+      fillers: { roles: ['admin', 'editor'], kinds: ['reviewing'] },
+      installs,
+    });
+    await store.installFromFile(fileOf(REVIEW));
+    expect(store.pendingInstall()?.adds.join(' ')).toContain(
+      'Its workflows count 1 role (“reviewer”) and 1 part in a record (“reviewing”)',
+    );
+    store.toggleSpace('ours');
+    await store.confirmInstall();
+
+    const [review] = installs;
+    const from = (state: string) =>
+      review.states.find((s) => s.name === state)?.requires?.find((r) => r.kind === 'approvals')?.from;
+    expect(from('checked')).toEqual({
+      entity: 'Involvement',
+      agentField: 'agent',
+      where: { kind: 'reviewing' },
+      recordField: 'node',
+    });
+    // Never a role guessed for it: the slot stays one, which every engine reads as nobody.
+    expect(from('signed')).toEqual({ slot: 'reviewer' });
+    expect(toasts.at(-1)).toBe(
+      '“Review” installed, and “Ours” is set up for it — “reviewer” waits to be wired in “Ours” (People)',
+    );
   });
 
   it('says an unsigned file runs with only what any space template gets', async () => {

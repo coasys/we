@@ -36,15 +36,19 @@ Each field is `{ name, label, kind, role, options, vocabulary, target, many }`:
 
 ## What a record type decides
 
-A record type MAY say how it is drawn, in its [annotations](../records/record-types.md#annotations)
-under the `we:` vocabulary ([RDF reading](rdf.md)). Where it does, a host MUST follow it:
-
-| Annotation  | On       | Decides                                                       |
-| ----------- | -------- | ------------------------------------------------------------- |
-| `we:label`  | the type | `label`.                                                      |
-| `we:icon`   | the type | `icon`.                                                       |
-| `we:title`  | the type | `title`: the property that names a record.                    |
-| `we:fields` | the type | Which fields are worth showing, and their order: a name list. |
+> **Planned.** A record type says how it is drawn in its
+> [annotations](../records/record-types.md#annotations) under the `we:` vocabulary
+> ([RDF reading](rdf.md)), and a host follows what it says:
+>
+> | Annotation  | On       | Decides                                                       |
+> | ----------- | -------- | ------------------------------------------------------------- |
+> | `we:label`  | the type | `label`.                                                      |
+> | `we:icon`   | the type | `icon`.                                                       |
+> | `we:title`  | the type | `title`: the property that names a record.                    |
+> | `we:fields` | the type | Which fields are worth showing, and their order: a name list. |
+>
+> Until then, a type says the same in keys of its declaration that are its host's own. When both are
+> there, the annotation wins.
 
 Where a type says nothing, a host derives each key itself, and two hosts MAY derive differently: a
 template MUST NOT rely on which property a host guessed as the title, only that `title` names one or is
@@ -56,12 +60,11 @@ type settles it (`boolean`, `number`, `date`, `datetime`, `json`, `file`), and `
 > form replaced the editing code for any declared type; the display replaces the showing code. With
 > both, a type is declaration and templates all the way down, and can be shared as data.
 
-> **Pending.** WE's own record types carry `label`, `icon`, the name property and `display.fields` as
-> keys of its manifest rather than as `we:` annotations. Reading both, with the annotation winning,
-> comes with the record-types document export.
-
 ---
 
 Implemented by: [`recordDisplay.ts`](../../../packages/app-shell/src/shared/shapes/recordDisplay.ts)
-(`RecordDisplay`, `DisplayField`, the derivation). Pinned by:
+(`RecordDisplay`, `DisplayField`, the derivation). WE's record types carry `label`, `icon`, the name
+property and `display.fields` as keys of the manifest; `display.label` is the name people read for a
+type whose class name is not the word they use (`StateOfAffair` shown as "Goal"), and decides `label`
+while the class name stays the type's identity. Pinned by:
 [`recordDisplay.test.ts`](../../../packages/app-shell/tests/recordDisplay.test.ts).

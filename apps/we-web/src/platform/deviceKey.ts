@@ -299,8 +299,13 @@ export interface DeviceKeyPlugin {
   takeMaster(): Promise<{ taken: MasterTaken | null }>;
   /** Asks the devices that hold the master key to send it here. */
   askForMaster(): Promise<MasterAsked>;
-  /** Whether a master key another device sent waits here, without taking it (no prompt). */
-  masterWaiting(): Promise<{ waiting: boolean }>;
+  /**
+   * Without taking anything (no prompt): `waiting`, a master key another device sent waits here;
+   * `owed`, this phone keeps the master key but its mark in the private record is still owed (false
+   * when that cannot be read, so it never hides a waiting key). Two independent facts (coasys/ad4m
+   * `mental-models/agents/identity/person-identity/README.md`).
+   */
+  masterWaiting(): Promise<{ waiting: boolean; owed: boolean }>;
   /** Requests of other devices this phone can answer. */
   requests(): Promise<{ requests: DeviceRequestView[] }>;
   /** Answers a request; asks for the biometric to use the master key. */
@@ -372,6 +377,20 @@ interface NativeBridge {
 
 const PLUGIN = 'DeviceKey';
 
+/** Where a document keeps its mark: `CallerDelivery` in the native plugins reads the same name. */
+const DOCUMENT_MARK = '__weDeviceKeyDocument';
+
+/**
+ * This document's mark, made on first use. It goes with every call, and the plugin hands the answer
+ * only to a window that still holds it, so a page that replaces this one never receives it.
+ */
+function documentMark(): string {
+  const held = globalThis as { [DOCUMENT_MARK]?: string };
+  return (held[DOCUMENT_MARK] ??= Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join(''));
+}
+
 /**
  * The plugin, when this page runs in the phone app; `null` in a browser or a desktop shell.
  * `bridge` is for the tests; the app passes nothing and the global is read.
@@ -380,8 +399,8 @@ export function deviceKeyPlugin(
   bridge: NativeBridge | undefined = (globalThis as { Capacitor?: NativeBridge }).Capacitor,
 ): DeviceKeyPlugin | null {
   if (!bridge?.nativePromise || !bridge.isPluginAvailable?.(PLUGIN)) return null;
-  const call = <T>(method: string, options?: unknown): Promise<T> =>
-    bridge.nativePromise!(PLUGIN, method, options ?? {}) as Promise<T>;
+  const call = <T>(method: string, options?: object): Promise<T> =>
+    bridge.nativePromise!(PLUGIN, method, { ...options, document: documentMark() }) as Promise<T>;
   return {
     pageReady: () => call('pageReady'),
     status: () => call('status'),

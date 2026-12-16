@@ -2,15 +2,15 @@
  * GENERATED from src/manifest/VideoBlock.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Flag, Model, Property } from '@coasys/ad4m';
 
 import { WeNode } from './WeNode';
 
-@Model({ name: 'VideoBlock' })
+@Model({ name: 'VideoBlock', namespace: 'we://' })
 export class VideoBlock extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://video_block' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://VideoBlock' })
   flag: string = '';
 
   @Property({ through: 'we://title' })

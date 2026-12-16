@@ -339,6 +339,26 @@
       "group": "runtime-admin",
       "kind": "action"
     },
+    "runtimeStore.hostingReachabilityStatus": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingReachabilityVerified": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingPublicUrlChanged": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingVerifyReachability": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingUpdateListingUrl": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
     "runtimeStore.hostingBusy": {
       "group": "runtime-admin",
       "kind": "state"
@@ -578,6 +598,18 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.canUpgradeRecords": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.recordUpgrades": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.recordUpgradeStatus": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.pendingConsent": {
       "group": "runtime-admin",
       "kind": "state"
@@ -695,6 +727,15 @@
       "group": "runtime-admin",
       "kind": "action",
       "ambient": true
+    },
+    "runtimeStore.checkRecordUpgrades": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.upgradeRecords": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
     },
     "runtimeStore.approveConsent": {
       "group": "runtime-admin",
@@ -1216,6 +1257,12 @@
     "spaceStore.archivedWorkflows": {
       "wiring": true
     },
+    "spaceStore.taskAgreement": {
+      "wiring": true
+    },
+    "spaceStore.runStates": {
+      "wiring": true
+    },
     "spaceStore.spaces": {
       "group": "spaces",
       "kind": "state"
@@ -1479,10 +1526,16 @@
       "group": "navigation",
       "kind": "state"
     },
+    "policyStore.administersCurrentSpace": {
+      "wiring": true
+    },
     "policyStore.governance": {
       "wiring": true
     },
     "policyStore.may": {
+      "wiring": true
+    },
+    "policyStore.mayOffer": {
       "wiring": true
     },
     "policyStore.roles": {
@@ -1525,6 +1578,17 @@
       "kind": "action"
     },
     "policyStore.removePolicyRule": {
+      "group": "space-settings",
+      "kind": "action"
+    },
+    "policyStore.wirings": {
+      "group": "space-settings",
+      "kind": "state"
+    },
+    "policyStore.wireApp": {
+      "wiring": true
+    },
+    "policyStore.rewire": {
       "group": "space-settings",
       "kind": "action"
     },
@@ -2217,6 +2281,9 @@
     "templateStore.writtenElsewhere": {
       "wiring": true
     },
+    "templateStore.versionsOf": {
+      "wiring": true
+    },
     "templateStore.openDraft": {
       "wiring": true
     },
@@ -2760,6 +2827,30 @@
         }
       }
     },
+    "layoutStore.dragPanel": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true,
+      "options": {
+        "at": 3,
+        "drop": ["scope"],
+        "set": {
+          "viaTemplate": true
+        }
+      }
+    },
+    "layoutStore.revealPanel": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true,
+      "options": {
+        "at": 2,
+        "drop": ["scope"],
+        "set": {
+          "viaTemplate": true
+        }
+      }
+    },
     "layoutStore.closePanel": {
       "group": "view-state",
       "kind": "action",
@@ -2835,7 +2926,7 @@
       "kind": "state"
     },
     "bundleStore.installed": {
-      "group": "library",
+      "group": "appearance",
       "kind": "state"
     },
     "bundleStore.busy": {
@@ -2908,6 +2999,10 @@
       "kind": "state"
     },
     "bundleStore.exampleDetails": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.moduleParts": {
       "group": "library",
       "kind": "state"
     },
@@ -3000,6 +3095,21 @@
       "ambient": true
     },
     "clockStore.configure": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "clockStore.setView": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "clockStore.zoomView": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "clockStore.panView": {
       "group": "view-state",
       "kind": "action",
       "ambient": true
@@ -3296,6 +3406,10 @@
       "group": "devices",
       "kind": "state"
     },
+    "deviceStore.recordOwed": {
+      "group": "devices",
+      "kind": "state"
+    },
     "deviceStore.encMismatch": {
       "group": "devices",
       "kind": "state"
@@ -3467,6 +3581,9 @@
       "group": "content",
       "kind": "state"
     },
+    "workflowStore.listRead": {
+      "wiring": true
+    },
     "workflowStore.listLoaded": {
       "wiring": true
     },
@@ -3490,6 +3607,9 @@
       "group": "content",
       "kind": "state"
     },
+    "workflowStore.standing": {
+      "wiring": true
+    },
     "workflowStore.refreshWorkflows": {
       "wiring": true
     },
@@ -3503,6 +3623,14 @@
       "kind": "action"
     },
     "workflowStore.move": {
+      "group": "content",
+      "kind": "action"
+    },
+    "workflowStore.reject": {
+      "group": "content",
+      "kind": "action"
+    },
+    "workflowStore.abstain": {
       "group": "content",
       "kind": "action"
     },
@@ -3584,8 +3712,7 @@
     },
     "editorStore.editView": {
       "group": "appearance",
-      "kind": "action",
-      "ambient": true
+      "kind": "action"
     },
     "editorStore.confirmPicker": {
       "group": "editor",
@@ -3820,9 +3947,30 @@
       "spaceStore": ["spacePath", "viewNav", "navigateToSpace", "openRecordRef", "joinSpace"]
     },
     "viewState": {
-      "layoutStore": ["panelInstances", "openTemplatePanel", "closeTemplatePanel", "openPanel", "closePanel"],
+      "layoutStore": [
+        "panelInstances",
+        "openTemplatePanel",
+        "closeTemplatePanel",
+        "openPanel",
+        "revealPanel",
+        "dragPanel",
+        "closePanel"
+      ],
       "shellStore": ["scrollToId"],
-      "clockStore": ["clocks", "play", "pause", "toggle", "seek", "seekProgress", "setSpeed", "setLoop", "configure"],
+      "clockStore": [
+        "clocks",
+        "play",
+        "pause",
+        "toggle",
+        "seek",
+        "seekProgress",
+        "setSpeed",
+        "setLoop",
+        "configure",
+        "setView",
+        "zoomView",
+        "panView"
+      ],
       "spaceStore": ["reactionOrders", "holdReactionOrder"]
     },
     "session": {
@@ -3856,7 +4004,7 @@
         "setMyModuleSetting",
         "viewSlots"
       ],
-      "policyStore": ["canAdministerCurrentSpace", "policy"]
+      "policyStore": ["canAdministerCurrentSpace", "policy", "wirings"]
     },
     "appearance": {
       "templateStore": [
@@ -3899,6 +4047,8 @@
         "moves",
         "start",
         "move",
+        "reject",
+        "abstain",
         "withdraw",
         "loadMoves",
         "save",
@@ -4063,6 +4213,10 @@
       "group": "content",
       "chosen": []
     },
+    "core.placeView": {
+      "group": "space-settings",
+      "chosen": []
+    },
     "core.rankCards": {
       "group": "content",
       "chosen": []
@@ -4075,6 +4229,10 @@
       "group": "content",
       "chosen": [],
       "destructive": true
+    },
+    "core.removePlacedView": {
+      "group": "space-settings",
+      "chosen": []
     },
     "core.removeTaskStateEvidence": {
       "group": "space-settings",
@@ -4151,6 +4309,10 @@
       "chosen": []
     },
     "core.setSlotView": {
+      "group": "space-settings",
+      "chosen": []
+    },
+    "core.setSpaceCalendar": {
       "group": "space-settings",
       "chosen": []
     },

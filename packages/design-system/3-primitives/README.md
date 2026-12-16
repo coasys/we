@@ -4,22 +4,12 @@ A modern, framework-agnostic library of atomic web components for the WE design 
 
 ## Overview
 
-`@we/primitives` provides a set of reusable, accessible, and themeable UI primitives built as [Web Components](https://developer.mozilla.org/en-US/docs/Web/Web_Components) using [Lit](https://lit.dev/). These components are the foundation of the WE design system and are intended to be used directly or wrapped by higher-level framework packages (e.g., React, Solid, Svelte).
+`@we/primitives` provides a set of reusable, accessible, and themeable UI primitives built as [Web Components](https://developer.mozilla.org/en-US/docs/Web/Web_Components) using [Lit](https://lit.dev/). These components are the foundation of the WE design system and are intended to be used directly or wrapped by higher-level framework packages. `@we/components` does so for Solid.
 
 - **Framework-agnostic:** Works in any frontend framework or plain HTML.
 - **Type-safe:** Ships with type definitions and framework-specific typings for best DX.
 - **Customizable:** Style via CSS variables and override with your own themes.
 - **Accessible:** Built with a11y best practices.
-
-## Installation
-
-```sh
-pnpm add @we/primitives
-# or
-yarn add @we/primitives
-# or
-npm install @we/primitives
-```
 
 ## Usage
 
@@ -28,7 +18,7 @@ npm install @we/primitives
 ```html
 <we-button>Click me</we-button>
 
-<we-icon name="star" />
+<we-icon name="star"></we-icon>
 ```
 
 ### Per-component imports
@@ -46,6 +36,7 @@ registers just that element (typed per framework via
 2. **Import CSS variables and theme:**
    ```ts
    import '@we/tokens/css';
+   import '@we/tokens/css/fonts';
    import '@we/themes';
    ```
 3. **Use components in your JSX/TSX:**
@@ -69,19 +60,22 @@ registers just that element (typed per framework via
 
 Every primitive, with its full prop list, is catalogued in the
 [Component Registry](../AGENTS.md), generated from the
-[Custom Elements Manifest](./custom-elements.json).
+Custom Elements Manifest (`custom-elements.json`, which
+`pnpm --filter @we/primitives build` writes).
 
 ## Theming & Customization
 
 - All components use CSS variables for styling.
-- Import `@we/tokens/css` for design tokens and `@we/themes` for theme overrides.
-- Override variables in your own CSS to customize appearance.
+- A theme is what changes how they look: see
+  [Authoring a theme](../2-themes/THEME_AUTHORING.md).
+- To style one part of one element, use its public parts (`we-button::part(base)`),
+  listed in [`src/parts.ts`](./src/parts.ts).
 
 ## TypeScript & Framework Typings
 
 - Ships with type definitions for all custom elements.
 - Framework-specific typings (e.g., `@we/primitives/solid`) provide JSX/TSX support for Solid, React, etc.
-- Types are auto-generated from the [Custom Elements Manifest](./custom-elements.json).
+- Types are auto-generated from the Custom Elements Manifest.
 
 ## Contributing
 

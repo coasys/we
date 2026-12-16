@@ -105,6 +105,7 @@ const SOLID_TESTS = [
   'tests/liveSchema.test.tsx',
   // Mounts a part's frame and changes its subject under it: real Solid effects and cleanups.
   'tests/partWhileShown.test.tsx',
+  'tests/onDemand.test.tsx',
   // An installed app's sign-in screen drawn through the real renderer, its host part with the chrome bag.
   'tests/appTier.test.tsx',
   'tests/executorFreeBoot.test.tsx',
@@ -159,6 +160,8 @@ const SOLID_TESTS = [
   'tests/heldRecordForm.test.tsx',
   // A workflow being written, held in the Workflows page's locals and drawn through the real renderer.
   'tests/workflowEditor.test.tsx',
+  // A space's calendar drawn through the real renderer, bounded by a clock's range in view.
+  'tests/calendarSystem.test.tsx',
   'tests/homeLaneState.test.tsx',
   // A lane holding any panel: renders the shell store's real reactivity, so the node build would not do.
   'tests/laneSections.test.tsx',
@@ -224,6 +227,8 @@ const SOLID_TESTS = [
   'tests/keepAliveRoutes.test.tsx',
   // The same pieces, with the routes on one side of a condition: which page comes back.
   'tests/routesBehindCondition.test.tsx',
+  // `$page`: the template's routes under an address of their own, with its own `navigation`.
+  'tests/pageOutlet.test.tsx',
   // Drives the create-space modal's schema through the real renderer: what reaches createSpace.
   'tests/createSpaceServer.test.tsx',
   // The AI settings schema through the real renderer: what an install's progress re-renders.
@@ -259,7 +264,7 @@ export default defineConfig({
         effect.
       */
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['**/node_modules/**', 'tests/**', 'src/**/index.ts', 'src/seed/cli.ts', 'src/seed/examples.ts'],
+      exclude: ['**/node_modules/**', 'tests/**', 'src/**/index.ts'],
       /*
         Still no threshold, deliberately. A gate set to today's number ratchets only by accident,
         and the first honest reading is the input to deciding what to test rather than a line to

@@ -20,8 +20,21 @@ const CAP = 280;
 const DESCRIPTION =
   'For a comment that changed how somebody was thinking about the problem, rather than one that was merely correct.';
 
-export async function check({ measurePart, measureText }) {
+export async function check({ measurePart, measureText, evaluate }) {
   const problems = [];
+
+  /*
+    Under a theme whose controls are pills, the two-row bubble is a rounded rectangle, not an oval:
+    the members' list behind a row of faces came out as one.
+  */
+  const corner = await evaluate(() => {
+    document.documentElement.style.setProperty('--we-theme-control-radius', '9999px');
+    const bubble = document.querySelectorAll('we-tooltip')[1]?.shadowRoot?.querySelector("[part='tooltip']");
+    const radius = bubble ? getComputedStyle(bubble).borderTopLeftRadius : '';
+    document.documentElement.style.removeProperty('--we-theme-control-radius');
+    return radius;
+  });
+  if (parseFloat(corner) > 12) problems.push(`under pill controls the bubble's corner is ${corner} — an oval`);
 
   const phrase = await measurePart('we-tooltip', 'tooltip', 0);
   const sentence = await measurePart('we-tooltip', 'tooltip', 1);

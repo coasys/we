@@ -121,8 +121,8 @@ The ROOT node carries two more, and both are required:
   whenever contracts or functions is written, and another custom element's prefix beside it (sl for
   sl-button). A host with an older core catalog refuses it; a deprecated element or prop warns.
   contracts lists, by id, the host contracts whose members it names: the neutral ones (navigation,
-  view-state, layout, presence, identity, space-settings, appearance, vocabulary, entities,
-  workflows, history, shell) and WE's own, written weApp.<area>.<member> and listed as
+  view-state, layout, presence, identity, space-settings, appearance, vocabulary, record-types,
+  workflows, history, session, shell) and WE's own, written weApp.<area>.<member> and listed as
   we://app/<area> ("we://app/session": "^0.1"). Once contracts is written, a contract it names and
   lists in neither contracts nor optionalContracts is an error. Listing only neutral contracts means
   it runs on any host with them and its modules; listing a we://app/… contract means it needs WE, so
@@ -137,6 +137,26 @@ The ROOT node carries two more, and both are required:
   function catalogs it calls (calendar, reactions, …; see "Host functions" below); wherever contracts
   or functions is written, a catalog it calls and does not list is an error. Leave requires out for a
   template written for WE alone.
+  recordTypes, workflows and operations list every record type, workflow and operation the template
+  names, whoever provides it, name to IRI: WE's own ("TaskBlock": "we://TaskBlock",
+  "core.createRecord": "we://operations/createRecord"), a module's ("Poll": "we://module/polls/Poll"),
+  the bundle's own ("Sighting": "we://bundle/birds/Sighting", "birds.logSighting":
+  "we://bundle/birds/operations/logSighting") and the space's. Nothing is exempt: the bundle or WE
+  satisfies an entry, so a view that leaves its bundle still says what it needs. Once requires is
+  written, a name the body uses and a list lacks is an error. The editor and these tools fill the lists
+  from the body when a template is saved or changed, so write the body and leave the lists to them; a
+  name they cannot fill is one only you know the IRI of.
+
+## A route, $views, a view slot or a record's page
+
+- A screen of the space template's own design: a route it writes, { "path": "/board", … }.
+- A list of destinations the community picks and orders, such as tabs: { "path": "$views" }.
+- One place whose content can be swapped: a $viewSlot (below).
+- A page for one record: no route. Write a view with "draws": [{ "subject": "record", "entity": "TaskBlock" }]
+  that reads subject.id. The host draws it at the record's own address, and a list opens it there:
+  { "$invoke": "navigation.navigate", "args": ["~/record/TaskBlock", { "$": "{ query: { id: task.id } }" }] }
+  Do not open it by setting view-<slot> or a parameter of your own: that works only while one slot is
+  on screen. A page for one record does not draw the space, so do not say so in draws.
 
 ## View slots: parts of a space another view can take
 
@@ -149,16 +169,22 @@ person, the canvas — without anyone forking it. It marks the part as a view sl
     "subject": { "$": "{ type: 'record', entity: 'Workflow', id: navigation.params.flow }" },
     "default": { "type": "Column", "children": ["…the template's own flow page…"] } } }
 
+- accepts.entity is the exact name of a record type: one of WE's own, or one the space declares, as Workflow
+  is here.
 - id: lower-case, stable. A reader's choice is the address parameter view-<id>; the community's
   is set in the space's settings. With neither, the slot draws default.
+- default, when it is a node, is itself a view: built into the template, named for the slot's label,
+  with the id slot:<id>. Editing it in a space makes the space its own copy and picks it for the
+  slot, for every member. Every save of that copy is logged, and the editor's History restores one.
+  A slot that accepts any record has no one choice to put a copy in, so its page is not copied.
 - accepts: what the slot hands its view — { subject: 'space' }, { subject: 'agent' }, or
   { subject: 'record', entity?, kind? }. Only views that say they draw it are offered.
 - subject: an expression answering what the slot shows, ALWAYS with an id: { type: 'space', id },
   { type: 'record', entity, id, kind? } or { type: 'agent', did, id }.
 - Put only the content in the slot. A bar or a heading above it stays the template's, whichever view
   is drawn — and that is where the switcher goes (the kit's viewSwitcher(slotId)).
-- meta.keepParams: ['view'] names the address parameters the space template keeps across navigation
-  inside the space (a Page or Canvas mode), so no link has to carry them.
+- meta.keepParams: ['view-flow'] names the address parameters the space template keeps across
+  navigation inside the space, so no link has to carry them.
 
 A VIEW for a slot (meta.role: 'view') says what it can be handed in meta.draws, a list:
   "meta": { "role": "view", "draws": [{ "subject": "record", "entity": "Workflow" }], … }
@@ -166,7 +192,9 @@ It reads what it was handed as subject — { "$": "subject.id" } — and queries
 wants; the subject is a starting point, not a limit. A view that reads the address for what to draw
 works only under one space template's addresses, so read subject instead. To make one with the agent
 tools, give template_create role: 'view' and draws copied from the slot's accepts
-(spaceSettings.viewSlots lists the slots on screen).
+(spaceSettings.viewSlots lists the slots on screen). A draws entry may also name "slot": a slot id, as
+  { "subject": "space", "slot": "plan" }, and then only that slot offers the view; without it, every
+  slot handing over that subject does.
 
 ## Shapes the template says once: $defs and $ref
 
@@ -223,7 +251,7 @@ Example node:
   },
   "children": [
     { "type": "we-icon", "props": { "name": "house" } },
-    { "type": "we-text", "props": { "size": "600" }, "children": ["Home"] }
+    { "type": "we-text", "props": { "fontSize": "600" }, "children": ["Home"] }
   ]
 }
 
@@ -234,17 +262,17 @@ condition, a label, a list), and a HANDLER ($invoke, $setLocal, …) for anythin
 event. A plain string is always text. There are no other value tokens.
 
 Store reference:
-{ "$": "storeName.property.path" }
-Reads a value from a named store, supporting nested paths — reactive, so the prop follows the store.
+{ "$": "namespace.member.path" }
+Reads a host contract member (navigation.currentPath, spaceSettings.currentSpace.name), supporting nested paths — reactive, so the prop follows the store.
 
-Invoking a store method:
-{ "$invoke": "storeName.method", "args": [...] }
-Calls a method on a store, optionally with arguments (which can themselves be tokens). The token's old
+Invoking an action:
+{ "$invoke": "namespace.action", "args": [...] }
+Calls a contract action, optionally with arguments (which can themselves be tokens). The token's old
 spelling, with "action" where "invoke" is now, is refused by the validator.
 The method is called with exactly the "args" written, and with none when there are none — what the element
 emitted is never passed on by itself. To pass it, say so: { "$": "event" } is the whole value the handler
 received, and { "$": "event.detail" } (or any path into it) a part of it:
-{ "onChange": { "$invoke": "spaceStore.setViewVisible", "args": ["cards", { "$": "event.detail" }] } }
+{ "onChange": { "$invoke": "spaceSettings.setViewVisible", "args": ["cards", { "$": "event.detail" }] } }
 { "onArrange": { "$invoke": "modules.call.setArrangement", "args": [{ "$": "arg" }] } }
 The validator warns about an action that needs arguments called with none.
 Every $invoke ends one of three ways, and each has its callback list:
@@ -257,6 +285,8 @@ Every $invoke ends one of three ways, and each has its callback list:
   onFinally: [...actions]  — after any of them; result is the outcome { status, why?, value? }
 A why the template does not know is handled by its status. A workflow move waiting for agreement ends pending,
 so a card placed in onSuccess is placed only once it has moved.
+An operation declaring agreement ends pending too when invoked: nothing is written until enough others agree, and
+onSuccess does not run then; result is { status, why, run, workflow, approvers, rule }.
 Example — close modal after async submission:
 { "$invoke": "weApp.spaces.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }] }
 Example — navigate to newly created item (createSpace resolves with the new space's id):
@@ -307,9 +337,19 @@ gives its rows and the operation's arguments, and error()/valid() with a key jud
 A space's policy can refuse a write — a member deleting a post they did not write, a muted member
 posting. The refusal arrives at the handler's onRefused, result.why being the rule's reason (not-permitted,
 condition, frozen…) and result.message the sentence, and the person is told in a toast either way. To
-hide a control the viewer may not use, ask the host with can(); why() says why not, or null:
+hide a control the viewer may not use, ask the host with can(); why() says why not, or null. Rules hold only
+where the backend enforces a space's rules (spaceSettings.policy.enforced); elsewhere nobody is refused and
+can() answers yes, so a hidden control is a courtesy and not protection:
 { "$": "can({ action: 'CollectionBlock.delete', record: post })" }
-Actions are "Entity.create", "Entity.edit", "Entity.delete" and "Entity.relation.add" / ".remove".
+Actions are "Entity.create", "Entity.edit", "Entity.delete" and "Entity.relation.add" / ".remove", and for a
+workflow "workflow.start", "workflow.state.propose" (asking first for a move into that state),
+"workflow.state.vote" (agreeing with somebody else's ask) and "workflow.complete".
+To draw every action a record has — its edit, delete and relation writes, and each move out of where it
+stands in every workflow, already named propose or vote for this viewer — ask canAt() once and draw
+from its lists: actions are open, each with send (what to invoke and its first args); closed carry why and
+message. One call takes a board's worth (records: cards gives one answer per card id):
+{ "type": "$each", "props": { "items": { "$": "canAt({ record: task, entity: 'TaskBlock' }).actions" }, "as": "a" },
+  "children": [{ "type": "we-text", "children": [{ "$": "a.label ? a.label : a.name" }] }] }
 
 Expressions:
 { "$": "<expression>" }
@@ -486,7 +526,7 @@ rather than merely ignoring it; an expression that has not resolved yet counts a
 worst case is one fetch and a re-ask rather than a subscription nobody wanted.
 By default $query targets the current dataset. Use dataset to query a different dataset — required
 when reading entities from an external app (e.g. Flux) that is open as a WE space:
-{ "$query": { "entity": "Channel", "dataset": { "$": "currentDataset" } } }
+{ "$query": { "entity": "Channel", "dataset": "$currentDataset" } }
 
 entity may be an expression rather than a literal name — what lets a list render records of a type
 the template was not written for. Put the query inside an $each over a list of model names and read
@@ -537,7 +577,8 @@ To read the distinct kinds out of it, or merge them with kinds from another list
 
 Backend-neutral identity & dataset refs — prefer these over backend-store paths inside $query and conditions:
 - currentDataset — the currently active dataset: the backend's own handle. Use it only as a value — a dataset, a
-  component prop that takes one ({ "dataset": { "$": "currentDataset" } }), or a condition. Never read a field off it
+  component prop that takes one ({ "dataset": { "$": "currentDataset" } }), or a condition. A $query's own dataset
+  key is different: it takes a store path as a string, "dataset": "$currentDataset". Never read a field off it
   (currentDataset.id): what fields a handle has differs by backend, and the validator rejects it. The space on screen
   is spaceSettings.currentSpace.
   A host store's dataset accessor (e.g. \`dataset: 'weApp.spaces.marketplaceDataset'\`) works as a dataset value too.
@@ -545,10 +586,10 @@ Backend-neutral identity & dataset refs — prefer these over backend-store path
 
 Eager-loading relations with include (most common relational pattern):
 include hydrates related model instances in the same query — no extra fetches needed.
-Relation names come from the HasMany relations listed for each model in externalEntities.
+Relation names come from the HasMany relations listed for each of the dataset's own entities (externalEntities in the in-app AI's message).
 
 Simple include — hydrate all related instances:
-{ "$query": { "entity": "Channel", "include": { "conversations": true } } }
+{ "$query": { "entity": "Channel", "dataset": "$currentDataset", "include": { "conversations": true } } }
 Each item in the result will have a conversations array of hydrated Conversation objects.
 
 An included relation is the RECORD, not its id — and without the include the same field is the id.
@@ -558,10 +599,10 @@ in a where-object over included rows, use a comprehension: local.loans.find(l, l
 The validator warns about both.
 
 Sub-query include — filter, sort, or limit the related records:
-{ "$query": { "entity": "Channel", "include": { "conversations": { "order": { "createdAt": "desc" }, "limit": 10 } } } }
+{ "$query": { "entity": "Channel", "dataset": "$currentDataset", "include": { "conversations": { "order": { "createdAt": "desc" }, "limit": 10 } } } }
 
 Nested include — hydrate relations of relations:
-{ "$query": { "entity": "Channel", "include": { "conversations": { "include": { "messages": true } } } } }
+{ "$query": { "entity": "Channel", "dataset": "$currentDataset", "include": { "conversations": { "include": { "messages": true } } } } }
 Nesting can go as deep as needed. Each level adds one batched fetch (not N+1).
 A $-prefixed projection (below) works at any level, so a count rides on each included record:
 { "include": { "conversations": { "include": { "$messageCount": { "from": "messages", "count": true } } } } }
@@ -573,24 +614,24 @@ one fails the whole query the moment any member has something in it — so it wo
 and breaks on the first card.
 
 Count projection — add a derived numeric field:
-{ "$query": { "entity": "Post", "include": { "$likeCount": { "from": "likes", "count": true } } } }
-The $-prefixed key becomes a new field on each result item (e.g. item.$likeCount = 42).
+{ "$query": { "entity": "CollectionBlock", "include": { "$signalCount": { "from": "signals", "count": true } } } }
+The $-prefixed key becomes a new field on each result item (e.g. item.$signalCount = 42).
 
 Sorting by a count projection — order can reference a $-prefixed count key directly, sorting by the aggregate:
 {
   "$query": {
-    "entity": "Post",
+    "entity": "CollectionBlock",
     "limit": 20,
-    "order": { "$likeCount": "desc" },
-    "include": { "$likeCount": { "from": "likes", "count": true } }
+    "order": { "$signalCount": "desc" },
+    "include": { "$signalCount": { "from": "signals", "count": true } }
   }
 }
 Requirements: only a single order key is supported when it targets a projection (mixing it with a second sort key falls back
 to a plain property sort), and the query must also specify limit or offset — without one the count isn't computed yet at
 sort time and the order silently has no effect. Always pair count-projection ordering with a limit.
-Combine with a ternary for a user-togglable sort field (e.g. "newest" vs "most liked"):
+Combine with a ternary for a user-togglable sort field (e.g. "newest" vs "most reactions"):
 {
-  "order": { "$": "local.sortField == 'likes' ? { $likeCount: local.sortDirection } : { createdAt: local.sortDirection }" }
+  "order": { "$": "local.sortField == 'signals' ? { $signalCount: local.sortDirection } : { createdAt: local.sortDirection }" }
 }
 
 Sorting by a related model property — order can reference a dotted "relation.property" path for a HasOne/HasMany
@@ -610,7 +651,7 @@ read the field in the UI (e.g. { "$": "space.location.country" }).
 Combine with a ternary the same way as count-projection ordering to let the user toggle between sort fields.
 
 Single-item projection — add a derived field that resolves to one instance or null:
-{ "$query": { "entity": "Post", "include": { "$myLike": { "from": "likes", "where": { "author": { "$": "identity.ownDids" } }, "limit": 1 } } } }
+{ "$query": { "entity": "CollectionBlock", "include": { "$mySignal": { "from": "signals", "where": { "author": { "$": "identity.ownDids" } }, "limit": 1 } } } }
 With limit: 1 the field unwraps to T | null instead of an array.
 
 include works with an UNTYPED relation too — one whose target model class is not declared, like a
@@ -631,13 +672,14 @@ one that matters, since the blocks of a post are a sequence its author chose rat
 they happened to be typed in. Nothing to write in the query; the model declares it.
 
 Relational queries — fetch a parent record's children (drill-down navigation):
-{ "$query": { "entity": "Conversation", "scope": { "anchor": "Channel", "via": "conversations", "anchorId": { "$": "channel.id" } } } }
+{ "$query": { "entity": "Conversation", "dataset": "$currentDataset", "scope": { "anchor": "Channel", "via": "conversations", "anchorId": { "$": "channel.id" } } } }
 scope.anchor is the parent entity type; scope.via is its relation whose targets are this query's entity (the
 HasMany relation listed for that entity in externalEntities); scope.anchorId is the parent record's id (typically
 from a $each context variable or a route segment). The adapter resolves the relation to a backend handle —
 no protocol details live in the template.
 Use this pattern when navigating to a detail route and loading only that record's children.
-For external-app datasets, always add dataset: { "$": "currentDataset" }.
+For another app's entities, always add "dataset": "$currentDataset": it says where they are, and it tells the
+validator not to look for them among WE's own. The alternative is to declare the type in meta.requires.recordTypes.
 
 Reading a TREE rather than one record's children — the same scope, with one more key:
 
@@ -872,7 +914,8 @@ Typical form pattern — validate on submit:
 {
   "$localState": {
     "name": { "type": "string", "initial": "", "validate": [{ "rule": "required" }] },
-    "submitting": { "type": "boolean", "initial": false }
+    "submitting": { "type": "boolean", "initial": false },
+    "submitDone": { "type": "boolean", "initial": false }
   },
   "children": [
     {
@@ -893,7 +936,15 @@ Typical form pattern — validate on submit:
         "disabled": { "$": "local.submitting" },
         "onClick": [
           { "$touch": "$all" },
-          { "$if": { "condition": { "$": "formValid()" }, "then": { "$invoke": "store.save", "args": [{ "$": "local.name" }], "onSuccess": [{ "$setLocal": "submitDone", "value": true }] } } }
+          { "$if": { "condition": { "$": "formValid()" }, "then": [
+            { "$setLocal": "submitting", "value": true },
+            {
+              "$invoke": "store.save",
+              "args": [{ "$": "local.name" }],
+              "onSuccess": [{ "$setLocal": "submitDone", "value": true }],
+              "onFinally": [{ "$setLocal": "submitting", "value": false }]
+            }
+          ] } }
         ]
       },
       "children": ["Submit"]
@@ -1072,13 +1123,14 @@ Single model item (load one record, render children with it in context):
 {
   "type": "$single",
   "props": {
-    "item": { "$query": { "entity": "EntityName", "params": { ... }, "subscribe": true } },
-    "as": "profile"   // context key for children — default: 'item'
+    "item": { "$query": { "entity": "TaskBlock", "where": { "id": { "$": "navigation.params.id" } }, "subscribe": true } },
+    "as": "task"
   },
-  "children": [{ "type": "we-text", "children": [{ "$": "profile.username" }] }]
+  "children": [{ "type": "we-text", "children": [{ "$": "task.title" }] }]
 }
+as is the name the children read it by; it defaults to "item".
 Renders nothing until a matching record is found. Like $each but for a single result.
-query options (entity, params, include, dataset, subscribe) work identically to $query.
+The options are $query's own: where, order, include, scope, dataset, subscribe.
 
 item may instead be an expression, for one value the page already has — the record its address
 names, out of a store's list — so the children read it by name rather than repeating the lookup:

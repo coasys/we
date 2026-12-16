@@ -23,7 +23,7 @@ Available data models for $query and store data:
 
 A `json` field holds a structured value — a list or an object, read and written as one, never as
 text to parse — and is not a queryable value. The space settings among them (`Space.enabledViews`,
-`Space.moduleSettings`, …) are read through the spaceStore members that resolve them. `TextBlock.marks` is the
+`Space.moduleSettings`, …) are read through the members that resolve them (`navigation.viewNav`, `spaceSettings.myModuleSettings`). `TextBlock.marks` is the
 one worth knowing: it holds inline structure over `text` as standoff annotations — a list of
 `{ start, end, type, ...data }` ranges, offsets in Unicode **code points** — with types `strong`,
 `em`, `underline`, `strike`, `code`, `link` (`href`), `nodeLink` and `mention` (`did`). A block
@@ -279,7 +279,15 @@ RoleGrant extends Ad4mModel:
   Fields:
   - role: string (required) [we://granted_role]
   - agent: string (required) [we://granted_to]
-  - revokedAt: string [we://revoked_at]
+
+RoleRevocation extends Ad4mModel:
+  Fields:
+  - grant: string (required) [we://revoked_grant]
+
+Wiring extends Ad4mModel:
+  Fields:
+  - bundle: string (required) [we://wired_bundle]
+  - slots: json (required) [we://wired_slots]
 
 Policy extends Ad4mModel:
   Fields:
@@ -332,6 +340,8 @@ Space extends WeNode:
   - enabledModules: json [we://enabled_modules]
   - enabledViews: json [we://enabled_views]
   - slotViews: json [we://slot_views]
+  - calendars: json [we://calendars]
+  - placedViews: json [we://placed_views]
   - extractionTargets: json [we://extraction_targets]
   - autoInterpret: boolean = true [we://auto_interpret]
   - threadMode: string = 'fractal' [we://thread_mode]
@@ -408,6 +418,12 @@ Template extends WeNode:
   - role: string [we://template_role]
   Relations:
   - screenshots: HasMany → ImageBlock [we://screenshot]
+
+TemplateVersion extends Ad4mModel:
+  Fields:
+  - template: string [we://version_of_template]
+  - version: number = 1 [we://version_number]
+  - schema: string = null [we://version_schema]
 
 TextBlock extends WeNode:
   Fields:
@@ -512,13 +528,13 @@ person. onSuccess reads what it returns as result. A refusal reaches onRefused w
 (said for the person) and result.why (notFound, not-permitted, a check the operation names, …), and
 the person is told in a toast either way.
 
-An operation that writes is a write for the rule above: it runs only when somebody asked for it.
+An operation that writes runs only when somebody asked for it: from a handler, never on load.
 One that deletes or takes records out of a relation is confirmed by the host first, as
 record.delete is — do not put a confirmation of your own in front of it. A template reaches an
 operation only where it could make the same writes one at a time. One that writes a record of a
 type chosen when it is called (any record type, any block type) is judged on each call by the
 record it is handed: the same call may delete a post and be refused a task state, failing with
-result.code notGranted.
+result.why notGranted.
 
 To show what an operation would write while somebody is still choosing (a colour under the
 pointer, a value while a slider moves), PREVIEW it: the same call with { "preview": "<key>" } as
@@ -669,8 +685,8 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: creates a ReadMarker; deletes a ReadMarker; edits a ReadMarker (may write many records in one call, destructive)
 
-- ops.core.moveCard — Move a card from one column to another, in one transaction: it leaves the first, joins the second (where it was dropped, or at the end), and takes the second’s state when that column is bound to one.
-  Params: to: string (required) — The column it joins.; from: string — The column it leaves.; card: string (required) — The card.; ids: list — The joined column’s order with the card where it was dropped. Omit to append.
+- ops.core.moveCard — Move a card from one column to another, in one transaction: it leaves the first, joins the second (where it was dropped, or at the end), and takes the second’s state when that column is bound to one, unless keepState says the space’s workflow moved it there already.
+  Params: to: string (required) — The column it joins.; from: string — The column it leaves.; card: string (required) — The card.; ids: list — The joined column’s order with the card where it was dropped. Omit to append.; keepState: boolean — Leave the card’s state alone: a move through the space’s workflow has already put it there, and a task a workflow governs has its state from its run, never written to it.
   Returns: nothing
   Writes: adds to CollectionBlock.arranges; moves between holders through CollectionBlock.arranges; edits a TaskBlock
 
@@ -694,6 +710,11 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: adds to CollectionBlock.children; creates a Placement; deletes duplicates of a Placement; edits a Placement (may write many records in one call)
 
+- ops.core.placeView — Put a view in the space’s Space list at a position, or move it there if it is already listed — for every member. Without a position it goes last.
+  Params: space: string (required) — The space record’s id.; view: string (required) — The view’s row: `<slot id>|<view id>`.; index: number — Its position among the other listed views, from 0.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
+
 - ops.core.rankCards — Write the ranks that order cards among their siblings in a tree read as arranged, all at once, so the tree never reads a half-written row.
   Params: ranks: list (required) — Each { placement, rank }: the placement the canvas draws for a card, and its new rank.
   Returns: nothing
@@ -708,6 +729,11 @@ An app installed at runtime brings its own, which this list does not show.
   Params: board: string (required) — The board.; column: string (required) — The column.
   Returns: nothing
   Writes: adds to CollectionBlock.arranges; adds to CollectionBlock.children; deletes a CollectionBlock; removes from CollectionBlock.arranges; removes from CollectionBlock.children (destructive)
+
+- ops.core.removePlacedView — Take a view out of the space’s Space list, for every member. The view itself stays.
+  Params: space: string (required) — The space record’s id.; view: string (required) — The view’s row: `<slot id>|<view id>`.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
 
 - ops.core.removeTaskStateEvidence — Take one requirement, by its position, out of what a state asks to be there first. Only whoever administers the space may.
   Params: slug: string (required) — The state’s slug.; index: number (required) — Its position in the list, from 0.
@@ -799,6 +825,11 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: edits a Space
 
+- ops.core.setSpaceCalendar — Keep a calendar in this space under its id, replacing the one kept there; no calendar removes it. Templates read the space’s calendars as spaceSettings.currentSpace.calendars.
+  Params: space: string (required) — The space record’s id.; id: string (required) — The calendar’s id: what a template names it by.; calendar: object — The calendar document (format, id, name, epoch, units, …). Absent: remove the calendar kept under id.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
+
 - ops.core.setSpaceDefaultTemplate — Choose the template members see when they open the space.
   Params: space: string (required) — The space record’s id.; template: string (required) — The template’s id, as the host lists it; empty leaves the choice to each member’s own default.
   Returns: nothing
@@ -834,7 +865,7 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: creates a SpacePreference; deletes a SpacePreference; edits a SpacePreference (may write many records in one call, destructive)
 
-- ops.core.setTaskState — Write the state a task is in, as a move through the space’s workflow left it — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together.
+- ops.core.setTaskState — Write the state of a task no workflow governs — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together. A task the space’s workflow governs has its state from its run, and is moved by asking the workflow.
   Params: task: string (required) — The task.; state: string (required) — The state’s slug.
   Returns: nothing
   Writes: edits a TaskBlock
@@ -960,7 +991,7 @@ const space = await Space.create(perspective, {
   uuid: crypto.randomUUID(),
   name: 'My Space',
   description: 'A description',
-  visibility: 'public',
+  discovery: 'listed',
 });
 ```
 
@@ -996,12 +1027,12 @@ await space.delete();
 
 **HasMany relations**
 ```ts
-await space.addLocations(locationBlock);     // add<RelationName>(instance)
-const locs = await space.getLocations();     // get<RelationName>()
-await space.removeLocations(locationBlock);  // remove<RelationName>(instance)
+await space.addTaskStates(taskState);        // add<RelationName>(instance or id)
+await space.removeTaskStates(taskState);     // remove<RelationName>(instance or id)
+await space.setTaskStates([first, second]);  // set<RelationName>(list) — replaces the whole relation
 ```
 
-Accessor names derive from the `@HasMany` property name: e.g. `locations` → `addLocations` / `getLocations` / `removeLocations`.
+Accessor names derive from the to-many relation's name in the manifest, for the relations its `methodRelations` lists: e.g. `taskStates` → `addTaskStates` / `removeTaskStates` / `setTaskStates`. There is no `get` accessor: the property holds the ids, and `include` (below) loads the records.
 
 **Anti-pattern — do not use:**
 ```ts
@@ -1019,7 +1050,7 @@ const space = await Space.create(perspective, { uuid: crypto.randomUUID(), name:
 
 ### Include / Projection Patterns
 
-Relations declared with `@HasMany` or `@HasOne` can be eagerly loaded or counted
+Relations declared in an entity's manifest can be eagerly loaded or counted
 in the same query using the `include` option on `findAll` / `findOne`.
 
 **Eager-load a relation (full instances)**
@@ -1071,7 +1102,7 @@ include: {
     from: 'signals',
     where: {
       signalTypeId: { $: "find(local.signalTypes, { slug: 'like' }).id" },
-      author: { $: 'me.did' },
+      author: { $: 'identity.ownDids' },
     },
     limit: 1,
   },

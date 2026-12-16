@@ -25,7 +25,7 @@
  * a call's finds, a note, a task — can be placed without being moved, the same record can sit on two
  * canvases in two places, and the placements never mix into what a feed reads from the space.
  */
-import type { SchemaProp } from '@we/schema-shared';
+import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { CHANGED, UNCONFIRMED } from './suggestions.ts';
 
@@ -52,16 +52,23 @@ export const CANVAS_CARDS_PER_KIND = 1000;
 export interface CanvasSeedOptions {
   /** The canvas record — its placements are its own. */
   canvas: SchemaProp;
-  /** Where its cards come from: the space collection's children, as a rule. */
-  members: { id: SchemaProp; via: string };
+  /**
+   * Where its cards come from: the space collection's children, as a rule. Left out, a canvas draws
+   * what it was given: its placements and what is filed inside it.
+   */
+  members?: { id: SchemaProp; via: string };
+  /** Kinds read for the tray beside the interpretable ones: the space's canvas reads `CollectionBlock`, so the canvases filed in it are cards. */
+  also?: string[];
 }
 
 /** The `canvas` seed's options for a space's canvas — see the module comment. */
-export function canvasSeedOptions({ canvas, members }: CanvasSeedOptions): Record<string, SchemaProp> {
+export function canvasSeedOptions({ canvas, members, also }: CanvasSeedOptions): Record<string, SchemaProp> {
   return {
     canvas,
-    members,
-    contains: { $: INTERPRETABLE },
+    ...(members ? { members } : {}),
+    contains: {
+      $: also?.length ? `distinct(${INTERPRETABLE}, [${also.map((kind) => `'${kind}'`).join(', ')}])` : INTERPRETABLE,
+    },
     // Where each card came from, for a badge or a lens by conversation.
     origin: 'extractedFrom',
     // Which run made each card, for its "by AI" mark — see `GENERATED_BY`.
@@ -196,6 +203,16 @@ export interface CanvasEditingOptions {
    * to read old against new — an inspector, the record's own page — not on a clipped card.
    */
   onReview: SchemaProp;
+  /**
+   * What "Inspect" on a card's toolbar does — the card's menu entry for what a double-click does, for
+   * a reader who would rather press a button. Absent, the toolbar has no such entry.
+   */
+  onInspect?: SchemaProp;
+  /**
+   * What Escape does while the canvas has focus and nothing in it is being typed into: put the
+   * inspector away. Absent, the canvas leaves the key alone.
+   */
+  onEscape?: SchemaProp;
   /** What follows a line being drawn: `result` is the new connection's id, empty if it failed. */
   afterConnect?: SchemaProp[];
   /** What follows a colour being chosen for a card — the workshop turns its lenses off. */
@@ -251,6 +268,42 @@ export function canvasUndo(canvas: SchemaProp, treeOn?: string) {
 }
 
 /**
+ * Undo and redo as two buttons, for a canvas's bar or toolbar beside the keys.
+ *
+ * The keys work only while the canvas has focus: a click into the inspector moves focus away, and the
+ * key press after it goes nowhere. The buttons work wherever focus is, and they show that the canvas
+ * remembers. Disabled rather than hidden, and titled with what a press puts back: a control that
+ * comes and goes as you work is harder to aim at than one that greys.
+ */
+export function canvasUndoButtons(undo: ReturnType<typeof canvasUndo>, size?: 'sm'): SchemaNode[] {
+  const button = (word: 'Undo' | 'Redo', label: string, can: string, press: SchemaProp, icon: string): SchemaNode => ({
+    type: 'we-tooltip',
+    props: {
+      placement: 'bottom',
+      content: { $: `${label} ? '${word} ' + ${label} : 'Nothing to ${word.toLowerCase()}'` },
+    },
+    children: [
+      {
+        type: 'we-button',
+        props: {
+          ...(size ? { size } : {}),
+          variant: 'ghost',
+          square: true,
+          label: word,
+          disabled: { $: `!${can}` },
+          onClick: press,
+        },
+        children: [{ type: 'we-icon', props: { name: icon } }],
+      },
+    ],
+  });
+  return [
+    button('Undo', undo.undoLabel, undo.canUndo, undo.undo, 'arrow-counter-clockwise'),
+    button('Redo', undo.redoLabel, undo.canRedo, undo.redo, 'arrow-clockwise'),
+  ];
+}
+
+/**
  * Deleting records on a canvas, for everyone, as one act: `ops.core.deleteRecords`, destructive, so
  * the host asks once for the whole selection rather than a dialog per card. `records` is an
  * expression for a list of `{ recordId, recordType }`.
@@ -287,6 +340,8 @@ const STYLE_FIELDS = "['color', 'cardShape', 'contentScale']";
 export function canvasEditing({
   canvas,
   onReview,
+  onInspect,
+  onEscape,
   afterConnect = [],
   afterColour = [],
   treeOn,
@@ -396,6 +451,7 @@ export function canvasEditing({
       Undo over this canvas's arrangement — a move, a resize, a colour, a card taken off — replayed as
       new forward writes, whole or not at all, so a peer rearranging the same canvas loses nothing.
     */
+    ...(onEscape ? { onEscape } : {}),
     onUndo: undo.undo,
     onRedo: undo.redo,
     // What a selection of several offers: recolour them, or delete them.
@@ -448,6 +504,9 @@ export function canvasEditing({
       content size nor Delete: it draws no content, and Delete would delete the record behind it.
     */
     nodeActions: [
+      ...(onInspect
+        ? [{ id: 'inspect', icon: 'sidebar-simple', title: 'Inspect', when: { kind: { not: 'cluster' } } }]
+        : []),
       { id: 'accept', icon: 'check', title: 'Accept', when: { 'data.pending': true }, tone: 'positive' },
       { id: 'reject', icon: 'x', title: 'Reject', when: { 'data.pending': true }, tone: 'danger' },
       { id: 'review', icon: 'pencil-simple-line', title: 'Review pending change', when: { 'data.changed': true } },
@@ -482,25 +541,15 @@ export function canvasEditing({
     ],
     onNodeAction: [
       { $if: { condition: { $: "event.action == 'review'" }, then: onReview } },
+      ...(onInspect ? [{ $if: { condition: { $: "event.action == 'inspect'" }, then: onInspect } }] : []),
       {
         $if: {
           condition: { $: "event.action == 'accept'" },
           /*
-            Kept, and pinned where it is drawn. A suggestion is parked rather than placed — nobody had
-            agreed to the record — so keeping it is the moment it joins the arrangement.
+            Kept, and only that. Accepting says the record is agreed; where it sits is a separate act:
+            a card nobody placed stays in the tray until somebody drags it onto the canvas.
           */
-          then: [
-            { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'event.recordId' }] },
-            {
-              $invoke: 'ops.core.placeCard',
-              args: [
-                {
-                  $: `{ canvas: ${C}, node: event.recordId, nodeType: event.recordType, fields: { x: event.x, y: event.y } }`,
-                },
-                { $: `{ history: ${KEY}, label: 'place card' }` },
-              ],
-            },
-          ],
+          then: { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'event.recordId' }] },
         },
       },
       {

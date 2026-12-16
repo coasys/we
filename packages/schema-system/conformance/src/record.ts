@@ -38,14 +38,21 @@ import { hostSourceBag } from '../../../app-shell/src/shared/sources/index.ts';
 import {
   asBuiltIn,
   buildValidationContext,
+  bundleNameSources,
   type ContextData,
+  contextData,
+  hostNames,
   isRelativePath,
+  mergeNameSources,
   type ModuleCatalogEntry,
   pruneUnresolvedWhere,
   resolvePath,
   resolveQueryProp,
   scopeIsAnchored,
   validateSchema,
+  withBundle,
+  withOperations,
+  withRequiredNames,
 } from '../../shared/src/index.ts';
 import { recordAuthorship } from './authorship';
 import { EXPRESSION_CASES, EXPRESSION_ENVS } from './cases/expressions';
@@ -55,7 +62,7 @@ import { PANEL_CASES } from './cases/panels';
 import { PATH_CASES } from './cases/paths';
 import { QUERY_CASES } from './cases/queryCompile';
 import { STYLE_CASES } from './cases/style';
-import { VALIDATE_CASES } from './cases/validate';
+import { VALIDATE_CASES, type ValidateCase } from './cases/validate';
 import { decodeValue, encodeValue } from './encode';
 import { envFor } from './evalEnv';
 import { recordRdf } from './rdf';
@@ -254,6 +261,8 @@ export function recordFunctionCatalogs() {
   return {
     version: 1,
     cases: FUNCTION_CATALOG_CASES.map((c) => {
+      const note = `${c.name}, from the ${c.catalog} catalog`;
+      if (c.retired) return { id: c.id, note, retired: c.retired };
       const { persons, languages, messages } = c.host ?? {};
       const bag =
         persons || languages
@@ -273,7 +282,7 @@ export function recordFunctionCatalogs() {
       }
       return {
         id: c.id,
-        note: `${c.name}, from the ${c.catalog} catalog`,
+        note,
         catalog: c.catalog,
         fn: c.name,
         options: c.options,
@@ -346,14 +355,33 @@ function withModules(catalog: ContextData, modules: { id: string; functions: str
   return { ...catalog, modules: [...(catalog.modules ?? []), ...modules.map((m) => entry(m.id, m.functions))] };
 }
 
+/** A validate case's bundle as the names it declares, at the bundle's IRIs. */
+function bundleCaseNames(bundle: NonNullable<ValidateCase['bundle']>) {
+  return bundleNameSources({
+    id: bundle.id,
+    recordTypes: (bundle.recordTypes ?? []).map((name) => ({ name, manifest: { version: '1', entities: {} } })),
+    workflows: (bundle.workflows ?? []).map((name) => ({ name, entities: [], states: [], transitions: [] })),
+    operations: Object.fromEntries((bundle.operations ?? []).map((name) => [name, { description: '', steps: [] }])),
+  });
+}
+
+/** The three lists of a template's `meta.requires` once filled from its body. */
+function filledLists(document: unknown, own: ReturnType<typeof bundleCaseNames>) {
+  const filled = withRequiredNames(document, mergeNameSources(own, hostNames(contextData)));
+  const requires = (filled as { meta?: { requires?: Record<string, unknown> } }).meta?.requires ?? {};
+  return {
+    recordTypes: requires.recordTypes ?? {},
+    workflows: requires.workflows ?? {},
+    operations: requires.operations ?? {},
+  };
+}
+
 /**
  * The validator's verdicts, against WE's catalog — the one the cases' core vocabulary is listed in.
  * Only errors are recorded: a warning is advice, which a validator may word or withhold as it likes.
  */
 export function recordValidate() {
-  const catalog = JSON.parse(
-    readFileSync(join(HERE, '..', '..', '..', 'ai-context', 'context.json'), 'utf8'),
-  ) as ContextData;
+  const catalog: ContextData = contextData;
   const context = buildValidationContext(catalog);
   return {
     version: 1,
@@ -361,6 +389,19 @@ export function recordValidate() {
       if (c.retired) return { id: c.id, note: c.note, retired: c.retired };
       let judged = c.modules ? buildValidationContext(withModules(catalog, c.modules)) : context;
       if (c.builtIn) judged = asBuiltIn(judged);
+      const own = c.bundle ? bundleCaseNames(c.bundle) : undefined;
+      // The bundle's names, and its operations as ones a template may call: an install registers them.
+      if (own && c.bundle)
+        judged = withOperations(
+          withBundle(judged, own),
+          (c.bundle.operations ?? []).map((name) => ({
+            name: `${c.bundle!.id}.${name}`,
+            description: '',
+            params: {},
+            returns: false,
+            effects: { entities: {}, categories: {}, bulk: false, destructive: false },
+          })),
+        );
       const result = validateSchema(structuredClone(c.document), judged);
       const errors = result.errors
         .filter((e) => e.severity === 'error')
@@ -374,9 +415,12 @@ export function recordValidate() {
         document: c.document,
         ...(c.modules ? { modules: c.modules } : {}),
         ...(c.builtIn ? { builtIn: c.builtIn } : {}),
+        ...(c.bundle ? { bundle: c.bundle } : {}),
         valid: errors.length === 0,
         errors,
         ...(c.warnings ? { warnings } : {}),
+        // What a tool fills the lists with, from the body: the bundle's names, then the core catalog's.
+        ...(own ? { filled: filledLists(c.document, own) } : {}),
       };
     }),
   };

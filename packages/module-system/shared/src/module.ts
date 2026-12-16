@@ -473,6 +473,15 @@ export interface FunctionHost {
    */
   policy?: () => unknown;
   /**
+   * What the host has read of the space on screen beyond its policy, so `canAt()` (and `can()` and
+   * `why()`, which read one action of it) judge workflow actions and the rules a record's kind carries
+   * without a template passing them: the kinds of record (their relations, whether they are
+   * append-only), where each record stands in each workflow, the agreement its states ask for, and the
+   * viewer's DIDs. Read as the host's `CanStanding` (`app-shell`'s `shared/canStanding.ts`). Absent
+   * where the host has none to lend: only what the template passes is judged.
+   */
+  standing?: () => unknown;
+  /**
    * The viewer's languages, most wanted first, as BCP 47 tags: what `t()` picks a table by. Absent
    * where the host knows none, and `t()` reads the template's own language.
    */
@@ -516,7 +525,10 @@ export interface ModuleEmbed {
 /** Entity types this module owns, declared rather than written against a backend. */
 export interface ModuleEntities {
   manifest: EntityManifest;
-  /** Explicit predicate bindings, keyed `"Entity.property"` — for adopting data written under another name. */
+  /**
+   * Explicit predicate bindings, keyed `"Entity.property"` — for sharing a core word
+   * (`'Poll.question': 'we://title'`), or adopting data written under another name.
+   */
   predicates?: Record<string, string>;
   /**
    * Which dataset these install into. Omit for `'space'`. `'agent'` installs them into the agent's
@@ -532,9 +544,10 @@ export interface ModuleEntities {
  */
 export interface ModuleContributions {
   /**
-   * Durable entity types. Predicates are minted under `we://module/<id>/<property>`, with core
-   * vocabulary reused where the property name matches; the registry refuses anything minted outside
-   * that subtree, because a predicate mistake silently orphans data rather than failing.
+   * Durable entity types. Every property is minted under `we://module/<id>/<property>`, whatever its
+   * name; sharing a core word is explicit, through {@link ModuleEntities.predicates}. Of that map the
+   * registry refuses another module's subtree and unknown schemes. It does not check that a flat
+   * `we://<word>` is a real core predicate, and a wrong one silently orphans data rather than failing.
    */
   entities?: ModuleEntities;
   /**
@@ -605,7 +618,7 @@ export interface ModuleDefinition {
    * imports a framework. Members are private to the module's own chrome unless marked with
    * `deps.state` or `deps.action` — see `store.ts`.
    *
-   * Omit it for a module whose declaration is the whole of it. The notes module is one.
+   * Omit it for a module whose declaration is the whole of it. The graph module is one.
    */
   createStore?: (deps: ModuleStoreDeps) => ModuleStore;
 }
@@ -858,6 +871,18 @@ export interface ModuleStoreDeps {
    * call or none.
    */
   showCallOnScreen?: (recordId: string, datasetUri: string | null) => void;
+  /**
+   * The call record whose own page is on screen, or `null` on any other page. Narrower than
+   * `callOnScreen`, which a canvas or a link also names: this one is true only where the page draws
+   * the call itself, so the call module can keep its floating stage away while the page has it.
+   */
+  callPageOnScreen?: () => string | null;
+  /**
+   * Go to a call's own page — full page, the call at its centre. For starting, joining or going back
+   * to a call. A record and the space it is in; the host owns the address and switches to the space
+   * first where it is not the one on screen.
+   */
+  showCallPage?: (recordId: string, datasetUri: string | null) => void;
   /**
    * Go to the page of the space on screen that draws one of this module's parts (`<moduleId>.<name>`),
    * as the space's own navigation goes there. Answers whether there was one: `false`, going nowhere,

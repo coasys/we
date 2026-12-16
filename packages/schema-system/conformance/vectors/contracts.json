@@ -2,16 +2,16 @@
   "version": 1,
   "contracts": {
     "navigation": "0.5.0",
-    "view-state": "0.2.0",
+    "view-state": "0.4.0",
     "session": "0.2.0",
     "layout": "0.2.0",
     "presence": "0.1.0",
     "identity": "0.5.0",
-    "space-settings": "0.5.0",
+    "space-settings": "0.6.0",
     "appearance": "0.4.0",
     "vocabulary": "0.2.0",
     "record-types": "0.6.0",
-    "workflows": "0.3.0",
+    "workflows": "0.6.0",
     "history": "0.1.0",
     "shell": "0.7.0"
   },
@@ -1531,10 +1531,6 @@
                       }
                     },
                     "relations": {},
-                    "flag": {
-                      "predicate": "we://flag",
-                      "value": "we://shape/sighting"
-                    },
                     "extractable": true
                   }
                 }
@@ -1778,10 +1774,6 @@
                       }
                     },
                     "relations": {},
-                    "flag": {
-                      "predicate": "we://flag",
-                      "value": "we://shape/sighting"
-                    },
                     "extractable": true
                   }
                 }
@@ -4817,8 +4809,14 @@
               "id": "urn:example:grant-mine",
               "fields": {
                 "role": "admin",
-                "agent": "did:example:me",
-                "revokedAt": "2026-01-01T00:00:00.000Z"
+                "agent": "did:example:me"
+              }
+            },
+            {
+              "entity": "RoleRevocation",
+              "id": "urn:example:revocation-mine",
+              "fields": {
+                "grant": "urn:example:grant-mine"
               }
             },
             {
@@ -5367,6 +5365,30 @@
                           "role": "admin"
                         }
                       ]
+                    },
+                    {
+                      "action": "RoleRevocation.create",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleRevocation.edit",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleRevocation.delete",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
                     }
                   ]
                 }
@@ -5673,6 +5695,30 @@
                     },
                     {
                       "action": "RoleGrant.delete",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleRevocation.create",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleRevocation.edit",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleRevocation.delete",
                       "by": [
                         {
                           "role": "admin"
@@ -6755,11 +6801,15 @@
           "type": "string",
           "default": ""
         },
-        "revokedAt": {
+        "role": {
           "type": "string",
           "default": ""
-        },
-        "role": {
+        }
+      }
+    },
+    "RoleRevocation": {
+      "properties": {
+        "grant": {
           "type": "string",
           "default": ""
         }
@@ -6776,6 +6826,9 @@
         },
         "avatar": {
           "type": "string"
+        },
+        "calendars": {
+          "type": "json"
         },
         "coverImage": {
           "type": "string"
@@ -6811,6 +6864,9 @@
         "name": {
           "type": "string",
           "default": ""
+        },
+        "placedViews": {
+          "type": "json"
         },
         "slotViews": {
           "type": "json"
@@ -8239,6 +8295,55 @@
       }
     },
     {
+      "id": "view-state.drag-panel-unpressed",
+      "contract": "view-state",
+      "note": "A panel is dragged out by a press and opened where the pointer is released: called with none held, it opens no instance and follows no pointer.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["viewState.panelInstances"],
+      "action": "viewState.dragPanel",
+      "args": [
+        "inspector",
+        {
+          "record": "urn:example:post"
+        },
+        {
+          "x": 10,
+          "y": 20,
+          "pointerId": 1
+        }
+      ],
+      "before": {
+        "viewState.panelInstances": []
+      },
+      "after": {
+        "viewState.panelInstances": []
+      },
+      "events": {}
+    },
+    {
+      "id": "view-state.reveal-panel-none",
+      "contract": "view-state",
+      "note": "Revealing a page that is not open opens nothing: a second page is only ever opened by openPanel or a drag.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["viewState.panelInstances"],
+      "action": "viewState.revealPanel",
+      "args": [
+        "inspector",
+        {
+          "record": "urn:example:post"
+        }
+      ],
+      "before": {
+        "viewState.panelInstances": []
+      },
+      "after": {
+        "viewState.panelInstances": []
+      },
+      "events": {}
+    },
+    {
       "id": "view-state.scroll-to-id",
       "contract": "view-state",
       "note": "Scrolling is not state: nothing a contract reads changes.",
@@ -8531,13 +8636,17 @@
           "main": {
             "at": null,
             "atIso": "",
-            "canPlay": false,
-            "from": null,
+            "canPlay": true,
+            "from": 1767225600000,
             "loop": false,
             "playing": false,
             "progress": 1,
             "speed": 2,
-            "to": null
+            "to": 1767312000000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8577,7 +8686,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8592,7 +8705,11 @@
             "playing": true,
             "progress": 0,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8626,7 +8743,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": null
+            "to": null,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8641,7 +8762,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": null
+            "to": null,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8683,7 +8808,11 @@
             "playing": true,
             "progress": 0,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8698,7 +8827,11 @@
             "playing": false,
             "progress": 0,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8738,7 +8871,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8753,7 +8890,11 @@
             "playing": true,
             "progress": 0,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8793,7 +8934,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8808,7 +8953,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8842,13 +8991,17 @@
           "main": {
             "at": null,
             "atIso": "",
-            "canPlay": false,
-            "from": null,
+            "canPlay": true,
+            "from": 1767225600000,
             "loop": false,
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": null
+            "to": 1798675200000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8857,13 +9010,17 @@
           "main": {
             "at": 1780315200000,
             "atIso": "2026-06-01T12:00:00.000Z",
-            "canPlay": false,
-            "from": null,
+            "canPlay": true,
+            "from": 1767225600000,
             "loop": false,
             "playing": false,
-            "progress": 1,
+            "progress": 0.41620879120879123,
             "speed": 1,
-            "to": null
+            "to": 1798675200000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8907,7 +9064,11 @@
             "playing": false,
             "progress": 0.5,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8922,7 +9083,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8962,7 +9127,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -8977,7 +9146,11 @@
             "playing": false,
             "progress": 0.25,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -9017,7 +9190,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -9032,7 +9209,11 @@
             "playing": false,
             "progress": 1,
             "speed": 4,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -9072,7 +9253,11 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
           }
         }
       },
@@ -9087,7 +9272,322 @@
             "playing": false,
             "progress": 1,
             "speed": 1,
-            "to": 60000
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
+          }
+        }
+      },
+      "events": {
+        "view-state": ["clock"]
+      }
+    },
+    {
+      "id": "view-state.set-view",
+      "contract": "view-state",
+      "note": "A range in view, given as ISO dates in either order: not kept inside the playing range, and the moment does not move.",
+      "world": "community",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "viewState.configure",
+          "args": [
+            "main",
+            {
+              "from": 0,
+              "to": 60000
+            }
+          ]
+        },
+        {
+          "action": "viewState.seek",
+          "args": ["main", 30000]
+        }
+      ],
+      "observe": ["viewState.clocks"],
+      "action": "viewState.setView",
+      "args": ["main", "2026-01-03T00:00:00.000Z", "2025-12-31T00:00:00.000Z"],
+      "before": {
+        "viewState.clocks": {
+          "main": {
+            "at": 30000,
+            "atIso": "1970-01-01T00:00:30.000Z",
+            "canPlay": true,
+            "from": 0,
+            "loop": false,
+            "playing": false,
+            "progress": 0.5,
+            "speed": 1,
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
+          }
+        }
+      },
+      "after": {
+        "viewState.clocks": {
+          "main": {
+            "at": 30000,
+            "atIso": "1970-01-01T00:00:30.000Z",
+            "canPlay": true,
+            "from": 0,
+            "loop": false,
+            "playing": false,
+            "progress": 0.5,
+            "speed": 1,
+            "to": 60000,
+            "viewFrom": 1767139200000,
+            "viewFromIso": "2025-12-31T00:00:00.000Z",
+            "viewTo": 1767398400000,
+            "viewToIso": "2026-01-03T00:00:00.000Z"
+          }
+        }
+      },
+      "events": {
+        "view-state": ["clock"]
+      }
+    },
+    {
+      "id": "view-state.set-view-null",
+      "contract": "view-state",
+      "note": "null for either end clears the range in view.",
+      "world": "community",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "viewState.configure",
+          "args": [
+            "main",
+            {
+              "from": 0,
+              "to": 60000
+            }
+          ]
+        },
+        {
+          "action": "viewState.setView",
+          "args": ["main", 0, 86400000]
+        }
+      ],
+      "observe": ["viewState.clocks"],
+      "action": "viewState.setView",
+      "args": ["main", null, 86400000],
+      "before": {
+        "viewState.clocks": {
+          "main": {
+            "at": null,
+            "atIso": "",
+            "canPlay": true,
+            "from": 0,
+            "loop": false,
+            "playing": false,
+            "progress": 1,
+            "speed": 1,
+            "to": 60000,
+            "viewFrom": 0,
+            "viewFromIso": "1970-01-01T00:00:00.000Z",
+            "viewTo": 86400000,
+            "viewToIso": "1970-01-02T00:00:00.000Z"
+          }
+        }
+      },
+      "after": {
+        "viewState.clocks": {
+          "main": {
+            "at": null,
+            "atIso": "",
+            "canPlay": true,
+            "from": 0,
+            "loop": false,
+            "playing": false,
+            "progress": 1,
+            "speed": 1,
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
+          }
+        }
+      },
+      "events": {
+        "view-state": ["clock"]
+      }
+    },
+    {
+      "id": "view-state.zoom-view",
+      "contract": "view-state",
+      "note": "With no view yet, zooming starts from the playing range, around its middle when no moment is set.",
+      "world": "community",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "viewState.configure",
+          "args": [
+            "main",
+            {
+              "from": 0,
+              "to": 60000
+            }
+          ]
+        }
+      ],
+      "observe": ["viewState.clocks"],
+      "action": "viewState.zoomView",
+      "args": ["main", 0.5],
+      "before": {
+        "viewState.clocks": {
+          "main": {
+            "at": null,
+            "atIso": "",
+            "canPlay": true,
+            "from": 0,
+            "loop": false,
+            "playing": false,
+            "progress": 1,
+            "speed": 1,
+            "to": 60000,
+            "viewFrom": null,
+            "viewFromIso": "",
+            "viewTo": null,
+            "viewToIso": ""
+          }
+        }
+      },
+      "after": {
+        "viewState.clocks": {
+          "main": {
+            "at": null,
+            "atIso": "",
+            "canPlay": true,
+            "from": 0,
+            "loop": false,
+            "playing": false,
+            "progress": 1,
+            "speed": 1,
+            "to": 60000,
+            "viewFrom": 15000,
+            "viewFromIso": "1970-01-01T00:00:15.000Z",
+            "viewTo": 45000,
+            "viewToIso": "1970-01-01T00:00:45.000Z"
+          }
+        }
+      },
+      "events": {
+        "view-state": ["clock"]
+      }
+    },
+    {
+      "id": "view-state.zoom-view-around",
+      "contract": "view-state",
+      "note": "Zooming keeps the moment given where it was.",
+      "world": "community",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "viewState.setView",
+          "args": ["main", 0, 100000]
+        }
+      ],
+      "observe": ["viewState.clocks"],
+      "action": "viewState.zoomView",
+      "args": ["main", 2, 25000],
+      "before": {
+        "viewState.clocks": {
+          "main": {
+            "at": null,
+            "atIso": "",
+            "canPlay": false,
+            "from": null,
+            "loop": false,
+            "playing": false,
+            "progress": 1,
+            "speed": 1,
+            "to": null,
+            "viewFrom": 0,
+            "viewFromIso": "1970-01-01T00:00:00.000Z",
+            "viewTo": 100000,
+            "viewToIso": "1970-01-01T00:01:40.000Z"
+          }
+        }
+      },
+      "after": {
+        "viewState.clocks": {
+          "main": {
+            "at": null,
+            "atIso": "",
+            "canPlay": false,
+            "from": null,
+            "loop": false,
+            "playing": false,
+            "progress": 1,
+            "speed": 1,
+            "to": null,
+            "viewFrom": -25000,
+            "viewFromIso": "1969-12-31T23:59:35.000Z",
+            "viewTo": 175000,
+            "viewToIso": "1970-01-01T00:02:55.000Z"
+          }
+        }
+      },
+      "events": {
+        "view-state": ["clock"]
+      }
+    },
+    {
+      "id": "view-state.pan-view",
+      "contract": "view-state",
+      "note": "Panning by a span moves the view and keeps its length; a negative span is earlier.",
+      "world": "community",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "viewState.setView",
+          "args": ["main", "2026-01-10", "2026-01-20"]
+        }
+      ],
+      "observe": ["viewState.clocks"],
+      "action": "viewState.panView",
+      "args": ["main", "-7d"],
+      "before": {
+        "viewState.clocks": {
+          "main": {
+            "at": null,
+            "atIso": "",
+            "canPlay": false,
+            "from": null,
+            "loop": false,
+            "playing": false,
+            "progress": 1,
+            "speed": 1,
+            "to": null,
+            "viewFrom": 1768003200000,
+            "viewFromIso": "2026-01-10T00:00:00.000Z",
+            "viewTo": 1768867200000,
+            "viewToIso": "2026-01-20T00:00:00.000Z"
+          }
+        }
+      },
+      "after": {
+        "viewState.clocks": {
+          "main": {
+            "at": null,
+            "atIso": "",
+            "canPlay": false,
+            "from": null,
+            "loop": false,
+            "playing": false,
+            "progress": 1,
+            "speed": 1,
+            "to": null,
+            "viewFrom": 1767398400000,
+            "viewFromIso": "2026-01-03T00:00:00.000Z",
+            "viewTo": 1768262400000,
+            "viewToIso": "2026-01-13T00:00:00.000Z"
           }
         }
       },
@@ -11089,18 +11589,25 @@
             "chosen": "",
             "id": "inspector",
             "label": "Inspector",
-            "options": []
-          },
-          {
-            "accepts": {
-              "entity": "CollectionBlock",
-              "kind": "canvas",
-              "subject": "record"
-            },
-            "chosen": "",
-            "id": "canvas",
-            "label": "Canvas",
-            "options": []
+            "options": [],
+            "recordOptions": [
+              {
+                "editable": false,
+                "entity": "StateOfAffair",
+                "fromSpace": false,
+                "icon": "flag",
+                "id": "project-management--goal",
+                "name": "Goal"
+              },
+              {
+                "editable": false,
+                "entity": "WorkItem",
+                "fromSpace": false,
+                "icon": "check-square",
+                "id": "project-management--item",
+                "name": "Work item"
+              }
+            ]
           },
           {
             "accepts": {
@@ -11120,6 +11627,17 @@
             "chosen": "",
             "id": "flows",
             "label": "Flows",
+            "options": []
+          },
+          {
+            "accepts": {
+              "entity": "CollectionBlock",
+              "kind": "canvas",
+              "subject": "record"
+            },
+            "chosen": "",
+            "id": "canvas",
+            "label": "Canvas",
             "options": []
           },
           {
@@ -11148,6 +11666,37 @@
             "id": "people",
             "label": "People",
             "options": []
+          },
+          {
+            "accepts": {
+              "subject": "space"
+            },
+            "chosen": "",
+            "id": "plan",
+            "label": "Plan",
+            "options": [
+              {
+                "editable": false,
+                "fromSpace": false,
+                "icon": "tree-structure",
+                "id": "project-management--goals",
+                "name": "Goals"
+              },
+              {
+                "editable": false,
+                "fromSpace": false,
+                "icon": "list-numbers",
+                "id": "project-management--backlog",
+                "name": "Backlog"
+              },
+              {
+                "editable": false,
+                "fromSpace": false,
+                "icon": "kanban",
+                "id": "project-management--board",
+                "name": "Board"
+              }
+            ]
           },
           {
             "accepts": {
@@ -13834,6 +14383,11 @@
             "source": "core"
           },
           {
+            "name": "RoleRevocation",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
             "name": "Shape",
             "plumbing": true,
             "source": "core"
@@ -13889,6 +14443,11 @@
             "source": "core"
           },
           {
+            "name": "TemplateVersion",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
             "name": "TextBlock",
             "plumbing": false,
             "source": "core"
@@ -13916,6 +14475,11 @@
           {
             "name": "WeNode",
             "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "Wiring",
+            "plumbing": true,
             "source": "core"
           }
         ],
@@ -14314,6 +14878,11 @@
             "source": "core"
           },
           {
+            "name": "RoleRevocation",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
             "name": "Shape",
             "plumbing": true,
             "source": "core"
@@ -14369,6 +14938,11 @@
             "source": "core"
           },
           {
+            "name": "TemplateVersion",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
             "name": "TextBlock",
             "plumbing": false,
             "source": "core"
@@ -14396,6 +14970,11 @@
           {
             "name": "WeNode",
             "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "Wiring",
+            "plumbing": true,
             "source": "core"
           }
         ],
@@ -14681,6 +15260,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14699,6 +15279,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -14842,6 +15423,7 @@
                     "mine": true,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -14867,6 +15449,7 @@
                     "mine": false,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -14921,7 +15504,7 @@
         "workflows.capabilities": {
           "contention": "first",
           "enforcement": "server",
-          "requirements": ["approvals", "evidence"],
+          "requirements": ["approvals", "evidence", "consensus", "completion", "runs"],
           "sealedEvidence": false
         }
       }
@@ -14993,6 +15576,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15011,6 +15595,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15097,6 +15682,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15123,6 +15709,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15216,6 +15803,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15234,6 +15822,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15314,6 +15903,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15332,6 +15922,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15431,6 +16022,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15449,6 +16041,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15540,6 +16133,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15558,6 +16152,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15584,6 +16179,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15672,6 +16268,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15690,6 +16287,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15765,6 +16363,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15805,6 +16404,444 @@
       },
       "events": {
         "workflows": ["workflows", "runs"]
+      }
+    },
+    {
+      "id": "workflows.reject",
+      "contract": "workflows",
+      "note": "Voting against a move somebody else asked for is recorded beside their ask, and the move still waits.",
+      "world": "workflows",
+      "address": "/space/garden",
+      "observe": ["workflows.runs", "workflows.byRecord"],
+      "action": "workflows.reject",
+      "args": ["signoff", "urn:example:task-t2", "agreed"],
+      "before": {
+        "workflows.runs": {
+          "review": [
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "draft",
+              "waiting": []
+            },
+            {
+              "record": "urn:example:task-t3",
+              "stalled": false,
+              "state": "published",
+              "waiting": []
+            }
+          ],
+          "signoff": [
+            {
+              "record": "urn:example:task-t2",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "to": "agreed"
+                }
+              ]
+            },
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ]
+            }
+          ]
+        },
+        "workflows.byRecord": {
+          "urn:example:task-t1": [
+            {
+              "asks": [],
+              "next": ["published"],
+              "stalled": false,
+              "state": "draft",
+              "waiting": 0,
+              "workflow": "review"
+            },
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:me"],
+                  "mine": true,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t2": [
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "mine": false,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t3": [
+            {
+              "asks": [],
+              "next": [],
+              "stalled": false,
+              "state": "published",
+              "waiting": 0,
+              "workflow": "review"
+            }
+          ]
+        }
+      },
+      "after": {
+        "workflows.runs": {
+          "review": [
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "draft",
+              "waiting": []
+            },
+            {
+              "record": "urn:example:task-t3",
+              "stalled": false,
+              "state": "published",
+              "waiting": []
+            }
+          ],
+          "signoff": [
+            {
+              "record": "urn:example:task-t2",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "rejecters": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ]
+            },
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ]
+            }
+          ]
+        },
+        "workflows.byRecord": {
+          "urn:example:task-t1": [
+            {
+              "asks": [],
+              "next": ["published"],
+              "stalled": false,
+              "state": "draft",
+              "waiting": 0,
+              "workflow": "review"
+            },
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:me"],
+                  "mine": true,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t2": [
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "mine": false,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t3": [
+            {
+              "asks": [],
+              "next": [],
+              "stalled": false,
+              "state": "published",
+              "waiting": 0,
+              "workflow": "review"
+            }
+          ]
+        }
+      },
+      "answer": {
+        "outcome": "already-approved",
+        "status": "pending",
+        "why": "approvals"
+      },
+      "events": {
+        "workflows": ["workflows", "runs"]
+      }
+    },
+    {
+      "id": "workflows.abstain",
+      "contract": "workflows",
+      "note": "Abstaining on a move somebody else asked for is neither for nor against it: the move still waits.",
+      "world": "workflows",
+      "address": "/space/garden",
+      "observe": ["workflows.runs", "workflows.byRecord"],
+      "action": "workflows.abstain",
+      "args": ["signoff", "urn:example:task-t2", "agreed"],
+      "before": {
+        "workflows.runs": {
+          "review": [
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "draft",
+              "waiting": []
+            },
+            {
+              "record": "urn:example:task-t3",
+              "stalled": false,
+              "state": "published",
+              "waiting": []
+            }
+          ],
+          "signoff": [
+            {
+              "record": "urn:example:task-t2",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "to": "agreed"
+                }
+              ]
+            },
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ]
+            }
+          ]
+        },
+        "workflows.byRecord": {
+          "urn:example:task-t1": [
+            {
+              "asks": [],
+              "next": ["published"],
+              "stalled": false,
+              "state": "draft",
+              "waiting": 0,
+              "workflow": "review"
+            },
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:me"],
+                  "mine": true,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t2": [
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "mine": false,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t3": [
+            {
+              "asks": [],
+              "next": [],
+              "stalled": false,
+              "state": "published",
+              "waiting": 0,
+              "workflow": "review"
+            }
+          ]
+        }
+      },
+      "after": {
+        "workflows.runs": {
+          "review": [
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "draft",
+              "waiting": []
+            },
+            {
+              "record": "urn:example:task-t3",
+              "stalled": false,
+              "state": "published",
+              "waiting": []
+            }
+          ],
+          "signoff": [
+            {
+              "record": "urn:example:task-t2",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "abstainers": ["did:example:me"],
+                  "approvers": ["did:example:ada"],
+                  "to": "agreed"
+                }
+              ]
+            },
+            {
+              "record": "urn:example:task-t1",
+              "stalled": false,
+              "state": "proposed",
+              "waiting": [
+                {
+                  "approvers": ["did:example:me"],
+                  "to": "agreed"
+                }
+              ]
+            }
+          ]
+        },
+        "workflows.byRecord": {
+          "urn:example:task-t1": [
+            {
+              "asks": [],
+              "next": ["published"],
+              "stalled": false,
+              "state": "draft",
+              "waiting": 0,
+              "workflow": "review"
+            },
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:me"],
+                  "mine": true,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t2": [
+            {
+              "asks": [
+                {
+                  "approvers": ["did:example:ada"],
+                  "mine": false,
+                  "needs": 2,
+                  "note": "",
+                  "rejecters": [],
+                  "to": "agreed"
+                }
+              ],
+              "next": ["agreed"],
+              "stalled": false,
+              "state": "proposed",
+              "waiting": 1,
+              "workflow": "signoff"
+            }
+          ],
+          "urn:example:task-t3": [
+            {
+              "asks": [],
+              "next": [],
+              "stalled": false,
+              "state": "published",
+              "waiting": 0,
+              "workflow": "review"
+            }
+          ]
+        }
+      },
+      "answer": {
+        "outcome": "already-approved",
+        "status": "pending",
+        "why": "approvals"
+      },
+      "events": {
+        "workflows": ["runs"]
       }
     },
     {
@@ -15874,6 +16911,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15892,6 +16930,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -15977,6 +17016,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -16311,6 +17351,7 @@
                     "mine": true,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -16336,6 +17377,7 @@
                     "mine": false,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -16646,6 +17688,7 @@
                     "mine": true,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -16671,6 +17714,7 @@
                     "mine": false,
                     "needs": 2,
                     "note": "",
+                    "rejecters": [],
                     "to": "agreed"
                   }
                 ],
@@ -17006,6 +18050,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -17024,6 +18069,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -17117,6 +18163,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -17133,6 +18180,7 @@
                   "mine": true,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "done"
                 }
               ],
@@ -17153,6 +18201,7 @@
                   "mine": false,
                   "needs": 2,
                   "note": "",
+                  "rejecters": [],
                   "to": "agreed"
                 }
               ],
@@ -18622,11 +19671,70 @@
                   "role": "admin"
                 }
               ]
+            },
+            {
+              "action": "RoleRevocation.create",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "RoleRevocation.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "RoleRevocation.delete",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "Wiring.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "Bundle.install",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "Bundle.uninstall",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
             }
           ],
           "preset": "open",
           "roles": ["admin"]
         }
+      }
+    },
+    {
+      "id": "space-settings.wirings",
+      "contract": "space-settings",
+      "note": "Which roles fill each installed app’s slots in the space on screen: none here, since no app in it declares any.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["spaceSettings.wirings"],
+      "state": {
+        "spaceSettings.wirings": []
       }
     },
     {

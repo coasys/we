@@ -6,11 +6,12 @@ Framework-level components and layout primitives for the WE design system.
 
 `@we/components` provides framework-specific components (currently for
 SolidJS) one level above the atomic web components in
-[`@we/primitives`](../3-primitives): layout primitives, composite inputs, and
-the block display/input pairs the block system registers.
+[`@we/primitives`](../3-primitives): layout primitives, composite inputs, menus,
+media and feedback. The components that draw blocks live with the block system,
+in [`@we/block-solid`](../../block-system/README.md).
 
 - **Framework-first:** written for Solid, not wrappers around web components.
-- **Type-safe:** every component has a `.types.ts` beside its `.solid.tsx`.
+- **Type-safe:** a component's props are in a `.types.ts` beside its `.solid.tsx`.
 - **One layout scaffold:** `Column`, `Row`, `Grid` and `Card` are all
   `createLayoutComponent(...)` (see
   `src/components/layout/createLayoutComponent.tsx`) — the shared
@@ -29,8 +30,10 @@ the block display/input pairs the block system registers.
 ```ts
 // app entry — you control global side effects:
 import '@we/tokens/css';
+import '@we/tokens/css/fonts';
 import '@we/themes';
 import '@we/primitives';
+import '@we/components/styles';
 ```
 
 ```tsx
@@ -41,12 +44,13 @@ import { Card, Column, Row } from '@we/components/solid';
     <we-icon name="star" />
     <we-text>Starred</we-text>
   </Row>
-  <Card bg="neutral-0">…</Card>
+  <Card bg="surface">…</Card>
 </Column>;
 ```
 
-The full component list and per-component props are documented in the
-generated [Component Registry](../AGENTS.md) (its `@we/components` section);
+The components a template can name, with their props, are in the generated
+[Component Registry](../AGENTS.md). Everything exported is in
+[`src/frameworks/solid/index.ts`](./src/frameworks/solid/index.ts);
 the DS props (`gap`, `p`, `bg`, `r`, `hoverProps`, …) are in
 [Design System Props](../utils/AGENTS.md).
 
@@ -60,7 +64,7 @@ aggregated by `src/styles/index.scss` into one compiled stylesheet
 ## Layout
 
 - Solid components: [`src/components/`](./src/components/) (grouped by kind:
-  `layout/`, `inputs/`, `blocks/`, `media/`, …), exported through
+  `layout/`, `inputs/`, `menus/`, `media/`, …), exported through
   [`src/frameworks/solid/`](./src/frameworks/solid/).
 - Conventions (directory structure, `.types.ts` rule, `@ai` tags):
   [`../CONVENTIONS.md`](../CONVENTIONS.md).

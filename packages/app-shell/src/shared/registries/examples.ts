@@ -7,17 +7,36 @@
  */
 import type { ExampleEntry, ExampleSummary } from '@we/schema-shared';
 
+import { servedAssets } from '../bundles/assets';
 import { loadSeedExamples, seedExamples } from './seedExamples.generated';
 
 export const exampleSummaries: readonly ExampleSummary[] = seedExamples;
 
 let loading: Promise<ExampleEntry[]> | undefined;
 
+/**
+ * An example as it is drawn here: each file it refers to (`asset:sha256-…`) as the URL this
+ * deployment serves it at, fetched when something draws it. Its tables stay, so whatever keeps a
+ * piece of it can still put the bytes in (see `inlineAssets`).
+ */
+export function servedExample(entry: ExampleEntry): ExampleEntry {
+  const all = { ...entry.bundle.assets, ...entry.assets };
+  return {
+    ...entry,
+    parts: servedAssets(entry.parts, all),
+    bundle: servedAssets(entry.bundle, all),
+    sample: servedAssets(entry.sample, all),
+    ...(entry.screens ? { screens: servedAssets(entry.screens, all) } : {}),
+  };
+}
+
 /** Every example whole. A failed import is tried again next time rather than remembered. */
 export function loadExamples(): Promise<ExampleEntry[]> {
-  loading ??= loadSeedExamples().catch((error: unknown) => {
-    loading = undefined;
-    throw error;
-  });
+  loading ??= loadSeedExamples()
+    .then((entries) => entries.map(servedExample))
+    .catch((error: unknown) => {
+      loading = undefined;
+      throw error;
+    });
   return loading;
 }

@@ -12,11 +12,13 @@ Four things carry versions, and they move independently:
 A template's `templateVersion`, a count of its author's edits, is not a format version, and nor is a
 theme's own `schemaVersion`, which numbers the theme's parameters.
 
-| Spec version | What it added                                                                                                                                                                                                         |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1.0          | The format.                                                                                                                                                                                                           |
-| 1.1          | `preview`, `end` and `replacesPreview` in an operation call's options ([Handlers](handlers.md#invoke)). A host of 1.0 runs a call carrying them as a real call, so a template that previews needs 1.1.                |
-| 1.2          | Template format 2: `meta.requires` as versioned maps, with host parts and contract depths ([Versions](catalogs.md#versions)). A reader of 1.2 reads format 1 by converting it. [Drawing a record](record-display.md). |
+| Spec version | What it added                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.0          | The format.                                                                                                                                                                                                                                                                                                                                                                                              |
+| 1.1          | `preview`, `end` and `replacesPreview` in an operation call's options ([Handlers](handlers.md#invoke)). A host of 1.0 runs a call carrying them as a real call, so a template that previews needs 1.1. `leaveGuard` on a node ([Leaving with unsaved work](routing.md#leaving-with-unsaved-work)).                                                                                                       |
+| 1.2          | Template format 2: `meta.requires` as versioned maps, with host parts and contract depths ([Versions](catalogs.md#versions)). A reader of 1.2 reads format 1 by converting it. [Drawing a record](record-display.md). `meta.messages` and `meta.language` ([Messages](messages.md)).                                                                                                                     |
+| 1.3          | A template that writes `meta.requires` lists every record type, workflow and operation it uses, its bundle's own and the host's built-ins included ([Names by IRI](catalogs.md#names-by-iri)). The format is unchanged: a reader of 1.2 reads a 1.3 template exactly, and a 1.2 template that relied on the exemption is refused by a 1.3 validator until its lists are filled.                          |
+| 1.4          | Specifies what hosts of format 2 already read: the block types [`$page`](blocks.md#page) and [`$viewSlot`](blocks.md#viewslot), the [`$views`](routing.md#the-spaces-views) marker, the reading-position events ([Handlers](handlers.md#reading-position)), and the `meta` keys `contexts`, `keepParams`, `sample` and `kinds`. Says that a new key needs a new format version. The format is unchanged. |
 
 ## The format version
 
@@ -59,14 +61,19 @@ The rules follow AT Protocol Lexicon's for evolving a schema, as the operations 
 under the same version.
 
 **A minor version of this spec** adds to the format without changing what any valid template already
-means: a new block type, a new key with a default that keeps today's meaning, a new core function. A
+means: a new block type, a new core function. A
 reader of an older minor version meets the addition as something it does not know, and
 [degrades](#degradation). **No syntax is added to the expression language in a minor version.**
 
-**A new format version** is needed for any change a format 1 reader would read
-wrongly rather than degrade on: a key whose meaning changes, a default that changes, a value that was
-text becoming something else. A writer MUST stamp the lowest format that holds what the template
-uses, so a template that uses nothing new stays readable by every host that reads its format.
+**A new format version** is needed for any change a reader of the format before it would refuse as
+malformed, or read wrongly, rather than degrade on: a new key on a node, the root or `meta`, a key
+whose meaning changes, a default that changes, a value that was text becoming something else. With
+the new number, an older reader says the template is newer than it reads, not that it is broken. From
+format 3 on, a writer MUST stamp the lowest format, from 2, that holds what the template uses, so a
+template that uses nothing new stays readable by every host that reads its format.
+
+> `leaveGuard`, `meta.messages` and `meta.language` joined the format without a new number: a reader
+> of an earlier spec version refuses a template that carries one, as malformed.
 
 **Catalogs** carry semantic versions of their own (the core catalog's is derived from its own diff:
 [Versioning the core catalog](catalogs.md#versioning-the-core-catalog)). A minor version is additive only, and the test is

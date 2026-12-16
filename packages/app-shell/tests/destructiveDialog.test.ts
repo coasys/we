@@ -61,10 +61,10 @@ describe('removing an app', () => {
   });
 });
 
-describe('deleting a model', () => {
+describe('deleting a shape', () => {
   it('says the records made with it stay', () => {
     const { title, body } = describeDestructive('shell.deleteRecordType', ['shape-1']);
-    expect(title).toBe('Delete this model?');
+    expect(title).toBe('Delete this shape?');
     expect(body).toMatch(/Records already created keep their data/);
   });
 });

@@ -12,14 +12,14 @@ The suite does not skip a step silently.
 
 ## Coverage
 
-| Vertical              | File                             | Asserted                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Todo                                                                                                                                                    |
-| --------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| V1 space              | `v1-space.e2e.mjs`               | Alice makes a shared space from the starter. The empty state and the tree show. The starter's SHACL shapes are in the perspective. A built-in class and the starter's task states open from their rows under Social DNA in the tree. The invite link is in Space settings. Bob joins from it. Both see two members.                                                                                                                                                                                                                                                                                                   | "+ Invite" in the tree. The agent badge.                                                                                                                |
-| V2 call               | `v2-call-interpretation.e2e.mjs` | The DNA installs through the UI. Its classes are the call's targets. A call starts and shows as live in the tree. Lines land in the transcript. Interpretation makes records of the package's classes, linked to the call. On the call's canvas there is the call's one node, and they are in its view, which is already open. One dragged there is stored as a placement of the call and nowhere else, the Feed's cards do not move, and when the canvas is opened again it reads its placements with no `cannot read` or `cannot watch` warning. Accepting one clears its pending mark. Leaving ends the live mark. | The "Big picture" graph. The records in the Feed (product bug, see below).                                                                              |
-| V3 social DNA         | `v3-social-dna.e2e.mjs`          | Install from a file. The shapes are in the space's SHACL. Each is a card on the Social DNA page, found as a button by its name. Tab goes from card to card, with a focus ring, and brings each into view. They are offered and switched on as call targets. A field added in the shape wizard, opened from the shape's card (reached from Space settings), changes the stored shape and the card.                                                                                                                                                                                                                     | The setup prompt. Suggested shapes. A shape edited by voice.                                                                                            |
-| V4 Decide flow        | `v4-decide-flow.e2e.mjs`         | The package's workflows install with it and the Workflows page lists them. Bob joins. A call finds a TeamQuestion, and Alice accepts it. Alice starts Decide from the inspector and moves it step by step. The gated move waits for a second approval. Bob agrees, and the history has both approvers. Alice's screen follows.                                                                                                                                                                                                                                                                                        | The ring diagram. The timeline. The decision spec.                                                                                                      |
-| V5 Build flow + agent | `v5-build-agent.e2e.mjs`         | An agent account speaks only MCP. It joins from the neighbourhood link, finds the Task with `instance_query`/`instance_get`, and takes it with `instance_update`. Alice's screen shows the owner. The agent moves the Task through the flow, and Alice's screen follows. Shipped without evidence is refused (`unmet`). The agent makes a `LinkBlock` with `instance_create`, adds it to the Task's responses with `instance_add_to_collection`, asks again, and the move waits. Alice agrees, and the Task ships with both approvers.                                                                                | The agent asks for a flow move over MCP (no MCP tool proposes one). The agent in the call. CONTEXT for the agent. The decision spec starts Build.       |
-| V6 interfaces         | `v6-interfaces-feed.e2e.mjs`     | A call finds records, and the call is a record of the space. The space reads as a canvas (one closed node for the call, whose view shows its records with no transcript lines and stays open across a switch of mode; opening and closing it moves nothing on the Feed) and as a page again. A personal theme from Space settings → Appearance repaints the page.                                                                                                                                                                                                                                                     | The Feed: the call, its lines, what was found, and a line's call button (product bug, see below). A Board for Build. A Vote for Decide. The Graph view. |
+| Vertical              | File                             | Asserted                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Todo                                                                                                                                              |
+| --------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| V1 space              | `v1-space.e2e.mjs`               | Alice makes a shared space from the starter. The empty state and the tree show. The starter's SHACL shapes are in the perspective. Under Social DNA, "This space" holds Shapes, Flows and Views headings. A shape and the starter's task states open from their rows under Social DNA in the tree. The invite link is in Space settings. Bob joins from it. Both see two members.                                                                                                                                                                                                                                                             | "+ Invite" in the tree. The agent badge.                                                                                                          |
+| V2 call               | `v2-call-interpretation.e2e.mjs` | The DNA installs through the UI. Its classes are the call's targets. A call starts and shows as live in the tree. Lines land in the transcript, which is the Transcript drawer on the call's page. Interpretation makes records of the package's classes, linked to the call. They show on "This call", the canvas that the call page's Canvas button opens for someone in the call. One dragged there is stored as a placement of the call and nowhere else, and when the canvas is opened again it reads its placements with no `cannot read` or `cannot watch` warning. Accepting one clears its pending mark. Leaving ends the live mark. | The "Big picture" graph. The records in the Feed (product bug, see below).                                                                        |
+| V3 social DNA         | `v3-social-dna.e2e.mjs`          | Install from a file. The shapes are in the space's SHACL. Each is a card on the Social DNA page, found as a button by its name. Tab goes from card to card, with a focus ring, and brings each into view. They are offered and switched on as call targets. A field added in the shape wizard, opened from the shape's card (reached from Space settings), changes the stored shape and the card.                                                                                                                                                                                                                                             | The setup prompt. Suggested shapes. A shape edited by voice.                                                                                      |
+| V4 Decide flow        | `v4-decide-flow.e2e.mjs`         | The package's flows install with it and each opens on its page. Bob joins. A call finds a TeamQuestion, and Alice accepts it. Alice starts Decide from the inspector and moves it step by step. The gated move waits for a second approval. Bob agrees, and the history has both approvers. Alice's screen follows.                                                                                                                                                                                                                                                                                                                           | The ring diagram. The timeline. The decision spec.                                                                                                |
+| V5 Build flow + agent | `v5-build-agent.e2e.mjs`         | An agent account speaks only MCP. It joins from the neighbourhood link, finds the Task with `instance_query`/`instance_get`, and takes it with `instance_update`. Alice's screen shows the owner. The agent moves the Task through the flow, and Alice's screen follows. Shipped without evidence is refused (`unmet`). The agent makes a `LinkBlock` with `instance_create`, adds it to the Task's responses with `instance_add_to_collection`, asks again, and the move waits. Alice agrees, and the Task ships with both approvers.                                                                                                        | The agent asks for a flow move over MCP (no MCP tool proposes one). The agent in the call. CONTEXT for the agent. The decision spec starts Build. |
+| V6 interfaces         | `v6-interfaces-feed.e2e.mjs`     | A call finds records, and the call is a record of the space. The space reads as a canvas (no node for the call, because a call is a place and never a card; the records it found sit in the canvas's "Not placed yet" tray; leaving and coming back moves nothing) and as a page again. A personal theme from Space settings → Appearance repaints the page.                                                                                                                                                                                                                                                                                  | The Feed: the call, its lines, what was found, and a line's call button. A Board for Build. A Vote for Decide. The Graph view.                    |
 
 The verticals run in order in one process (`all.e2e.mjs`). They share one executor, one served
 app and one browser (`context.mjs`). Each vertical makes its own accounts and its own space, so one
@@ -240,10 +240,10 @@ The executor's log (`executor.log`) is written there at the end of every run.
 
 ## The ad4m nightly
 
-[coasys/ad4m#1708](https://github.com/coasys/ad4m/pull/1708) adds a nightly CircleCI job,
-`coasys-spaces`, that runs this suite in the **real** tier against ad4m `dev`, not against WE's pin.
-The job runs only after that PR merges. Until then, no nightly runs this suite. The job does two
-things:
+ad4m's CircleCI runs this suite every night in the `coasys-spaces` job (workflow `nightly-llm-e2e`),
+in the **real** tier, against the executor and the SDK of one ad4m commit, not against WE's pin. WE
+comes from the pipeline parameter `we-ref` (default `dev`). The job stops early, and green, when that
+ad4m commit and that WE commit already passed. The job does two things:
 
 1. It overrides `@coasys/ad4m` and `@coasys/ad4m-connect` with tarballs packed from the ad4m commit under
    test. To do this, it replaces the `pnpm.overrides` entries in the root `package.json` with
@@ -252,11 +252,13 @@ things:
    binary instead of downloading the pinned one.
 
 The client, the app's connect UI and the executor then all come from the same commit. The job gives
-the real tier a model endpoint on its runner (see the PR for the model and its context window).
-The job's `test` step does not pass a speech server, so its transcript comes from the stub server
-unless `COASYS_SPACES_TRANSCRIPTION_BASE_URL` is set in the job's environment. The stub tier needs
-no model: it runs locally, and on WE's pin in the `spaces` job of
-`.github/workflows/ad4m-live.yaml`.
+the real tier a language model on its runner (`.circleci/config.yml` in ad4m names it). It does not
+set `COASYS_SPACES_TRANSCRIPTION_BASE_URL`, so its transcript comes from the stub server. The steps
+of the job are in ad4m's `scripts/coasys-spaces.sh`, which also runs by hand.
+
+The stub tier needs no model: it runs locally, and on WE's pin in the `spaces` job of
+`.github/workflows/ad4m-live.yaml`. ad4m's own `we-live` job is a different check: it runs the live
+tests of `@we/backend-ad4m` (`pnpm verify:ad4m`) against the WE commit ad4m pins, not this suite.
 
 ## Selectors
 
@@ -268,29 +270,38 @@ root and slot their content, so the content is not a DOM descendant of that role
 the rows or the content, start from the host: `spaceTree()` in `steps.mjs`, and `we-modal` in
 `dna.mjs`.
 
+The sidebar is three trees, each named by its `we-tree` label: **Knowledge** (its first row is the
+space itself and opens the space's canvas, `showCanvas()` in `canvas.mjs`; "This call" is not a row but
+the call page's Canvas button, `showThisCall()`, for someone in the call), **This space** (the Feed, the
+Calls, then the views placed there; the default of `treeRow()`) and **Social DNA** (one row for each
+installed bundle and one for "This space", each holding the headings Shapes, Flows and Views, with
+the shapes and flows as rows under them). `treeRow(page, name, tree)` takes the tree's name as its
+third argument. There is no Canvas, People or Flows row: the members are a strip above the search,
+and a flow is opened from its row under Social DNA.
+
 ## Backlog (the todos)
 
 - V1: "+ Invite" in the tree. The agent badge on a member.
-- V2: the "Big picture" graph of what a call found. The records in the Feed (blocked by the Feed bug below).
+- V2: the "Big picture" graph of what a call found. The records in the Feed.
 - V3: the setup prompt "What are you doing together?". Suggested shapes. A shape edited by voice.
 - V4: the ring diagram ("YOU ARE HERE"). The timeline of moves. The decision spec.
 - V5: an MCP tool to propose a flow move. The agent in the call. CONTEXT handed to an agent. The decision
   spec starting Build.
-- V6: the Feed and a line's call button (blocked by the Feed bug below). A Board for Build. A Vote for Decide.
+- V6: the Feed and a line's call button. A Board for Build. A Vote for Decide.
   The Graph view.
 
-## Product bugs that block steps
+The Feed steps of V2 and V6 are not written yet. What they have to allow for:
 
-- **The Feed is empty when a target class comes from a bundle.** The module host's `findEntities`
-  looks a class up in the global entity registry (`packages/app-shell/src/frameworks/solid/providers/TemplateProvider.tsx:487`,
-  `getEntity`). A class that a bundle declares in the space (the starter's `Question`) is not there,
-  so the read throws `Model "Question" not found in registry`. The Feed reads all kinds in one
-  `Promise.all` (`packages/module-system/feed/src/feed.ts:244`), so one class fails the whole read.
-  The Feed then shows "Nothing said here yet". The Feed steps of V2 and V6 are todos (`FEED_BUG` in
-  `steps.mjs`).
+- The records a call found are folded under one activity row, so a step expands it first.
+- A call's spoken lines are hidden until "Show call transcripts" is on. Typed lines show.
+- V2's step runs during the call, so it opens the Feed and then goes back to the call page.
 
 ## Product gaps the suite works around
 
+- **The Feed names some records by their kind.** It takes a record's title from `title`, `name` or
+  `label`, and not from the title its record type declares (`display.title`). So a `TeamQuestion`, a
+  `Tension` or a `Decision` shows as its kind, and only a `Task` shows its own title. Look for the
+  activity row rather than those titles.
 - **A call that nobody transcribes is not interpreted.** Typed lines (`addMessage`,
   `packages/module-system/transcribe/src/store.ts`) do not register the call's watch. Only
   `ensureCollection` registers it, on the first transcribed line. With no transcription model,
@@ -300,7 +311,7 @@ the rows or the content, start from the host: `spaceTree()` in `steps.mjs`, and 
   from shapes declared in the process that installs the flow. The suite declares them before the install.
 - **The Workflows page does not hear another client's install.** `WorkflowStore` reads the space's
   workflows when the space changes and after its own writes
-  (`packages/app-shell/src/frameworks/solid/stores/WorkflowStore.tsx:272-302`). The flows install from
+  (`packages/app-shell/src/shared/stores/WorkflowStore.ts`). The flows install from
   Node, so V4 and V5 load the space again after the install.
 - **A page load during `share()` loses the space's address.** `createSpace` waits for the `we://url`
   link before it returns.

@@ -14,7 +14,9 @@ Route objects follow the same structure as schema nodes, with an additional "pat
 
 - The "routes" array MUST be placed on the ROOT template node (or on a route node for nested routing). The router only reads routes from these positions — placing routes on an arbitrary child node means the router will never find them and nothing will render.
 - Use "path: '*'" or "path: '/*'" for catch-all/not-found routes.
-- Use ":paramName" for dynamic route parameters (e.g. "/space/:spaceId").
+- Use ":paramName" for dynamic route parameters (e.g. "/topic/:name"). A record's id is a URI, so it goes in the query and never in a path.
+- Navigate with "~/posts", which starts at the template's own root. "/posts" starts at the host's root, so inside a space it leaves the space.
+- The host mounts a space template under "/space/:spaceId" itself, so write its routes from "/". Only a template whose routes contain the { "path": "$views" } marker writes the "/space/:spaceId" route itself.
 - Use nested "routes" arrays for sub-pages and layouts.
 - Use { "type": "$routes" } in children to indicate where nested routes should render. The $routes outlet can be deeply nested — only the routes array placement matters.
 - EVERY { "type": "$routes" } outlet MUST have a "routes" array defined on the same node or an ancestor node. A $routes outlet without a routes array is invalid and will fail validation.
@@ -24,8 +26,8 @@ Route objects follow the same structure as schema nodes, with an additional "pat
 ### Tabs + Routing
 
 IMPORTANT: we-tabs only manages visual selection — clicking a tab does NOT navigate automatically.
-Each we-tab MUST have an onClick with { "$invoke": "navigation.navigate" } to trigger route changes.
-Bind we-tabs selectedKey to the matching route segment so the active tab stays in sync.
+Each we-tab MUST have an onClick with { "$invoke": "navigation.navigate", "args": ["~/posts"] } to trigger route changes.
+Bind we-tabs selectedKey to the matching segment of navigation.templateSegments so the active tab stays in sync.
 (Alternatively, a single onChange on we-tabs can replace per-tab onClick — see onChange pattern below.)
 
 Recommended pattern — header above tabs (routes on ROOT, $routes outlet nested inside):
@@ -42,10 +44,10 @@ Recommended pattern — header above tabs (routes on ROOT, $routes outlet nested
     ]},
     {
       "type": "we-tabs",
-      "props": { "selectedKey": { "$": "navigation.segments[0]" } },
+      "props": { "selectedKey": { "$": "navigation.templateSegments[0]" } },
       "children": [
-        { "type": "we-tab", "props": { "key": "posts", "label": "Posts", "onClick": { "$invoke": "navigation.navigate", "args": ["/posts"] } } },
-        { "type": "we-tab", "props": { "key": "articles", "label": "Articles", "onClick": { "$invoke": "navigation.navigate", "args": ["/articles"] } } }
+        { "type": "we-tab", "props": { "key": "posts", "label": "Posts", "onClick": { "$invoke": "navigation.navigate", "args": ["~/posts"] } } },
+        { "type": "we-tab", "props": { "key": "articles", "label": "Articles", "onClick": { "$invoke": "navigation.navigate", "args": ["~/articles"] } } }
       ]
     },
     { "type": "$routes" }
@@ -82,20 +84,22 @@ WRONG — two common mistakes that produce empty tabs (validator will catch both
 }
 
 Alternative: single onChange on we-tabs (fires with event.detail.value = selected key):
-{ "onChange": { "$invoke": "navigation.navigate", "args": [{ "$": "\`/\${arg.detail.value}\`" }] } }
+{ "onChange": { "$invoke": "navigation.navigate", "args": [{ "$": "\`~/\${arg.detail.value}\`" }] } }
 This replaces all per-tab onClick handlers but requires an interpolation to build the path.
 
 Nested routing example:
 {
+  "type": "Column",
+  "children": [{ "type": "$routes" }],
   "routes": [
     { "path": "*", "type": "Column", "props": { "ax": "center", "p": "500" }, "children": [{ "type": "we-text", "children": ["Page not found"] }] },
     { "path": "/", "type": "Column", "props": { "ax": "center", "p": "500" }, "children": [{ "type": "we-text", "children": ["Home page"] }] },
     {
-      "path": "/space/:spaceId",
+      "path": "/library",
       "type": "Row",
       "children": [{ "type": "$routes" }],
       "routes": [
-        { "path": "/*", "type": "we-text", "children": ["Space page not found"] },
+        { "path": "/*", "type": "we-text", "children": ["Library page not found"] },
         { "path": "/", "type": "we-text", "children": ["About sub-page"] },
         { "path": "/posts", "type": "Column", "children": [{ "type": "$routes" }],
           "routes": [

@@ -87,6 +87,32 @@ describe("the collection level — a collection's own list is the answer", () =>
   });
 });
 
+describe('Relationship is always extracted', () => {
+  const WITH_LINKS = [...CANDIDATES, 'Relationship'];
+
+  it('is in every answer that looks for something, even for a list that leaves it out', () => {
+    expect(resolveSpaceInterpretationTargets(WITH_LINKS, undefined)).toEqual([
+      ...LEGACY_INTERPRETATION_TARGETS,
+      'Relationship',
+    ]);
+    expect(resolveSpaceInterpretationTargets(WITH_LINKS, ['Decision'])).toEqual(['Decision', 'Relationship']);
+    expect(resolveCollectionInterpretationTargets(WITH_LINKS, ['TaskBlock'], ['Sighting'])).toEqual([
+      'Sighting',
+      'Relationship',
+    ]);
+  });
+
+  it('does not make a conversation that looks for nothing look for connections alone', () => {
+    // Connections join the records a pass is shown, so on their own they have nothing to join.
+    expect(resolveSpaceInterpretationTargets(WITH_LINKS, [])).toEqual([]);
+    expect(resolveCollectionInterpretationTargets(WITH_LINKS, ['TaskBlock'], [])).toEqual([]);
+  });
+
+  it('is not invented where it is not a candidate', () => {
+    expect(resolveCollectionInterpretationTargets(CANDIDATES, [], [])).toEqual([]);
+  });
+});
+
 describe('autoExtract on a collection', () => {
   it('defers to the space only when the collection holds no answer', () => {
     expect(resolveCollectionAutoInterpret(true, undefined)).toBe(true);

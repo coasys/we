@@ -68,13 +68,15 @@ Defaults are not applied on update.
 `delete` removes a record of the type: afterwards no read finds it. A record not in the dataset is
 refused (`notFound`).
 
-Relations of other records that hold the deleted record are not changed by the delete: they name a
-record that no longer exists. A reader including such a relation leaves the missing record out
+A delete also takes the record's id out of every relation of other records in the dataset that holds
+it, as far as the writer holds them. A property that happens to hold the id as text is a value, not a
+reference, and stays.
+
+A reader MUST still leave out a reference to a record it cannot find
 ([Query: include](../query/core.md#include)).
 
-> **Why references are not cleaned up.** In a shared dataset, a record pointing at the deleted one
-> may be written on another replica after the delete; no cleanup at delete time could reach it. A
-> reader that leaves out what it cannot find gives the same answer either way.
+> **Why readers leave out references too.** In a shared dataset, a record pointing at the deleted one
+> may be written on another replica after the delete, where no cleanup at delete time could reach it.
 
 ## Add, remove and set
 
@@ -93,19 +95,20 @@ A to-one relation is written by `update`, never by these three; naming one is re
 Before writing, an implementation checks the write against the record type, and refuses it, writing
 nothing, when:
 
-| Problem            | Refused when                                                                                               |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `unknownType`      | the dataset has no record type of the name or IRI given.                                                   |
-| `abstract`         | a create names a base type.                                                                                |
-| `unknownField`     | a field given is not a property or relation of the type.                                                   |
-| `readOnly`         | a field given is record metadata, or a reverse relation.                                                   |
-| `wrongType`        | a property's value is not of its type, read as above.                                                      |
-| `notAllowed`       | a property's value is not in its `options`.                                                                |
-| `wrongCardinality` | a to-one relation is given a list, a to-many one a single id, or a relation write names a to-one relation. |
-| `notAReference`    | a relation's value names a record held that is not of the relation's target type.                          |
-| `missingRequired`  | a create leaves a required property without a value, or a write clears one.                                |
-| `exists`           | a create gives an id a record in the dataset already has.                                                  |
-| `notFound`         | an update, delete or relation write names a record not in the dataset, or not of the type.                 |
+| Problem            | Refused when                                                                                                    |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `unknownType`      | the dataset has no record type of the name or IRI given.                                                        |
+| `abstract`         | a create names a base type.                                                                                     |
+| `appendOnly`       | an update, delete or relation write names a record of an [append-only type](record-types.md#append-only-types). |
+| `unknownField`     | a field given is not a property or relation of the type.                                                        |
+| `readOnly`         | a field given is record metadata, or a reverse relation.                                                        |
+| `wrongType`        | a property's value is not of its type, read as above.                                                           |
+| `notAllowed`       | a property's value is not in its `options`.                                                                     |
+| `wrongCardinality` | a to-one relation is given a list, a to-many one a single id, or a relation write names a to-one relation.      |
+| `notAReference`    | a relation's value names a record held that is not of the relation's target type.                               |
+| `missingRequired`  | a create leaves a required property without a value, or a write clears one.                                     |
+| `exists`           | a create gives an id a record in the dataset already has.                                                       |
+| `notFound`         | an update, delete or relation write names a record not in the dataset, or not of the type.                      |
 
 ## Write problems
 
@@ -137,3 +140,10 @@ Implemented by: [`recordContract.ts`](../../../packages/backend-system/shared/sr
 in-memory backend's writes), the write check in
 [`@we/entities`](../../../packages/entities/src/index.ts).
 Pinned by: [Conformance](conformance.md).
+
+**Not yet checked by WE's in-memory backend.** It refuses an id already in use, clearing a required
+field, a list given to a to-one relation, a write to an append-only record, and a write the policy
+does not allow, each naming one problem. It does not yet refuse a value outside `options` or of the
+wrong type, an unknown field, a missing required field, a base type or a reference to a record of
+another type; it lets a write set `author` and `createdAt`; and a write to a record that is not there
+does nothing.

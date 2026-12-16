@@ -44,6 +44,7 @@ const zTypeStyle = z
     letterSpacing: z.string().optional(),
     lineHeight: z.string().optional(),
     textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
+    stretch: z.string().optional(),
     color: z.string().optional(),
   })
   .strict();
@@ -126,6 +127,7 @@ const themeParameterShape = {
           src: z.string(),
           weight: z.string().optional(),
           style: z.enum(['normal', 'italic']).optional(),
+          stretch: z.string().optional(),
           unicodeRange: z.string().optional(),
         })
         .strict(),
@@ -545,10 +547,13 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
               .regex(/^[A-Z][A-Za-z0-9]*$/)
               .optional(),
             kind: z.string().optional(),
+            slot: z.string().optional(),
           })
           .strict(),
       )
       .optional(),
+    /** Where the view suits being drawn: a page, a panel. See `TemplateMeta.contexts`. */
+    contexts: z.array(z.enum(['page', 'panel'])).optional(),
     /** How this template draws one record, by type. See `TemplateMeta.recordViews`. */
     recordViews: z.record(z.string(), z.union([z.string(), lazySchemaNode])).optional(),
     /** A space template, a view inside one, the app around them, an app's page, a part kept to use again, or the app before a session. See `TemplateMeta.role`. Absent means a space template. */
@@ -598,7 +603,7 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
         parts: versionedIds.optional(),
         optionalParts: versionedIds.optional(),
         catalogs: versionedIds.optional(),
-        models: z.record(z.string(), z.string()).optional(),
+        recordTypes: z.record(z.string(), z.string()).optional(),
         workflows: z.record(z.string(), z.string()).optional(),
         operations: z.record(z.string(), z.string()).optional(),
       })

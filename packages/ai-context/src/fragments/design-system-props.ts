@@ -167,6 +167,7 @@ we-animated-icon, we-divider, we-icon, we-menu-group, we-popover, we-tooltip
 | maxWidth | string | Maximum width |
 | maxHeight | string | Maximum height |
 | aspectRatio | string | Width to height, as CSS writes it ('16 / 9', '1'): the box keeps that shape at any width, before what is inside has loaded |
+| containerUnits | boolean | This box is what \`cqw\`/\`cqi\` measure inside it, so a card sized in its own width scales as one piece and a smaller copy nests by the same rule. Its width must come from outside; not a surface (\`mdUpProps\` still answer to the surface) |
 | position | "relative" \\| "absolute" \\| "fixed" \\| "sticky" | CSS position |
 | top | SpaceValue | Top offset — space token or CSS length |
 | right | SpaceValue | Right offset — space token or CSS length |
@@ -182,6 +183,7 @@ we-animated-icon, we-divider, we-icon, we-menu-group, we-popover, we-tooltip
 | overflowY | "hidden" \\| "auto" \\| "overlay" | Vertical overflow alone |
 | scrollbarWidth | "auto" \\| "thin" \\| "none" | How much room the scrollbar takes. \`none\` for a strip in fixed-height chrome, where a gutter would not fit. **Use \`none\` or leave it unset — never \`thin\` or \`auto\`:** Chromium reads this property as "use the platform scrollbar" and drops the app's own styling for that element, so it becomes the one scroll region that does not match the rest (a different colour, square corners, and stepper arrows on Linux). \`none\` is safe because a hidden bar has nothing to style. |
 | scrollbarGutter | "auto" \\| "stable" \\| "stable both-edges" | Reserve the gutter whether or not it scrolls, so content does not shift when a scrollbar appears |
+| zoom | number \\| string | Draw the element and everything in it at this scale (text, icons, padding, gaps), at the width its parent gives it. \`0.7\` makes a dense panel |
 | m | SpaceValue | Margin (all sides) |
 | mx | SpaceValue | Margin left + right |
 | my | SpaceValue | Margin top + bottom |
@@ -323,6 +325,7 @@ pointer.
 | letterSpacing | "tighter" \\| "tight" \\| "normal" \\| "wide" \\| "wider" \\| "widest" | Letter spacing token |
 | textDecoration | "underline" \\| "line-through" \\| "overline" \\| "none" | Text decoration |
 | textTransform | "uppercase" \\| "lowercase" \\| "capitalize" \\| "none" | Text transform |
+| fontStretch | string | How wide a face with a width axis is set ('118%', 'condensed'); a face without one ignores it |
 | whiteSpace | "normal" \\| "nowrap" \\| "pre" \\| "pre-wrap" \\| "pre-line" \\| "break-spaces" | How whitespace and line breaks in the source text are treated |
 | overflowWrap | "normal" \\| "break-word" \\| "anywhere" | Where a line may break inside a word too long to fit. **Defaults to \`anywhere\`** — see below |
 
@@ -336,7 +339,7 @@ the value that looks right and is not: it breaks in the same places as \`anywher
 reduce the element's min-content width, and a flex item and a \`1fr\` grid track are both sized by
 min-content — so under it the long string still pushes its container wider than the viewport.
 
-**Typography defaults:** fontSize and fontWeight have **no built-in defaults** — omitting them inherits from parent elements (browser default is ~16px / normal weight). Do not set fontSize or fontWeight unless you need a non-default value. For example, \`fontSize: '300'\` (16px) and \`fontWeight: '500'\` (normal) are the inherited defaults — omit them.
+**Typography defaults:** fontSize and fontWeight have **no built-in defaults** — omitting them inherits from parent elements (browser default is ~16px / normal weight). Do not set fontSize or fontWeight unless you need a non-default value. For example, \`fontSize: '300'\` (16px) and \`fontWeight: '400'\` (normal) are the inherited defaults — omit them.
 
 \`we-text\` variants (set via the \`variant\` prop) bundle typography presets. Always pair with a semantic \`tag\` prop for correct HTML structure:
 body (300, tag: p/span), label (200 + medium, tag: span), footnote (100, tag: span), subheading (400 + medium, tag: h5/p), ingress (400 + lineHeight 1.6, tag: p), heading-sm (500 + bold, tag: h4), heading-md (600 + bold, tag: h3), heading-lg (700 + bold, tag: h2), heading-xl (800 + bold, tag: h1), overline (100, wide tracking, capitals — the name of a group or an eyebrow above a heading, tag: span).

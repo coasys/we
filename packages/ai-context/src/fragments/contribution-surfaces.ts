@@ -111,7 +111,7 @@ the seed's list is correct code that never appears.
 | Backend adapter | \`backend-system/<name>/\` | \`backend-system/shared/README.md\` | entity proxy registry | \`describeBackendConformance\` from \`@we/backend-conformance\` |
 | Platform host | \`apps/<name>/\` | — | — | \`--filter <app> build\` |
 
-Widgets (\`design-system/5-widgets\`) are the twentieth and are **currently empty by design**: the one
+Widgets (\`design-system/5-widgets\`) are a surface too, and are **currently empty by design**: the one
 widget there was retired once template-kit's rail fragments replaced it, and feature widgets live
 with their module family. Treat that as a strong prior that what you have is a fragment or a module.
 

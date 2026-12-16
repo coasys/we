@@ -42,7 +42,7 @@ backend ports, and the desktop custody service through its screens. They use no 
 | -------------- | ------------------------------------------ | ---------------------------------------------- | ---------------------------- |
 | `backend-live` | `packages/backend-system/ad4m/tests/live/` | vitest (`vitest.live.config.ts`) · `*.live.ts` | `ad4m-live.yaml`, `live` job |
 
-`pnpm e2e backend-live` is `pnpm verify:ad4m`. What each of its files checks, and what a failure means
+`pnpm e2e backend-live` is `pnpm verify:ad4m`. What it checks, and what a failure means
 for an ad4m bump, is in [ad4m and Deploys](../contributing/ad4m-and-deploys.md#what-pnpm-verifyad4m-checks).
 Its setup (`tests/live/executor.ts`) starts one multi-user executor and signs up one account for the
 whole run. `AD4M_LIVE_URL` with `AD4M_LIVE_TOKEN` (and `AD4M_LIVE_MCP_URL`) point it at an executor

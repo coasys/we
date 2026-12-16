@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/RelationshipType.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Flag, Model, Property } from '@coasys/ad4m';
 
@@ -48,9 +48,9 @@ import { WeNode } from './WeNode';
  *
  * See `docs/architecture/relations.md` for the full decision rules.
  */
-@Model({ name: 'RelationshipType' })
+@Model({ name: 'RelationshipType', namespace: 'we://' })
 export class RelationshipType extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://relationship_type' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://RelationshipType' })
   flag: string = '';
 
   /** What this kind of connection is called, as a verb phrase — "contradicts", "came out of". */

@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/AgentSettings.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Ad4mModel, Flag, HasMany, HasManyMethods, Model, Property } from '@coasys/ad4m';
 
@@ -10,9 +10,9 @@ import { SpaceTemplatePreference } from './SpaceTemplatePreference';
 import { Template } from './Template';
 import { Theme } from './Theme';
 
-@Model({ name: 'AgentSettings' })
+@Model({ name: 'AgentSettings', namespace: 'we://' })
 export class AgentSettings extends Ad4mModel {
-  @Flag({ through: 'we://flag', value: 'we://root' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://AgentSettings' })
   flag: string = '';
 
   @Property({ through: 'we://current_template' })

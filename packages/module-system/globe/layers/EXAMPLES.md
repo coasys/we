@@ -3,7 +3,7 @@
 A globe in a template is a `CesiumGlobe` node with two lists of layers. These are the shapes a globe
 template is built from. Every layer's options are in `GLOBE_LAYER_CATALOG`
 (`packages/module-system/globe/module/src/catalog.ts`); `GlobeView`
-(`packages/templates/views/src/views/GlobeView/index.ts`) uses all of them at once.
+(`packages/templates/views/src/views/GlobeView/index.ts`) uses most of them at once.
 
 ## The smallest globe
 

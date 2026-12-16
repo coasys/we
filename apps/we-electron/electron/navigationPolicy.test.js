@@ -59,6 +59,64 @@ describe('which origins the window treats as itself', () => {
   });
 });
 
+describe('a seed app on its own development server', () => {
+  const appDevServers = [{ port: 3030, host: 'localhost' }, { port: 3040 }];
+  const dev = trustedOrigins({
+    appUrl: 'http://localhost:3002',
+    seedPorts: { flux: 8080 },
+    development: true,
+    appDevServers,
+  });
+  const camera = (origin, origins) =>
+    allowMediaPermission({ permission: 'media', origin, isMainFrame: false, origins });
+
+  it('holds the camera, the microphone and the screen in development', () => {
+    for (const permission of ['media', 'camera', 'microphone', 'display-capture']) {
+      const ask = { permission, isMainFrame: false, origins: dev };
+      expect(allowMediaPermission({ ...ask, origin: 'http://localhost:3030/' })).toBe(true);
+      // No host in the seed means localhost, as it does to the app that loads it.
+      expect(allowMediaPermission({ ...ask, origin: 'http://localhost:3040/' })).toBe(true);
+    }
+  });
+
+  it('leaves every other origin refused in development', () => {
+    for (const origin of [
+      'http://localhost:3031/',
+      'http://localhost/',
+      'https://localhost:3030/',
+      'http://127.0.0.1:3030/',
+      'http://localhost.attacker.example:3030/',
+      'https://attacker.example/',
+    ]) {
+      expect(camera(origin, dev), origin).toBe(false);
+    }
+  });
+
+  it('is nobody outside development', () => {
+    const packaged = trustedOrigins({ appUrl: 'http://localhost:9080', seedPorts: { flux: 8080 }, appDevServers });
+    expect(camera('http://localhost:3030/', packaged)).toBe(false);
+    expect(camera('http://localhost:8080/', packaged)).toBe(true);
+  });
+
+  it('trusts no host but localhost, whatever the seed says', () => {
+    for (const server of [
+      { port: 3030, host: 'attacker.example' },
+      { port: 3030, host: '192.168.1.20' },
+      { port: 3030, host: 'localhost.attacker.example' },
+      { port: 80, host: 'attacker.example/' },
+      { port: '3030@attacker.example' },
+    ]) {
+      const origins = trustedOrigins({ appUrl: 'http://localhost:3002', development: true, appDevServers: [server] });
+      expect([...origins].sort(), JSON.stringify(server)).toEqual(['http://localhost:3002', 'http://localhost:9080']);
+    }
+  });
+
+  it('trusts nothing for an entry with no port', () => {
+    const none = trustedOrigins({ appUrl: 'http://localhost:3002', development: true, appDevServers: [{}, null] });
+    expect(camera('http://localhost/', none)).toBe(false);
+  });
+});
+
 describe('what may be handed to the user browser', () => {
   it('opens http and https', () => {
     expect(isExternallyOpenable('https://example.com')).toBe(true);

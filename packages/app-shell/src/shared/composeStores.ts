@@ -27,11 +27,12 @@ import { bindPredictions, createPredictions } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { DictationUnavailable, startDictation } from '@we/module-transcribe';
 import type { ReactivityPort } from '@we/reactivity';
-import { sameTemplateContent } from '@we/schema-shared';
+import { mergeNameSources, sameTemplateContent } from '@we/schema-shared';
 
 import { assistantTraceAvailable, createAssistantTrace } from './assistant/assistantTrace';
 import { assistantPointTargets, assistantScreenActions, type LayoutEditing } from './assistant/screenActions';
 import type { BackendConnector } from './backend/types';
+import { liveHostNames, spaceTypeNames } from './bundles/hostNames';
 import { spaceFactsOf } from './bundles/spaceFacts';
 import { createAppClocks, provideAppClocks } from './clocks';
 import type { Credential } from './credential';
@@ -46,6 +47,7 @@ import type { LiveTemplates } from './liveTemplate';
 import type { PlatformPort } from './platform/port';
 import type { PlatformAdapter } from './platform/types';
 import { exampleSummaries, loadExamples } from './registries/examples';
+import { moduleRegistry } from './registries/moduleRegistry';
 import { decideSafeMode } from './safeMode';
 import { getSeed } from './seedRegistry';
 import { createAccountStore } from './stores/AccountStore';
@@ -64,6 +66,7 @@ import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
 import { createLayoutStore, type LayoutHostState } from './stores/LayoutStore';
 import { createModelAdminStore } from './stores/ModelAdminStore';
+import { waivedErrors } from './stores/policy/context';
 import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStore';
 import { createPresenceStore } from './stores/PresenceStore';
 import { createProfileStore } from './stores/ProfileStore';
@@ -121,10 +124,20 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   const predictions = createPredictions();
   const files = createFileTable(platform);
   reactivity.onCleanup(() => files.clear());
-  const operations = createOperations(predictions, { prepareArgs: files.prepareArgs, landed: files.releaseIn }, () => ({
-    did: sessionStore.me()?.did,
-    dids: sessionStore.ownDids(),
-  }));
+  /*
+    An operation needing agreement opens a run through the space's workflow port, and the workflow
+    store, made later, lists the workflow again so its runs are watched.
+  */
+  const operations = createOperations(
+    predictions,
+    { prepareArgs: files.prepareArgs, landed: files.releaseIn },
+    () => ({ did: sessionStore.me()?.did, dids: sessionStore.ownDids() }),
+    {
+      port: () => sessionStore.backendPorts()?.workflows ?? null,
+      opened: () => void workflowStore.refreshWorkflows(),
+    },
+    () => waivedErrors(sessionStore),
+  );
   reactivity.onCleanup(bindPredictions(predictions));
   reactivity.onCleanup(() => predictions.clear());
 
@@ -193,6 +206,8 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     shellStore,
     prompts,
     credential,
+    // Made below; read only when somebody asks for an upgrade.
+    datasets: () => datasetStore.datasets(),
   });
   // Beside it, over the backend's other administration port: the models, and a first run's AI step.
   const modelAdminStore = createModelAdminStore({ reactivity, platform, sessionStore, shellStore });
@@ -274,6 +289,12 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     routeStore,
     safe,
     prompts,
+    // The space's own types after the host's: a space cannot hold a type under one of WE's names.
+    names: () =>
+      mergeNameSources(
+        liveHostNames((id) => moduleRegistry.has(id)),
+        spaceTypeNames(shapeStore.spaceDefined()),
+      ),
   });
   const { store: themeStore, editing: themeEditing } = createThemeStore({
     reactivity,
@@ -309,6 +330,8 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       policy: () => policyStore,
       // Built below, beside the assistant that shares it; only asked once a person sends a request.
       library: () => library,
+      // Built below, after the space store it writes; only asked once a built-in page is edited.
+      fork: () => ({ space: spaceStore, template: templateStore, policy: policyStore, dataset: datasetStore }),
     }),
     reactivity,
   );
@@ -356,7 +379,11 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     roles and its rules, and the policy half of the write check. The space store's rows are lent its
     admin answer (`administration`), since it is built first.
   */
-  const { store: policyStore, policyCheck } = createPolicyStore({
+  const {
+    store: policyStore,
+    policyCheck,
+    flowCheck,
+  } = createPolicyStore({
     reactivity,
     platform,
     toasts,
@@ -710,6 +737,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     shapeStore,
     spaceStore,
     policyStore,
+    workflowStore,
     platform,
     prompts,
     files,
@@ -750,7 +778,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     },
     lends: {
       space: spaceLends,
-      policy: { policyCheck },
+      policy: { policyCheck, flowCheck },
       dataset: datasetLends,
       profile: profileLends,
       presence: presenceLends,

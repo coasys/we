@@ -147,6 +147,9 @@ export const storeEntries: StoreEntry[] = [
       peerInfosReadable: { type: 'string' },
       pending: { type: 'array' },
       error: { type: 'string' },
+      canUpgradeRecords: { type: 'boolean' },
+      recordUpgrades: { type: 'array', properties: ['id', 'name', 'shared', 'pending', 'summary'] },
+      recordUpgradeStatus: { type: 'string' },
       pendingConsent: { type: 'object', properties: ['kind', 'title', 'message', 'app', 'peerId'] },
       consentSecret: { type: 'string' },
     },
@@ -576,10 +579,19 @@ export const storeEntries: StoreEntry[] = [
       canAdministerCurrentSpace: { type: 'boolean' },
       policy: {
         type: 'object',
-        properties: ['loaded', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences', 'rules'],
+        properties: ['loaded', 'enforced', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences', 'rules'],
       },
+      wirings: { type: 'array' },
     },
-    actions: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset', 'setPolicyRule', 'removePolicyRule'],
+    actions: [
+      'createRole',
+      'grantRole',
+      'revokeRole',
+      'setPolicyPreset',
+      'setPolicyRule',
+      'removePolicyRule',
+      'rewire',
+    ],
   },
   {
     name: 'shapeStore',
@@ -835,6 +847,7 @@ export const storeEntries: StoreEntry[] = [
       canRestore: { type: 'boolean' },
       canRemoveMaster: { type: 'boolean' },
       masterWaiting: { type: 'boolean' },
+      recordOwed: { type: 'boolean' },
       masterUnsent: { type: 'boolean' },
       masterLeft: { type: 'boolean' },
       deletingMaster: { type: 'boolean' },
@@ -879,7 +892,19 @@ export const storeEntries: StoreEntry[] = [
   {
     name: 'clockStore',
     state: { clocks: { type: 'object' } },
-    actions: ['play', 'pause', 'toggle', 'seek', 'seekProgress', 'setSpeed', 'setLoop', 'configure'],
+    actions: [
+      'play',
+      'pause',
+      'toggle',
+      'seek',
+      'seekProgress',
+      'setSpeed',
+      'setLoop',
+      'configure',
+      'setView',
+      'zoomView',
+      'panView',
+    ],
   },
   // Pseudo-store for the clipboard.copy $invoke, wired the same way as `record` — documented in
   // the descriptions below, since nothing else describes it.
@@ -928,7 +953,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       panelInstances:
         '{ id, panel, inputs, title? }[] — the instances open in the interface on screen: which declared panel each is of, and what it was opened with. To list them, or to tell a control whether its record already has one',
       clocks:
-        "Record<name, { at, atIso, atLabel, ticks, from, fromIso, to, toIso, progress, playing, speed, loop, canPlay }> — the app's clocks by name. A clock is the moment something shows and the playback that moves it: a globe given `clock: \"events\"` follows the clock of that name, and every control reading or driving \"events\" moves it too. `at` is milliseconds since 1970, or null until somebody plays or seeks, which shows everything; `from`/`to` are the range, which the globe works out from its layers' data; `atIso` is ready for a we-timestamp, and `atLabel` is the moment already written as precisely as the range calls for (with the time across a day, the month alone across decades); `ticks` are marks along the range, { at, fraction, label }, on round moments at the scale it calls for — hours, days, months or years — to place at `fraction` of a scrubber's width; `progress` is 0–1 through the range, for a we-slider (max 1, step 0.001). Published about five times a second while playing. A name nothing has used yet reads as undefined, so guard a control on it: { $: 'viewState.clocks.events.canPlay' }",
+        "Record<name, { at, atIso, atLabel, ticks, from, fromIso, to, toIso, progress, playing, speed, loop, canPlay, viewFrom, viewFromIso, viewTo, viewToIso, viewTicks }> — the app's clocks by name. A clock is the moment something shows and the playback that moves it: a globe given `clock: \"events\"` follows the clock of that name, and every control reading or driving \"events\" moves it too. `at` is milliseconds since 1970, or null until somebody plays or seeks, which shows everything; `from`/`to` are the range, which the globe works out from its layers' data; `atIso` is ready for a we-timestamp, and `atLabel` is the moment already written as precisely as the range calls for (with the time across a day, the month alone across decades); `ticks` are marks along the range, { at, fraction, label }, on round moments at the scale it calls for — hours, days, months or years — to place at `fraction` of a scrubber's width; `progress` is 0–1 through the range, for a we-slider (max 1, step 0.001). `viewFrom`/`viewTo` are the range in view, apart from the playing range: what a timeline is scrolled to, which globe layers with inView: true draw; null until somebody sets it (viewState.setView, zoomView, panView), and `viewTicks` mark it as `ticks` mark the playing range. Published about five times a second while playing or while the view moves. A name nothing has used yet reads as undefined, so guard a control on it: { $: 'viewState.clocks.events.canPlay' }",
       reactionOrders:
         "Record<recordId, string[]> — the order a record's reaction types were held in on a press, as type ids, until the address changes. Pass it to signalTypesByUse as order: viewState.reactionOrders[row.id], so the row somebody pressed does not move under them; the kit's reactionOrder fragments do both halves",
     },
@@ -939,6 +964,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(panelId: string): dismisses a panel the interface declared in meta.panels, by that panel's id. What its titlebar's close button calls",
       openPanel:
         '(panelId: string, inputs?: object, options?: { key?, title? }): opens a panel the interface supplies in meta.panels (one with a `node`) once more, with these inputs — an inspector per record, a view per call. Its node reads them as panel.inputs, and which instance it is as panel.id. It opens where the declared panel would, as a tab beside it where the declaration names an `order`. The same inputs open the same instance, brought to the front, so opening the record already open makes no second; `key` names the instance outright where the inputs should not decide, `title` is what its tab says. Kept per agent and per template across reloads',
+      dragPanel:
+        "(panelId: string, inputs: object | undefined, pointer: { x, y, pointerId? }, options?: { key?, title? }): takes an instance out by the pointer that is dragging it. Nothing opens while the pointer is held: the snap guides and an outline of the panel show where it would go, and the instance is opened as openPanel does at the snap point or lane edge under the pointer when it is released there. Released over none, or cancelled, nothing opens. An instance already open with these inputs is moved by the dock's own drag instead, never opened twice. Call it from a handler of a press that is still down — a we-tree row's onRowDrag passes event.detail.clientX/clientY/pointerId — with no press held nothing happens. Answers when the pointer is let go: the instance's dock id, or '' where nothing opened (read it as result in onSuccess)",
+      revealPanel:
+        "(panelId: string, inputs?: object, options?: { key? }): brings forward the instance openPanel opened with these inputs and answers its dock id, or answers '' and does nothing where there is none — 'is this page already open somewhere, and show it if so', as one question",
       closePanel:
         '(instanceId: string): closes an instance openPanel opened — what its close button calls. Where it was dragged is forgotten with it',
       scrollToId: '(id: string): smooth-scrolls the element with that DOM id into view',
@@ -950,8 +979,14 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(name: string, fraction: number): shows the moment that far through the range, 0 to 1 — what a we-slider's onChange passes as event.detail",
       setSpeed: '(name: string, speed: number): plays faster or slower — 2 is twice as fast. Default 1',
       setLoop: '(name: string, loop: boolean): starts again at the end rather than stopping',
+      setView:
+        '(name: string, from: number | string | null, to: number | string | null): shows that range on everything following the clock — milliseconds or ISO dates, either order; null for either clears it. Not kept inside the playing range, and the moment does not move. To show one month of a community’s own calendar, pass the start and end calendarSpan answers',
+      zoomView:
+        "(name: string, factor: number, around?: number | string | null): zooms the range in view — 2 shows twice as long, 0.5 half — keeping `around` in place (default the moment, else the middle); with no view yet, zooms the playing range. What a timeline's + and − buttons call",
+      panView:
+        '(name: string, by: number | string): moves the range in view later by milliseconds or a span ("7d"), earlier when negative ("-7d")',
       configure:
-        '(name: string, settings: { from?, to?, speed?, duration?, rate?, loop? }): several at once. `duration` is how long the whole range takes to play at speed 1 — seconds or a span ("45s", "2m"), default 30s; `rate` instead runs at a fixed pace (1 is real time, for a countdown); from/to fix the range rather than taking it from the data',
+        '(name: string, settings: { from?, to?, speed?, duration?, rate?, loop?, viewFrom?, viewTo? }): several at once. `duration` is how long the whole range takes to play at speed 1 — seconds or a span ("45s", "2m"), default 30s; `rate` instead runs at a fixed pace (1 is real time, for a countdown); from/to fix the range rather than taking it from the data',
       holdReactionOrder:
         "(record: string, ids: string[]): holds the order a record's reaction types are drawn in now. Call it on the press, before ops.core.upsertSignal, with the same signalTypesByUse call the row draws, mapped to ids",
     },
@@ -1021,31 +1056,31 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   spaceSettings: {
     state: {
       currentSpace:
-        "Space | null — the current space model (all Space fields: uuid, url, name, description, access, discovery, avatar, coverImage, defaultTemplateId, defaultThemeId, location, root, taskWorkflowRule, autoInterpret, plus id/author/createdAt). root is the id of this space's collection: the one CollectionBlock everything top-level hangs off — calls, loose messages, posts, channels, interpreted items, the canvas. Scope a top-level read through it: { anchor: 'CollectionBlock', via: 'children', anchorId: spaceSettings.currentSpace.root }. It is empty until the space's record is on screen (at once in a space the person holds), so gate anything that compares an address with it on root itself — { $: 'spaceSettings.currentSpace.root' } around an $if on channel == spaceSettings.currentSpace.root — or the wrong branch mounts, reads, and is torn down when it arrives. taskWorkflowRule is '' | 'next' | 'next-and-back': how a task may move between the space's states — anywhere, on to the next only, or on and back one; anything but '' runs the states as a workflow, so say so beside a picker of states. autoInterpret says whether a NEW collection here starts out interpreted (a conversation keeps its own answer, autoInterpretFor). The records the space names as its landmarks (its canvas, its board) are SpaceLandmark records { name, node }: bind $queries { spaceLandmarks: { entity: 'SpaceLandmark' } } and read find(local.spaceLandmarks, { name: 'board' }).node, gating a 'no board yet' on answered(local.spaceLandmarksStatus)",
+        "Space | null — the current space model (all Space fields: uuid, url, name, description, discovery, avatar, coverImage, defaultTemplateId, defaultThemeId, location, root, taskWorkflowRule, autoInterpret, plus id/author/createdAt). root is the id of this space's collection: the one CollectionBlock everything top-level hangs off — calls, loose messages, posts, channels, interpreted items, the canvas. Scope a top-level read through it: { anchor: 'CollectionBlock', via: 'children', anchorId: spaceSettings.currentSpace.root }. It is empty until the space's record is on screen (at once in a space the person holds), so gate anything that compares an address with it on root itself — { $: 'spaceSettings.currentSpace.root' } around an $if on channel == spaceSettings.currentSpace.root — or the wrong branch mounts, reads, and is torn down when it arrives. taskWorkflowRule is '' | 'next' | 'next-and-back': how a task may move between the space's states — anywhere, on to the next only, or on and back one; anything but '' runs the states as a workflow, so say so beside a picker of states. autoInterpret says whether a NEW collection here starts out interpreted (a conversation keeps its own answer, autoInterpretFor). The records the space names as its landmarks (its canvas, its board) are SpaceLandmark records { name, node }: bind $queries { spaceLandmarks: { entity: 'SpaceLandmark' } } and read find(local.spaceLandmarks, { name: 'board' }).node, gating a 'no board yet' on answered(local.spaceLandmarksStatus)",
       canAdministerCurrentSpace:
-        'boolean — whether this person administers the space on screen: they hold its admin role, or made it while nobody does; a personal space is its owner’s. The same answer the admin-only operations check, whatever the rules say about changing the rules (that is can() with Policy.edit). Gate an admin-only control on this rather than on `x.author == me.did`, which asks who made the row and not who runs the space',
+        'boolean — whether this person administers the space on screen: they hold its admin role, or made it while nobody does; a personal space is its owner’s. The same answer the admin-only operations check, whatever the rules say about changing the rules (that is can() with Policy.edit). Where spaceSettings.policy.enforced is false the backend does not enforce the space’s rules, and everybody in it counts as administering it. Gate an admin-only control on this rather than on `x.author == me.did`, which asks who made the row and not who runs the space',
       viewSlots:
         "{ id, label, accepts, options: { id, name, icon, entity?, kind?, editable, fromSpace }[], chosen }[] — the view slots ($viewSlot) of the space template on screen: what each hands its view (accepts), the views that fit it, and the community's choice ('' for the template's own). What a switcher beside a slot lists; choosing one for yourself is navigation.setParam('view-' + slot.id, viewId), and for everyone ops.core.setSlotView",
       myModuleSettings:
         'SettingRow[] — the same rows, for what THIS AGENT has decided in THIS space. Private, held in the root dataset. The most specific of the four levels',
       policy:
-        "Policy — the space on screen's policy, as read for this person: what can() decides from. Hide a control the viewer may not use with { $: \"can({ action: 'CollectionBlock.delete', record: post })\" }; the write is judged again when it is made",
+        "Policy — the space on screen's policy, as read for this person: what can() and canAt() decide from (canAt({ record, entity }) lists every action on a record, open or closed with why). Hide a control the viewer may not use with { $: \"can({ action: 'CollectionBlock.delete', record: post })\" }; the write is judged again when it is made",
     },
     actions: {
       prepareSpaceImage:
         '(field: "avatar" | "coverImage", image: File): makes a picture the person chose into what the space record stores for that field, sized for it, and answers with it. Stores nothing: write it with ops.core.setSpaceImage in onSuccess, reading { $: "result" } — spaceImageChange(field) from @we/template-kit is the whole handler for an EditableImage',
       setViewVisible:
-        '(viewId: string, visible: boolean, spaceUuid?): shows or hides a view for this agent in one space, without changing what the community has. Private. Positively phrased so a switch can pass `event.detail` bare',
+        '(viewId: string, visible: boolean): shows or hides a view for this agent in one space, without changing what the community has. Private. Positively phrased so a switch can pass `event.detail` bare',
       setModuleVisible:
-        '(moduleId: string, visible: boolean, spaceUuid?): shows or hides a module for this agent in one space, without changing what the community runs. Private: written to the root dataset, never to the space. Phrased positively so a switch can pass `event.detail` bare \u2014 wrapping it in another token would evaluate at render time and send a constant',
+        '(moduleId: string, visible: boolean): shows or hides a module for this agent in one space, without changing what the community runs. Private: written to the root dataset, never to the space. Phrased positively so a switch can pass `event.detail` bare \u2014 wrapping it in another token would evaluate at render time and send a constant',
       setMyModuleSetting:
-        '(group: string, key: string, value?, spaceUuid?): the same, for this agent in one space. Private — written to the root dataset, never to the space. Omitting `value` clears it',
+        '(group: string, key: string, value?): the same, for this agent in the space on screen. Private — written to the root dataset, never to the space. Omitting `value` clears it',
     },
   },
   appearance: {
     state: {
       switcherGroups:
-        'TemplateSwitcherGroup[] — pre-grouped flat items for the template switcher UI; each group has { label: string, items: { id, name, icon, editable, renders }[] }. `renders` names the record types a template declares it draws (its meta.recordViews and meta.draws), and is empty for most. Groups: "Space templates", "My templates", "Built-in". Use filter(group.items, { name: { contains: local.search } }) for search since items have a flat name field. `editable` says whether editing THAT row would open a session that can be saved — gate a per-row edit control on it rather than on editorStore.isReadOnly, which answers for whichever template is currently rendered and so gives every row the same verdict.',
+        'TemplateSwitcherGroup[] — pre-grouped flat items for the template switcher UI; each group has { label: string, items: { id, name, icon, editable, renders }[] }. `renders` names the record types a template declares it draws (its meta.recordViews and meta.draws), and is empty for most. Groups: "Space templates", "My templates", "Built-in". Use filter(group.items, { name: { contains: local.search } }) for search since items have a flat name field. `editable` says whether editing THAT row would open a session that can be saved — gate a per-row edit control on it, which answers for that row and not for whichever template is on screen.',
       currentSwitcherId:
         "string — the id the template switcher should show as selected. The switcher's own spelling of the current template: it differs from currentTemplate.id while a space override or a preview is in effect",
       templateOverrideOptions:
@@ -1067,13 +1102,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     actions: {
       switchTemplate: '(newTemplateId: string): switches to another template',
       setSpaceTemplateOverride:
-        "(templateId: string, spaceUuid?): sets the template THIS AGENT sees in one space, overriding the community's default. Three values: 'space-default' follows the space, 'agent-default' follows your own global default (tracking later changes to it), or a concrete template id pins that one. Private, and applied immediately when that space is the one on screen. The sentinels are named values rather than '' because they are three distinct meanings, and only one of them is no value at all",
+        "(templateId: string): sets the template THIS AGENT sees in the space on screen, overriding the community's default. Three values: 'space-default' follows the space, 'agent-default' follows your own global default (tracking later changes to it), or a concrete template id pins that one. Private, and applied immediately when that space is the one on screen. The sentinels are named values rather than '' because they are three distinct meanings, and only one of them is no value at all",
       applyTheme:
         '(themeId: string): applies a theme where the agent is — pinned to the space on screen, or set as their global default when there is no space. What a theme picker in chrome should call: it persists, where setCurrentTheme only sets a signal that the next resolution overwrites. Which of the two it does is decided at click time, against state a schema cannot see',
       clearSpaceThemePin:
         '(): drops this agent\u2019s theme pin for the space on screen, returning it to whatever would otherwise apply. The way back out of applyTheme, so the picker need not spell the FOLLOW_SPACE sentinel as a literal. Pair with spaceThemePinned',
       setSpaceThemeOverride:
-        "(themeId: string, spaceUuid?): sets the theme THIS AGENT sees in one space. Three values: 'space-default' follows the space, 'agent-default' follows your own global default, or a concrete theme id pins that one. Private, and applied immediately when that space is the one on screen",
+        "(themeId: string): sets the theme THIS AGENT sees in the space on screen. Three values: 'space-default' follows the space, 'agent-default' follows your own global default, or a concrete theme id pins that one. Private, and applied immediately when that space is the one on screen",
       setThemeMode:
         "(mode: 'light' | 'dark' | 'system'): chooses it, for this person everywhere. Granted to the app's own chrome, not to a space template",
     },
@@ -1102,7 +1137,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       declared:
         "{ name, source, plumbing, properties, nameProperty?, interpretationHint? }[] — every class the space knows of, each once, from where its name resolves: source 'space' (the community's own models, which win over a built-in of the same name), 'core', 'module', then 'foreign' — a class the space holds that none of those names, which another app brought. `plumbing` marks WE's own structural classes (a Space, a setting, a placement, a community's vocabularies), which a list of what a space has defined leaves out. Another app's classes are `recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing)`",
       displays:
-        "Record<entity, RecordDisplay> — how to show an instance of each creatable model, every core block (a divider or a quote card included) and Relationship, keyed by entity name and derived from its declaration: { entity, label, icon, title, summary, media, mediaRelation, fields[] }, where title/summary/media name the properties playing those roles ('' when none does) and mediaRelation names a relation to an ImageBlock that pictures the record when no property does — look the image up by the ids it holds ({ entity: 'ImageBlock', where: { id: row[display.mediaRelation] } }) rather than drawing them and each field is { name, label, kind, role, options, vocabulary }. kind is one of text, longText, number, boolean, date, datetime, color, url, image, file, json, relation (with target, the model it points at); role is title, summary, media or detail. `options` is the values a field is allowed to hold where the model closes the set (a task's status — the community's own state slugs), empty otherwise — count() it to tell a state worth drawing as a we-badge from free text, and map it into a we-select rather than offering a text box that accepts a word the model does not know. `vocabulary` names the community list a value is a slug of ('taskState' for a task's status, looked up in vocabulary.taskStates for its name and colour), empty otherwise. Index it by a row's type — { $: 'recordTypes.displays[row.type]' } — and render the fields with $each; see \"A record of any type\" in Common Patterns",
+        "Record<entity, RecordDisplay> — how to show an instance of each creatable model, every core block (a divider or a quote card included) and Relationship, keyed by entity name and derived from its declaration: { entity, label, icon, title, summary, media, mediaRelation, fields[] }, where title/summary/media name the properties playing those roles ('' when none does) and mediaRelation names a relation to an ImageBlock that pictures the record when no property does — look the image up by the ids it holds ({ entity: 'ImageBlock', where: { id: row[display.mediaRelation] } }) rather than drawing them and each field is { name, label, kind, role, options, vocabulary }. kind is one of text, longText, number, boolean, date, datetime, color, url, image, file, json, relation (with target, the model it points at); role is title, summary, media or detail. `options` is the values a field is allowed to hold where the model closes the set (a task's status — the community's own state slugs), empty otherwise — count() it to tell a state worth drawing as a we-badge from free text, and map it into a we-select rather than offering a text box that accepts a word the model does not know. `vocabulary` names the community list a value is a slug of ('taskState' for a task's status, looked up in vocabulary.taskStates for its name and colour), empty otherwise. Index it by a row's type — { $: 'recordTypes.displays[row.__subjectClass]' } — and render the fields with $each; see \"A record of any type\" in Common Patterns",
       interpretable:
         "string[] — entity names an interpretation pass COULD write here: core vocabulary that declares itself interpretable, then every adopted shape that does, then the classes the space already had (those saying how to be read first). Candidacy, not a decision — which of these a collection actually looks for is two layers down (weApp.spaces.interpretationTargets, the default a new collection copies, then the collection's own list). Read it to offer a choice, and to display findings: a card should show a record somebody interpreted an hour ago even if the target has since been switched off",
       spaceDefined:
@@ -1117,13 +1152,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       workflowsAvailable:
         'boolean — this space has workflows at all: its backend offers them and it is a WE space. Gate a Workflows route or a "Start workflow" control on it',
       capabilities:
-        "{ requirements, enforcement, sealedEvidence, contention } | null — what this backend can do with workflows. `requirements` lists the kinds of rule it enforces ('approvals', 'evidence'); `enforcement` is 'server' (one authority applies every rule) or 'peers' (every member's software applies them, so a member running other software can write past one — say so beside a rule); `contention` is 'stall' when two moves out of one step both agreed leave a record stuck until somebody withdraws, or 'first' when the earlier wins",
+        "{ requirements, enforcement, sealedEvidence, contention } | null — what this backend can do with workflows. `requirements` lists the kinds of rule it enforces ('approvals', 'evidence', 'consensus' where a step may ask for a ratio, a majority, everyone or no objection rather than a count, and 'completion' where a final step may call a declared operation when a record enters it — `onComplete: { call, args }` on the step, args read from `this` (the record) and `receipt` (the move), the operation reading only the record and what its relations reach; and 'runs' where a run may be opened apart from a record, which an operation declaring `agreement` needs: invoking it ends pending until others agree); `enforcement` is 'server' (one authority applies every rule) or 'peers' (every member's software applies them, so a member running other software can write past one — say so beside a rule); `contention` is 'stall' when two moves out of one step both agreed leave a record stuck until somebody withdraws, or 'first' when the earlier wins",
       list: "{ name, label, editable, records, running, archived, entities, steps, moves }[] — every workflow in the space, archived ones included, by label. `running` is how many of its records are not at a final step, live from the watched records (0 for an archived one). `editable` is false for one written by something that uses more than this editor shows, and for the task-state workflow (vocabulary.taskFlow), which the space's task states write and is edited in the space's settings; `entities` are the entity names one may be started on, empty for any record; `records` is how many records are going through it; `steps` ({ name, label, final }[]) and `moves` ({ from, to }[]) are its definition once read — what a map of the space's workflows draws. The ones a record can be started on: `workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow)`",
-      runs: 'Record<workflow, { record, state, since, lastActivity, waiting, stalled }[]> — by workflow, every record going through each workflow not put away, the task-state one included: where it stands, and the moves asked for out of there ({ to, approvers, askedAt, note }). A board passes `workflows.runs[vocabulary.taskFlow]` to arrangedBoard as runs',
+      runs: 'Record<workflow, { record, state, since, lastActivity, waiting, stalled }[]> — by workflow, every record going through each workflow not put away, the task-state one included: where it stands, and the moves asked for out of there ({ to, approvers, rejecters, abstainers, askedAt, note }). A board passes `workflows.runs[vocabulary.taskFlow]` to arrangedBoard as runs',
       byRecord:
-        'Record<recordId, { workflow, label, state, stateLabel, waiting, stalled, next, asks }[]> — by record, every workflow not put away it is going through, the task-state one included, and where it stands: what a chip on a card shows. `next` ({ name, label }[]) is where it may be asked to go, for move; `asks` ({ to, toLabel, approvers, needs, note, mine }[]) the moves waiting on agreement — offer withdraw where `mine`, move to the same `to` to agree. Read as `workflows.byRecord[card.id]`, which is undefined for a record in none; leave out `vocabulary.taskFlow` where the card shows its state already',
+        'Record<recordId, { workflow, label, state, stateLabel, waiting, stalled, next, asks }[]> — by record, every workflow not put away it is going through, the task-state one included, and where it stands: what a chip on a card shows. `next` ({ name, label }[]) is where it may be asked to go, for move; `asks` ({ to, toLabel, approvers, rejecters, needs, note, mine }[]) the moves waiting on agreement — offer withdraw where `mine`, move to the same `to` to agree, reject to vote against. Read as `workflows.byRecord[card.id]`, which is undefined for a record in none; leave out `vocabulary.taskFlow` where the card shows its state already',
       details:
-        "Record<workflow, { name, label, hint, entities, editable, archived, rule, definition, steps, transitions, records, recordsStatus }> — by name, every workflow not put away, once its definition is read. Which one a page shows is the page's own state: `workflows.details[local.flow]` (the kit's WORKFLOW(name)). `definition` is the workflow as stored — what workflowDraftOpen opens an edit from, and what workflowLanes lays out as lanes to draw. `steps` are { name, label, final, approvals, approverKind, approverLabel, evidence, requires, hint, alsoFrom }, `requires` being each thing entering it takes as a short phrase; `transitions` every move it allows, { from, to, fromLabel, toLabel }; `rule` is 'next', 'next-and-back' or 'any'. `records` are what is going through it, newest first: { id, record, title, kind, startedAt, state, stateLabel, stalled, waiting, walk, next }, `title` what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `startedAt` an ISO date for a we-timestamp (empty when unknown), `walk` its path as { name, label, at } with `at` 'done', 'current' or 'ahead' — a stepper — and `next` where it may be asked to go, `waiting` each move asked for { to, toLabel, approvers, needs, note, mine }. `recordsLoaded` says the records have been read — gate anything offered only for a workflow with none on it",
+        "Record<workflow, { name, label, hint, entities, editable, archived, rule, definition, steps, transitions, records, recordsStatus }> — by name, every workflow not put away, once its definition is read. Which one a page shows is the page's own state: `workflows.details[local.flow]` (the kit's WORKFLOW(name)). `definition` is the workflow as stored — what workflowDraftOpen opens an edit from, and what workflowLanes lays out as lanes to draw. `steps` are { name, label, final, approvals, approverKind, approverLabel, evidence, requires, hint, alsoFrom }, `requires` being each thing entering it takes as a short phrase; `transitions` every move it allows, { from, to, fromLabel, toLabel }; `rule` is 'next', 'next-and-back' or 'any'. `records` are what is going through it, newest first: { id, record, title, kind, startedAt, state, stateLabel, stalled, waiting, walk, next }, `title` what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `startedAt` an ISO date for a we-timestamp (empty when unknown), `walk` its path as { name, label, at } with `at` 'done', 'current' or 'ahead' — a stepper — and `next` where it may be asked to go, `waiting` each move asked for { to, toLabel, approvers, rejecters, needs, note, mine }. `recordsStatus` says whether the records have been read — gate anything offered only for a workflow with none on it",
       active:
         '{ id, workflow, label, record, title, kind, state, stateLabel, lastActivity, waiting, stalled }[] — what is going on: every record still going through a workflow it can be started on, across all of them, latest activity first; a record in two workflows is two rows. `lastActivity` is an ISO date, empty where unknown. The task workflow is not among them: the board is where a task is',
       moves:
@@ -1136,9 +1171,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       remove:
         '(name: string): deletes a workflow nothing is going through. Refused as save is, and for one a record is still in: archive that instead (ops.core.setWorkflowArchived), which keeps its records',
       start: '(workflow: string, record: string): puts a record through a workflow, at its first step. Anybody may',
-      move: "(workflow: string, record: string, to: string, note?: string): asks for a record to move — the same call whether the viewer is first to ask or agreeing with somebody who did. Resolves with 'moved', 'already-there', 'waiting', 'already-approved', 'not-allowed', 'unmet', 'stalled' or 'slow', and says the unhappy ones in a toast itself. For the task-state workflow (vocabulary.taskFlow) it is how a task's state changes where a state asks for agreement: once the move has happened its status is written; a board chains ops.core.moveCard on 'moved' to place the card. A task's status written directly into a state that asks for agreement is refused",
+      move: "(workflow: string, record: string, to: string, note?: string): asks for a record to move — the same call whether the viewer is first to ask or agreeing with somebody who did. Resolves with an outcome, not a word. Done (onSuccess) when the record moved: result.outcome is 'moved' or 'already-there'. Pending (onPending) while it has not: result.why is 'approvals' while agreement is awaited and 'unconfirmed' when the answer was slow, and it is also pending while the move is held (agreed into a final step whose operation was refused or failed; the ask stays recorded) or stalled. Refused (onRefused) otherwise, with the reason in result.why — 'not-allowed', 'unwired' (the step counts an app's slot nobody fills here yet), 'unmet', or the space policy's own ('not-permitted', 'condition', 'unreadable') — and result.message the sentence. The unhappy ones are said in a toast already. Asking replaces any vote of the viewer's against the move. For the task-state workflow (vocabulary.taskFlow) it is how a task's state changes where a state asks for agreement: once a task has a run its state is read from the run, and nothing is written to its status; a board chains ops.core.moveCard with keepState: true in onSuccess to place the card. A task's status written directly into a state that asks for agreement is refused",
+      reject:
+        "(workflow: string, record: string, to: string): votes against a move somebody has asked for — the viewer's last vote on it counts, so an ask of theirs for it goes. Resolves with an outcome, as move does: pending once the vote is recorded, and refused with result.why 'not-asked' when nobody has asked for that move, or with the policy's reason (judged as the vote it is). Never moves the record; whether it stops the move is the step's rule (a count ignores it, a majority weighs it, noVeto is stopped by it)",
+      abstain:
+        "(workflow: string, record: string, to: string): abstains on a move somebody has asked for — neither for nor against, as the viewer's last vote. As reject otherwise",
       withdraw:
-        "(workflow: string, record: string): takes back the viewer's own asks on a record's waiting moves, never anybody else's, never a move that happened. The task-state workflow included",
+        "(workflow: string, record: string): takes back the viewer's own votes (for, against, abstaining) on a record's waiting moves, never anybody else's, never a move that happened. The task-state workflow included",
     },
   },
   history: {
@@ -1153,7 +1192,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   shell: {
     state: {
       spaces:
-        "{ id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's spaces in the order they keep them: what a sidebar, a home page or a list of spaces draws. A row for joining a space everybody may join comes first while the person has not (kind 'joinable', known by its spaceId, no recordId). Filter it by kind — { $: \"filter(shell.spaces, { kind: ['personal', 'shared'] })\" } for the spaces themselves — or sort it again; never rebuild the order. kind 'foreign' is something held that is not a space yet, or one whose record is still `loading`. navigation.navigateToSpace takes a row's id or spaceId. No row carries a link into its space",
+        "{ id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's spaces in the order they keep them: what a sidebar, a home page or a list of spaces draws. canAdminister is null until that space's rules have been read. A row for joining a space everybody may join comes first while the person has not (kind 'joinable', known by its spaceId, no recordId). Filter it by kind — { $: \"filter(shell.spaces, { kind: ['personal', 'shared'] })\" } for the spaces themselves — or sort it again; never rebuild the order. kind 'foreign' is something held that is not a space yet, or one whose record is still `loading`. navigation.navigateToSpace takes a row's id or spaceId. No row carries a link into its space",
       activeView:
         "string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'",
       spaceSettingsOpen:
@@ -1169,10 +1208,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     },
     actions: {
       openView:
-        "(view: string): opens a view above everything — 'settings', 'profile', 'about' (the app's own About page where it has one) or one of the app's own pages by id. Any other id opens nothing. Needs a press",
+        "(view: string): opens a view above everything — 'settings', 'profile', 'marketplace', 'about' (the app's own About page where it has one) or one of the app's own pages by id. Any other id opens nothing. Needs a press",
       closeView: '(): closes the view above everything',
       openSpaceSettings:
-        "(section?: string, focus?: string): opens the space's settings at a section ('about' | 'people' | 'vocabulary' | 'features' | 'workflows'; another opens the top one), about one thing in it where given — a vocabulary row's id, a workflow's name. For a toggle, a handler $if on shell.spaceSettingsOpen calls this or closeSpaceSettings. Needs a press",
+        "(section?: string, focus?: string): opens the space's settings at a section ('about' | 'people' | 'vocabulary' | 'appearance' | 'features' | 'workflows'; another opens the top one), about one thing in it where given — a vocabulary row's id, a workflow's name. For a toggle, a handler $if on shell.spaceSettingsOpen calls this or closeSpaceSettings. Needs a press",
       closeSpaceSettings: "(): closes the space's settings",
       openAssistant: "(): opens the assistant. Asks it nothing: what it is asked is the person's to say",
       closeAssistant: '(): closes the assistant; a reply it is writing carries on',
@@ -1194,7 +1233,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(): opens the host's dialog for naming a copy of the template on screen. Copies nothing until the person presses its button. Needs a press",
       startFresh: "(): opens the host's dialog for naming a new, empty template. Needs a press",
       editView:
-        "(id): opens the host's editor on a stored view where the space draws it — the way back to one made for a slot (show it in its slot first). Answers false for a view that is not a stored copy. Needs a press",
+        "(id): opens the host's editor on a view where the space draws it — the way back to one made for a slot (show it in its slot first). A built-in view or page is first copied into the space (admins only) and the copy edited: a section's copy takes its place for every member, a slot's page stays and its copy is a new view, shown in that slot for this reader. Answers false when nothing opened. Needs a press",
       startView:
         "(slot): opens the host's dialog for naming a new view for a view slot — pass a row of spaceSettings.viewSlots. Once named, the view is made drawing what the slot hands over (saved in the space by default), shown in the slot for this reader and edited there. Needs a press",
       enterTemplateEditing:
@@ -1388,6 +1427,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       pending:
         "string[] — names of the actions with a runtime call in flight. A control's spinner reads its own: { $: \"'loadPeerInfos' in weApp.runtime.pending\" }",
       error: 'string — the last runtime error, for display',
+      canUpgradeRecords: 'boolean — this backend can bring records an earlier version stored up to date',
+      recordUpgrades:
+        '{ id, name, shared, pending, summary }[] — the datasets the last check found older records in: summary says what, pending whether an upgrade would change anything, shared whether others hold it too. Empty until checkRecordUpgrades runs',
+      recordUpgradeStatus: 'string — what the last check or upgrade did, for display. Empty until one runs',
       pendingConsent:
         "ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)",
       consentSecret: 'string — a code an approval returned, to be relayed to the asking app',
@@ -1433,6 +1476,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): restarts the backend so written settings take effect. On this computer the app starts the backend again with the same arguments and reloads the window, so it does not return. On a server the app asks the server to restart through its own supervisor, which may refuse; the window is not reloaded, and a refusal lands in error',
       setExecutorConfigValue:
         '(key: string, value): writes one key of the config file — a row’s key and the control’s value (event.detail); an empty value returns it to its default. Takes effect at the next start. A refused key lands in error with the backend’s reason',
+      checkRecordUpgrades: '(): looks through every dataset for records in an earlier form. Changes nothing',
+      upgradeRecords: '(datasetId: string): upgrades one dataset’s older records, for everybody who shares it',
       loadExecutorLogTail: '(): reads the newest lines of the backend’s log into executorLogTail',
       loadLanguages: '(): fetches the installed languages',
       installLanguage: '(address: string): installs a language by content address, then reloads the list',
@@ -1593,7 +1638,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       needsName:
         'boolean — this agent has no name of any kind and has not waved the question away this session, as a settled fact (false until the app is ready and the profile fetch has answered). What the name prompt mounts on; also the right gate for any "finish setting up" nudge of your own',
       pendingAvatar:
-        'File | null — a picture chosen before the agent exists, held until completeAccountSetup uploads it. Read it to preview the choice on the setup screen; null once uploaded or when nothing was picked',
+        'string — a data: URI of the picture chosen before the agent exists, held until completeAccountSetup uploads it and ready for an image’s src on the setup screen; empty once uploaded or when nothing was picked',
     },
     actions: {
       setPendingAvatar: '(file: File): holds a picture chosen before an agent exists; uploaded by completeAccountSetup',
@@ -1753,7 +1798,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       routableViews:
         'ResolvedView[] — every view that could render here, at its permanent segment — what routes are built from. Separate from spaceViews because it changes when a view is installed, not when a switch is flicked',
       slotViewPool:
-        'SlotView[] — every view a view slot could show here: the available views that say what they draw (meta.draws), less those whose module the community has off. What the host expands $viewSlot with',
+        'SlotView[] — every view a view slot could show here: the available views that say what they draw (meta.draws), less those whose module the community has off, and the page each slot of the template on screen draws when its default is a node (id slot:<slot id>). What the host expands $viewSlot with',
       enabledViewIds:
         "string[] — ids of the views the community has turned on here. What a route body is gated on; not the nav list, which also drops this agent's hidden ones — hiding a view for yourself must not make its URL refuse you",
       mutedAgents:
@@ -1771,7 +1816,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       spaces:
         "{ id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's list of spaces, read as shell.spaces: one row per joined dataset the agent can act on, in the order they keep them (the sidebar's order), the system datasets and the marketplace left out, with a row for joining the deployment's global space first while it is not joined (kind 'joinable', id its spaceId, no recordId). Filter it by kind, or sort it again; never rebuild the order. Includes datasets that are not WE spaces (kind 'foreign'), which are waiting to be initialized. `canAdminister` is null while that space's rules have not been read this session — the host reads them when its settings open — so show the controls as waiting rather than refused. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then kind is 'foreign' without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `id` is the dataset id, so it keys navigation and settings whether or not a Space record exists, and it is the row's identity, which keeps a row drawn over the list in place while its fields change; `spaceId` is the id it is reached at, and navigation.navigateToSpace takes either. No row carries a link into its space: that is spaceInvites",
       spaceFeatures:
-        "Record<datasetId, { modules, views, usesViews, templateOverride, themeOverride }> — what WE's own settings pages show of each joined space beside its row: its module settings (SettingRow[]), its views with the community's and this agent's answers, whether the interface this agent sees there has sections at all, and this agent's template and theme overrides. Keyed by the row's id, so a page drawn for one row of a list reads `weApp.spaces.spaceFeatures[space.id].views`. WE's own chrome only",
+        "Record<datasetId, { modules, views, usesViews, templateOverride, themeOverride }> — what WE's own settings pages show of each joined space beside its row: its module settings (`modules`, ModuleSetting[]: { id, name, description, icon, enabled, installed, visible, active }), its views with the community's and this agent's answers, whether the interface this agent sees there has sections at all, and this agent's template and theme overrides. Keyed by the row's id, so a page drawn for one row of a list reads `weApp.spaces.spaceFeatures[space.id].views`. WE's own chrome only",
       spaceInvites:
         "Record<datasetId, { shareLink, guestLink, sharing, shareError }> — how each joined space is reached from outside, and how sharing it is going. WE's own chrome only: an installed app never sees it. `sharing` is 'sharing' while a new shared space is still being shared (it is usable meanwhile), 'failed' when that did not work — `shareError` says why, and shareSpace tries again — and '' otherwise; a shared space has a `shareLink`. Read one with weApp.spaces.spaceInvites[space.id]",
       spaceSync:
@@ -1797,7 +1842,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       activeModules:
         'string[] — what actually renders here for this agent: registered \u2229 installed \u2229 enabled, less the modules muted in this space. Module chrome and the launcher rail gate on this; enabledModules alone is not sufficient',
       moduleInstallSettings:
-        "{ id, name, description, icon, installed, surface, switchable, capabilities }[] — every registered module and whether this agent wants it anywhere. `capabilities` is what a person is agreeing to — derived from the module's manifest (its permissions and the kernels it reaches) and what it contributes (a panel, storage in the space), never authored, so it cannot go stale. The global Settings → Modules list, and the only place an 'app', 'capability' or agent-scoped module is decided about: a contribution is gated at the layer where it renders, and only 'chrome' (panels, slots, rail) and 'content' (sections, blocks) render inside a space. `surface` is derived from what the module contributes. Unset, every registered module counts as installed — a seed entry's `enabled: false` is about spaces, not people. Its per-space counterpart is `modules` on each row of shell.spaces, which carries enabled/installed/visible/active together and lists the community-decided modules only: chrome or content, and not agent-scoped. A community-decided module a space has off takes its sections and its space-level settings out of that space",
+        "{ id, name, description, icon, installed, surface, switchable, capabilities }[] — every registered module and whether this agent wants it anywhere. `capabilities` is what a person is agreeing to — derived from the module's manifest (its permissions and the kernels it reaches) and what it contributes (a panel, storage in the space), never authored, so it cannot go stale. The global Settings → Modules list, and the only place an 'app', 'capability' or agent-scoped module is decided about: a contribution is gated at the layer where it renders, and only 'chrome' (panels, slots, rail) and 'content' (sections, blocks) render inside a space. `surface` is derived from what the module contributes. Unset, every registered module counts as installed — a seed entry's `enabled: false` is about spaces, not people. Its per-space counterpart is `weApp.spaces.spaceFeatures[space.id].modules`, which carries enabled/installed/visible/active together and lists the community-decided modules only: chrome or content, and not agent-scoped. A community-decided module a space has off takes its sections and its space-level settings out of that space",
       moduleLaunchers:
         '{ id, icon, label, active, busy, concealed }[] — one entry per module panel that asks for a rail button, plus the launchers a module declares of its own; what the host module rail renders. `id` is a panel’s dock id (`<moduleId>:<name>`) or a launcher’s key, and is what launchModule takes. `active` is the module reporting its surface open; `concealed` says that panel is open and out of sight — a background tab of a stack, folded to its bar, or in a lane collapsed to its edge — so light the button on `mod.active && !mod.concealed`, since pressing a concealed one brings the panel forward rather than closing it. `busy` says the module is working in the background — an interpretation pass running — and is independent of `active`, so a rail can show work going on behind a closed panel. Pair with { $invoke: "shell.launchModule", args: [{ $: "mod.id" }] }',
     },
@@ -1846,8 +1891,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   },
   policyStore: {
     state: {
+      wirings:
+        "[{ bundle, slots: [{ slot, kind, hint, to, uses }] }] — which of the space's roles and kinds of involvement fill each installed app's slots, one entry per app that declares any. kind is 'role' (filled by a role's slug) or 'part' (by a kind of involvement's slug, the people holding that part in the record moved); to is absent while the slot is unwired, and a workflow step counting an unwired slot refuses every ask as 'unwired'; uses lists the { workflow, state } steps that count it. Change one with rewire",
       policy:
-        "{ loaded, preset, permissions, frozen, me, roles, sentences, rules } — the space's policy in force: who may do what to its records. To decide whether to offer a control, ask can(), which judges under this policy without being passed it: { $: \"can({ action: 'CollectionBlock.delete', record: post })\" }; why() answers the reason it would be refused, or null. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `rules` is each permission as { index, says, action }, for a page listing one rule per row; `roles` are the viewer's, admin included while they administer the space. A write the policy does not allow is refused when it is made whatever a template offered — its handler's onRefused receives the refusal as result, with result.why and result.message",
+        "{ loaded, enforced, preset, permissions, frozen, me, roles, sentences, rules } — the space's policy in force: who may do what to its records. To decide whether to offer a control, ask can() — or canAt({ record, entity }) for every action a record has, each open or closed with why — which judge under this policy without being passed it: { $: \"can({ action: 'CollectionBlock.delete', record: post })\" }; why() answers the reason it would be refused, or null. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `enforced` is false where the backend does not hold people to them yet, when can() and canAt() allow everything; `rules` is each permission as { index, says, action }, for a page listing one rule per row; `roles` are the viewer's, admin included while they administer the space. Where `enforced` is false nobody is refused by the rules or the roles, and everybody counts as administering the space. Where it is true, a write the policy does not allow is refused when it is made whatever a template offered — its handler's onRefused receives the refusal as result, with result.why and result.message",
     },
     actions: {
       createRole:
@@ -1862,6 +1909,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "({ what, verb, who }): sets who alone may take one action, as a new version of the rules. what is an entity name or '*' for anything; verb is 'create', 'edit' or 'delete'; who is 'member', 'author', 'anyone' or a role's slug. Replaces the permission naming exactly that action, or adds one: permissions on one action add up, so 'only admins may delete' takes the members' away. Judged like setPolicyPreset, and refused when the rules would lock everybody out of changing them",
       removePolicyRule:
         '(index: number): takes out the permission at that place in policy.rules, as a new version of the rules. Judged like setPolicyPreset',
+      rewire:
+        "(bundle: string, slot: string, to: string): fills one of an installed app's slots in the space on screen — a role's slug for a role slot, a kind of involvement's slug for a part slot — or leaves it unwired with ''. Writes a new version of the app's Wiring and installs its workflows here again, so the steps counting the slot count what now fills it. Only whoever may take Wiring.edit (admins, by default); rejects otherwise, in a toast",
     },
   },
   recordStore: {
@@ -1902,7 +1951,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       editingId: 'string | null — the Shape record being edited; null means the draft is a new record type',
       draftErrors: 'string[] — wizard-facing validation errors from the last save attempt',
       savingDraft: 'boolean — a save is in flight',
-      aiAvailable: 'boolean — AI model generation is available (the agent has a Claude API key configured)',
+      aiAvailable: 'boolean — AI model generation is available (the backend has a language model to generate with)',
       generating: 'boolean — an AI generation is in flight',
       interpretationNeedsIdentity:
         'boolean — the open draft would be interpreted into and has no field to recognise what it already wrote, so every pass duplicates everything. A warning to put beside the switch, not a refusal: the wizard saves either way',
@@ -1923,7 +1972,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hintBusy: 'boolean — the hint editor is loading or saving',
       memberOptions:
         "{ rowId, options }[] — each member's default-value picker entries. Read with find(weApp.recordTypes.memberOptions, { rowId: member.rowId }) rather than off member: rows are mutated in place while typing, so values hanging off the row cannot be reactive",
-      confirmDiscard: 'boolean — the "discard this model?" confirmation is showing',
+      confirmDiscard: 'boolean — the "discard this shape?" confirmation is showing',
       confirmReplaceFields:
         'boolean — the "replace the fields below?" confirmation is showing. Only ever raised for a generation over hand-written rows; a generated proposal nobody touched re-runs on the click',
       generateIntent:
@@ -2001,7 +2050,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       startView:
         '(slot): opens the picker to name a new view for a view slot — a row of spaceSettings.viewSlots. Confirming makes the view drawing what the slot hands over, shows it in the slot and opens a session on it there',
       editView:
-        '(id): opens a session on a stored view in place, where the space draws it. Answers false for a view that is not a stored copy (a built-in, or a subscribed one)',
+        '(id): opens a session on a view in place, where the space draws it. A built-in view or page is first copied into the space (admins only) and the copy edited: a section copy takes its place for every member, a slot page stays and its copy is a new view, shown in that slot for this reader. Answers false when nothing opened',
       close: '(): closes the AI panel — its dock’s close button',
       closeCodePanel: '(): closes the code panel — its dock’s close button',
       closeThemePanel: '(): closes the theme panel — its dock’s close button',
@@ -2025,7 +2074,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       pendingJoin:
         "{ space, link } | null — the space a template asked to join, waiting on the person's answer: its id as the link resolves it, and the link as given. Host chrome draws the prompt; nothing a template draws may read or answer it, since joining shares who the person is with that space",
       pendingDestructive:
-        "the destructive action a space template just asked for ({ path, title, body }), or null. The host raises its own confirmation in front of every one of them — a space template arrives from a stranger, so whether it asks before deleting is not the stranger's decision. Host chrome renders it; a template writing its own dialog for a destructive store action would be a second question about one click",
+        "the destructive action a space template just asked for ({ path, title, body }), or null. The host raises its own confirmation in front of every one of them but a delete of the space's content alone (cards, lines, notes, posts) — a space template arrives from a stranger, so whether it asks before deleting is not the stranger's decision. Host chrome renders it; a template writing its own dialog for a destructive store action would be a second question about one click",
       pendingLeave:
         "{ message } | null — a navigation the router is holding because a mounted node's leaveGuard says there is work to lose, waiting on the person's answer; message is what the guard said, or '' for the prompt's own words. Host chrome draws the prompt; nothing a template draws may read or answer it, since a template that could would make its own guard's question disappear",
       createSpaceOpen:
@@ -2205,6 +2254,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       keyLog:
         '{ seq, op, keys, position, icon, title, detail, hash, hashShort, thisComputer }[] — the key log, newest first, with what each row says made from `op` and `keys` (reword from those where a template wants other words), already worded: `title` "Created identity", "Added d2", "Revoked d2"; `detail` the keys it names with this computer’s marked "This computer"; `hashShort` the event’s hash for a monospace column',
       forked: 'boolean — the backend found two different logs for this identity',
+      custody:
+        "{ did, holdsMaster, unlock, blocked, devices, endedHolders, requests, masterWaiting, recordOwed, thisDevice, encMismatch } | null — whether this computer can sign changes, as public facts: whether it keeps a master key (`holdsMaster`, a boolean), how that key unlocks ('os' for the computer's own prompt, or 'passphrase'), why no change can run, if one cannot (`blocked`), the devices the private record names (`devices`: { keyId, name, kind, holdsMaster: 'yes' | 'no' | 'offered' }[]), the revoked or unlinked key ids the key log says may still hold a valid master key (`endedHolders`: the log let the device keep it and its first end came after the last rotation, so a device a rotation unlinked and the next event revoked is not listed; a revoke after a rotation that did not unlink the key is), what other devices asked (`requests`: { id, kind, by, keyIds, expires }[]), whether a master key waits here to be taken (`masterWaiting`), whether the device list still owes this device's mark (`recordOwed`, apart from `masterWaiting`: both can be true), whether an identity made here is not published yet (`pending`), whether a master key meant for another device has not been sent (`unsent`), whether this computer was unlinked and still keeps that master key (`masterLeft`), where the custody service is a device apart from the backend (a phone), that device (`thisDevice`: { keyId, kind }, else null), and whether this computer lost the key that opens what is sent to it, so no master key or device list reaches it until it is revoked and linked again (`encMismatch`; always false on a phone, which opens what is sent to it with its own key). deviceStore words all of these for a page. Null where the backend cannot change an identity from here",
       needsFirstRun:
         'boolean — ask the first-run question now: this computer can sign changes, this device speaks for nobody, and "Start now" was not chosen for this account on this computer. Still true where changeBlocked is set, so the person learns why; offer "Start now" then',
       pending:
@@ -2239,7 +2290,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostBusy: 'boolean — a host is being added',
       hostKind: "'computer' | 'phone' | 'browser' — what this device is",
       brand:
-        '{ name, mark } — the deployment’s name and mark (an image URL) for the header; templateStore is not there before a session',
+        '{ name, mark } — the deployment’s name and mark (an image URL) for the header; it is readable before a session',
       executorReason: 'string — why it failed to start, ready to show; empty otherwise. Offer retry beside it',
       executorStopped:
         'boolean — the failure is a backend that ran and then stopped (outside the app, from the tray), not one that never started: say it stopped, and offer to start it again with retry',
@@ -2306,7 +2357,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       canRemoveMaster:
         'boolean — this computer keeps the master key and another device keeps it too: on log out, ask "Remove master key from this computer?" (false where this is the only copy, which cannot be removed)',
       masterWaiting:
-        'boolean — a master key another device sent waits here and this computer can open it: offer "Accept master key"',
+        'boolean — a master key another device sent waits here and this computer or phone can open it: offer "Accept master key". Computer and phone report it, and `recordOwed`, as two separate facts (coasys/ad4m `mental-models/agents/identity/person-identity/README.md`)',
+      recordOwed:
+        'boolean — this computer or phone keeps the master key but the device list was not saved, and no master key waits: offer "Finish setting up this computer" ("this phone" on a phone; `takeMaster` makes the mark). Never true while `masterWaiting`',
       masterUnsent:
         'boolean — a master key this computer owes another device has not been sent: offer "Send master key" (`sendMaster`)',
       masterLeft:
@@ -2399,10 +2452,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       pendingInstall:
         '{ name, icon, version, author, fileName, updates, unchanged, newInVersion, adds, capabilities, blocked, modulesToTurnOn, modulesNotInBuild, recordTypes, needsSpace, display } | null — the app an install prompt is asking about, everything already in the words a person reads. `author` is what the file claims and nothing attests to it; `updates` is the version already installed, empty for a first install; `unchanged` says the file is the one the installed version came from, by content rather than version, so installing it would change nothing and the prompt offers nothing to press; `newInVersion` ({ capabilities, modules, recordTypes }) is, on an update, what this version asks for that the installed one was never agreed to — each empty when nothing is, and null on a first install or where no agreement was recorded; `needsSpace` says it brings record types or sections, so the prompt lists spaceChoices; `display` is `ours` (every space opens in the app’s template while it is in use) or `theirs`. Host chrome only: an app must never draw the prompt vouching for it',
       installed:
-        '{ id, name, icon, version, from, setUp }[] — the apps this agent has installed (`from: file`) and those built into the deployment (`from: deployment`, which cannot be removed). `setUp` says whether the spaces this agent runs have the record types and sections the app needs: `done` (all of them), `available` (offer openSetUp) or `none` (it needs nothing, or this agent runs no space)',
+        '{ id, name, icon, version, from, setUp }[] — the apps this agent has installed (`from: file`) and those built into the deployment (`from: deployment`, which cannot be removed). `setUp` says whether the spaces this agent may set up for an app have the record types and sections the app needs: `done` (all of them), `available` (offer openSetUp) or `none` (it needs nothing, or this agent may set up no space)',
       busy: 'boolean — an install, a set-up or a removal is in flight',
       spaceChoices:
-        '{ id, name, avatar, chosen, done, here }[] — the spaces this agent runs, for the app the install prompt or the set-up picker is about; empty with neither open. A checklist: `chosen` is ticked (toggleSpace), `done` is already set up and has nothing to tick, `here` is the space on screen — ticked to start with, since that is where somebody asked from',
+        '{ id, name, avatar, chosen, done, here }[] — the spaces whose rules let this agent set them up for an app (Bundle.install; admins under the presets), for the app the install prompt or the set-up picker is about; empty with neither open. A checklist: `chosen` is ticked (toggleSpace), `done` is already set up and has nothing to tick, `here` is the space on screen — ticked to start with, since that is where somebody asked from',
       setUpPicker:
         '{ id, name, icon } | null — the app the set-up picker is open for. Its non-nullness is what mounts the picker',
       marketplaceLoading:
@@ -2411,6 +2464,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ id, name, description, icon, labels: { archetype[], community[], mood[], density }, contents: { views[], themes[], parts[], kinds[] } }[] — WE's examples this deployment offers: whole designs (a space template with its views, themes, parts and kinds of record) to learn from and take pieces of. `density` is 'airy', 'balanced' or 'dense'. Enough for a card; the rest is in exampleDetails",
       exampleDetails:
         "{ id, name, …everything in examples, note, credit, parts: TemplateSchema[], bundle: { templates, themes, recordTypes, … }, sample: { route, agents, records } }[] — the examples whole, empty until they have been read. Reading it is what asks for them (they are kept off the app's first load), so a list or detail page bound to it fills in a moment after it first draws. Find one with `find(weApp.bundles.exampleDetails, { id: … })`; a part's `meta.sample` rows draw it on a card (TemplateRecordPreview), and a theme's `overrides` draw anything in it (a node's `theme`)",
+      moduleParts:
+        "{ id, name, description, module: { id, name, icon }, inputs: { name, description }[], schema }[] — the parts the modules in this deployment publish, by module then name: what the editor's parts palette offers, and the library's Parts shelf beside the examples' parts. `id` is what a `$part` names (`vis.streamgraph`); `schema` is the part opened, its module's own node, to draw on a card with TemplateRecordPreview. A space needs `module` on to draw one where it is placed",
     },
     actions: {
       installFromFile:
@@ -2420,10 +2475,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       cancelInstall: '(): closes the install prompt without installing. Does nothing while an install is running',
       toggleSpace: '(spaceId: string): ticks or unticks one space in spaceChoices',
       openSetUp:
-        '(bundleId: string): opens the set-up picker for an app, with the space on screen ticked when this agent runs it',
+        '(bundleId: string): opens the set-up picker for an app, with the space on screen ticked when this agent may set it up',
       closeSetUp: '(): closes the set-up picker without setting anything up',
       confirmSetUp:
-        '(): adds the picker’s app’s record types to every ticked space, copies its views in and switches them on — for everybody in each. Only spaces this agent runs are ever offered',
+        '(): adds the picker’s app’s record types to every ticked space, copies its views in and switches them on — for everybody in each. Only spaces whose rules let this agent set them up are ever offered, and each is judged again at the press',
       removeBundle:
         '(bundleId: string): removes an installed app: its app, templates and theme. Never its record types, which hold the records people made with it',
       publishSpace:

@@ -206,6 +206,9 @@ class IdentityStepsJvmTest {
 
       flow.cancel()
       assertThrows(PhoneKeyException.Ended::class.java) { flow.step(PhoneInput.TryAgain) }
+      // `cancel` drops the flow's inputs; its thread ends when it next wakes, not in the call.
+      val deadline = System.nanoTime() + 5_000_000_000
+      while (!flow.ended() && System.nanoTime() < deadline) Thread.sleep(10)
       assertTrue(flow.ended())
     } finally {
       flow.close()

@@ -59,7 +59,7 @@ surface; a host's space tier SHOULD grant no more than reading and taking part i
 > probe. Absence says nothing, and matches what an uninstalled module already looks like.
 
 What any host provides, member by member and each with its group, is the
-[host contracts](../host-contracts/README.md): seven versioned member lists another host can provide
+[host contracts](../host-contracts/README.md): versioned member lists another host can provide
 exactly.
 
 ---
@@ -154,6 +154,10 @@ words, and MUST NOT run the action when the person declines. Declined, the actio
   ([Operations: permission and confirmation](../operations/execution.md#permission-and-confirmation)).
 - Being destructive is a flag on a member, across groups, so the confirmation holds whatever the
   template was granted.
+- A host MAY skip the question for a delete of records whose types are all in the `content` group
+  (cards, lines, notes, posts): a template granted `content` may already rewrite those records with
+  no question, so a question in front of their delete guards nothing more. A delete that names a type
+  outside `content`, or names no type, is still asked about.
 - A template SHOULD NOT draw a confirmation of its own in front of one: the host's is already there.
 
 The confirmation is one of the [protected pieces](#protected-pieces): the template cannot draw it,
@@ -162,7 +166,9 @@ restyle it or answer it.
 ---
 
 Implemented by: [`templateSurface.ts`](../../../packages/app-shell/src/shared/registries/templateSurface.ts)
-(`destructive`, `onDestructive`), [`destructiveWording.ts`](../../../packages/app-shell/src/shared/destructiveWording.ts).
+(`destructive`, `onDestructive`), [`destructiveWording.ts`](../../../packages/app-shell/src/shared/destructiveWording.ts),
+[`operationGroups.ts`](../../../packages/app-shell/src/shared/registries/operationGroups.ts) (`asksBeforeDestructive`: the
+deletes that skip the question).
 Pinned by (the refusals): safety vectors `safety.confirm.declined`, `safety.confirm.accepted`,
 `safety.confirm.not-for-ordinary-writes`; [`templateSurface.test.ts`](../../../packages/app-shell/tests/templateSurface.test.ts)
 ("destructive actions": refused by the host without the template knowing how),
@@ -189,7 +195,7 @@ catalog's `we-iframe`, which owns its sandbox.
 - a URL prop (`href`, `src`, `srcset`, `image`, `action`, `formaction`, `poster`, `data`,
   `background`, `ping`, `cite`, `codebase`, `manifest`, `xlink:href`) whose value starts, after white
   space, with `javascript:` or `vbscript:` (in any case), or with `data:` and is not an image, audio
-  or video; and `tracks` when any track's `src` is such a value;
+  or video, or a file of plain data (`text/calendar`, `text/vcard`, `text/csv`, `text/plain`); and `tracks` when any track's `src` is such a value;
 - on a native element, where a form sends its fields (`action`, `formaction`, `method`,
   `formmethod`, `enctype`, `formenctype`, `formtarget`), and a field's `form`, which joins it to a
   form elsewhere on the page.

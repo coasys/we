@@ -1,7 +1,7 @@
 # Messages: a template in more than one language
 
-**Part of the [template format](README.md), spec version 1.2.** Additive: a template without
-`meta.messages` is read exactly as before.
+**Part of the [template format](README.md), added in spec version 1.2.** A template without
+`meta.messages` needs nothing on this page.
 
 A template's own words (a heading, a button's label, an empty state) are written into its nodes as
 text. To be read in more than one language, a template moves them into `meta.messages`, one table

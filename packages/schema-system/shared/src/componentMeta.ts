@@ -178,6 +178,7 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   maxWidth: 'size',
   maxHeight: 'size',
   aspectRatio: 'size',
+  containerUnits: 'size',
   display: 'size',
   flex: 'size',
   // Present in `layoutKeys` and computed by @we/design-utils, so it has always worked in a schema —
@@ -189,6 +190,7 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   overflowY: 'size',
   scrollbarWidth: 'size',
   scrollbarGutter: 'size',
+  zoom: 'size',
   // Position — positioning in the page flow
   position: 'position',
   top: 'position',
@@ -272,6 +274,7 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   letterSpacing: 'typography',
   textDecoration: 'typography',
   textTransform: 'typography',
+  fontStretch: 'typography',
   whiteSpace: 'typography',
   overflowWrap: 'typography',
 };

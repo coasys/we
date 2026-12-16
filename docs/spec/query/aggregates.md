@@ -29,8 +29,8 @@ does not MUST refuse it, never answer with the count one step deep.
   Through a to-one relation, the related record's value. Through a to-many relation, the value of
   one of its members, and which one is not specified in this version.
 
-Such a key MUST be the only key of `order`, and the query MUST have a `limit`. A backend MAY ignore
-the order of a query without one, and the rows are the same.
+Such a key MUST be the only key of `order`, and the query SHOULD have a `limit`: without one, a
+backend MAY ignore the order, and the rows are the same.
 
 > **Open for the shared version.** Ordering without a limit. A backend that orders by a count after
 > paging cannot order a query it does not page; this draft lets it ignore the order there, where

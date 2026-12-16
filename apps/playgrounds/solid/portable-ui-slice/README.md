@@ -25,7 +25,7 @@ A styled "Community Feed" (real `Card`/`Column`/`Row` + `we-text`/`we-avatar`):
 ## Why it matters
 
 - The renderer package (`@we/schema-solid`) never imports AD4M; here it runs against
-  `src/inMemoryBackend.ts`, which implements the injected `stores` contract (`$currentDataset()` →
+  `@we/backend-inmemory`, which implements the injected `stores` contract (`$currentDataset()` →
   `{ id }`, `$getEntity(name)` → `{ query, findAll }`).
 - Verified objectively: `pnpm why @coasys/ad4m` in this package resolves to **nothing**, and the
   built bundle contains no `@coasys` / `PerspectiveProxy` (only the renderer's inert `adamStore`
@@ -49,19 +49,16 @@ Verified the same way as the renderer: `pnpm why @coasys/ad4m` in this package r
 and the built bundle's only `@coasys` / `PerspectiveProxy` occurrences are **string literals inside
 generated component metadata** (type names in the docs data), never an import.
 
-The surface currently positions against the viewport rather than the element it is mounted into —
-inherited from having only ever run inside WE's shell. Fine for a full-screen editing mode; making it
-container-relative is the next step for editing inside a panel.
+The editing bar sits at the top right of the window, not inside the element the editor is mounted into.
+[The editor's README](../../../../packages/editor/README.md#geometry) says how to move it or leave it out.
 
 ## Files
 
 | File                          | Role                                                                                     |
 | ----------------------------- | ---------------------------------------------------------------------------------------- |
-| `src/inMemoryBackend.ts`      | the non-AD4M `DataSource` (query engine over plain arrays)                               |
 | `src/registry.ts`             | design-system component registry (`Column`/`Row`/`Card`; `we-*` are custom-element tags) |
 | `src/feedTemplate.ts`         | a real WE template: `$each` over `$query` with filter/order/include                      |
 | `src/standaloneEditorHost.ts` | a complete `EditorHost` from plain signals — the embedding proof                         |
 | `src/main.tsx`                | mounts `RenderSchema({ node, stores, registry })` + the reactivity demo button           |
 
-> Duplicated `inMemoryBackend.ts` (twin of the headless test's copy) is a candidate to consolidate
-> into a shared `@we/backend-inmemory` package.
+The data comes from `createInMemoryBackend` in `@we/backend-inmemory`, a query engine over plain arrays.

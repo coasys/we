@@ -38,7 +38,7 @@
       "title": "Operations",
       "layer": "data core",
       "file": "operations/README.md",
-      "status": "1.3",
+      "status": "1.6",
       "summary": "Declared operations: named, parameterised compound writes over records, the steps they are built from, how they run, and the expression subset they compute with.",
       "buildsOn": ["records"],
       "takes": {
@@ -94,7 +94,7 @@
       "layer": "interface",
       "file": "host-contracts/README.md",
       "status": "1.2",
-      "summary": "The host state and actions a template relies on beyond records, queries and operations: eleven named, versioned contracts (navigation, view state, layout, presence, identity, space settings, appearance, vocabulary, entities, workflows, shell), their members and change events, and a host's own contracts.",
+      "summary": "The host state and actions a template relies on beyond records, queries and operations: named, versioned contracts (navigation, view state, session, layout, presence, identity, space settings, appearance, vocabulary, record types, workflows, history, shell), their members and change events, and a host's own contracts.",
       "buildsOn": ["template", "operations", "workflows"],
       "takes": {
         "template": "Who reads and calls a contract: a template's expressions and actions, under the template's capability groups and gesture rules.",
@@ -108,8 +108,8 @@
       "title": "Function catalogs",
       "layer": "interface",
       "file": "host-functions/catalogs.md",
-      "status": "Each catalog 0.1",
-      "summary": "The computation a host lends to template expressions beyond the core library, in named, versioned catalogs (calendar, reactions, involvements, boards, requirements, permissions): each function's options and what it answers.",
+      "status": "Each catalog its own, all 0.x",
+      "summary": "The computation a host lends to template expressions beyond the core library, in named, versioned catalogs (calendar, reactions, involvements, boards, requirements, permissions, records, messages, places): each function's options and what it answers.",
       "buildsOn": ["template", "workflows", "policy"],
       "takes": {
         "template": "Where its functions are called: a template's expressions call them by name, once the template names the catalog in meta.requires.",
@@ -123,12 +123,14 @@
       "title": "Templates",
       "layer": "interface",
       "file": "template/README.md",
-      "status": "1.2",
+      "status": "1.4",
       "summary": "The template format's stable core: nodes and their child positions, block types, values, the template expression language, queries, handlers and local state, routing, panels, degradation and versioning, the safety rules, catalogs, and the renderer vectors.",
-      "buildsOn": ["query", "operations"],
+      "buildsOn": ["query", "operations", "workflows", "policy"],
       "takes": {
         "query": "How a template reads records: $query, a query object with when and dataset added.",
-        "operations": "How a template writes: its actions call declared operations, and may run one as a preview."
+        "operations": "How a template writes: its actions call declared operations, and may run one as a preview.",
+        "workflows": "How a move ends: what a handler is told when a move happened, waits for agreement or was refused.",
+        "policy": "Why a write was refused: the reasons a handler is told when the space's policy does not allow it."
       },
       "reuses": ["json", "json-ld", "rdf"]
     }

@@ -9,21 +9,27 @@ import { resolveParts } from '@shared/registries/moduleParts';
 import { provenanceOf } from '@shared/stores/BundleStore';
 import { createHosting } from '@shared/stores/runtime/hosting';
 import type { HostingAdminPort } from '@we/backend-shared';
+import { type CaptureItem, createCaptureStore, indexedDbStorage } from '@we/module-capture';
 import { feedView } from '@we/module-feed';
+import { GRAPH_LIBRARY_PARTS } from '@we/module-graph';
+import { markAction, markState } from '@we/module-shared';
 import { transcriptLines } from '@we/module-transcribe';
+import { LIBRARY_PARTS, ringChart, sampleActivity, sampleRoadmap, sampleTimeline, seasonsWheel } from '@we/module-vis';
 import { solidReactivity } from '@we/reactivity-solid';
 import {
+  cardFace,
   cardShell,
   lineComposer,
   panelScroll,
   railGroup,
   railItem,
   railShell,
+  stampFrame,
   timeline,
   timelineMoreAt,
   timelineOrder,
 } from '@we/schema-kit';
-import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import type { SchemaNode, SchemaProp, TemplateSchema } from '@we/schema-shared';
 import { expandViewSlots } from '@we/schema-shared';
 import {
   discussionSection,
@@ -65,6 +71,13 @@ import { lineContent } from '../../../module-system/messages/src/index.ts';
 import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
 import { treeSection } from '../../../templates/cartridges/src/coasys/space/tree.ts';
 import { callBarAside, spaceRoutes } from '../../../templates/cartridges/src/coasys/space/views.ts';
+import {
+  circumpunct,
+  holdingGlyph,
+  keyGlyph,
+  makerSeal,
+  standingGlyph,
+} from '../../../templates/cartridges/src/examples/arkhive/marks.ts';
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
 import { hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
@@ -93,6 +106,8 @@ export interface Scenario {
    * the app does, for a tree that places one of WE's own parts (`HostPartBody`).
    */
   registry?: 'chrome';
+  /** Lends the page's bag over the scenario's stores, for a tree that draws a template small (`TemplatePreview`). */
+  pageBag?: boolean;
   /**
    * The app's own stores, for a component that reads them through `useStore` rather than the template
    * bag: the graph view, which reaches for datasets, layout and records as the app composes them.
@@ -846,6 +861,509 @@ const gradientButtons = (): Scenario => ({
         children: [{ type: 'we-icon', props: { name: 'sparkle', size: 'sm' } }, 'Create'],
       },
       { type: 'we-button', props: { id: 'plain' }, children: ['Plain'] },
+    ],
+  },
+  tables: {},
+});
+
+/**
+ * Arkhive's cards on the kit's card face, with its marks: a spread and a stack of the same deck, for
+ * the side-by-side against the design. A provisional paper-and-ink theme until the example's own.
+ */
+const ARKHIVE_PAPER: ThemeOverrides = {
+  polarity: 'light',
+  roles: {
+    page: '#eef0ea',
+    chrome: '#eef0ea',
+    surface: '#eef0ea',
+    surfaceSunken: '#e1ddc8',
+    text: '#000000',
+    textMuted: '#5f615a',
+    border: '#000000',
+    accent: '#0078bf',
+    onAccent: '#ffffff',
+  },
+};
+
+const PHOTO =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 85"><rect width="60" height="85" fill="#4fc214"/><circle cx="30" cy="42" r="18" fill="none" stroke="#000" stroke-width="2.5"/><circle cx="30" cy="42" r="1.6"/></svg>',
+  );
+
+interface ArkhiveCardRow {
+  id: string;
+  title: string;
+  kind: string;
+  words?: string;
+  face?: string;
+  maker: string;
+  standing: string;
+  unread?: boolean;
+  locked?: boolean;
+  answers?: { kind: string; words: string; maker: string; answers?: { kind: string; words: string; maker: string } };
+}
+
+const ARKHIVE_CARDS: ArkhiveCardRow[] = [
+  {
+    id: 'z1',
+    title: 'Something to keep, number 6.',
+    kind: 'text',
+    words: 'Something to keep, number 6.',
+    maker: 'Mira',
+    standing: 'intale',
+  },
+  {
+    id: 'z2',
+    title: 'Kiez meeting at the Hearth, first evening of the year',
+    kind: 'voice',
+    maker: 'Jonas',
+    standing: 'draft',
+  },
+  {
+    id: 'z3',
+    title: 'And we answered from the roof.',
+    kind: 'text',
+    words: 'And we answered from the roof.',
+    maker: 'Ana',
+    standing: 'intale',
+    unread: true,
+    answers: {
+      kind: 'text',
+      words: 'We heard it from the other side of the street.',
+      maker: 'Jonas',
+      answers: { kind: 'text', words: 'The lamps went out.', maker: 'Mira' },
+    },
+  },
+  { id: 'z4', title: 'Voices in the stairwell, nobody asked yet', kind: 'voice', maker: 'Ana', standing: 'offered' },
+  {
+    id: 'z5',
+    title: 'The garden on Kastanienallee, first frost',
+    kind: 'image',
+    face: PHOTO,
+    maker: 'Teodor',
+    standing: 'intale',
+  },
+  {
+    id: 'z6',
+    title: 'Under the TV tower, a busker with a cello',
+    kind: 'video',
+    maker: 'Mira',
+    standing: 'locked',
+    locked: true,
+  },
+];
+
+/** A card drawn from the row bound as `zome`, with its stamp nested to `depth`. */
+const arkhiveCard = (record: string, depth: number, mini = false): SchemaNode =>
+  cardFace({
+    mini,
+    faceDown: mini ? undefined : { $: `${record}.locked == true` },
+    back: circumpunct({ width: '30%', opacity: 0.4 }),
+    face: {
+      type: '$if',
+      props: {
+        condition: { $: `${record}.face` },
+        then: {
+          type: 'we-image',
+          props: { src: { $: `${record}.face` }, width: '100%', height: '100%', fit: 'cover' },
+        },
+        else: {
+          type: '$if',
+          props: {
+            condition: { $: `${record}.kind == 'text'` },
+            then: {
+              type: 'Column',
+              props: {
+                position: 'absolute',
+                top: '0',
+                right: '0',
+                bottom: '0',
+                left: '0',
+                pt: '12cqw',
+                px: '10cqw',
+                pb: '26cqw',
+              },
+              children: [
+                {
+                  type: 'we-text',
+                  props: { fontSize: '8.4cqw', fontWeight: '500', lineHeight: '1.34' },
+                  children: [{ $: `${record}.words` }],
+                },
+              ],
+            },
+            else: {
+              type: 'Column',
+              props: { position: 'absolute', top: '0', right: '0', bottom: '0', left: '0', ax: 'center', ay: 'center' },
+              children: [circumpunct({ width: '44%', opacity: 0.85 })],
+            },
+          },
+        },
+      },
+    },
+    topLeft: standingGlyph(`${record}.standing`),
+    topLeftWhen: { $: `${record}.standing != 'intale'` },
+    topRight: holdingGlyph(`${record}.kind`),
+    unread: mini ? undefined : { $: `${record}.unread == true` },
+    bottomLeft: makerSeal(`${record}.maker`),
+    bottomRight:
+      depth > 0
+        ? {
+            type: '$if',
+            props: {
+              condition: { $: `${record}.answers` },
+              then: stampFrame(arkhiveCard(`${record}.answers`, depth - 1, true)),
+              else: {
+                type: '$if',
+                props: {
+                  condition: { $: `${record}.locked == true` },
+                  then: {
+                    type: 'Column',
+                    props: {
+                      aspectRatio: '1 / 1.4142',
+                      border: 'max(1px, 0.65cqw) solid',
+                      borderColor: 'text',
+                      bg: 'surface',
+                      ax: 'center',
+                      ay: 'center',
+                    },
+                    children: [keyGlyph()],
+                  },
+                },
+              },
+            },
+          }
+        : undefined,
+  });
+
+const arkhiveCaption: SchemaNode = {
+  type: 'Column',
+  props: { gap: '50', pt: '200' },
+  children: [
+    {
+      type: 'we-text',
+      props: { fontSize: '15px', fontWeight: '700', lineHeight: '1.25' },
+      children: [{ $: 'zome.title' }],
+    },
+    {
+      type: 'we-text',
+      props: { fontSize: '13px', color: 'text-muted' },
+      children: ['13 December 2026 · ', { $: "zome.kind == 'text' ? 'words' : '0:02'" }],
+    },
+  ],
+};
+
+const arkhiveDeck = (view: 'spread' | 'stack', id: string): SchemaNode => ({
+  type: 'Deck',
+  props: {
+    id,
+    view,
+    showViewToggle: false,
+    minItemWidth: '150px',
+    gap: '500',
+    endText: "That's everything of yours, so far.",
+    label: 'Your zomes',
+  },
+  children: [
+    {
+      type: '$each',
+      props: { items: ARKHIVE_CARDS as unknown as SchemaProp, as: 'zome' },
+      children: [
+        { type: 'Column', props: { class: 'arkhive-card' }, children: [arkhiveCard('zome', 3), arkhiveCaption] },
+      ],
+    },
+  ],
+});
+
+/**
+ * The chart engine's check cases and parts, side by side: a seasons wheel with a node in its centre,
+ * a year dial (spans of the circle, a hand at now, another chart nested in the middle), activity,
+ * an events timeline on a clock and a roadmap. `WE_BROWSER_SHOTS` photographs them.
+ */
+const visBox = (id: string, height: string, child: SchemaNode, width = '100%'): SchemaNode => ({
+  type: 'Column',
+  props: { id, width, height, bg: 'surface', p: '300', radius: 'md' },
+  children: [child],
+});
+const visCharts = (): Scenario => {
+  const dial = ringChart({
+    rings: [
+      {
+        name: 'terms',
+        data: [
+          { term: 'Winter', from: '2026-01-05', to: '2026-03-27' },
+          { term: 'Spring', from: '2026-04-13', to: '2026-07-10' },
+          { term: 'Autumn', from: '2026-09-01', to: '2026-12-18' },
+        ],
+        field: 'from',
+        to: 'to',
+        domain: ['2026-01-01', '2027-01-01'],
+        inner: '74%',
+        outer: '100%',
+        color: { field: 'term', range: ['blue', 'green', 'orange'] },
+        label: 'term',
+      },
+    ],
+    centre: activityRing,
+  });
+  const dialSpec = (dial.props as { spec: { layer?: unknown[] } }).spec;
+  dialSpec.layer = [
+    ...(dialSpec.layer ?? []),
+    {
+      name: 'hand',
+      data: [{}],
+      transform: [{ calculate: 'now', as: 'at' }],
+      mark: {
+        type: 'rule',
+        color: 'danger',
+        strokeWidth: 2,
+        innerRadius: '70%',
+        outerRadius: '104%',
+        decorative: true,
+      },
+      encoding: { theta: { field: 'at', type: 'temporal', scale: { domain: ['2026-01-01', '2027-01-01'] } } },
+    },
+  ];
+  return {
+    node: {
+      type: 'Column',
+      props: { gap: '400', p: '400', bg: 'page', maxWidth: '900px' },
+      children: [
+        {
+          type: 'Row',
+          props: { gap: '400' },
+          children: [visBox('vis-wheel', '380px', seasonsWheel, '380px'), visBox('vis-dial', '380px', dial, '380px')],
+        },
+        visBox('vis-activity', '260px', sampleActivity),
+        visBox('vis-timeline', '220px', sampleTimeline),
+        visBox('vis-roadmap', '280px', sampleRoadmap),
+      ],
+    },
+    tables: {},
+  };
+};
+/**
+ * The chart library's sixteen parts, each in its card, under the light theme (`scale` 0) or the dark
+ * one (1) — the side-by-side against the hand-built targets. Each card carries `vis-<part>` as its id.
+ */
+const visLibrary = (index = 0): Scenario => ({
+  node: {
+    type: 'Column',
+    theme: THEME_PRESETS[index === 1 ? 'dark' : 'light'].parameters,
+    props: { bg: 'page', p: '500', gap: '500', ax: 'start' },
+    children: Object.entries(LIBRARY_PARTS).map(([id, part]) => ({
+      type: 'Column',
+      props: { id: `vis-${id}`, ax: 'start' },
+      children: [part.node],
+    })),
+  },
+  tables: {},
+});
+
+/**
+ * The graph library's parts, each in its card, under the light theme (`scale` 0) or the dark one (1) —
+ * the side-by-side against the hand-built targets. Each card carries `graph-<part>` as its id.
+ */
+/** A part's tree with its graphs drawn by the host-free view — see `PlainGraphView` in the entry. */
+const plainGraphs = (node: SchemaNode): SchemaNode => ({
+  ...node,
+  ...(node.type === 'GraphView' ? { type: 'PlainGraphView' } : {}),
+  ...(Array.isArray(node.children)
+    ? {
+        children: (node.children as SchemaNode[]).map((child) =>
+          typeof child === 'object' && child !== null ? plainGraphs(child) : child,
+        ),
+      }
+    : {}),
+});
+
+const graphLibrary = (index = 0): Scenario => ({
+  node: {
+    type: 'Column',
+    theme: THEME_PRESETS[index === 1 ? 'dark' : 'light'].parameters,
+    props: { bg: 'page', p: '500', gap: '500', ax: 'start' },
+    children: Object.entries(GRAPH_LIBRARY_PARTS).map(([id, part]) => ({
+      type: 'Column',
+      props: { id: `graph-${id}`, ax: 'start' },
+      children: [plainGraphs(part.node)],
+    })),
+  },
+  tables: {},
+});
+
+/** The dial's centre: a pie of where the week went, itself a chart. */
+const activityRing: SchemaNode = ringChart({
+  rings: [
+    {
+      name: 'week',
+      data: [
+        { what: 'Making', hours: 18 },
+        { what: 'Meeting', hours: 9 },
+        { what: 'Reading', hours: 6 },
+      ],
+      field: 'what',
+      value: 'hours',
+      inner: '45%',
+      outer: '100%',
+      color: { field: 'what', range: ['accent', 'purple', 'teal'] },
+    },
+  ],
+});
+
+const arkhiveCards = (): Scenario => ({
+  node: {
+    type: 'Column',
+    theme: ARKHIVE_PAPER,
+    props: { gap: '800', p: '600', bg: 'page', maxWidth: '760px' },
+    children: [arkhiveDeck('spread', 'spread'), arkhiveDeck('stack', 'stack')],
+  },
+  tables: {},
+});
+
+/*
+  The capture bar over the capture module's real store, in a real browser: MediaRecorder on Chrome's
+  fake microphone, the outbox in IndexedDB, the template's events through the space bag's gesture gate.
+  Only the backend is stubbed — a file store that hands back a data URI and a record writer that
+  writes down what it was asked — each into a page global the case reads.
+*/
+function captureStore() {
+  // A database of its own per mount, so no run reads back another's drafts.
+  const CAPTURE_DB = `we-capture-harness-${Date.now()}`;
+  const g = globalThis as unknown as { __captureRecords: unknown[]; __captureFiles: unknown[] };
+  g.__captureRecords = [];
+  g.__captureFiles = [];
+  const deps = (kernels: Record<string, unknown>) => ({
+    signal: <T>(value: T) => {
+      const [read, write] = createSignal<T>(value, { equals: false });
+      return [read, (next: T) => write(() => next)] as const;
+    },
+    state: markState,
+    action: markAction,
+    onDispose: () => {},
+    settings: () => ({}),
+    selfIds: () => [],
+    datasetUri: () => 'harness-space',
+    kernels,
+  });
+  const kernels = {
+    media: navigator.mediaDevices,
+    files: {
+      store: async (file: { dataBase64: string; mimeType: string; name?: string }) => {
+        g.__captureFiles.push({ mimeType: file.mimeType, name: file.name, bytes: atob(file.dataBase64).length });
+        return `data:${file.mimeType};base64,${file.dataBase64}`;
+      },
+      fetch: async () => null,
+    },
+    records: {
+      create: async (entity: string, fields: Record<string, unknown>, options: unknown) => {
+        const url = Object.values(fields).find((v) => typeof v === 'string' && v.startsWith('data:')) as
+          string | undefined;
+        g.__captureRecords.push({
+          entity,
+          fields: Object.keys(fields).sort(),
+          mime: url?.slice(5, url.indexOf(';')),
+          options,
+        });
+        return `rec-${g.__captureRecords.length}`;
+      },
+      update: async () => {},
+    },
+  };
+  const store = createCaptureStore(deps(kernels) as never, { storage: indexedDbStorage(CAPTURE_DB) ?? undefined });
+  // A second store over the same IndexedDB: what the next page load would read back.
+  (globalThis as unknown as { __captureReopen: () => Promise<unknown[]> }).__captureReopen = async () => {
+    const again = createCaptureStore(deps({}) as never, {
+      storage: indexedDbStorage(CAPTURE_DB) ?? undefined,
+      online: () => false,
+    });
+    await again.ready;
+    return again
+      .items()
+      .map((i: CaptureItem) => ({ kind: i.kind, status: i.status, size: i.size, durationMs: i.durationMs }));
+  };
+  return store;
+}
+
+const PARENT = { parent: { id: 'thread-1', relation: 'children' } };
+
+const captureBarScenario = (): Scenario => ({
+  node: {
+    type: 'Column',
+    // Arkhive's paper, for the side-by-side against its bar.
+    theme: ARKHIVE_PAPER,
+    $localState: { said: { type: 'string', initial: '' } },
+    props: { gap: '400', p: '400', bg: 'page', minHeight: '420px', ax: 'stretch', ay: 'end' },
+    children: [
+      {
+        type: '$each',
+        props: { items: { $: 'modules.capture.items' }, as: 'row' },
+        children: [
+          {
+            type: 'Column',
+            props: { class: 'capture-row' },
+            children: [{ type: 'we-text', children: [{ $: "row.kind + ' ' + row.status" }] }],
+          },
+        ],
+      },
+      {
+        type: 'Column',
+        props: { class: 'capture-said' },
+        children: [{ type: 'we-text', children: [{ $: 'local.said' }] }],
+      },
+      {
+        type: 'CaptureBar',
+        props: {
+          placeholder: 'Write, or hold to speak',
+          momentMs: 3000,
+          recording: { $: 'modules.capture.recording' },
+          locked: { $: 'modules.capture.locked' },
+          elapsedMs: { $: 'modules.capture.elapsedMs' },
+          levels: { $: 'modules.capture.levels' },
+          notice: { $: 'modules.capture.error' },
+          onVoiceStart: { $invoke: 'modules.capture.start', args: [{ momentMs: 3000, submit: PARENT }] },
+          onVoiceLock: { $invoke: 'modules.capture.lock' },
+          onVoiceSend: { $invoke: 'modules.capture.send' },
+          onVoiceCancel: { $invoke: 'modules.capture.cancel' },
+          onFiles: { $invoke: 'modules.capture.attach', args: [{ $: 'event' }, { submit: PARENT }] },
+          onWords: { $setLocal: 'said', value: { $: 'event.text' } },
+        },
+        // A leading control, as Arkhive's Ask switch is: the bar draws it before the paperclip.
+        children: [{ type: 'we-button', props: { variant: 'ghost', size: 'sm' }, children: ['Ask'] }],
+      },
+    ],
+  },
+  tables: {},
+  bag: 'space',
+  stores: { modules: { capture: captureStore() } },
+});
+
+/*
+  The same bar in three places that are not Arkhive: a chat composer that takes voice notes, a
+  field-notes logger that takes only photos, and a comment box that forbids media. Nothing is wired —
+  the case is about what each one offers.
+*/
+const captureBarUses = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { gap: '600', p: '400', bg: 'page' },
+    children: [
+      {
+        type: 'Column',
+        props: { class: 'use-chat' },
+        children: [
+          { type: 'CaptureBar', props: { placeholder: 'Message', kinds: ['text', 'voice', 'photo', 'file'] } },
+        ],
+      },
+      {
+        type: 'Column',
+        props: { class: 'use-field' },
+        children: [{ type: 'CaptureBar', props: { kinds: ['photo'] } }],
+      },
+      {
+        type: 'Column',
+        props: { class: 'use-comment' },
+        children: [{ type: 'CaptureBar', props: { kinds: ['text'], placeholder: 'Add a comment' } }],
+      },
     ],
   },
   tables: {},
@@ -2564,6 +3082,55 @@ const hoverKeepsTier = (): Scenario => ({
 });
 
 /** Two grid cells of different heights: one asked to sit at the top of its row, one left to stretch. */
+/** Parts as the library draws them, each in a 300px box: cut to what they draw, and pressable or not. */
+const partPreviews = (): Scenario => {
+  const box = (width: string, props: Record<string, unknown> = {}, words = 'Words') => ({
+    type: 'Column',
+    props: { width: '100%' },
+    children: [
+      {
+        type: 'Column',
+        props: { width, height: '60px', bg: 'accent', class: 'drawn', ...props },
+        children: words ? [words] : [],
+      },
+    ],
+  });
+  const press = { onClick: { $invoke: 'navigation.navigate', args: ['~/'] } };
+  const parts: Record<string, SchemaNode> = {
+    narrow: box('200px'),
+    wide: box('900px'),
+    bare: box('100%', { bg: 'transparent', border: '1px solid border' }, ''),
+    looks: box('100%'),
+    acts: box('100%', press),
+  } as Record<string, SchemaNode>;
+  return {
+    node: {
+      type: 'Column',
+      // Read as data, as the library reads them: written in place, their handlers would be wired here.
+      $localState: { parts: { type: 'object', initial: parts } },
+      props: { gap: '300', ax: 'start' },
+      children: Object.keys(parts).map((id) => ({
+        type: 'Column',
+        props: { id: `part-${id}`, width: '300px' },
+        children: [
+          {
+            type: 'TemplateRecordPreview',
+            props: {
+              schema: { $: `local.parts.${id}` },
+              fitContent: true,
+              samplesOnly: true,
+              interactive: true,
+              empty: 'Nothing of its own',
+            },
+          },
+        ],
+      })),
+    },
+    pageBag: true,
+    tables: {},
+  };
+};
+
 const gridAlign = (): Scenario => ({
   node: {
     type: 'Grid',
@@ -2605,8 +3172,7 @@ const borderWithHover = (): Scenario => ({
 });
 
 /**
- * A Coasys view's bar, with the Page / Canvas switch at its end, in Glow — on the Canvas side — and a
- * trail three steps long, the first two ways back up.
+ * A Coasys view's bar in Glow, with a trail three steps long, the first two ways back up.
  */
 const coasysBar = (): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
@@ -2632,8 +3198,8 @@ const coasysBar = (): Scenario => {
     tables: {},
     stores: {
       routeStore: {
-        params: { view: 'canvas' },
-        templateSegments: [],
+        params: {},
+        templateSegments: ['canvas'],
         setParam: () => {},
         navigate: (to: string) => ((globalThis as { __navigated?: string }).__navigated = to),
       },
@@ -2643,14 +3209,15 @@ const coasysBar = (): Scenario => {
 };
 
 /**
- * A running call's bar: Live, the way to the interpretation panel and the transcript export at its end,
- * beside Page and Canvas, in Glow.
+ * A running call's bar: Live, the Interpretation drawer's button and the transcript export at its end,
+ * in Glow. The drawer's state is the call page's own local, so the bar is drawn inside one here.
  */
 const coasysCallBar = (live = true): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
   return {
     node: {
       type: 'Column',
+      $localState: { drawer: { type: 'string', initial: '' } },
       theme: glow,
       props: { width: '900px', bg: 'page' },
       children: [
@@ -2668,22 +3235,14 @@ const coasysCallBar = (live = true): Scenario => {
       modules: {
         call: { liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [] },
         transcribe: {
-          interpretationOpen: false,
           exportTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id),
         },
       },
-      spaceStore: {
-        activeModules: ['call', 'transcribe'],
-        launchModule: (id: string) => ((globalThis as { __launched?: string }).__launched = id),
-      },
+      spaceStore: { activeModules: ['call', 'transcribe'] },
     },
   };
 };
 
-/**
- * The Coasys flows page, from the bundle itself, under Glow: one flow shown (`?flow=`) with three
- * records going through it, the second chosen (`?card=`) as a row under Active flows chooses it.
- */
 /** The Coasys spec map: the page as the bundle carries it, in the theme it is seen in. */
 const coasysSpecMap = (): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
@@ -2743,7 +3302,11 @@ function hostStandIns(): Record<string, unknown> {
   return Object.fromEntries(keys.map((key) => [key, store()]));
 }
 
-const coasysFlowsPage = (): Scenario => {
+/**
+ * The Coasys flows page, from the bundle itself, under Glow: one flow shown (`?flow=`) with three
+ * records going through it, and `card` the one chosen (`?card=`), as a row under Flows chooses it.
+ */
+const coasysFlowsPage = (card = ''): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
   const find = (node: unknown): SchemaNode | undefined => {
     if (!node || typeof node !== 'object') return undefined;
@@ -2785,7 +3348,7 @@ const coasysFlowsPage = (): Scenario => {
     tables: {},
     stores: {
       routeStore: {
-        params: { flow: 'review', card: 'r2' },
+        params: { flow: 'review', card },
         templateSegments: ['workflows'],
         setParam: () => {},
         navigate: () => {},
@@ -2973,7 +3536,7 @@ const coasysTreeDna = (): Scenario => {
     },
     stores: {
       // A flow written, three records through it and two still running, and one put away: Social DNA
-      // lists the first, and Active flows lists the two running in it, the latest first.
+      // lists the first, and Flows lists the two running in it, the latest first.
       workflowStore: {
         list: [
           { name: 'review', label: 'Review', archived: false, records: 3, running: 2, editable: true, entities: [] },
@@ -3208,6 +3771,7 @@ const devicesOnPhone = (): Scenario => {
     endedHolders: [],
     requests: [],
     masterWaiting: false,
+    recordOwed: false,
     thisDevice: { keyId: 'd2', kind: 'phone-app', form: 'phone' },
     anotherCopy: false,
     encMismatch: false,
@@ -3304,6 +3868,7 @@ const devicesEncMismatch = (): Scenario => {
         // What the store answers while `encMismatch` holds, a master key waiting or not.
         canAskMaster: false,
         masterWaiting: false,
+        recordOwed: false,
         encMismatch: true,
         requests: [],
         error: '',
@@ -3359,6 +3924,7 @@ const devicesEndedHolders = (): Scenario => {
         canShowCode: false,
         canAskMaster: false,
         masterWaiting: false,
+        recordOwed: false,
         encMismatch: false,
         requests: [],
         error: '',
@@ -3691,8 +4257,9 @@ const spacePeople = (): Scenario => ({
     RoleGrant: [
       { id: 'g1', role: 'admin', agent: 'did:test:ann' },
       { id: 'g2', role: 'moderator', agent: 'did:test:ann' },
-      { id: 'g3', role: 'moderator', agent: 'did:test:ben', revokedAt: '2026-11-01T00:00:00.000Z' },
+      { id: 'g3', role: 'moderator', agent: 'did:test:ben' },
     ],
+    RoleRevocation: [{ id: 'v1', grant: 'g3' }],
   },
   stores: {
     datasetStore: { currentDataset: { id: 'space-1' } },
@@ -4240,7 +4807,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:call-bar': () => coasysCallBar(),
   'coasys:call-bar-ended': () => coasysCallBar(false),
   'coasys:calls-page': coasysCallsPage,
-  'coasys:flows-page': coasysFlowsPage,
+  'coasys:flows-page': () => coasysFlowsPage(),
+  'coasys:flows-record': () => coasysFlowsPage('r2'),
   'coasys:spec-map': coasysSpecMap,
   'viewSlot:own': () => viewSlotScenario('own'),
   'viewSlot:reader': () => viewSlotScenario('reader'),
@@ -4248,6 +4816,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
   'grid:align': gridAlign,
+  'library:part-previews': partPreviews,
   'hover:keeps-tier': hoverKeepsTier,
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
@@ -4311,6 +4880,12 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'ds:token-offsets': tokenOffsets,
   'ds:square-loading': squareLoading,
   'ds:animated-icons': animatedIcons,
+  'arkhive:cards': arkhiveCards,
+  'capture:bar': captureBarScenario,
+  'capture:uses': captureBarUses,
+  'vis:charts': visCharts,
+  'vis:library': visLibrary,
+  'graph:library': graphLibrary,
   'ds:gradient-buttons': gradientButtons,
   'ds:crowded-square-row': crowdedSquareRow,
   'ds:pinned-page': pinnedPage(120),

@@ -651,7 +651,7 @@ describe('the workshop template’s call selection', () => {
     // over the corner spoke for one of the three and stood beside the panel already saying it.
     expect(json).not.toContain('Pending acceptance hidden');
     /*
-      Parked in slots a card fits, and pinned where it is drawn when kept.
+      Parked in slots a card fits. Keeping one changes trust only: placing it is a drag, a separate act.
 
       Inside the layout expression now, because the canvas has a second reading — see `canvasTree` in the kit.
       Asserted as the branch rather than as the whole prop: what matters is that the freeform side is
@@ -659,7 +659,7 @@ describe('the workshop template’s call selection', () => {
     */
     expect(json).toContain(`{ type: 'manual', options: { size: { width: 180, height: 135 }`);
     expect(json).toContain(
-      `"$invoke":"ops.core.placeCard","args":[{"$":"{ canvas: (${SPACE_CANVAS_EXPR}), node: event.recordId, nodeType: event.recordType, fields: { x: event.x, y: event.y } }"}`,
+      `{"$if":{"condition":{"$":"event.action == 'accept'"},"then":{"$invoke":"modules.transcribe.acceptProposal","args":[{"$":"event.recordId"}]}}}`,
     );
     // The calendar reads its events through the same filter the board does.
     expect(json).toContain(
@@ -855,8 +855,8 @@ describe('the workshop template’s call selection', () => {
     */
     const json = JSON.stringify(workshop);
 
-    expect(json).toContain('"arrow-u-up-left"');
-    expect(json).toContain('"arrow-u-up-right"');
+    expect(json).toContain('"arrow-counter-clockwise"');
+    expect(json).toContain('"arrow-clockwise"');
     expect(json).toContain(`!(history.of['canvas:' + (${SPACE_CANVAS_EXPR})].canUndo ?? false)`);
     // Disabled rather than hidden, and each says what it would put back.
     expect(json).toContain(`history.of['canvas:' + (${SPACE_CANVAS_EXPR})].undoLabel`);
@@ -1543,7 +1543,7 @@ describe('the workshop’s canvas', () => {
     // Only with a call on screen: every choice writes against it, so without one the chooser offered
     // a list of things that could only fail.
     expect(canvas).toContain(
-      `"onCanvasDoubleClick":{"$if":{"condition":{"$":"${SPACE_CANVAS_EXPR}"},"then":[{"$setLocal":"newAt","value":{"$":"event"}},{"$setLocal":"chooserOpen","value":true}]}}`,
+      `"onCanvasDoubleClick":{"$if":{"condition":{"$":"${SPACE_CANVAS_EXPR}"},"then":[{"$setLocal":"newAt","value":{"$":"{ x: event.x, y: event.y }"}},{"$setLocal":"newFrom","value":{"$":"event.sourceId ? { id: event.sourceId, type: event.sourceType, title: event.sourceLabel } : null"}},{"$setLocal":"chooserOpen","value":true}]}}`,
     );
     // One searchable grid over the one list — the note, this space's types, then blocks led by tasks
     // and events (see `typePicker`). A composed kind opens the composer, anything else the form.

@@ -24,11 +24,16 @@ import { bundledViews } from '@shared/registries/bundledViews.generated';
 import type { ModuleDefinition } from '@we/module-shared';
 import { describe, expect, it } from 'vitest';
 
-import coasysBundle from '../../../bundles/coasys.bundle.json';
-import fieldGuideBundle from '../../../bundles/field-guide.bundle.json';
-import toolLibraryBundle from '../../../bundles/tool-library.bundle.json';
+import coasysBundleText from '../../../bundles/coasys.bundle.json?raw';
+import fieldGuideBundleText from '../../../bundles/field-guide.bundle.json?raw';
+import toolLibraryBundleText from '../../../bundles/tool-library.bundle.json?raw';
 
 const modules: ModuleDefinition[] = Object.values(bundledModules).map((factory) => factory({ components: {} }));
+
+// Read as text: Vite's JSON plugin stops at about 128 levels, and a bundle's view tree can go deeper.
+const coasysBundle = JSON.parse(coasysBundleText);
+const fieldGuideBundle = JSON.parse(fieldGuideBundleText);
+const toolLibraryBundle = JSON.parse(toolLibraryBundleText);
 
 /** A copy of a tree with every subtree the predicate matches cut out. */
 function without(node: unknown, cut: (record: Record<string, unknown>) => boolean): unknown {

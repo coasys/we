@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/Placement.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Ad4mModel, Flag, HasOne, Model, Property } from '@coasys/ad4m';
 
@@ -45,9 +45,9 @@ import { Ad4mModel, Flag, HasOne, Model, Property } from '@coasys/ad4m';
  * map holds it exactly until the page reloads. When that becomes durable it wants this record and a
  * different thing on the other end of the parent link, which costs a query rather than a model.
  */
-@Model({ name: 'Placement' })
+@Model({ name: 'Placement', namespace: 'we://' })
 export class Placement extends Ad4mModel {
-  @Flag({ through: 'we://flag', value: 'we://placement' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://Placement' })
   flag: string = '';
 
   /**

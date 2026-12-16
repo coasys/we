@@ -54,10 +54,19 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - microphones — The microphones this machine has — { deviceId, label, groupId } each. A label is empty until capture has been allowed once.
   - newCallsUseSfu — Whether this space's new calls start on the SFU rather than as a mesh. Running calls keep their own.
   - ongoing — Everyone in any call in the space on screen, as avatar faces { image, hash, initials, did }, whether or not this agent has joined.
+  - pictureStyle — A tile picture's 16:9 box styles.
   - problem — Why the call could not start or a device could not be reached, as a sentence to show, or null.
   - solo — Whether the spotlight has the stage to itself, with everyone else hidden.
+  - stageOnPage — Whether this call's own page is on screen. The page shows the stage, so the floating one is closed.
+  - stageOverflow — The stage grid overflow styles: it scrolls only along the strip, and only when the strip overflows.
+  - stageRows — The stage grid's row tracks while somebody has the spotlight; undefined otherwise.
+  - stageTemplate — The stage grid's column tracks while somebody has the spotlight; undefined otherwise.
   - switchingTopology — Whether this call is reconnecting everyone onto another topology, after somebody switched it.
+  - tileCells — Each tile's grid cell styles, by tile id.
+  - tileFaces — Each participant's face (picture, hash, name), by tile id.
+  - tilePins — Each tile's picture box styles, by tile id; the spotlight's is pinned while the strip scrolls.
   - tiles — One entry per participant in the call — { id, did, stream, isSelf } — changing only when somebody joins, leaves or their stream changes.
+  - tilesHidden — Whether the pictures are hidden in the stage (the "Video" menu line is off).
   - tileStates — Each participant's volatile flags by id — muted, camera, screen, connection, focused, hasPicture, plus retrying, attempts and transport for how the connection is faring — looked up with find() so a tile never remounts.
   - topology — Whether this call runs through the SFU relay ('sfu') or the peer-to-peer mesh ('mesh').
   - topologySwitchedBy — The DID of whoever switched this call to its topology by hand, or null if it runs on the one it started with.
@@ -82,13 +91,15 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - setCallConfigField — Write one field of the call config.
   - setDevice — Use a different microphone or camera; an empty id means whatever the system offers.
   - setNewCallsUseSfu — Make this space's new calls start on the SFU (true) or as a mesh (false). Running calls are not touched.
+  - setStageBox — Report the stage grid's measured { width, height }.
   - startCall — Start a new call in the space on screen, optionally about the record whose id is given; resolves once joined.
   - switchTopology — Switch this call to 'mesh' or 'sfu' for everyone in it, for this call only. Everyone reconnects at once.
   - toggleAudio — Mute or unmute this agent’s microphone.
   - toggleScreenShare — Start or stop sharing this agent’s screen; sharing replaces the camera until it stops.
   - toggleSolo — Hide everyone but the spotlight, or bring them back; does nothing while nobody is focused.
+  - toggleStage — Hide or show the pictures in the stage (the "Video" menu line). The controls stay.
   - toggleVideo — Turn this agent’s camera on or off, reporting through problem when it is refused.
-- Parts: `call.anchoredCallButton` (needs node — the record the call is about — anything with an id), `call.continueCallButton`, `call.renameCallButton` (subject: navigation.params.call ? navigation.params.call : modules.call.callRecordId), `call.deviceSettings`, `call.startCallButton`, `call.tile` (needs tile — the participant to show — one of modules.call.tiles)
+- Parts: `call.anchoredCallButton` (needs node — the record the call is about — anything with an id), `call.continueCallButton`, `call.renameCallButton` (subject: navigation.params.call ? navigation.params.call : modules.call.callRecordId), `call.deviceSettings`, `call.startCallButton`, `call.stage`, `call.tile` (needs tile — the participant to show — one of modules.call.tiles)
 - Panels (`meta.panels[].dock`): `stage` "Call" (module-owned openness)
 - Presence activities: `call` { id: string, anchor: object, media: object, record: string, continued: boolean, topology: object }
 
@@ -190,7 +201,7 @@ Needs: kernels records, presence, media, transcription, interpretation; permissi
   - toggle — Starts or stops recording this agent’s microphone into the call, and opens the transcript when starting.
   - toggleAutoInterpret — Turns automatic interpretation on or off for one collection, for everyone in it; defaults to the live call.
   - toggleInterpretationTarget — Includes or excludes one model from what a call interprets, for everyone in it; defaults to the live call.
-- Parts: `transcribe.transcriptFeed` (subject: navigation.params.call ? navigation.params.call : modules.transcribe.collectionId), `transcribe.transcriptLines` (subject: modules.transcribe.collectionId), `transcribe.transcriptComposer`, `transcribe.captureMeter`, `transcribe.captureStatus`, `transcribe.coverage`, `transcribe.interpretationTargets`, `transcribe.pendingUtterance`
+- Parts: `transcribe.transcriptFeed` (subject: navigation.params.call ? navigation.params.call : modules.transcribe.collectionId), `transcribe.transcriptLines` (subject: modules.transcribe.collectionId), `transcribe.transcriptComposer`, `transcribe.captureMeter`, `transcribe.captureStatus`, `transcribe.coverage`, `transcribe.interpretationTargets`, `transcribe.interpretation`, `transcribe.pendingUtterance`
 - Panels (`meta.panels[].dock`): `transcript` "Transcript" (module-owned openness), `interpretation` "Interpretation" (module-owned openness)
 - Settings: `recordCalls` (boolean; deployment, agent, space, agent-in-space) — Record calls automatically; `timelineOrder` (enum; agent) — Newest messages
 - Presence activities: `transcribe` { id: string, recording: boolean, anchor: object, collection: string }
@@ -255,12 +266,18 @@ Needs: kernels presence, ephemeral, view.
   - faces — One entry per cursor on screen — { did, name, image }.
   - following — Whether this agent is following somebody’s screen.
   - followingName — The name of whoever this agent is following.
+  - mockPeopleCount — How many mock people are here — development builds only.
+  - peopleAt — Each other person here with the sidebar row they are on — { did, name, image, at }.
+  - peopleOnRecords — Record id to the people whose sidebar row is that record — { did, name, image }[] each.
   - problem — Why something could not be done, as a sentence to show, or empty.
   - watching — How many other people here have live cursors on.
 - Actions (`{ "$invoke": "modules.live.<name>" }`):
+  - addMockPeople — Add mock people: faces on sidebar rows and canvas cards, and pointers on a canvas. Local only; development builds only.
   - dismissProblem — Dismiss the problem message.
   - follow — Follow whoever has the wheel.
   - releaseWheel — Give up the wheel.
+  - removeMockPeople — Remove every mock person.
+  - setWhere — Say which sidebar row this agent is on (its value), or clear it with an empty string. Others see a face there.
   - takeWheel — Take the wheel, so anybody who opts in follows this screen.
   - toggleCursors — Share this agent’s pointer and show other people’s, or stop.
   - toggleFollow — Follow whoever has the wheel, or stop — whichever this press means.
@@ -268,7 +285,7 @@ Needs: kernels presence, ephemeral, view.
   - unfollow — Stop following.
 - Parts: `live.cursorToggle`, `live.wheelButton`, `live.driverStrip`
 - Settings: `cursors` (boolean; deployment, agent, space, agent-in-space) — Live cursors; `driving` (boolean; deployment, space) — Driving; `cursorsOnArrival` (boolean; deployment) — Cursors on arrival; `trails` (boolean; deployment) — Cursor trails
-- Presence activities: `live` { cursors: boolean }; `driving` { since: number }; `following` { id: string }
+- Presence activities: `live` { cursors: boolean }; `driving` { since: number }; `following` { id: string }; `where` { at: string }
 
 ### Pocket (`pocket`) — the agent’s, not a space’s
 Keep things from any space — posts, people, spaces — in a panel that follows you.
@@ -296,17 +313,17 @@ Needs: kernels agentData, records.
 
 ### Globe (`globe`)
 A globe with a modular layer system — data on the earth, borders, the sky — drawn by Cesium or MapLibre.
-Needs: permissions network:gibs.earthdata.nasa.gov, network:cesium-ion, network:arcgis.com, network:mapbox.com.
+Needs: permissions network:gibs.earthdata.nasa.gov, network:cesium-ion, network:arcgis.com, network:mapbox.com, network:tiles.openfreemap.org.
 - State (read in an expression as `modules.globe.<name>`):
   - drawsSpace — Whether the globe draws the space around the earth — the skybox, stars and solar system. False on MapLibre.
   - engine — Which engine draws the globe here — "cesium" or "maplibre" — from the setting and this device.
-- Settings: `engine` (enum; deployment, agent) — Globe engine; `imagery` (enum; deployment, agent) — Globe imagery; `ionAccessToken` (string; deployment, agent) — Cesium ion access token; `esriApiKey` (string; deployment, agent) — Esri API key; `mapboxAccessToken` (string; deployment, agent) — Mapbox access token
+- Settings: `engine` (enum; deployment, agent) — Globe engine; `imagery` (enum; deployment, agent) — Globe imagery; `ionAccessToken` (string; deployment, agent) — Cesium ion access token; `esriApiKey` (string; deployment, agent) — Esri API key; `mapboxAccessToken` (string; deployment, agent) — Mapbox access token; `streetsStyle` (string; deployment, agent) — Street map style
 - Components: CesiumGlobe
 
 ### Graph (`graph`)
 A general-purpose graph engine — knowledge maps, schema maps, hierarchies and diagrams, with pluggable expanders, layouts and behaviours.
 - No store: everything this module does is declared.
-- Parts: `graph.schemaMap`, `graph.contentTree`, `graph.staticDiagram`, `graph.knowledgeMapPosts`
+- Parts: `graph.schemaMap`, `graph.contentTree`, `graph.staticDiagram`, `graph.knowledgeMapPosts`, `graph.knowledgeMap`, `graph.conversationTree`, `graph.peopleNetwork`, `graph.mindMap`, `graph.rolesChart`, `graph.taskDependencies`, `graph.timeBands`, `graph.topicMap`, `graph.crossSpace`
 - Components: GraphView
 - Functions (a call names this module in meta.requires):
   - graphVoices(options) — Whose reactions a weighted score was made from, as a list a reader turns voices up and down in, the busiest first. `weight` is how much the voice counts (0–100) and `share` its part of everybody’s say. Answers { did, name, avatar, cards, mean, weight, share, mine, pretend }[]. Options: summary ({ type, voices }) — What a GraphView’s onSeedSummary reported: the canvas seed’s summary; param? (string) — The weights as the address holds them, `did=50,did=0`; profiles (Profile[]) — The members’ profiles; me? (string) — The viewer’s DID  e.g. graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did })
@@ -314,11 +331,47 @@ A general-purpose graph engine — knowledge maps, schema maps, hierarchies and 
   - graphTreeSpines(options) — The choices a tree-mode spine picker offers: the space’s named connection kinds, then every typed relation the models declare, grouped under "Model relations" and spelled rel:Class.prop, plus rel:* for all of them. Answers { label, value, icon, group }[]. Options: kinds (RelationshipType[]) — The space’s named connection kinds, from a query; shapes? (Shape[]) — The models the space adopted; foreign? (Entity[]) — The models of a foreign dataset  e.g. graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.recordTypes.spaceDefined, foreign: weApp.spaces.currentDatasetEntities })
   - graphTreeSpine(options) — A tree spine as the tree reads it, from the picker’s value: its kind (any, relationship with id, or relation with class and prop for one, without for all), `selector` (the forest layout’s spine), `offSpine` (the `when` of a rule drawing the other lines faint; absent for any) and `relations` (whether the canvas seed should draw the models’ relations). The one reader of the spelling, so pass this rather than the value to anything that needs the spine. Answers { kind, value, selector, offSpine, relations }. Options: value (string) — The picker’s value  e.g. graphTreeSpine({ value: local.spine }).selector
 
+### Charts (`vis`)
+Charts drawn from a declarative spec — bars, lines, areas, rings and timelines, with template nodes placed in them and time axes that scroll a clock.
+- No store: everything this module does is declared.
+- Parts: `vis.seasonsWheel`, `vis.eventsTimeline`, `vis.activityChart`, `vis.roadmap`, `vis.stackedBars`, `vis.rangeLine`, `vis.sparklineList`, `vis.donut`, `vis.activityHeatmap`, `vis.scatter`, `vis.histogram`, `vis.gantt`, `vis.yearTimeline`, `vis.cycleWheel`, `vis.streamgraph`, `vis.slopeChart`, `vis.kpiTiles`, `vis.waffle`, `vis.treemap`, `vis.beeswarm`, `vis.collectionTree`
+- Components: VisChart
+- Functions (a call names this module in meta.requires):
+  - visProblems(options) — What a VisChart spec uses that the chart grammar does not draw, each with where it is and what to do instead. Empty when the spec is drawn as written. Answers { path, message }[]. Options: spec (VisSpec) — A VisChart spec  e.g. visProblems({ spec: local.chart })
+
 ### Flux (`flux`)
 Reads conversations a Flux community keeps, in a space synced in from Flux.
 Needs: backends ad4m.
 - Actions (`{ "$invoke": "modules.flux.<name>" }`):
   - subgroupMessages — The messages in one of Flux’s conversation subgroups, oldest first — { id, author, timestamp, body }. Read when asked, since a subgroup’s messages are not a relation a $query can follow.
+
+### Capture (`capture`)
+Record voice, take photos and films, and attach files — kept on this device until they are sent.
+Needs: kernels media, files, records; permissions microphone, camera.
+- State (read in an expression as `modules.capture.<name>`):
+  - drafts — Recordings that were interrupted and kept, waiting for somebody to send or discard them.
+  - elapsedMs — How long the running recording has been going, in milliseconds.
+  - error — Why the last capture could not start or was not kept, in a sentence; empty otherwise.
+  - items — Everything captured on this device and not yet sent, plus what was sent this session.
+  - lapProgress — How far into the current moment the recording is, 0 to 1.
+  - laps — How many whole moments the running recording has filled.
+  - level — The microphone level now, 0 to 1.
+  - levels — The recent levels, oldest first, for a wave to draw.
+  - locked — Whether the running recording is hands-free: it carries on until sent or cancelled.
+  - maxMs — The length the running recording stops at, or 0 for none.
+  - momentMs — The moment length the running recording was started with, or 0.
+  - recording — Whether a voice recording is running.
+  - waiting — How many items are still waiting to be sent.
+- Actions (`{ "$invoke": "modules.capture.<name>" }`):
+  - attach — Send files: a bar files event, or a list of files. Options: submit, kind.
+  - cancel — Stop the running recording and keep nothing.
+  - discard — Remove an item from the device without sending it.
+  - lock — Make the running recording hands-free.
+  - retry — Send an item now: a draft, or one that failed.
+  - send — Stop the running recording and send it.
+  - start — Start recording voice. Options: maxMs, momentMs, locked, submit (the record to make).
+- Parts: `capture.bar` (needs parent — optional: { id, relation, entity } — the record each capture is put under), `capture.item` (needs row — an item from modules.capture.items)
+- Panels (`meta.panels[].dock`): `outbox` "Outbox"
 
 ### Polls (`polls`)
 Ask the space a question and watch the answer arrive.

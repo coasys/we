@@ -53,7 +53,7 @@ export {
   wheelButton,
   wheelMenuItem,
 } from './Live.schema';
-export { createLiveStore, type LiveFace, type LiveStore } from './store';
+export { createLiveStore, type LiveFace, type LiveStore, type LiveWhere } from './store';
 
 export const liveModule: ModuleDefinition = defineModule({
   manifest: {
@@ -187,6 +187,8 @@ export const liveModule: ModuleDefinition = defineModule({
       live: { cursors: 'boolean' },
       driving: { since: 'number' },
       following: { id: 'string' },
+      // The sidebar row this person is on, so others can draw a face there.
+      where: { at: 'string' },
     },
 
     settings: [

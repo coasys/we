@@ -7,7 +7,15 @@
  * is far easier to read, click and screenshot — and for a hierarchy, force layout is actively worse
  * than arithmetic.
  */
-import type { Layout, LayoutInput, LayoutRegion, LayoutResult, Placement, Point } from '@we/graph-protocol';
+import type {
+  Layout,
+  LayoutInput,
+  LayoutRegion,
+  LayoutResult,
+  LayoutRoute,
+  Placement,
+  Point,
+} from '@we/graph-protocol';
 import { CONTAINMENT_EDGE_TYPES } from '@we/graph-protocol';
 
 /** Roots are nodes nothing points at; failing that, the first node, so a cycle still draws. */
@@ -70,6 +78,48 @@ export interface TreeLayoutOptions {
   /** Gap between siblings on a level. */
   siblingGap?: number;
   direction?: 'down' | 'right';
+  /**
+   * How a node's rank is found. `shortest` (the default) puts it on the first rank a root reaches it
+   * by; `longest` puts it after the last thing that leads to it — the rank a dependency chain needs,
+   * where a task belongs after its slowest prerequisite, not its quickest.
+   */
+  rank?: 'shortest' | 'longest';
+  /**
+   * Name each rank, and draw it as a region behind its nodes: `"Step {n}"` numbers them from 1. For a
+   * layered drawing whose ranks mean something — steps, stages, generations.
+   */
+  levelLabel?: string;
+  /**
+   * `start` lines boxes up by their leading edge on the rank (`right`: their left edge) rather than
+   * centring them, using their drawn sizes — chips of different widths then read as a column.
+   */
+  align?: 'centre' | 'start';
+  /**
+   * `spread`: every line leaves its source's far face and enters its target's near face, lines that
+   * share a face spread along it rather than meeting at one point. Pair with `curve: 'smooth'`.
+   */
+  ports?: 'spread';
+}
+
+/** Ranks by the longest path from a root: a node comes after everything that leads to it. */
+function longestRanks(input: LayoutInput): Map<string, number> {
+  const incoming = new Map<string, string[]>();
+  for (const edge of input.edges) incoming.set(edge.target, [...(incoming.get(edge.target) ?? []), edge.source]);
+  const depth = new Map<string, number>();
+  const visiting = new Set<string>();
+  const rankOf = (id: string): number => {
+    const known = depth.get(id);
+    if (known !== undefined) return known;
+    if (visiting.has(id)) return 0; // a cycle: break it here rather than recurse forever
+    visiting.add(id);
+    const parents = incoming.get(id) ?? [];
+    const rank = parents.length ? Math.max(...parents.map((parent) => rankOf(parent) + 1)) : 0;
+    visiting.delete(id);
+    depth.set(id, rank);
+    return rank;
+  };
+  for (const node of input.nodes) rankOf(node.id);
+  return depth;
 }
 
 /**
@@ -152,22 +202,113 @@ export function treeLayout(rawOptions?: Record<string, unknown>): Layout {
     id: 'tree',
     description: 'Layered hierarchy with barycentre crossing reduction; groups children under their parent.',
     init(input): LayoutResult {
-      const levels = reduceCrossings(groupByLevel(levelise(input, findRoots(input))), input);
+      const ranks = options.rank === 'longest' ? longestRanks(input) : levelise(input, findRoots(input));
+      const levels = reduceCrossings(groupByLevel(ranks), input);
       const positions = new Map<string, Placement>();
       const widest = Math.max(1, ...[...levels.values()].map((row) => row.length));
+      const right = options.direction === 'right';
+      const extent = (id: string) => {
+        const size = input.sizes?.get(id);
+        return size ? (right ? size.width : size.height) : 0;
+      };
+      const regions: LayoutRegion[] = [];
+      const across = (id: string) => {
+        const size = input.sizes?.get(id);
+        return size ? (right ? size.height : size.width) : 0;
+      };
+      // With named levels the ranks are columns, so a rank is as far from the next as its widest box
+      // needs: a band holds its boxes with room to spare, and the gap between bands stays clear.
+      const pad = 10;
+      const bandGap = 10;
+      const broadest = Math.max(0, ...[...levels.values()].flat().map(extent));
+      const step = options.levelLabel ? Math.max(options.levelGap, broadest + pad * 2 + bandGap) : options.levelGap;
+      const sorted = [...levels].sort((a, b) => a[0] - b[0]);
 
-      for (const [level, unordered] of levels) {
+      for (const [level, unordered] of sorted) {
         const row = groupByParent(unordered, input.containment);
+        const along = level * step;
+        const deepest = Math.max(0, ...row.map(extent));
         row.forEach((id, index) => {
           // Centre each row against the widest, so the tree is symmetrical rather than left-ragged.
           const offset = (index - (row.length - 1) / 2) * options.siblingGap + (widest * options.siblingGap) / 2;
-          const along = level * options.levelGap;
-          positions.set(id, options.direction === 'right' ? { x: along, y: offset } : { x: offset, y: along });
+          const shift = options.align === 'start' && !options.levelLabel ? (extent(id) - deepest) / 2 : 0;
+          positions.set(id, right ? { x: along + shift, y: offset } : { x: offset, y: along + shift });
         });
       }
-      return { positions: keepFixed(positions, input) };
+      if (options.levelLabel) {
+        // Equal bands, one per rank and a gap apart, each centred on its rank and as deep as the boxes
+        // in all of them reach, with room above for the name.
+        const header = 26;
+        let min = Infinity;
+        let max = -Infinity;
+        for (const [id, at] of positions) {
+          const centre = right ? at.y : at.x;
+          min = Math.min(min, centre - across(id) / 2);
+          max = Math.max(max, centre + across(id) / 2);
+        }
+        const band = broadest + pad * 2;
+        for (const [level] of sorted) {
+          const from = level * step - band / 2;
+          const to = from + band;
+          const span = { min: min - pad - header, max: max + pad };
+          regions.push({
+            id: `level:${level}`,
+            label: options.levelLabel.replace('{n}', String(level + 1)),
+            caption: 'header',
+            bounds: right
+              ? { minX: from, maxX: to, minY: span.min, maxY: span.max }
+              : { minX: span.min, maxX: span.max, minY: from, maxY: to },
+          });
+        }
+      }
+      const routes = options.ports === 'spread' ? spreadPorts(input, positions, right, across) : undefined;
+      return {
+        positions: keepFixed(positions, input),
+        ...(regions.length ? { regions } : {}),
+        ...(routes ? { routes } : {}),
+      };
     },
   };
+}
+
+/**
+ * Each line leaves its source's far face and enters its target's near face, and where several share a
+ * face they are spread along it in the order of the nodes at their other ends, so none cross at the
+ * face and none share a point on it.
+ */
+function spreadPorts(
+  input: LayoutInput,
+  positions: Map<string, Placement>,
+  right: boolean,
+  across: (id: string) => number,
+): Map<string, LayoutRoute> {
+  const routes = new Map<string, LayoutRoute>();
+  const lateral = (id: string) => {
+    const at = positions.get(id);
+    return at ? (right ? at.y : at.x) : 0;
+  };
+  const spread = (ids: { edge: string; other: string }[], node: string) => {
+    const sorted = [...ids].sort((a, b) => lateral(a.other) - lateral(b.other));
+    const room = Math.max(0, across(node) - 12);
+    const pitch = sorted.length > 1 ? Math.min(7, room / (sorted.length - 1)) : 0;
+    return new Map(sorted.map((s, i) => [s.edge, (i - (sorted.length - 1) / 2) * pitch]));
+  };
+  const outgoing = new Map<string, { edge: string; other: string }[]>();
+  const incoming = new Map<string, { edge: string; other: string }[]>();
+  for (const edge of input.edges) {
+    outgoing.set(edge.source, [...(outgoing.get(edge.source) ?? []), { edge: edge.id, other: edge.target }]);
+    incoming.set(edge.target, [...(incoming.get(edge.target) ?? []), { edge: edge.id, other: edge.source }]);
+  }
+  const leave = new Map([...outgoing].flatMap(([node, ids]) => [...spread(ids, node)]));
+  const enter = new Map([...incoming].flatMap(([node, ids]) => [...spread(ids, node)]));
+  for (const edge of input.edges) {
+    routes.set(edge.id, {
+      source: right ? 'e' : 's',
+      target: right ? 'w' : 'n',
+      shift: { source: leave.get(edge.id) ?? 0, target: enter.get(edge.id) ?? 0 },
+    });
+  }
+  return routes;
 }
 
 export interface RadialLayoutOptions {
@@ -389,6 +530,8 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
     that had just laid out a set of freshly extracted cards perfectly well.
   */
   const parked = new Set<string>();
+  /** The top left of the box's first slot, kept from run to run. */
+  let boxOrigin: Point | null = null;
 
   return {
     id: 'manual',
@@ -547,27 +690,53 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
 
           Beside the content rather than in the view, because the view moves and the content does not:
           the same cards are in the same box after a reload, a pan or a visit from another computer.
+          After that first run it stays put (below).
           A canvas with nothing placed yet has no content to stand beside, so the box starts at the
           origin, which is where the camera fits a canvas holding only the box.
         */
         const columns = Math.max(1, Math.floor(options.unplacedColumns ?? 4));
         const gutter = Math.max(margin, 24) * 3;
         const inset = Math.max(margin, 16);
-        const right = taken.length ? Math.max(...taken.map((box) => box.right)) : -gutter;
-        const top = taken.length ? Math.min(...taken.map((box) => box.top)) : 0;
-        const originX = right + gutter + inset;
-        const originY = top + inset;
-        let widest = 0;
-        let lowest = originY;
-        toPark.forEach((node, index) => {
-          const own = sizeOf(node);
-          const at = {
-            x: originX + (index % columns) * pitch.x + size.width / 2,
-            y: originY + Math.floor(index / columns) * pitch.y + size.height / 2,
+        // The box goes round each card at its own size: one larger than a slot spills past the slot's edges.
+        const slots = (origin: Point) => {
+          const edges = { minX: origin.x, minY: origin.y, maxX: origin.x, maxY: origin.y };
+          const at = toPark.map((node, index) => {
+            const own = sizeOf(node);
+            const point = {
+              x: origin.x + (index % columns) * pitch.x + size.width / 2,
+              y: origin.y + Math.floor(index / columns) * pitch.y + size.height / 2,
+            };
+            edges.minX = Math.min(edges.minX, point.x - own.width / 2);
+            edges.minY = Math.min(edges.minY, point.y - own.height / 2);
+            edges.maxX = Math.max(edges.maxX, point.x + own.width / 2);
+            edges.maxY = Math.max(edges.maxY, point.y + own.height / 2);
+            return point;
+          });
+          const bounds = {
+            minX: edges.minX - inset,
+            minY: edges.minY - inset,
+            maxX: edges.maxX + inset,
+            maxY: edges.maxY + inset,
           };
-          positions.set(node.id, { ...at, fixed: true });
-          widest = Math.max(widest, at.x + own.width / 2);
-          lowest = Math.max(lowest, at.y + own.height / 2);
+          return { at, bounds };
+        };
+        /*
+          The box stays where it was while cards move around it. Worked out afresh from the content on
+          every run, it followed each drag of a placed card. It moves only when a card lands on it.
+        */
+        const clear = (bounds: { minX: number; minY: number; maxX: number; maxY: number }) =>
+          !taken.some((box) =>
+            overlaps(box, { left: bounds.minX, top: bounds.minY, right: bounds.maxX, bottom: bounds.maxY }),
+          );
+        let box = boxOrigin ? slots(boxOrigin) : undefined;
+        if (!box || !clear(box.bounds)) {
+          const right = taken.length ? Math.max(...taken.map((other) => other.right)) : -gutter;
+          const top = taken.length ? Math.min(...taken.map((other) => other.top)) : 0;
+          boxOrigin = { x: right + gutter + inset, y: top + inset };
+          box = slots(boxOrigin);
+        }
+        toPark.forEach((node, index) => {
+          positions.set(node.id, { ...box.at[index], fixed: true });
           parked.add(node.id);
           unplaced += 1;
         });
@@ -576,9 +745,11 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
           // The count is here because only the layout knows it, and a box whose size the reader has to
           // estimate says less than "12".
           label: `${options.unplacedLabel} · ${toPark.length}`,
-          bounds: { minX: originX - inset, minY: originY - inset, maxX: widest + inset, maxY: lowest + inset },
+          bounds: box.bounds,
         });
         toPark.length = 0;
+      } else {
+        boxOrigin = null;
       }
 
       const visible = input.visible;

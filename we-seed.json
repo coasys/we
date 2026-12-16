@@ -10,8 +10,8 @@
     "appId": "org.coasys.app",
     "icon": "packages/templates/cartridges/src/coasys/assets/icon.svg"
   },
-  "bundles": ["coasys"],
-  "examples": ["field-notes", "shared-ground", "hollyhock"],
+  "bundles": ["coasys", "project-management"],
+  "examples": ["field-notes", "shared-ground", "hollyhock", "arkhive"],
   "contentSecurity": {
     "images": ["https://coasys.org"],
     "media": ["https://coasys.org"]
@@ -25,7 +25,9 @@
     "notes",
     "globe",
     "graph",
+    "vis",
     "flux",
+    "capture",
     {
       "id": "polls",
       "enabled": false

@@ -30,18 +30,18 @@ This package has **no `@coasys` dependency**. The AD4M classes generated from th
 beside the adapter that registers them — as any backend's implementations live beside their
 adapter. The conformance assertions holding them to `manifest/types.ts` live there too.
 
-````
-
 ## Authoring an entity — edit the manifest, generate the class
 
-The decorated classes in `@we/backend-ad4m/src/models` are build artifacts. To add or change a
-model, edit its module under `src/manifest/` — schema, defaults, interpretation hints and the
+The decorated classes in `@we/backend-ad4m`'s `src/entities/` are build artifacts. To change an
+entity, edit its module under `src/manifest/` — schema, defaults, interpretation hints and the
 design prose all live there — then run both generators:
 
 ```sh
 pnpm --filter @we/entities generate:types
 pnpm --filter @we/backend-ad4m generate:classes
-````
+```
+
+A new entity needs more than this: see [Adding a New Entity](#adding-a-new-entity).
 
 Doc comments in the manifest module are lifted into the generated class, so IDE hovers keep
 working. `coreManifest.test.ts` (backend-ad4m) holds the generated classes and the manifest's
@@ -54,11 +54,11 @@ They shape the generated class; the neutral schema itself stays free of TypeScri
 
 ## The neutral type surface
 
-`generate:classes` also emits `src/manifest/types.ts` — one interface per entity (`SpaceRecord`,
+`generate:types` emits `src/manifest/types.ts` — one interface per entity (`SpaceRecord`,
 `TaskBlockRecord`, …) over the neutral base in `manifest/base.ts`. These ARE the model contract:
 fields only, deliberately, since relation accessors and query sugar are backend ergonomics.
-`src/manifest/conformance.ts` holds the generated AD4M classes to them with type-level assertions
-reached from the manifest entry point, so a class drifting from its interface fails the build.
+`conformance.ts`, beside the generated AD4M classes in `@we/backend-ad4m`, holds them to these
+interfaces with type-level assertions, so a class drifting from its interface fails the typecheck.
 A new backend implements these interfaces — runtime-compiled the way `@we/backend-inmemory` does,
 or generated the way the AD4M lane is — and registers its implementations in the entity proxy
 registry; consumers never notice which.
@@ -125,15 +125,18 @@ backend reading the manifest learns which entities are composable without loadin
 identifier. The renderer resolves the reference lazily.
 
 ```ts
-// Embedding a Space in a document
+// A task from some space, shown as a card in a document
 EmbedBlock {
-  target: '<space-uuid>',
-  targetType: 'space',
-  displayMode: 'card' | 'inline',
+  target: 'we:<datasetKey>/TaskBlock/<id>',
+  targetType: 'TaskBlock',
+  label: 'Book the hall',
+  displayMode: 'card',
 }
 ```
 
-Valid `targetType` values: `'space'` | `'agent'` | `'block'`
+`target` is a record reference (`recordRef` in `@we/backend-shared`). `label`, `thumbnail`,
+`sourceAuthor` and `sourceName` are a snapshot taken when the thing was embedded, so the card draws
+at once without reading another dataset. A page from the web uses `url` instead of `target`.
 
 ---
 
@@ -141,7 +144,9 @@ Valid `targetType` values: `'space'` | `'agent'` | `'block'`
 
 ### `WeNode` (base for all entities)
 
-Almost every entity extends `WeNode`, which in turn extends `Ad4mModel`.
+An entity's `base` is `'WeNode'` when people may reply to it, react to it or file it: content, and
+vocabulary such as `Topic`. It is `'Ad4mModel'` for a record that only supports others: a setting, a
+signal, a placement, a role or a policy.
 
 `WeNode` provides:
 
@@ -231,20 +236,21 @@ them in agreement: a suffix without the flag is a lie the compiler cannot catch.
 
 ## Property URIs
 
-All `@Property` predicates use the `we://` namespace. Use snake_case for multi-word predicates:
+Every property in a core manifest module names its predicate, in the `we://` namespace. Use snake_case
+for multi-word predicates:
 
 ```ts
-@Property({ through: 'we://name' })
-@Property({ through: 'we://start_date' })
+name: { type: 'string', predicate: 'we://name', default: '' },
+startDate: { type: 'string', predicate: 'we://start_date', default: '' },
 ```
 
-**Prefer generic, reusable predicates.** When two models share the same semantic concept (e.g. `name`, `description`, `url`), use the same predicate — this enables cross-model graph pattern queries. For example, querying `?node we://name ?name` returns names from `LocationBlock`, `Theme`, `TagBlock`, and any future model without knowing the type in advance.
+**Prefer generic, reusable predicates.** When two entities share the same semantic concept (e.g. `name`, `description`, `url`), use the same predicate — this enables graph pattern queries across types. For example, querying `?node we://name ?name` returns names from `LocationBlock`, `Theme`, `TagBlock`, and any future entity without knowing the type in advance.
 
 ---
 
 ## Relations — three tiers, and choosing between them
 
-Before adding a `@HasOne` or `@HasMany`, read
+Before adding a relation, read
 [`docs/architecture/relations.md`](../../docs/architecture/relations.md). A connection between two
 records can live in three places and they are not interchangeable:
 
@@ -255,11 +261,11 @@ records can live in three places and they are not interchangeable:
 | A relation declared here             | whoever owns the schema | fully                           | **no**               |
 
 The deciding question is not scale — it is **whether the connection is a fact about the _type_ or a
-claim about a _pair_**. "Every task may have an assignee" is the first and belongs on the class.
+claim about a _pair_**. "Every task may have an assignee" is the first and belongs on the entity.
 "This task came out of that call" is the second, was made by a person after both records existed,
 and belongs in a record of its own.
 
-Two consequences worth knowing before you reach for a decorator:
+Two consequences worth knowing before you declare one:
 
 - **A declared relation has no identity.** No author, no date, nothing to comment on, nothing to
   rate. If the connection can be disputed or attributed, declaring it throws that away — and no
@@ -272,21 +278,28 @@ why it is not a declared relation. `RelationshipType` and `SignalType` are the m
 
 ---
 
-## Type Discriminators (`@Flag`)
+## What a record is: its type statement
 
-Every model must have a `@Flag` as its first property. The `@Flag` decorator writes a constant triple that uniquely identifies the model type — essential for filtering mixed graph results.
+Every record says what it is with one statement, `rdf:type` and its record type's IRI, as the Records
+spec's RDF reading has it (`docs/spec/records/rdf.md`). A manifest declares nothing for it: the type's
+IRI is its namespace followed by its name (`we://TaskBlock` for a core type), and the generated class
+writes it with the graph SDK's `@Flag`, which takes any predicate and value:
 
 ```ts
-@Flag({ through: 'we://flag', value: 'we://location_block' })
-flag: string = '';
+@Model({ name: 'LocationBlock', namespace: 'we://' })
+export class LocationBlock extends WeNode {
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://LocationBlock' })
+  flag: string = '';
 ```
 
 Rules:
 
-- Always use `we://flag` as the `through` predicate — **never `we://type`** (that is a content property on some models)
-- The `value` follows the pattern `we://<snake_case_model_name>`
-- The TypeScript property must be named `flag` to avoid clashing with content `type` properties
-- Always the **first property** in the class, before any `@Property` or `@HasMany`
+- Never write it by hand: `pnpm --filter @we/backend-ad4m generate:classes` emits it from the manifest,
+  and the manifest compiler writes the same statement for a module's or a space's types.
+- An abstract type has none (it has no records of its own). A type from a vocabulary outside WE whose
+  records carry no type statement says `typed: false`, and is then known by its required fields.
+- The class names its namespace (`@Model({ namespace })`), or the SDK would take the type
+  statement's `http://www.w3.org/…` for it.
 
 ---
 
@@ -336,7 +349,7 @@ export const CORE_OPERATIONS: Record<string, OperationDefinition> = {
 };
 ```
 
-- **Where.** Core operations go in `src/manifest/operations.ts` and reach the manifest as
+- **Where.** Core operations go in `src/manifest/operations/`, listed in its `index.ts`, and reach the manifest as
   `CORE_MANIFEST.operations`. A module's go in its contributed manifest, a bundle's in its
   `operations`. Keys are bare names; the host assigns the namespace (`core`, the module's id, the
   bundle's id), so they run as `core.makeBoard`, and a manifest cannot claim another's names.
@@ -360,7 +373,7 @@ invoker`: a post written on the person's other computer would be somebody else's
 - **Ids.** A created record's id is derived from the invocation and the step (`deriveRecordId`), a
   `forEach` contributing each item's key (the loop's `key` expression when it has one, else
   `item.id`, else `item.key`), never its position. Give every list item a stable key.
-- **What it may not do:** write `Policy`, `Role` or `RoleGrant`, call itself through any chain of
+- **What it may not do:** write `Policy`, `Role`, `RoleGrant`, `RoleRevocation` or `Wiring`, call itself through any chain of
   calls, or reach a host function. What stays code is listed in the operations format: uploads,
   derived fields, diffs and merges, service calls, optimistic holds and undo.
 - **Checking.** `validateOperations(manifest, { namespace, external, operations })` is the static
@@ -373,25 +386,34 @@ invoker`: a post written on the person's other computer would be somebody else's
 
 ## Adding a New Entity
 
-1. Create `src/manifest/<Name>.ts` — one flat directory, no folder decision to make.
-2. Set `base: 'WeNode'` (not `'Ad4mModel'`, unless you have a specific reason).
-3. Ask the blockable question above. If yes: `blockable: true` **and** a `version: number` property.
-   `validateManifest` fails the build if you set one without the other.
-4. Export from `src/manifest/index.ts` and, if consumers need a proxy, from `src/index.ts`.
-5. Register the entity in any dataset that needs it (e.g. where a space is created, or where the system datasets are opened).
-6. Regenerate: `pnpm --filter @we/entities build && pnpm --filter @we/entities generate:manifest`.
+1. **Declare it.** Create `src/manifest/<Name>.ts` exporting a `CoreEntityDef`. Choose the `base` (see
+   [Base Classes](#base-classes)), write each `we://` predicate out, and ask the blockable question
+   above: if yes, `blockable: true` **and** a numeric `version`, which `validateManifest` requires
+   together. Facts only the generated class needs (`optional`, `unions`, `methodRelations`,
+   `typedArrays`) are described in `src/manifest/defs.ts`.
+2. **Assemble it.** Import it in `src/manifest/index.ts` and add it to `CORE_DEFS`. Exporting it alone
+   does nothing.
+3. **Generate its type.** `pnpm --filter @we/entities generate:types`
+4. **Give it a stand-in.** Add its type and its `defineEntity` line to `src/index.ts`, typed by the
+   `M.<Name>Record` that step 3 wrote.
+5. **Generate its AD4M class.** `pnpm --filter @we/backend-ad4m generate:classes`, with the workspace
+   packages it depends on already built.
+6. **Say which datasets hold it.** Add the class to `SPACE_MODELS`, `ROOT_MODELS` or both in
+   `packages/backend-system/ad4m/src/sdnaEntities.ts`. An entity in neither is never registered, so
+   nothing can store it; `coreManifest.test.ts` there fails. The in-memory backend needs no such step.
+7. **Join the lists it belongs in.**
+   - Not content (a setting, a vocabulary, a record of how something is drawn): `WE_PLUMBING_CLASSES` in
+     `packages/app-shell/src/shared/kernels/recordCatalog.ts`, and `CONFIGURATION` in
+     `packages/agent-tools/src/space/dataToolset.ts`.
+   - A small set that is always read whole: `VOCABULARY` in
+     `packages/schema-system/shared/src/cli/query-audit.ts`.
+   - Who may do what: `GOVERNANCE_CLASSES` in `packages/backend-system/shared/src/policy.ts`.
+   - Blockable: its Display and Input components, through `registerBlock()`.
+8. **Regenerate what lists the record types.** `pnpm --filter @we/ai-context generate-context`, then
+   `pnpm --filter @we/template-conformance record`, whose contract vectors include them.
+9. **Check it.** Run the tests of `@we/entities`, `@we/backend-ad4m`, `@we/template-conformance` and
+   `@we/app-shell`, then `pnpm build` and `pnpm typecheck`.
 
-### The generated manifest
-
-`src/generated/coreManifest.ts` is a machine-readable description of every model here, derived from
-the classes by `scripts/generateCoreManifest.mjs`. It is what the manifest compiler — the same one
-feature modules declare their entities through — is tested against, so a stale manifest means the
-compiler is being tested against a data model we no longer have.
-
-It is **not** generated during `build`: the script imports the _built_ classes, so it has to run
-after a build rather than as part of one. Nothing depends on you remembering, though — the
-equivalence suite in `@we/backend-ad4m` compares every entity against its class and fails with the
-command to run. If you add a model, change a property, or change a predicate, expect that suite to
-go red until you regenerate.
-
-Never hand-edit the generated file.
+`WeNode` is the exception to step 5: its AD4M class is written by hand, so a change to
+`WE_NODE_RELATIONS` in `src/manifest/shared.ts` is made again in
+`packages/backend-system/ad4m/src/entities/WeNode.ts`.

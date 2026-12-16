@@ -75,9 +75,13 @@ export {
   CONTRACT_NAMESPACES,
   contractMemberNamed,
   contractOf,
+  mergeNameSources,
+  NAME_KINDS,
   recordTypeNeeds,
   recordTypesNamedBy,
   requiredNames,
+  unlistedNames,
+  withRequiredNames,
   WE_APP_CONTRACT_OF,
   WE_APP_CONTRACTS,
   WE_APP_NAMESPACES,
@@ -92,7 +96,10 @@ export {
   statusName,
 } from './contracts';
 export type {
+  NameKind,
+  NameSources,
   RecordTypeNeed,
+  UnlistedNames,
   RecordTypeSources,
   NamedRecordTypes,
   RequiredNames,
@@ -111,6 +118,9 @@ export type {
 
 // The renderer's own `formatJson`, which store code that lays out the same text calls too.
 export { formatJson } from './rendererFunctions';
+// The rule that turns connections into one tree, which the renderer's `spanningForest()` calls.
+export { spanningForest } from './spanningForest';
+export type { SpanningForest } from './spanningForest';
 
 // Functions a host lends to expressions, in named, versioned catalogs — see `catalogs/functions.ts`.
 export { CATALOG_OF_FUNCTION, FUNCTION_CATALOG_OF, FUNCTION_CATALOGS, renderFunctionCatalogSpec } from './catalogs';
@@ -120,10 +130,13 @@ export {
   asBuiltIn,
   asHostChrome,
   buildValidationContext,
+  hostNames,
   requiresIssues,
   validateSchema,
   validateSemantic,
+  withBundle,
   withEntities,
+  withNames,
   withOperations,
   controlShapedBoxes,
 } from './semanticValidation';
@@ -306,6 +319,22 @@ export {
 export { templateThemeId, templateThemeIds } from './templateTheme';
 export { parseRecordViewKey, type RecordViewCandidate, recordRouteBody, recordViewCandidates } from './recordViews';
 export {
+  ASSET_REF_PREFIX,
+  assetFileName,
+  assetProblems,
+  assetRef,
+  assetRefsIn,
+  assetTypeOfExtension,
+  base64Bytes,
+  type BundleAsset,
+  type BundleAssets,
+  isAssetRef,
+  isAssetType,
+  MAX_ASSET_BYTES,
+  MAX_ASSETS_BYTES,
+  replaceAssetRefs,
+} from './assets';
+export {
   type Bundle,
   type BundleBrand,
   BUNDLE_FORMAT,
@@ -313,10 +342,13 @@ export {
   BUNDLE_FORMAT_VERSIONS,
   type BundleDisplay,
   bundleFormatVersionFor,
+  bundleNameSources,
+  bundleTypeIri,
   type BundleFormatVersion,
   bundlePieceId,
   type BundleProblem,
   type BundleRecordType,
+  type BundleSlot,
   type BundleWorkflow,
   type BundleTheme,
   bundleThemes,
@@ -445,8 +477,11 @@ export {
   fitOf,
   refusedChoice,
   slotCandidates,
+  slotOfViewId,
+  slotOwnViews,
   slotParam,
   type SlotView,
+  slotViewId,
   slotViewStarter,
   VIEW_SLOT,
   viewBody,

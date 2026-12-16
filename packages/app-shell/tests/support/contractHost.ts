@@ -374,10 +374,10 @@ const byFlow = (value: unknown, each: (entry: unknown) => unknown): Record<strin
       each(entry),
     ]),
   );
-/** A move waiting on a record, as a run reports it: where to, and who asked. */
-const PROPOSAL_KEYS = ['to', 'approvers', 'note'] as const;
+/** A move waiting on a record, as a run reports it: where to, who asked, and who voted otherwise. */
+const PROPOSAL_KEYS = ['to', 'approvers', 'rejecters', 'abstainers', 'note'] as const;
 /** A move waiting on a record, as a record's own view of it reads. */
-const ASK_KEYS = ['to', 'approvers', 'needs', 'note', 'mine'] as const;
+const ASK_KEYS = ['to', 'approvers', 'rejecters', 'needs', 'note', 'mine'] as const;
 
 const pick = (value: unknown, keys: readonly string[]): Record<string, unknown> => {
   const out: Record<string, unknown> = {};
@@ -391,7 +391,21 @@ const pick = (value: unknown, keys: readonly string[]): Record<string, unknown> 
 
 const PEER_KEYS = ['did', 'name', 'avatar', 'tone', 'activities', 'availability'] as const;
 // `atLabel` is the moment in the host's own words and language, so it is not compared.
-const CLOCK_KEYS = ['at', 'atIso', 'from', 'to', 'progress', 'playing', 'speed', 'loop', 'canPlay'] as const;
+const CLOCK_KEYS = [
+  'at',
+  'atIso',
+  'from',
+  'to',
+  'progress',
+  'playing',
+  'speed',
+  'loop',
+  'canPlay',
+  'viewFrom',
+  'viewFromIso',
+  'viewTo',
+  'viewToIso',
+] as const;
 const SPACE_KEYS = [
   'id',
   'name',
@@ -1040,7 +1054,7 @@ export function compose(
  * something of the host's own — an instance id it minted, a picture as it encoded it — which a
  * template reads back through the contract's state instead.
  */
-const ANSWERING = new Set(['workflows.move', 'session.submitSignIn']);
+const ANSWERING = new Set(['workflows.move', 'workflows.reject', 'workflows.abstain', 'session.submitSignIn']);
 
 /** A declared operation, named as a template invokes it. */
 const isOperation = (action: string) => /^ops\.[^.]+\.[^.]+$/.test(action);

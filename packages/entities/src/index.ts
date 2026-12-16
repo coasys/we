@@ -39,6 +39,10 @@ export type Role = M.RoleRecord;
 export const Role = defineEntity('Role') as unknown as EntityStatic<M.RoleRecord>;
 export type RoleGrant = M.RoleGrantRecord;
 export const RoleGrant = defineEntity('RoleGrant') as unknown as EntityStatic<M.RoleGrantRecord>;
+export type RoleRevocation = M.RoleRevocationRecord;
+export const RoleRevocation = defineEntity('RoleRevocation') as unknown as EntityStatic<M.RoleRevocationRecord>;
+export type Wiring = M.WiringRecord;
+export const Wiring = defineEntity('Wiring') as unknown as EntityStatic<M.WiringRecord>;
 export type Policy = M.PolicyRecord;
 export const Policy = defineEntity('Policy') as unknown as EntityStatic<M.PolicyRecord>;
 export type InvolvementType = M.InvolvementTypeRecord;
@@ -76,6 +80,8 @@ export type Theme = M.ThemeRecord;
 export const Theme = defineEntity('Theme') as unknown as EntityStatic<M.ThemeRecord>;
 export type SpaceLandmark = M.SpaceLandmarkRecord;
 export const SpaceLandmark = defineEntity('SpaceLandmark') as unknown as EntityStatic<M.SpaceLandmarkRecord>;
+export type TemplateVersion = M.TemplateVersionRecord;
+export const TemplateVersion = defineEntity('TemplateVersion') as unknown as EntityStatic<M.TemplateVersionRecord>;
 export type TypeStyle = M.TypeStyleRecord;
 export const TypeStyle = defineEntity('TypeStyle') as unknown as EntityStatic<M.TypeStyleRecord>;
 export { modelToThemeData } from './utils/themeData';
@@ -130,6 +136,7 @@ export { decodeFileAsString, decodeFileAsJson, decodeJsonFile, encodeJsonFileDat
 export { createJsonShapeStore } from './shapeStore';
 export { decodeTemplateFile, encodeTemplateFile, type StoredSchema, TEMPLATE_FILE_NAME } from './utils/templateFile';
 export {
+  ALWAYS_INTERPRETED,
   collectionInterpretationDefaults,
   entityListOf,
   LEGACY_INTERPRETATION_TARGETS,

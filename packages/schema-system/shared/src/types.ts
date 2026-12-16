@@ -191,6 +191,13 @@ export interface ViewDraws {
   subject: SubjectType;
   entity?: string;
   kind?: string;
+  /**
+   * Only for a view: the one slot, by its id, that offers it. Absent, every slot handing over this
+   * subject does. A view that draws the space is otherwise offered by every part that shows the
+   * space; one made for the `plan` part says `{ subject: 'space', slot: 'plan' }`. Ignored on what a
+   * slot accepts, and on a record page, which has no slot.
+   */
+  slot?: string;
 }
 
 /**
@@ -252,6 +259,15 @@ export type TemplateMeta = {
    * travel inside a model every other reader of the space carries.
    */
   draws?: ViewDraws[];
+
+  /**
+   * Where the view suits being drawn: `'page'` is a page of its own (the record page), `'panel'` is a
+   * panel beside something else (the inspector). Absent means a page. A slot that says `byShape` shows,
+   * for a record, the view that draws its entity and says `'panel'`. A call's page does not say it, so
+   * it never takes the inspector over. See `viewSlots.ts` and docs/architecture/views.md.
+   */
+  contexts?: ('page' | 'panel')[];
+
   /**
    * How this template draws one record, by type: `'Entity'` or `'Entity:kind'` to a view node, or to
    * the id of a view available here. The record page asks this first, before any view that says it
@@ -313,7 +329,7 @@ export type TemplateMeta = {
   segment?: string;
   /**
    * For a space template: address parameters that say how the reader is looking at the space rather
-   * than what at — a Page or Canvas mode — which the host carries on every navigation inside the
+   * than what at — a reading mode, say — which the host carries on every navigation inside the
    * space, so no link has to. A reader's choice for a view slot (`view-<slot>`) is kept without being
    * named here.
    */
@@ -429,12 +445,14 @@ export type TemplateMeta = {
    * `functions` is written, the validator errs on a catalog called and not listed and on an id that
    * is not a catalog; `functions` alone does not declare the template portable.
    *
-   * `models`, `workflows` and `operations` are alias lists: the name the body uses, to the IRI it
-   * means. They list only what the template expects the space or another bundle to provide. WE's
-   * built-in types and whatever the template's own bundle declares resolve by name already, because
-   * their manifests give them IRIs (`recordIris.ts`). A type the body names that resolves through
-   * none of these is an error, and an install into a space without a type of that IRI, under that
-   * name, is refused (`recordTypeNeeds`). A name computed at run time is generic over the space's types and
+   * `recordTypes`, `workflows` and `operations` are alias lists: the name the body uses, to the IRI it
+   * means. Once `requires` is written they list every record type, workflow and operation the body
+   * names, whoever provides it — the space, another bundle, the template's own bundle or WE — so a view
+   * that leaves its bundle still says what it needs. The bundle or the host satisfies an entry; none is
+   * exempt. Tools fill them from the body (`withRequiredNames`), and a name the body uses that a list
+   * lacks is an error (`unlistedNames`). An install refuses a template whose entries neither the bundle
+   * nor the host provides, and setting up a space refuses one naming a type the space cannot hold
+   * (`requiredRecordTypeProblems`). A name computed at run time is generic over the space's types and
    * needs no entry.
    */
   requires?: {

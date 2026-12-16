@@ -376,7 +376,7 @@ function selectInIncludes(include: Record<string, unknown>): Record<string, unkn
   return Object.fromEntries(
     Object.entries(include).map(([key, spec]) => {
       if (!spec || typeof spec !== 'object' || key.startsWith('$')) return [key, spec];
-      const { properties, include: nested, ...rest } = spec as Record<string, unknown>;
+      const { properties, include: nested, polymorphic: _, ...rest } = spec as Record<string, unknown>;
       return [
         key,
         {
@@ -1299,6 +1299,8 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
       }
     }
 
+    // What `checkEntityWrite` reads to refuse a change to a record of an append-only type.
+    if (manifest.entities[name]?.appendOnly) (Entity as unknown as { appendOnly: boolean }).appendOnly = true;
     classes[name] = Entity as unknown as EntityClassLike;
   }
 

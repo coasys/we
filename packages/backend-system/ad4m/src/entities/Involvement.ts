@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/Involvement.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Ad4mModel, Flag, HasOne, Model, Property } from '@coasys/ad4m';
 
@@ -59,9 +59,9 @@ import { Ad4mModel, Flag, HasOne, Model, Property } from '@coasys/ad4m';
  * attribution relations.md asks for; a comment thread on "Sarah is reviewing this" belongs on the
  * task.
  */
-@Model({ name: 'Involvement' })
+@Model({ name: 'Involvement', namespace: 'we://' })
 export class Involvement extends Ad4mModel {
-  @Flag({ through: 'we://flag', value: 'we://involvement' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://Involvement' })
   flag: string = '';
 
   /**

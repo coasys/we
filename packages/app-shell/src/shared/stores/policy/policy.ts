@@ -12,6 +12,7 @@ import { followLive } from '../../followLive';
 import { perSpace } from '../../perSpace';
 import {
   POLICY_PRESETS,
+  policyChangeProblems,
   policyInForce,
   type PolicyPreset,
   type PolicyRuleInput,
@@ -22,7 +23,7 @@ import {
   type SpaceStanding,
   withRule,
 } from '../../spacePolicy';
-import type { PolicyContext } from './context';
+import { type PolicyContext, rulesHeld } from './context';
 import { myPerson, type PolicyRoles } from './roles';
 
 /**
@@ -81,9 +82,15 @@ export function createSpacePolicy(deps: SpacePolicyDeps) {
     creator: roles.authorPerson() ?? currentSpace()?.author ?? null,
     history: { roles: roles.roleRows(), grants: roles.grantRows() },
   });
-  const currentPolicy = memo(() => policyInForce(policyRows(), currentStanding()));
+  const currentPolicy = memo(() => policyInForce(policyRows(), currentStanding(), rulesHeld(session)));
   const currentPolicyView = memo<SpacePolicyView>(() =>
-    policyView(currentPolicy(), currentStanding(), myPerson(session), policyLoaded() && roles.rolesLoaded()),
+    policyView(
+      currentPolicy(),
+      currentStanding(),
+      myPerson(session),
+      policyLoaded() && roles.rolesLoaded(),
+      rulesHeld(session),
+    ),
   );
 
   /*
@@ -164,7 +171,7 @@ export function createSpacePolicy(deps: SpacePolicyDeps) {
   async function setPolicy(next: PolicyDocument): Promise<void> {
     const p = datasetStore.currentDataset()?.handle;
     if (!p) throw new Error('No space is open');
-    const problems = validatePolicy(next);
+    const problems = policyChangeProblems(currentPolicy(), next);
     if (problems.length) throw new Error(problems.join(' '));
     await Policy.create(p, { document: next });
     await reloadPolicy();

@@ -9,6 +9,7 @@ export type {
   GraphBackdrop,
   GraphDecoration,
   GraphHostBindings,
+  GraphPresence,
   GraphRegion,
   GraphViewProps,
   NodeControl,

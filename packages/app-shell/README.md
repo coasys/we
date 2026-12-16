@@ -1,26 +1,17 @@
 # @we/app-shell
 
-The application shell every WE host runs: stores, registries, layouts, the boot
-sequence, and the built-in template schemas. The apps (`@we/app-web`,
-`@we/app-electron`, `@we/app-tauri`) are thin hosts over this package — each
+The application shell every WE host runs: stores, registries, layouts and the
+boot sequence. The apps (`@we/app-web`,
+`@we/app-electron`, `@we/app-tauri`, `@we/app-preview`) are thin hosts over this package — each
 supplies a `PlatformAdapter` (where am I running) and a `BackendConnector`
 (how do I reach the data layer) and mounts the shell.
 
 ## The two ports a host supplies
 
-**`PlatformAdapter`** (`src/shared/platform/types.ts`) — what the host machine
-can do:
-
-```typescript
-interface PlatformAdapter {
-  resolveAppUrl(app: AppConfig, isDevelopment: boolean): string;
-  isDesktop: boolean;
-  isDevelopment: boolean;
-  platform: 'web' | 'electron' | 'tauri';
-  accounts?: AccountHost; // local account registry (absent on web)
-  executor?: ExecutorHost; // executor settings/restart (absent on web)
-}
-```
+**`PlatformAdapter`** ([`src/shared/platform/types.ts`](./src/shared/platform/types.ts)): what the host
+machine can do. It extends `PlatformPort` (storage, the address, timers, the window) with the platform's
+name, where an embedded app is loaded from, and what only some hosts have: local accounts, control of the
+executor, saving a file, and choosing a screen to share. A host leaves out what it cannot do.
 
 Desktop hosts build theirs with `createDesktopPlatform(options)` from
 `@we/app-shell/shared`, supplying only the transport (Electron's IPC bridge or
@@ -45,22 +36,13 @@ never imports `@coasys/*` itself.
 
 `src/shared/stores/` — one store per concern, each a `createXStore(deps)` factory
 written against the reactivity port (`@we/reactivity`), so none of them imports
-Solid. `providers/BootController.tsx` composes them once, passing each the port
-and the stores it reads as arguments (the order is the dependency graph: a store
-may read the stores built before it):
+Solid. [`src/shared/composeStores.ts`](./src/shared/composeStores.ts) composes them once, passing each the
+port and the stores it reads as arguments, and `providers/BootController.tsx` calls it. The order there is
+the dependency graph: a store may read the stores built before it.
 
-Route → Clock → Shell → Chat → Account → Session → Runtime → Identity → Device →
-Dataset → Shape → Record → Profile → Theme → Template → Editor → App → Space →
-Presence → Interpretation → Workflow → Bundle.
-
-The four largest are split by job and composed back into one store each:
-`SpaceStore.ts` from the parts in `stores/space/` (spaces, navigation, roles,
-modules and views, extraction, task states, involvements, unread, content, the
-space's own record), `ShellStore.ts` from `stores/shell/` (overlays, prompts,
-arrangement, docks, dragging, template panels) and `RecordStore.ts` from
-`stores/records/` (kinds, connections, canvas, tree, forms, drops) and
-`TemplateStore.ts` from `stores/template/` (the library, the template on screen,
-the app, a space's choice, sync, writes). A template
+The larger stores are split by job and composed back into one store each, for example
+`SpaceStore.ts` from the parts in `stores/space/`. [CONVENTIONS.md](./CONVENTIONS.md#stores) lists the
+part folders and says how to write one. A template
 still reads one namespace per store.
 
 Components reach them through one typed hook, `useStore('spaceStore')`, keyed by
@@ -82,14 +64,13 @@ posts), `templateStore` / `themeStore` (what renders and how it looks),
 ```
 src/
   frameworks/solid/     The Solid app: App.tsx, stores/, providers/, layouts/,
-                        components/ (incl. GraphHost), registries/ (component,
-                        template, theme, module), services/, dsInterop.ts
+                        components/ (incl. GraphHost), registries/ (the Solid
+                        components a schema may name), services/, dsInterop.ts
   shared/               Framework-neutral: platform/ (adapter types + desktop
-                        factory), backend/ (connector types), registries/,
-                        schemas/ (built-in shell template schemas), ai/
-                        (AI infra used by the editor loop), seedRegistry,
-                        tabCoordinator, integration loading
-  seed/                 Seed-file loading & validation (exported as ./seed)
+                        factory), backend/ (connector types), stores/ and
+                        composeStores.ts, registries/ (template, theme, module,
+                        view, dock), schemas/ (the shell's test harness),
+                        integration loading
   types/                Seed & app config types (types/seed.ts is the seed
                         file's source of truth)
 ```
@@ -100,7 +81,6 @@ src/
 | ---------------------- | ------------------------------------------------------ |
 | `@we/app-shell/solid`  | The Solid app entry — what a host mounts               |
 | `@we/app-shell/shared` | Platform/backend contracts, desktop factory, utilities |
-| `@we/app-shell/seed`   | Seed loading/validation                                |
 
 Importing the Solid entry pulls in the design system (tokens, themes,
 primitives, components, widgets) and the token CSS + hosted webfonts.
@@ -108,7 +88,7 @@ primitives, components, widgets) and the token CSS + hosted webfonts.
 ## Used by
 
 `apps/we-web` (`@we/app-web`), `apps/we-electron` (`@we/app-electron`),
-`apps/we-tauri` (`@we/app-tauri`). Embedding hosted apps is documented in
+`apps/we-tauri` (`@we/app-tauri`), `apps/we-preview` (`@we/app-preview`). Embedding hosted apps is documented in
 `docs/guides/embedding-external-apps.md`.
 
 ## Working here
@@ -117,4 +97,4 @@ primitives, components, widgets) and the token CSS + hosted webfonts.
 - Tests: `pnpm --filter @we/app-shell test` — the boot suite runs against
   `@we/backend-inmemory`'s ports, no executor needed.
 - Schema validation: `pnpm --filter @we/schema-shared validate` covers the
-  built-in schemas under `src/shared/schemas/`.
+  built-in templates (`packages/templates/`), the modules' schemas and the bundles.

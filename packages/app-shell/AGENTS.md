@@ -94,7 +94,7 @@ The `on:eventname` syntax is Solid's escape hatch for adding a direct `addEventL
   <we-text>{opt.label}</we-text>
 </we-menu-item>
 
-// ❌ Wrong — 'on:click' is not in the generated type (TypeScript error)
+// ❌ Wrong — a press is not a choice: `select` is the item's own event, and it also fires from the keyboard
 <we-menu-item value={opt.value} on:click={() => handleSelect(opt)}>
 
 // ❌ Unreliable — onClick uses Solid delegation which may not reach elements

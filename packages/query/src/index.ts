@@ -23,6 +23,8 @@ export type {
 } from './queryIR';
 export { compileQuery, irToFlatQuery } from './queryCompiler';
 export type { FlatQuery, Query, CompileResult } from './queryCompiler';
+export { queryProblems } from './queryProblems';
+export type { QueryProblem, QueryProblemOptions } from './queryProblems';
 export { planQuery } from './queryCapabilities';
 export type { AdapterCapabilities, AggregateFn, Disposition, CapabilityGap, QueryPlan } from './queryCapabilities';
 export type { QueryAdapter, QueryOptions } from './queryAdapter';

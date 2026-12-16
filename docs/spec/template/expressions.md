@@ -140,7 +140,13 @@ A call `f(…)` or `x.f(…)` is looked up in this order:
    ([Host contracts: read status](../host-contracts/README.md#read-status)) is anything but
    `loading` and false for anything that is not one; and `formatJson({ text })`, which answers a JSON string indented by two
    spaces for reading, or the text unchanged where it does not parse (the empty text for anything
-   that is not text). They are in no catalog, so a template never declares them.
+   that is not text); and `spanningForest(cards, links)`, which decides one tree from a canvas's
+   connections: only a link with no relationship type between two given cards counts, and it puts
+   `target` under `source`; links are walked oldest first (`createdAt`, then `id`), and one becomes
+   a card's parent only when the card has none and it closes no cycle, so a newer link never moves
+   a placed card. Every other such link is a reference. It answers `{ roots, children, references,
+descendants, cards }`, ids except `cards` (id to record). A card with no such link is not in it.
+   They are in no catalog, so a template never declares them.
 3. **Host functions**, from the function catalogs a host provides and the modules it runs
    ([Host functions](#host-functions)).
 
@@ -172,6 +178,11 @@ A module may lend functions too ([Catalogs](catalogs.md#extension-catalogs)).
   does.
 - Where two modules lend one name, which answers is not known, and a validator MUST report a call
   of it as an error.
+- **What a function works on is an option, not a name it looks up.** A community's calendar is
+  passed in as a document, `calendarPlace({ calendar: spaceSettings.currentSpace.calendars.tale, at:
+row.createdAt })`, rather than named for the function to fetch. The template reads the value, as
+  it reads any state, so the function stays pure and the same call can be given a draft that nobody
+  has saved yet.
 
 A template that calls a host function depends on a host that provides it; on a host that does not,
 the call is no value and the template degrades with it.
