@@ -1731,7 +1731,37 @@ describe('dataset lifecycle through the real stores', () => {
       // A template chooses by id; the records stay in the store.
       expect(kit).not.toHaveProperty('starter');
       expect(rest.map((c) => c.id)).toEqual([NO_STARTER]);
+      // Project management is one to add beside the kit, not a starter of its own.
+      expect(stores.spaces.addableBundles().map((b) => b.id)).toEqual(['project-management']);
       await stores.spaces.createSpace('In Coasys', '', 'personal', 'hidden');
+      const added = vi.spyOn(stores.shapes, 'addRecordTypes');
+      await stores.spaces.createSpace(
+        'Coasys and projects',
+        '',
+        'personal',
+        'hidden',
+        undefined,
+        undefined,
+        null,
+        '',
+        '',
+        undefined,
+        ['project-management'],
+      );
+      const withProjects = (await lifecycle.list()).find((d) => d.name === 'Coasys and projects')!;
+      expect(added.mock.calls.map(([bundle, , space]) => [bundle, space])).toEqual([
+        ['coasys', withProjects.id],
+        ['project-management', withProjects.id],
+      ]);
+      added.mockClear();
+      // One that is not offered is refused before a space exists.
+      await expect(
+        stores.spaces.createSpace('Odd', '', 'personal', 'hidden', undefined, undefined, null, '', '', undefined, [
+          'nope',
+        ]),
+      ).rejects.toThrow('nope');
+      expect((await lifecycle.list()).some((d) => d.name === 'Odd')).toBe(false);
+      added.mockRestore();
       await stores.spaces.createSpace(
         'Bare in Coasys',
         '',

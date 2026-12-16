@@ -2,7 +2,7 @@
  * What a new space can start with: the app's starters when it came in a bundle the seed builds in,
  * otherwise the deployment's, then an empty space — and what each one writes, counted from its records.
  */
-import { NO_STARTER, spaceStarterChoices, starterIncludes } from '@shared/bundles/bundleStarter';
+import { addableBundles, NO_STARTER, spaceStarterChoices, starterIncludes } from '@shared/bundles/bundleStarter';
 import type { SpaceStarter } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
@@ -58,6 +58,34 @@ describe('what a new space can start with', () => {
   it('leaves out the empty space when a starter already opens on a blank template of the space’s own', () => {
     const blank: SpaceStarter = { id: 'blank', name: 'Blank slate', template: 'blank-slate' };
     expect(ids({ app: inApp(), builtIn, seed: [blank, seedStarter] })).toEqual(['blank', 'seed']);
+  });
+
+  it('lists a built-in bundle with no starter of its own as one to add, never as a starter choice', () => {
+    const types = [{ name: 'Goal', manifest: { version: '1', entities: {} } }];
+    const flows = [{ name: 'Work', entities: ['Goal'], states: [{ name: 'open' }], transitions: [] }];
+    const pm = {
+      bundleId: 'project-management',
+      name: 'Project management',
+      icon: 'kanban',
+      starters: [],
+      recordTypes: types,
+      workflows: flows,
+    };
+    const facts = { app: inApp('coasys'), builtIn: [...builtIn, pm], seed: [seedStarter] };
+    // The starters stay the kit and the empty space: picking one is not how a bundle is added.
+    expect(ids(facts)).toEqual(['app', NO_STARTER]);
+    expect(ids({ ...facts, app: inApp() })).toEqual(['seed', NO_STARTER]);
+    expect(addableBundles(facts.builtIn)).toEqual([
+      {
+        id: 'project-management',
+        name: 'Project management',
+        description: 'Set up with its shapes, flows and views.',
+        icon: 'kanban',
+        includes: '1 record type · 1 workflow',
+      },
+    ]);
+    // A bundle that brings nothing to set up, or brings a starter of its own, is not one to add.
+    expect(addableBundles(builtIn)).toEqual([]);
   });
 
   it('offers an empty space, last, which applies no starter', () => {

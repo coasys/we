@@ -66,7 +66,7 @@ import {
 } from './coasys/space/paths.ts';
 import { coasysSpace } from './coasys/space/template.ts';
 import { KNOWLEDGE_ROOT, ROW_PAGE, treeSection } from './coasys/space/tree.ts';
-import { callBarAside, callPage, spaceRoutes } from './coasys/space/views.ts';
+import { callBarAside, callDrawer, callPage, DRAWER_STATE, spaceRoutes } from './coasys/space/views.ts';
 import { WE_VOCABULARY } from './coasys/space/vocabulary.ts';
 import { examples, toExampleFile } from './examples/index.ts';
 import { type Cartridge, cartridgeBundles, coasys, fieldGuide, toBundle, toolLibrary } from './index.ts';
@@ -209,8 +209,53 @@ describe('the Coasys cartridge', () => {
     // The panel's own glyph, and its state on the button.
     expect(JSON.stringify(button)).toContain('sparkle');
     expect(JSON.stringify(button.props)).toContain("local.drawer == 'interpretation'");
-    // The transcript export it sits beside is still offered the same way.
-    expect(JSON.stringify(callBarAside("'call-1'"))).toContain('modules.transcribe.exportTranscript');
+    // The export is not in the bar: it is in the transcript drawer's own header (below).
+    expect(JSON.stringify(callBarAside("'call-1'"))).not.toContain('modules.transcribe.exportTranscript');
+  });
+
+  /*
+    The transcript drawer: its name and the export in one header, and one export on the page. The
+    width is the person's, kept on the device, and moved by a separator that takes the arrow keys.
+  */
+  it('puts the transcript export in the drawer header, once', () => {
+    const drawer = JSON.stringify(callDrawer('id', 'inCall'));
+    expect(drawer).toContain('"Transcript"');
+    expect(drawer.match(/modules\.transcribe\.exportTranscript/g)).toHaveLength(1);
+    expect(JSON.stringify(callPage).match(/modules\.transcribe\.exportTranscript/g)).toHaveLength(1);
+    type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] };
+    const header = findNode(
+      callDrawer('id', 'inCall'),
+      (n) => JSON.stringify(n).includes('exportTranscript') && n.type === 'Row',
+    );
+    expect(JSON.stringify(header)).toContain('Transcript');
+    expect((header as Node).children).toHaveLength(2);
+  });
+
+  it('lets the drawer be resized, keeps its width per person, and holds it between a least and a most', () => {
+    expect(DRAWER_STATE.drawerWidth).toMatchObject({ type: 'number', persist: 'coasys.call.drawer' });
+    type Node = { type?: string; props?: Record<string, unknown> };
+    const handle = findNode(callDrawer('id', 'inCall'), (n) => n.type === 'we-resize-handle') as Node;
+    expect(handle.props).toMatchObject({ orientation: 'vertical', 'aria-valuemin': 320, 'aria-valuemax': 800 });
+    expect(JSON.stringify(handle.props?.['aria-valuenow'])).toContain('local.drawerWidth');
+    expect(handle.props?.['aria-label']).toBeTruthy();
+    // A drag to the left widens it, between the least and the most.
+    const resize = handle.props?.onResize as { $setLocal: string; value: { $: string } };
+    expect(resize.$setLocal).toBe('drawerWidth');
+    const width = (from: number, delta: number) =>
+      evaluateExpression(parseExpression(resize.value.$), {
+        root: (name) => ({
+          bound: name === 'local' || name === 'event',
+          value: name === 'local' ? { drawerFrom: from } : { detail: { delta } },
+        }),
+        call: (name, args) =>
+          listFunctions()
+            .find((f) => f.name === name)
+            ?.impl(args, { context: {}, stores: {} }),
+      });
+    expect(width(400, -100)).toBe(500);
+    expect(width(400, 100)).toBe(320);
+    expect(width(400, -9999)).toBe(800);
+    expect(width(400, 9999)).toBe(320);
   });
 
   /*
@@ -241,9 +286,8 @@ describe('the Coasys cartridge', () => {
       (n) => n.type === '$if' && JSON.stringify(n.props).includes("local.drawer == 'interpretation'"),
     ) as Node | undefined;
     expect((gate?.props?.condition as { $?: string } | undefined)?.$).toBe('!!modules.transcribe');
-    const exportNode = aside.find((n) => JSON.stringify(n).includes('modules.transcribe.exportTranscript'))!;
-    expect(JSON.stringify(exportNode)).toContain('modules.transcribe.exportTranscript');
-    expect(JSON.stringify(exportNode)).not.toContain('!!modules.transcribe');
+    // Its export is in the drawer, which is drawn whatever the host has.
+    expect(JSON.stringify(callDrawer('id', 'inCall'))).not.toContain('!!modules.transcribe');
   });
 
   /*
@@ -2393,7 +2437,8 @@ describe('the Coasys cartridge', () => {
       its own now — the vocabulary map the canvas draws — lit in the tree as the canvas's focus is.
     */
     it('shows Social DNA as a page of its own in Page mode, never the settings', () => {
-      expect(JSON.stringify(treeSection)).not.toContain('"shell.openSpaceSettings","args":["vocabulary"');
+      // Only the + beside it (below) goes to the settings: no row does.
+      expect(JSON.stringify(treeSection).match(/"shell\.openSpaceSettings","args":\["vocabulary"/g)).toHaveLength(1);
       expect(spaceRoutes.map((route) => route.path)).toContain('/dna');
       // The graph of every bundle lights the All row.
       expect(at(['dna'], { dna: 'all' })({ $: SELECTED_EXPR })).toBe('bundle|all');
@@ -2402,6 +2447,20 @@ describe('the Coasys cartridge', () => {
       expect(at(['dna'], { dna: 'policy' })({ $: SELECTED_EXPR })).toBe('dnakind|policy');
       // Anywhere else in Page mode, a leftover focus lights nothing.
       expect(at(['people'], { dna: 'model|SignalType' })({ $: SELECTED_EXPR })).toBe('group|people');
+    });
+
+    // The + beside Social DNA opened the marketplace once the library was added; it is the space's
+    // settings, at the vocabulary section, again.
+    it('opens the space settings at the vocabulary from the + beside Social DNA', () => {
+      const plus = findNode(
+        treeSection,
+        (n) => (n.props as { label?: string } | undefined)?.label === 'Edit Social DNA',
+      );
+      expect((plus?.props as { onClick?: unknown }).onClick).toEqual({
+        $invoke: 'shell.openSpaceSettings',
+        args: ['vocabulary'],
+      });
+      expect(JSON.stringify(treeSection)).not.toContain('"marketplace"');
     });
 
     it("offers an edit button on Social DNA only for the community's own record types", () => {

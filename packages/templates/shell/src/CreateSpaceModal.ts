@@ -47,6 +47,62 @@ const starterWords = (at: string, chosen: string): SchemaNode => ({
 });
 
 /**
+ * Built-in bundles to set the new space up for as well, under what it starts with: unticked until
+ * somebody ticks one, since a space is the community's and each adds record types and workflows.
+ * Hidden where there is none to add.
+ */
+const alsoAdd: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'count(weApp.spaces.addableBundles) > 0' },
+    then: {
+      type: 'Column',
+      props: { gap: '200', mt: '200' },
+      children: [
+        { type: 'we-text', props: { variant: 'label' }, children: ['Also add'] },
+        {
+          type: '$each',
+          props: { items: { $: 'weApp.spaces.addableBundles' }, as: 'bundle' },
+          children: [
+            {
+              type: 'Row',
+              props: { gap: '300', ay: 'center' },
+              children: [
+                {
+                  type: 'we-checkbox',
+                  props: {
+                    label: { $: 'bundle.name' },
+                    checked: { $: 'indexOf(local.alsoAdd, bundle.id) >= 0' },
+                    onChange: {
+                      $setLocal: 'alsoAdd',
+                      value: {
+                        $: 'indexOf(local.alsoAdd, bundle.id) >= 0 ? without(local.alsoAdd, bundle.id) : concat(local.alsoAdd, [bundle.id])',
+                      },
+                    },
+                  },
+                },
+                {
+                  type: 'Column',
+                  props: { gap: '100', flex: '1', minWidth: '0' },
+                  children: [
+                    { type: 'we-text', props: { fontWeight: '600' }, children: [{ $: 'bundle.name' }] },
+                    {
+                      type: 'we-text',
+                      props: { variant: 'footnote', color: 'text-muted' },
+                      children: [{ $: 'bundle.description' }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+/**
  * What the space starts with, last in the form: a card naming the starter it will get, and Change to
  * choose another in place. The app's kit is chosen until somebody changes it — a space made in Coasys
  * is meant to be a Coasys space — but a space is the community's, so the choice is shown rather than
@@ -225,6 +281,8 @@ export const createSpaceModal = {
     */
     starter: { type: 'string', initial: '' },
     choosingStarter: { type: 'boolean', initial: false },
+    // The ids of the built-in bundles ticked under "Also add".
+    alsoAdd: { type: 'array', initial: [] },
     submitting: { type: 'boolean', initial: false },
     ...guard.localState,
   },
@@ -675,6 +733,7 @@ export const createSpaceModal = {
         },
 
         starterChoice,
+        alsoAdd,
       ],
     },
 
@@ -721,6 +780,7 @@ export const createSpaceModal = {
                       { $: 'local.sharing' },
                       { $: "local.server == 'custom' ? local.customServer : local.server" },
                       { $: 'local.starter' },
+                      { $: 'local.alsoAdd' },
                     ],
                     // Into the space just made, as joining one does: making it was a step towards using it.
                     onSuccess: [

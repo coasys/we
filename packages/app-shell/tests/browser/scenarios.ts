@@ -5,6 +5,8 @@
  * than restated — plus the rows a seeded backend should answer with. Nothing here describes layout;
  * the assertions live beside the cases, so one scenario can be measured several ways.
  */
+import { bundlePieces } from '@shared/bundles/bundlePieces';
+import { addableBundles, spaceStarterChoices } from '@shared/bundles/bundleStarter';
 import { resolveParts } from '@shared/registries/moduleParts';
 import { provenanceOf } from '@shared/stores/BundleStore';
 import { ToastContainer, toastService } from '@we/components/solid';
@@ -64,13 +66,19 @@ import { render } from 'solid-js/web';
 
 import coasysBundle from '../../../../bundles/coasys.bundle.json';
 import fieldGuideBundle from '../../../../bundles/field-guide.bundle.json';
+import projectManagementBundle from '../../../../bundles/project-management.bundle.json';
 import toolLibraryBundle from '../../../../bundles/tool-library.bundle.json';
 // By path: the app shell does not depend on `@we/messages`, and a scenario only needs its reader.
 import { lineContent } from '../../../module-system/messages/src/index.ts';
 import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
 import { callEditing, canvasPane } from '../../../templates/cartridges/src/coasys/space/canvas.ts';
 import { treeSection } from '../../../templates/cartridges/src/coasys/space/tree.ts';
-import { callBarAside, spaceRoutes } from '../../../templates/cartridges/src/coasys/space/views.ts';
+import {
+  callBarAside,
+  callDrawer,
+  DRAWER_STATE,
+  spaceRoutes,
+} from '../../../templates/cartridges/src/coasys/space/views.ts';
 import {
   circumpunct,
   holdingGlyph,
@@ -368,6 +376,44 @@ const richTooltip = (): Scenario => ({
                 ],
               },
             ],
+          },
+        ],
+      },
+    ],
+  },
+  tables: {},
+});
+
+/**
+ * Hints inside a lane drawn with CSS `zoom`, as the Coasys sidebar is (77%). The triggers sit well
+ * away from the page's origin (and clear of its edge, which would shift a bubble), because the
+ * fault grew with the distance: a bubble was placed at
+ * `zoom` times where it was asked to go.
+ */
+const zoomedTooltip = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { width: '100%', height: '400px', zoom: '0.77', px: '40cqw', py: '300', gap: '1200' },
+    children: [
+      {
+        type: 'Row',
+        props: { height: '200px', align: 'center' },
+        children: [
+          {
+            type: 'we-tooltip',
+            props: { content: 'Space settings', placement: 'bottom', open: true },
+            children: [{ type: 'we-button', props: { variant: 'ghost', label: 'settings' }, children: ['Settings'] }],
+          },
+        ],
+      },
+      {
+        type: 'Row',
+        props: { height: '200px', align: 'center' },
+        children: [
+          {
+            type: 'we-tooltip',
+            props: { content: 'Edit Social DNA', placement: 'top', open: true },
+            children: [{ type: 'we-button', props: { variant: 'ghost', label: 'dna' }, children: ['DNA'] }],
           },
         ],
       },
@@ -2463,12 +2509,89 @@ const createSpaceShared = (): Scenario => ({
       createSpace: async (...args: unknown[]) => {
         document.body.setAttribute('data-created', JSON.stringify(args.slice(7, 9)));
         document.body.setAttribute('data-starter', String(args[9]));
+        document.body.setAttribute('data-also-add', JSON.stringify(args[10] ?? []));
       },
     },
     shellStore: { setCreateSpaceOpen: () => {} },
     datasetStore: { globalDataset: null, globalSpaceConfigured: false },
   },
 });
+
+/**
+ * The create-space modal with the starters the app itself offers: the real choice list, made from the
+ * built-in bundles the deployment ships (Coasys's kit is the app in use, Project management one to add).
+ */
+const createSpaceStarters = (): Scenario => {
+  const base = createSpaceShared();
+  const pieces = [coasysBundle, projectManagementBundle].map((bundle) => bundlePieces(bundle as never));
+  const choices = spaceStarterChoices({
+    app: { source: { bundle: 'coasys', version: '1', piece: 'app' } },
+    builtIn: pieces,
+    seed: undefined,
+  }).map(({ starter: _starter, ...option }) => option);
+  return {
+    ...base,
+    stores: {
+      ...base.stores,
+      spaceStore: {
+        ...(base.stores?.spaceStore as object),
+        starterChoices: choices,
+        addableBundles: addableBundles(pieces),
+      },
+    },
+  };
+};
+
+/** The space settings at Vocabulary, with a built-in bundle that can be added to this space. */
+const spaceVocabularyBundles = (): Scenario => ({
+  node: { type: 'Column', props: { width: '100%', height: '900px' }, children: [spaceSettingsPanel] },
+  tables: {},
+  stores: {
+    datasetStore: { currentDataset: { id: 'space-1' } },
+    shellStore: { spaceSettingsTab: 'vocabulary' },
+    bundleStore: {
+      busy: false,
+      addableHere: [{ id: 'project-management', name: 'Project management', icon: 'kanban' }],
+      addHere: async (id: string) => {
+        document.body.setAttribute('data-added', id);
+      },
+    },
+    spaceStore: {
+      mutedDids: [],
+      spaces: [
+        {
+          id: 'space-1',
+          spaceId: 'space-1',
+          name: 'Riverside',
+          description: '',
+          avatar: '',
+          kind: 'shared',
+          loading: false,
+          canAdminister: true,
+          location: null,
+          defaultTemplateId: '',
+          defaultThemeId: '',
+        },
+      ],
+    },
+  },
+});
+
+/** The Coasys tree with the shell's two ways out marked on the body: where the Social DNA "+" went. */
+const coasysTreeDnaPlus = (): Scenario => {
+  const base = coasysTreeDna();
+  return {
+    ...base,
+    stores: {
+      ...base.stores,
+      shellStore: {
+        ...(base.stores?.shellStore as object | undefined),
+        openSpaceSettings: (tab?: string) => document.body.setAttribute('data-settings', String(tab)),
+        openView: (view: string) => document.body.setAttribute('data-view', String(view)),
+      },
+    },
+  };
+};
 
 const safeModeLeaving = (): Scenario => ({
   node: safeModeBanner,
@@ -3236,6 +3359,67 @@ const coasysCallBar = (live = true): Scenario => {
         },
       },
       spaceStore: { activeModules: ['call', 'transcribe'] },
+    },
+  };
+};
+
+/**
+ * The call page's transcript drawer beside a stage, in Glow: the page's own drawer state (open on the
+ * transcript, its width kept on the device), the drawer from the template, and the Feed module's view
+ * for the part the drawer holds, over forty lines so it has to scroll.
+ */
+const coasysCallDrawer = (): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const feed = feedViewPage();
+  const lines = Array.from({ length: 40 }, (_, i) => {
+    const n = 40 - i;
+    const at = `2026-10-27T10:${String(n).padStart(2, '0')}:00Z`;
+    return {
+      kind: 'line',
+      id: `l${n}`,
+      at,
+      createdAt: at,
+      updatedAt: at,
+      author: n % 2 ? 'did:them' : 'did:me',
+      text: `Line ${n}: the venue is booked for Friday.`,
+      marks: '',
+      source: 'typed',
+      call: 'call-1',
+      callTitle: 'Standup',
+      replyTo: null,
+      content: null,
+    };
+  });
+  const feedModule = (feed.stores as { modules: { feed: Record<string, unknown> } }).modules.feed;
+  return {
+    node: {
+      type: 'Column',
+      $localState: { ...DRAWER_STATE, drawer: { type: 'string', initial: 'transcript' } },
+      theme: glow,
+      props: { width: '1280px', height: '600px', bg: 'page' },
+      children: [
+        {
+          type: 'Row',
+          props: { flex: '1', minHeight: '0' },
+          children: [
+            { type: 'Column', props: { flex: '1', minWidth: '0' }, children: ['The stage'] },
+            withParts(callDrawer("'call-1'", 'true'), { 'feed.callFeed': feedView }) as SchemaNode,
+          ],
+        },
+      ],
+    },
+    tables: {},
+    stores: {
+      ...feed.stores,
+      modules: {
+        ...(feed.stores as { modules: Record<string, unknown> }).modules,
+        feed: { ...feedModule, feedRows: lines },
+        transcribe: {
+          exportTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id),
+        },
+      },
+      spaceStore: { activeModules: ['call', 'transcribe', 'feed'] },
+      routeStore: { params: {}, templateSegments: [], setParam: () => {}, navigate: () => {} },
     },
   };
 };
@@ -4691,6 +4875,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:bar': coasysBar,
   'coasys:call-bar': () => coasysCallBar(),
   'coasys:call-bar-ended': () => coasysCallBar(false),
+  'coasys:call-drawer': coasysCallDrawer,
   'coasys:calls-page': coasysCallsPage,
   'coasys:flows-page': () => coasysFlowsPage(),
   'coasys:flows-record': () => coasysFlowsPage('r2'),
@@ -4726,6 +4911,9 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'bundle:prompt': bundleInstallPrompt,
   'safe-mode:leaving': safeModeLeaving,
   'space:create-shared': createSpaceShared,
+  'space:create-starters': createSpaceStarters,
+  'space:vocabulary-bundles': spaceVocabularyBundles,
+  'coasys:tree-dna-plus': coasysTreeDnaPlus,
   'bundle:update-asks-more': bundleUpdatePrompt({
     capabilities: ['See who is in this space'],
     modules: ['Calls'],
@@ -4745,6 +4933,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'signals:reaction': reactionControl,
   'cards:counts': countControls,
   'tooltip:rich': richTooltip,
+  'tooltip:zoomed': zoomedTooltip,
   'signals:vocabulary': vocabulary,
   'signals:one-reactor': oneReactor,
   'inspector:provenance': provenanceLine,

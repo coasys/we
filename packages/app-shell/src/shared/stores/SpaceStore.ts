@@ -11,6 +11,7 @@
  * reads the parts here and this surface fronts it, so it is built here and returned in `parts` for the
  * composition to hand on.
  */
+import type { AddableBundle } from '@shared/bundles/bundleStarter';
 import type { AgentProfileSummary } from '@we/backend-shared';
 import type { EntityWriteCheck, FileData, IdentityDomain, MutedAgent, Space } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
@@ -274,6 +275,11 @@ export interface SpaceStore {
    * create dialog shows what it starts with rather than letting the app decide silently.
    */
   starterChoices: Accessor<StarterOption[]>;
+  /**
+   * The built-in bundles the create dialog offers to add beside the starter — those with record
+   * types or workflows and no starter of their own. Pass their `id`s to `createSpace`.
+   */
+  addableBundles: Accessor<AddableBundle[]>;
 
   // Actions
   /**
@@ -295,6 +301,7 @@ export interface SpaceStore {
     sharing?: string,
     server?: string,
     starter?: string,
+    alsoAdd?: string[],
   ) => Promise<string | undefined>;
   /**
    * Share a space that is still local — what retries a share that failed. Uses the sharing option

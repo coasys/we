@@ -5,6 +5,7 @@ import {
   FLOWS_LOCALS,
   lineComposer,
   NEW_FLOW_TITLE,
+  panelHeader,
   WORKFLOW,
   workflowModals,
   workflowPane,
@@ -405,13 +406,13 @@ const TRANSCRIBE_ON = '!!modules.transcribe';
 const WAITING = `count(modules.transcribe.proposalsFor[${INTERPRETATION_SUBJECT}])`;
 
 /**
- * The end of a call's bar: the way into the call, Live while it runs, the way to the interpretation
- * panel, and the transcript to take away.
+ * The end of a call's bar: the way into the call, Live while it runs, and the way to the interpretation
+ * panel.
  *
  * The way in is for somebody not in the call: Join while it runs, Pick it back up once it has ended.
  * Somebody in it has the call's own controls instead. The button and the badge are `sm` so they
- * stand the height of the bar's other buttons beside them rather than over them. The export is
- * offered whether the call is running or over, to everyone — see `exportTranscriptButton`.
+ * stand the height of the bar's other buttons beside them rather than over them. The transcript to
+ * take away is in the transcript drawer's own header — see `callDrawer`.
  *
  * The Transcript and Interpretation buttons open the call page's own side drawer (`toggleDrawer`),
  * not a docked panel: the call is one page, and what is said and what was made of it sit beside it.
@@ -519,7 +520,6 @@ export const callBarAside = (callId: string): SchemaNode[] => {
         },
       },
     },
-    exportTranscriptButton(callId),
     /*
       The call's canvas, by the call's id: for a call that has ended as well as one running (the tree's
       Canvas row under the call opens the same address). For somebody in the call it is also the way to
@@ -548,6 +548,104 @@ const toggleDrawer = (which: 'transcript' | 'interpretation'): SchemaProp => ({
   value: { $: `local.drawer == '${which}' ? '' : '${which}'` },
 });
 
+/** The drawer's width when it first opens, and the narrowest and widest a drag or a key leaves it. */
+const DRAWER = { width: 400, min: 320, max: 800, step: 16 };
+
+/**
+ * What the call page's drawer keeps: which one is open — 'transcript', 'interpretation', or '' for
+ * none — and how wide it is. Which one is open is in the address (`?drawer=`), so the call's tree rows
+ * can open the page with one open, and a reload keeps it. The width is the person's, kept on this
+ * device across reloads; `drawerFrom` is the width a drag started from, since the handle reports how
+ * far it has moved.
+ */
+export const DRAWER_STATE = {
+  drawer: { type: 'string', initial: '', syncParam: 'drawer' },
+  drawerWidth: { type: 'number', initial: DRAWER.width, persist: 'coasys.call.drawer' },
+  drawerFrom: { type: 'number', initial: DRAWER.width },
+} as const;
+
+/** The width as drawn: whatever was kept, held between the narrowest and widest. */
+const DRAWER_WIDTH = `max(${DRAWER.min}, min(${DRAWER.max}, local.drawerWidth))`;
+
+/**
+ * The drawer's inner edge, which a drag or the arrow keys move: `we-resize-handle`, a separator the
+ * dock's edges and the spec map's panel use too. Dragging left, or pressing the left arrow, widens it.
+ */
+const drawerEdge: SchemaNode = {
+  type: 'we-resize-handle',
+  props: {
+    orientation: 'vertical',
+    align: 'start',
+    step: DRAWER.step,
+    styles: { '--we-resize-handle-thickness': '3px' },
+    position: 'absolute',
+    top: '0',
+    bottom: '0',
+    left: '0',
+    width: '8px',
+    zIndex: 'sticky',
+    'aria-label': { $: "local.drawer == 'interpretation' ? 'Resize the interpretation' : 'Resize the transcript'" },
+    'aria-valuenow': { $: DRAWER_WIDTH },
+    'aria-valuemin': DRAWER.min,
+    'aria-valuemax': DRAWER.max,
+    onResizestart: { $setLocal: 'drawerFrom', value: { $: DRAWER_WIDTH } },
+    onResize: {
+      $setLocal: 'drawerWidth',
+      value: { $: `max(${DRAWER.min}, min(${DRAWER.max}, local.drawerFrom - event.detail.delta))` },
+    },
+  },
+};
+
+/**
+ * The call page's side drawer, shut until a bar button opens it: the transcript, with its name and
+ * the way to take it away in its own header, and the call's Feed under it, which scrolls by itself so
+ * the header and the stage beside it never move; or the interpretation panel's own body. The
+ * transcript only beside the stage: without it the page's middle is that same Feed.
+ */
+export const callDrawer = (callId: string, inThisCall: string): SchemaNode => ({
+  type: '$if',
+  props: {
+    condition: { $: `local.drawer == 'interpretation' || (local.drawer == 'transcript' && ${inThisCall})` },
+    then: {
+      type: 'Row',
+      props: { height: '100%', minHeight: '0', flexShrink: '0', position: 'relative' },
+      children: [
+        drawerEdge,
+        {
+          type: 'Column',
+          props: {
+            width: { $: `${DRAWER_WIDTH} + 'px'` },
+            minHeight: '0',
+            overflow: 'hidden',
+            borderLeft: '1px solid border',
+          },
+          children: [
+            {
+              type: '$if',
+              props: {
+                condition: { $: `local.drawer == 'interpretation'` },
+                then: { type: '$part', props: { id: 'transcribe.interpretation' } },
+                else: {
+                  type: 'Column',
+                  props: { flex: '1', minHeight: '0', p: '300', gap: '300' },
+                  children: [
+                    panelHeader({ title: 'Transcript', aside: exportTranscriptButton(callId, 'sm') }),
+                    {
+                      type: 'Column',
+                      props: { flex: '1', minHeight: '0' },
+                      children: [{ type: '$part', props: { id: 'feed.callFeed', subject: { $: callId } } }],
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+});
+
 /**
  * A call, as its own page: what is being said and written in it.
  *
@@ -562,9 +660,7 @@ const toggleDrawer = (which: 'transcript' | 'interpretation'): SchemaProp => ({
 export const callPage: SchemaNode = {
   type: 'Column',
   props: { width: '100%', height: '100%', bg: 'page' },
-  // Which side drawer is open: 'transcript', 'interpretation', or '' for none. In the address (`?drawer=`), so
-  // the call's tree rows can open the page with one open, and a reload keeps it.
-  $localState: { drawer: { type: 'string', initial: '', syncParam: 'drawer' } },
+  $localState: DRAWER_STATE,
   $queries: {
     callRecord: { entity: 'CollectionBlock', where: { id: { $: CALL_ID } }, limit: 1, when: { $: CALL_ID } },
   },
@@ -605,41 +701,7 @@ export const callPage: SchemaNode = {
             },
           ],
         },
-        /*
-          The side drawer, shut until a bar button opens it: the transcript (the call's Feed) or the
-          interpretation panel's own body. Scrolls by itself so the stage beside it never moves.
-        */
-        {
-          type: '$if',
-          props: {
-            // The transcript only beside the stage: without it the page's middle is that same Feed.
-            condition: { $: `local.drawer == 'interpretation' || (local.drawer == 'transcript' && ${IN_THIS_CALL})` },
-            then: {
-              type: 'Column',
-              props: {
-                width: '400px',
-                flexShrink: '0',
-                minHeight: '0',
-                overflowY: 'auto',
-                borderLeft: '1px solid border',
-              },
-              children: [
-                {
-                  type: '$if',
-                  props: {
-                    condition: { $: `local.drawer == 'interpretation'` },
-                    then: { type: '$part', props: { id: 'transcribe.interpretation' } },
-                    else: {
-                      type: 'Column',
-                      props: { flex: '1', minHeight: '0', p: '300' },
-                      children: [{ type: '$part', props: { id: 'feed.callFeed', subject: { $: CALL_ID } } }],
-                    },
-                  },
-                },
-              ],
-            },
-          },
-        },
+        callDrawer(CALL_ID, IN_THIS_CALL),
       ],
     },
   ],

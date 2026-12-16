@@ -36,7 +36,7 @@ import {
 import type { LivePage, LiveQuery } from '@we/query';
 import { applyStarterRecords, linkSpaceRelations, type SpaceStarter, starterSettings } from '@we/schema-shared';
 
-import { spaceStarterChoices } from '../../bundles/bundleStarter';
+import { addableBundles as listAddableBundles, spaceStarterChoices } from '../../bundles/bundleStarter';
 import { installBundleWorkflows } from '../../bundles/installWorkflows';
 import { setUpForApp } from '../../bundles/setUpForApp';
 import { datasetAddressedBy, datasetOfHandle, handleDatasetId } from '../../datasetIdentity';
@@ -364,6 +364,8 @@ export function createSpaceList(deps: SpaceListDeps) {
   );
   // The starters themselves stay in the store: a template chooses one by id and never handles records.
   const starterChoices = memo(() => starterChoiceList().map(({ starter: _starter, ...option }) => option));
+  /** The built-in bundles the create dialog offers to add beside the starter. */
+  const addableBundles = memo(() => listAddableBundles(seedBundlePieces));
   /** The choice a create applies — the default for none, and a refusal for one that is not offered. */
   const chosenStarterChoice = (id: string | undefined) => {
     const choices = starterChoiceList();
@@ -779,6 +781,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     sharing?: string,
     server?: string,
     starterId?: string,
+    alsoAdd: string[] = [],
   ): Promise<string | undefined> {
     const lifecycle = session.lifecycle();
     if (!lifecycle) return undefined;
@@ -790,6 +793,11 @@ export function createSpaceList(deps: SpaceListDeps) {
       // rather than quietly swapped for the default.
       const choice = chosenStarterChoice(starterId);
       const starter = choice.starter;
+      const offered = addableBundles();
+      const bundlesToAdd = [...new Set(alsoAdd)].map((id) => {
+        if (!offered.some((bundle) => bundle.id === id)) throw new Error(`${id} is not something a new space can add.`);
+        return id;
+      });
       // Sharing follows in the background, so a server it would refuse is caught here, before a
       // space exists that could then only be left unshared.
       if (access === 'shared' && server && !parseServerUrl(server)) {
@@ -879,6 +887,7 @@ export function createSpaceList(deps: SpaceListDeps) {
       await whenListed(spaceRef.id);
       // Before sharing, so a member who joins finds the app's record types already there.
       if (choice.bundleId) await setUpNewSpaceForApp(choice.bundleId, spaceRef.id, spaceHandle);
+      for (const bundleId of bundlesToAdd) await setUpNewSpaceForApp(bundleId, spaceRef.id, spaceHandle);
 
       // Space.create returns relations unhydrated, so the listing is given avatarData,
       // coverImageData and locationData directly rather than reading them back from spaceRecord.
@@ -1266,6 +1275,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     | 'sharingOptions'
     | 'defaultSharing'
     | 'starterChoices'
+    | 'addableBundles'
     | 'createSpace'
     | 'shareSpace'
     | 'joinSpace'
@@ -1286,6 +1296,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     sharingOptions,
     defaultSharing,
     starterChoices,
+    addableBundles,
     createSpace,
     shareSpace,
     joinSpace,

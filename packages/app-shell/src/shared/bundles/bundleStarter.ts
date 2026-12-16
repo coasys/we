@@ -17,7 +17,8 @@ export interface StarterFacts {
   /** The app in use — its `source` says which bundle it came in, if any. */
   app: Pick<TemplateSchema, 'source'> | undefined;
   /** The bundles the seed builds in. */
-  builtIn: readonly Pick<BundlePieces, 'bundleId' | 'name' | 'brand' | 'starters' | 'recordTypes' | 'workflows'>[];
+  builtIn: readonly (Pick<BundlePieces, 'bundleId' | 'name' | 'brand' | 'starters' | 'recordTypes' | 'workflows'> &
+    Partial<Pick<BundlePieces, 'icon'>>)[];
   /** The seed's own starters. */
   seed: readonly SpaceStarter[] | undefined;
 }
@@ -44,7 +45,8 @@ export interface StarterChoice {
 /**
  * Everything a new space can start with, the one it gets by default first: the app's starters when
  * the app in use came in a built-in bundle that brings some, otherwise the deployment's, then an
- * empty space — unless one of them already starts the space on a blank template of its own.
+ * empty space — unless one of them already starts the space on a blank template of its own. A bundle
+ * with no starter of its own is not among them: it is one to add beside the choice (`addableBundles`).
  */
 export function spaceStarterChoices(facts: StarterFacts): StarterChoice[] {
   const bundleId = facts.app?.source?.bundle;
@@ -85,6 +87,33 @@ export function spaceStarterChoices(facts: StarterFacts): StarterChoice[] {
       starter: undefined,
     },
   ];
+}
+
+/** A built-in bundle a new space can be set up for beside what it starts with. */
+export interface AddableBundle {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  /** What it brings, counted — "1 record type · 1 workflow". */
+  includes: string;
+}
+
+/**
+ * The built-in bundles a person can tick to add in the create dialog: those that bring record types or
+ * workflows and no starter of their own (Project management). One with a starter is reached through
+ * that starter, which is what sets a space up for it. Each installs as "Set up a space…" would.
+ */
+export function addableBundles(builtIn: StarterFacts['builtIn']): AddableBundle[] {
+  return builtIn
+    .filter((bundle) => !bundle.starters?.length && (bundle.recordTypes.length > 0 || bundle.workflows.length > 0))
+    .map((bundle) => ({
+      id: bundle.bundleId,
+      name: bundle.name,
+      description: 'Set up with its shapes, flows and views.',
+      icon: bundle.icon ?? 'package',
+      includes: appIncludes(bundle.recordTypes.length, bundle.workflows.length),
+    }));
 }
 
 /** The app's record types and workflows, as an includes line counts them. */
