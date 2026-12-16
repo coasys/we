@@ -54,7 +54,10 @@ switch in the app.
 
 So a staging app and a production app install side by side on one device and
 share no data: not the executor's folder, not the webview's, not the master
-key. The identity store each network uses comes from the ad4m executor the
+key. Two exceptions: the iOS project still states one bundle id
+(`org.coasys.app`) for both networks, so only one iOS app installs per device;
+and `WE_AD4M_DATA_PATH`, when set, replaces the executor folder of every
+network, so give each network's app its own value. The identity store each network uses comes from the ad4m executor the
 build bundles; ad4m's `scripts/build-we.sh` sets `WE_NETWORK` from that
 executor's seed (see [ad4m-and-deploys.md](../contributing/ad4m-and-deploys.md)).
 The Electron app gives the custody sidecar `--network` from the generated

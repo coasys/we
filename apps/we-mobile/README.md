@@ -1,7 +1,7 @@
 # Coasys phone app (`apps/we-mobile`)
 
-WE on a phone: `org.coasys.app`, shown as "Coasys" (a debug build: `org.coasys.app.debug`, "Coasys
-Dev"). A Capacitor 8 shell around WE's web build for the
+WE on a phone: `org.coasys.app`, shown as "Coasys" (a staging build: `org.coasys.app.staging`,
+"Coasys Staging"; a debug build adds `.debug` and " Dev"). A Capacitor 8 shell around WE's web build for the
 Coasys seed (`apps/we-web/dist`), copied unchanged. It runs in the platform WebView and reaches its
 executor with the WebView's own `WebSocket` and `fetch`, the same way it does in a browser. Nothing
 is replaced or patched in.
@@ -472,8 +472,9 @@ cd android && ./gradlew :app:testDebugUnitTest assembleDebug
 
 The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Every debug build is
 signed with the checked-in `android/app/debug.keystore`, so a new APK installs over an older one and
-keeps its data. A debug build is its own app, the seed's id with `.debug` (`org.coasys.app.debug`),
-named "Coasys Dev": it installs beside the release app and never over it.
+keeps its data. A debug build is its own app, the network's id with `.debug` (`org.coasys.app.staging.debug`
+by default, `org.coasys.app.debug` with `WE_NETWORK=production`): it installs beside the release
+app and never over it.
 
 **A debug APK must never reach a real person.** Its key is in the repository, so anyone can sign an
 update with it, and Android hands an update the app's data and user ID: that update could unseal the
@@ -515,7 +516,7 @@ fails.)
 
 ```sh
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n org.coasys.app.debug/org.coasys.app.MainActivity
+adb shell am start -n org.coasys.app.staging.debug/org.coasys.app.MainActivity
 ```
 
 The emulator needs a system image whose WebView is at least the floor (below). An Android 11 image
@@ -557,8 +558,9 @@ node scripts/cdp-eval.mjs "location.href"
 node scripts/cdp-eval.mjs --page error.html "document.body.innerText"
 ```
 
-The script drives the debug build, `org.coasys.app.debug`; `--app org.coasys.app` drives a release
-build.
+The script drives the debug build of the network's app (`org.coasys.app.staging.debug` by default,
+`org.coasys.app.debug` with `WE_NETWORK=production`); `--app org.coasys.app.staging` drives a
+staging release build.
 
 ## The WebView floor
 
