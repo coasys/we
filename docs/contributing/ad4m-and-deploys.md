@@ -10,7 +10,9 @@ where each build goes, and how a release is made.
 the Netlify previews, `dev` and production sites, the desktop release on a `v*` tag
 (`electron-package.yaml`), the phone app's CI (`phone-app.yaml`), the `@we/agent-tools` release
 (`agent-tools-release.yaml`), the ad4m pin bot (`bump-ad4m.yaml`) and the live tests
-(`ad4m-live.yaml`). Everything below that does not say "ad4m builds" describes this pipeline.
+(`ad4m-live.yaml`). Two of these build the Coasys seed instead: the phone app's CI runs `pnpm build:coasys`
+(`seeds/coasys.seed.json`), and the live tests' spaces job uses it too. Everything below that does
+not say "ad4m builds" describes this pipeline.
 
 **ad4m also builds the Coasys app, and only that.** ad4m pins one WE commit in its `we.ref` file,
 fetches WE in the jobs that build it, and builds it with `seeds/coasys.seed.json` against the SDK,
@@ -26,7 +28,9 @@ The two share no release, tag or Netlify site. WE only offers the inputs ad4m's 
 
 **Every WE build made from this repository uses the ad4m its root `package.json` pins.** The preview,
 CI, the live tests and the desktop executor all come from that one ad4m commit, so they cannot
-disagree. A build ad4m makes of the Coasys app does not use the pin: it replaces the two packages with
+disagree. The exception is a manual `electron-package` run with `ad4m_ref` set: it packages the
+executor of that ref, which is not compared with the pin, so that artifact was not tested with the
+executor it carries. A build ad4m makes of the Coasys app does not use the pin: it replaces the two packages with
 the ones in its own tree.
 
 The pin is a promise: "this WE was built and tested against this ad4m". Merging the PR that set it
@@ -72,7 +76,11 @@ against — the kind of pin, and its commit. The page logs the same line to the 
 
 ## How a WE change reaches a release
 
-1. The WE PR merges into `dev`, with its live tests (`ad4m-live.yaml`) run on the PR.
+1. The WE PR merges into `dev`. Its live tests (`ad4m-live.yaml`) run on the PR only when it changes
+   a path the workflow lists (`packages/backend-system`, `packages/entities`, `package.json`, the
+   executor scripts, and the module, app-shell, web, e2e and Coasys-seed paths for the calls job); a
+   change elsewhere, such as `packages/query`, skips them. Run the workflow by hand from the Actions
+   tab, or `pnpm verify:ad4m` locally, for such a change.
 2. WE's own releases come from here: `dev` deploys to `dev--coasys-we.netlify.app`, and a release is
    made as in [Releasing](#releasing).
 3. The Coasys app gets it later: ad4m's bump PR moves `we.ref` to `dev`'s head, ad4m's CI builds every

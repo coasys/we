@@ -95,7 +95,11 @@ built for Android with uniffi bindings:
   the detail `unreachable`, or `http <status>` for a 5xx or an unreadable failure) the match screen says so, with the same notice field the
   no-hardware warning uses. On iOS (`ClaimPoll`) a claim whose POST got no answer is sent again by
   `waitJoined` before it polls (the same bytes are a repeat to the store, not a second claim), a wait
-  stays with the offer it began with, and each request and pause is held to what is left of `seconds`.
+  stays with the offer it began with, and each backoff pause is held to what is left of `seconds`. A request may run up to five seconds
+  past it (`ClaimPoll.slack`), so a stalled GET with one second left can take six. A 5xx or 429
+  answer is backed off like a failed request. The unsent claim lives only in memory: after the app
+  quits, the join is made again. A wait whose claim was cancelled or replaced, even while its last
+  request was out, ends as `NoClaim`.
 - **Key login.** Once the phone has joined and has an executor to log in to, the connection choice
   offers it, and WE logs in there with the device key (`user.sessionChallenge` → a signed statement →
   `user.loginWithKey`), and renews the session five minutes before
@@ -125,13 +129,16 @@ built for Android with uniffi bindings:
 The device key once had no screens of its own (the identity page, below, is how a person does it
 now). The hosts are the localStorage list `we-phone/hosts` (Settings → Devices writes it); `we-phone/key-host` (an http(s) URL; Settings adds `https://` only, an `http://` loopback one is for a debug build) still counts as a host; the
 plugin's calls can still be driven from DevTools. Each call names the document that is to get the
-answer (`CallerDelivery`, below), so set the page's mark once and pass it:
+answer (`CallerDelivery`, below), and `create`, `join` and `waitJoined` are the identity page's
+alone, so open `/mobile/identity.html` in the app and run every command against it with `--page`
+(without it the first page is used, which may be the main one and answers `NotAllowed`). Set the
+page's mark once and pass it:
 
 ```sh
-node scripts/cdp-eval.mjs "window.__weDeviceKeyDocument ??= '0'.repeat(32)"
-node scripts/cdp-eval.mjs "JSON.stringify(await Capacitor.Plugins.DeviceKey.create({document: window.__weDeviceKeyDocument}))"
-node scripts/cdp-eval.mjs "JSON.stringify(await Capacitor.Plugins.DeviceKey.join({link: '<offer link>', hint: 'My phone', document: window.__weDeviceKeyDocument}))"
-node scripts/cdp-eval.mjs "JSON.stringify(await Capacitor.Plugins.DeviceKey.waitJoined({seconds: 120, document: window.__weDeviceKeyDocument}))"
+node scripts/cdp-eval.mjs --page identity.html "window.__weDeviceKeyDocument ??= '0'.repeat(32)"
+node scripts/cdp-eval.mjs --page identity.html "JSON.stringify(await Capacitor.Plugins.DeviceKey.create({document: window.__weDeviceKeyDocument}))"
+node scripts/cdp-eval.mjs --page identity.html "JSON.stringify(await Capacitor.Plugins.DeviceKey.join({link: '<offer link>', hint: 'My phone', document: window.__weDeviceKeyDocument}))"
+node scripts/cdp-eval.mjs --page identity.html "JSON.stringify(await Capacitor.Plugins.DeviceKey.waitJoined({seconds: 120, document: window.__weDeviceKeyDocument}))"
 node scripts/cdp-eval.mjs "(localStorage.setItem('we-phone/key-host', 'http://127.0.0.1:<port>'), location.reload())"
 ```
 

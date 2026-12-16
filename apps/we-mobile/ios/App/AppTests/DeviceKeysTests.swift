@@ -22,7 +22,7 @@ final class DeviceKeysTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        server.stop()
+        server?.stop()
         stores.forEach { $0.delete() }
         stores = []
         try FileManager.default.removeItem(at: dir)
@@ -212,6 +212,7 @@ final class DeviceKeysTests: XCTestCase {
         reachable = true
         _ = try poll.wait(seconds: 3)
         XCTAssertEqual(asks.map(\.method).prefix(2), ["POST", "POST"])
+        guard asks.count > 2 else { return XCTFail("the wait asked \(asks.count) times, not the resend and a poll") }
         XCTAssertEqual(asks[1].url, claim.claimUrl)
         XCTAssertEqual(asks[1].body, claim.body)
         XCTAssertTrue(asks.dropFirst(2).allSatisfy { $0.method == "GET" })
@@ -262,11 +263,98 @@ final class DeviceKeysTests: XCTestCase {
             uptime: { clock.now })
 
         guard case .waiting = try poll.wait(seconds: 3) else { return XCTFail("the store never answered") }
-        XCTAssertEqual(asks.count, 1)
+        guard asks.count == 1 else { return XCTFail("the wait asked \(asks.count) times, not once") }
         XCTAssertTrue(asks[0].url.hasSuffix("&wait=3"), asks[0].url)
         XCTAssertEqual(asks[0].deadline, 3 + ClaimPoll.slack)
         XCTAssertEqual(sleeps, [0.5])
     }
+
+    /// A store that answers 503 at once is not asked again at once.
+    func testABusyStoreIsAskedAgainAfterTheBackoff() throws {
+        let keys = try deviceKeys()
+        _ = try pendingClaim(keys)
+        let clock = Clock()
+        var asks = 0
+        var sleeps: [TimeInterval] = []
+        let poll = ClaimPoll(
+            keys: keys,
+            post: { _, _, _ in throw StoreHttp.Failure("unused") },
+            get: { _, _ in
+                asks += 1
+                return StoreHttp.Answer(status: 503, headers: [], body: Data())
+            },
+            sleep: { sleeps.append($0); clock.now += $0 },
+            uptime: { clock.now })
+
+        guard case .waiting = try poll.wait(seconds: 3) else { return XCTFail("a busy store does not answer") }
+        XCTAssertEqual(asks, 3)
+        XCTAssertEqual(sleeps, [1, 1, 1])
+    }
+
+    /// A cancel that overlaps the last request, which then fails, still ends the wait as a missing claim.
+    func testACancelDuringTheLastFailedRequestEndsTheWaitAsNoClaim() throws {
+        let keys = try deviceKeys()
+        _ = try pendingClaim(keys)
+        let clock = Clock()
+        let poll = ClaimPoll(
+            keys: keys,
+            post: { _, _, _ in throw StoreHttp.Failure("unused") },
+            get: { _, _ in
+                clock.now += 3
+                try keys.cancelClaim()
+                throw StoreHttp.Failure("down")
+            },
+            sleep: { clock.now += $0 },
+            uptime: { clock.now })
+
+        XCTAssertThrowsError(try poll.wait(seconds: 3)) { XCTAssertTrue($0 is ClaimPoll.NoClaim, "\($0)") }
+    }
+
+    /// A cancelled join's POST that fails late does not replace the retry data of the join after it.
+    func testALateFailureOfAnOlderJoinLeavesTheNewerClaimsRetryData() throws {
+        let keys = try deviceKeys()
+        let first = try pendingClaim(keys)
+        let clock = Clock()
+        var asks: [Ask] = []
+        var second: (offerId: String, claimUrl: String, body: String)?
+        var posts = 0
+        var poll: ClaimPoll!
+        poll = ClaimPoll(
+            keys: keys,
+            post: { url, json, deadline in
+                asks.append(Ask(method: "POST", url: url, body: json, deadline: deadline))
+                posts += 1
+                if posts == 1 {
+                    // While the first POST is out, the first claim is cancelled and another joined,
+                    // and that one's POST fails first.
+                    try keys.cancelClaim()
+                    let other = self.offerString(Self.storeURL)
+                    let prepared = try keys.prepareClaim(link: "https://coasys.id/o#\(other.text)", hint: "Test phone")
+                    second = (prepared.offerId, prepared.claimUrl, prepared.body)
+                    _ = try poll.join(offerId: prepared.offerId, claimUrl: prepared.claimUrl, body: prepared.body)
+                    throw StoreHttp.Failure("late")
+                }
+                if posts == 2 { throw StoreHttp.Failure("down") }
+                clock.now += 1
+                return StoreHttp.Answer(status: 503, headers: [], body: Data())
+            },
+            get: { url, deadline in
+                asks.append(Ask(method: "GET", url: url, body: nil, deadline: deadline))
+                clock.now += 1
+                return StoreHttp.Answer(status: 503, headers: [], body: Data())
+            },
+            sleep: { clock.now += $0 },
+            uptime: { clock.now })
+
+        _ = try poll.join(offerId: first.offerId, claimUrl: first.claimUrl, body: first.body)
+        guard let second else { return XCTFail("the second join never ran") }
+        _ = try poll.wait(seconds: 3)
+        guard asks.count >= 3 else { return XCTFail("the wait asked \(asks.count) times") }
+        XCTAssertEqual(asks[2].method, "POST")
+        XCTAssertEqual(asks[2].body, second.body)
+    }
+
+    /// A claim whose POST got no answer is still sent by a wait after the app was quit and opened again.
 
     func testSeedsSealedByOneKeychainKeyDoNotOpenUnderAnother() throws {
         let keys = try deviceKeys()

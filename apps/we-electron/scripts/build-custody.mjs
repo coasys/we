@@ -88,6 +88,11 @@ async function buildPinned() {
   return cached;
 }
 
+/** Removes a sidecar an earlier run staged, so a refused build input never leaves another binary to start. */
+export function removeStaged(out = OUT) {
+  rmSync(out, { force: true });
+}
+
 async function main() {
   const soft = process.argv.includes('--soft');
   if (process.platform === 'win32') {
@@ -106,6 +111,8 @@ async function main() {
     console.log(`[build-custody] ${OUT} (${checkout && !prebuilt ? `from ${checkout}` : built})`);
   } catch (error) {
     if (soft) {
+      // main.js starts whatever is at OUT; an earlier build's binary is not the one asked for.
+      removeStaged();
       console.warn(
         `[build-custody] The custody sidecar did not build (${error.message}); the app starts with identity off.`,
       );
