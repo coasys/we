@@ -1,7 +1,7 @@
 # @we/editor
 
-WE's template and theme editing surface — the visual overlay, the design toolbar, the panel dock, and
-the inspector/code/theme panels.
+WE's template and theme editing surface — the visual overlay, the editing bar, and the
+inspector, code and theme panels.
 
 ## Embeddable
 
@@ -9,13 +9,19 @@ The editor reaches its host **entirely** through `EditorHost`. It imports no bac
 nothing from WE's shell:
 
 ```ts
-import { EditorHostProvider, DesignToolbar, RightPanelContainer } from '@we/editor';
+import { mountTemplateEditor } from '@we/editor';
 
-<EditorHostProvider value={{ template, theme, session, identity, images }}>
-  <DesignToolbar />
-  <RightPanelContainer />
-</EditorHostProvider>
+const dispose = mountTemplateEditor(document.getElementById('editor')!, { host });
+// …later
+dispose();
 ```
+
+`host` is an `EditorHost`. The call takes a DOM element, so an application in any framework can use it, and
+the function it returns unmounts the editor and releases its subscriptions. It draws the editing bar;
+`overlay: true` adds the selection overlay. The panels (`InspectorPanel`, `CodePanel`, `ThemePanel`) are
+exported for the application to place itself.
+[`standaloneEditorHost.ts`](../../apps/playgrounds/solid/portable-ui-slice/src/standaloneEditorHost.ts) in
+the portable slice playground is a complete `EditorHost` built from plain signals.
 
 An application supplies those ports from whatever state it already has. WE forwards its stores
 (`EditorHostAdapter`); a third-party app forwards its own; a test forwards plain signals.
@@ -47,16 +53,13 @@ outgrows template editing.
 
 ## Geometry
 
-The panel dock pins to whichever element `mountTemplateEditor` was given
-(`positioning: 'container'`, the default), or to the window (`positioning: 'viewport'`). WE's shell
-uses the viewport default — its dock runs the full height of the screen and the shell offsets its own
-content viewport to make room.
+**The editing bar sits at the top right of the window**, wherever the editor is mounted. A host that draws
+its own chrome there moves the bar by setting `--we-chrome-top`, `--we-chrome-right` and
+`--we-chrome-rail-width`, as WE's shell does; `editingBar: false` leaves it out.
 
-Opt-in rather than inferred. Always using `absolute` and expecting the host to supply a positioned
-ancestor would silently drop the dock against the window in any host that has none — a layout that
-looks _nearly_ right, which is the worst kind of wrong. `mountTemplateEditor` also sets
-`position: relative` on the element it is given when needed, so the default works without further
-setup.
+`mountTemplateEditor` has a `positioning` option. With `'container'`, the default, it sets
+`position: relative` on the element it is given when that element has no position of its own, which is
+what keeps the overlay inside it. The option does not move the editing bar.
 
 **The selection overlay needs nothing.** It reads viewport rects via `getBoundingClientRect` — twelve
 times, which reads as viewport coupling and has twice been reported as such — but eleven of those are
@@ -66,8 +69,7 @@ twelfth is a cursor-tracking drag ghost appended to `document.body`, which is _s
 viewport coordinates.
 
 It is off by default in `mountTemplateEditor` only because it draws _over_ the template, which an
-application mounting the editor beside its content does not want. `tests/geometry.test.ts` pins the
-property so the next grep gets an answer rather than an inference.
+application mounting the editor beside its content does not want.
 
 ## The session: `./session`
 

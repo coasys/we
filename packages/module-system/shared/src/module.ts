@@ -525,7 +525,10 @@ export interface ModuleEmbed {
 /** Entity types this module owns, declared rather than written against a backend. */
 export interface ModuleEntities {
   manifest: EntityManifest;
-  /** Explicit predicate bindings, keyed `"Entity.property"` — for adopting data written under another name. */
+  /**
+   * Explicit predicate bindings, keyed `"Entity.property"` — for sharing a core word
+   * (`'Poll.question': 'we://title'`), or adopting data written under another name.
+   */
   predicates?: Record<string, string>;
   /**
    * Which dataset these install into. Omit for `'space'`. `'agent'` installs them into the agent's
@@ -541,9 +544,10 @@ export interface ModuleEntities {
  */
 export interface ModuleContributions {
   /**
-   * Durable entity types. Predicates are minted under `we://module/<id>/<property>`, with core
-   * vocabulary reused where the property name matches; the registry refuses anything minted outside
-   * that subtree, because a predicate mistake silently orphans data rather than failing.
+   * Durable entity types. Every property is minted under `we://module/<id>/<property>`, whatever its
+   * name; sharing a core word is explicit, through {@link ModuleEntities.predicates}. Of that map the
+   * registry refuses another module's subtree and unknown schemes. It does not check that a flat
+   * `we://<word>` is a real core predicate, and a wrong one silently orphans data rather than failing.
    */
   entities?: ModuleEntities;
   /**
@@ -614,7 +618,7 @@ export interface ModuleDefinition {
    * imports a framework. Members are private to the module's own chrome unless marked with
    * `deps.state` or `deps.action` — see `store.ts`.
    *
-   * Omit it for a module whose declaration is the whole of it. The notes module is one.
+   * Omit it for a module whose declaration is the whole of it. The graph module is one.
    */
   createStore?: (deps: ModuleStoreDeps) => ModuleStore;
 }

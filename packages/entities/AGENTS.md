@@ -23,7 +23,7 @@ Available data models for $query and store data:
 
 A `json` field holds a structured value — a list or an object, read and written as one, never as
 text to parse — and is not a queryable value. The space settings among them (`Space.enabledViews`,
-`Space.moduleSettings`, …) are read through the spaceStore members that resolve them. `TextBlock.marks` is the
+`Space.moduleSettings`, …) are read through the members that resolve them (`navigation.viewNav`, `spaceSettings.myModuleSettings`). `TextBlock.marks` is the
 one worth knowing: it holds inline structure over `text` as standoff annotations — a list of
 `{ start, end, type, ...data }` ranges, offsets in Unicode **code points** — with types `strong`,
 `em`, `underline`, `strike`, `code`, `link` (`href`), `nodeLink` and `mention` (`did`). A block
@@ -528,13 +528,13 @@ person. onSuccess reads what it returns as result. A refusal reaches onRefused w
 (said for the person) and result.why (notFound, not-permitted, a check the operation names, …), and
 the person is told in a toast either way.
 
-An operation that writes is a write for the rule above: it runs only when somebody asked for it.
+An operation that writes runs only when somebody asked for it: from a handler, never on load.
 One that deletes or takes records out of a relation is confirmed by the host first, as
 record.delete is — do not put a confirmation of your own in front of it. A template reaches an
 operation only where it could make the same writes one at a time. One that writes a record of a
 type chosen when it is called (any record type, any block type) is judged on each call by the
 record it is handed: the same call may delete a post and be refused a task state, failing with
-result.code notGranted.
+result.why notGranted.
 
 To show what an operation would write while somebody is still choosing (a colour under the
 pointer, a value while a slider moves), PREVIEW it: the same call with { "preview": "<key>" } as
@@ -991,7 +991,7 @@ const space = await Space.create(perspective, {
   uuid: crypto.randomUUID(),
   name: 'My Space',
   description: 'A description',
-  visibility: 'public',
+  discovery: 'listed',
 });
 ```
 
@@ -1027,12 +1027,12 @@ await space.delete();
 
 **HasMany relations**
 ```ts
-await space.addLocations(locationBlock);     // add<RelationName>(instance)
-const locs = await space.getLocations();     // get<RelationName>()
-await space.removeLocations(locationBlock);  // remove<RelationName>(instance)
+await space.addTaskStates(taskState);        // add<RelationName>(instance or id)
+await space.removeTaskStates(taskState);     // remove<RelationName>(instance or id)
+await space.setTaskStates([first, second]);  // set<RelationName>(list) — replaces the whole relation
 ```
 
-Accessor names derive from the `@HasMany` property name: e.g. `locations` → `addLocations` / `getLocations` / `removeLocations`.
+Accessor names derive from the to-many relation's name in the manifest, for the relations its `methodRelations` lists: e.g. `taskStates` → `addTaskStates` / `removeTaskStates` / `setTaskStates`. There is no `get` accessor: the property holds the ids, and `include` (below) loads the records.
 
 **Anti-pattern — do not use:**
 ```ts
@@ -1050,7 +1050,7 @@ const space = await Space.create(perspective, { uuid: crypto.randomUUID(), name:
 
 ### Include / Projection Patterns
 
-Relations declared with `@HasMany` or `@HasOne` can be eagerly loaded or counted
+Relations declared in an entity's manifest can be eagerly loaded or counted
 in the same query using the `include` option on `findAll` / `findOne`.
 
 **Eager-load a relation (full instances)**
@@ -1102,7 +1102,7 @@ include: {
     from: 'signals',
     where: {
       signalTypeId: { $: "find(local.signalTypes, { slug: 'like' }).id" },
-      author: { $: 'me.did' },
+      author: { $: 'identity.ownDids' },
     },
     limit: 1,
   },

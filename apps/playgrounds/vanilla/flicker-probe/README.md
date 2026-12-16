@@ -28,16 +28,21 @@ This page fixes both.
 
 ## How to read it
 
-Six columns, identical in size, spacing and layout. They differ in exactly one thing each:
+Columns of buttons, identical in size, spacing and layout. Each isolates one thing:
 
-| Column                               | What it adds                                                     | What it means if the flicker is here                                                                                                                                           |
-| ------------------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `we-button` ghost                    | Lit, shadow DOM, DS state rules                                  | The explorer's scenario buttons exactly — the bug is in the design system                                                                                                      |
-| `we-button` + `hoverProps`           | The hover colour as a DS prop rather than from the variant       | The DS prop path specifically, not the variant styling                                                                                                                         |
-| plain `<button>`, 50ms ease-out      | Nothing. Bare CSS, same metrics, same transition                 | The browser, the compositor or the display — nothing WE can fix                                                                                                                |
-| plain `<button>`, `all 150ms ease`   | The design system's behaviour before this week, in bare CSS      | Duration/curve, independent of everything WE                                                                                                                                   |
-| plain `<button>`, `transition: none` | Nothing — the hover colour is simply on or off                   | **Not a transition artefact at all**, since there is no transition. The repaint itself, or the pointer losing and regaining the button                                         |
-| plain `<button>`, opaque rest colour | A fade between two solid colours instead of out of `transparent` | Rules transparency in or out: fading from `transparent` interpolates alpha and composites every frame against what is behind it, and this column is the only one that does not |
+| Column                                | What it isolates                                                                                                           |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `we-button`, ghost                    | The explorer's scenario buttons exactly: Lit, shadow DOM, the design system's state rules                                  |
+| ghost + `hoverProps`                  | The hover colour set as a design-system prop rather than taken from the variant                                            |
+| ghost, background only                | Ghost's own hover colour without the text-colour change that comes with it                                                 |
+| ghost, background and text            | The ghost variant's defaults written out on the instance. Against the column above, the text colour is the only difference |
+| plain `<button>`, `transition: none`  | No animation at all. A flicker here is the repaint itself, or the pointer losing and regaining the button                  |
+| plain `<button>`, fades in, snaps out | No trailing fade-out. Clean here means the flicker is in the fade-out                                                      |
+| plain `<button>`, background and text | The same timing with the text colour changing too, as ghost's does                                                         |
+| plain `<button>`, no text             | The same fade with nothing to rasterise. Clean here means the effect is in how text is drawn over a changing backdrop      |
+
+The columns that answered their question and were taken out are under
+[Retired columns](#retired-columns).
 
 Wherever it appears, every layer absent from that column is eliminated. And there is no framework on
 this page at all — so if the flicker reproduces here, Solid is not involved; if it reproduces only in

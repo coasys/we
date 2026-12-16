@@ -140,8 +140,8 @@ Two things to know before reaching for any of them:
   `overflow: hidden` box — a no-op for height, and not a no-op for anything that needs to escape
   it. Check what the component does in the mode you are collapsing INTO rather than assuming.
 - **This is not the same as deduplicating a fragment.** A fragment called ten times produces ten
-  copies because a tree cannot name a shape and point at it; that is the data model, and nothing
-  you write here fixes it. This rule is only about one `$if` saying the same thing twice.
+  copies, unless the shape is put in the template's `$defs` and each place points at it with `$ref`.
+  This rule is only about one `$if` saying the same thing twice.
 
 `pnpm --filter @we/schema-shared size-audit` reports both, separately — a branch pair that shares
 content, and a shape that merely recurs.
@@ -214,7 +214,7 @@ site so the omission reads as a decision rather than an oversight.
 
 ## Panels open with `panelShell`
 
-Anything rendered as a docked panel — a module's `docks` node, a template's `meta.panels` body —
+Anything rendered as a docked panel — a module's `panels` node, a template's `meta.panels` body —
 opens with `panelHeader` or `panelShell` from `@we/schema-kit`, and names regions inside itself with
 `sectionLabel`. The host's titlebar draws no text, so the name is the panel's to draw; it is not the
 panel's to design, and seventeen of them had arrived at five treatments before the fragment existed.

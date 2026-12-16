@@ -133,7 +133,9 @@ Shaping your own environment is worth little if every community has to discover 
 
 ### A marketplace for everything
 
-From a single design token to a complete governance system, everything is shareable through the same **module marketplace**. Install a theme, a block type, or an entire economics layer with the same mechanism.
+Templates, themes, views and whole apps can be shared and installed today, from people you have never met, because they are data and not code.
+
+The direction is for more to travel the same way, from a kind of content to the rules a community governs itself by. Anything that has to run code is different: it is merged into WE, or chosen by whoever runs a deployment, because installing it means trusting its author. ([What can be shared, and how](./docs/architecture/module-marketplace.md).)
 
 ### Forking is a first-class act
 
@@ -198,7 +200,7 @@ Plus **feature modules** that install into any community: the **graph engine** (
 2. **AD4M** — ontological layer for data, meaning and agent coordination (how data flows and connects)
 3. **Holochain** — trust, validation, and eventually economics (how agreements are enforced)
 
-It runs everywhere through platform adapters — **Web** (zero install), **Electron** (Linux, macOS, Windows), **Tauri** (lightweight Rust desktop). One codebase, one seed file, all platforms.
+It runs everywhere through platform adapters — **Web** (zero install), **Electron** (desktop: Linux today, with macOS builds paused and Windows not supported yet), and an **Android** phone app. A Tauri desktop app is maintained, but not fully tested or offered to users; Electron is the supported desktop app. One codebase, one seed file.
 
 ---
 
@@ -216,7 +218,7 @@ It runs everywhere through platform adapters — **Web** (zero install), **Elect
 
 - A better date picker element → every app that uses dates improves
 - A kanban board widget → any template can drag it in
-- A new governance module → every community can install it
+- A new governance module → every deployment that includes it can offer it to its communities
 
 Start small, compose upward.
 
@@ -226,7 +228,7 @@ Start small, compose upward.
    accepts a contribution into, and routes what you want to build to the one it belongs in
 2. Explore the [design system](./packages/design-system) — the token → primitive → component → widget hierarchy, and the fragments and templates composed from it
 3. Check the [schema-system](./packages/schema-system) for how schemas drive UI generation
-4. Look at [Flux](https://github.com/juntofoundation/flux) as the reference application built on WE
+4. Look at real ones: the [Coasys app](./packages/templates/cartridges/src/coasys), a whole app as data, and the [Workshop template](./packages/templates/showcase/src/WorkshopTemplate.schema.ts)
 5. Read the [Seed System](./docs/getting-started/seed-system.md) to see how modules compose into deployable apps
 6. See [Codebase Map](./docs/architecture/codebase-map.md) for how the codebase is structured
 

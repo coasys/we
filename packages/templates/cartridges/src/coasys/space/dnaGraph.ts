@@ -182,7 +182,8 @@ const graph: SchemaNode = {
       { when: { 'data.across': true }, style: { width: 4 } },
     ],
     controls: ['zoom-in', 'zoom-out', 'fit'],
-    behaviours: ['pan-zoom', 'select'],
+    // `pan-zoom` last: it claims a press on the background, which `select` needs to clear the selection.
+    behaviours: ['select', 'pan-zoom'],
     onNodeClick: NODE_CLICK,
     // The cards are the page, so they are reached and pressed from the keyboard too.
     pressableCards: true,

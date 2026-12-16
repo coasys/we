@@ -51,7 +51,7 @@ array, a missing model).
 **If the list filters on a search box**, say so instead of claiming the space is empty:
 
 \`\`\`json
-{ "$": "local.searchText ? 'No posts match your search.' : \"This space doesn't have any posts.\"" }
+{ "$": "local.searchText ? 'No posts match your search.' : 'This space has no posts.'" }
 \`\`\`
 
 ### A list with its empty state — hoist the query so the count is readable
@@ -65,19 +65,26 @@ array, a missing model).
     {
       "type": "$if",
       "props": {
-        "condition": { "$": "count(local.postRows)" },
+        "condition": { "$": "answered(local.postRowsStatus)" },
         "then": {
-          "type": "Grid",
-          "props": { "columns": 1, "gap": "400", "width": "100%" },
-          "children": [
-            {
-              "type": "$each",
-              "props": { "items": { "$": "local.postRows" }, "as": "post" },
-              "children": [{ "type": "Card", "children": ["…"] }]
-            }
-          ]
+          "type": "$if",
+          "props": {
+            "condition": { "$": "count(local.postRows)" },
+            "then": {
+              "type": "Grid",
+              "props": { "columns": 1, "gap": "400", "width": "100%" },
+              "children": [
+                {
+                  "type": "$each",
+                  "props": { "items": { "$": "local.postRows" }, "as": "post" },
+                  "children": [{ "type": "Card", "children": ["…"] }]
+                }
+              ]
+            },
+            "else": { "…": "the empty state above" }
+          }
         },
-        "else": { "…": "the empty state above" }
+        "else": { "type": "we-skeleton", "props": { "height": "140px", "width": "100%" } }
       }
     }
   ]
@@ -86,7 +93,9 @@ array, a missing model).
 
 Hoisting into \`$queries\` rather than leaving the query on the \`$each\` is what makes the count
 readable from outside the loop, and it means one subscription answers both branches — so the
-placeholder and the grid can never disagree about how many rows there are.
+placeholder and the grid can never disagree about how many rows there are. \`answered(local.postRowsStatus)\`
+is false until that query answers: the skeleton holds until then, so the empty state only ever says
+"answered, and empty".
 
 ### Gate / prompt page — an icon, what this is, and what to do about it
 
@@ -131,8 +140,7 @@ Each keeps a gutter between itself and the edge of the screen, so a modal on a p
 edge-to-edge. Do **not** write \`"width": "100%"\` beside a \`"maxWidth"\` — that is what \`size\`
 replaced, and \`100%\` of a viewport-wide host is the viewport.
 
-Without a size, \`[part='base']\` shrink-wraps to its widest line of text: a short confirmation comes
-out too narrow to read and a wordy one too wide, from the same rule. \`width\`/\`maxWidth\` still
+Without a size it is \`md\`. \`width\`/\`maxWidth\` still
 override \`size\` for the rare modal that genuinely needs its own number.
 
 ### Confirm dialog
@@ -147,12 +155,12 @@ confirmModal({
   title: 'Archive this workflow?',
   body: 'Its records keep going through it; it is not offered for anything new.',
   confirmLabel: 'Archive',
-  confirm: { $invoke: 'ops.core.setWorkflowArchived', args: [{ workflow: { $: 'workflow.name' }, archived: true }] },
+  confirm: { $invoke: 'ops.core.setWorkflowArchived', args: [{ space: { $: 'spaceSettings.currentSpace.id' }, workflow: { $: 'workflow.name' }, archived: true }] },
 })
 \`\`\`
 
 **Never in front of a delete.** The host asks before a destructive action a space template runs
-— \`record.delete\`, \`recordStore.deleteRecords\`, \`ops.core.deleteRecords\` and the rest —
+— \`record.delete\`, \`ops.core.deleteRecords\`, \`ops.core.deleteRecords\` and the rest —
 in its own words, saying what goes with it. It does not ask before a delete of the space's content
 alone (cards, lines, notes, posts): a template may rewrite that content with no question already.
 Call one straight from the button. A dialog of your own
@@ -313,7 +321,7 @@ composed onto a canvas with its place — hands the tree to \`onSave\` as \`arg\
 (\`we-validate-schemas\` rejects \`onSave\` without \`onReady\`).
 
 **Taking a post back** is \`ops.core.deletePost\` with the post and its blocks, which needs no
-question: it removes only what the person wrote. It is refused (\`result.code\` is
+question: it removes only what the person wrote. It is refused (\`result.why\` is
 \`othersBuiltOnIt\`) when somebody else has replied to it, is on it, or reacted to something in it —
 then a moderator may delete it with \`ops.core.deleteRecords\`, which the host asks about. The kit's
 \`deletePost\` handler does both.
@@ -442,7 +450,7 @@ resolved once in the store so a template switches on one word. Add branches for 
 
 The \`$localState\` holding the display is a convenience: \`recordTypes.displays['Sighting']\` could be
 read in place each time. For a feed of *mixed* types, index by the row instead —
-\`recordTypes.displays[row.type]\` — and the same card draws every kind of record the space holds.
+\`recordTypes.displays[row.__subjectClass]\` — and the same card draws every kind of record the space holds.
 
 **A picture held by relation.** A community model carries its photo as a relation to an
 \`ImageBlock\` rather than as a string, so \`display.media\` is empty and \`display.mediaRelation\`
@@ -484,7 +492,7 @@ unresolved id does not widen it to every image in the space:
       "type": "AvatarStack",
       "props": {
         "avatars": { "$": "identity.memberDids.map(d, { image: find(identity.profiles, { did: d }).avatar, hash: d })" },
-        "max": 5, "size": "sm", "ring": "0 0 0 2px var(--we-ring-color)"
+        "max": 5, "size": "sm"
       }
     },
     {

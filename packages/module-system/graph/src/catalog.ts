@@ -68,7 +68,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           name: 'contains',
           type: 'string[]',
           description:
-            'Types the canvas may hold beyond whatever its placements name — read together, in one query. Defaults to the block vocabulary; anything *placed* is loaded whether or not it is listed.',
+            'Types the canvas may hold beyond whatever its placements name — read together, in one query. Defaults to ["CollectionBlock"]; anything *placed* is loaded whether or not it is listed.',
         },
         { name: 'via', type: 'string', description: 'Relation holding the contents. Defaults to "children".' },
         {
@@ -108,6 +108,34 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
             'Record ids to leave off the canvas entirely — no card, and no connection to or from one. For narrowing what is shown (hiding suggestions nobody has agreed to), where an opacity rule would still leave the card pressable and its lines drawn.',
         },
         {
+          name: 'hiddenTypes',
+          type: 'string[]',
+          description: 'Whole types to leave off the canvas, with the lines that reach them.',
+        },
+        {
+          name: 'hideWhere',
+          type: 'object | object[]',
+          description:
+            "Leave off every card a clause matches, with its lines. Written as a style rule's `when` is; a list hides what any of them matches, and an empty clause hides nothing.",
+        },
+        {
+          name: 'madeBy',
+          type: 'string',
+          description:
+            'The relation naming what made each record — WE passes "generatedBy". Read onto its card as `data.madeBy`, the id of that record.',
+        },
+        {
+          name: 'relations',
+          type: 'boolean | { children?: boolean; max?: number }',
+          description:
+            'Draw the canvas as a tree along the typed relations its records declare, parent above child. `children` (default true) also brings in unplaced records that point at a drawn card, and theirs in turn, up to `max` (default 500). For a tree layout; untyped relations are left alone.',
+        },
+        {
+          name: 'dataset',
+          type: 'string',
+          description: 'The dataset to read from, when it is not the one on screen.',
+        },
+        {
           name: 'counts',
           type: 'string[]',
           description:
@@ -115,7 +143,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         },
         {
           name: 'weigh',
-          type: '{ signalTypeId: string; aggregate?: string; mode?: string; rangeMin?: number; rangeMax?: number; step?: number; excludeAuthors?: string[]; me?: string }',
+          type: '{ signalTypeId: string; aggregate?: string; mode?: string; rangeMin?: number; rangeMax?: number; step?: number; excludeAuthors?: string[]; me?: string | string[] }',
           description:
             "Weigh each card by one reaction type, read onto its data as `weight` (with `weightCount`, `weightMine` — what `me` gave — and `weightType`). Pass `me` as `identity.ownDids`, so the reader's devices count as one voice. Read the way every reaction surface reads the type: a toggle counts, a vote nets out, a rating or slider averages, and the community's own `aggregate` where the mode can express it. Absent for a vote or rating nobody has given; zero for a count. What a forest's `sortBy: 'weight'` and a heat rule read. Pass the type's `rangeMin`, `rangeMax` and `step` too, so the pretend people a development build can add answer within its range.",
         },
@@ -231,7 +259,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'dataset',
       category: 'seed',
       description: 'Seeds a single node for the current space — the starting point for exploring outward.',
-      options: [{ name: 'label', type: 'string', description: 'What the node is called. Defaults to the space name.' }],
+      options: [{ name: 'label', type: 'string', description: 'What the node is called. Defaults to "This space".' }],
       example: `{ "source": "dataset", "options": { "label": "This space" } }`,
     },
 
@@ -240,11 +268,8 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'entity',
       category: 'expander',
       description:
-        "Follows an entity's typed relations, forwards and backwards, from the dataset's schema. The default for knowledge maps.",
-      options: [
-        { name: 'relations', type: 'string[]', description: 'Only follow these.' },
-        { name: 'exclude', type: 'string[]', description: 'Never follow these.' },
-      ],
+        "Follows an entity's typed relations, forwards and backwards, from the dataset's schema. The default for knowledge maps. Expanders are listed by name and take no options: narrow what is followed with `expansion.edgeTypes`, and how much is loaded with `expansion.limit` (default 50).",
+      options: [],
       example: `"expansion": { "expanders": ["entity"], "direction": "both", "defaultDepth": 1 }`,
     },
     {
@@ -252,11 +277,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       category: 'expander',
       description:
         'Opens a container into its children through an untyped to-many relation — the drill-down the schema cannot describe. Recurses naturally into nested collections.',
-      options: [
-        { name: 'parents', type: 'string[]', description: 'Container types. Defaults to CollectionBlock.' },
-        { name: 'via', type: 'string', description: 'Relation holding the children. Defaults to "children".' },
-        { name: 'children', type: 'string[]', description: 'Child entity types to look for.' },
-      ],
+      options: [],
       example: `"expansion": { "expanders": ["collection"], "defaultDepth": 2, "direction": "out" }`,
     },
     {
@@ -264,7 +285,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       category: 'expander',
       description:
         'Opens an entity-type node from the schema seed into instances of that type — the step from "what kinds of thing are here" to "here they are". Paired with the schema seed it makes one map out of two.',
-      options: [{ name: 'limit', type: 'number', description: 'Instances loaded per type. Default 25.' }],
+      options: [],
       example: `"seeds": { "source": "schema" }, "expansion": { "expanders": ["schema", "entity"] }`,
     },
     {
@@ -272,7 +293,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       category: 'expander',
       description:
         "Opens the Records node a model was opened into (by `schema-properties`) into that model's instances. The `schema` expander's question asked one click later, so opening a model shows what it is before it shows everything there is of it.",
-      options: [{ name: 'limit', type: 'number', description: 'Instances loaded. Default 25.' }],
+      options: [],
       example: `"expansion": { "expanders": ["schema-properties", "schema-instances"] }`,
     },
     {
@@ -303,16 +324,8 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'property',
       category: 'expander',
       description:
-        'Opens an instance out into its own scalar fields, and optionally into shared value nodes so instances converge on common values. The resolution level below an entity.',
-      options: [
-        { name: 'properties', type: 'string[]', description: 'Only show these fields.' },
-        {
-          name: 'valueNodes',
-          type: 'boolean',
-          description:
-            'Promote values to shared nodes. Defaults to false; name `property-values` instead for a map where instances converging on a value is the point.',
-        },
-      ],
+        'Opens an instance out into its own scalar fields, each a leaf of its own. The resolution level below an entity. Name `property-values` instead for a map where instances meeting at a shared value is the point.',
+      options: [],
       example: `"expansion": { "expanders": ["property"] }`,
     },
     {
@@ -320,7 +333,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       category: 'expander',
       description:
         'The `property` expander with every value promoted to a shared node, so three tasks marked "blocked" meet at one "blocked" node. For a map where convergence is the point; a canvas of work wants `property`, whose fields are leaves.',
-      options: [{ name: 'properties', type: 'string[]', description: 'Only show these fields.' }],
+      options: [],
       example: `"expansion": { "expanders": ["property-values"] }`,
     },
 
@@ -413,6 +426,12 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           name: 'align',
           type: "'centre' | 'start'",
           description: '`start` lines boxes up by their leading edge on the rank.',
+        },
+        {
+          name: 'ports',
+          type: "'spread'",
+          description:
+            "Every line leaves its source's far face and enters its target's near face, and lines sharing a face spread along it rather than meeting at one point. Pair with `curve: 'smooth'`.",
         },
       ],
       example: `{ "type": "tree", "options": { "direction": "right", "levelGap": 200 } }`,
@@ -521,6 +540,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           type: '{ field: string, labels?: string[], size?: number }',
           description: 'The field whose value is the column, and what each column is called.',
         },
+        { name: 'gap', type: 'number', description: 'Clear space between nodes stacked in one cell. Default 10.' },
         {
           name: 'gutter',
           type: 'number',
@@ -547,6 +567,11 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       description: 'Uniform grid, optionally ordered by a node data field. Honest default when edges say little.',
       options: [
         { name: 'columns', type: 'number', description: 'How many columns. Derived from the node count when omitted.' },
+        {
+          name: 'gap',
+          type: 'number',
+          description: 'Distance from one cell to the next, centre to centre. Default 140.',
+        },
         { name: 'sortBy', type: 'string', description: 'Node data field to order by.' },
       ],
       example: `{ "type": "grid", "options": { "columns": 6, "sortBy": "name" } }`,
@@ -864,14 +889,14 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       category: 'behaviour',
       description:
         "Double-click a node to emit onNodeDoubleClick, with the record it stands for resolved onto the payload. Writes nothing — what opening a node means is the template's decision. Pairs with canvas-double-click, which handles the same gesture on empty canvas; list both and exactly one fires. Do NOT list it alongside expand-on-double-click, which claims the same gesture to do something else.",
-      example: `"behaviours": ["node-double-click", "canvas-double-click", "pan-zoom", "select"]`,
+      example: `"behaviours": ["node-double-click", "canvas-double-click", "select", "pan-zoom"]`,
     },
     {
       id: 'canvas-double-click',
       category: 'behaviour',
       description:
         "Double-click empty canvas to emit onCanvasDoubleClick with the world point. Writes nothing — what gets made there is the template's decision. List it BEFORE pan-zoom, which is the background fallback. Claims only the background, so it composes with expand-on-double-click: a double-click on a node opens it, one beside a node creates.",
-      example: `"behaviours": ["canvas-double-click", "pan-zoom", "select", { "type": "drag-node", "options": { "pin": true } }]`,
+      example: `"behaviours": ["canvas-double-click", "select", { "type": "drag-node", "options": { "pin": true } }, "pan-zoom"]`,
     },
     {
       id: 'expand-on-double-click',

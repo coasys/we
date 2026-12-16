@@ -108,8 +108,9 @@ vectors from the code it was first written in.
 
 `Space.calendars` maps a calendar id to its document. It is a value rather than records, because a
 calendar is read whole, by everyone, every time, and is changed rarely and as one thing.
-`ops.core.setSpaceCalendar(space, id, calendar)` keeps a calendar, replaces it, or (with no
-calendar) removes it. A Space edit is judged by the space's policy.
+`ops.core.setSpaceCalendar(space, id, calendar)` keeps a calendar, replaces it, or (with no calendar)
+removes it. A Space edit is judged by the space's policy, where the backend enforces it
+([space-policy.md](./space-policy.md)).
 
 ### What templates call
 
