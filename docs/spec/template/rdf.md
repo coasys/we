@@ -63,7 +63,7 @@ class or id. Its object depends on the value:
 
 ```
 _:button  rdf:type  we:we-button ;
-          we:props  [ we:prop/label "Go" ; we:prop/onClick [ we:$navigate "{\"to\":\"/board\"}"^^rdf:JSON ] ] .
+          we:props  [ we:prop/label "Go" ; we:prop/onClick [ we:$invoke "\"navigation.navigate\""^^rdf:JSON ; we:args "[\"/board\"]"^^rdf:JSON ] ] .
 ```
 
 An empty `props` is one `rdf:JSON` literal, `{}`: a node with no triples would not be there to read

@@ -19,6 +19,22 @@ to the event named by the rest of the prop's name in lower case (`onClick` is `c
 
 Whether a handler may run at all depends on who caused the event ([Gestures](safety.md#gestures)).
 
+### Reading position
+
+Two event props are the renderer's own, on a node of any type, and answer no event of the element:
+
+- **`onInView`** runs when the node reaches the **reading line**, a line across the viewport about
+  two-fifths of the way down. A node already on it when it is first drawn is told once.
+- **`onOutOfView`** runs when the node leaves the line.
+
+Each runs on the change only. `event.type` is `inview` or `outofview`. Nobody causes either, so
+neither is a [gesture](safety.md#gestures): they suit `$setLocal`, as for an index that follows the
+reader. A renderer that cannot observe the position runs neither.
+
+---
+
+Implemented by: [`readingLine.ts`](../../../packages/schema-system/frameworks/solid/src/readingLine.ts).
+
 ## The handler tokens
 
 | Token                              | Does                                                              |
@@ -78,15 +94,16 @@ a declared operation, a workflow move, a host action. Each has a list of handler
 `onFinally` runs after any of them, with `result` the outcome (`{ status, why?, value? }`). `message`
 is a sentence for a person. `why` is the kind:
 
-| `why`         | Ends      | Because                                                                                                                                                                                                       |
-| ------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `approvals`   | `pending` | A move, or an operation that needs agreement, waits for it ([Workflows: moves](../workflows/moves.md#outcomes), [Operations: agreement](../operations/format.md#agreement)).                                  |
-| `unconfirmed` | `pending` | The backend has not said yet; what happened arrives by watching.                                                                                                                                              |
-| `stalled`     | `pending` | Two agreed moves wait on each other, and one has to be withdrawn.                                                                                                                                             |
-| `declined`    | `refused` | The person declined the host's confirmation ([Confirmation](safety.md#confirmation-of-destructive-actions)).                                                                                                  |
-| `no-gesture`  | `refused` | Nobody asked ([Gestures](safety.md#gestures)).                                                                                                                                                                |
-| `failed`      | `refused` | It broke, with no reason of its own.                                                                                                                                                                          |
-| any other     | `refused` | The reason the refusing spec names: a policy's (`not-permitted`, `condition`, …, [Policy: refusals](../policy/judgement.md#refusals)), a move's (`not-allowed`, `unmet`), an operation's (`recordExists`, …). |
+| `why`         | Ends                 | Because                                                                                                                                                                                                                      |
+| ------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `approvals`   | `pending`            | A move, or an operation that needs agreement, waits for it ([Workflows: moves](../workflows/moves.md#outcomes), [Operations: agreement](../operations/format.md#agreement)).                                                 |
+| `unconfirmed` | `pending`            | The backend has not said yet; what happened arrives by watching.                                                                                                                                                             |
+| `stalled`     | `pending`            | Two agreed moves wait on each other, and one has to be withdrawn.                                                                                                                                                            |
+| `held`        | `pending`            | The move into a final step is agreed and recorded, but completing it was refused to this person, or the operation it runs failed ([Workflows: moves](../workflows/moves.md)).                                                |
+| `declined`    | `refused`            | The person declined the host's confirmation ([Confirmation](safety.md#confirmation-of-destructive-actions)).                                                                                                                 |
+| `no-gesture`  | `refused`            | Nobody asked ([Gestures](safety.md#gestures)).                                                                                                                                                                               |
+| `failed`      | `refused`            | It broke, with no reason of its own.                                                                                                                                                                                         |
+| any other     | as its `status` says | For a refusal, the reason the refusing spec names: a policy's (`not-permitted`, `condition`, …, [Policy: refusals](../policy/judgement.md#refusals)), a move's (`not-allowed`, `unmet`), an operation's (`recordExists`, …). |
 
 - New `why` values are added without a new version. A template MUST handle one it does not know by
   its status: an unknown refusal is a refusal.
@@ -328,7 +345,9 @@ Neither applies to a `function` or `file` field.
 
 **Encoding.** A `string` field's parameter is its text as it is; any other field's parameter, and
 every stored value, is its JSON. Reading a parameter back, a `string` field takes the text, and any
-other takes the parsed JSON, or the raw text when it does not parse.
+other takes the parsed JSON, or the raw text when it does not parse. An `array` field takes a
+parameter that is not a JSON list as its comma-separated parts (`calm,quiet` is two entries), and an
+empty one as `[]`.
 
 **Clean addresses.** A write that puts the field back at its declared initial (compared as JSON)
 removes the parameter.
