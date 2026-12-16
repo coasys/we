@@ -1,0 +1,220 @@
+{
+  "about": "Record type and field IRIs by the Records spec (docs/spec/records/rdf.md#iris): each manifest, the namespace of whoever declared it, and every IRI it means. Made from @we/backend-shared by src/recordIriVectors.test.ts.",
+  "cases": [
+    {
+      "id": "records.iris.documentNamespace",
+      "about": "A document namespace names every type and every field that declares no predicate.",
+      "fallback": "we://module/tasks/",
+      "manifest": {
+        "version": "1",
+        "namespace": "https://example.org/tasks#",
+        "entities": {
+          "Task": {
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "due": {
+                "type": "datetime",
+                "predicate": "https://schema.org/endDate"
+              }
+            },
+            "relations": {
+              "subtasks": {
+                "target": "Task",
+                "cardinality": "many"
+              }
+            }
+          }
+        }
+      },
+      "iris": {
+        "types": {
+          "Task": {
+            "iri": "https://example.org/tasks#Task",
+            "fields": {
+              "title": "https://example.org/tasks#title",
+              "due": "https://schema.org/endDate",
+              "subtasks": "https://example.org/tasks#subtasks"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "records.iris.authorsNamespace",
+      "about": "With no namespace in the document, the author's: a module's subtree.",
+      "fallback": "we://module/notes/",
+      "manifest": {
+        "version": "1",
+        "entities": {
+          "Note": {
+            "properties": {
+              "viewCount": {
+                "type": "number"
+              }
+            },
+            "relations": {}
+          }
+        }
+      },
+      "iris": {
+        "types": {
+          "Note": {
+            "iri": "we://module/notes/Note",
+            "fields": {
+              "viewCount": "we://module/notes/viewCount"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "records.iris.typeOverride",
+      "about": "A type's own namespace overrides its document's, for the type and its own fields.",
+      "fallback": "we://bundle/survey/",
+      "manifest": {
+        "version": "1",
+        "namespace": "https://example.org/survey#",
+        "entities": {
+          "Question": {
+            "namespace": "conv://",
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          "Answer": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "relations": {
+              "question": {
+                "target": "Question",
+                "cardinality": "one"
+              }
+            }
+          }
+        }
+      },
+      "iris": {
+        "types": {
+          "Question": {
+            "iri": "conv://Question",
+            "fields": {
+              "text": "conv://text"
+            }
+          },
+          "Answer": {
+            "iri": "https://example.org/survey#Answer",
+            "fields": {
+              "text": "https://example.org/survey#text",
+              "question": "https://example.org/survey#question"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "records.iris.inheritance",
+      "about": "An inherited field keeps the IRI of the type that declares it.",
+      "fallback": "we://shape/abc/",
+      "manifest": {
+        "version": "1",
+        "entities": {
+          "Item": {
+            "abstract": true,
+            "properties": {
+              "title": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          "Book": {
+            "namespace": "https://books.example/#",
+            "extends": "Item",
+            "properties": {
+              "isbn": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          }
+        }
+      },
+      "iris": {
+        "types": {
+          "Item": {
+            "iri": "we://shape/abc/Item",
+            "fields": {
+              "title": "we://shape/abc/title"
+            }
+          },
+          "Book": {
+            "iri": "https://books.example/#Book",
+            "fields": {
+              "isbn": "https://books.example/#isbn",
+              "title": "we://shape/abc/title"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "records.iris.reverseAndContainment",
+      "about": "A reverse relation reads its forward's IRI; containment with no predicate is we://child.",
+      "fallback": "we://module/tree/",
+      "manifest": {
+        "version": "1",
+        "entities": {
+          "Folder": {
+            "properties": {},
+            "relations": {
+              "children": {
+                "target": "",
+                "cardinality": "many",
+                "containment": true
+              },
+              "items": {
+                "target": "Doc",
+                "cardinality": "many"
+              }
+            }
+          },
+          "Doc": {
+            "properties": {},
+            "relations": {
+              "folder": {
+                "target": "Folder",
+                "cardinality": "one",
+                "reverseOf": "items"
+              }
+            }
+          }
+        }
+      },
+      "iris": {
+        "types": {
+          "Folder": {
+            "iri": "we://module/tree/Folder",
+            "fields": {
+              "children": "we://child",
+              "items": "we://module/tree/items"
+            }
+          },
+          "Doc": {
+            "iri": "we://module/tree/Doc",
+            "fields": {
+              "folder": "we://module/tree/items"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

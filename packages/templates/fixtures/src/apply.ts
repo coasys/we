@@ -26,7 +26,7 @@ export interface ApplyDeps {
    * a dep typed as `EntityClass` rejects the real `getEntity` outright. Narrowed once inside
    * {@link applyFixture} instead, so no host has to cast.
    */
-  getEntity(name: string): unknown;
+  getEntity(name: string, dataset?: unknown): unknown;
   /** The dataset to write into, as the backend's own handle. */
   dataset: unknown;
   /** That dataset's id. Use {@link datasetIdFor} to know it before the dataset exists. */
@@ -92,7 +92,8 @@ const slug = (value: string) =>
 
 export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<AppliedFixture> {
   const { dataset, datasetId } = deps;
-  const getEntity = (name: string) => deps.getEntity(name) as EntityClass;
+  // Through the dataset: a model the fixture's own shapes declare is registered for its space alone.
+  const getEntity = (name: string) => deps.getEntity(name, dataset) as EntityClass;
   const created: AppliedFixture['nodes'] = [];
   /** Per-kind counter, so a node with no title still gets a stable id from its position. */
   const counters = new Map<string, number>();

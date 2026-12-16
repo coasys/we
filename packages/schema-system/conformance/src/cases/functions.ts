@@ -100,6 +100,12 @@ export const FUNCTION_CASES: FunctionCase[] = numbered([
   F('round', 3.7),
   F('round', 3.14159, 2),
   F('round', U),
+  F('hash', 'post-1'),
+  F('hash', 'post-1', 3),
+  F('hash', { id: 'post-1', title: 'ignored' }, 3),
+  F('hash', 'café'),
+  F('hash', U),
+  F('hash', 'x', 0),
   F('min', [3, 1, 2]),
   F('min', U),
   F('max', [3, 1, 2]),
@@ -113,8 +119,38 @@ export const FUNCTION_CASES: FunctionCase[] = numbered([
   F('valid', U),
   F('touched', 'name'),
   F('touched', U),
+  F('answered', { state: 'ready' }),
+  F('answered', { state: 'loading' }),
+  F('answered', { state: 'error', why: 'no such dataset' }),
+  F('answered', U),
   F('formValid'),
   F('formValid', U),
+  // The oldest untyped link places a card. A newer one is a reference, a typed one is not in the tree.
+  F(
+    'spanningForest',
+    [{ id: 'goal' }, { id: 'task' }, { id: 'other' }, { id: 'alone' }],
+    [
+      { id: 'l2', source: 'other', target: 'task', createdAt: '2026-12-02T00:00:00Z' },
+      { id: 'l1', source: 'goal', target: 'task', createdAt: '2026-12-01T00:00:00Z' },
+      {
+        id: 'l3',
+        source: 'goal',
+        target: 'alone',
+        relationshipTypeId: 'depends-on',
+        createdAt: '2026-11-01T00:00:00Z',
+      },
+    ],
+  ),
+  // A link that closes a cycle is a reference; equal times fall back to the link id.
+  F(
+    'spanningForest',
+    [{ id: 'a' }, { id: 'b' }],
+    [
+      { id: 'y', source: 'b', target: 'a', createdAt: 5 },
+      { id: 'x', source: 'a', target: 'b', createdAt: 5 },
+    ],
+  ),
+  F('spanningForest', U, U),
 
   /* ---- semantics worth pinning down ---- */
   // count/first/last/reverse on non-lists and empties
@@ -220,6 +256,9 @@ export const FUNCTION_CASES: FunctionCase[] = numbered([
   F('concat', [1], 'notalist', [{ id: 'x' }]),
   F('concat', U, [1]),
   F('concat'),
+  F('flat', [[1, 2], [], [3, [4]], 5]),
+  F('flat', [[{ id: 'a' }], [{ id: 'b' }]]),
+  F('flat', U),
   F('without', [1, 2, 3, 2], 2),
   F('without', [{ id: 'a' }, { id: 'b' }], 'a', { id: 'b' }),
   F('without', U, 1),

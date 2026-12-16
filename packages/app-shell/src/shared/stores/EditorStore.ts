@@ -31,12 +31,12 @@ export interface EditorStore {
   startFork: () => void;
   startFresh: () => void;
   /**
-   * Name a new view for a view slot — a row of `spaceStore.viewSlots` — which is then made drawing what
+   * Name a new view for a view slot — a row of `spaceSettings.viewSlots` — which is then made drawing what
    * the slot hands over, shown in the slot for this reader, and edited there.
    */
   startView: (slot: { id: string; label: string; accepts: ViewDraws }) => void;
-  /** Edit a stored view where it is drawn — see the session's `editView`. False for one that is not a stored copy. */
-  editView: (id: string) => boolean;
+  /** Edit a view where it is drawn, copying a built-in one into the space first — see the session's `editView`. */
+  editView: (id: string) => Promise<boolean>;
   /** The thing edited is built in. Never true in a session, which opens only on a saved template. */
   isReadOnly: Accessor<boolean>;
   pickerOpen: Accessor<boolean>;

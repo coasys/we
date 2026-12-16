@@ -181,6 +181,10 @@ describe('modulePredicateViolations', () => {
     expect(modulePredicateViolations('notes', ['we://module/call/roster'])).toEqual(['we://module/call/roster']);
   });
 
+  it('allows reuse of a vocabulary with an owner: a web IRI or a URN', () => {
+    expect(modulePredicateViolations('notes', ['https://schema.org/name', 'urn:isbn:0451450523'])).toEqual([]);
+  });
+
   it('refuses a scheme of its own', () => {
     expect(modulePredicateViolations('notes', ['notes://text', 'module://notes/text'])).toEqual([
       'notes://text',

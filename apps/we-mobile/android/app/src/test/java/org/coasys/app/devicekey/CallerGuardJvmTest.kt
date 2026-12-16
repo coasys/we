@@ -349,6 +349,27 @@ class CallerGuardJvmTest {
   }
 
   @Test
+  fun aNameFromThePageCannotBreakOrReorderAPrompt() {
+    assertEquals("abc", PromptText.plain("a\nb\u0007c"))
+    assertEquals("abc", PromptText.plain("a b c"))
+    assertEquals("ab", PromptText.plain("a؜‎‏‪‮⁦⁩b"))
+    // A joiner is part of a name, not a direction.
+    assertEquals("a‍b", PromptText.plain("a‍b"))
+  }
+
+  @Test
+  fun anAnswerIsScriptedForTheDocumentWithTheCallersMarkAlone() {
+    val mark = "0a".repeat(16)
+    assertEquals(
+      "if (window.__weDeviceKeyDocument === \"$mark\") window.Capacitor.fromNative({\"callbackId\":\"7\"});",
+      CallerDelivery.script(mark, "{\"callbackId\":\"7\"}"),
+    )
+    for (bad in listOf("", "0a", mark + "0", mark.uppercase(), mark.dropLast(1) + "\"")) {
+      assertNull(bad, CallerDelivery.script(bad, "{}"))
+    }
+  }
+
+  @Test
   fun callsAreAllowedOnlyThroughTheWebMessageListener() {
     assertTrue(BridgeTransport.isWebMessageListener(legacyConfigured = false, featureSupported = true, interfaceInstalled = false))
     // Config asks for the legacy bridge.

@@ -52,7 +52,8 @@ on:
       - 'packages/e2e/**'
       - 'scripts/e2e*'
       - 'seeds/coasys.seed.json'
-      - 'bundles/**'
+      # The cartridges the bundles are built from: a build output is not a path a change touches.
+      - 'packages/templates/cartridges/**'
   # The same paths on `dev`, so a merged bump caches its executor where every PR can read it.
   push:
     branches: [dev]
@@ -71,7 +72,8 @@ on:
       - 'packages/e2e/**'
       - 'scripts/e2e*'
       - 'seeds/coasys.seed.json'
-      - 'bundles/**'
+      # The cartridges the bundles are built from: a build output is not a path a change touches.
+      - 'packages/templates/cartridges/**'
   # The ad4m bump workflow starts this on its branch, as it does CI — a PR it opens with
   # GITHUB_TOKEN starts nothing. And by hand, from the Actions tab.
   workflow_dispatch:
@@ -153,16 +155,27 @@ jobs:
         with:
           ref: ${{ needs.resolve.outputs.commit }}
 
+  # In three parts, each on its own runner with its own executor: the suite runs one file at a time
+  # against one executor, and the two operation-vector groups of `conformance.live.ts` take about
+  # four minutes each. `tests` is a test name pattern (vitest `-t`); the three cover every live
+  # test once, the third by leaving out the other two.
   live:
-    name: Live tests
+    name: Live tests (${{ matrix.part.name }})
     needs: [resolve, build]
     # Runs after a build, and also when the build was skipped because the binary was cached.
     if: ${{ !cancelled() && needs.resolve.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: 'operations, format', tests: 'declared operations \(format\)' }
+          - { name: 'operations, we-core', tests: 'declared operations \(we-core\)' }
+          - { name: 'the rest', tests: '^(?!.*declared operations \()' }
     # A newer push to the same PR replaces this run's tests — and only its tests.
     concurrency:
-      group: ad4m-live-tests-${{ github.event.pull_request.number || github.ref }}
+      group: ad4m-live-tests-${{ github.event.pull_request.number || github.ref }}-${{ matrix.part.name }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
@@ -185,9 +198,10 @@ jobs:
           AD4M_EXECUTOR: ${{ steps.executor.outputs.path }}
           # What the executor was built from, for the banner: the binary itself does not say yet.
           AD4M_COMMIT: ${{ needs.resolve.outputs.commit }}
+          TESTS: ${{ matrix.part.tests }}
         run: |
           chmod +x "$AD4M_EXECUTOR"
-          pnpm verify:ad4m
+          pnpm verify:ad4m -t "$TESTS"
 
   # One account calling from two tabs and two devices, in the built web app against the same
   # executor in multi-user mode, on the SFU and on the mesh (`apps/we-web/e2e/calls.e2e.mjs`).

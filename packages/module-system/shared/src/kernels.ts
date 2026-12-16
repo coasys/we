@@ -296,8 +296,15 @@ export interface AgentDataKernel {
 export interface PresenceKernel {
   /** Peers in the current dataset, liveness-derived. */
   peers: () => Peer[];
-  /** Publish an activity of this agent's own. */
-  setActivity: (activity: Activity) => void;
+  /**
+   * Publish an activity of this agent's own.
+   *
+   * An activity holds this tab as the one that publishes for the agent, whichever window has focus:
+   * a call must not leave the roster when you look at another window. `pins: false` is for what
+   * describes the screen (the row you are on), which belongs to the focused tab. Held by every tab,
+   * it kept a tab that had left a call publishing for the agent, so the agent's call went missing.
+   */
+  setActivity: (activity: Activity, options?: { pins?: boolean }) => void;
   clearActivity: (type: string, id?: string) => void;
 }
 
@@ -433,6 +440,23 @@ export interface LiveDecoration {
    * gap gliding and the rest frozen, which is the stutter it was meant to remove.
    */
   easeMs?: number;
+  /**
+   * Draw a fading trail where the mark has just been. Default false.
+   *
+   * The producer's to say, since it is a choice about how its marks look rather than something the
+   * host can infer: a cursor may have one, a pin on a record has nowhere it came from. The live
+   * module says so from its `trails` setting, which a deployment can turn off.
+   */
+  trail?: boolean;
+  /**
+   * Draw only the trail behind this mark, not its `node`. Default false. Meaningless without
+   * {@link trail}.
+   *
+   * For this agent's own pointer: the system already draws the pointer itself, so a mark there would
+   * be a second cursor under the first, and only the fading line where it has just been is new. A
+   * surface that draws no trails (a canvas, for now) draws nothing for it.
+   */
+  trailOnly?: boolean;
 }
 
 /**

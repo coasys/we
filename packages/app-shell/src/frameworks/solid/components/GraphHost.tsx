@@ -40,6 +40,7 @@ import { withPredictedReads } from '../../../shared/predictedBindings';
 import { pretendPeopleAvailable } from '../../../shared/pretendPeople';
 import { moduleRegistry } from '../../../shared/registries/moduleRegistry';
 import { chromeBag } from '../../../shared/registries/templateBag';
+import { withRunStateReads } from '../../../shared/runStates';
 import {
   CANVAS_GROUP_CARD,
   CANVAS_RECORD_CARD,
@@ -264,6 +265,7 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
   const sessionStore = useStore('sessionStore');
   const profileStore = useStore('profileStore');
   const recordStore = useStore('recordStore');
+  const spaceStore = useStore('spaceStore');
 
   /**
    * The neutral read surface, built the same way the template renderer builds its own.
@@ -279,21 +281,24 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
   const bindings = createMemo(() =>
     withPredictedReads(
       withPredictedReads(
-        sessionStore.backendPorts()?.dataBindings({
-          currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
-          /*
+        withRunStateReads(
+          sessionStore.backendPorts()?.dataBindings({
+            currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
+            /*
           What the query adapter resolves a graph read's scope against: `graphEntries`, the graph's
           own list, rather than the dataset's foreign schemas alone. Core first, as the graph has
           always read it; the template renderer orders its own list foreign first, for reasons of its
           own (see TemplateProvider), and the two stay apart until one order is chosen for both.
         */
-          currentDatasetEntities: () => graphEntries(),
-          profiles: profileStore.profiles,
-          // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache.
-          profileFor: profileStore.profileFor,
-          fetchProfile: profileStore.fetchProfile,
-          ephemeral: sessionStore.ephemeralPort,
-        }),
+            currentDatasetEntities: () => graphEntries(),
+            profiles: profileStore.profiles,
+            // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache.
+            profileFor: profileStore.profileFor,
+            fetchProfile: profileStore.fetchProfile,
+            ephemeral: sessionStore.ephemeralPort,
+          }),
+          spaceStore.runStates,
+        ),
         operations.predictions,
       ),
       recordStore.canvasPreviews,
@@ -327,7 +332,7 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
       into it, and never drawn: its type was skipped as undeclared. The shape list is live.
     */
     const shapes = shapeStore
-      .spaceShapes()
+      .spaceDefined()
       .filter((shape) => shape.manifest && !shape.problems.length && !known.has(shape.name))
       .flatMap((shape) => manifestEntries(shape.manifest!, { parents: CORE_MANIFEST }))
       .filter((entry) => !known.has(entry.name));
@@ -487,16 +492,19 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
       const surface = live();
       const bag = chromeBag();
       if (!surface || !bag) return [];
-      return liveSurfaceMarks(surface.key).map((mark) => ({
-        id: mark.id,
-        x: mark.at.x,
-        y: mark.at.y,
-        ease: mark.ease,
-        // Passed through rather than defaulted here: only the producer knows the gap it is covering,
-        // and the graph's own stylesheet owns what a mark that does not say gets.
-        easeMs: mark.easeMs,
-        render: () => RenderSchema({ node: mark.node, stores: bag, registry: chromeComponentRegistry }),
-      }));
+      // A trail-only mark (this agent's own pointer) has no shape, and the graph draws no trails yet.
+      return liveSurfaceMarks(surface.key)
+        .filter((mark) => !mark.trailOnly)
+        .map((mark) => ({
+          id: mark.id,
+          x: mark.at.x,
+          y: mark.at.y,
+          ease: mark.ease,
+          // Passed through rather than defaulted here: only the producer knows the gap it is covering,
+          // and the graph's own stylesheet owns what a mark that does not say gets.
+          easeMs: mark.easeMs,
+          render: () => RenderSchema({ node: mark.node, stores: bag, registry: chromeComponentRegistry }),
+        }));
     },
 
     /**

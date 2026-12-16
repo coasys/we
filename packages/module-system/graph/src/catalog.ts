@@ -87,7 +87,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           name: 'routes',
           type: 'string',
           description:
-            'Entity holding how this canvas draws its connections — WE passes "EdgeRoute". Read onto each edge as `sourceAnchor` / `targetAnchor`, which pin which SIDE of a card a line leaves and arrives on (`n`, `e`, `s`, `w`) instead of letting the geometry decide. Per canvas, like a placement: the same connection shown on two canvases is tidied on each separately. Also carries the points a line is bent through, read onto the edge as `waypoints`. Pair with onEdgeAnchor/recordStore.anchorOnCanvas and onEdgeReroute/recordStore.rerouteOnCanvas to let people set them.',
+            'Entity holding how this canvas draws its connections — WE passes "EdgeRoute". Read onto each edge as `sourceAnchor` / `targetAnchor`, which pin which SIDE of a card a line leaves and arrives on (`n`, `e`, `s`, `w`) instead of letting the geometry decide. Per canvas, like a placement: the same connection shown on two canvases is tidied on each separately. Also carries the points a line is bent through, read onto the edge as `waypoints`. Pair with onEdgeAnchor/weApp.content.anchorOnCanvas and onEdgeReroute/weApp.content.rerouteOnCanvas to let people set them.',
         },
         {
           name: 'pending',
@@ -131,6 +131,12 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           type: '{ id: string; via: string }',
           description:
             'Where the cards come from, when they are not the canvas\'s own contents: any record and a relation on it. Placements stay the canvas\'s. `{ "id": <space collection>, "via": "children" }` draws a space; `{ "id": <call>, "via": "extracted" }` draws what was interpreted from a call.',
+        },
+        {
+          name: 'neighbours',
+          type: 'boolean',
+          description:
+            "Also draw what the cards relate to, one hop out, both directions, through every relation their class declares. Needed on a canvas over one record's finds (`members`), where a line to a record outside would otherwise end nowhere. The extra cards are unplaced and carry `data.neighbour: true`, for a style rule to mark them as belonging elsewhere. Not walked from.",
         },
         {
           name: 'origin',
@@ -725,7 +731,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'connect-nodes',
       category: 'behaviour',
       description:
-        "Drag from one node to another to connect them, emitting onEdgeCreate with both ends. Writes nothing — what a connection means is the template's decision, so it answers by creating whatever record it thinks the connection is. List it BEFORE drag-node: both claim a press on a node and the first wins. Arm it from a control the user can see rather than a modifier key, which is undiscoverable and absent on a touchscreen.",
+        "Drag from one node to another to connect them, emitting onEdgeCreate with both ends; let go on empty canvas instead to emit onEdgeDrop with the source and the world point. Writes nothing — what a connection means is the template's decision, so it answers by creating whatever record it thinks the connection is. List it BEFORE drag-node: both claim a press on a node and the first wins. Arm it from a control the user can see rather than a modifier key, which is undiscoverable and absent on a touchscreen.",
       options: [
         {
           name: 'armed',

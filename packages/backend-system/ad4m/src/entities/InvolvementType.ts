@@ -63,9 +63,9 @@ export type InvolvementSemantic = 'responsible' | 'reviewing' | 'committed' | 'i
  * The semantic order above is the reading order, and nothing here is arranged into columns, so the
  * ordered relation `Space.taskStates` needs has no job to do yet.
  */
-@Model({ name: 'InvolvementType' })
+@Model({ name: 'InvolvementType', namespace: 'we://' })
 export class InvolvementType extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://involvement_type' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://InvolvementType' })
   flag: string = '';
 
   @Property({ through: 'we://name', required: true })
@@ -98,7 +98,7 @@ export class InvolvementType extends WeNode {
   semantic: InvolvementSemantic = 'responsible';
 
   /** Only the agent it is about may write it, and each agent holds at most one — see above. */
-  @Property({ through: 'we://reflexive', datatype: 'xsd://boolean' })
+  @Property({ through: 'we://reflexive', datatype: 'http://www.w3.org/2001/XMLSchema#boolean' })
   reflexive: boolean = false;
 
   /** The entity names this kind is offered on, as a list; empty or unwritten for all — see above. */
@@ -106,9 +106,9 @@ export class InvolvementType extends WeNode {
   appliesTo?: unknown;
 
   /** Withdrawn from use without stranding anybody holding it — see `SignalType.retired`. */
-  @Property({ through: 'we://retired', datatype: 'xsd://boolean' })
+  @Property({ through: 'we://retired', datatype: 'http://www.w3.org/2001/XMLSchema#boolean' })
   retired: boolean = false;
 
-  @Property({ through: 'we://schema_version', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://schema_version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   schemaVersion: number = 1;
 }

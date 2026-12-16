@@ -6,9 +6,12 @@ import { validateStructure } from '../src/validators';
 const meta = { name: 'T', description: 'd', icon: 'i' };
 
 describe("a template's format version", () => {
-  it('is supplied as 1 for a template stored without one, and kept where it is written', () => {
-    expect(readTemplate({ meta, type: 'Column' }).schemaVersion).toBe(1);
-    expect(readTemplate({ meta, type: 'Column', schemaVersion: TEMPLATE_SCHEMA_VERSION }).schemaVersion).toBe(1);
+  it('reads a template stored without one as format 1, converted to the format this build writes', () => {
+    expect(readTemplate({ meta, type: 'Column' }).schemaVersion).toBe(TEMPLATE_SCHEMA_VERSION);
+    expect(readTemplate({ meta, type: 'Column', schemaVersion: 1 }).schemaVersion).toBe(TEMPLATE_SCHEMA_VERSION);
+    expect(readTemplate({ meta, type: 'Column', schemaVersion: TEMPLATE_SCHEMA_VERSION }).schemaVersion).toBe(
+      TEMPLATE_SCHEMA_VERSION,
+    );
   });
 
   it('lets a template without one through the structural check, read as format 1', () => {
@@ -18,10 +21,11 @@ describe("a template's format version", () => {
 
   it('refuses a newer format before judging anything else about it', () => {
     // The shape below is broken too; only the version is reported, since a newer format may have changed the shape.
-    const result = validateStructure({ schemaVersion: 2, meta, type: 'Column', children: 'not a list' });
+    const newer = TEMPLATE_SCHEMA_VERSION + 1;
+    const result = validateStructure({ schemaVersion: newer, meta, type: 'Column', children: 'not a list' });
     expect(result.valid).toBe(false);
     expect(result.errors).toEqual([
-      { path: 'schemaVersion', message: expect.stringContaining('template format 2'), severity: 'error' },
+      { path: 'schemaVersion', message: expect.stringContaining(`template format ${newer}`), severity: 'error' },
     ]);
   });
 

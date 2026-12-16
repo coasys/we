@@ -4,10 +4,33 @@ WE depends on two ad4m packages: `@coasys/ad4m` (the SDK) and `@coasys/ad4m-conn
 UI, which bundles its own copy of the SDK). This document explains which ad4m each WE build uses,
 where each build goes, and how a release is made.
 
+## Two pipelines
+
+**WE releases and deploys WE.** This repository builds WE from its own default seed (`we-seed.json`):
+the Netlify previews, `dev` and production sites, the desktop release on a `v*` tag
+(`electron-package.yaml`), the phone app's CI (`phone-app.yaml`), the `@we/agent-tools` release
+(`agent-tools-release.yaml`), the ad4m pin bot (`bump-ad4m.yaml`) and the live tests
+(`ad4m-live.yaml`). Two of these build the Coasys seed instead: the phone app's CI runs `pnpm build:coasys`
+(`seeds/coasys.seed.json`), and the live tests' spaces job uses it too. Everything below that does
+not say "ad4m builds" describes this pipeline.
+
+**ad4m also builds the Coasys app, and only that.** ad4m pins one WE commit in its `we.ref` file,
+fetches WE in the jobs that build it, and builds it with `seeds/coasys.seed.json` against the SDK,
+connect, executor and custody service of its own commit: the Coasys desktop app, the Android APK and
+the web app on the Coasys app's own Netlify site (not WE's `coasys-we` site). ad4m publishes its own GitHub release. A WE change reaches the Coasys app once
+ad4m's bump PR moves `we.ref` to a commit that has it.
+
+The two share no release, tag or Netlify site. WE only offers the inputs ad4m's build sets
+([below](#what-ad4ms-coasys-build-sets)).
+
 ## The one rule
 
-**Every WE build uses the ad4m its root `package.json` pins.** The preview, CI, the live tests and
-the desktop executor all come from that one ad4m commit, so they cannot disagree.
+**Every WE build made from this repository uses the ad4m its root `package.json` pins.** The preview,
+CI, the live tests and the desktop executor all come from that one ad4m commit, so they cannot
+disagree. The exception is a manual `electron-package` run with `ad4m_ref` set: it packages the
+executor of that ref, which is not compared with the pin, so that artifact was not tested with the
+executor it carries. A build ad4m makes of the Coasys app does not use the pin: it replaces the two packages with
+the ones in its own tree.
 
 The pin is a promise: "this WE was built and tested against this ad4m". Merging the PR that set it
 is the confirmation.
@@ -49,6 +72,58 @@ re-resolves the snapshot can drop it: run `pnpm bump:ad4m <commit>` to put it ba
 
 Every web build writes `/build-info.json`: the WE version and branch, and which ad4m it was built
 against — the kind of pin, and its commit. The page logs the same line to the console.
+
+## How a WE change reaches a release
+
+1. The WE PR merges into `dev`. Its live tests (`ad4m-live.yaml`) run on the PR only when it changes
+   a path the workflow lists (`packages/backend-system`, `packages/entities`, `package.json`, the
+   executor scripts, and the module, app-shell, web, e2e and Coasys-seed paths for the calls job); a
+   change elsewhere, such as `packages/query`, skips them. Run the workflow by hand from the Actions
+   tab, or `pnpm verify:ad4m` locally, for such a change.
+2. WE's own releases come from here: `dev` deploys to `dev--coasys-we.netlify.app`, and a release is
+   made as in [Releasing](#releasing).
+3. The Coasys app gets it later: ad4m's bump PR moves `we.ref` to `dev`'s head, ad4m's CI builds every
+   target from it and runs WE's live tests against the executor it built, and the change ships with
+   ad4m's next staging release (a push to ad4m's `staging`), then production with ad4m's `main`.
+
+| Pipeline | Built by        | From                  | Seed                     | Goes to                                                                |
+| -------- | --------------- | --------------------- | ------------------------ | ---------------------------------------------------------------------- |
+| WE       | this repository | the PR, `dev`, `main` | `we-seed.json`           | WE's Netlify site (previews, dev, production) and WE's GitHub releases |
+| Coasys   | ad4m            | `we.ref`              | `seeds/coasys.seed.json` | the Coasys app's own Netlify site and ad4m's GitHub release            |
+
+## What ad4m's Coasys build sets
+
+ad4m's build calls the same scripts a person does (`pnpm build:web`, `build:electron`, the Capacitor
+sync and Gradle). Everything it supplies comes through the environment:
+
+| Variable                                             | What it replaces                                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `AD4M_EXECUTOR`                                      | The executor: packaged into the desktop app, and run by the live tests                            |
+| `AD4M_CUSTODY`                                       | A prebuilt `ad4m-custody` for the desktop app, in place of building the pinned commit's           |
+| `AD4M_CHECKOUT`                                      | Build the custody crates from this ad4m checkout (desktop, and Android's `ad4m-phone-custody`)    |
+| `CARGO_TARGET_DIR`                                   | Where those crates are compiled                                                                   |
+| `WE_SEED`                                            | Which deployment is built (`seeds/coasys.seed.json` for the Coasys apps)                          |
+| `WE_DEV_FEATURES`                                    | `true` compiles in developer features                                                             |
+| `WE_RELEASE_*`, `WE_VERSION_CODE`, `WE_VERSION_NAME` | The Android release's signing key and version ([we-mobile](../../apps/we-mobile/README.md#build)) |
+
+Its `link:` overrides for `@coasys/ad4m` and `@coasys/ad4m-connect` change what the lockfile must
+record, so its install is not a frozen one.
+
+## Which server each deploy can be used with
+
+A deploy works with a server whose executor keeps data in the form that deploy's ad4m writes. ad4m can
+change that form without changing its version number, so compare commits: the deploy's are in its
+`/build-info.json`, and the staging server's is at `https://staging.ad4m.dev/status.json`.
+
+WE's `staging` branch deploys to `staging--coasys-we.netlify.app`. It is released by hand, pinned to the
+ad4m version the staging server runs. Use that one with `staging.ad4m.dev`. `dev` and the previews of
+pull requests pin ad4m's `dev`, which can be ahead of it.
+
+**WE opens nothing on a server whose store is older than it writes for**, and the boot screen says so
+(`packages/backend-system/ad4m/src/storeFormat.ts`). Opening a shared space brings its shapes up to
+date, which would change them for everybody still using the older version. This covers the change of
+ad4m#2166; a later change of form needs its own check there. A build from before the check is not
+covered: a preview gets it once its branch has merged `dev`.
 
 ## Releasing
 
@@ -252,8 +327,10 @@ and `AD4M_LIVE_OPERATOR_TOKEN` the operator's credential for the calls an accoun
 
 It also runs in CI, as the `AD4M live` workflow (`.github/workflows/ad4m-live.yaml`): on a PR that
 touches the backend packages, the entities or the pin, on `dev` after such a merge, and on the bump
-bot's branch. The executor comes from the `.github/actions/ad4m-executor` action the desktop package
-uses too, so the tests run the binary the app ships. It is cached by commit, and on a miss it is
+bot's branch. CI runs the suite in three parts at once, each on its own runner with its own executor,
+split by test name: the two operation-vector groups of `conformance.live.ts`, and the rest. The
+executor comes from the `.github/actions/ad4m-executor` action the desktop package uses too, so the
+tests run the binary the app ships. It is cached by commit, and on a miss it is
 **downloaded**: ad4m's own CI compiles the executor for every pushed commit and serves it at
 `https://executor.ad4m.dev/<commit>/manifest.json`. `scripts/ad4m-executor-download.mjs` fetches
 that from the commit alone, with no credentials, and checks it against the sha256 its manifest

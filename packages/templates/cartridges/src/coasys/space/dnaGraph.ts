@@ -7,41 +7,61 @@ import {
   workflowPane,
 } from '@we/template-kit';
 
-import { FLOW_DEFINITIONS } from './dna.ts';
-import { dnaPage } from './paths.ts';
+import { BUNDLES, CAN_EDIT_FLOWS, FLOW_DEFINITIONS } from './dna.ts';
+import { BUNDLE_ALL, BUNDLE_AT, dnaPage } from './paths.ts';
 
 /**
- * The space's flows, models and templates as one graph, in three bands, edited from the graph.
+ * The space's flows, shapes and templates as one graph, in three bands, edited from the graph.
  *
  * The graph is the `social-dna` seed in the `bands` layout: a line says what the data says — a flow's
- * records, the field it writes, a model's relations, what a template draws. The models band holds the
- * space's own models in full; one of WE's classes is there only where something links to it, as a locked
+ * records, the field it writes, a shape's relations, what a template draws. The shapes band holds the
+ * space's own shapes in full; one of WE's classes is there only where something links to it, as a locked
  * reference, and the rest stay in the sidebar's tree. Pressing a node opens its
  * editor beside the graph, and the card at the end of a band makes a new one. The editors are the ones
- * the settings and the Workflows page use: the host's model dialogs (`shell.openModelEditor`), and the
- * kit's workflow editor, whose modals are mounted on the route.
+ * the settings and the Flows page use: the host's shape dialogs (`shell.openRecordTypeEditor`), and the
+ * kit's flow editor, whose modals are mounted on the route.
  */
 
-/** Whoever administers the space may write its flows. */
-const CAN_EDIT_FLOWS = 'workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace';
+/*
+  Which bundle's graph is drawn (`?bundle=`, see `BUNDLE_AT`): one bundle's shapes and flows, "This space"'s
+  own (`space`), or every bundle's together (`all`). A bundle's membership is what the bundle says it
+  brings (`shapes`, `flows`); what no bundle brings is the space's own. A shape or flow of the bundle that
+  links to one outside it still draws that one, as a locked reference. Under `all` each card says its
+  bundle, and a line between two bundles is drawn heavier (`data.across`).
+*/
+const ALL = `${BUNDLE_AT} == '${BUNDLE_ALL}'`;
+const SPACE = `${BUNDLE_AT} == 'space'`;
+/** `name` (an expression) is one of what the bundle on screen brings (`part`: `shapes` or `flows`). */
+export const inBundle = (part: 'shapes' | 'flows', name: string) =>
+  `(${ALL} || (${SPACE} ? !${BUNDLES}.exists(b, ${name} in b.${part}) : ${BUNDLES}.exists(b, b.id == ${BUNDLE_AT} && ${name} in b.${part})))`;
+/** Which bundle `name` is from, said only where the graph shows more than one. */
+export const bundleOf = (part: 'shapes' | 'flows', name: string) =>
+  `(${ALL} ? (${BUNDLES}.exists(b, ${name} in b.${part}) ? first(${BUNDLES}.filter(b, ${name} in b.${part}).map(b, b.name)) : 'This space') : '')`;
+
+/** The classes the bundle on screen brings, that the space can make, as the seed lists a shape. */
+const BUNDLE_MODELS = `flat(${BUNDLES}.filter(b, ${ALL} || b.id == ${BUNDLE_AT}).map(b, b.shapes)).filter(n, n in recordTypes.creatable.map(k, k.value)).map(n, { id: n, name: n, label: recordTypes.displays[n].label ?? n, icon: recordTypes.displays[n].icon })`;
 
 /** The seed's lists, each from the contract that holds it. */
-const SEED_OPTIONS = {
+export const SEED_OPTIONS = {
   flows: {
-    // A task-state workflow is the one kind whose moves write a field of its records: their status.
-    $: `${FLOW_DEFINITIONS}.map(f, { name: f.name, label: f.label, entities: f.entities, steps: f.steps, moves: f.moves, field: f.name == vocabulary.taskFlow ? 'status' : '' })`,
+    // A task-state flow is the one kind whose moves write a field of its records: their status.
+    $: `${FLOW_DEFINITIONS}.filter(f, ${inBundle('flows', 'f.name')}).map(f, { name: f.name, label: f.label, entities: f.entities, steps: f.steps, moves: f.moves, field: f.name == vocabulary.taskFlow ? 'status' : '', bundle: ${bundleOf('flows', 'f.name')} })`,
   },
-  // The space's own models first, then another app's: the order the band is drawn in.
+  // The space's own shapes first, then another app's, then the bundle's: the order the band is drawn in.
   models: {
     $: [
-      'distinct(entities.spaceModels.map(s, { id: s.name, name: s.name, label: s.name, icon: s.icon, version: s.version }),',
-      `${OTHER_APP_CLASS_NAMES}.map(n, { id: n, name: n }))`,
+      'distinct(recordTypes.spaceDefined.map(s, { id: s.name, name: s.name, label: recordTypes.displays[s.name].label ?? s.name, icon: s.icon, version: s.version }),',
+      `${OTHER_APP_CLASS_NAMES}.map(n, { id: n, name: n, label: recordTypes.displays[n].label ?? n }),`,
+      `${BUNDLE_MODELS})`,
+      `.filter(m, ${inBundle('shapes', 'm.name')}).map(m, { id: m.id, name: m.name, label: m.label, icon: m.icon, version: m.version, bundle: ${bundleOf('shapes', 'm.name')} })`,
     ].join(' '),
   },
-  templates: { $: SPACE_TEMPLATE_CHOICES },
-  known: { $: 'entities.creatable.map(k, { name: k.value, label: k.label, icon: k.icon })' },
+  // Templates are the space's own, not a bundle's.
+  templates: { $: `(${ALL} || ${SPACE}) ? (${SPACE_TEMPLATE_CHOICES}) : []` },
+  known: { $: 'recordTypes.creatable.map(k, { name: k.value, label: k.label, icon: k.icon })' },
   add: {
-    $: `${CAN_EDIT_FLOWS} ? { flows: 'New flow', models: 'New model' } : { models: 'New model' }`,
+    // A new one is the space's own, so it is offered where the space's own is drawn.
+    $: `(${ALL} || ${SPACE}) ? (${CAN_EDIT_FLOWS} ? { flows: 'New flow', models: 'New shape' } : { models: 'New shape' }) : {}`,
   },
 };
 
@@ -53,7 +73,7 @@ const pick = (value: string): SchemaProp => ({ $setLocal: 'picked', value: { $: 
 const when = (condition: string, then: SchemaProp): SchemaProp => ({ $if: { condition: { $: condition }, then } });
 
 const NODE_CLICK: SchemaProp[] = [
-  when("event.type == 'dna-add' && event.data.name == 'models'", { $invoke: 'shell.openModelEditor' }),
+  when("event.type == 'dna-add' && event.data.name == 'models'", { $invoke: 'shell.openRecordTypeEditor' }),
   when("event.type == 'dna-add' && event.data.name == 'flows'", { $setLocal: 'newWorkflowOpen', value: true }),
   // The flow shown is the page's own (`LOCAL_FLOW`), and choosing one drops a draft, as its page does.
   when("event.type == 'dna-flow'", { $setLocal: 'workflowEdit', value: null }),
@@ -86,17 +106,34 @@ const legend: SchemaNode = {
     bg: 'surface',
     border: '1px solid border',
   },
-  children: EDGES.map((edge) => ({
-    type: 'Row',
-    props: { gap: '200', ay: 'center' },
-    children: [
-      {
-        type: 'Row',
-        props: { width: '28px', borderTop: `2px ${edge.dashed ? 'dashed' : 'solid'} ${edge.color}` },
+  children: [
+    ...EDGES.map((edge): SchemaNode => ({
+      type: 'Row',
+      props: { gap: '200', ay: 'center' },
+      children: [
+        {
+          type: 'Row',
+          props: { width: '28px', borderTop: `2px ${edge.dashed ? 'dashed' : 'solid'} ${edge.color}` },
+        },
+        { type: 'we-text', props: { variant: 'footnote', whiteSpace: 'nowrap' }, children: [edge.label] },
+      ],
+    })),
+    {
+      // Only where the graph shows more than one bundle.
+      type: '$if',
+      props: {
+        condition: { $: ALL },
+        then: {
+          type: 'Row',
+          props: { gap: '200', ay: 'center' },
+          children: [
+            { type: 'Row', props: { width: '28px', borderTop: '4px solid text-muted' } },
+            { type: 'we-text', props: { variant: 'footnote', whiteSpace: 'nowrap' }, children: ['between bundles'] },
+          ],
+        },
       },
-      { type: 'we-text', props: { variant: 'footnote', whiteSpace: 'nowrap' }, children: [edge.label] },
-    ],
-  })),
+    },
+  ],
 };
 
 const graph: SchemaNode = {
@@ -108,7 +145,7 @@ const graph: SchemaNode = {
       options: {
         bands: [
           { id: 'flows', label: 'Flows' },
-          { id: 'models', label: 'Models' },
+          { id: 'models', label: 'Shapes' },
           { id: 'templates', label: 'Templates' },
         ],
         anchor: 'models',
@@ -132,14 +169,18 @@ const graph: SchemaNode = {
       { when: { type: 'dna-add' }, style: { borderColor: 'border', dashed: true } },
       { when: { 'data.builtIn': true }, style: { borderColor: 'border' } },
     ],
-    edgeStyle: EDGES.map((edge) => ({
-      when: { type: edge.type },
-      style: {
-        color: edge.color,
-        // The one line labelled: which field of which model the flow writes.
-        ...(edge.dashed ? { dashed: true, showLabel: true, labelPlate: true } : {}),
-      },
-    })),
+    edgeStyle: [
+      ...EDGES.map((edge) => ({
+        when: { type: edge.type },
+        style: {
+          color: edge.color,
+          // The one line labelled: which field of which model the flow writes.
+          ...(edge.dashed ? { dashed: true, showLabel: true, labelPlate: true } : {}),
+        },
+      })),
+      // A line from one bundle to another, last so it keeps its kind's colour and only gets heavier.
+      { when: { 'data.across': true }, style: { width: 4 } },
+    ],
     controls: ['zoom-in', 'zoom-out', 'fit'],
     behaviours: ['pan-zoom', 'select'],
     onNodeClick: NODE_CLICK,
@@ -183,14 +224,14 @@ const actions = (children: SchemaNode[]): SchemaNode => ({
 });
 
 const hintsButton = (entity: string): SchemaNode =>
-  button('AI hints', 'sparkle', { $invoke: 'shell.openModelHints', args: [{ $: entity }] });
+  button('AI hints', 'sparkle', { $invoke: 'shell.openRecordTypeHints', args: [{ $: entity }] });
 
 const recordsButton = (name: string): SchemaNode => button('See records', 'list', dnaPage(`'model|' + ${name}`));
 
 /** One of the space's own models: what it is, and every action on one. */
-const SPACE_MODEL = `entities.spaceModels.filter(s, s.name == (${PICKED_ID}))`;
+const SPACE_MODEL = `recordTypes.spaceDefined.filter(s, s.name == (${PICKED_ID}))`;
 /** Its fields and relations, as the class declares them. A model that cannot be adopted declares none. */
-const DECLARED = `find(entities.declared, { name: ${PICKED_ID}, source: 'space' })`;
+const DECLARED = `find(recordTypes.declared, { name: ${PICKED_ID}, source: 'space' })`;
 const FIELD_COUNT = `(count(keys(${DECLARED}.fields)) + count(keys(${DECLARED}.relations)))`;
 const SHAPE_RELATION = `${DECLARED}.relations[field]`;
 const SHAPE_TARGET = `(${SHAPE_RELATION}.target ? ${SHAPE_RELATION}.target : 'anything')`;
@@ -238,7 +279,10 @@ const spaceModel: SchemaNode = {
       type: 'Column',
       props: { gap: '300' },
       children: [
-        header({ $: "shape.icon ? shape.icon : 'cube'" }, { $: 'shape.name' }),
+        header(
+          { $: "shape.icon ? shape.icon : 'cube'" },
+          { $: 'recordTypes.displays[shape.name].label ?? shape.name' },
+        ),
         text(
           {
             $: `${DECLARED} ? \`\${${FIELD_COUNT}} \${plural(${FIELD_COUNT}, 'field', 'fields')} · v\${shape.version}\` : \`v\${shape.version}\``,
@@ -254,15 +298,15 @@ const spaceModel: SchemaNode = {
         fieldList,
         actions([
           button(
-            'Edit model',
+            'Edit shape',
             'pencil-simple',
-            { $invoke: 'shell.openModelEditor', args: [{ $: 'shape.id' }] },
+            { $invoke: 'shell.openRecordTypeEditor', args: [{ $: 'shape.id' }] },
             'soft',
           ),
           hintsButton('shape.name'),
           recordsButton('shape.name'),
           // The host asks before it runs — see DestructivePrompt.schema.ts.
-          button('Delete', 'trash', { $invoke: 'shell.deleteModel', args: [{ $: 'shape.id' }] }),
+          button('Delete', 'trash', { $invoke: 'shell.deleteRecordType', args: [{ $: 'shape.id' }] }),
         ]),
       ],
     },
@@ -270,7 +314,7 @@ const spaceModel: SchemaNode = {
 };
 
 /** A model the space did not write: one of WE's, whose AI hints are still the space's, or another app's. */
-const CORE_MODEL = `(${PICKED_ID}) in entities.hintable`;
+const CORE_MODEL = `(${PICKED_ID}) in recordTypes.hintable`;
 const otherModel: SchemaNode = {
   type: 'Column',
   props: { gap: '300' },
@@ -297,7 +341,7 @@ const otherModel: SchemaNode = {
           type: 'Column',
           props: { gap: '300' },
           children: [
-            text('Not one of this space’s models, so its fields are not edited here.', { color: 'text-muted' }),
+            text('Not one of this space’s shapes, so its fields are not edited here.', { color: 'text-muted' }),
             actions([recordsButton(PICKED_ID)]),
           ],
         },
@@ -318,7 +362,7 @@ const templatePanel: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'template.id == spaceSettings.spaceDefaultTemplateId' },
+            condition: { $: 'template.id == spaceSettings.currentSpace.defaultTemplateId' },
             then: text('The space’s default template.', { color: 'text-muted' }),
           },
         },
@@ -413,7 +457,7 @@ export const dnaGraph: SchemaNode = {
           // The graph frames what it first draws, so it waits for the lists it is drawn from.
           type: '$if',
           props: {
-            condition: { $: 'entities.entitiesLoaded && workflows.listLoaded' },
+            condition: { $: 'answered(recordTypes.declaredStatus) && answered(workflows.listStatus)' },
             then: graph,
             else: {
               type: 'Column',

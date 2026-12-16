@@ -85,6 +85,13 @@ const PanelSlotOnDemand = lazy(() => import('../components/PanelHost'));
 const PanelLaneOnDemand = lazy(() => import('../components/PanelLane'));
 
 /*
+  A `$page` — a page of the template drawn at an address of its own, in a panel. Rewritten to this name
+  by `resolveParts`, as `$panels` is, because it reads the template's routes and bag, which a host
+  component reaches and the renderer does not. See `PageOutlet.tsx`.
+*/
+const PageOutletOnDemand = lazy(() => import('../components/PageOutlet'));
+
+/*
   Where a module's part is placed — the part, or what stands in for it when its module is not here.
   `resolveParts` wraps every `$part` in one; see `PartFrame.tsx`.
 */
@@ -109,6 +116,7 @@ const WeCubeOnDemand = lazy(() => import('../components/3d/WeCube'));
 /** The editing surface — CodeMirror and Prism arrive with it, once a template is being edited. */
 const EditingBar = lazy(() => import('@we/editor').then((m) => ({ default: m.EditingBar })));
 const TemplateCard = lazy(() => import('@we/editor').then((m) => ({ default: m.TemplateCard })));
+const TemplateRecordPreviewOnDemand = lazy(() => import('../components/TemplateRecordPreview'));
 const AiPanel = lazy(() => import('@we/editor/ai').then((m) => ({ default: m.AiPanel })));
 
 /*
@@ -119,6 +127,15 @@ const AiPanel = lazy(() => import('@we/editor/ai').then((m) => ({ default: m.AiP
 */
 const AgentChatOnDemand = lazy(() => import('../components/chat/AgentChat'));
 const AgentChatSheetOnDemand = lazy(() => import('../components/chat/AgentChatSheet'));
+/*
+  The space's assistant: its dock's body, and the card it is in the middle of a new space. Chrome
+  only, for `AgentChat`'s reason — it sends real requests as the person.
+*/
+const AssistantPanelOnDemand = lazy(() => import('../components/assistant/AssistantPanel'));
+const AssistantCentredOnDemand = lazy(() =>
+  import('../components/assistant/AssistantPanel').then((m) => ({ default: m.AssistantCentred })),
+);
+const AssistantSpotlightOnDemand = lazy(() => import('../components/assistant/AssistantSpotlight'));
 /*
   One entry per editor panel, because each is its own dock now.
 
@@ -191,6 +208,8 @@ export const componentRegistry: ComponentRegistry = {
   CredentialField,
   // Host-only for the same reason: a template writes `$panels`, never this.
   PanelLane: PanelLaneOnDemand,
+  // Host-only: a template writes `$page`, never this.
+  PageOutlet: PageOutletOnDemand,
   // Host-only: a template writes `$part`, never this.
   PartFrame: PartFrameOnDemand,
   SignalControl,
@@ -214,6 +233,8 @@ export const componentRegistry: ComponentRegistry = {
 
   // Marketplace
   TemplateCard,
+  // A kept or shared template, part or view, drawn small on its card.
+  TemplateRecordPreview: TemplateRecordPreviewOnDemand,
 
   // Shell
   EditingBar,
@@ -255,6 +276,9 @@ export const chromeComponentRegistry: ComponentRegistry = {
   ...componentRegistry,
   AgentChat: AgentChatOnDemand,
   AgentChatSheet: AgentChatSheetOnDemand,
+  AssistantPanel: AssistantPanelOnDemand,
+  AssistantCentred: AssistantCentredOnDemand,
+  AssistantSpotlight: AssistantSpotlightOnDemand,
   /*
     Chrome only. A template placing WE's part in a space would have it drawn with WE's grants; only
     an app places one, and `resolveParts` writes this for it.

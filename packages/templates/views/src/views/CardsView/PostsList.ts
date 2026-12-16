@@ -45,7 +45,7 @@ export const postsList: SchemaNode = {
         width: '100%',
         noSelf: true,
         hint: 'Drop to post it in this space',
-        onDropped: { $invoke: 'recordStore.bringIn', args: [{ $: 'event.detail' }] },
+        onDropped: { $invoke: 'weApp.content.bringIn', args: [{ $: 'event.detail' }] },
       },
       children: [
         cardList({

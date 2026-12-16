@@ -5,17 +5,18 @@
  * Cesium's runtime files are served by the host app — see `CESIUM_BASE_URL` below.
  */
 
-import { Cartesian3, type ImageryLayer, VERSION, Viewer } from 'cesium';
+import { Cartesian3, type ImageryLayer, Rectangle, VERSION, Viewer } from 'cesium';
 import { createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 
 export type * from './CesiumGlobe.types';
-import { ClockLink, EventBus, LayerSet } from '@we/globe-core';
+import { ClockLink, EventBus, FrameLink, LayerSet } from '@we/globe-core';
 import type { CesiumRendererContext, LayerKind } from '@we/globe-protocol';
 
 import type {} from './cesium-env';
 import type { CesiumGlobeProps, ImageryChoice } from './CesiumGlobe.types';
 import { followClock } from './clock';
 import { baseImagery, detailImagery } from './imagery';
+import { altitudeForZoom, followView } from './view';
 
 /**
  * Where Cesium's workers, wasm, widget CSS and textures are served from.
@@ -57,6 +58,20 @@ export function CesiumGlobe(props: CesiumGlobeProps) {
   const clock = new ClockLink();
   // eslint-disable-next-line solid/reactivity -- followClock reads the accessor inside its own effect
   followClock(props, clock, viewerReady);
+  /** Where the layers' data is, for `fit`. See `./view.ts`. */
+  const frame = new FrameLink();
+  // eslint-disable-next-line solid/reactivity -- followView reads the props inside its own effects
+  followView(props, frame, viewerReady, {
+    look: (target, fly) => {
+      if (!viewer || viewer.isDestroyed()) return;
+      const destination =
+        'west' in target
+          ? Rectangle.fromDegrees(target.west, target.south, target.east, target.north)
+          : Cartesian3.fromDegrees(target.longitude, target.latitude, altitudeForZoom(target.zoom));
+      if (fly) viewer.camera.flyTo({ destination, duration: 1.5 });
+      else viewer.camera.setView({ destination });
+    },
+  });
 
   onMount(() => {
     if (!containerRef) return;
@@ -154,6 +169,7 @@ export function CesiumGlobe(props: CesiumGlobeProps) {
           events,
           available: (kind) => !needsMissingIon(kind),
           clock,
+          frame,
         });
       planet = layers();
       background = layers();

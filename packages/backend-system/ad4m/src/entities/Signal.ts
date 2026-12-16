@@ -6,14 +6,14 @@
  */
 import { Ad4mModel, Flag, Model, Property } from '@coasys/ad4m';
 
-@Model({ name: 'Signal' })
+@Model({ name: 'Signal', namespace: 'we://' })
 export class Signal extends Ad4mModel {
-  @Flag({ through: 'we://flag', value: 'we://signal' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://Signal' })
   flag: string = '';
 
   @Property({ through: 'we://signal_type_id' })
   signalTypeId: string = '';
 
-  @Property({ through: 'we://value', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://value', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   value: number = 0;
 }

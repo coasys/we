@@ -98,6 +98,8 @@ export interface IdentityStore {
   needsFirstRun: Accessor<boolean>;
   /** A change is running. */
   busy: Accessor<boolean>;
+  /** The change that is running, or `null`: a button that starts one shows it is busy by its `kind`. */
+  running: Accessor<IdentityChange | null>;
   /** How the last change ended, or empty. */
   lastOutcome: Accessor<IdentityChangeOutcome | ''>;
   /** Why the last read or change failed, in words a person reads, or empty. */
@@ -110,8 +112,15 @@ export interface IdentityStore {
    * cannot start or fails on the way resolves `'failed'`, with the reason in `error`.
    */
   open: (change: IdentityChange) => Promise<IdentityChangeOutcome>;
-  /** "Make my identity here", or finish publishing one made here (`pending`). */
+  /** "Create new identity", or finish publishing one made here (`pending`). */
   makeIdentity: () => Promise<IdentityChangeOutcome>;
+  /**
+   * "Link to another device": this computer shows a code that a device holding the master key scans
+   * (`show-code`); the identity window runs it and the person is told there when it is linked.
+   */
+  linkToDevice: () => Promise<IdentityChangeOutcome>;
+  /** "Restore with recovery phrase": the identity window asks for the 12 words (`restore`). */
+  restoreIdentity: () => Promise<IdentityChangeOutcome>;
   /**
    * "Start now": use this account without an identity on this computer; remembered for it, and asked
    * again from Settings.
@@ -167,7 +176,8 @@ export function createIdentityStore({
   const [keyLogLoaded, setKeyLogLoaded] = signal(false);
   const [fork, setFork] = signal<KeyLogFork | null>(null);
   const [custody, setCustody] = signal<IdentityCustodyView | null>(null);
-  const [busy, setBusy] = signal(false);
+  const [running, setRunning] = signal<IdentityChange | null>(null);
+  const busy = () => running() !== null;
   const [lastOutcome, setLastOutcome] = signal<IdentityChangeOutcome | ''>('');
   const [changeError, setError] = signal('');
   // This store's own failures, else the session's failure to read the status.
@@ -315,7 +325,7 @@ export function createIdentityStore({
       setError(refused);
       return 'failed';
     }
-    setBusy(true);
+    setRunning(change);
     setError('');
     let outcome: IdentityChangeOutcome;
     let reason = '';
@@ -325,7 +335,7 @@ export function createIdentityStore({
       outcome = 'failed';
       reason = message(e);
     } finally {
-      setBusy(false);
+      setRunning(null);
     }
     setLastOutcome(outcome);
     // The session reads the status again with `me`: a device added or removed changes which authors
@@ -367,11 +377,14 @@ export function createIdentityStore({
         !custody()?.holdsMaster,
     ),
     busy,
+    running,
     lastOutcome,
     error,
     refresh,
     open,
     makeIdentity: () => open({ kind: 'create' }),
+    linkToDevice: () => open({ kind: 'show-code' }),
+    restoreIdentity: () => open({ kind: 'restore' }),
     startWithoutIdentity: () => {
       const key = deviceKey();
       try {

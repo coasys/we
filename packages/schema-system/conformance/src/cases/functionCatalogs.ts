@@ -33,10 +33,44 @@ export interface FunctionCatalogCase {
    * depends on it. `persons` maps a key to the person it speaks for; a key it does not name is its
    * own person. Absent: every key is its own person.
    */
-  host?: { persons: Record<string, string> };
+  host?: {
+    persons?: Record<string, string>;
+    /**
+     * The viewer's languages, most wanted first, and the tables of the template the call is written
+     * in (`meta.messages` and `meta.language`), as the place of the call lends them to `t()`.
+     */
+    languages?: string[];
+    messages?: { messages: Record<string, Record<string, unknown>>; language?: string };
+  };
 }
 
 const U = { $undefined: true } as const;
+/** The community preset as `spaceSettings.policy` hands it to a member holding no role: the rules `canAt` cases judge under. */
+const COMMUNITY_VIEW: EncodedValue = {
+  loaded: true,
+  format: 1,
+  frozen: false,
+  me: 'did:me',
+  roles: [],
+  permissions: [
+    { action: '*.create', by: ['member'], except: [{ role: 'muted' }] },
+    { action: '*.edit', by: ['author', { role: 'admin' }], except: [{ role: 'muted' }] },
+    { action: '*.delete', by: ['author', { role: 'moderator' }, { role: 'admin' }] },
+    { action: '*.*.add', by: ['member'], except: [{ role: 'muted' }] },
+    { action: '*.*.remove', by: ['member'], except: [{ role: 'muted' }] },
+    { action: '*.start', by: ['member'], except: [{ role: 'muted' }] },
+    { action: '*.*.propose', by: ['member'], except: [{ role: 'muted' }] },
+    { action: '*.*.vote', by: ['member'], except: [{ role: 'muted' }] },
+    { action: 'TaskBlock.edit', by: ['author', { role: 'admin' }], except: [{ role: 'muted' }] },
+    {
+      action: 'TaskBlock.edit',
+      by: ['member'],
+      except: [{ role: 'muted' }],
+      when: { change: { only: ['status'] } },
+    },
+    { action: 'Policy.edit', by: [{ role: 'admin' }] },
+  ],
+};
 const H = (
   name: string,
   options: EncodedValue,
@@ -231,6 +265,33 @@ const CASES: FunctionCatalogCase[] = [
   H('can', { policy: { loaded: false }, action: 'CollectionBlock.delete' }),
   H('can', { action: 'CollectionBlock.delete', record: U }),
   H('can', U),
+  /* ---- why: why not, or null — the same judgement as can ---- */
+  H('why', {
+    policy: {
+      loaded: true,
+      format: 1,
+      frozen: true,
+      permissions: [{ action: 'CollectionBlock.delete', by: ['author', { role: 'admin' }] }],
+      me: 'did:me',
+      roles: [],
+    },
+    action: 'CollectionBlock.delete',
+    record: { id: 'p:1', author: 'did:me' },
+  }),
+  H('why', {
+    policy: {
+      loaded: true,
+      format: 1,
+      frozen: true,
+      permissions: [{ action: 'CollectionBlock.delete', by: ['author', { role: 'admin' }] }],
+      me: 'did:me',
+      roles: [],
+    },
+    action: 'CollectionBlock.delete',
+    record: { author: '' },
+  }),
+  H('why', { policy: { loaded: false }, action: 'CollectionBlock.delete' }),
+  H('why', U),
   // The record was signed on another of the viewer's devices: its author is read as their person.
   H(
     'can',
@@ -267,6 +328,74 @@ const CASES: FunctionCatalogCase[] = [
     undefined,
     { persons: { 'did:k1': 'did:p', 'did:k3': 'did:q' } },
   ),
+  /* ---- canAt: every action on a record, open or closed with why ---- */
+  // Somebody else's card under the community rules: only its status may be changed, and it cannot be deleted.
+  H('canAt', {
+    policy: COMMUNITY_VIEW,
+    record: { id: 't:1', author: 'did:them', status: 'todo' },
+    entity: 'TaskBlock',
+    recordType: { relations: ['mentions'] },
+  }),
+  // A record going through a workflow, with somebody else's ask waiting: agreeing is a vote, and whose
+  // asks count is read from the rows passed; the step's evidence is not there, so the other move is closed.
+  H('canAt', {
+    policy: COMMUNITY_VIEW,
+    record: { id: 't:1', author: 'did:me' },
+    workflows: [
+      {
+        definition: {
+          name: 'review',
+          entities: [],
+          states: [
+            { name: 'draft' },
+            {
+              name: 'done',
+              requires: [
+                { kind: 'approvals', count: 2, from: { entity: 'Reviewer', agentField: 'agent', recordField: 'task' } },
+              ],
+            },
+            { name: 'shipped', requires: [{ kind: 'evidence', entity: 'Release', via: { field: 'of' } }] },
+          ],
+          transitions: [
+            { from: 'draft', to: 'done' },
+            { from: 'draft', to: 'shipped' },
+          ],
+        },
+        item: { record: 't:1', state: 'draft', waiting: [{ to: 'done', approvers: ['did:them'] }], stalled: false },
+      },
+    ],
+    related: { Reviewer: [{ agent: 'did:me', task: 't:1' }], Release: [] },
+  }),
+  // Not in a workflow yet: putting it in is the one workflow action.
+  H('canAt', {
+    policy: COMMUNITY_VIEW,
+    record: { id: 't:1', author: 'did:me' },
+    workflows: [
+      {
+        definition: { name: 'review', entities: [], states: [{ name: 'draft' }], transitions: [] },
+        item: null,
+      },
+    ],
+  }),
+  // An append-only kind: kept as written, whatever the rules allow.
+  H('canAt', {
+    policy: COMMUNITY_VIEW,
+    record: { id: 'g:1', author: 'did:me' },
+    entity: 'RoleGrant',
+    recordType: { relations: [], appendOnly: true },
+  }),
+  // Before the rules arrive: pending, never refused.
+  H('canAt', { policy: { loaded: false }, record: { id: 't:1', author: 'did:me' }, entity: 'TaskBlock' }),
+  // A board's worth at once, by id; a row with no id is no record.
+  H('canAt', {
+    policy: COMMUNITY_VIEW,
+    records: [{ id: 't:1', author: 'did:me' }, { id: 't:2', author: 'did:them' }, { title: 'no id' }],
+    entity: 'TaskBlock',
+  }),
+  // Actions named at the space, as `can` asks.
+  H('canAt', { policy: COMMUNITY_VIEW, actions: ['TaskBlock.create', 'Policy.edit'] }),
+  H('canAt', { entity: 'TaskBlock' }),
+  H('canAt', U),
   /* ---- signalTypesByUse with an order settled earlier ---- */
   // The settled order wins over use, whatever the counts now say.
   H('signalTypesByUse', {
@@ -322,6 +451,17 @@ const CASES: FunctionCatalogCase[] = [
   H('yearLabel', { month: '2020-12-31', offset: 1 }, NOW),
   H('yearLabel', { offset: -13 }, NOW),
   H('yearLabel', U, NOW),
+  H('calendarFile', {
+    title: 'Seed swap, Hall; bring jars',
+    start: '2026-12-13T10:30:00Z',
+    end: '2026-12-13T12:00:00Z',
+    location: 'Polytunnel',
+    description: 'Line one\nline two',
+    uid: 'ev:1',
+  }),
+  H('calendarFile', { title: 'No end', start: '2026-12-13T10:30:00Z' }),
+  H('calendarFile', { title: 'No start' }),
+  H('calendarFile', U),
 
   /* ---- arrangedBoard: a board from its records, and the task workflow's runs ---- */
   H('arrangedBoard', {
@@ -430,10 +570,66 @@ const CASES: FunctionCatalogCase[] = [
 
   /* ---- records: a form for making a record, as data ---- */
   ...RECORD_FORM_CASES(),
+  /* ---- t: a template's own words in the viewer's language ---- */
+  ...MESSAGE_CASES(),
 ];
 
+/** The tables the `t` cases are written against: English as the template's own, Welsh, and a regional English. */
+function messageTables() {
+  return {
+    language: 'en',
+    messages: {
+      en: {
+        welcome: 'Welcome back, {name}',
+        entries: { one: '{count} entry', other: '{count} entries' },
+        braces: 'Write {{name}} for {name}',
+        onlyEn: 'Only in English',
+        colour: 'Color',
+      },
+      'en-GB': { colour: 'Colour' },
+      cy: {
+        welcome: 'Croeso nôl, {name}',
+        entries: { zero: '{count} cofnod', one: '{count} cofnod', two: '{count} gofnod', other: '{count} cofnod' },
+      },
+    },
+  };
+}
+
+function MESSAGE_CASES(): FunctionCatalogCase[] {
+  const as = (languages: string[]): FunctionCatalogCase['host'] => ({ languages, messages: messageTables() });
+  return [
+    // The first of the viewer's languages that holds the key.
+    H('t', { key: 'welcome', args: { name: 'Ada' } }, undefined, as(['cy', 'en'])),
+    // A language with no table falls to the next one wanted.
+    H('t', { key: 'welcome', args: { name: 'Ada' } }, undefined, as(['fr', 'cy'])),
+    // A regional language reads its base language's table.
+    H('t', { key: 'welcome', args: { name: 'Ada' } }, undefined, as(['cy-GB'])),
+    // An exact regional table wins over the base, compared without case.
+    H('t', { key: 'colour' }, undefined, as(['EN-gb'])),
+    // A key the wanted table lacks falls to the template's own language.
+    H('t', { key: 'onlyEn' }, undefined, as(['cy'])),
+    // No viewer language at all: the template's own.
+    H('t', { key: 'welcome', args: { name: 'Ada' } }, undefined, as([])),
+    // Plural forms by count, with each table's own rules; numbers in the table's format.
+    H('t', { key: 'entries', args: { count: 1 } }, undefined, as(['en'])),
+    H('t', { key: 'entries', args: { count: 1200 } }, undefined, as(['en'])),
+    H('t', { key: 'entries', args: { count: 2 } }, undefined, as(['cy'])),
+    H('t', { key: 'entries', args: { count: 0 } }, undefined, as(['cy'])),
+    // No count: the other form, its placeholder left as written.
+    H('t', { key: 'entries' }, undefined, as(['en'])),
+    // Doubled braces are literal; a missing argument shows as written.
+    H('t', { key: 'braces', args: { name: 'x' } }, undefined, as(['en'])),
+    H('t', { key: 'welcome' }, undefined, as(['en'])),
+    // Total: an unknown key is itself, a key not text is empty, no tables answer the key.
+    H('t', { key: 'missing' }, undefined, as(['en'])),
+    H('t', { key: 3 }, undefined, as(['en'])),
+    H('t', U, undefined, as(['en'])),
+    H('t', { key: 'welcome' }),
+  ];
+}
+
 /**
- * The declarations the record form cases read, as `entities.declared` lists them: a built-in task with
+ * The declarations the record form cases read, as `recordTypes.declared` lists them: a built-in task with
  * `authoring` (a closed vocabulary, a date, a number with no default), a community's model (every
  * field and relation the author's: a required name, a number with a default, a required photo, a
  * switch, a place, a to-many relation to a species that can be picked, and an image that is made in

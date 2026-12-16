@@ -8,7 +8,7 @@
 import { runIdentityWindow } from '@we/identity-window';
 
 import { deviceKeyPlugin } from '../../../we-web/src/platform/deviceKey';
-import { JOIN_DECLINED_KEY, readKeyHost, rememberKeyHost } from '../../../we-web/src/platform/keyHost';
+import { JOIN_DECLINED_KEY } from '../../../we-web/src/platform/keyHost';
 import { backPath, pageStart, phoneTransport } from './transport';
 
 const back = backPath(location.search, location.origin);
@@ -21,9 +21,6 @@ if (!plugin || !start) {
   const transport = phoneTransport(start, {
     plugin,
     hint: 'Phone',
-    ...(start.kind === 'join'
-      ? { keyHost: { read: () => readKeyHost(), remember: (url) => rememberKeyHost(url) } }
-      : {}),
     leave(outcome) {
       // "Not now" on the join screen: WE's own sign-in, until the person asks to join again.
       if (start.kind === 'join' && outcome === 'cancelled') {

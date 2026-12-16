@@ -1,10 +1,11 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { componentThemeVar, FOCUS_RING } from '@we/tokens';
-import { css, html, unsafeCSS } from 'lit';
+import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
+import { seededFill } from '../shared/seededColor';
 import sharedStyles from '../shared/styles';
 
 /*
@@ -54,9 +55,46 @@ const TREE_STYLES = css`
  * ## What it emits, and what it does not decide
  *
  * `select` — `{ value }` — when a row is chosen, by click or key. What choosing means (navigating,
- * filtering) is the template's business. Which row is selected is the template's too: pass
+ * filtering) is the template's business.
+ *
+ * `rowdrag` — `{ value, label, clientX, clientY, pointerId }` — when a press on a row moves past a small
+ * threshold ({@link ROW_DRAG_PX}): the row is being dragged out of the tree. It is emitted once per
+ * press, where the pointer is when it crosses, and the click that ends the gesture does not select.
+ * What the drag carries, and where it can land, is the template's business — the tree only says a row
+ * was taken. Pointer events only: a touch that starts a scroll is the browser's, and ends in
+ * `pointercancel`, which ends the press without a drag. Which row is selected is the template's too: pass
  * `selected` and the matching item marks itself, so a selection driven by the address stays in step.
  */
+/** How far a press on a row travels, in pixels, before it is a drag out of the tree and not a click. */
+const ROW_DRAG_PX = 6;
+
+/** What `rowdrag` carries: the row, what it reads as, and the pointer where it crossed the threshold. */
+interface RowDrag {
+  value: string;
+  /** What the row is called (its `label`), as type-to-find reads it — what a page taken from it is titled. */
+  label: string;
+  clientX: number;
+  clientY: number;
+  pointerId: number;
+}
+
+/**
+ * A person to draw on a row: where they are (`at`, a row's value) and how to show them. The tree
+ * puts them on that row, or, where the row is folded away, on the nearest open row above it.
+ */
+export interface TreePerson {
+  did: string;
+  name: string;
+  /** A picture's URL; empty draws the initials. */
+  image: string;
+  at: string;
+}
+
+/** Most faces a row draws; the rest are a count. */
+const MAX_FACES = 3;
+
+const NO_FACES: TreePerson[] = [];
+
 @customElement('we-tree')
 export class Tree extends DesignSystemElement {
   static styles = [sharedStyles, TREE_STYLES];
@@ -84,6 +122,13 @@ export class Tree extends DesignSystemElement {
    * (`TREE_LEAD`). Absent, the caret's width.
    */
   @property({ type: String }) lead = '';
+  /**
+   * Other people, each with the value of the row they are on. A row draws the people on it as a small
+   * stack of faces at its end; a person whose row is folded under a closed row is drawn smaller on the
+   * nearest open row above ("they are in a subpage"). A value no row of this tree has draws nowhere, so
+   * every tree of a sidebar can be given the same list.
+   */
+  @property({ attribute: false }) presence: TreePerson[] = NO_FACES;
 
   /*
     `querySelectorAll` rather than slotted elements: the schema renderer wraps children in
@@ -97,7 +142,8 @@ export class Tree extends DesignSystemElement {
 
   /** Rows a person can see: every ancestor open. */
   private get visibleItems(): TreeItem[] {
-    return this.items.filter((item) => item.isVisibleInTree());
+    // A heading is a label over rows: the keyboard, the tab stop and type-to-find all pass it by.
+    return this.items.filter((item) => !item.heading && item.isVisibleInTree());
   }
 
   updated(changed: Map<PropertyKey, unknown>) {
@@ -106,13 +152,25 @@ export class Tree extends DesignSystemElement {
     if (this.lead) this.style.setProperty('--we-tree-lead', this.lead);
     else this.style.removeProperty('--we-tree-lead');
     this.syncItems();
+    // Said when the selection moves — by the address, not only by a press — so a template can report
+    // where this person is. Once at first, too: arriving somewhere is a place.
+    if (changed.has('selected') && this.reported !== this.selected) {
+      this.reported = this.selected;
+      this.dispatchEvent(
+        new CustomEvent('selectedchange', { detail: { value: this.selected }, bubbles: true, composed: true }),
+      );
+    }
   }
+
+  private reported: string | undefined;
 
   connectedCallback() {
     super.connectedCallback();
     this.addEventListener('keydown', this.onKeyDown);
     this.addEventListener('tree-item-select', this.onItemSelect as EventListener);
     this.addEventListener('tree-item-focus', this.onItemFocus as EventListener);
+    this.addEventListener('tree-item-open', this.onItemOpen);
+    this.addEventListener('tree-item-drag', this.onItemDrag as EventListener);
     // Items mount after the tree; let them settle, then give exactly one of them the tab stop.
     this.mutations = new MutationObserver(() => this.syncItems());
     this.mutations.observe(this, { childList: true, subtree: true });
@@ -123,6 +181,8 @@ export class Tree extends DesignSystemElement {
     this.removeEventListener('keydown', this.onKeyDown);
     this.removeEventListener('tree-item-select', this.onItemSelect as EventListener);
     this.removeEventListener('tree-item-focus', this.onItemFocus as EventListener);
+    this.removeEventListener('tree-item-open', this.onItemOpen);
+    this.removeEventListener('tree-item-drag', this.onItemDrag as EventListener);
     this.mutations?.disconnect();
   }
 
@@ -134,16 +194,46 @@ export class Tree extends DesignSystemElement {
   private syncItems() {
     const visible = this.visibleItems;
     for (const item of this.items) {
-      item.selected = !!this.selected && item.value === this.selected;
+      item.selected = !item.heading && !!this.selected && item.value === this.selected;
       item.level = item.depthInTree();
       item.caretAt = this.caret === 'end' ? 'end' : 'start';
     }
     // The row whose children hold the selected one: its guide draws a little stronger.
     const holder = this.items.find((item) => item.selected)?.parentItem();
     for (const item of this.items) item.scope = item === holder;
+    this.placePeople();
     const stop =
       visible.find((item) => item.value === this.focusedValue) ?? visible.find((item) => item.selected) ?? visible[0];
     for (const item of this.items) item.tabStop = item === stop;
+  }
+
+  /**
+   * Hand each row the people on it, and each open row the people folded under it. One pass over the
+   * rows with the list in a map by value; nothing is read per row beyond what the DOM already holds.
+   */
+  private placePeople() {
+    const here = new Map<TreeItem, TreePerson[]>();
+    const under = new Map<TreeItem, TreePerson[]>();
+    const people = this.presence ?? NO_FACES;
+    if (people.length) {
+      const byValue = new Map<string, TreeItem>();
+      for (const item of this.items)
+        if (!item.heading && item.value && !byValue.has(item.value)) byValue.set(item.value, item);
+      for (const person of people) {
+        let row: TreeItem | null = byValue.get(person.at) ?? null;
+        if (!row) continue;
+        const exact = row.isVisibleInTree();
+        // The nearest row with every ancestor open: the first one up the chain that is on screen.
+        while (row && !row.isVisibleInTree()) row = row.parentItem();
+        if (!row) continue;
+        const map = exact ? here : under;
+        map.set(row, [...(map.get(row) ?? []), person]);
+      }
+    }
+    for (const item of this.items) {
+      item.faces = here.get(item) ?? NO_FACES;
+      item.facesUnder = under.get(item) ?? NO_FACES;
+    }
   }
 
   private onItemSelect = (event: CustomEvent<{ value: string }>) => {
@@ -151,6 +241,16 @@ export class Tree extends DesignSystemElement {
     this.dispatchEvent(
       new CustomEvent('select', { detail: { value: event.detail.value }, bubbles: true, composed: true }),
     );
+  };
+
+  private onItemOpen = (event: Event) => {
+    event.stopPropagation();
+    this.placePeople();
+  };
+
+  private onItemDrag = (event: CustomEvent<RowDrag>) => {
+    event.stopPropagation();
+    this.dispatchEvent(new CustomEvent('rowdrag', { detail: event.detail, bubbles: true, composed: true }));
   };
 
   private onItemFocus = (event: CustomEvent<{ value: string }>) => {
@@ -297,6 +397,7 @@ const ITEM_STYLES = css`
   [part='row'] {
     display: flex;
     align-items: center;
+    user-select: none;
     gap: var(--we-space-200);
     /* A theme sets a tree's density as its padding (components.tree.padding); the start is the indent's. */
     padding: var(--we-theme-tree-padding, var(--we-tree-row-padding, var(--we-space-100) var(--we-space-200)));
@@ -317,6 +418,18 @@ const ITEM_STYLES = css`
     min-height: var(--we-tree-row-height, 32px);
     box-sizing: border-box;
     position: relative;
+  }
+  /*
+    A heading is a label over rows, not a row: no pointer, no hover, no lit state, and a little less
+    room than a row so it reads as a section title. The template draws its text quiet.
+  */
+  :host([heading]) [part='row'],
+  :host([heading]) [part='row']:hover {
+    cursor: default;
+    background: none;
+    min-height: var(--we-tree-heading-height, 22px);
+    padding-block: 0;
+    color: var(--we-role-text-muted);
   }
   [part='row']:hover {
     background: var(--we-role-item-hover);
@@ -402,6 +515,45 @@ const ITEM_STYLES = css`
   :host([caret-at='end']) [part='caret'][data-leaf] {
     display: none;
   }
+  /*
+    The people on a row, at its end and before the caret. Overlapped, each ringed in the row's own
+    surface so two faces read as two. The small ones are people on rows folded away under this one.
+  */
+  [part='people'] {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+  }
+  [part='people'] > * + * {
+    margin-inline-start: -4px;
+  }
+  [part='face'] {
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 8px;
+    font-weight: 600;
+    line-height: 1;
+    overflow: hidden;
+    background-size: cover;
+    background-position: center;
+    box-shadow: 0 0 0 1.5px var(--we-role-surface);
+  }
+  [part='face'][data-small] {
+    width: 10px;
+    height: 10px;
+    font-size: 0;
+    box-shadow: 0 0 0 1px var(--we-role-surface);
+  }
+  [part='face-count'] {
+    font-size: 9px;
+    color: var(--we-role-text-faint);
+    margin-inline-start: 2px;
+  }
   [part='content'] {
     display: flex;
     align-items: center;
@@ -433,6 +585,11 @@ export class TreeItem extends DesignSystemElement {
 
   /** What `select` reports, and what the tree's `selected` is matched against. Unique within a tree. */
   @property({ type: String, reflect: true }) value = '';
+  /**
+   * What the row is called, in words: what type-to-find matches and what `rowdrag` carries. Absent,
+   * the row's text — which also holds its badges, its controls and the rows under it.
+   */
+  @property({ type: String }) label = '';
   /** Whether the rows under it are shown. Set by the template, asked for with `openchange`. */
   @property({ type: Boolean, reflect: true }) open = false;
   /**
@@ -440,6 +597,11 @@ export class TreeItem extends DesignSystemElement {
    * loaded until it opens; otherwise the caret appears once there are children to show.
    */
   @property({ type: Boolean }) expandable = false;
+  /**
+   * A heading over the rows that follow: it cannot be chosen, focused or dragged, draws no hover and
+   * no pointer, and takes less height than a row. The tree's keyboard skips it.
+   */
+  @property({ type: Boolean, reflect: true }) heading = false;
   /** Set by the tree. */
   @property({ type: Boolean, reflect: true }) selected = false;
   /** Set by the tree: whether this row is the tree's one tab stop. */
@@ -448,6 +610,10 @@ export class TreeItem extends DesignSystemElement {
   @property({ type: Number }) level = 0;
   /** Its children hold the selected row, so its guide is the active scope. Set by the tree. */
   @property({ type: Boolean, reflect: true }) scope = false;
+  /** The people on this row, as the tree places them (`presence`). Set by the tree. */
+  @property({ attribute: false }) faces: TreePerson[] = NO_FACES;
+  /** The people on rows folded away under this one, drawn smaller. Set by the tree. */
+  @property({ attribute: false }) facesUnder: TreePerson[] = NO_FACES;
   /** Where its caret sits, as the tree says (`caret`). Set by the tree. */
   @property({ type: String, reflect: true, attribute: 'caret-at' }) caretAt: 'start' | 'end' = 'start';
 
@@ -490,6 +656,20 @@ export class TreeItem extends DesignSystemElement {
   */
   private readonly rowsUnder = new MutationObserver(() => this.requestUpdate());
 
+  override willUpdate(changed: Map<PropertyKey, unknown>) {
+    super.willUpdate?.(changed);
+    // Whatever the tree said before the row was made a heading, it is not the selected row.
+    if (this.heading && this.selected) this.selected = false;
+  }
+
+  /** A row opening or closing changes which rows are on screen, which the tree places people by. */
+  override updated(changed: Map<PropertyKey, unknown>) {
+    super.updated(changed);
+    if (changed.has('open') && changed.get('open') !== undefined) {
+      this.dispatchEvent(new CustomEvent('tree-item-open', { bubbles: true, composed: true }));
+    }
+  }
+
   override connectedCallback() {
     super.connectedCallback();
     this.rowsUnder.observe(this, { childList: true, subtree: true });
@@ -498,6 +678,7 @@ export class TreeItem extends DesignSystemElement {
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.rowsUnder.disconnect();
+    this.endPress?.();
   }
 
   hasChildren(): boolean {
@@ -505,7 +686,7 @@ export class TreeItem extends DesignSystemElement {
   }
 
   textLabel(): string {
-    return (this.textContent ?? '').trim();
+    return this.label || (this.textContent ?? '').trim();
   }
 
   focusRow() {
@@ -523,18 +704,69 @@ export class TreeItem extends DesignSystemElement {
     );
   }
 
-  private onRowClick = (event: MouseEvent) => {
-    /*
-      A press on a control the row holds (a + , a menu) is that control's. Walked along the event's
-      path rather than asked with `closest`, which stops at a shadow root: a press lands on the
-      glyph inside a button's icon, two shadow roots below the button, and `closest` from there
-      never reaches it — so the row chose itself as well, after the control had acted.
-    */
+  /**
+   * A press on a control the row holds (a + , a menu) is that control's. Walked along the event's
+   * path rather than asked with `closest`, which stops at a shadow root: a press lands on the
+   * glyph inside a button's icon, two shadow roots below the button, and `closest` from there
+   * never reaches it — so the row chose itself as well, after the control had acted.
+   */
+  private onControl(event: Event): boolean {
     for (const node of event.composedPath()) {
       if (node === event.currentTarget) break;
-      if (node instanceof Element && node.matches('button, a, we-button, we-icon-button, input')) return;
+      if (node instanceof Element && node.matches('button, a, we-button, we-icon-button, input')) return true;
     }
+    return false;
+  }
+
+  /** Set when a press became a drag, so the click that ends it does not choose the row. */
+  private dragged = false;
+  private endPress?: () => void;
+
+  private onRowClick = (event: MouseEvent) => {
+    if (this.heading || this.dragged) return;
+    if (this.onControl(event)) return;
     this.choose();
+  };
+
+  /*
+    A press that travels past the threshold is a drag out of the tree, said once. The listeners are on
+    the window, since the pointer leaves the row at once; they come off when the press ends either way.
+  */
+  private onRowPointerDown = (event: PointerEvent) => {
+    if (this.heading || event.button !== 0 || this.onControl(event)) return;
+    this.endPress?.();
+    this.dragged = false;
+    const { clientX: x0, clientY: y0, pointerId } = event;
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return;
+      if (Math.hypot(e.clientX - x0, e.clientY - y0) < ROW_DRAG_PX) return;
+      this.dragged = true;
+      // Said once: the drag is the template's now, and the press ends at its release.
+      window.removeEventListener('pointermove', move);
+      this.dispatchEvent(
+        new CustomEvent<RowDrag>('tree-item-drag', {
+          detail: { value: this.value, label: this.textLabel(), clientX: e.clientX, clientY: e.clientY, pointerId },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    };
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return;
+      stop();
+      // The click that ends a drag comes right after this, and is not a choice. Past it, a click is.
+      if (this.dragged) setTimeout(() => (this.dragged = false), 0);
+    };
+    const stop = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      this.endPress = undefined;
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    this.endPress = stop;
   };
 
   private onCaretClick = (event: MouseEvent) => {
@@ -548,6 +780,26 @@ export class TreeItem extends DesignSystemElement {
     );
   };
 
+  /** Up to three faces and a "+N" for the rest. The name is the tooltip, a picture or the initials the face. */
+  private renderPeople(people: TreePerson[], small: boolean) {
+    if (!people.length) return nothing;
+    const shown = people.slice(0, MAX_FACES);
+    const more = people.length - shown.length;
+    return html`<span part="people" ?data-small=${small}>
+      ${shown.map((person) => {
+        const { bg, fg } = seededFill(person.did);
+        const initials = Array.from(person.name.trim())[0]?.toUpperCase() ?? '';
+        const style = person.image
+          ? `background-image: url("${encodeURI(person.image).replace(/"/g, '%22')}")`
+          : `background-color: ${bg}; color: ${fg}`;
+        return html`<span part="face" ?data-small=${small} title=${person.name || 'Someone'} style=${style}
+          >${person.image || small ? '' : initials}</span
+        >`;
+      })}
+      ${more > 0 ? html`<span part="face-count">+${more}</span>` : nothing}
+    </span>`;
+  }
+
   render() {
     const expandable = this.hasChildren();
     // One `base` part around the row and its children, as every primitive draws: it is the box the
@@ -557,13 +809,14 @@ export class TreeItem extends DesignSystemElement {
       <div part="base">
         <div
           part="row"
-          role="treeitem"
-          tabindex=${this.tabStop ? '0' : '-1'}
-          aria-level=${this.level + 1}
-          aria-selected=${this.selected ? 'true' : 'false'}
-          aria-expanded=${ifDefined(expandable ? (this.open ? 'true' : 'false') : undefined)}
+          role=${this.heading ? 'presentation' : 'treeitem'}
+          tabindex=${ifDefined(this.heading ? undefined : this.tabStop ? '0' : '-1')}
+          aria-level=${ifDefined(this.heading ? undefined : this.level + 1)}
+          aria-selected=${ifDefined(this.heading ? undefined : this.selected ? 'true' : 'false')}
+          aria-expanded=${ifDefined(expandable && !this.heading ? (this.open ? 'true' : 'false') : undefined)}
           style=${`--we-tree-level: ${this.level}`}
           @click=${this.onRowClick}
+          @pointerdown=${this.onRowPointerDown}
           @focus=${this.onRowFocus}
         >
           <button part="caret" tabindex="-1" aria-hidden="true" ?data-leaf=${!expandable} @click=${this.onCaretClick}>
@@ -579,6 +832,7 @@ export class TreeItem extends DesignSystemElement {
             </svg>
           </button>
           <span part="content"><slot></slot></span>
+          ${this.renderPeople(this.faces, false)}${this.renderPeople(this.facesUnder, true)}
         </div>
         ${
           /*

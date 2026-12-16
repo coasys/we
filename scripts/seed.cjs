@@ -11,12 +11,12 @@
  *
  * ## Why another seed's generated files go somewhere else
  *
- * Several registries are generated from the seed and checked in (`*.generated.ts` in the shell), and
- * CI fails a build that leaves them changed. They are WE's own seed's. A build for another seed
+ * Several registries are generated from the seed (`*.generated.ts` in the shell, gitignored build
+ * outputs), and the shell's source imports WE's own seed's copies. A build for another seed
  * writes its versions into a `.seed-build/<name>/` directory beside the package that generates them
  * (ignored by git; beside the package so the bare package imports inside them still resolve), and
  * the apps' Vite plugin (`scripts/seed-vite.mjs`) points the shell at them. Building a second
- * deployment never leaves the working tree dirty, or one deployment's lists committed as another's.
+ * deployment never overwrites WE's own lists, so a WE dev server beside it keeps drawing WE.
  *
  * CommonJS, so the `.cjs` scripts can `require` it and the ESM ones and the Vite configs can import it.
  */
@@ -33,7 +33,7 @@ function seedPath() {
   return path.isAbsolute(chosen) ? chosen : path.resolve(REPO_ROOT, chosen);
 }
 
-/** Whether this run is for WE's own seed, whose generated files are the checked-in ones. */
+/** Whether this run is for WE's own seed, whose generated files are the shell's own. */
 function isDefaultSeed() {
   return seedPath() === path.join(REPO_ROOT, DEFAULT_SEED);
 }
@@ -62,7 +62,7 @@ function readSeed() {
 
 /**
  * This seed's generated directory inside `packageDir` — `<packageDir>/.seed-build/<name>` — or null
- * for WE's own seed, whose generated files are the checked-in ones.
+ * for WE's own seed, whose generated files are the shell's own.
  */
 function generatedDir(packageDir) {
   if (isDefaultSeed()) return null;
@@ -70,7 +70,7 @@ function generatedDir(packageDir) {
 }
 
 /**
- * Where a generated file belongs for this seed: `checkedIn` itself for WE's own seed, otherwise the
+ * Where a generated file belongs for this seed: `checkedIn` (WE's own path) for WE's own seed, otherwise the
  * same file name in `generatedDir(packageDir)`, with the directory made.
  */
 function generatedPath(checkedIn, packageDir) {

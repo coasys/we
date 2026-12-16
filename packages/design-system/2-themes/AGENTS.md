@@ -98,6 +98,12 @@ Gradients only — a picture would have to be fetched. `page` and `chrome` stay 
 scrolls. An element's own `bgImage` is its own picture and replaces the theme's on that element; use
 `surfaceImages` for the look of a whole kind of surface, `bgImage` for one thing.
 
+`texture` lies over everything the theme reaches, photographs and type included, the way
+grain sits in paper: `texture: { grain: 0.4 }` (noise, drawn here from the number), or `image`, a
+PNG/WebP/JPEG tile the theme carries as a `data:` URL (at most 256 KB), with `blend` (`multiply` by
+default), `opacity` and `size` in px. It never takes the pointer, and is dropped under more contrast.
+Keep it faint: `opacity` 0.3–0.6 with `multiply` on a light page, `screen` or `soft-light` on a dark one.
+
 Shadows are built from the `shadow-color` role; `shadowIntensity` sets how strong they are and
 which one a surface rests at, `glowIntensity` how bright `shadow: 'glow'` is.
 
@@ -164,6 +170,7 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `roles` — Pin one colour role to a value — see "Pinning a role". `''` unpins a role the base preset pins.
 - `palette` — The ten palette hues as a set: `saturation`, `lightness` (points lighter or deeper), and `hues.<hue>` to set one hue's own angle, lightness or saturation.
 - `surfaceImages` — A gradient laid over every surface of a kind, by surface role. Gradients only.
+- `texture` — A texture over everything the theme reaches, photographs and type included: `grain` (0–1) drawn from noise, or `image`, a PNG/WebP/JPEG tile it carries as a data: URL; with `blend` (multiply by default), `opacity` and `size`. Never fetched; dropped under more contrast.
 - `fontFaces` — Typefaces the theme carries, as data: URLs, so a family it names can be one nobody has installed.
 - `typeStyles` — How each kind of text looks, by type role.
 - `components` — One component apart from its family, by its registered name, with the family keys.

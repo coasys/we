@@ -5,14 +5,11 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@coasys/ad4m': 0.13.1-staging.28
-  '@coasys/ad4m-connect': 0.13.1-staging.28
+  '@coasys/ad4m': 0.13.1-staging.29
+  '@coasys/ad4m-connect': 0.13.1-staging.29
   prettier: 3.9.10
   '@xmldom/xmldom': '>=0.9.12'
-  plist: '>=3.1.1'
-  '@capacitor/cli>plist': ^3.1.1
-  simple-plist>plist: ^3.1.1
-  native-run>plist: ^3.1.1
+  plist: ^3.1.1
   app-builder-lib: '>=26.15.0'
   brace-expansion@<1.1.18: '>=1.1.18'
   brace-expansion@>=4.0.0 <5.0.9: '>=5.0.9'
@@ -254,8 +251,8 @@ importers:
         version: 14.0.3
     devDependencies:
       '@coasys/ad4m':
-        specifier: 0.13.1-staging.28
-        version: 0.13.1-staging.28
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -406,8 +403,8 @@ importers:
   apps/we-tauri:
     dependencies:
       '@coasys/ad4m':
-        specifier: 0.13.1-staging.28
-        version: 0.13.1-staging.28
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@tauri-apps/api':
         specifier: 2.12.4
         version: 2.12.4
@@ -467,11 +464,11 @@ importers:
   apps/we-web:
     dependencies:
       '@coasys/ad4m':
-        specifier: 0.13.1-staging.28
-        version: 0.13.1-staging.28
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@coasys/ad4m-connect':
-        specifier: 0.13.1-staging.28
-        version: 0.13.1-staging.28
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@we/app-shell':
         specifier: workspace:*
         version: link:../../packages/app-shell
@@ -635,8 +632,8 @@ importers:
   packages/app-shell:
     dependencies:
       '@coasys/ad4m':
-        specifier: 0.13.1-staging.28
-        version: 0.13.1-staging.28
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@solidjs/router':
         specifier: ^0.16.3
         version: 0.16.3(solid-js@1.9.18)
@@ -827,6 +824,9 @@ importers:
       '@we/e2e':
         specifier: workspace:*
         version: link:../e2e
+      '@we/template-cartridges':
+        specifier: workspace:*
+        version: link:../templates/cartridges
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -874,8 +874,8 @@ importers:
         version: link:../../query
     devDependencies:
       '@coasys/ad4m':
-        specifier: 0.13.1-staging.28
-        version: 0.13.1-staging.28
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -925,6 +925,9 @@ importers:
       '@we/expressions':
         specifier: workspace:*
         version: link:../../schema-system/expressions
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
       jsonld:
         specifier: ^8.3.3
         version: 8.3.3(web-streams-polyfill@3.3.3)
@@ -1476,11 +1479,11 @@ importers:
   packages/e2e:
     dependencies:
       '@coasys/ad4m':
-        specifier: 0.13.1-staging.28
-        version: 0.13.1-staging.28
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@coasys/ad4m-connect':
-        specifier: 0.13.1-staging.28
-        version: 0.13.1-staging.28
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@we/csp':
         specifier: workspace:*
         version: link:../csp
@@ -1837,8 +1840,8 @@ importers:
   packages/module-system/flux:
     devDependencies:
       '@coasys/ad4m':
-        specifier: 0.13.1-staging.28
-        version: 0.13.1-staging.28
+        specifier: 0.13.1-staging.29
+        version: 0.13.1-staging.29
       '@we/cli':
         specifier: workspace:*
         version: link:../../cli
@@ -2886,11 +2889,11 @@ packages:
     resolution: {integrity: sha512-ui0Rp2FR9H8QKsoR9iID/JZZbC7V8Kc6djewuFn7zXPlWa/cb4/vZ8ogIrRneZHFxh0vBrieYDaLeNn346bcEw==}
     engines: {node: '>=22.0.0'}
 
-  '@coasys/ad4m-connect@0.13.1-staging.28':
-    resolution: {integrity: sha512-XkvBDe2p6QTMr6V3nNnaEC1hpcueiAQKIk2xgzye+6d1KitSsZpPkL8trt8+yBBSbQ0c5dcu/slm8UAFibqsQA==}
+  '@coasys/ad4m-connect@0.13.1-staging.29':
+    resolution: {integrity: sha512-TrL+ZQWKIdH+VtK/Z+ROjk1xA3UgOazQfzwAQ5hKlFim47h+fAF2nlqilFtQoC4QKeZnYoIuOHxoMi8vnVrv0w==}
 
-  '@coasys/ad4m@0.13.1-staging.28':
-    resolution: {integrity: sha512-zzWgLtrdVsAvpBkNnQuYnfPLuGsaGcoTXP3d+3AAK5xgv1e7Qc0FpQU8w4fcyFF9aq2ks46RsIHqWz/qD8UOqg==}
+  '@coasys/ad4m@0.13.1-staging.29':
+    resolution: {integrity: sha512-RubFPImvToVhZmq1l0WVDEXpfJsfqm1Sgl+42RCFzPFcOmX1piQrimXhLclJplu74RQWEIkwu2TiVPcV30Extg==}
     engines: {node: '>=22'}
 
   '@codemirror/autocomplete@6.20.3':
@@ -6340,10 +6343,6 @@ packages:
     resolution: {integrity: sha512-ZIfcLJC+7E7FBFnDxm9MPmt7D+DidyQ26lewieO75AdhA2ayMtsJSES0iWzqJQbcVRSrTufQoy0DR94xHue0oA==}
     engines: {node: '>=10.4.0'}
 
-  plist@5.0.0:
-    resolution: {integrity: sha512-20N+g1DvMm/DFRbsvER7tT4wDryq0WunK7VMkDaiJcKNapAnUMkTsAnacFYf8n420F4Hf6/hefgmJRkMb1M0fg==}
-    engines: {node: '>=18'}
-
   postcss-cli@12.0.0:
     resolution: {integrity: sha512-57J2u1NuXuqGXftaK9JFEr/J3vtLzWpdN+RHs8GeeKUlvX7PU18VQJA57t0Rzf4CmbSfQApCwJIPrSFanQu5tQ==}
     engines: {node: '>=22'}
@@ -7824,18 +7823,19 @@ snapshots:
       '@cesium/engine': 26.4.0
       nosleep.js: 0.12.0
 
-  '@coasys/ad4m-connect@0.13.1-staging.28':
+  '@coasys/ad4m-connect@0.13.1-staging.29':
     dependencies:
       '@undecaf/barcode-detector-polyfill': 0.9.23
       '@undecaf/zbar-wasm': 0.9.16
       auto-bind: 5.0.1
       lit: 2.8.0
 
-  '@coasys/ad4m@0.13.1-staging.28':
+  '@coasys/ad4m@0.13.1-staging.29':
     dependencies:
       '@holochain/client': 0.16.0
       base64-js: 1.5.1
       pako: 2.2.0
+      tslib: 2.9.1
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -8025,7 +8025,7 @@ snapshots:
       fs-extra: 10.1.0
       isbinaryfile: 4.0.10
       minimist: 1.2.8
-      plist: 5.0.0
+      plist: 3.1.1
     transitivePeerDependencies:
       - supports-color
 
@@ -8048,7 +8048,7 @@ snapshots:
       dir-compare: 4.2.0
       fs-extra: 11.4.1
       minimatch: 9.0.9
-      plist: 5.0.0
+      plist: 3.1.1
     transitivePeerDependencies:
       - supports-color
 
@@ -9224,7 +9224,7 @@ snapshots:
       lazy-val: 1.0.5
       minimatch: 10.2.6
       pkijs: 3.4.3
-      plist: 5.0.0
+      plist: 3.1.1
       proper-lockfile: 4.1.2
       resedit: 1.7.2
       semver: 7.7.4
@@ -11303,11 +11303,6 @@ snapshots:
     dependencies:
       '@xmldom/xmldom': 0.9.12
       base64-js: 1.5.1
-      xmlbuilder: 15.1.1
-
-  plist@5.0.0:
-    dependencies:
-      '@xmldom/xmldom': 0.9.12
       xmlbuilder: 15.1.1
 
   postcss-cli@12.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(yaml@2.9.1):

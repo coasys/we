@@ -13,7 +13,7 @@
  */
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-import { ClockLink, EventBus, LayerSet } from '@we/globe-core';
+import { ClockLink, EventBus, FrameLink, LayerSet } from '@we/globe-core';
 import type { MapLibreRendererContext } from '@we/globe-protocol';
 import { type LayerSpecification, Map as MapLibreMap, setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
 import maplibreWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
@@ -22,6 +22,7 @@ import { createEffect, createMemo, createSignal, onCleanup, onMount } from 'soli
 import type {} from '../cesium-env';
 import type { CesiumGlobeProps, ImageryChoice } from '../CesiumGlobe.types';
 import { followClock } from '../clock';
+import { followView } from '../view';
 import { baseSource, detailSources, registerImageryProtocols } from './imagery';
 
 // MapLibre finds its worker beside its own file, which a bundle moves; this is the copy Vite built.
@@ -58,6 +59,29 @@ export function MapLibreGlobe(props: MapLibreGlobeProps) {
   const clock = new ClockLink();
   // eslint-disable-next-line solid/reactivity -- followClock reads the accessor inside its own effect
   followClock(props, clock, ready);
+  /** Where the layers' data is, for `fit`. See `../view.ts`. */
+  const frame = new FrameLink();
+  // eslint-disable-next-line solid/reactivity -- followView reads the props inside its own effects
+  followView(props, frame, ready, {
+    look: (target, fly) => {
+      if (!map) return;
+      if ('west' in target) {
+        // MapLibre reads an area across the antimeridian as one whose east is past 180.
+        const east = target.east < target.west ? target.east + 360 : target.east;
+        map.fitBounds(
+          [
+            [target.west, target.south],
+            [east, target.north],
+          ],
+          { padding: 48, animate: fly, duration: fly ? 1500 : 0 },
+        );
+      } else {
+        const to = { center: [target.longitude, target.latitude] as [number, number], zoom: target.zoom };
+        if (fly) map.flyTo({ ...to, duration: 1500 });
+        else map.jumpTo(to);
+      }
+    },
+  });
 
   onMount(() => {
     if (!containerRef) return;
@@ -90,6 +114,7 @@ export function MapLibreGlobe(props: MapLibreGlobeProps) {
           context: (shared) => ({ ...shared, map: loaded }),
           events,
           clock,
+          frame,
         });
       planet = layers();
       background = layers();

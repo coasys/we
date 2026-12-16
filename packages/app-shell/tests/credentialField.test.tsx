@@ -144,4 +144,45 @@ describe('choosing a new password', () => {
     const [password] = container.querySelectorAll('we-form-field');
     expect((password as unknown as { error: string }).error).toBe('Enter a password');
   });
+
+  it('states the length rule before anything is typed, and keeps a line for each error', () => {
+    const { container } = render(() => <CredentialField purpose="new" />);
+    const [password, confirmation] = [...container.querySelectorAll('we-form-field')] as unknown as {
+      description: string;
+      error: string;
+      reserveError: boolean;
+    }[];
+    expect(password!.description).toBe('Use at least 8 characters.');
+    expect(password!.error).toBe('');
+    expect([password!.reserveError, confirmation!.reserveError]).toEqual([true, true]);
+  });
+
+  it('does not confirm a password shorter than 8, even typed twice the same', () => {
+    const { container } = render(() => <CredentialField purpose="new" />);
+    const [first, second] = container.querySelectorAll('we-input');
+    const [password] = container.querySelectorAll('we-form-field');
+
+    type(first, 'short');
+    type(second, 'short');
+    expect(credential.matching()).toBe(true);
+    expect(credential.longEnough()).toBe(false);
+    expect(credential.confirmed()).toBe(false);
+
+    credential.touch();
+    expect((password as unknown as { error: string }).error).toBe('Use at least 8 characters');
+
+    type(first, 'eight chars');
+    type(second, 'eight chars');
+    expect(credential.confirmed()).toBe(true);
+    expect((password as unknown as { error: string }).error).toBe('');
+  });
+
+  it('asks for the confirmation in the same voice as the rest, with no "please"', () => {
+    const { container } = render(() => <CredentialField purpose="new" />);
+    credential.touch();
+    const [, confirmation] = container.querySelectorAll('we-form-field');
+    const error = (confirmation as unknown as { error: string }).error;
+    expect(error).toBe('Confirm your password');
+    expect(error.toLowerCase()).not.toContain('please');
+  });
 });

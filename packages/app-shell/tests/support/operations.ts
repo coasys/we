@@ -13,21 +13,33 @@
 import { bindPredictions } from '@we/entities';
 
 import { createOperations, type OperationsSelf } from '../../src/shared/invokeOperation';
+import { type PolicySession, waivedErrors } from '../../src/shared/stores/policy/context';
 
 let self: () => OperationsSelf = () => ({ did: undefined, dids: [] });
+let waived: () => readonly string[] = () => [];
 
-export const testOperations = createOperations(undefined, undefined, () => self());
+export const testOperations = createOperations(
+  undefined,
+  undefined,
+  () => self(),
+  undefined,
+  () => waived(),
+);
 export const testPredictions = testOperations.predictions;
 bindPredictions(testPredictions);
 
 /**
  * Run the test operations as this session from now on: its key, and every DID that is it (`ownDids`
- * where the session has it, else the key alone).
+ * where the session has it, else the key alone). Held to a space's rules as its backend says, where the
+ * session has one.
  */
 export function runTestOperationsAs(session: {
   me: () => { did?: string } | undefined;
   ownDids?: () => readonly string[];
+  backendPorts?: PolicySession['backendPorts'];
 }): void {
+  const { backendPorts } = session;
+  waived = () => (backendPorts ? waivedErrors({ backendPorts }) : []);
   self = () => {
     const did = session.me()?.did;
     return { did, dids: session.ownDids?.() ?? (did ? [did] : []) };

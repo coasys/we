@@ -32,7 +32,7 @@ const about: ResolvedView = {
   },
 };
 
-const gate: ViewGate = { activeIds: 'spaceStore.enabledViewIds', notInSpace: { type: 'span', children: [] } };
+const gate: ViewGate = { activeIds: 'weApp.spaces.enabledViewIds', notInSpace: { type: 'span', children: [] } };
 
 /** The default template's shape: a space layout holding the join prompt, over the space's sections. */
 function table(withGate: ViewGate = gate): RouteSchema[] {

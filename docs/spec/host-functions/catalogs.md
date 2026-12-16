@@ -12,17 +12,18 @@ policy as [Policy](../policy/README.md) does.
 
 | Catalog | Version | Functions |
 | --- | --- | --- |
-| [Calendar](#calendar) `calendar` | 0.1.0 | `calendarMonth`, `calendarMonths`, `monthLabel`, `yearLabel` |
+| [Calendar](#calendar) `calendar` | 0.2.0 | `calendarMonth`, `calendarMonths`, `monthLabel`, `yearLabel`, `calendarFile` |
 | [Reactions](#reactions) `reactions` | 0.1.0 | `signalTally`, `reactors`, `signalTypesByUse` |
 | [Involvements](#involvements) `involvements` | 0.1.0 | `involvement`, `involvementMenu` |
 | [Boards](#boards) `boards` | 0.1.0 | `arrangedBoard`, `entryFor` |
 | [Requirements and workflows](#requirements) `requirements` | 0.3.0 | `requirementLabel`, `workflowDraftOpen`, `workflowDraftApply`, `workflowDraftView`, `workflowDefinition`, `workflowLanes` |
-| [Permissions](#permissions) `permissions` | 0.1.0 | `can` |
+| [Permissions](#permissions) `permissions` | 0.6.0 | `can`, `why`, `canAt` |
 | [Records](#records) `records` | 0.1.0 | `recordForm`, `recordFormArgs`, `recordFormChanged`, `placedValues`, `placeEntry` |
+| [Messages](#messages) `messages` | 0.1.0 | `t` |
 
 ## calendar
 
-**Calendar, version 0.1.0.** A month as rows a template draws, and its labels.
+**Calendar, version 0.2.0.** A month as rows a template draws, and its labels.
 
 ### calendarMonth
 
@@ -75,6 +76,21 @@ Answers `string`. For example, `yearLabel({ offset: local.monthOffset })`.
 | `offset` | `number` | yes | Months to step from `month`, or from today: negative for back. |
 | `weekStartsOn` | `number` | yes | The weekday a row starts on, 0 Sunday to 6 Saturday. Defaults to 0. |
 | `fixedWeeks` | `boolean` | yes | Six rows whatever the month, so the grid does not change height. Defaults to true. |
+
+### calendarFile
+
+An event as an iCalendar file, a `data:` URL for a link with `download` set, so a person can add it to their own calendar. '' when the start is not a date.
+
+Answers `string`. For example, `calendarFile({ title: event.title, start: when.startDate, end: when.endDate, uid: event.id })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `title` | `string` | yes | What the event is called. |
+| `start` | `string` | no | When it starts, as an ISO date and time. |
+| `end` | `string` | yes | When it ends. Defaults to the start. |
+| `location` | `string` | yes | Where, in words. |
+| `description` | `string` | yes | The words about it. |
+| `uid` | `string` | yes | A stable id — the record’s — so importing twice keeps one copy. |
 
 ## reactions
 
@@ -267,19 +283,48 @@ Answers `{ rule, fits, lanes: { id, index, main, leaves, leavesLabel, rejoins, r
 
 ## permissions
 
-**Permissions, version 0.1.0.** Whether the viewer may take an action under the space’s policy.
+**Permissions, version 0.6.0.** What the viewer may do: every action on a record, open or closed with why (`canAt`), and one action’s answer (`can`, `why`), which read one entry of it. The host judges, under the policy of the space on screen and from what it has read of the space — its kinds of record, where each record stands in each workflow — with the same judgement the write gets, so another host answers with its own evaluator; the write is judged again when it is made.
 
 ### can
 
-Whether the viewer may take an action under the space’s policy, for hiding what they may not do. A record’s author is read as the person their key speaks for, as the write check reads it, so a record the viewer wrote on another of their devices is theirs. It decides only what to offer: the write is checked again when it is made, and a refused one fails with the reason.
+Whether the viewer may take an action, for hiding what they may not do. False while the host cannot judge yet (the rules have not arrived): `why` says so. A record’s author is read as the person their key speaks for, as the write check reads it, so a record the viewer wrote on another of their devices is theirs. It decides only what to offer: the write is checked again when it is made, and a refused one ends refused with the reason.
 
-Answers `boolean`. For example, `can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })`.
+Answers `boolean`. For example, `can({ action: 'CollectionBlock.delete', record: post })`.
 
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |
-| `policy` | `Policy` | no | The space’s policy, as the host reads it for the viewer. |
-| `action` | `string` | no | "Entity.create", "Entity.edit", "Entity.delete", or "Entity.relation.add" or ".remove". |
+| `action` | `string` | no | "Entity.create", "Entity.edit", "Entity.delete", "Entity.relation.add" or ".remove"; for a workflow, "workflow.start", "workflow.state.propose", "workflow.state.vote" or "workflow.complete". |
 | `record` | `Record` | yes | The record acted on, for an edit or a delete: the answer often depends on who made it. |
+| `policy` | `Policy` | yes | A policy to judge under instead of the space’s, as `spaceSettings.policy` holds one: for showing what a draft of the rules would allow. |
+
+### why
+
+Why the viewer may not take an action, or null when they may. `why` is the policy’s reason (`not-permitted`, `condition`, `frozen`, …, as Policy names its refusals), a kind’s (`append-only`) or a workflow’s (`not-allowed`, `unmet`), or `pending` while the host cannot judge yet; `message` is the sentence for a person. Same judgement as `can`: `can` is true exactly when this is null. Both read one action of `canAt`.
+
+Answers `{ why: string, message: string } \| null`. For example, `why({ action: 'TaskBlock.edit', record: task }).message`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `action` | `string` | no | As `can` takes it. |
+| `record` | `Record` | yes | As `can` takes it. |
+| `policy` | `Policy` | yes | As `can` takes it. |
+
+### canAt
+
+Every action the viewer could take on a record, each open (`actions`) or closed with why (`closed`), judged exactly as the write would be: editing and deleting it and adding to or removing from each of its relations (`TaskBlock.edit`, `TaskBlock.children.add`), and in each workflow it is going through, one entry per move out of where it stands, named as the policy names it (`review.done.propose` when nobody else has asked for that move, `review.done.vote` when somebody has), a vote against each move somebody has asked for (kind `reject`, named as the vote it is, `review.done.vote`, and sent as `workflows.reject`), completing the run beside an open ask into a final step that calls an operation (kind `complete`, `review.complete`, sent as the ask it rides on — closed, the ask is still recorded but the move waits for somebody who may complete it), or putting it into a workflow it is not in (`review.start`). An operation needing agreement that somebody invoked on the record is listed the same way, under the workflow it is short for (`pollsClose.agreed.vote`, `pollsClose.complete`), one entry per invocation, each carrying `run`: the run that invocation opened, which its `send` names in place of the record. An open action carries `send`: what to invoke and its first arguments, with `params` the caller adds — for an edit, which fields it may change (`rules`) and the changes refused whatever it sends (`refused`: a field only administrators change, a state entered only by asking). An ask carries `counts`: whether the viewer’s ask counts toward the move (`yes`, null where who counts was not passed in `related`), how many counted asks it has, and how many it needs — and, where the step’s rule is more than a count (a ratio, a majority, no objection), whether it holds over the votes so far (`met`, null where who it counts was not passed); and `mine` once the viewer has asked (or, on a vote against, voted against). `why` is the refusal’s reason (`not-permitted`, `condition`, `append-only`, `needs-agreement`, `not-allowed`, `unmet`, …) and `message` its sentence. While the rules or the record’s workflows have not arrived, `status.state` is `loading` and what cannot be judged yet is in `pending` — not a refusal. Live: it is answered again when a vote lands, a role is granted or the rules change. Advice only: the write is judged again when it is made.
+
+Answers `{ at: string \| null, status: { state: 'loading' \| 'ready', why? }, states: { workflow, state, label }[], actions: Action[], closed: Action[], pending: Action[] } — or, with `records`, one per record by id. Action: { name, kind, label?, relation?, workflow?, to?, send?: { invoke, args, params: { name, type, optional?, rules?, refused? }[] }, counts?: { yes, agreed, need, met? }, mine?, run?, unchecked?, why?, message? }`. For example, `canAt({ record: task, entity: 'TaskBlock' }).actions`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `record` | `Record` | yes | The record asked about, as a query returned it (with its `id` and `author`). |
+| `records` | `Record[]` | yes | Several records at once — every card on a board: the answer is then one per record, by id. Judged from what is already read, so a board of hundreds asks nothing more of the backend. |
+| `entity` | `string` | yes | The kind of the record (or records), as the query named it. Without it no record write is listed, only workflow actions. |
+| `actions` | `string[]` | yes | Only these actions, by name, judged whether or not they would be listed — what `can` and `why` ask. With no record, an action at the space: "Post.create", "Policy.edit". |
+| `policy` | `Policy` | yes | As `can` takes it. |
+| `related` | `Record<string, Record[]>` | yes | Rows of the kinds a workflow step counts, by kind, as the template’s own queries hold them (involvements, attached documents): with them an ask says whether the viewer’s ask counts, and a move whose step asks for something to be there is judged; without, `counts.yes` is null and the move carries `unchecked: ["evidence"]`. |
+| `workflows` | `{ definition, item?, startable?, label?, entersAt? }[]` | yes | The workflows to judge the record’s workflow actions against, instead of the space’s as the host has read them: each definition, where the record stands in it (`item`, as `workflows.runs` holds one; absent, not in it), and whether a record is started on it (default true) or enters it by its first move, at `entersAt`. |
+| `recordType` | `{ relations: string[], appendOnly?: boolean }` | yes | What the record’s kind is, instead of the space’s declaration: its relations, and whether it is append-only. |
 
 ## records
 
@@ -289,12 +334,12 @@ Answers `boolean`. For example, `can({ policy: spaceSettings.policy, action: 'Co
 
 The form for one kind, or null for a kind the declarations do not have (a class the space only holds included), one made only in the composer, or a built-in kind with nothing to fill in. Rows are the fields a person fills in, in order: a built-in kind’s `authoring`, or every field and then every relation of a model the community defined. `control` is text, textarea, url, number, switch, select, date, datetime, color, icon, file or relation: a closed vocabulary is a select, a file is chosen, then the declared control, then the type. `rules` are in the `$localState` vocabulary, for `error(field, key, rules)`: a required row is required, and a typed one also not only whitespace, with the message "<Label> is required.". A relation is a row only where its target can be made (it has rows of its own) or picked (it is not a block); `inline` is "location" for a place and "image" for a kind whose picture is required, and then `imageField` is the target’s field the picture goes in. `initial` holds each field row’s declared default, or false for a switch and "" otherwise. `place` is true when latitude and longitude are both rows. Rows keep their `id` (the field’s name), so a form drawn with `$each` keeps every row while values change.
 
-Answers `{ entity, label, icon, nameProperty, path: 'form' \| 'composer', place, rows: { id, name, label, control, required, rules, options, placeholder, accept, initial, relation: null \| { target, targetLabel, many, canCreate, canPick, inline, imageField } }[], initial } \| null`. For example, `recordForm({ entity: local.recordForm.entity, declared: entities.declared })`.
+Answers `{ entity, label, icon, nameProperty, path: 'form' \| 'composer', place, rows: { id, name, label, control, required, rules, options, placeholder, accept, initial, relation: null \| { target, targetLabel, many, canCreate, canPick, inline, imageField } }[], initial } \| null`. For example, `recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared })`.
 
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |
 | `entity` | `string` | no | The kind to make. |
-| `declared` | `DeclaredClass[]` | no | The space’s declarations: `entities.declared`. |
+| `declared` | `DeclaredClass[]` | no | The space’s declarations: `recordTypes.declared`. |
 | `nested` | `boolean` | yes | A form opened inside another for one of its relations: no relation rows of its own. |
 
 ### recordFormArgs
@@ -337,13 +382,28 @@ Answers `Record<string, unknown>`. For example, `placedValues({ form: local.reco
 
 A picked place as the fields of a record still to be made for a relation, and its chip’s label: the place fields the target declares, over `existing`, and its name from the city or address where it has none. The label is the name, else the coordinate to four places. Null when `detail` is not a place.
 
-Answers `{ fields, label } \| null`. For example, `placeEntry({ declaration: find(entities.declared, { name: 'LocationBlock' }), detail: event.detail })`.
+Answers `{ fields, label } \| null`. For example, `placeEntry({ declaration: find(recordTypes.declared, { name: 'LocationBlock' }), detail: event.detail })`.
 
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |
-| `declaration` | `DeclaredClass` | no | The relation target’s row of `entities.declared`. |
+| `declaration` | `DeclaredClass` | no | The relation target’s row of `recordTypes.declared`. |
 | `existing` | `Record<string, unknown>` | yes | The fields of the entry being moved, so a name typed for it survives. |
 | `detail` | `Place` | no | What a location picker reported. |
+
+## messages
+
+**Messages, version 0.1.0.** A template’s own words in the viewer’s language, from the tables in its `meta.messages`. The host binds the tables of the template a call is written in and the viewer’s languages; see `docs/spec/template/messages.md`.
+
+### t
+
+The message in the first of the viewer’s languages whose table holds it (then its base language, then `meta.language`), its plural form chosen by `args.count`, its placeholders filled. The key itself when no table holds it, and empty text for a key that is not text.
+
+Answers `string`. For example, `t({ key: 'welcome', args: { name: identity.ownProfile.name } })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `key` | `string` | no | The message to draw: a key of the template’s `meta.messages` tables. |
+| `args` | `Record<string, unknown>` | yes | Values for its `{name}` placeholders; a numeric `count` picks a plural form. |
 
 ---
 

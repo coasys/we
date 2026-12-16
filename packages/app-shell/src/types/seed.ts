@@ -201,6 +201,12 @@ export interface WeSeedFile {
        * Defaults to WE's own. An agent may choose one of their own copies instead.
        */
       app?: string;
+      /**
+       * Whether this deployment offers the assistant: the panel that builds the space on screen and
+       * holds the person's own conversations. Default true. A white-label whose app has not taken it
+       * on says `false`, and it never opens, not even over a new space.
+       */
+      assistant?: boolean;
     };
   };
 

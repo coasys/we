@@ -1,5 +1,5 @@
 import { Card, Column, ImageLightbox, Row } from '@we/components/solid';
-import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
+import { children, createMemo, createSignal, For, type JSX, onMount, Show } from 'solid-js';
 
 import type { EditorAgentProfile as AgentProfileSummary } from '../host';
 import { useEditorHost } from '../host';
@@ -30,12 +30,16 @@ interface Props {
   onDelete?: () => void;
   /** Override the internal install-loading check. Pass a reactive boolean for schema contexts. */
   isLoading?: boolean;
+  /** What it looks like, drawn: shown in place of the screenshots, which a drawing makes redundant. */
+  children?: JSX.Element;
 }
 
 export function TemplateCard(props: Props) {
   const identity = useEditorHost().identity;
   const templateStore = useEditorHost().template;
   const mode = () => props.mode ?? 'marketplace';
+  // Resolved once: read twice, a drawing would be made twice.
+  const drawing = children(() => props.children);
 
   onMount(() => {
     if (props.template.author) void identity.fetchAgent(props.template.author);
@@ -187,8 +191,15 @@ export function TemplateCard(props: Props) {
         </Show>
       </Row>
 
+      {/* A drawing of it, where the card has one */}
+      <Show when={drawing()}>
+        <Column r="200" overflow="hidden" border="1px solid border" bg="page">
+          {drawing()}
+        </Column>
+      </Show>
+
       {/* Screenshots strip */}
-      <Show when={screenshots().length > 0}>
+      <Show when={!drawing() && screenshots().length > 0}>
         <Row gap="200" overflow="hidden" r="200" height="120px">
           <For each={screenshots().slice(0, 3)}>
             {(src, i) => (

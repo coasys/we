@@ -46,6 +46,10 @@ export const pollsModule: ModuleDefinition = defineModule({
     icon: 'chart-bar',
     // No `frameworks` — every piece of UI is a fragment — and no kernel: the vote's read and write are
     // the declared operation, run through `deps.operations`.
+    requires: {
+      // What the card reads inside somebody's post: the votes (`content`) and who is voting (`identity`).
+      groups: ['content', 'identity'],
+    },
   },
 
   contributes: {

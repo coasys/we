@@ -218,7 +218,7 @@ const picker = (field: string, options: readonly { value: string; label: string 
 });
 
 export const graphView: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Graph',
     description: 'The same space read as a map — what it holds, and how it connects',
@@ -226,8 +226,38 @@ export const graphView: TemplateSchema = {
     role: 'view',
     segment: 'graph',
     requires: {
-      contracts: ['view-state', 'identity', 'space-settings', 'entities', 'history'],
-      functions: ['reactions', 'permissions'],
+      recordTypes: {
+        CollectionBlock: 'we://CollectionBlock',
+        Placement: 'we://Placement',
+        Relationship: 'we://Relationship',
+        RelationshipType: 'we://RelationshipType',
+        SignalType: 'we://SignalType',
+        SpaceLandmark: 'we://SpaceLandmark',
+        TypeStyle: 'we://TypeStyle',
+      },
+      operations: {
+        'core.clearPlacements': 'we://operations/clearPlacements',
+        'core.colorCanvasType': 'we://operations/colorCanvasType',
+        'core.createSignalType': 'we://operations/createSignalType',
+        'core.deletePost': 'we://operations/deletePost',
+        'core.deleteRecords': 'we://operations/deleteRecords',
+        'core.editRecord': 'we://operations/editRecord',
+        'core.placeCard': 'we://operations/placeCard',
+        'core.placeCards': 'we://operations/placeCards',
+        'core.styleCards': 'we://operations/styleCards',
+        'core.upsertSignal': 'we://operations/upsertSignal',
+        'core.withdrawSignal': 'we://operations/withdrawSignal',
+      },
+      catalogs: { core: '^1' },
+      contracts: {
+        'view-state': '^0.3',
+        identity: '^0.5',
+        'space-settings': '^0.6',
+        'record-types': '^0.6',
+        history: '^0.1',
+        'we://app/content': '^0.1',
+      },
+      functions: { reactions: '^0.1', permissions: '^0.6' },
     },
   },
   type: 'Column',
@@ -433,7 +463,7 @@ export const graphView: TemplateSchema = {
                   props: {
                     // Form-made content only: this opens the record form, which cannot host a composer.
                     condition: {
-                      $: "local.mode != 'canvas' && count(entities.creatable.filter(k, k.via == 'form'))",
+                      $: "local.mode != 'canvas' && count(recordTypes.creatable.filter(k, k.via == 'form'))",
                     },
                     then: {
                       type: 'we-button',

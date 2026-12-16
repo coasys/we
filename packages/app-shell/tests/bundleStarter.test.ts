@@ -55,7 +55,12 @@ describe('what a new space can start with', () => {
     expect(first.includes).toBe('2 record types · 1 workflow');
   });
 
-  it('always offers an empty space, last, which applies no starter', () => {
+  it('leaves out the empty space when a starter already opens on a blank template of the space’s own', () => {
+    const blank: SpaceStarter = { id: 'blank', name: 'Blank slate', template: 'blank-slate' };
+    expect(ids({ app: inApp(), builtIn, seed: [blank, seedStarter] })).toEqual(['blank', 'seed']);
+  });
+
+  it('offers an empty space, last, which applies no starter', () => {
     const choices = spaceStarterChoices({ app: inApp(), builtIn, seed: undefined });
     expect(choices).toHaveLength(1);
     expect(choices[0]).toMatchObject({ id: NO_STARTER, name: 'Empty space', starter: undefined });

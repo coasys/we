@@ -37,12 +37,14 @@ describe('freeNames', () => {
     expect(freeNames(tree).locals).toEqual(['busy', 'open']);
   });
 
-  it('does not report locals declared inside, queries and their Loaded flag included', () => {
+  it('does not report locals declared inside, queries and their read status included', () => {
     const tree = {
       type: 'Column',
       $localState: { open: { type: 'boolean', initial: false } },
       $queries: { rows: { entity: 'Poll' } },
-      children: [{ type: 'we-text', children: [{ $: 'local.open && local.rowsLoaded && count(local.rows)' }] }],
+      children: [
+        { type: 'we-text', children: [{ $: 'local.open && answered(local.rowsStatus) && count(local.rows)' }] },
+      ],
     };
     expect(freeNames(tree)).toEqual({ names: [], locals: [] });
   });

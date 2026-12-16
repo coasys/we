@@ -507,16 +507,18 @@ confirmModal({
 })
 ```
 
-**Never in front of a delete.** The host asks before every destructive action a space template runs
+**Never in front of a delete.** The host asks before a destructive action a space template runs
 — `record.delete`, `recordStore.deleteRecords`, `ops.core.deleteRecords` and the rest —
-in its own words, saying what goes with it. Call one straight from the button. A dialog of your own
+in its own words, saying what goes with it. It does not ask before a delete of the space's content
+alone (cards, lines, notes, posts): a template may rewrite that content with no question already.
+Call one straight from the button. A dialog of your own
 in front of it is a second question about one click, and the validator warns about it.
 
 It returns the `$if` as well as the modal, and clears `open` from all three exits — the backdrop,
 Cancel, and the action's `onSuccess`.
 
 - `open` and `close` are **expressions**, so a dialog gated on a store flag
-  (`{ $: 'shapeStore.confirmDiscard' }`) or on a string id works the same way.
+  (`{ $: 'weApp.recordTypes.confirmDiscard' }`) or on a string id works the same way.
 - `cancel` for a cancel button that does more than close — "Keep editing" dismisses the question
   and leaves the wizard behind it open.
 - `tone: 'accent'` for a question with no casualty; the default `danger` picks a warning icon and
@@ -574,7 +576,7 @@ person can type into must ask before throwing that away.**
 ```ts
 const guard = discardGuard({
   dirty: { $: 'local.name || local.description' },
-  close: { $invoke: 'shellStore.setCreateSpaceOpen', args: [false] },
+  close: { $invoke: 'weApp.chrome.setCreateSpaceOpen', args: [false] },
   title: 'Discard this space?',
   body: 'The name, description and images you have entered will be lost.',
 });
@@ -734,7 +736,7 @@ somebody renames the thing, which is identity art contradicting the identity.
 
 A community can define a model this morning and record one this afternoon; the feed that lists it
 was written before either. So a card cannot name the fields. It reads how the model asks to be
-shown — `entities.displays`, derived from the same declaration the form comes from — and draws
+shown — `recordTypes.displays`, derived from the same declaration the form comes from — and draws
 whatever is there:
 
 ```json
@@ -744,7 +746,7 @@ whatever is there:
   "children": [
     {
       "type": "Card",
-      "$localState": { "display": { "type": "object", "initial": { "$": "entities.displays['Sighting']" } } },
+      "$localState": { "display": { "type": "object", "initial": { "$": "recordTypes.displays['Sighting']" } } },
       "children": [
         {
           "type": "$if",
@@ -792,11 +794,11 @@ whatever is there:
 Nothing here names a property of `Sighting`. `row[local.display.title]` reads whichever property the
 declaration (or the derivation) says is the title; the detail rows switch on `field.kind`, which is
 resolved once in the store so a template switches on one word. Add branches for `image`, `url`,
-`color` and `longText` as a layout needs them — the kinds are listed under `entities.displays`.
+`color` and `longText` as a layout needs them — the kinds are listed under `recordTypes.displays`.
 
-The `$localState` holding the display is a convenience: `entities.displays['Sighting']` could be
+The `$localState` holding the display is a convenience: `recordTypes.displays['Sighting']` could be
 read in place each time. For a feed of *mixed* types, index by the row instead —
-`entities.displays[row.type]` — and the same card draws every kind of record the space holds.
+`recordTypes.displays[row.type]` — and the same card draws every kind of record the space holds.
 
 **A picture held by relation.** A community model carries its photo as a relation to an
 `ImageBlock` rather than as a string, so `display.media` is empty and `display.mediaRelation`
@@ -928,6 +930,44 @@ space to whatever box it lands in — so one authored layout is never *broken*, 
 a page is a `Column`. The test is whether the coordinates carry meaning the author chose: two
 photos overlapping at an angle, yes; three cards in a row, no.
 
+### A living drawing behind a section — we-field
+
+`we-field` draws a slow generative pattern in hairlines and answers the pointer: a backdrop for a
+hero, a chapter opener, a landing page. It fills its box, so it goes behind content like this:
+
+```json
+{
+  "type": "Column",
+  "props": { "position": "relative", "minHeight": "480px", "p": "600" },
+  "children": [
+    {
+      "type": "we-field",
+      "props": { "pattern": "filings", "position": "absolute", "top": "0", "right": "0", "bottom": "0", "left": "0" }
+    },
+    { "type": "Column", "props": { "position": "relative", "gap": "400" }, "children": ["…"] }
+  ]
+}
+```
+
+- **Patterns**, named for what is drawn: `network` (clusters of nodes; activity spreads, new nodes
+  bud toward the pointer), `mend` (a maze of short lines that wears away and is repaired),
+  `play` (soft outlined shapes that drift, merge and split), `filings` (dashes in a flow, like
+  iron filings; the one under the pointer turns and the turn spreads), `cycles` (dandelions that
+  grow, seed and sink; the pointer is wind). `seed` changes the layout; the same seed always
+  draws the same picture.
+- **Colour comes from the theme.** Strokes are shades of the field's `color` (default
+  `text-muted`) and of the accent, so `color`, `tone` and the theme all reach it, light or dark.
+  Do not try to colour it any other way.
+- **The content after it needs `position: "relative"`.** The field is positioned, so it paints over
+  anything that is not; the parent needs `position: "relative"` and a height for the field to fill.
+- **It takes no pointer events.** It reads the pointer from its section (or its parent), so it
+  answers a hand over the text in front of it without taking clicks from that text.
+- **`interactive` makes the field itself the thing:** it takes the pointer, becomes a labelled
+  button (a click acts where it lands; Enter acts near the middle), and in `play` shapes can be
+  grabbed and thrown. Only where nothing in front of it needs the clicks.
+- **Reduced motion is handled:** for somebody who asked for less motion it draws one still frame
+  and moves only in answer to input. It also stops while off-screen.
+
 ### Titled section on a card
 
 ```json
@@ -1037,10 +1077,10 @@ there is no room for it, and a hidden-but-present label is still in the accessib
 found by find-in-page.
 
 On a phone there is no hover: a tap reports the pointer arriving and nothing reports it leaving.
-Below `sm` (`layoutStore.narrowWindow`) WE's rail is a bar across the top instead — the kit's
+Below `sm` (`weApp.layout.narrowWindow`) WE's rail is a bar across the top instead — the kit's
 `railShell({ compact })` draws it — whose mark is a `we-button` labelled "Menu"
 (`{ "$toggleLocal": "expanded" }`, `expanded` bound to `local.expanded`) that opens the rail over
-the whole window. `onMouseEnter` is gated on `!layoutStore.narrowWindow`, and every row that goes
+the whole window. `onMouseEnter` is gated on `!weApp.layout.narrowWindow`, and every row that goes
 somewhere also shuts the rail (`closeWhenCompact`), so the place chosen is what shows. The app's
 `meta.frame.narrow` gives the page the band under the bar rather than the column beside it.
 
@@ -1391,6 +1431,31 @@ ordinary panel: it can be docked, folded, stacked, saved in a layout — and its
   `$each` over collections is content, never lanes: a kanban's columns are data.
 - **A lane is not a Column.** Reach for one when a region should be movable by the reader. Two
   Columns side by side that nobody will ever rearrange are two Columns.
+
+### A page of the template, in a panel
+
+`$page` draws the template's own routes at `path` (and `query`, an object of address parameters), under an address of its own, and belongs in a
+panel's node (refused elsewhere — the template's own flow draws its routes with `$routes`). Inside
+it `navigation.params`, `segments`, `templateSegments`, `navigate` and `setParam` are the page's:
+a link moves the page and leaves the main view where it was, so several pages can sit open side by
+side. `navigation.spacePath` is still the space's. The page opens at `path` each time its panel is
+opened; where it had got to is not kept.
+
+```json
+{ "id": "page", "closable": true, "snap": "right",
+  "node": { "type": "$page", "props": { "path": { "$": "panel.inputs.path" } } }, "title": { "$": "panel.inputs.title" } }
+```
+
+`viewState.dragPanel(panelId, inputs, pointer)` takes such a panel out by the live pointer. Nothing is
+opened while the pointer is held: the snap guides and an outline of the panel show where it would go,
+as when a tab is torn out of a stack, and the instance is opened at the snap point or lane edge under
+the pointer when it is released there. A release over none, or a cancelled pointer, opens nothing. An
+instance already open with the same inputs is moved instead, never opened a second time. It is for the
+drag of something in the page — `we-tree`'s `onRowDrag`, whose `event.detail` has `clientX`,
+`clientY` and `pointerId` — and works only inside the gesture that began it. It answers once the
+pointer is let go, with the instance's dock id, or '' where nothing opened; `onSuccess` can act on that.
+`viewState.revealPanel(panelId, inputs)` brings forward the instance open with those inputs and answers
+its id, or answers '' and does nothing where there is none: one page in one place.
 
 ### Placing a module's own pieces
 

@@ -12,7 +12,7 @@
  */
 import { cleanup, render } from '@solidjs/testing-library';
 import { createInMemoryBackendPorts, type InMemoryAgentOptions, type InMemoryLifecycle } from '@we/backend-inmemory';
-import { type EntityManifest, isAgentExists, ModuleSchemasRefused } from '@we/backend-shared';
+import { BackendUnsupportedError, type EntityManifest, isAgentExists, ModuleSchemasRefused } from '@we/backend-shared';
 import { type ContentInput, registerCoreBlocks, writePost } from '@we/block-shared';
 import { toastService } from '@we/components/solid';
 import { provideFileSaver } from '@we/design-utils';
@@ -374,6 +374,7 @@ function mountShell(): Stores {
       sessionStore,
       shellStore,
       prompts,
+      datasets: () => datasetStore.datasets(),
     });
     const modelAdminStore = createModelAdminStore({ reactivity: solidReactivity, platform, sessionStore, shellStore });
     const { store: datasetStore, lends: datasetLends } = createDatasetStore({
@@ -1674,6 +1675,20 @@ describe('a boot that cannot reach the backend', () => {
     expect(stores.session.bootError()).toBe('Could not connect to the executor');
   });
 
+  it.each([
+    { when: 'reading the list', refuse: 'list' as const },
+    { when: 'making the first dataset of a new agent', refuse: 'create' as const },
+  ])('says why where the backend cannot be used with this build, on $when', async ({ refuse }) => {
+    onPorts = (ports) => {
+      ports.lifecycle[refuse] = () =>
+        Promise.reject(new BackendUnsupportedError('Use the WE made for this server.')) as never;
+    };
+    const stores = mountShell();
+
+    await vi.waitFor(() => expect(stores.session.bootState()).toBe('error'));
+    expect(stores.session.bootError()).toBe('Use the WE made for this server.');
+  });
+
   it('reports nothing wrong on a boot that works', async () => {
     const stores = mountShell();
     await ready(stores);
@@ -2780,11 +2795,11 @@ describe('what the stores actually wrote', () => {
     await stores.datasets.switchDataset(ref.id);
 
     const { shapes } = stores;
-    shapes.openModelEditor();
-    shapes.setShapeField('name', 'Sighting');
+    shapes.openRecordTypeEditor();
+    shapes.setDraftField('name', 'Sighting');
     shapes.addProperty();
     shapes.addProperty();
-    const [species, notes] = shapes.shapeDraft()!.members.filter((m) => m.kind === 'property');
+    const [species, notes] = shapes.draft()!.members.filter((m) => m.kind === 'property');
     shapes.setMemberField(species.rowId, 'name', 'species');
     shapes.setMemberField(notes.rowId, 'name', 'notes');
 
@@ -4215,7 +4230,8 @@ describe('what a collection interprets', () => {
       .targets(root)
       .filter((t) => t.selected)
       .map((t) => t.entity);
-    expect([...mine()[0].classes].sort()).toEqual([...decided].sort());
+    // Connections are always looked for, so no chip decides them.
+    expect([...mine()[0].classes].sort()).toEqual([...decided, 'Relationship'].sort());
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(mine()).toHaveLength(1);
     expect(removed).not.toContain(watchId(root));
@@ -4429,6 +4445,24 @@ describe('what a collection interprets', () => {
     await second;
     expect(stores.shapes.shapesLoaded()).toBe(true);
   }, 15000);
+
+  it('lets any member change what only an administrator may, where the backend does not enforce it', async () => {
+    onPorts = (ports) => {
+      ports.enforcesSpaceRules = undefined;
+    };
+    const stores = mountShell();
+    await ready(stores);
+    const handle = await enterSpace(stores, 'Everybodys', 'shared');
+    const root = rootOnScreen(stores);
+    await vi.waitFor(() => expect(stores.policy.myRoles()).toEqual(['admin']));
+    await stores.policy.grantRole('admin', 'did:test:somebody-else');
+    await stores.policy.revokeRole('admin', stores.session.me()?.did ?? '');
+    await vi.waitFor(() => expect(stores.policy.administersCurrentSpace()).toBe(false));
+
+    // The operation's own check on who administers is passed over, and its write lands.
+    await stores.spaces.setAutoInterpretFor(root, false);
+    expect((await stored(handle, root)).autoExtract).toBe(false);
+  });
 
   it('refuses the space collection to a member who does not administer the space, but not a call', async () => {
     const stores = mountShell();
@@ -4644,7 +4678,7 @@ describe('what a collection interprets', () => {
     // Registered on Here's dataset, with Here's call's own list — not Elsewhere's.
     const registered = port.registrations.find((r) => r.watchId === watchId(call.id));
     expect(registered?.dataset).toBe(handleA);
-    expect(registered?.classes).toEqual(['TaskBlock']);
+    expect(registered?.classes).toEqual(['Relationship', 'TaskBlock']);
   }, 15000);
 
   it('refuses a call whose own switch is off, though the space on screen’s is on', async () => {
@@ -4891,7 +4925,7 @@ describe('what a collection interprets', () => {
     await kernel().runOnCollection(call.id);
 
     expect(requests).toHaveLength(1);
-    expect(requests[0].classes).toEqual(['EventBlock']);
+    expect(requests[0].classes).toEqual(['EventBlock', 'Relationship']);
   }, 15000);
 
   /*
@@ -5002,7 +5036,7 @@ describe('what a collection interprets', () => {
 
     expect(requests).toHaveLength(1);
     expect(requests[0].dataset).toBe(handleA);
-    expect(requests[0].classes).toEqual(['TaskBlock']);
+    expect(requests[0].classes).toEqual(['Relationship', 'TaskBlock']);
   }, 15000);
 
   /*
@@ -5082,9 +5116,9 @@ describe('what a collection interprets', () => {
     expect(saved).toHaveLength(1);
     const log = saved[0].text;
     expect(log).toContain('- Space: Made in');
-    expect(log).toContain('- Looking for, on this call: TaskBlock\n');
+    expect(log).toContain('- Looking for, on this call: Relationship, TaskBlock\n');
     // Candidate order, the way the picker's list reads — the export resolves by the same rule.
-    expect(log).toContain('- Space default: EventBlock, TaskBlock');
+    expect(log).toContain('- Space default: EventBlock, Relationship, TaskBlock');
     expect(log).toContain('- Interprets automatically as the call happens: yes');
   }, 15000);
 
@@ -5283,7 +5317,10 @@ describe('what a collection interprets', () => {
       expect(stores.records.entitiesLoaded()).toBe(false);
 
       await kernel().watchCollection(call.id, { dataset: a });
-      expect(port.registrations.find((r) => r.watchId === watchId(call.id))?.classes).toEqual(['Sighting']);
+      expect(port.registrations.find((r) => r.watchId === watchId(call.id))?.classes).toEqual([
+        'Relationship',
+        'Sighting',
+      ]);
     } finally {
       release();
       spy.mockRestore();
@@ -5321,7 +5358,7 @@ describe('what a collection interprets', () => {
     });
 
     await kernel().watchCollection(call.id, { dataset: a });
-    expect(port.registrations.find((r) => r.watchId === watchId(call.id))?.classes).toEqual(['Heron']);
+    expect(port.registrations.find((r) => r.watchId === watchId(call.id))?.classes).toEqual(['Relationship', 'Heron']);
   }, 15000);
 
   /*
@@ -5407,7 +5444,7 @@ describe('what a collection interprets', () => {
       },
     };
     expect(await stores.shapes.addRecordTypes('test', [{ name: 'Ledger', manifest }])).toEqual([]);
-    await vi.waitFor(() => expect(stores.shapes.spaceShapes().map((s) => s.name)).toContain('Ledger'));
+    await vi.waitFor(() => expect(stores.shapes.spaceDefined().map((s) => s.name)).toContain('Ledger'));
     // Not a candidate on screen either — the call's stored list is the thing out of step.
     expect(stores.records.interpretable()).not.toContain('Ledger');
     const call = await CollectionBlock.create(handleA, {
@@ -5450,7 +5487,7 @@ describe('what a collection interprets', () => {
       },
     };
     expect(await stores.shapes.addRecordTypes('test', [{ name: 'Sighting', manifest }])).toEqual([]);
-    await vi.waitFor(() => expect(stores.shapes.spaceShapes().map((s) => s.name)).toContain('Sighting'));
+    await vi.waitFor(() => expect(stores.shapes.spaceDefined().map((s) => s.name)).toContain('Sighting'));
     const compiled = getEntityForDataset('Sighting', handleA);
     expect(compiled).toBeDefined();
 
@@ -5484,7 +5521,7 @@ describe('what a collection interprets', () => {
       },
     };
     expect(await stores.shapes.addRecordTypes('test', [{ name: 'Sighting', manifest }])).toEqual([]);
-    await vi.waitFor(() => expect(stores.shapes.spaceShapes().map((s) => s.name)).toContain('Sighting'));
+    await vi.waitFor(() => expect(stores.shapes.spaceDefined().map((s) => s.name)).toContain('Sighting'));
     await enterSpace(stores, 'Elsewhere');
 
     const schemas = stores.session.backendPorts()!.schemas;
@@ -5513,7 +5550,7 @@ describe('what a collection interprets', () => {
       },
     };
     expect(await stores.shapes.addRecordTypes('test', [{ name: 'Sighting', manifest }])).toEqual([]);
-    await vi.waitFor(() => expect(stores.shapes.spaceShapes().map((s) => s.name)).toContain('Sighting'));
+    await vi.waitFor(() => expect(stores.shapes.spaceDefined().map((s) => s.name)).toContain('Sighting'));
     // The class WE registered for it is gone, as it is for a model the session never compiled.
     unregisterEntity('Sighting');
     await enterSpace(stores, 'Elsewhere');
@@ -5631,7 +5668,7 @@ describe('what a collection interprets', () => {
 
     const registered = port.registrations.find((r) => r.watchId === watchId(call.id));
     expect(registered?.dataset).toBe(handleA);
-    expect(registered?.classes).toEqual(['Sighting']);
+    expect(registered?.classes).toEqual(['Relationship', 'Sighting']);
   }, 15000);
 });
 
@@ -5906,7 +5943,7 @@ describe('a schema install the backend refuses', () => {
       '"Clash" could not be added — Shape garden://ClashShape already belongs to class other-app://Clash',
     ]);
     expect(await shapes.list(handle)).toEqual([]);
-    expect(stores.shapes.spaceShapes()).toEqual([]);
+    expect(stores.shapes.spaceDefined()).toEqual([]);
 
     // Once nothing refuses, the same call adds both.
     expect(await stores.shapes.addRecordTypes('garden-app', [type('Plant')] as never)).toEqual([]);
@@ -5959,7 +5996,7 @@ describe('a schema install the backend refuses', () => {
     await vi.waitFor(() => expect(stores.shapes.shapesLoaded()).toBe(true));
 
     // Listed, adopted for queries — and never re-registered.
-    expect(stores.shapes.spaceShapes()).toEqual([
+    expect(stores.shapes.spaceDefined()).toEqual([
       expect.objectContaining({ name: 'Sighting', editable: false, problems: [] }),
     ]);
     expect(declared).toContain('Sighting');

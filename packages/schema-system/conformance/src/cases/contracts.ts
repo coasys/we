@@ -21,13 +21,14 @@ export interface ContractCase extends Omit<ContractCaseInput, 'world'> {
   contract:
     | 'navigation'
     | 'view-state'
+    | 'session'
     | 'layout'
     | 'presence'
     | 'identity'
     | 'space-settings'
     | 'appearance'
     | 'vocabulary'
-    | 'entities'
+    | 'record-types'
     | 'workflows'
     | 'shell'
     | 'history';
@@ -239,7 +240,6 @@ const SIGHTING = {
           seenAt: { type: 'string', predicate: 'we://shape/sighting/seen_at' },
         },
         relations: {},
-        flag: { predicate: 'we://flag', value: 'we://shape/sighting' },
         extractable: true,
       },
     },
@@ -251,12 +251,7 @@ const SPACE = ['navigation.spacePath', 'navigation.viewNav'];
 const PANELS = ['viewState.panelInstances'];
 const LAYOUT = ['layout.layoutDirty', 'layout.collapsedLanes'];
 const ROSTER = ['presence.available', 'presence.peers', 'presence.online', 'presence.onlineHere'];
-const SETTINGS = [
-  'spaceSettings.currentSpace',
-  'spaceSettings.canAdministerCurrentSpace',
-  'spaceSettings.spaceDefaultTemplateId',
-  'spaceSettings.spaceDefaultThemeId',
-];
+const SETTINGS = ['spaceSettings.currentSpace', 'spaceSettings.canAdministerCurrentSpace', 'spaceSettings.viewSlots'];
 const CLOCKS = ['viewState.clocks'];
 const TEMPLATES = ['appearance.switcherGroups', 'appearance.currentSwitcherId', 'appearance.templateOverrideOptions'];
 const THEMES = [
@@ -271,14 +266,14 @@ const RANGE = { action: 'viewState.configure', args: ['main', { from: 0, to: 600
 const STATES = ['vocabulary.taskStates', 'vocabulary.offeredTaskStates'];
 const KINDS = ['vocabulary.involvementKinds', 'vocabulary.offeredInvolvementKinds'];
 const ENTITIES = [
-  'entities.displays',
-  'entities.kinds',
-  'entities.creatable',
-  'entities.declared',
-  'entities.spaceModels',
-  'entities.hintable',
-  'entities.interpretable',
-  'entities.entitiesLoaded',
+  'recordTypes.displays',
+  'recordTypes.kinds',
+  'recordTypes.creatable',
+  'recordTypes.declared',
+  'recordTypes.spaceDefined',
+  'recordTypes.hintable',
+  'recordTypes.interpretable',
+  'recordTypes.declaredStatus',
 ];
 
 const task = (id: string, title: string, status: string): WorldRecord => ({
@@ -370,10 +365,16 @@ const CARD_B = 'urn:example:placement-b';
   Each world below is the garden with its roles, its rules and its maker set one way, read by the
   viewing person, who is a member there.
 */
-const grant = (id: string, role: string, agent: string, revoked = false): WorldRecord => ({
+const grant = (id: string, role: string, agent: string): WorldRecord => ({
   entity: 'RoleGrant',
   id: `urn:example:grant-${id}`,
-  fields: { role, agent, ...(revoked ? { revokedAt: '2026-01-01T00:00:00.000Z' } : {}) },
+  fields: { role, agent },
+});
+/** The grant `grant(id, …)` made, taken back. */
+const revocation = (id: string): WorldRecord => ({
+  entity: 'RoleRevocation',
+  id: `urn:example:revocation-${id}`,
+  fields: { grant: `urn:example:grant-${id}` },
 });
 const role = (slug: string, name: string): WorldRecord => ({
   entity: 'Role',
@@ -391,7 +392,7 @@ const COUNCIL_RULES = {
   permissions: [
     { action: '*', by: ['member'] },
     { action: 'Policy.edit', by: [{ role: 'council' }] },
-    ...['Role', 'RoleGrant'].flatMap((entity) =>
+    ...['Role', 'RoleGrant', 'RoleRevocation'].flatMap((entity) =>
       ['create', 'edit', 'delete'].map((verb) => ({ action: `${entity}.${verb}`, by: [{ role: 'admin' }] })),
     ),
   ],
@@ -470,6 +471,8 @@ export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
   workflows: withWorkflows(COMMUNITY),
   // The garden inside an app with pages of its own, beside a module with a panel.
   app: WITH_APP,
+  // The same app, saying it offers the space's assistant.
+  assisted: { ...WITH_APP, app: { ...WITH_APP.app, offersAssistant: true } },
   // Somebody who answers "no" to every prompt the host puts to them, and somebody who answers "yes".
   declines: { ...COMMUNITY, prompts: 'decline' },
   accepts: { ...COMMUNITY, prompts: 'accept' },
@@ -521,7 +524,7 @@ export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
   'made-no-admins': governed([]),
   'made-another-admins': governed([grant('ada', 'admin', ADA)]),
   'member-open': governed([], ADA),
-  'admin-revoked': governed([grant('mine', 'admin', ME, true), grant('ada', 'admin', ADA)], ADA),
+  'admin-revoked': governed([grant('mine', 'admin', ME), revocation('mine'), grant('ada', 'admin', ADA)], ADA),
   'admin-frozen': governed(
     [
       grant('mine', 'admin', ME),
@@ -820,6 +823,24 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: PANELS,
     action: 'viewState.closePanel',
     args: [{ $read: ['viewState.panelInstances', 0, 'id'] }],
+  }),
+  c({
+    id: 'view-state.drag-panel-unpressed',
+    contract: 'view-state',
+    note: 'A panel is dragged out by a press and opened where the pointer is released: called with none held, it opens no instance and follows no pointer.',
+    address: '/space/garden',
+    observe: PANELS,
+    action: 'viewState.dragPanel',
+    args: ['inspector', { record: 'urn:example:post' }, { x: 10, y: 20, pointerId: 1 }],
+  }),
+  c({
+    id: 'view-state.reveal-panel-none',
+    contract: 'view-state',
+    note: 'Revealing a page that is not open opens nothing: a second page is only ever opened by openPanel or a drag.',
+    address: '/space/garden',
+    observe: PANELS,
+    action: 'viewState.revealPanel',
+    args: ['inspector', { record: 'urn:example:post' }],
   }),
   c({
     id: 'view-state.scroll-to-id',
@@ -1137,6 +1158,24 @@ export const CONTRACT_CASES: ContractCase[] = [
     args: ['~/about'],
   }),
 
+  // ── session ───────────────────────────────────────────────────────────────
+  c({
+    id: 'session.read-signed-in',
+    contract: 'session',
+    note: 'Signed in, the sign-in step is past every screen, and the described step asks for nothing and offers nothing.',
+    address: '/space/garden',
+    observe: ['session.signInStep', 'session.signIn'],
+  }),
+  c({
+    id: 'session.answer-a-step-that-moved-on',
+    contract: 'session',
+    note: 'Answering a step with an action it no longer offers is refused as no-step, and changes nothing.',
+    address: '/space/garden',
+    observe: ['session.signInStep'],
+    action: 'session.submitSignIn',
+    args: ['unlock', {}],
+  }),
+
   // ── identity ──────────────────────────────────────────────────────────────
   c({
     id: 'identity.read',
@@ -1145,7 +1184,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     address: '/space/garden',
     observe: [
       'identity.ownProfile',
-      'identity.ownProfileLoaded',
+      'identity.ownProfileStatus',
       'identity.profiles',
       'identity.memberDids',
       'identity.ownDids',
@@ -1159,7 +1198,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'Somebody who published no name is still named: the name is assembled and never empty.',
     world: 'unnamed',
     address: '/space/notebook',
-    observe: ['identity.ownProfile', 'identity.ownProfileLoaded', 'identity.memberDids'],
+    observe: ['identity.ownProfile', 'identity.ownProfileStatus', 'identity.memberDids'],
   }),
   c({
     id: 'identity.devices-are-their-person',
@@ -1196,7 +1235,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: ['identity.readMarkers'],
     backend: 'held',
     action: 'ops.core.markRead',
-    args: [{ node: 'urn:example:garden-plan', space: 'garden' }, { dataset: 'datasetStore.rootDataset' }],
+    args: [{ node: 'urn:example:garden-plan', space: 'garden' }, { dataset: 'weApp.spaces.rootDataset' }],
   }),
 
   // ── space-settings ────────────────────────────────────────────────────────
@@ -1419,7 +1458,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'The states the community arranged come first, in its order; the rest follow by what each counts as, a withdrawn one listed but not offered.',
     world: 'vocabulary',
     address: '/space/garden',
-    observe: [...STATES, 'vocabulary.vocabularyLoaded'],
+    observe: [...STATES, 'vocabulary.taskStatesStatus'],
   }),
   c({
     id: 'vocabulary.ties-by-slug',
@@ -1496,27 +1535,27 @@ export const CONTRACT_CASES: ContractCase[] = [
 
   // ── entities ──────────────────────────────────────────────────────────────
   c({
-    id: 'entities.as-declared',
-    contract: 'entities',
+    id: 'record-types.as-declared',
+    contract: 'record-types',
     note: 'A space that defined nothing: the built-in kinds, every class from where it is declared, and what a pass may write.',
     address: '/space/garden',
     observe: ENTITIES,
   }),
   c({
-    id: 'entities.model-defined',
-    contract: 'entities',
+    id: 'record-types.model-defined',
+    contract: 'record-types',
     note: 'A kind the community defined is made first, drawn from its own declaration, and offered to a pass reading a conversation.',
     world: 'modelled',
     address: '/space/garden',
     observe: ENTITIES,
   }),
   c({
-    id: 'entities.vocabulary-change-redraws-status',
-    contract: 'entities',
+    id: 'record-types.vocabulary-change-redraws-status',
+    contract: 'record-types',
     note: 'A state the community names is one a task’s status offers at once.',
     world: 'vocabulary',
     address: '/space/garden',
-    observe: ['entities.displays'],
+    observe: ['recordTypes.displays'],
     action: 'ops.core.createTaskState',
     args: [{ space: GARDEN, name: 'Shipped', semantic: 'done' }],
   }),
@@ -1531,7 +1570,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: [
       'workflows.workflowsAvailable',
       'workflows.list',
-      'workflows.listLoaded',
+      'workflows.listStatus',
       'workflows.runs',
       'workflows.byRecord',
       'workflows.details',
@@ -1583,6 +1622,26 @@ export const CONTRACT_CASES: ContractCase[] = [
     address: '/space/garden',
     observe: ['workflows.runs', 'workflows.byRecord'],
     action: 'workflows.move',
+    args: ['signoff', T2, 'agreed'],
+  }),
+  c({
+    id: 'workflows.reject',
+    contract: 'workflows',
+    note: 'Voting against a move somebody else asked for is recorded beside their ask, and the move still waits.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.reject',
+    args: ['signoff', T2, 'agreed'],
+  }),
+  c({
+    id: 'workflows.abstain',
+    contract: 'workflows',
+    note: 'Abstaining on a move somebody else asked for is neither for nor against it: the move still waits.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.abstain',
     args: ['signoff', T2, 'agreed'],
   }),
   c({
@@ -1740,6 +1799,47 @@ export const CONTRACT_CASES: ContractCase[] = [
     args: [],
   }),
   c({
+    id: 'shell.open-assistant',
+    contract: 'shell',
+    note: 'Opening the assistant.',
+    world: 'assisted',
+    address: '/space/garden',
+    observe: ['shell.assistantOpen'],
+    action: 'shell.openAssistant',
+    args: [],
+  }),
+  c({
+    id: 'shell.close-assistant',
+    contract: 'shell',
+    note: 'Closing the assistant.',
+    world: 'assisted',
+    address: '/space/garden',
+    setup: [{ action: 'shell.openAssistant', args: [] }],
+    observe: ['shell.assistantOpen'],
+    action: 'shell.closeAssistant',
+    args: [],
+  }),
+  c({
+    id: 'shell.toggle-assistant',
+    contract: 'shell',
+    note: 'The way into the assistant: open when closed.',
+    world: 'assisted',
+    address: '/space/garden',
+    observe: ['shell.assistantOpen'],
+    action: 'shell.toggleAssistant',
+    args: [],
+  }),
+  c({
+    id: 'shell.assistant-nothing-unseen',
+    contract: 'shell',
+    note: 'With no conversation holding anything unseen, there is no mark for the way in or for any place.',
+    world: 'assisted',
+    address: '/space/garden',
+    observe: ['shell.assistantNotice', 'shell.assistantNotices'],
+    action: 'shell.openAssistant',
+    args: [],
+  }),
+  c({
     id: 'shell.open-create-space',
     contract: 'shell',
     note: 'Asking for the host’s dialog for a new space makes no space and changes nothing a template reads.',
@@ -1765,9 +1865,9 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'Asking for the host’s model editor makes, changes and removes no model.',
     world: 'modelled',
     address: '/space/garden',
-    observe: ['shell.activeView', 'entities.spaceModels'],
-    action: 'shell.openModelEditor',
-    args: [{ $read: ['entities.spaceModels', 0, 'id'] }],
+    observe: ['shell.activeView', 'recordTypes.spaceDefined'],
+    action: 'shell.openRecordTypeEditor',
+    args: [{ $read: ['recordTypes.spaceDefined', 0, 'id'] }],
   }),
   c({
     id: 'shell.open-model-hints',
@@ -1775,8 +1875,8 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'Asking for the host’s AI hints dialog changes no model.',
     world: 'modelled',
     address: '/space/garden',
-    observe: ['shell.activeView', 'entities.spaceModels', 'entities.hintable'],
-    action: 'shell.openModelHints',
+    observe: ['shell.activeView', 'recordTypes.spaceDefined', 'recordTypes.hintable'],
+    action: 'shell.openRecordTypeHints',
     args: ['TaskBlock'],
   }),
   c({
@@ -1785,9 +1885,9 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'A model the person agrees to delete leaves the community’s own.',
     world: 'prunes',
     address: '/space/garden',
-    observe: ['entities.spaceModels'],
-    action: 'shell.deleteModel',
-    args: [{ $read: ['entities.spaceModels', 0, 'id'] }],
+    observe: ['recordTypes.spaceDefined'],
+    action: 'shell.deleteRecordType',
+    args: [{ $read: ['recordTypes.spaceDefined', 0, 'id'] }],
   }),
   c({
     id: 'shell.launchers-as-joined',
@@ -1946,6 +2046,13 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'The policy of the space on screen as this person reads it: the rules, and the roles they hold.',
     address: '/space/garden',
     observe: ['spaceSettings.policy'],
+  }),
+  c({
+    id: 'space-settings.wirings',
+    contract: 'space-settings',
+    note: 'Which roles fill each installed app’s slots in the space on screen: none here, since no app in it declares any.',
+    address: '/space/garden',
+    observe: ['spaceSettings.wirings'],
   }),
   ...(
     [

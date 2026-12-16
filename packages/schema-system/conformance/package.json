@@ -5,7 +5,9 @@
   "description": "Recorded input → expected-output vectors for WE's template language — the contract the Rust renderer must satisfy, produced by the real TypeScript implementation",
   "type": "module",
   "scripts": {
+    "pretest": "pnpm --filter @we/template-cartridges build",
     "test": "vitest run",
+    "prerecord": "pnpm --filter @we/template-cartridges build",
     "typecheck": "tsc --noEmit",
     "record": "LC_ALL=en-GB tsx src/record.ts && vitest run --config vitest.config.record.ts",
     "record:tokens": "tsx src/recordTokens.ts"

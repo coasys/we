@@ -6,7 +6,7 @@
     {
       "path": "conv://title",
       "name": "title",
-      "datatype": "xsd://string",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
       "min_count": 1,
       "max_count": 1,
       "writable": true,
@@ -17,7 +17,7 @@
     {
       "path": "conv://summary",
       "name": "summary",
-      "datatype": "xsd://string",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
       "min_count": 0,
       "max_count": 1,
       "writable": true,
@@ -27,7 +27,7 @@
     {
       "path": "conv://clarity",
       "name": "clarity",
-      "datatype": "xsd://string",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
       "min_count": 0,
       "max_count": 1,
       "writable": true,

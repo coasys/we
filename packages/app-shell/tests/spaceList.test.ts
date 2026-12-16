@@ -9,6 +9,7 @@
 import { getEntity, Role, RoleGrant, Space } from '@we/entities';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { getSeed, provideSeed } from '../src/shared/seedRegistry';
 import { ADMIN_ROLE } from '../src/shared/spaceRoles';
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { reactivityPorts } from './support/engines';
@@ -282,5 +283,42 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(made).toMatchObject({ name: 'Garden', description: 'Beds and paths' });
     expect(made?.root).toBeTruthy();
     expect(spaces.members.creatingSpace()).toBe(false);
+  });
+
+  it('lists a new space with the copy of the template its starter gave it, before the create resolves', async () => {
+    const seed = getSeed();
+    provideSeed({ ...seed, spaceStarters: [{ id: 'blank', name: 'Blank slate', template: 'blank-slate' }] });
+    disposers.push(() => provideSeed(seed));
+    const h = await seeded();
+    let spaces!: SpaceList;
+    disposers.push(
+      h.reactivity.root(() => {
+        spaces = createSpaceList({
+          ...h.ctx,
+          routeStore: { segments: () => [], navigate: () => {} },
+          templateStore: {
+            appTemplate: () => null,
+            preloadSpaceTemplates: () => Promise.resolve(),
+            forkIntoSpace: () => Promise.resolve('blank-slate-copy'),
+          } as never,
+          shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
+        });
+      }),
+    );
+    await spaces.members.loadSpaces();
+    const id = await spaces.members.createSpace(
+      'D',
+      '',
+      'personal',
+      'hidden',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'blank',
+    );
+    // Not on screen yet, so read once: what the space opens with is what that read found.
+    expect(spaces.members.mySpaces().find((space) => space.uuid === id)?.defaultTemplateId).toBe('blank-slate-copy');
   });
 });

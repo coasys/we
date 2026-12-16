@@ -9,9 +9,9 @@ import { FILE_STORAGE_LANGUAGE } from '@we/entities';
 
 import { WeNode } from './WeNode';
 
-@Model({ name: 'AudioBlock' })
+@Model({ name: 'AudioBlock', namespace: 'we://' })
 export class AudioBlock extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://audio_block' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://AudioBlock' })
   flag: string = '';
 
   @Property({ through: 'we://title', required: true })
@@ -28,12 +28,12 @@ export class AudioBlock extends WeNode {
   })
   audioUrl: string = '';
 
-  @Property({ through: 'we://duration', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://duration', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   duration: number = 0;
 
   @Property({ through: 'we://album_art' })
   albumArt: string = '';
 
-  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   version: number = 0;
 }

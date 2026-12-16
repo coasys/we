@@ -298,7 +298,7 @@ export function cardList(opts: CardListOptions): SchemaNode {
     children: [
       {
         type: '$if',
-        props: { condition: { $: `local.${key}Loaded` }, then: list, else: skeletonList() },
+        props: { condition: { $: `answered(local.${key}Status)` }, then: list, else: skeletonList() },
       },
       ...(pageSize === null ? [] : [loadMore({ field: sizeField, rowsLocal: key, pageSize })]),
     ],

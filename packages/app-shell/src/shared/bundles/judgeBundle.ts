@@ -19,23 +19,22 @@ import { type EntitySchema, validateManifest } from '@we/backend-shared';
 import { effectSummary, getOperation, validateOperations } from '@we/entities';
 import {
   type Bundle,
+  bundleNameSources,
   bundleThemes,
+  catalogsNamedBy,
   declaredModules,
-  hostOnlyUses,
+  NAME_KINDS,
+  type NameSources,
+  requiredNames,
   type SchemaNode,
   TEMPLATE_SCHEMA_VERSION,
   type TemplateSchema,
+  unlistedNames,
+  writesRequires,
 } from '@we/schema-shared';
 
 import { operationSurface } from '../registries/operationGroups';
-import {
-  APP_TIER,
-  BASE_TIER,
-  type CapabilityGroup,
-  PRE_SIGN_IN_TIER,
-  SPACE_TIER,
-  WE_HOST_ONLY_MEMBERS,
-} from '../registries/templateSurface';
+import { APP_TIER, BASE_TIER, type CapabilityGroup, PRE_SIGN_IN_TIER, SPACE_TIER } from '../registries/templateSurface';
 import { acceptTemplate, describeCapabilities } from '../templateAcceptance';
 
 /** What the judge needs to know about this build and this agent. */
@@ -55,6 +54,12 @@ export interface BundleJudgeDeps {
    * up (`shapeStore.addRecordTypes`).
    */
   vocabulary: Readonly<Record<string, EntitySchema>>;
+  /**
+   * What the names this host provides mean (`liveHostNames`): WE's record types and operations, the
+   * modules', and the operations of apps installed before. An operation a template lists that neither
+   * the bundle nor this declares is refused. Absent, only the bundle's own entries are checked.
+   */
+  names?: NameSources;
 }
 
 export interface BundleJudgement {
@@ -161,6 +166,44 @@ function acceptPiece(
   });
 }
 
+/** Each kind of name, as a person reads it. */
+const NAME_WORDS = { recordTypes: 'kind of record', workflows: 'workflow', operations: 'operation' } as const;
+
+/**
+ * Why a template's list of what it names cannot be satisfied here, each in a sentence. Once a template
+ * writes `meta.requires`, it lists every record type, workflow and operation it names, its bundle's own
+ * and WE's included: the bundle satisfies an entry naming its own at the IRI it gives it, and the host
+ * one naming its own. An operation listed that neither provides is refused here; a record type or
+ * workflow the space must hold is asked of each space as it is set up (`shapeStore.addRecordTypes`).
+ */
+export function namedThingProblems(
+  template: TemplateSchema,
+  own: NameSources,
+  host: NameSources | undefined,
+): string[] {
+  if (!writesRequires(template)) return [];
+  const problems: string[] = [];
+  const unlisted = unlistedNames(template);
+  for (const kind of NAME_KINDS)
+    for (const { name } of unlisted[kind])
+      problems.push(`uses the ${NAME_WORDS[kind]} “${name}” without listing it in what it requires`);
+  const listed = requiredNames(template);
+  for (const kind of NAME_KINDS)
+    for (const [name, iri] of Object.entries(listed[kind])) {
+      const ours = own[kind][name];
+      if (ours !== undefined) {
+        if (ours !== iri) problems.push(`expects “${name}” to be ${iri}, but the app brings it as ${ours}`);
+        continue;
+      }
+      const theirs = host?.[kind][name];
+      if (theirs !== undefined && theirs !== iri && kind !== 'workflows')
+        problems.push(`expects “${name}” to be ${iri}, but here it is ${theirs}`);
+      else if (kind === 'operations' && host && theirs === undefined)
+        problems.push(`needs the operation “${name}” (${iri}), which neither the app nor this host provides`);
+    }
+  return problems;
+}
+
 /**
  * The screens a bundle carries for before anybody has signed in, each as a template with the fixed
  * tier it is drawn at, whoever wrote it. A sign-in screen gets `PRE_SIGN_IN_TIER`; the app before a
@@ -212,11 +255,13 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
   const blocked = new Set<string>();
   const modules = new Set<string>();
   /** Every member outside every host contract a piece names. */
-  const hostOnly = new Set<string>();
+  // WE's own app contracts the bundle names (`weApp.*`): what makes it need WE.
+  const weApp = new Set<string>();
 
   const ownOperations = bundle.operations ?? {};
   const ownLookup = ownOperationLookup(bundle);
 
+  const ownNames = bundleNameSources(bundle);
   const judge = (template: TemplateSchema, grants: readonly CapabilityGroup[], label: string) => {
     const accepted = acceptPiece(bundle, template, grants, (id) => deps.hasModule(id));
     if (!accepted.schema) {
@@ -225,11 +270,13 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
       );
       return;
     }
+    for (const problem of namedThingProblems(accepted.schema, ownNames, deps.names))
+      refusals.push(`${label} ${problem}`);
     accepted.groups.forEach((group) => groups.add(group));
     accepted.blocked.forEach((reference) => blocked.add(reference.path));
     accepted.refusedElements.forEach((tag) => blocked.add(`<${tag}>`));
     for (const id of [...deps.requiredBy(accepted.schema), ...modulesNamedBy(accepted.schema)]) modules.add(id);
-    for (const use of hostOnlyUses(accepted.schema, WE_HOST_ONLY_MEMBERS)) hostOnly.add(use.member);
+    for (const id of catalogsNamedBy(accepted.schema).contracts.keys()) if (id.startsWith('we://app/')) weApp.add(id);
   };
 
   const spaceTemplatesIn = (bundle.templates ?? []).filter((t) => t.meta?.role !== 'view');
@@ -324,9 +371,12 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
       .filter((id) => deps.hasModule(id) && !deps.moduleInstalled(id))
       .map((id) => ({ id, name: deps.moduleName(id) })),
     modulesNotInBuild: needed.filter((id) => !deps.hasModule(id)),
-    ...(hostOnly.size
+    ...(weApp.size
       ? {
-          weOnly: `Works only in WE: uses ${hostOnly.size} member${hostOnly.size === 1 ? '' : 's'} no other host has`,
+          weOnly: `Needs WE: uses ${weApp.size} of WE's own app contract${weApp.size === 1 ? '' : 's'} (${[...weApp]
+            .map((id) => id.slice('we://app/'.length))
+            .sort()
+            .join(', ')})`,
         }
       : {}),
   };

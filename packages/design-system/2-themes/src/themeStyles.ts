@@ -30,7 +30,7 @@ import {
   ROLE_RELATIVE_FALLBACK,
   SCOPED_FONT_SCALE_VAR,
   STATE_STEPS,
-  type SurfaceImageRole,
+  SURFACE_IMAGE_ROLES,
   surfaceImageVar,
   THEME_DERIVED_VARIABLES,
 } from '@we/tokens';
@@ -41,6 +41,7 @@ import { applyFontFaces } from './fontFaces';
 import type { ThemeOverrides, ThemeRole } from './overrides';
 import { isThemeName, THEME_PRESETS } from './presets';
 import { fetchesRemotely } from './sanitiseCss';
+import { TEXTURE_ATTRIBUTE, TEXTURE_VARS, textureVars } from './texture';
 import { type DirectSetting, THEME_SETTING_VARIABLES, writeThemeSettings } from './themeSettings';
 
 /**
@@ -428,11 +429,22 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
   writeTypeStyles(theme, style);
   writeComponentOverrides(theme, style);
 
-  // Surface images: gradients only, since a theme comes from other people and a URL would report
-  // who opened it. Anything that is not a gradient list is dropped rather than written.
-  for (const [role, image] of Object.entries(theme.surfaceImages ?? {}) as [SurfaceImageRole, string][]) {
-    if (image && isGradientList(image)) style[surfaceImageVar(role)] = image;
+  /*
+    Surface images: gradients only, since a theme comes from other people and a URL would report
+    who opened it. Anything that is not a gradient list is dropped rather than written.
+
+    Every role is written, `none` where this theme has no image for it. A theme applied below the
+    document — a card drawn in the theme it shows — otherwise inherited the images of the theme
+    around it, and a plain light theme inside a glowing app was drawn wearing the app's glow.
+  */
+  for (const role of SURFACE_IMAGE_ROLES) {
+    const image = theme.surfaceImages?.[role];
+    style[surfaceImageVar(role)] = image && isGradientList(image) ? image : 'none';
   }
+
+  // The texture over everything: variables the token stylesheet's texture layer reads. A texture with
+  // a problem writes none, so a root carries a layer only when there is something to draw in it.
+  Object.assign(style, textureVars(theme.texture));
 
   // Semantic roles → pin individual --we-role-* variables. Roles not listed keep
   // their parametric defaults over the scale (declared in the tokens CSS).
@@ -608,6 +620,7 @@ export function clearThemeVars(root: HTMLElement): void {
   // theme carried go unless another theme on screen carries them too.
   appliedThemes.delete(root);
   applyFontFaces(root, {});
+  root.removeAttribute?.(TEXTURE_ATTRIBUTE);
 }
 
 /**
@@ -699,6 +712,9 @@ export function applyThemeVars(root: HTMLElement, asked: ThemeOverrides, options
   if (root === root.ownerDocument?.documentElement) root.setAttribute?.(MOTION_ATTRIBUTE, display.motion);
   applyFontFaces(root, theme);
   const styles = themeParametersToStyle(theme);
+  // The layer the texture is drawn in exists only where a theme has one: see `texture.ts`.
+  if (styles[TEXTURE_VARS.image]) root.setAttribute?.(TEXTURE_ATTRIBUTE, '');
+  else root.removeAttribute?.(TEXTURE_ATTRIBUTE);
   // The font scale: the root font size at the document, the scoped variable anywhere below it.
   if (root === root.ownerDocument?.documentElement) delete styles[SCOPED_FONT_SCALE_VAR];
   const previous = appliedThemeVars.get(root);

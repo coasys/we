@@ -153,6 +153,12 @@ nothing checks it against the pin, so check the commit yourself (\`node scripts/
 checkout run a local build path. \`pnpm dev:electron\` runs the same command without failing; read its
 \`[ad4m:executor]\` line rather than scrolling past it. Details:
 \`docs/contributing/ad4m-and-deploys.md\`, "The executor you run locally".
+
+**A new data directory at ad4m b5efaf6ae and later.** The executor stores SHACL, RDF and XSD terms under
+their W3C IRIs (\`http://www.w3.org/ns/shacl#NodeShape\`, not \`sh://NodeShape\`) and keeps no alias for
+the old ones. A store an older executor wrote holds the old IRIs and string reifier facts, and WE no
+longer reads them, so start with an empty data directory (or a new \`--app-data-path\`) after moving the
+pin across that commit. WE's own constants for these IRIs are in \`packages/backend-system/ad4m/src/iris.ts\`.
 `;
 
 export const endToEndTests = `
@@ -459,7 +465,7 @@ Key packages with conventions files:
   roles pinned only where the parametric default is wrong. Several roles are *derived at apply time*
   — foregrounds, fills and interaction states all correct themselves — so pinning them is overruling
   a measurement, which is occasionally right and usually not.
-- \`packages/entities/CONVENTIONS.md\` — entity authoring: what makes one a block, predicates, @Flag, WeNode, the Entity.create() pattern
+- \`packages/entities/CONVENTIONS.md\` — entity authoring: what makes one a block, predicates, the type statement, WeNode, the Entity.create() pattern
 - \`packages/templates/kit/CONVENTIONS.md\` — fragment authoring: what belongs in the kit, extraction threshold, options-object API, body style
 `;
 

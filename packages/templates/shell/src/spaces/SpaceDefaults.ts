@@ -93,7 +93,7 @@ const templateRow = defaultPickerRow({
   as: 'template',
   icon: { $: 'template.meta.icon' },
   name: { $: 'template.meta.name' },
-  // The row's own space, not `spaceSettings.spaceDefaultTemplateId` — that reads the space on screen,
+  // The row's own space, not `spaceSettings.currentSpace.defaultTemplateId` — that reads the space on screen,
   // which would mark the wrong row as default on every other space's page.
   currentDefault: 'space.defaultTemplateId',
   operation: 'ops.core.setSpaceDefaultTemplate',
@@ -118,7 +118,7 @@ const themeRow = defaultPickerRow({
 const hiddenThemeNote: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "themeStore.spaceThemeHiddenBy != ''" },
+    condition: { $: "weApp.themes.spaceThemeHiddenBy != ''" },
     then: {
       type: 'we-alert',
       children: [
@@ -133,11 +133,11 @@ const hiddenThemeNote: SchemaNode = {
               children: [
                 {
                   $: [
-                    "themeStore.spaceThemeHiddenBy == 'template'",
-                    "? `This template brings its own theme, ${themeStore.currentTheme.name}, so you won't see changes here until you switch to the space's default template. Members still get the default.`",
-                    ": themeStore.spaceThemeHiddenBy == 'pin'",
-                    "? `You're overriding the space's default theme with ${themeStore.currentTheme.name}, so you won't see changes here while it's applied. Members still get the default.`",
-                    ": `You're using your own default theme, ${themeStore.currentTheme.name}, in this space, so you won't see changes here. Members still get the default.`",
+                    "weApp.themes.spaceThemeHiddenBy == 'template'",
+                    "? `This template brings its own theme, ${weApp.themes.currentTheme.name}, so you won't see changes here until you switch to the space's default template. Members still get the default.`",
+                    ": weApp.themes.spaceThemeHiddenBy == 'pin'",
+                    "? `You're overriding the space's default theme with ${weApp.themes.currentTheme.name}, so you won't see changes here while it's applied. Members still get the default.`",
+                    ": `You're using your own default theme, ${weApp.themes.currentTheme.name}, in this space, so you won't see changes here. Members still get the default.`",
                   ].join(' '),
                 },
               ],
@@ -145,7 +145,7 @@ const hiddenThemeNote: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: "themeStore.spaceThemeHiddenBy != 'template'" },
+                condition: { $: "weApp.themes.spaceThemeHiddenBy != 'template'" },
                 then: {
                   type: 'we-button',
                   props: {
@@ -193,7 +193,7 @@ const group = (label: string, items: SchemaProp, as: string, row: SchemaNode): S
 const browseToggle = (localFlag: string, browser: SchemaNode): SchemaNode => ({
   type: '$if',
   props: {
-    condition: { $: 'space.canAdminister && datasetStore.marketplaceConfigured' },
+    condition: { $: 'space.canAdminister && weApp.spaces.marketplaceConfigured' },
     then: {
       type: 'Column',
       props: { gap: '200' },
@@ -218,12 +218,12 @@ export const spaceDefaultsSection: SchemaNode = {
   },
   children: [
     sectionBox('Default template', 'The interface members get when they open this space.', [
-      group('Built-in', { $: 'templateStore.builtInTemplates' }, 'template', templateRow),
+      group('Built-in', { $: 'weApp.templates.builtInTemplates' }, 'template', templateRow),
       {
         type: '$if',
         props: {
-          condition: { $: 'count(templateStore.spaceTemplates)' },
-          then: group('In this space', { $: 'templateStore.spaceTemplates' }, 'template', templateRow),
+          condition: { $: 'count(weApp.templates.spaceTemplates)' },
+          then: group('In this space', { $: 'weApp.templates.spaceTemplates' }, 'template', templateRow),
         },
       },
       browseToggle('showMarketplace', marketplaceBrowser),
@@ -241,7 +241,7 @@ export const spaceDefaultsSection: SchemaNode = {
         for it in a space's settings would let a community repoint what "Follow system" means for
         everybody who opened their template.
       */
-      group('Automatic', { $: 'themeStore.automaticThemes' }, 'theme', themeRow),
+      group('Automatic', { $: 'weApp.themes.automaticThemes' }, 'theme', themeRow),
       {
         type: '$if',
         props: {

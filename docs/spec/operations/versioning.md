@@ -26,8 +26,12 @@ does not know, rather than run it partly.
 | 1.1     | `moveTo` on `unlink` ([Format](format.md#link-and-unlink)): the target moves to another holder in the same step, and the effect summary records `move:<relation>`, which is not destructive.                                                                                                                                                                                                                                                       |
 | 1.2     | `inverse` on `create` and `delete` ([Format](format.md#leaves)), allowed on a leaf; a run's recorded inverse ([Execution](execution.md#inverses)); `updatedAt` bound as epoch milliseconds; `duplicateOf`, `same` and `under` on `delete` (summary verb `deleteDuplicate`) and `unanswered` (summary verb `detach`), each checked when the step runs; the summary verb `deleteRestorable`; none of the three destructive; static checks 16 and 17. |
 | 1.3     | `invokerDids` ([Execution](execution.md#who-the-invoker-is)): every id that is the invoker, bound for every operation and a reserved param name; `own` matches any of them.                                                                                                                                                                                                                                                                        |
+| 1.4     | A run as a workflow's completion ([Execution](execution.md#run-as-a-workflows-completion)): args computed from `this` and `receipt`, the completer as invoker, the closed list and the static error `closedRead`, and the completion check when the workflow is installed.                                                                                                                                                                         |
+| 1.5     | `agreement` ([Format](format.md#agreement)): an operation needing agreement, invoked as a run of the one-step workflow it is short for, with its args kept until it completes ([Execution](execution.md#needing-agreement)); the static error `needsAgreement`; a completion about no record, and an opened run's params on its closed list.                                                                                                       |
 
-An operation reading `invokerDids` needs a 1.3 runner; a 1.2 runner refuses it as a name nothing
+An operation with `agreement` needs a 1.5 runner and a workflow engine declaring the `runs` level; a
+1.4 runner refuses it as a key the definition does not have, and would otherwise run it straight. An operation a workflow calls on completion needs a 1.4 runner, since an earlier one would read past
+the closed list. An operation reading `invokerDids` needs a 1.3 runner; a 1.2 runner refuses it as a name nothing
 binds (static check 2). An operation using `inverse`, `duplicateOf` or `unanswered` needs a 1.2 runner, and one using `moveTo` a 1.1 runner; a 1.0 runner refuses it as a key the step does not
 have, which is what a 1.0 runner should do with it.
 
@@ -77,15 +81,20 @@ A bundle, a file carrying a whole app as data, carries its operations top-level,
 keyed by bare name; the host registers them under the bundle's id as namespace. Bundle format
 versions:
 
-| `formatVersion` | Contents                     |
-| --------------- | ---------------------------- |
-| `1`             | A bundle without operations. |
-| `2`             | Format 1, plus `operations`. |
+| `formatVersion` | Contents                                                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `1`             | A bundle without operations.                                                                                                                                                   |
+| `2`             | Format 1, plus `operations`.                                                                                                                                                   |
+| `3`             | Format 2, plus slots: `needsRoles` and `needsParts`, each a list of `{ slot, hint }` its workflows count people by ([Apps as data](../../architecture/apps-as-data.md#slots)). |
 
 - A reader MUST refuse a `formatVersion` it does not know.
 - A writer MUST stamp the lowest format that holds what the bundle carries, so a bundle without
   operations stays format 1 and a host that reads only format 1 still reads it.
-- A reader MUST refuse a file claiming format 1 that carries `operations`.
+- A reader MUST refuse a file claiming format 1 that carries `operations`, and one claiming format 1
+  or 2 that carries slots.
+- A slot name is lowercase letters, digits and dashes, starting with a letter, and unique across both
+  lists. A reader MUST refuse a bundle whose workflows count a slot (`"from": { "slot" }`) it does not
+  declare.
 - A bundle MUST NOT be installed under a namespace something else (a module, the host's own
   vocabulary, another bundle) already holds.
 

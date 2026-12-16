@@ -97,7 +97,7 @@ describe('the AD4M identity port', () => {
           head,
           fork: null,
           storeBehind: { since: 1_700_000_000, seq: 0 },
-          store: { url: 'https://store.example', trusted: true },
+          store: { url: 'https://store.example', trusted: true, protocol: 1, outdated: false },
         } satisfies IdentityStatus,
         devices: [
           {
@@ -257,14 +257,14 @@ describe('the AD4M identity port with a custody service', () => {
   it('runs a change through it, and reads its state in neutral terms', async () => {
     const host = custody({ blocked: '' });
     const port = createAd4mIdentityPort(client({ status: {} }), host);
-    // The custody service takes the 12 words back too: replacing the master key, restoring.
+    // The custody service takes the 12 words back too: rotating the master key, restoring.
     expect(await port.capabilities()).toMatchObject({ masterKey: true, recoveryWords: true, linkDevice: true });
     // A host that takes no words (the phone) keeps the master key and links devices, and offers
-    // neither replacing the master key nor restoring.
+    // neither rotating the master key nor restoring.
     const phone = createAd4mIdentityPort(client({ status: {} }), { ...custody({}), takesWords: false });
     expect(await phone.capabilities()).toMatchObject({ masterKey: true, recoveryWords: false, linkDevice: true });
-    expect(await port.change!({ kind: 'replace-master' })).toBe('done');
-    expect(host.open).toHaveBeenCalledWith({ kind: 'replace-master' });
+    expect(await port.change!({ kind: 'rotate-master' })).toBe('done');
+    expect(host.open).toHaveBeenCalledWith({ kind: 'rotate-master' });
     expect(await port.change!({ kind: 'revoke', keyId: 'd2' })).toBe('done');
     expect(host.open).toHaveBeenCalledWith({ kind: 'revoke', keyId: 'd2' });
     // An empty reason is no reason: nothing blocks the change.
@@ -277,6 +277,7 @@ describe('the AD4M identity port with a custody service', () => {
       endedHolders: [],
       requests: [],
       masterWaiting: false,
+      recordOwed: false,
       // The desktop's custody service runs beside the executor, so it names no device of its own.
       thisDevice: null,
       anotherCopy: false,
@@ -365,6 +366,7 @@ describe('the AD4M identity port with a custody service', () => {
         ],
         endedHolders: ['d4'],
         masterWaiting: true,
+        recordOwed: true,
       }),
     );
     const view = await port.custody!();
@@ -378,6 +380,7 @@ describe('the AD4M identity port with a custody service', () => {
       { id: 'r2', kind: 'confirm-revoke', by: 'd2', keyIds: ['d3'], expires: 99 },
     ]);
     expect(view.masterWaiting).toBe(true);
+    expect(view.recordOwed).toBe(true);
     expect(view.endedHolders).toEqual(['d4']);
   });
 

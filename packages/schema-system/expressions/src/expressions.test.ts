@@ -256,6 +256,18 @@ describe('the functions a declared operation builds its writes with', () => {
   const aAgain = { id: 'a', n: 99 };
   const b = { id: 'b', n: 2 };
 
+  it('hash: the same number for the same value, and a record by its id', () => {
+    const at = (source: string, roots: Record<string, unknown>) =>
+      evaluateExpression(parseExpression(source), env(roots));
+    expect(at('hash(x)', { x: 'post-1' })).toBe(at('hash(x)', { x: 'post-1' }));
+    expect(at('hash(x)', { x: 'post-1' })).not.toBe(at('hash(x)', { x: 'post-2' }));
+    expect(at('hash(r)', { r: a })).toBe(at('hash(r)', { r: aAgain }));
+    const picks = Array.from({ length: 60 }, (_, i) => at('hash(x, 3)', { x: `id-${i}` }) as number);
+    expect(picks.every((p) => p >= 0 && p < 3 && Number.isInteger(p))).toBe(true);
+    // Spread: every choice is taken by some of sixty ids.
+    expect(new Set(picks)).toEqual(new Set([0, 1, 2]));
+  });
+
   it('slug: the rule the stores name types by, to the character', () => {
     // The same steps as the app's slug derivation, so a converted store write stores the same slug.
     const stores = (name: string) =>
@@ -282,6 +294,14 @@ describe('the functions a declared operation builds its writes with', () => {
     expect(run('slug(12)')).toBe('12');
     expect(run('slug(t)', { t: { name: 'x' } })).toBe('');
     expect(run('slug(t)', {})).toBe('');
+  });
+
+  it('flat: one level of lists laid end to end, non-lists contributing nothing', () => {
+    expect(run('flat([[1, 2], [], [3, [4]], 5, missing])', {})).toEqual([1, 2, 3, [4]]);
+    expect(
+      run('distinct(flat(posts.map(p, p.tags)))', { posts: [{ tags: ['a', 'b'] }, { tags: ['b', 'c'] }, {}] }),
+    ).toEqual(['a', 'b', 'c']);
+    expect(run('flat(missing)', {})).toEqual([]);
   });
 
   it('concat: every list in order, repeats kept, non-lists contributing nothing', () => {

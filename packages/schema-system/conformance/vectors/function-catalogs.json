@@ -736,6 +736,101 @@
       "result": false
     },
     {
+      "id": "permissions.why.1",
+      "note": "why, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "why",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": true,
+          "permissions": [
+            {
+              "action": "CollectionBlock.delete",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ],
+          "me": "did:me",
+          "roles": []
+        },
+        "action": "CollectionBlock.delete",
+        "record": {
+          "id": "p:1",
+          "author": "did:me"
+        }
+      },
+      "result": null
+    },
+    {
+      "id": "permissions.why.2",
+      "note": "why, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "why",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": true,
+          "permissions": [
+            {
+              "action": "CollectionBlock.delete",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ],
+          "me": "did:me",
+          "roles": []
+        },
+        "action": "CollectionBlock.delete",
+        "record": {
+          "author": ""
+        }
+      },
+      "result": {
+        "why": "not-permitted",
+        "message": "This space's rules do not let you do that (CollectionBlock.delete)."
+      }
+    },
+    {
+      "id": "permissions.why.3",
+      "note": "why, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "why",
+      "options": {
+        "policy": {
+          "loaded": false
+        },
+        "action": "CollectionBlock.delete"
+      },
+      "result": {
+        "why": "pending",
+        "message": "This space's rules have not arrived yet, so this cannot be judged."
+      }
+    },
+    {
+      "id": "permissions.why.4",
+      "note": "why, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "why",
+      "options": {
+        "$undefined": true
+      },
+      "result": {
+        "why": "unknown-action",
+        "message": "No action was named to judge."
+      }
+    },
+    {
       "id": "permissions.can.7",
       "note": "can, from the permissions catalog",
       "catalog": "permissions",
@@ -800,6 +895,1297 @@
         }
       },
       "result": false
+    },
+    {
+      "id": "permissions.canAt.1",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "record": {
+          "id": "t:1",
+          "author": "did:them",
+          "status": "todo"
+        },
+        "entity": "TaskBlock",
+        "recordType": {
+          "relations": ["mentions"]
+        }
+      },
+      "result": {
+        "at": "t:1",
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [
+          {
+            "name": "TaskBlock.edit",
+            "kind": "edit",
+            "send": {
+              "invoke": "record.update",
+              "args": ["TaskBlock", "t:1"],
+              "params": [
+                {
+                  "name": "fields",
+                  "type": "object",
+                  "rules": [
+                    {
+                      "only": ["status"]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "TaskBlock.mentions.add",
+            "kind": "add",
+            "relation": "mentions",
+            "send": {
+              "invoke": "record.update",
+              "args": ["TaskBlock", "t:1"],
+              "params": [
+                {
+                  "name": "fields",
+                  "type": "object",
+                  "rules": [
+                    {
+                      "only": ["mentions"]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "TaskBlock.mentions.remove",
+            "kind": "remove",
+            "relation": "mentions",
+            "send": {
+              "invoke": "record.update",
+              "args": ["TaskBlock", "t:1"],
+              "params": [
+                {
+                  "name": "fields",
+                  "type": "object",
+                  "rules": [
+                    {
+                      "only": ["mentions"]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "closed": [
+          {
+            "name": "TaskBlock.delete",
+            "kind": "delete",
+            "why": "not-permitted",
+            "message": "This space's rules do not let you do that (TaskBlock.delete)."
+          }
+        ],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.2",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "record": {
+          "id": "t:1",
+          "author": "did:me"
+        },
+        "workflows": [
+          {
+            "definition": {
+              "name": "review",
+              "entities": [],
+              "states": [
+                {
+                  "name": "draft"
+                },
+                {
+                  "name": "done",
+                  "requires": [
+                    {
+                      "kind": "approvals",
+                      "count": 2,
+                      "from": {
+                        "entity": "Reviewer",
+                        "agentField": "agent",
+                        "recordField": "task"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "shipped",
+                  "requires": [
+                    {
+                      "kind": "evidence",
+                      "entity": "Release",
+                      "via": {
+                        "field": "of"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "transitions": [
+                {
+                  "from": "draft",
+                  "to": "done"
+                },
+                {
+                  "from": "draft",
+                  "to": "shipped"
+                }
+              ]
+            },
+            "item": {
+              "record": "t:1",
+              "state": "draft",
+              "waiting": [
+                {
+                  "to": "done",
+                  "approvers": ["did:them"]
+                }
+              ],
+              "stalled": false
+            }
+          }
+        ],
+        "related": {
+          "Reviewer": [
+            {
+              "agent": "did:me",
+              "task": "t:1"
+            }
+          ],
+          "Release": []
+        }
+      },
+      "result": {
+        "at": "t:1",
+        "status": {
+          "state": "ready"
+        },
+        "states": [
+          {
+            "workflow": "review",
+            "state": "draft",
+            "label": "draft"
+          }
+        ],
+        "actions": [
+          {
+            "name": "review.done.vote",
+            "kind": "vote",
+            "workflow": "review",
+            "to": "done",
+            "label": "done",
+            "send": {
+              "invoke": "workflows.move",
+              "args": ["review", "t:1", "done"],
+              "params": [
+                {
+                  "name": "note",
+                  "type": "string",
+                  "optional": true
+                }
+              ]
+            },
+            "counts": {
+              "yes": true,
+              "agreed": 0,
+              "need": 2
+            }
+          },
+          {
+            "name": "review.done.vote",
+            "kind": "reject",
+            "workflow": "review",
+            "to": "done",
+            "label": "done",
+            "send": {
+              "invoke": "workflows.reject",
+              "args": ["review", "t:1", "done"],
+              "params": []
+            }
+          }
+        ],
+        "closed": [
+          {
+            "name": "review.shipped.propose",
+            "kind": "propose",
+            "workflow": "review",
+            "to": "shipped",
+            "label": "shipped",
+            "why": "unmet",
+            "message": "Not yet — what that step asks for is not there."
+          }
+        ],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.3",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "record": {
+          "id": "t:1",
+          "author": "did:me"
+        },
+        "workflows": [
+          {
+            "definition": {
+              "name": "review",
+              "entities": [],
+              "states": [
+                {
+                  "name": "draft"
+                }
+              ],
+              "transitions": []
+            },
+            "item": null
+          }
+        ]
+      },
+      "result": {
+        "at": "t:1",
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [
+          {
+            "name": "review.start",
+            "kind": "start",
+            "workflow": "review",
+            "label": "review",
+            "send": {
+              "invoke": "workflows.start",
+              "args": ["review", "t:1"],
+              "params": []
+            }
+          }
+        ],
+        "closed": [],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.4",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "record": {
+          "id": "g:1",
+          "author": "did:me"
+        },
+        "entity": "RoleGrant",
+        "recordType": {
+          "relations": [],
+          "appendOnly": true
+        }
+      },
+      "result": {
+        "at": "g:1",
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [],
+        "closed": [
+          {
+            "name": "RoleGrant.edit",
+            "kind": "edit",
+            "why": "append-only",
+            "message": "This kind of record is kept as it was written: it cannot be changed or removed (RoleGrant.edit)."
+          },
+          {
+            "name": "RoleGrant.delete",
+            "kind": "delete",
+            "why": "append-only",
+            "message": "This kind of record is kept as it was written: it cannot be changed or removed (RoleGrant.delete)."
+          }
+        ],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.5",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": false
+        },
+        "record": {
+          "id": "t:1",
+          "author": "did:me"
+        },
+        "entity": "TaskBlock"
+      },
+      "result": {
+        "at": "t:1",
+        "status": {
+          "state": "loading",
+          "why": "This space's rules have not arrived yet, so this cannot be judged."
+        },
+        "states": [],
+        "actions": [],
+        "closed": [],
+        "pending": [
+          {
+            "name": "TaskBlock.edit",
+            "kind": "edit",
+            "why": "pending",
+            "message": "This space's rules have not arrived yet, so this cannot be judged."
+          },
+          {
+            "name": "TaskBlock.delete",
+            "kind": "delete",
+            "why": "pending",
+            "message": "This space's rules have not arrived yet, so this cannot be judged."
+          }
+        ]
+      }
+    },
+    {
+      "id": "permissions.canAt.6",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "records": [
+          {
+            "id": "t:1",
+            "author": "did:me"
+          },
+          {
+            "id": "t:2",
+            "author": "did:them"
+          },
+          {
+            "title": "no id"
+          }
+        ],
+        "entity": "TaskBlock"
+      },
+      "result": {
+        "t:1": {
+          "at": "t:1",
+          "status": {
+            "state": "ready"
+          },
+          "states": [],
+          "actions": [
+            {
+              "name": "TaskBlock.edit",
+              "kind": "edit",
+              "send": {
+                "invoke": "record.update",
+                "args": ["TaskBlock", "t:1"],
+                "params": [
+                  {
+                    "name": "fields",
+                    "type": "object",
+                    "rules": []
+                  }
+                ]
+              }
+            },
+            {
+              "name": "TaskBlock.delete",
+              "kind": "delete",
+              "send": {
+                "invoke": "record.delete",
+                "args": ["TaskBlock", "t:1"],
+                "params": []
+              }
+            }
+          ],
+          "closed": [],
+          "pending": []
+        },
+        "t:2": {
+          "at": "t:2",
+          "status": {
+            "state": "ready"
+          },
+          "states": [],
+          "actions": [
+            {
+              "name": "TaskBlock.edit",
+              "kind": "edit",
+              "send": {
+                "invoke": "record.update",
+                "args": ["TaskBlock", "t:2"],
+                "params": [
+                  {
+                    "name": "fields",
+                    "type": "object",
+                    "rules": [
+                      {
+                        "only": ["status"]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "closed": [
+            {
+              "name": "TaskBlock.delete",
+              "kind": "delete",
+              "why": "not-permitted",
+              "message": "This space's rules do not let you do that (TaskBlock.delete)."
+            }
+          ],
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "permissions.canAt.7",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "actions": ["TaskBlock.create", "Policy.edit"]
+      },
+      "result": {
+        "at": null,
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [
+          {
+            "name": "TaskBlock.create",
+            "kind": "create",
+            "send": {
+              "invoke": "record.create",
+              "args": ["TaskBlock"],
+              "params": [
+                {
+                  "name": "fields",
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        ],
+        "closed": [
+          {
+            "name": "Policy.edit",
+            "kind": "edit",
+            "why": "not-permitted",
+            "message": "This space's rules do not let you do that (Policy.edit)."
+          }
+        ],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.8",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "entity": "TaskBlock"
+      },
+      "result": {
+        "at": null,
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [],
+        "closed": [],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.9",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "$undefined": true
+      },
+      "result": {
+        "at": null,
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [],
+        "closed": [],
+        "pending": []
+      }
     },
     {
       "id": "reactions.signalTypesByUse.6",
@@ -2841,6 +4227,52 @@
       "result": "2026"
     },
     {
+      "id": "calendar.calendarFile.1",
+      "note": "calendarFile, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarFile",
+      "options": {
+        "title": "Seed swap, Hall; bring jars",
+        "start": "2026-12-13T10:30:00Z",
+        "end": "2026-12-13T12:00:00Z",
+        "location": "Polytunnel",
+        "description": "Line one\nline two",
+        "uid": "ev:1"
+      },
+      "result": "data:text/calendar;charset=utf-8,BEGIN%3AVCALENDAR%0D%0AVERSION%3A2.0%0D%0APRODID%3A-%2F%2FWE%2F%2FCalendar%20file%2F%2FEN%0D%0ABEGIN%3AVEVENT%0D%0AUID%3Aev%3A1%0D%0ADTSTAMP%3A20261213T103000Z%0D%0ADTSTART%3A20261213T103000Z%0D%0ADTEND%3A20261213T120000Z%0D%0ASUMMARY%3ASeed%20swap%5C%2C%20Hall%3B%20bring%20jars%0D%0ALOCATION%3APolytunnel%0D%0ADESCRIPTION%3ALine%20one%5Cnline%20two%0D%0AEND%3AVEVENT%0D%0AEND%3AVCALENDAR"
+    },
+    {
+      "id": "calendar.calendarFile.2",
+      "note": "calendarFile, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarFile",
+      "options": {
+        "title": "No end",
+        "start": "2026-12-13T10:30:00Z"
+      },
+      "result": "data:text/calendar;charset=utf-8,BEGIN%3AVCALENDAR%0D%0AVERSION%3A2.0%0D%0APRODID%3A-%2F%2FWE%2F%2FCalendar%20file%2F%2FEN%0D%0ABEGIN%3AVEVENT%0D%0AUID%3A20261213T103000Z-No%20end%0D%0ADTSTAMP%3A20261213T103000Z%0D%0ADTSTART%3A20261213T103000Z%0D%0ADTEND%3A20261213T103000Z%0D%0ASUMMARY%3ANo%20end%0D%0AEND%3AVEVENT%0D%0AEND%3AVCALENDAR"
+    },
+    {
+      "id": "calendar.calendarFile.3",
+      "note": "calendarFile, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarFile",
+      "options": {
+        "title": "No start"
+      },
+      "result": ""
+    },
+    {
+      "id": "calendar.calendarFile.4",
+      "note": "calendarFile, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarFile",
+      "options": {
+        "$undefined": true
+      },
+      "result": ""
+    },
+    {
       "id": "boards.arrangedBoard.1",
       "note": "arrangedBoard, from the boards catalog",
       "catalog": "boards",
@@ -4826,7 +6258,7 @@
           "states": {}
         },
         "saved": null,
-        "refused": "There is no such lane."
+        "refused": "There is no such line."
       }
     },
     {
@@ -5165,7 +6597,7 @@
           "states": {}
         },
         "saved": null,
-        "refused": "A workflow needs at least one step on its main line."
+        "refused": "A flow needs at least one step on its main line."
       }
     },
     {
@@ -6872,7 +8304,7 @@
           }
         },
         "saved": null,
-        "refused": "Both ends of a move must be steps of this workflow."
+        "refused": "A next step must go between two steps of this flow."
       }
     },
     {
@@ -6959,7 +8391,7 @@
           }
         },
         "saved": null,
-        "refused": "A move from a step to itself goes nowhere."
+        "refused": "A step cannot lead to itself."
       }
     },
     {
@@ -13453,6 +14885,683 @@
           "title": ""
         }
       }
+    },
+    {
+      "id": "messages.t.1",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome",
+        "args": {
+          "name": "Ada"
+        }
+      },
+      "host": {
+        "languages": ["cy", "en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Croeso nôl, Ada"
+    },
+    {
+      "id": "messages.t.2",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome",
+        "args": {
+          "name": "Ada"
+        }
+      },
+      "host": {
+        "languages": ["fr", "cy"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Croeso nôl, Ada"
+    },
+    {
+      "id": "messages.t.3",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome",
+        "args": {
+          "name": "Ada"
+        }
+      },
+      "host": {
+        "languages": ["cy-GB"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Croeso nôl, Ada"
+    },
+    {
+      "id": "messages.t.4",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "colour"
+      },
+      "host": {
+        "languages": ["EN-gb"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Colour"
+    },
+    {
+      "id": "messages.t.5",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "onlyEn"
+      },
+      "host": {
+        "languages": ["cy"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Only in English"
+    },
+    {
+      "id": "messages.t.6",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome",
+        "args": {
+          "name": "Ada"
+        }
+      },
+      "host": {
+        "languages": [],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Welcome back, Ada"
+    },
+    {
+      "id": "messages.t.7",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "entries",
+        "args": {
+          "count": 1
+        }
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "1 entry"
+    },
+    {
+      "id": "messages.t.8",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "entries",
+        "args": {
+          "count": 1200
+        }
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "1,200 entries"
+    },
+    {
+      "id": "messages.t.9",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "entries",
+        "args": {
+          "count": 2
+        }
+      },
+      "host": {
+        "languages": ["cy"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "2 gofnod"
+    },
+    {
+      "id": "messages.t.10",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "entries",
+        "args": {
+          "count": 0
+        }
+      },
+      "host": {
+        "languages": ["cy"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "0 cofnod"
+    },
+    {
+      "id": "messages.t.11",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "entries"
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "{count} entries"
+    },
+    {
+      "id": "messages.t.12",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "braces",
+        "args": {
+          "name": "x"
+        }
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Write {name} for x"
+    },
+    {
+      "id": "messages.t.13",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome"
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Welcome back, {name}"
+    },
+    {
+      "id": "messages.t.14",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "missing"
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "missing"
+    },
+    {
+      "id": "messages.t.15",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": 3
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": ""
+    },
+    {
+      "id": "messages.t.16",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "$undefined": true
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": ""
+    },
+    {
+      "id": "messages.t.17",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome"
+      },
+      "result": "welcome"
     }
   ]
 }

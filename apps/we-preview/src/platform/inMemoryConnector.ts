@@ -1,4 +1,5 @@
 import type { BackendConnector, BackendInitResult } from '@we/app-shell/shared';
+import { moduleRegistry } from '@we/app-shell/solid';
 import { createInMemoryBackendPorts, type SeededPeer } from '@we/backend-inmemory';
 import { getEntity } from '@we/entities';
 import { applyFixture, datasetIdFor, type Fixture, type FixtureId, FIXTURES, pathFor } from '@we/template-fixtures';
@@ -75,7 +76,15 @@ export const inMemoryConnector: BackendConnector = {
       // Seeded with a `sharedUri` rather than created and published, so the id is knowable before
       // boot — the shoot script navigates straight to `/space/<id>/...` on first load, and an
       // in-memory backend re-mints everything on every load.
-      datasets: [{ id: datasetId, name: fixture.space.name, sharedUri: `inmemory://${datasetId}` }],
+      // Its people as the space's members, so a member list shows them rather than only this agent.
+      datasets: [
+        {
+          id: datasetId,
+          name: fixture.space.name,
+          sharedUri: `inmemory://${datasetId}`,
+          members: fixture.agents.map((agent) => agent.did),
+        },
+      ],
       profiles: [
         // The agent this host signs in as. Nameless, it met the first-run "what should we call you?"
         // prompt, which sat over every render this host exists to take.
@@ -94,6 +103,14 @@ export const inMemoryConnector: BackendConnector = {
 
     const dataset = await ports.lifecycle.get(datasetId);
     if (!dataset) throw new Error(`[we-preview] seeded dataset '${datasetId}' is missing`);
+
+    // The modules' own kinds of record (a poll, a vote) in the space before the fixture writes any:
+    // the app installs them as a space is entered, which is after this.
+    for (const id of fixture.modules ?? []) {
+      const entities = moduleRegistry.get(id)?.definition.contributes?.entities;
+      if (entities && (entities.scope ?? 'space') === 'space')
+        ports.schemas.declareInDataset(dataset.handle, entities.manifest, { moduleId: id });
+    }
 
     const applied = await applyFixture(
       {

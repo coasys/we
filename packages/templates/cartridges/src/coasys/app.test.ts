@@ -28,7 +28,7 @@ describe('the Coasys rail', () => {
     expect(buttons.length).toBeGreaterThan(0);
     for (const { above } of buttons) {
       const gated = above.some(
-        (n) => n.type === '$if' && JSON.stringify(n.props?.condition) === '{"$":"sessionStore.devTools"}',
+        (n) => n.type === '$if' && JSON.stringify(n.props?.condition) === '{"$":"weApp.session.devTools"}',
       );
       expect(gated).toBe(true);
     }

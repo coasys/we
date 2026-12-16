@@ -16,13 +16,20 @@
  * template's `templateVersion`, which counts its author's edits.
  */
 
+import { upgradeRequires } from './requiresShape';
 import type { TemplateSchema } from './types';
 
-/** The template format this build writes. */
-export const TEMPLATE_SCHEMA_VERSION = 1;
+/**
+ * The template format this build writes.
+ *
+ * - **2** made `meta.requires` versioned: its id lists became maps of id to a version range, with
+ *   `parts`, `optionalParts` and `catalogs` beside them (`requiresShape.ts`). A format-1 template is
+ *   read as format 2, every listed id at any version: {@link readTemplate}.
+ */
+export const TEMPLATE_SCHEMA_VERSION = 2;
 
 /** Every template format this build reads. */
-export const TEMPLATE_SCHEMA_VERSIONS: readonly number[] = [1];
+export const TEMPLATE_SCHEMA_VERSIONS: readonly number[] = [1, 2];
 
 /**
  * Why a template's format cannot be read here, or null when it can. An absent version is format 1.
@@ -39,12 +46,26 @@ export function templateVersionProblem(template: unknown): string | null {
   return null;
 }
 
-/** A template as read: its format version supplied where it was stored without one. */
+/**
+ * A template as read, in the format this build writes: format 1 (or no version, which is format 1)
+ * converted forward. A host converts an older format on load rather than keeping a reader for each.
+ */
 export function readTemplate<T extends object>(template: T): T & { schemaVersion: number } {
   const version = (template as { schemaVersion?: unknown }).schemaVersion;
-  return version === undefined
-    ? { ...template, schemaVersion: TEMPLATE_SCHEMA_VERSION }
-    : (template as T & { schemaVersion: number });
+  if (version === TEMPLATE_SCHEMA_VERSION) return template as T & { schemaVersion: number };
+  if (version !== undefined && version !== 1) return template as T & { schemaVersion: number };
+  return upgradeFromFormat1(template);
+}
+
+/** Format 1 to 2: `meta.requires`' id lists become maps of id to any version. */
+function upgradeFromFormat1<T extends object>(template: T): T & { schemaVersion: number } {
+  const meta = (template as { meta?: { requires?: Record<string, unknown> } }).meta;
+  const requires = meta?.requires;
+  return {
+    ...template,
+    schemaVersion: TEMPLATE_SCHEMA_VERSION,
+    ...(meta && requires ? { meta: { ...meta, requires: upgradeRequires(requires) } } : {}),
+  };
 }
 
 /**

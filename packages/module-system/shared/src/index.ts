@@ -78,6 +78,7 @@ export type {
   DockEdge,
   DockMin,
   DockSize,
+  CallSite,
   FunctionHost,
   ModuleCompatibility,
   ModuleContributions,

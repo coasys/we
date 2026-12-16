@@ -18,7 +18,7 @@ export const themeMarketplaceBrowser: SchemaNode = marketplaceList({
   card: {
     mode: 'compact',
     installed: { $: 'find(appearance.spaceThemes, { name: marketplaceTheme.name }).version' },
-    onInstall: { $invoke: 'themeStore.installToSpace', args: [{ $: 'marketplaceTheme.id' }] },
-    isLoading: { $: 'themeStore.operationLoading == `space-install:${marketplaceTheme.id}`' },
+    onInstall: { $invoke: 'weApp.themes.installToSpace', args: [{ $: 'marketplaceTheme.id' }] },
+    isLoading: { $: 'weApp.themes.operationLoading == `space-install:${marketplaceTheme.id}`' },
   },
 });

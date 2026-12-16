@@ -43,14 +43,20 @@ export function localSyncSpec(field: Pick<LocalStateField, 'type' | 'syncParam'>
 /**
  * A param's text back into a field value: `string` fields keep the raw text, everything else is
  * `JSON.parse` — with the raw text as the answer when it does not parse.
+ *
+ * An `array` field also reads the comma-joined form, which is how a link written with
+ * `navigate(to, { query: { mood: ['calm'] } })` carries a list: `calm,quiet` is `['calm', 'quiet']`.
  */
 export function decodeLocalParam(type: LocalStateField['type'], raw: string): unknown {
   if (type === 'string') return raw;
+  let parsed: unknown = raw;
   try {
-    return JSON.parse(raw);
+    parsed = JSON.parse(raw);
   } catch {
-    return raw;
+    // Not JSON: the raw text, or for a list, its comma-joined parts below.
   }
+  if (type === 'array' && !Array.isArray(parsed)) return raw === '' ? [] : raw.split(',');
+  return parsed;
 }
 
 /** A field value into param text: `string` fields write raw, everything else is JSON. */

@@ -22,7 +22,9 @@
  * A module-scoped lender rather than a context, for the same reason `hostDockStores` is one: the
  * consumer is reached through the slot registry, which is not a descendant of anything.
  */
+import type { RouteStore } from '@shared/stores/RouteStore';
 import type { Stores } from '@shared/stores/storeBag';
+import type { RouteSchema } from '@we/schema-shared';
 
 let lent: Stores | null = null;
 
@@ -43,6 +45,39 @@ export function provideTemplateBag(bag: Stores): () => void {
  */
 export function templateBag(): Stores | null {
   return lent;
+}
+
+/**
+ * What a `$page` needs of the template it draws a page of: its routes, and its bag over another
+ * address.
+ *
+ * `bag` is the template's own bag made again over the host's stores with `routeStore` in the route
+ * store's place, so a page's `navigation.params`, `navigate` and `setParam` are its own while its
+ * grants, its undo stacks and its `navigation.spacePath` are the template's. `routes` is the route
+ * table the main router is built from — the same one, `$views` and `$part` already expanded.
+ * Lent for the reason the bag is: the page is drawn inside a panel, which is not a descendant of the
+ * provider.
+ */
+export interface TemplatePages {
+  bag: (routeStore: RouteStore) => Stores;
+  routes: () => RouteSchema[];
+  /** Let go of what a bag made by `bag` holds — its previews. */
+  release: (bag: Stores) => void;
+}
+
+let pages: TemplatePages | null = null;
+
+/** Publish what a page needs. Returns the take-back, which the provider calls on unmount. */
+export function provideTemplatePages(host: TemplatePages): () => void {
+  pages = host;
+  return () => {
+    if (pages === host) pages = null;
+  };
+}
+
+/** What a page needs, or `null` before a template is mounted. */
+export function templatePages(): TemplatePages | null {
+  return pages;
 }
 
 /*
@@ -80,11 +115,7 @@ export function templateSurface(): SurfaceState | null {
   with this one, so the sign-in form inside an installed app's screen keeps its AI setup step though
   the app could not name one member of it.
 
-  A module's declared card — the part a block contribution names — is module-authored, and a module
-  renders against the chrome bag exactly as its panels do. But the card is drawn *inside* a
-  template's post, by the block renderer, which is reached through the component registry rather
-  than as a descendant of anything the provider owns. Grants follow authorship, so the card takes
-  the chrome bag from here, the way a panel body takes the template's from above.
+  A module's declared card is not drawn with this: see `moduleCardBag` below.
 */
 let chrome: Stores | null = null;
 
@@ -141,4 +172,29 @@ export function provideBuiltInBag(bag: Stores): () => void {
 /** The built-ins' bag, or `null` before the provider has built one. */
 export function builtInBag(): Stores | null {
   return builtIn;
+}
+
+/*
+  The bag a module's declared card is drawn with — the part a block contribution names, drawn inside
+  a template's post by the block renderer, which is reached through the component registry rather
+  than as a descendant of anything the provider owns.
+
+  The card is two authors at once: the module's, drawn where a template's post put it. So it gets
+  the template's grants ∩ the groups the module asks for (`ModuleRequirements.groups`) — see
+  `grants.ts` — never the chrome bag, which a module from a stranger would otherwise reach through
+  any post that holds one of its blocks. The provider builds one per module and lends the lookup.
+*/
+let cardBags: ((moduleId: string) => Stores | null) | null = null;
+
+/** Publish the lookup of a module card's bag. Returns the take-back. */
+export function provideModuleCardBags(lookup: (moduleId: string) => Stores | null): () => void {
+  cardBags = lookup;
+  return () => {
+    if (cardBags === lookup) cardBags = null;
+  };
+}
+
+/** The bag a module's card is drawn with, or `null` before the provider has built them. */
+export function moduleCardBag(moduleId: string): Stores | null {
+  return cardBags?.(moduleId) ?? null;
 }

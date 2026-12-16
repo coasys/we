@@ -27,16 +27,32 @@ A **record type** says what its records hold. Record types are declared in a doc
 
 ## The document
 
-| Key          | Value                                                                                                                                                                |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`    | REQUIRED. The document's own version, as text, chosen by its author.                                                                                                 |
-| `namespace`  | An IRI prefix for the document's record types and fields. A type `T` declared in it is the class `<namespace>T` ([RDF reading](rdf.md#iris)). Default: the reader's. |
-| `entities`   | REQUIRED. An object of record type name to [record type](#a-record-type).                                                                                            |
-| `operations` | Declared operations over these types ([Operations](../operations/format.md)).                                                                                        |
+| Key          | Value                                                                                                                                                                                                                |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`    | REQUIRED. The document's own version, as text, chosen by its author.                                                                                                                                                 |
+| `namespace`  | An IRI prefix for the document's record types and fields. A type `T` declared in it is the class `<namespace>T` ([RDF reading](rdf.md#iris)). Default: its author's ([Choosing a namespace](#choosing-a-namespace)). |
+| `entities`   | REQUIRED. An object of record type name to [record type](#a-record-type).                                                                                                                                            |
+| `operations` | Declared operations over these types ([Operations](../operations/format.md)).                                                                                                                                        |
 
 A record type's **name** is its key: letters, digits and `_`, not starting with a digit. Names are
 for people and for writing queries; a type is identified by its **IRI**, so two documents may each
 declare a `Task` and both live in one dataset ([RDF reading](rdf.md#iris)).
+
+### Choosing a namespace
+
+A type is identified by its IRI, so a namespace decides which types are the same type. Two documents
+that both declare `Task` under one namespace declare one class; under two, two classes that merely
+share a name.
+
+- **A document with no namespace takes its author's.** The host that installs it supplies one from
+  whoever published it: a module's or a bundle's id, or the record that keeps a community's own model.
+  A default shared by every author would make every space's `Task` one class, which is right only
+  where they are meant to be the same, and then the documents say so by naming one namespace.
+- **A type's IRI never changes.** Renaming a type means declaring a new one; a field that is renamed
+  keeps its IRI by declaring it as its `predicate`.
+- **Reusing a vocabulary is how types fit each other.** A field whose `predicate` is an IRI another
+  vocabulary defines (`https://schema.org/endDate`) means what that vocabulary says, so two authors'
+  types using it agree on it without coordinating.
 
 ## A record type
 
@@ -48,6 +64,7 @@ declare a `Task` and both live in one dataset ([RDF reading](rdf.md#iris)).
 | `namespace`   | An IRI prefix for this type alone, overriding the document's.          | core       |
 | `extends`     | The name of the type this one [extends](#inheritance).                 | core       |
 | `abstract`    | `true`: a [base type](#base-types).                                    | core       |
+| `appendOnly`  | `true`: an [append-only type](#append-only-types).                     | core       |
 | `implements`  | [Interfaces](#interfaces) this type fits, each with its field mapping. | interfaces |
 | `annotations` | What other specs say about this type ([Annotations](#annotations)).    | core       |
 
@@ -142,6 +159,18 @@ A type with `"abstract": true` is a **base type**: no record is ever created as 
 naming it is refused (`abstract`). It exists to be extended, so its fields are declared once for every
 type extending it (every kind of content carries the same comments and reactions, say). A query for a
 base type finds the records of every type extending it.
+
+### Append-only types
+
+A type with `"appendOnly": true` is **append-only**: once a record of it is written, it is never
+updated or deleted, and its relations are never added to, removed from or set. Such a write is refused
+(`appendOnly`, [Records: writes](writes.md#validation)). What would change the record is a new record
+instead: a grant is taken back by a revocation naming it, never by editing or removing the grant.
+
+For records whose history is what they are worth (who was granted what, who agreed, who held
+something when), where a later write erasing an earlier one would rewrite that history. An
+implementation holds it as strongly as its storage allows, and says how (a writer's own check, readers
+ignoring the change, a server or validators refusing it).
 
 ## Interfaces
 

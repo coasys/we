@@ -183,23 +183,30 @@ export function createRouteStore({
   function navigate(to: string, options?: NavigateOptions) {
     // The router's address, not the bar's, for `setParam`'s reason below.
     const here = untrack(currentPath) || platform.location().pathname;
-    const { path, fresh, routerOptions } = navigationTarget(to, options, here, templateRootDepth(here));
+    const { path, fresh, stated, routerOptions } = navigationTarget(to, options, here, templateRootDepth(here));
 
     // Skip if already on the exact target path (no-op router push). The router's path, not the
     // address bar's, for `setParam`'s reason below: against a stale bar this refused to go to the
     // page the bar wrongly named, and let through a navigation to the page already on screen.
-    // A fresh navigation compares the query too: the same page under another query draws something else.
-    const current = fresh ? `${here}${rememberedSearch.get(here) ?? ''}` : here;
+    // A fresh navigation, or one that states its query, compares the query too: the same page under
+    // another query draws something else, and `{ q: '' }` on `/home?q=frost` is not a no-op.
+    const current = fresh || stated ? `${here}${rememberedSearch.get(here) ?? ''}` : here;
     if (current === path) return;
 
     // A bare path restores that route's remembered query string, so a
     // kept-alive route's URL params survive leaving and returning. An explicit
     // query, in `to` or in `query`, always wins, and a fresh navigation restores nothing.
-    const remembered =
-      !fresh && !path.includes('?') && rememberedSearch.has(path) ? `${path}${rememberedSearch.get(path)}` : path;
+    const remembered = !fresh && !stated && rememberedSearch.has(path) ? `${path}${rememberedSearch.get(path)}` : path;
     // How the reader is looking at the space comes along, wherever in it they go.
     const target = options?.keep === false ? remembered : withKeptParams(remembered, here, untrack(params), keptParams);
 
+    /*
+      The query first, before the router draws the page, as `ShellRouteStore` does: a page's
+      `syncParam` state reads the params once, as it is set up, and the router only reports the new
+      location after the page is drawn. Without this a link to `/archive?tag=frost` set up its page
+      from the query of the page it left.
+    */
+    router.setParams(readParams(target.includes('?') ? target.slice(target.indexOf('?')).split('#')[0] : ''));
     router.go(target, routerOptions);
   }
 

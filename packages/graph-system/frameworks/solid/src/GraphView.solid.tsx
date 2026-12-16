@@ -91,12 +91,21 @@ import {
   sameSet,
 } from './cull';
 import { createFocusFollow } from './focusFollow';
-import type { GraphBackdrop, GraphViewProps, NodeAction, NodeBadge, NodeContent } from './GraphView.types';
+import type {
+  GraphBackdrop,
+  GraphPresence,
+  GraphViewProps,
+  NodeAction,
+  NodeBadge,
+  NodeContent,
+} from './GraphView.types';
 import { isRecordAddress } from './recordAddress';
 import { type Grip, HANDLES, resizeBox } from './resize';
 
 /** Matches the engine's own floor, so a drag cannot leave a card the style layer would refuse. */
 const MIN_CARD = 40;
+/** Most faces a card shows for the people on its record; the rest are a count. */
+const PRESENCE_MAX = 3;
 /** Only reached by a card whose style names no size — the engine's defaults, kept in step. */
 const DEFAULT_CARD_WIDTH = 160;
 const DEFAULT_CARD_HEIGHT = 120;
@@ -637,7 +646,7 @@ export function GraphView(props: GraphViewProps) {
             ...node,
             // `recordType` beside `recordId`, as every other payload here carries them — a template
             // that wants to *do* something with the record needs its class: `$query` cannot ask what
-            // type an id is, and neither can `entities.displays`. Double-click and the node
+            // type an id is, and neither can `recordTypes.displays`. Double-click and the node
             // actions both carried it already; this was the one that made a caller reach for the
             // double-click handler to answer a single click's question.
             ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
@@ -693,6 +702,20 @@ export function GraphView(props: GraphViewProps) {
             targetId: to.id ?? '',
             targetType: to.type ?? target.type,
             targetLabel: target.label ?? target.type,
+          });
+          break;
+        }
+        case 'edgeDrop': {
+          // The same parsing as `edgeCreate`, for its one end: only an entity node stands for a record.
+          const source = engine.store.node(event.source.id);
+          const from = source ? parseAddress(source.id) : null;
+          if (!source || from?.kind !== 'entity') break;
+          props.onEdgeDrop?.({
+            x: event.at.x,
+            y: event.at.y,
+            sourceId: from.id ?? '',
+            sourceType: from.type ?? source.type,
+            sourceLabel: source.label ?? source.type,
           });
           break;
         }
@@ -2207,6 +2230,14 @@ export function GraphView(props: GraphViewProps) {
   }
 
   /** The badge a card's style names, when the host supplies one — see `NodeStyle.badge`. */
+  /** The people on a card's record, or nothing — empty lists are not drawn. */
+  const cardPeople = (nodeId: string): GraphPresence[] | undefined => {
+    const all = props.presence;
+    if (!all) return undefined;
+    const at = parseAddress(nodeId);
+    const people = isRecordAddress(at) && at.id ? all[at.id] : undefined;
+    return people?.length ? people : undefined;
+  };
   const cardBadge = (visual: { badge?: string }): NodeBadge | undefined =>
     visual.badge ? props.host?.nodeBadges?.[visual.badge] : undefined;
 
@@ -2742,6 +2773,15 @@ export function GraphView(props: GraphViewProps) {
       // The gesture owned the mark; it does not own what happens next. The surface re-establishes it
       // on the next move, and a drop that opens a dialog leaves no card lit behind it.
       setHovered(null);
+      // A release on empty canvas, away from the handle, asks for a new card there: `edgeDrop`.
+      // A press that never left the handle is a click, and says nothing.
+      if (!hit) {
+        const drop = at(ended);
+        const start = at(event);
+        if (Math.hypot(drop.x - start.x, drop.y - start.y) < 4) return;
+        ctx.emit({ type: 'edgeDrop', source: { id: source, kind: 'entity', type: '' }, at: ctx.toWorld(drop) });
+        return;
+      }
       const target = connectionTarget(hit, source);
       if (!target) return;
       ctx.emit({
@@ -3379,6 +3419,17 @@ export function GraphView(props: GraphViewProps) {
   function onKeyDown(event: KeyboardEvent) {
     if (typingIn(event)) return;
     /*
+      Escape, reported for the interface to put something away — an inspector beside the canvas.
+      Skipped while typing (above), so Escape in the chrome's own field is that field's.
+    */
+    if (event.key === 'Escape') {
+      const report = props.onEscape;
+      if (!report) return;
+      event.preventDefault();
+      report();
+      return;
+    }
+    /*
       Undo and redo, on the surface for exactly the reason delete is.
 
       A document-level listener would revert a card move while somebody is typing a label into the
@@ -3681,7 +3732,7 @@ export function GraphView(props: GraphViewProps) {
           nothing. `0` rather than `-1` so the keyboard can reach it at all: a canvas only a mouse can
           focus is a canvas only a mouse can delete from.
         */
-        tabIndex={props.onDeleteSelection || props.onUndo || props.onRedo ? 0 : undefined}
+        tabIndex={props.onDeleteSelection || props.onUndo || props.onRedo || props.onEscape ? 0 : undefined}
         onPointerDown={(event) => {
           (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
           /*
@@ -4465,6 +4516,32 @@ export function GraphView(props: GraphViewProps) {
                           </we-tooltip>
                         </Show>
                       </div>
+                    </Show>
+                    {/*
+                      The people whose sidebar row is this record, small, on the top-left corner. Only
+                      reads `presence` for this card, so somebody moving redraws two cards' faces and
+                      nothing else.
+                    */}
+                    <Show when={cardPeople(entry.node.id)}>
+                      {(people) => (
+                        <div class="we-graph__presence">
+                          <For each={people().slice(0, PRESENCE_MAX)}>
+                            {(person) => (
+                              <we-avatar
+                                class="we-graph__presence-face"
+                                size="xxs"
+                                title={person.name || 'Someone'}
+                                hash={person.did}
+                                image={person.image}
+                                initials={Array.from((person.name || '').trim())[0]?.toUpperCase() ?? ''}
+                              />
+                            )}
+                          </For>
+                          <Show when={people().length > PRESENCE_MAX}>
+                            <span class="we-graph__presence-count">+{people().length - PRESENCE_MAX}</span>
+                          </Show>
+                        </div>
+                      )}
                     </Show>
                     <Show when={cardBadge(entry.visual)}>
                       {(Badge) => {

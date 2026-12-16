@@ -73,6 +73,17 @@
       "group": "session",
       "kind": "state"
     },
+    "sessionStore.signIn": {
+      "group": "session",
+      "kind": "state"
+    },
+    "sessionStore.submitSignIn": {
+      "group": "session",
+      "kind": "action"
+    },
+    "sessionStore.provideSignInSteps": {
+      "wiring": true
+    },
     "sessionStore.bootError": {
       "group": "session",
       "kind": "state"
@@ -399,6 +410,18 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.canUpgradeRecords": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.recordUpgrades": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.recordUpgradeStatus": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.pendingConsent": {
       "group": "runtime-admin",
       "kind": "state"
@@ -516,6 +539,15 @@
       "group": "runtime-admin",
       "kind": "action",
       "ambient": true
+    },
+    "runtimeStore.checkRecordUpgrades": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.upgradeRecords": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
     },
     "runtimeStore.approveConsent": {
       "group": "runtime-admin",
@@ -918,8 +950,7 @@
       "kind": "state"
     },
     "profileStore.ownProfileLoaded": {
-      "group": "identity",
-      "kind": "state"
+      "wiring": true
     },
     "profileStore.fetchProfile": {
       "wiring": true
@@ -993,8 +1024,7 @@
       "kind": "state"
     },
     "spaceStore.vocabularyLoaded": {
-      "group": "content",
-      "kind": "state"
+      "wiring": true
     },
     "spaceStore.firstScreenOpen": {
       "group": "content",
@@ -1037,6 +1067,12 @@
       "wiring": true
     },
     "spaceStore.archivedWorkflows": {
+      "wiring": true
+    },
+    "spaceStore.taskAgreement": {
+      "wiring": true
+    },
+    "spaceStore.runStates": {
       "wiring": true
     },
     "spaceStore.spaces": {
@@ -1177,12 +1213,10 @@
       "wiring": true
     },
     "spaceStore.spaceDefaultTemplateId": {
-      "group": "space-settings",
-      "kind": "state"
+      "wiring": true
     },
     "spaceStore.spaceDefaultThemeId": {
-      "group": "space-settings",
-      "kind": "state"
+      "wiring": true
     },
     "spaceStore.creatingSpace": {
       "wiring": true
@@ -1304,7 +1338,16 @@
       "group": "navigation",
       "kind": "state"
     },
+    "policyStore.administersCurrentSpace": {
+      "wiring": true
+    },
     "policyStore.governance": {
+      "wiring": true
+    },
+    "policyStore.may": {
+      "wiring": true
+    },
+    "policyStore.mayOffer": {
       "wiring": true
     },
     "policyStore.roles": {
@@ -1339,19 +1382,40 @@
       "group": "space-settings",
       "kind": "action"
     },
-    "shapeStore.spaceShapes": {
+    "policyStore.setPolicy": {
+      "wiring": true
+    },
+    "policyStore.setPolicyRule": {
+      "group": "space-settings",
+      "kind": "action"
+    },
+    "policyStore.removePolicyRule": {
+      "group": "space-settings",
+      "kind": "action"
+    },
+    "policyStore.wirings": {
+      "group": "space-settings",
+      "kind": "state"
+    },
+    "policyStore.wireApp": {
+      "wiring": true
+    },
+    "policyStore.rewire": {
+      "group": "space-settings",
+      "kind": "action"
+    },
+    "shapeStore.spaceDefined": {
       "group": "space-settings",
       "kind": "state"
     },
     "shapeStore.shapesLoaded": {
+      "wiring": true
+    },
+    "shapeStore.draft": {
       "group": "space-settings",
       "kind": "state"
     },
-    "shapeStore.shapeDraft": {
-      "group": "space-settings",
-      "kind": "state"
-    },
-    "shapeStore.editingShapeId": {
+    "shapeStore.editingId": {
       "group": "space-settings",
       "kind": "state"
     },
@@ -1359,7 +1423,7 @@
       "group": "space-settings",
       "kind": "state"
     },
-    "shapeStore.savingShape": {
+    "shapeStore.savingDraft": {
       "group": "space-settings",
       "kind": "state"
     },
@@ -1371,7 +1435,7 @@
       "group": "space-settings",
       "kind": "state"
     },
-    "shapeStore.hintEntities": {
+    "shapeStore.hintableTypes": {
       "group": "space-settings",
       "kind": "state"
     },
@@ -1409,17 +1473,17 @@
       "group": "space-settings",
       "kind": "state"
     },
-    "shapeStore.openModelEditor": {
+    "shapeStore.openRecordTypeEditor": {
       "group": "space-settings",
       "kind": "action",
       "ambient": true
     },
-    "shapeStore.cancelShapeWizard": {
+    "shapeStore.cancelWizard": {
       "group": "space-settings",
       "kind": "action",
       "ambient": true
     },
-    "shapeStore.setShapeField": {
+    "shapeStore.setDraftField": {
       "group": "space-settings",
       "kind": "action",
       "ambient": true
@@ -1502,7 +1566,7 @@
     "shapeStore.generateShapeDraft": {
       "wiring": true
     },
-    "shapeStore.generateShapeFields": {
+    "shapeStore.generateFields": {
       "group": "space-settings",
       "kind": "action"
     },
@@ -1530,12 +1594,15 @@
     "shapeStore.addRecordTypes": {
       "wiring": true
     },
-    "shapeStore.deleteModel": {
+    "shapeStore.defineModel": {
+      "wiring": true
+    },
+    "shapeStore.deleteRecordType": {
       "group": "space-settings",
       "kind": "action",
       "destructive": true
     },
-    "shapeStore.openModelHints": {
+    "shapeStore.openRecordTypeHints": {
       "group": "space-settings",
       "kind": "action",
       "ambient": true
@@ -1578,7 +1645,7 @@
       "group": "content",
       "kind": "state"
     },
-    "recordStore.spaceModels": {
+    "recordStore.spaceDefined": {
       "group": "content",
       "kind": "state"
     },
@@ -1591,8 +1658,7 @@
       "kind": "state"
     },
     "recordStore.entitiesLoaded": {
-      "group": "content",
-      "kind": "state"
+      "wiring": true
     },
     "recordStore.provideVocabularies": {
       "wiring": true
@@ -1609,11 +1675,6 @@
     "recordStore.createCardOnCanvas": {
       "group": "content",
       "kind": "action"
-    },
-    "recordStore.deleteRecords": {
-      "group": "content",
-      "kind": "action",
-      "destructive": true
     },
     "recordStore.undoCanvas": {
       "group": "content",
@@ -1642,10 +1703,6 @@
       "group": "content",
       "kind": "action"
     },
-    "recordStore.setTypeColor": {
-      "group": "content",
-      "kind": "action"
-    },
     "recordStore.setSpaceTypePresentation": {
       "wiring": true
     },
@@ -1657,13 +1714,8 @@
       "group": "content",
       "kind": "action"
     },
-    "recordStore.updateRecordField": {
-      "group": "content",
-      "kind": "action"
-    },
-    "recordStore.rekeyConnection": {
-      "group": "content",
-      "kind": "action"
+    "recordStore.hostSteps": {
+      "wiring": true
     },
     "themeStore.automaticThemes": {
       "group": "appearance",
@@ -1957,6 +2009,9 @@
     "templateStore.writeSpaceTemplates": {
       "wiring": true
     },
+    "templateStore.forkIntoSpace": {
+      "wiring": true
+    },
     "templateStore.deleteRefusedTemplate": {
       "group": "library",
       "kind": "action",
@@ -2036,6 +2091,9 @@
       "wiring": true
     },
     "templateStore.writtenElsewhere": {
+      "wiring": true
+    },
+    "templateStore.versionsOf": {
       "wiring": true
     },
     "templateStore.openDraft": {
@@ -2581,6 +2639,30 @@
         }
       }
     },
+    "layoutStore.dragPanel": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true,
+      "options": {
+        "at": 3,
+        "drop": ["scope"],
+        "set": {
+          "viaTemplate": true
+        }
+      }
+    },
+    "layoutStore.revealPanel": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true,
+      "options": {
+        "at": 2,
+        "drop": ["scope"],
+        "set": {
+          "viaTemplate": true
+        }
+      }
+    },
     "layoutStore.closePanel": {
       "group": "view-state",
       "kind": "action",
@@ -2656,7 +2738,7 @@
       "kind": "state"
     },
     "bundleStore.installed": {
-      "group": "library",
+      "group": "appearance",
       "kind": "state"
     },
     "bundleStore.busy": {
@@ -2707,6 +2789,34 @@
       "group": "library",
       "kind": "action",
       "destructive": true
+    },
+    "bundleStore.exportSpace": {
+      "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.publishSpace": {
+      "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.installFromMarketplace": {
+      "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.marketplaceLoading": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.examples": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.exampleDetails": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.installExample": {
+      "group": "library",
+      "kind": "action"
     },
     "interpretationStore.capable": {
       "wiring": true
@@ -2813,8 +2923,7 @@
       "kind": "state"
     },
     "identityStore.statusLoaded": {
-      "group": "keys",
-      "kind": "state"
+      "wiring": true
     },
     "identityStore.did": {
       "group": "keys",
@@ -2834,8 +2943,7 @@
       "kind": "state"
     },
     "identityStore.keyLogLoaded": {
-      "group": "keys",
-      "kind": "state"
+      "wiring": true
     },
     "identityStore.forked": {
       "group": "keys",
@@ -2845,8 +2953,7 @@
       "wiring": true
     },
     "identityStore.custody": {
-      "group": "keys",
-      "kind": "state"
+      "wiring": true
     },
     "identityStore.pending": {
       "group": "keys",
@@ -2857,6 +2964,10 @@
       "kind": "state"
     },
     "identityStore.busy": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "identityStore.running": {
       "group": "keys",
       "kind": "state"
     },
@@ -2875,6 +2986,14 @@
       "wiring": true
     },
     "identityStore.makeIdentity": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "identityStore.linkToDevice": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "identityStore.restoreIdentity": {
       "group": "keys",
       "kind": "action"
     },
@@ -2941,6 +3060,39 @@
     "baseStore.connections": {
       "group": "session",
       "kind": "state"
+    },
+    "baseStore.canAddHosts": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.hosts": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.hostAddress": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.hostError": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.hostBusy": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.setHostAddress": {
+      "group": "session",
+      "kind": "action",
+      "ambient": true
+    },
+    "baseStore.addHost": {
+      "group": "session",
+      "kind": "action"
+    },
+    "baseStore.removeHost": {
+      "group": "session",
+      "kind": "action"
     },
     "baseStore.busy": {
       "group": "session",
@@ -3009,8 +3161,7 @@
       "kind": "state"
     },
     "deviceStore.devicesLoaded": {
-      "group": "devices",
-      "kind": "state"
+      "wiring": true
     },
     "deviceStore.serving": {
       "group": "devices",
@@ -3032,7 +3183,7 @@
       "group": "devices",
       "kind": "state"
     },
-    "deviceStore.canReplaceMaster": {
+    "deviceStore.canRotateMaster": {
       "group": "devices",
       "kind": "state"
     },
@@ -3045,6 +3196,10 @@
       "kind": "state"
     },
     "deviceStore.masterWaiting": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.recordOwed": {
       "group": "devices",
       "kind": "state"
     },
@@ -3144,7 +3299,7 @@
       "group": "devices",
       "kind": "action"
     },
-    "deviceStore.replaceMaster": {
+    "deviceStore.rotateMaster": {
       "group": "devices",
       "kind": "action"
     },
@@ -3220,8 +3375,7 @@
       "kind": "state"
     },
     "workflowStore.listLoaded": {
-      "group": "content",
-      "kind": "state"
+      "wiring": true
     },
     "workflowStore.runs": {
       "group": "content",
@@ -3243,6 +3397,9 @@
       "group": "content",
       "kind": "state"
     },
+    "workflowStore.standing": {
+      "wiring": true
+    },
     "workflowStore.refreshWorkflows": {
       "wiring": true
     },
@@ -3256,6 +3413,14 @@
       "kind": "action"
     },
     "workflowStore.move": {
+      "group": "content",
+      "kind": "action"
+    },
+    "workflowStore.reject": {
+      "group": "content",
+      "kind": "action"
+    },
+    "workflowStore.abstain": {
       "group": "content",
       "kind": "action"
     },
@@ -3337,8 +3502,7 @@
     },
     "editorStore.editView": {
       "group": "appearance",
-      "kind": "action",
-      "ambient": true
+      "kind": "action"
     },
     "editorStore.confirmPicker": {
       "group": "editor",
@@ -3403,6 +3567,129 @@
       "kind": "action",
       "ambient": true
     },
+    "assistantStore.assistantOpen": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "assistantStore.assistantNotice": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "assistantStore.assistantNotices": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "assistantStore.assistantCentred": {
+      "wiring": true
+    },
+    "assistantStore.assistantEdge": {
+      "wiring": true
+    },
+    "assistantStore.openingQuestion": {
+      "wiring": true
+    },
+    "assistantStore.trace": {
+      "wiring": true
+    },
+    "assistantStore.layoutEditing": {
+      "wiring": true
+    },
+    "assistantStore.openAssistant": {
+      "group": "navigation",
+      "kind": "action",
+      "ambient": true
+    },
+    "assistantStore.closeAssistant": {
+      "group": "navigation",
+      "kind": "action",
+      "ambient": true
+    },
+    "assistantStore.toggleAssistant": {
+      "group": "navigation",
+      "kind": "action",
+      "ambient": true
+    },
+    "assistantStore.assistantAvailable": {
+      "wiring": true
+    },
+    "assistantStore.conversations": {
+      "wiring": true
+    },
+    "assistantStore.place": {
+      "wiring": true
+    },
+    "assistantStore.places": {
+      "wiring": true
+    },
+    "assistantStore.choosePlace": {
+      "wiring": true
+    },
+    "assistantStore.chats": {
+      "wiring": true
+    },
+    "assistantStore.chatInView": {
+      "wiring": true
+    },
+    "assistantStore.chooseChat": {
+      "wiring": true
+    },
+    "assistantStore.pendingConfirm": {
+      "wiring": true
+    },
+    "assistantStore.answerConfirm": {
+      "wiring": true
+    },
+    "assistantStore.actionsOf": {
+      "wiring": true
+    },
+    "assistantStore.runAction": {
+      "wiring": true
+    },
+    "assistantStore.pointing": {
+      "wiring": true
+    },
+    "assistantStore.pointingFound": {
+      "wiring": true
+    },
+    "assistantStore.dismissPointing": {
+      "wiring": true
+    },
+    "assistantStore.pendingChoice": {
+      "wiring": true
+    },
+    "assistantStore.previewChoice": {
+      "wiring": true
+    },
+    "assistantStore.pickChoice": {
+      "wiring": true
+    },
+    "assistantStore.undoState": {
+      "wiring": true
+    },
+    "assistantStore.undoReply": {
+      "wiring": true
+    },
+    "assistantStore.canListen": {
+      "wiring": true
+    },
+    "assistantStore.listening": {
+      "wiring": true
+    },
+    "assistantStore.listenLevel": {
+      "wiring": true
+    },
+    "assistantStore.heard": {
+      "wiring": true
+    },
+    "assistantStore.listenError": {
+      "wiring": true
+    },
+    "assistantStore.startListening": {
+      "wiring": true
+    },
+    "assistantStore.stopListening": {
+      "wiring": true
+    },
     "chatStore.sheet": {
       "wiring": true
     },
@@ -3450,10 +3737,21 @@
       "spaceStore": ["spacePath", "viewNav", "navigateToSpace", "openRecordRef", "joinSpace"]
     },
     "viewState": {
-      "layoutStore": ["panelInstances", "openTemplatePanel", "closeTemplatePanel", "openPanel", "closePanel"],
+      "layoutStore": [
+        "panelInstances",
+        "openTemplatePanel",
+        "closeTemplatePanel",
+        "openPanel",
+        "revealPanel",
+        "dragPanel",
+        "closePanel"
+      ],
       "shellStore": ["scrollToId"],
       "clockStore": ["clocks", "play", "pause", "toggle", "seek", "seekProgress", "setSpeed", "setLoop", "configure"],
       "spaceStore": ["reactionOrders", "holdReactionOrder"]
+    },
+    "session": {
+      "sessionStore": ["signInStep", "signIn", "submitSignIn"]
     },
     "layout": {
       "layoutStore": [
@@ -3469,29 +3767,21 @@
       "presenceStore": ["available", "peers", "online", "onlineHere", "setAvailability", "setActivity", "clearActivity"]
     },
     "identity": {
-      "profileStore": [
-        "ownProfile",
-        "ownProfileLoaded",
-        "profiles",
-        "updateOwnProfile",
-        "setOwnProfileImage",
-        "updateOwnLocation"
-      ],
+      "profileStore": ["ownProfile", "profiles", "updateOwnProfile", "setOwnProfileImage", "updateOwnLocation"],
       "sessionStore": ["ownDids"],
       "spaceStore": ["memberDids", "mutedDids", "readMarkers", "markRead"]
     },
     "spaceSettings": {
       "spaceStore": [
         "currentSpace",
-        "spaceDefaultTemplateId",
-        "spaceDefaultThemeId",
         "myModuleSettings",
         "prepareSpaceImage",
         "setViewVisible",
         "setModuleVisible",
-        "setMyModuleSetting"
+        "setMyModuleSetting",
+        "viewSlots"
       ],
-      "policyStore": ["canAdministerCurrentSpace", "policy"]
+      "policyStore": ["canAdministerCurrentSpace", "policy", "wirings"]
     },
     "appearance": {
       "templateStore": [
@@ -3517,33 +3807,16 @@
       ]
     },
     "vocabulary": {
-      "spaceStore": [
-        "taskStates",
-        "offeredTaskStates",
-        "involvementKinds",
-        "offeredInvolvementKinds",
-        "taskFlow",
-        "vocabularyLoaded"
-      ]
+      "spaceStore": ["taskStates", "offeredTaskStates", "involvementKinds", "offeredInvolvementKinds", "taskFlow"]
     },
-    "entities": {
-      "recordStore": [
-        "displays",
-        "kinds",
-        "creatable",
-        "declared",
-        "spaceModels",
-        "hintable",
-        "interpretable",
-        "entitiesLoaded"
-      ]
+    "recordTypes": {
+      "recordStore": ["displays", "kinds", "creatable", "declared", "spaceDefined", "hintable", "interpretable"]
     },
     "workflows": {
       "workflowStore": [
         "workflowsAvailable",
         "capabilities",
         "list",
-        "listLoaded",
         "runs",
         "byRecord",
         "details",
@@ -3551,6 +3824,8 @@
         "moves",
         "start",
         "move",
+        "reject",
+        "abstain",
         "withdraw",
         "loadMoves",
         "save",
@@ -3572,8 +3847,16 @@
         "openJoinSpace"
       ],
       "spaceStore": ["spaces", "reorderSpaces", "moduleLaunchers", "launchModule"],
-      "shapeStore": ["openModelEditor", "openModelHints", "deleteModel"],
+      "shapeStore": ["openRecordTypeEditor", "openRecordTypeHints", "deleteRecordType"],
       "chatStore": ["openChat"],
+      "assistantStore": [
+        "assistantOpen",
+        "assistantNotice",
+        "assistantNotices",
+        "toggleAssistant",
+        "openAssistant",
+        "closeAssistant"
+      ],
       "editorStore": ["startFork", "startFresh", "startView", "editView", "enterTemplateEditing", "enterThemeEditing"],
       "themeStore": ["startThemeFork"]
     }
@@ -3669,6 +3952,10 @@
       "group": "content",
       "chosen": ["any"]
     },
+    "core.editRecords": {
+      "group": "content",
+      "chosen": ["any"]
+    },
     "core.ensureBoardFor": {
       "group": "content",
       "chosen": []
@@ -3703,6 +3990,10 @@
       "group": "content",
       "chosen": []
     },
+    "core.placeView": {
+      "group": "space-settings",
+      "chosen": []
+    },
     "core.rankCards": {
       "group": "content",
       "chosen": []
@@ -3715,6 +4006,10 @@
       "group": "content",
       "chosen": [],
       "destructive": true
+    },
+    "core.removePlacedView": {
+      "group": "space-settings",
+      "chosen": []
     },
     "core.removeTaskStateEvidence": {
       "group": "space-settings",

@@ -40,7 +40,11 @@ const stores = {
 beforeEach(() => {
   shellMock.pending = null;
   shellMock.remembered = [];
+  readAtSetup = undefined;
 });
+
+/** What a page under the overlay read of its address as it was set up, as `syncParam` state reads it. */
+let readAtSetup: Record<string, string> | undefined;
 
 async function mountStore(initial = '/settings'): Promise<RouteStore> {
   let store!: RouteStore;
@@ -64,7 +68,13 @@ async function mountStore(initial = '/settings'): Promise<RouteStore> {
           )}
           history={history}
         >
-          <Route path="*" component={() => null} />
+          <Route
+            path="*"
+            component={() => {
+              readAtSetup ??= { ...store.params() };
+              return null;
+            }}
+          />
         </MemoryRouter>
       </StoreRegistryContext.Provider>
     );
@@ -174,10 +184,62 @@ describe('shellRouteStore remount survival', () => {
     await waitFor(() => expect(store.currentPath()).toBe('/spaces/abc'));
   });
 
+  it('has the query it is sent to before the pages under it are set up', async () => {
+    // Opened at a shelf of the marketplace: the page's `syncParam` state reads `shelf` once, as it mounts.
+    shellMock.pending = '/parts?shelf=mine';
+    const store = await mountStore('/');
+
+    expect(readAtSetup).toEqual({ shelf: 'mine' });
+    await waitFor(() => expect(store.currentPath()).toBe('/parts'));
+    expect(store.params()).toEqual({ shelf: 'mine' });
+  });
+
   it('stays put when it is already where it was sent', async () => {
     shellMock.pending = '/spaces/abc';
     const store = await mountStore('/spaces/abc');
 
     await waitFor(() => expect(store.currentPath()).toBe('/spaces/abc'));
+  });
+});
+
+/*
+  A move inside the overlay with a query: the page it lands on reads the new query as it is set up.
+  The query used to be taken in an effect, which runs after the router has drawn the new page, so a
+  link to `/examples?mood=calm` set up its page from the query of the page it left.
+*/
+describe('shellRouteStore moves with a query', () => {
+  it('has the new query before the page it lands on is set up', async () => {
+    const reads: Record<string, Record<string, string>> = {};
+    let store!: RouteStore;
+    const history = createMemoryHistory();
+    history.set({ value: '/detail?id=one' });
+    render(() => {
+      const shellRoute = createShellRouteStore({ reactivity: solidReactivity });
+      store = shellRoute;
+      const page = (name: string) => () => {
+        reads[name] = { ...store.params() };
+        return null;
+      };
+      return (
+        <StoreRegistryContext.Provider value={stores}>
+          <MemoryRouter
+            root={(props) => (
+              <ShellRouterRoot store={shellRoute} leaveGuards={createLeaveGuards()}>
+                {props.children}
+              </ShellRouterRoot>
+            )}
+            history={history}
+          >
+            <Route path="/detail" component={page('detail')} />
+            <Route path="/browse" component={page('browse')} />
+          </MemoryRouter>
+        </StoreRegistryContext.Provider>
+      );
+    });
+    await waitFor(() => expect(store.currentPath()).toBe('/detail'));
+
+    store.navigate('/browse', { query: { mood: ['calm'] } });
+    await waitFor(() => expect(store.currentPath()).toBe('/browse'));
+    expect(reads.browse).toEqual({ mood: 'calm' });
   });
 });

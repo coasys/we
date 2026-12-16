@@ -53,7 +53,7 @@ An operand whose expression has no value yet (a store not loaded, a local not ch
   the query is not asked until it has one.
 
 `when` is how a query waits instead of widening. While `when` is falsy the query is not asked, its
-result is `[]`, and its `Loaded` flag stays false ([Hoisted queries](#hoisted-queries-queries)).
+result is `[]`, and its status reads `loading` ([Hoisted queries](#hoisted-queries-queries)).
 
 > **Why widen.** An optional filter that has not resolved means "do not narrow by this yet". A bound
 > that widened would ask the backend for everything there is, which is never what anyone meant.
@@ -70,9 +70,13 @@ Pinned by: `query-compile.json` families `w` and `s`, and `q.when`, `q.when-fals
 ## Hoisted queries: `$queries`
 
 A node MAY declare `$queries`, an object of name to query object. Each runs while the node is
-mounted, and its rows are readable in the node's subtree as `local.<name>`, with
-`local.<name>Loaded`, `false` until the first answer (or error) arrives and `true` after. They are
-read-only: a handler that writes one does nothing.
+mounted, and its rows are readable in the node's subtree as `local.<name>`, with its **read status**
+as `local.<name>Status`: the one shape every read has
+([Host contracts: read status](../host-contracts/README.md#read-status)). It reads `loading` until
+the first answer, `ready` with it, `stale` while the query is asked again over the rows it holds (an
+operand changed; those rows stand until the new ones arrive), and `error`, with `why`, when the first
+read failed. `answered(local.<name>Status)` is true from the first answer or failure on, which is
+when an empty list may say "none". Both are read-only: a handler that writes one does nothing.
 
 `$queries` and `$localState` share the `local` names, and a node MUST NOT declare one name in both.
 An entry's operands MAY read a sibling entry on the same node, whatever order they are written in,
@@ -85,7 +89,9 @@ back through `local`.
 
 Implemented by: [`SchemaRenderer.tsx`](../../../packages/schema-system/frameworks/solid/src/SchemaRenderer.tsx)
 (`$queries`, `createQuerySignal`).
-Pinned by: [`semanticValidation.test.ts`](../../../packages/schema-system/shared/tests/semanticValidation.test.ts).
+Pinned by: [`semanticValidation.test.ts`](../../../packages/schema-system/shared/tests/semanticValidation.test.ts),
+[`queryToken.test.tsx`](../../../packages/schema-system/frameworks/solid/tests/queryToken.test.tsx) (a hoisted
+query's read status).
 
 > **Planned.** Render vectors for `$queries` and `$single` with an answer, which need a data source
 > in the renderer suite.

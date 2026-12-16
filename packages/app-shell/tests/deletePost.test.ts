@@ -39,10 +39,12 @@ function bag(refusal: { code: string } | null, roles: string[] = []) {
   };
   const stores = {
     ops: { core },
-    spaceSettings: { policy: policy(roles) },
     identity: { ownDids: ['did:test:me'] },
     $me: () => ({ did: 'did:test:me' }),
-    $sources: { can },
+    // As the host binds it: judged under the policy of the space on screen.
+    $sources: {
+      can: (options: unknown) => can(options as never, { personOf: (did) => did, policy: () => policy(roles) }),
+    },
   };
   return { stores, core };
 }

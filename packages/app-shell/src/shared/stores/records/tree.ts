@@ -30,7 +30,7 @@ import type { RecordKinds } from './kinds';
 
 export interface RecordTreeDeps extends RecordContext {
   /** The space's own models, whose relations a tree may follow. */
-  shapeStore: Pick<ShapeStore, 'spaceShapes'>;
+  shapeStore: Pick<ShapeStore, 'spaceDefined'>;
   kinds: Pick<RecordKinds, 'entityClass'>;
   connections: Pick<RecordConnections, 'connect' | 'titlesFor'>;
   canvas: Pick<RecordCanvas, 'history' | 'stylePlacement' | 'retargetOnCanvas'>;
@@ -204,7 +204,7 @@ export function createRecordTree(deps: RecordTreeDeps): RecordTree {
   function treeRelations(): FollowedRelation[] {
     return followedRelations(
       modelManifestEntries({
-        shapes: shapeStore.spaceShapes(),
+        shapes: shapeStore.spaceDefined(),
         foreign: datasetStore.currentDatasetEntities(),
       }).map(toEntityShape),
     );

@@ -194,7 +194,7 @@ export interface RestoreDeviceView {
 }
 
 /**
- * What a make, restore or replace shows next (`IdentityStepsJson.kt`, from `PhoneScreen` in
+ * What a make, restore or rotate shows next (`IdentityStepsJson.kt`, from `PhoneScreen` in
  * ad4m's `ad4m-phone-custody/src/steps.rs`). `show-words` carries the 12 new words: the page shows them
  * with the window secure and keeps no copy past the screen.
  */
@@ -205,7 +205,7 @@ export type IdentityScreen =
   /** The words are confirmed: the person names this phone. */
   | { screen: 'name-device' }
   /** Type the 12 words; a refused word is named by its place only (`position`, from 1). */
-  | { screen: 'enter-words'; purpose: 'restore' | 'replace'; error: string | null; position: number | null }
+  | { screen: 'enter-words'; purpose: 'restore' | 'rotate'; error: string | null; position: number | null }
   | { screen: 'restore-devices'; did: string; devices: RestoreDeviceView[]; note: string | null }
   /** Made and published: this phone is `keyId` in the log and keeps master #0. The make's last screen. */
   | { screen: 'identity-ready'; did: string; keyId: string; note: string | null }
@@ -227,8 +227,8 @@ export type IdentityScreen =
     }
   /** The restore's rotation is published and this phone is not in the log yet. */
   | { screen: 'restore-not-linked'; did: string; revoked: string[]; reason: string }
-  /** The replace's last screen: this phone keeps master `index`. */
-  | { screen: 'master-replaced'; index: number; revoked: string[]; note: string | null }
+  /** The rotation's last screen: this phone keeps master `index`. */
+  | { screen: 'master-rotated'; index: number; revoked: string[]; note: string | null }
   /** Master `index` is current and this phone could not keep it. */
   | { screen: 'master-not-kept'; index: number; revoked: string[]; reason: string; note: string | null };
 
@@ -276,6 +276,11 @@ export interface DeviceKeyPlugin {
   /** Asks the store how the pending claim stands, for up to `seconds` (60 by default). */
   waitJoined(options?: { seconds?: number }): Promise<{ progress: ClaimProgress }>;
   /**
+   * Drops the pending claim: the person gave up on the join, or the store never answered. Nothing
+   * pending is no error, and a joined identity is never touched.
+   */
+  cancelJoin(): Promise<Record<string, never>>;
+  /**
    * A key statement for one executor, signed by the device key once the person has confirmed the
    * address in a prompt.
    */
@@ -294,8 +299,13 @@ export interface DeviceKeyPlugin {
   takeMaster(): Promise<{ taken: MasterTaken | null }>;
   /** Asks the devices that hold the master key to send it here. */
   askForMaster(): Promise<MasterAsked>;
-  /** Whether a master key another device sent waits here, without taking it (no prompt). */
-  masterWaiting(): Promise<{ waiting: boolean }>;
+  /**
+   * Without taking anything (no prompt): `waiting`, a master key another device sent waits here;
+   * `owed`, this phone keeps the master key but its mark in the private record is still owed (false
+   * when that cannot be read, so it never hides a waiting key). Two independent facts (coasys/ad4m
+   * `mental-models/agents/identity/person-identity/README.md`).
+   */
+  masterWaiting(): Promise<{ waiting: boolean; owed: boolean }>;
   /** Requests of other devices this phone can answer. */
   requests(): Promise<{ requests: DeviceRequestView[] }>;
   /** Answers a request; asks for the biometric to use the master key. */
@@ -334,7 +344,7 @@ export interface DeviceKeyPlugin {
   /** Restores an identity from its 12 words (`enter-words`, `restore`). Refused as `startMake` is. */
   startRestore(): Promise<IdentityFlowStart>;
   /**
-   * Replaces the master key with the 12 words (`enter-words`, `replace`). Refused with `NoIdentity`
+   * Rotates the master key with the 12 words (`enter-words`, `rotate`). Refused with `NoIdentity`
    * on a phone that is no device of one, and as `startMake` is.
    */
   startRotate(): Promise<IdentityFlowStart>;
@@ -353,7 +363,7 @@ export interface DeviceKeyPlugin {
   pendingIdentity(): Promise<{ did: string | null }>;
   /** Publishes it: its DID, or `null` when none was pending. `Unavailable` while the store does not answer. */
   finishPending(): Promise<{ did: string | null }>;
-  /** Sends the new master key again to the apps a replace or restore did not reach: what is left, or `null`. */
+  /** Sends the new master key again to the apps a rotate or restore did not reach: what is left, or `null`. */
   retryMasterPushes(): Promise<{ note: string | null }>;
   /** Marks the window secure (no screenshots, no recent-apps thumbnail) or clears it; answered once set. */
   setSecure(options: { on: boolean }): Promise<Record<string, never>>;
@@ -367,6 +377,20 @@ interface NativeBridge {
 
 const PLUGIN = 'DeviceKey';
 
+/** Where a document keeps its mark: `CallerDelivery` in the native plugins reads the same name. */
+const DOCUMENT_MARK = '__weDeviceKeyDocument';
+
+/**
+ * This document's mark, made on first use. It goes with every call, and the plugin hands the answer
+ * only to a window that still holds it, so a page that replaces this one never receives it.
+ */
+function documentMark(): string {
+  const held = globalThis as { [DOCUMENT_MARK]?: string };
+  return (held[DOCUMENT_MARK] ??= Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join(''));
+}
+
 /**
  * The plugin, when this page runs in the phone app; `null` in a browser or a desktop shell.
  * `bridge` is for the tests; the app passes nothing and the global is read.
@@ -375,14 +399,15 @@ export function deviceKeyPlugin(
   bridge: NativeBridge | undefined = (globalThis as { Capacitor?: NativeBridge }).Capacitor,
 ): DeviceKeyPlugin | null {
   if (!bridge?.nativePromise || !bridge.isPluginAvailable?.(PLUGIN)) return null;
-  const call = <T>(method: string, options?: unknown): Promise<T> =>
-    bridge.nativePromise!(PLUGIN, method, options ?? {}) as Promise<T>;
+  const call = <T>(method: string, options?: object): Promise<T> =>
+    bridge.nativePromise!(PLUGIN, method, { ...options, document: documentMark() }) as Promise<T>;
   return {
     pageReady: () => call('pageReady'),
     status: () => call('status'),
     create: () => call('create'),
     join: (options) => call('join', options),
     waitJoined: (options) => call('waitJoined', options),
+    cancelJoin: () => call('cancelJoin'),
     signSession: (request) => call('signSession', request),
     identityStatus: () => call('identityStatus'),
     takeMaster: () => call('takeMaster'),

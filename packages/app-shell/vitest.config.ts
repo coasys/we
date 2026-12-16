@@ -128,6 +128,10 @@ const SOLID_TESTS = [
   'tests/baseStore.test.tsx',
   'tests/baseBoot.test.tsx',
   'tests/shellOverlayRemount.test.tsx',
+  // Draws cursor trails on a canvas over time: real Solid, and the animation frames it runs on.
+  'tests/cursorTrails.test.tsx',
+  // The centred assistant over its moving field, and its fade when it docks: real Solid and timers.
+  'tests/assistantCentred.test.tsx',
   // Not a component test, but it drives real `we-iframe` elements with shadow roots and real
   // `MessageEvent`s — the DOM is what is under test.
   'tests/appBridge.test.ts',
@@ -219,6 +223,8 @@ const SOLID_TESTS = [
   'tests/keepAliveRoutes.test.tsx',
   // The same pieces, with the routes on one side of a condition: which page comes back.
   'tests/routesBehindCondition.test.tsx',
+  // `$page`: the template's routes under an address of their own, with its own `navigation`.
+  'tests/pageOutlet.test.tsx',
   // Drives the create-space modal's schema through the real renderer: what reaches createSpace.
   'tests/createSpaceServer.test.tsx',
   // The AI settings schema through the real renderer: what an install's progress re-renders.
