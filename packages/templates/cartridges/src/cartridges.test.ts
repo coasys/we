@@ -218,6 +218,22 @@ describe('the Coasys cartridge', () => {
     showing it has transcription on; the button is still gated on the module being there, so a host
     drawing the template without it offers nothing that opens nothing. The export beside it is not.
   */
+  // An ended call has a canvas too, so the button is not gated on being in the call, and names the call.
+  it('opens the call’s canvas from its bar, by the call’s id, in a call or not', () => {
+    const button = findNode(
+      { children: callBarAside("'call-1'") },
+      (n) => n.type === 'we-button' && JSON.stringify((n as SchemaNode).children).includes('Canvas'),
+    )!;
+    expect(button).toBeDefined();
+    const url = evaluateExpression(
+      parseExpression(((button.props as { onClick: { args: { $: string }[] } }).onClick.args[0] as { $: string }).$),
+      { root: (name) => ({ bound: name === 'navigation', value: { spacePath: '/space/s1' } }), call: () => undefined },
+    );
+    expect(url).toBe('/space/s1/canvas?canvas=call&call=call-1');
+    // Not behind a check that a call is being held: that left an ended call with no way in.
+    expect(JSON.stringify(button)).not.toContain('callRecordId');
+  });
+
   it('offers the Interpretation button only where the host has transcription', () => {
     type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] };
     const aside = callBarAside("'call-1'") as Node[];
@@ -651,6 +667,69 @@ describe('the Coasys cartridge', () => {
       expect(SELECTED_EXPR.length).toBeLessThan(4000);
     });
 
+    // A call in the tree opens into its Transcript, its Interpretation and its Canvas.
+    describe('a call row’s three children', () => {
+      const pageOf = (value: string) => at(['feed'], {}, { event: { detail: { value } } })({ $: ROW_PAGE });
+      const rows = () =>
+        findNode(
+          treeSection,
+          (n) =>
+            n.type === 'we-tree-item' &&
+            JSON.stringify((n as SchemaNode).props?.value) === JSON.stringify({ $: "'call|' + call.id" }),
+        );
+
+      it('are rows of the call, nested, with the call’s id and their own glyph', () => {
+        const call = rows();
+        expect(call).toBeDefined();
+        const children = (((call as SchemaNode | undefined)?.children ?? []) as SchemaNode[]).filter(
+          (c) => c.slot === 'children',
+        );
+        expect(children.map((c) => c.props?.value)).toEqual(
+          ['transcript', 'interpretation', 'canvas'].map((part) => ({ $: `'callpart|' + call.id + '|${part}'` })),
+        );
+        expect(children.map((c) => c.props?.label)).toEqual(['Transcript', 'Interpretation', 'Canvas']);
+        expect(children.map((c) => /"name":"([a-z-]+)"/.exec(JSON.stringify(c))?.[1])).toEqual([
+          'waveform',
+          'sparkle',
+          'squares-four',
+        ]);
+        expect(call?.props).toMatchObject({ expandable: true });
+      });
+
+      it('go to the call page with its drawer open, and to the call’s canvas by the call’s id', () => {
+        expect(pageOf('callpart|c1|transcript')).toEqual({
+          path: '/space/s1/record/CollectionBlock',
+          query: { kind: 'call', id: 'c1', call: 'c1', drawer: 'transcript' },
+        });
+        expect(pageOf('callpart|c1|interpretation')).toMatchObject({ query: { id: 'c1', drawer: 'interpretation' } });
+        expect(pageOf('callpart|c1|canvas')).toEqual({
+          path: '/space/s1/canvas',
+          query: { canvas: 'call', call: 'c1' },
+        });
+      });
+
+      it('light the row of the open drawer, the call’s canvas, or the call itself', () => {
+        const lit = (path: string[], params: Record<string, string>) => at(path, params)({ $: SELECTED_EXPR });
+        const page = { kind: 'call', id: 'c1' };
+        expect(lit(['record'], page)).toBe('call|c1');
+        expect(lit(['record'], { ...page, drawer: 'transcript' })).toBe('callpart|c1|transcript');
+        expect(lit(['record'], { ...page, drawer: 'interpretation' })).toBe('callpart|c1|interpretation');
+        expect(lit(['canvas'], { canvas: 'call', call: 'c1' })).toBe('callpart|c1|canvas');
+        // The canvas of a call asked for with no call named is the space's.
+        expect(lit(['canvas'], { canvas: 'call' })).toBe(KNOWLEDGE_ROOT);
+        expect(lit(['canvas'], { canvas: 'k1' })).toBe('canvas|k1');
+      });
+
+      it('open the call when pressed, without closing it', () => {
+        const treeProps = findNode(treeSection, (n) => n.type === 'we-tree')!.props as Record<string, unknown>;
+        const handler = (treeProps.onSelect as { $if: { condition: { $: string } } }[]).find((s) =>
+          s.$if.condition.$.includes("'call|'"),
+        );
+        expect(handler).toBeDefined();
+        expect(JSON.stringify(handler)).toContain('openRows');
+      });
+    });
+
     it('lights a view shown in the part on screen, and the page itself with no view', () => {
       expect(at([], { 'view-channel': 'v1' })({ $: SELECTED_EXPR })).toBe('view|channel|v1');
       expect(at(['calls'], { 'view-calls': 'v2' })({ $: SELECTED_EXPR })).toBe('view|calls|v2');
@@ -964,16 +1043,108 @@ describe('the Coasys cartridge', () => {
       it('offers the shape filter on the bar, over the call’s own suggestions on “This call”', () => {
         const json = JSON.stringify(canvasPane);
         expect(json).toContain('Suggested shapes');
-        expect(json).toContain("modules.transcribe.proposalsFor[(modules.call.callRecordId ?? '')]");
+        expect(json).toContain(
+          "modules.transcribe.proposalsFor[(navigation.params.call ? navigation.params.call : (modules.call.callRecordId ?? ''))]",
+        );
         expect(json).toContain('modules.transcribe.pendingProposals');
       });
 
-      // "This call" exists only while in a call: the address alone does not bring it up.
-      it('is drawn when asked for in the address and only while in the call', () => {
+      // A call's canvas is the address's to ask for: the call it names, ended or not, else the call being held.
+      it('is drawn when asked for in the address, for the call it names or else the one being held', () => {
         const condition = (frame.props as Props).condition;
         expect(onFeed('call-1')(condition)).toBeTruthy();
-        expect(onFeed('')(condition)).toBeFalsy();
         expect(onFeed('call-1', {}, 'space')(condition)).toBeFalsy();
+        // No call held and none named: nothing to draw.
+        expect(onFeed('')(condition)).toBeFalsy();
+        // An ended call is named by the address, and is drawn with no call held.
+        const ended = at(['canvas'], { canvas: 'call', call: 'ended-1' }, { modules: { call: { callRecordId: '' } } });
+        expect(ended(condition)).toBeTruthy();
+        expect(ended(view().seeds.options.canvas)).toBe('ended-1');
+        expect(ended(view().seeds.options.members.id)).toBe('ended-1');
+      });
+
+      describe('linking to the space canvas', () => {
+        const act = (id: string) => (view().nodeActions as { id: string }[]).find((a) => a.id === id);
+        const handler = (list: unknown, action: string) =>
+          (list as { $if: { condition: { $: string }; then: Props } }[]).find((h) =>
+            h.$if.condition.$.includes(`'${action}'`),
+          )!.$if.then;
+        const spaceCanvasArg = { local: { spaceLandmarks: feedCanvas } };
+
+        it('offers Link to space canvas on a card and on a selection, and writes nothing else', () => {
+          expect(act('link')).toMatchObject({ title: 'Link to space canvas' });
+          expect((view().selectionActions as { id: string }[]).map((a) => a.id)).toContain('link');
+          // A card still waiting to be accepted is not offered it.
+          expect(act('link')).toMatchObject({ when: { 'data.pending': { exists: false } } });
+          const one = handler(view().onNodeAction, 'link');
+          expect(one.$invoke).toBe('weApp.content.linkToSpaceCanvas');
+          const ev = (event: unknown) =>
+            at(['canvas'], {}, { ...spaceCanvasArg, event, modules: { transcribe: { unconfirmedIds: [] } } });
+          expect(ev({ recordId: 'r1', recordType: 'GoalBlock' })(one.args[0])).toBe('space-canvas');
+          expect(ev({ recordId: 'r1', recordType: 'GoalBlock' })(one.args[1])).toEqual([
+            { id: 'r1', entity: 'GoalBlock' },
+          ]);
+        });
+
+        it('links a selection, leaving out finds nobody has agreed yet', () => {
+          const many = handler(view().onSelectionAction, 'link');
+          expect(many.$invoke).toBe('weApp.content.linkToSpaceCanvas');
+          const evaluate = at(
+            ['canvas'],
+            {},
+            {
+              ...spaceCanvasArg,
+              modules: { transcribe: { unconfirmedIds: ['r2'] } },
+              event: {
+                records: [
+                  { recordId: 'r1', recordType: 'GoalBlock' },
+                  { recordId: 'r2', recordType: 'Question' },
+                ],
+              },
+            },
+          );
+          expect(evaluate(many.args[1])).toEqual([{ id: 'r1', entity: 'GoalBlock' }]);
+        });
+
+        it('has a Link all control on the bar only on a call’s canvas, over what it draws', () => {
+          const control = findNode(
+            canvasPane,
+            (n) => n.type === 'we-button' && (n.props as Props).label === 'Link all to space canvas',
+          )!;
+          const wrapper = findNode(canvasPane, (n) => n.type === '$if' && (n.props as Props).then === control)!
+            .props as Props;
+          const params = { canvas: 'call', call: 'c1' };
+          const evaluate = (extra: Record<string, unknown>, p: Record<string, string> = params) =>
+            at(['canvas'], p, { ...spaceCanvasArg, modules: { transcribe: { unconfirmedIds: ['f3'] } }, ...extra });
+          const local = {
+            ...spaceCanvasArg.local,
+            callFinds: [
+              { id: 'f1', __subjectClass: 'GoalBlock' },
+              { id: 'f2', __subjectClass: 'CollectionBlock', kind: 'channel' },
+              { id: 'f3', __subjectClass: 'Question' },
+            ],
+            callPlaced: [
+              { node: { id: 'f1' }, nodeType: 'GoalBlock' },
+              { node: { id: 'p9', kind: 'canvas' }, nodeType: 'CollectionBlock' },
+              { node: { id: 'p7' }, nodeType: 'TaskBlock' },
+            ],
+          };
+          expect(evaluate({ local })(wrapper.condition)).toBeTruthy();
+          expect(evaluate({ local }, { canvas: 'space' })(wrapper.condition)).toBeFalsy();
+          expect(evaluate({ local }, {})(wrapper.condition)).toBeFalsy();
+          const { args, $invoke } = (control.props as Props).onClick;
+          expect($invoke).toBe('weApp.content.linkToSpaceCanvas');
+          expect(evaluate({ local })(args[0])).toBe('space-canvas');
+          // Records only: no place, nothing unconfirmed, each once.
+          expect(evaluate({ local })(args[1])).toEqual([
+            { id: 'f1', entity: 'GoalBlock' },
+            { id: 'p7', entity: 'TaskBlock' },
+          ]);
+          // Nothing to link: the control is disabled.
+          expect(
+            evaluate({ local: { ...local, callFinds: [], callPlaced: [] } })((control.props as Props).disabled),
+          ).toBe(true);
+        });
       });
 
       it('is that call’s own canvas: what it found, placed by its own placements', () => {
@@ -1368,7 +1539,12 @@ describe('the Coasys cartridge', () => {
       twice in the same place.
     */
     /** Knowledge as drawn: each row's value, hint and dimness, nested, from the template itself, for this data. */
-    const knowledgeRows = (placements: unknown[], links: unknown[]) => {
+    const knowledgeRows = (
+      placements: unknown[],
+      links: unknown[],
+      filed: unknown[] = [],
+      displays: Record<string, unknown> = {},
+    ) => {
       type Row = { value: string; label: unknown; dim: boolean; hint?: unknown; rows: Row[] };
       const evaluate = (source: string, roots: Record<string, unknown>) =>
         evaluateExpression(parseExpression(source), {
@@ -1380,10 +1556,11 @@ describe('the Coasys cartridge', () => {
         });
       const local = {
         knowledgePlacements: placements,
+        knowledgeFiled: filed,
         knowledgeLinks: links,
         closedRows: [],
       };
-      const recordTypes = { displays: {} };
+      const recordTypes = { displays };
       const text = (prop: unknown, scope: Record<string, unknown>) =>
         prop && typeof prop === 'object' && '$' in prop ? evaluate((prop as { $: string }).$, scope) : prop;
       const draw = (node: Node, scope: Record<string, unknown>): Row[] => {
@@ -1423,6 +1600,46 @@ describe('the Coasys cartridge', () => {
       target,
       relationshipTypeId,
       createdAt: new Date(Date.UTC(2026, 0, at)).toISOString(),
+    });
+
+    /*
+      What a pass reads out of a call is filed in the space (children of its root collection) and
+      nobody has placed it, so the placements alone left the tree under the root empty after a call.
+      A filed record is a row as the query returns it: the record, with its class as `__subjectClass`.
+    */
+    const filedRows = (...ids: string[]) => ids.map((id) => ({ id, kind: 'task', title: id, __subjectClass: 'Task' }));
+
+    it('shows the records filed in the space, placed or not, as a tree under the root', () => {
+      const rows = knowledgeRows(
+        [],
+        [connect('l1', 'goal', 'a', 1), connect('l2', 'a', 'b', 2)],
+        filedRows('goal', 'a', 'b'),
+      );
+      expect(outline(rows)).toEqual(['goal', '  a', '    b']);
+      expect(rows[0].value).toBe('item|Task|goal');
+    });
+
+    it('names a record by the property its kind’s display gives as the title', () => {
+      const asked = [{ id: 'q', kind: 'question', question: 'Should we rebuild sync?', __subjectClass: 'Question' }];
+      const rows = knowledgeRows([], [connect('l1', 'q', 'a', 1)], [...asked, ...filedRows('a')], {
+        Question: { title: 'question', label: 'Question' },
+      });
+      expect(outline(rows)).toEqual(['Should we rebuild sync?', '  a']);
+    });
+
+    it('shows a record once when it is both filed in the space and placed on its canvas', () => {
+      const rows = knowledgeRows(placed('goal', 'a'), [connect('l1', 'goal', 'a', 1)], filedRows('goal', 'a', 'b'));
+      expect(outline(rows)).toEqual(['goal', '  a']);
+    });
+
+    it('leaves a call, a channel or a canvas filed in the space out of the tree', () => {
+      const filed = [
+        ...filedRows('goal', 'a'),
+        { id: 'c1', kind: 'call', title: 'A call', __subjectClass: 'CollectionBlock' },
+        { id: 'c2', kind: 'canvas', title: 'A canvas', __subjectClass: 'CollectionBlock' },
+      ];
+      const rows = knowledgeRows([], [connect('l1', 'goal', 'a', 1), connect('l2', 'c1', 'a', 2)], filed);
+      expect(outline(rows)).toEqual(['goal', '  a']);
     });
 
     it('shows a card once in Knowledge however many placements it holds', () => {
@@ -2380,7 +2597,71 @@ describe('the Coasys cartridge', () => {
           { label: 'Signal types', to: '?dna=model|SignalType' },
           { label: 'Like' },
         ]);
-        expect(trailAt(canvasPane, ['canvas'], {})).toEqual([{ label: 'Canvas' }]);
+        expect(trailAt(canvasPane, ['canvas'], {})).toEqual([{ label: 'Space canvas' }]);
+      });
+
+      // Which canvas is open is always said: the space's with its root badge, a made one by its title, a call's as a path.
+      describe('on the canvas page', () => {
+        const space = { currentSpace: { name: 'Team' } };
+        const badge = (params: Record<string, string>, local: Record<string, unknown> = {}) => {
+          const evaluate = at(['canvas'], params, { spaceSettings: space, local });
+          return evaluate(
+            (
+              findNode(
+                canvasPane,
+                (n) => n.type === '$if' && (n.props as { then?: SchemaNode }).then?.type === 'we-badge',
+              )!.props as { condition: unknown }
+            ).condition,
+          );
+        };
+
+        it('says Space canvas, with a root badge, on the space’s own', () => {
+          expect(trailAt(canvasPane, ['canvas'], { canvas: 'space' }, { spaceSettings: space })).toEqual([
+            { label: 'Space canvas' },
+          ]);
+          expect(badge({})).toBe(true);
+          expect(badge({ canvas: 'space' })).toBe(true);
+        });
+
+        it('names a made canvas by its title, with no badge', () => {
+          const local = { madeCanvases: [{ id: 'k1', title: 'Launch plan' }] };
+          expect(trailAt(canvasPane, ['canvas'], { canvas: 'k1' }, { spaceSettings: space, local })).toEqual([
+            { label: 'Launch plan' },
+          ]);
+          expect(badge({ canvas: 'k1' }, local)).toBe(false);
+        });
+
+        it('says <space> › <call> › Canvas on a call’s, the first two a way back', () => {
+          const local = { canvasCall: [{ id: 'c1', title: 'Standup' }] };
+          expect(
+            trailAt(canvasPane, ['canvas'], { canvas: 'call', call: 'c1' }, { spaceSettings: space, local }),
+          ).toEqual([
+            { label: 'Team', to: '/space/s1/canvas?canvas=space' },
+            { label: 'Standup', to: expect.stringContaining('/space/s1/record/CollectionBlock?kind=call&id=c1') },
+            { label: 'Canvas' },
+          ]);
+          expect(badge({ canvas: 'call', call: 'c1' }, local)).toBe(false);
+        });
+
+        it('calls a call with no title yet “Call”', () => {
+          const crumbs = trailAt(
+            canvasPane,
+            ['canvas'],
+            { canvas: 'call', call: 'c1' },
+            { spaceSettings: space, local: { canvasCall: [] } },
+          );
+          expect(crumbs.map((c) => c.label)).toEqual(['Team', 'Call', 'Canvas']);
+        });
+
+        it('is a call’s canvas when the call is named in the address, though no call is being held', () => {
+          const crumbs = trailAt(
+            canvasPane,
+            ['canvas'],
+            { canvas: 'call', call: 'ended-1' },
+            { spaceSettings: space, modules: { call: { callRecordId: '' } }, local: { canvasCall: [] } },
+          );
+          expect(crumbs.map((c) => c.label)).toEqual(['Team', 'Call', 'Canvas']);
+        });
       });
     });
 

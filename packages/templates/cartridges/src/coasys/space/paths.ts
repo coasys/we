@@ -167,8 +167,15 @@ export const channelPath = (idExpr: string): string => `navigation.spacePath + '
  * panel, its count on the call bar and the transcript all follow the page's call rather than the
  * call this agent has joined.
  */
-export const callPath = (idExpr: string): string =>
-  `navigation.spacePath + '/record/CollectionBlock?kind=call&id=' + (${idExpr}) + '&call=' + (${idExpr})`;
+export const callPath = (idExpr: string, drawer?: string): string =>
+  `navigation.spacePath + '/record/CollectionBlock?kind=call&id=' + (${idExpr}) + '&call=' + (${idExpr})${drawer ? ` + '&drawer=' + (${drawer})` : ''}`;
+
+/**
+ * A call's canvas, by the call's id — for a call that has ended as well as one running. `canvas=call`
+ * says which canvas; `call` (the parameter every call-reading part already follows) says which call.
+ */
+export const callCanvasPath = (idExpr: string): string =>
+  `navigation.spacePath + '/canvas?canvas=call&call=' + (${idExpr})`;
 
 /** A person's address: their profile, drawn as the view. */
 export const personPath = (didExpr: string): string => `navigation.spacePath + '/person?did=' + (${didExpr})`;
@@ -217,9 +224,10 @@ export const SELECTED_EXPR = [
   // chosen as well. The graph of every flow and shape lights the bundle row it shows.
   `: ${DNA_SHOWN} ? [${DNA_AT}].map(a, a == 'all' ? 'bundle|' + ${BUNDLE_AT} : startsWith(a, 'policy|') ? 'dnaprop|' + a : startsWith(a, 'model|') ? 'dna|model|' + split(a, '|')[1] : 'dnakind|' + a)[0]`,
   // On the canvas, the record chosen there lights its Knowledge row, else a made canvas its own row, else the space's.
-  `: (${IN_CANVAS}) ? (navigation.params.card ? 'item|' + navigation.params.cardType + '|' + navigation.params.card : navigation.params.canvas && !(navigation.params.canvas in ['space', 'call']) ? 'canvas|' + navigation.params.canvas : 'knowledge|root')`,
+  `: (${IN_CANVAS}) ? (navigation.params.card ? 'item|' + navigation.params.cardType + '|' + navigation.params.card : navigation.params.canvas == 'call' && navigation.params.call ? 'callpart|' + navigation.params.call + '|canvas' : navigation.params.canvas && !(navigation.params.canvas in ['space', 'call']) ? 'canvas|' + navigation.params.canvas : 'knowledge|root')`,
   `: navigation.params.card && ${INSPECTED_DNA} ? 'dna|model|' + navigation.params.cardType`,
-  `: (${PAGE_EXPR}) == 'record' ? 'call|' + navigation.params.id`,
+  // A call's page lights the call's row, or its Transcript or Interpretation row while that drawer is open.
+  `: (${PAGE_EXPR}) == 'record' ? (navigation.params.drawer in ['transcript', 'interpretation'] ? 'callpart|' + navigation.params.id + '|' + navigation.params.drawer : 'call|' + navigation.params.id)`,
   // A flow's page lights the flow's row under Social DNA, with one of its records open too.
   `: (${PAGE_EXPR}) == 'workflows' ? 'workflow|' + navigation.params.flow`,
   `: (${PAGE_EXPR}) in [${GROUP_PAGES.map((p) => `'${p}'`).join(', ')}] ? 'group|' + (${PAGE_EXPR})`,

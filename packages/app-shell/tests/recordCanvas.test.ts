@@ -29,6 +29,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
   let handle: unknown;
   let errors: string[];
+  let told: string[];
 
   function build(): RecordCanvas {
     const sessionStore = { me: () => ({ did: 'did:key:z6Mk' }) } as never;
@@ -38,7 +39,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       reactivity.root(() => {
         const context = {
           reactivity,
-          toasts: { info: () => 0, success: () => 0, warning: () => 0, error: (m: string) => errors.push(m) },
+          toasts: {
+            info: (m: string) => told.push(m),
+            success: (m: string) => told.push(m),
+            warning: () => 0,
+            error: (m: string) => errors.push(m),
+          },
           sessionStore,
           datasetStore: {
             currentDataset: () => ({ id: 'ds', handle, name: 'Space' }),
@@ -63,6 +69,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   beforeEach(async () => {
     reactivity = makePort();
     errors = [];
+    told = [];
     const ports = createInMemoryBackendPorts(
       { selfId: () => 'did:key:z6Mk' },
       { agent: { id: 'did:key:z6Mk', unlocked: true }, datasets: [{ id: 'ds-canvas', name: 'Canvas' }] },
@@ -83,6 +90,56 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(await routes()).toHaveLength(1);
     await canvas.rerouteOnCanvas(CANVAS, { recordId: 'c1', points: [] });
     expect(await routes()).toHaveLength(0);
+  });
+
+  describe('linking records to the space canvas', () => {
+    const placements = (id: string) => model('Placement').findAll(handle, { parent: canvasChildren(id) });
+    const goal = (id: string) => ({ id, entity: 'TaskBlock' });
+
+    it('puts each record on the canvas at a free spot, once, and says how many', async () => {
+      const canvas = build();
+      expect(await canvas.linkToSpaceCanvas(CANVAS, [goal('a'), goal('b'), goal('a')])).toBe(2);
+      const rows = await placements(CANVAS);
+      expect(rows.map((row) => row.node).sort()).toEqual(['a', 'b']);
+      const spots = rows.map((row) => `${row.x},${row.y}`);
+      expect(new Set(spots).size).toBe(2);
+      expect(told).toEqual(['Linked 2 cards to the space canvas']);
+    });
+
+    it('says it in the singular for one card', async () => {
+      const canvas = build();
+      await canvas.linkToSpaceCanvas(CANVAS, [goal('a')]);
+      expect(told).toEqual(['Linked 1 card to the space canvas']);
+    });
+
+    it('leaves a record already on the canvas where it is, and puts new ones clear of it', async () => {
+      const canvas = build();
+      await canvas.writePlacement(CANVAS, 'a', 'TaskBlock', 500, 300);
+      expect(await canvas.linkToSpaceCanvas(CANVAS, [goal('a'), goal('b')])).toBe(1);
+      const rows = await placements(CANVAS);
+      const a = rows.find((row) => row.node === 'a')!;
+      const b = rows.find((row) => row.node === 'b')!;
+      expect([a.x, a.y]).toEqual([500, 300]);
+      expect(Number(b.y)).toBeGreaterThan(300);
+      expect(told).toEqual(['Linked 1 card to the space canvas']);
+    });
+
+    it('writes nothing, and says so, when every record is already there', async () => {
+      const canvas = build();
+      await canvas.writePlacement(CANVAS, 'a', 'TaskBlock', 10, 10);
+      expect(await canvas.linkToSpaceCanvas(CANVAS, [goal('a')])).toBe(0);
+      expect(await placements(CANVAS)).toHaveLength(1);
+      expect(told).toEqual(['Those are already on the space canvas.']);
+    });
+
+    it('takes nothing off where the records came from: another canvas keeps its placement', async () => {
+      const canvas = build();
+      await model('CollectionBlock').create(handle, { kind: 'canvas' }, { id: 'call-canvas' });
+      await canvas.writePlacement('call-canvas', 'a', 'TaskBlock', 40, 40);
+      await canvas.linkToSpaceCanvas(CANVAS, [goal('a')]);
+      expect((await placements('call-canvas')).map((row) => row.node)).toEqual(['a']);
+      expect((await placements(CANVAS)).map((row) => row.node)).toEqual(['a']);
+    });
   });
 
   it('clears a type’s colour without making a style where there was none', async () => {

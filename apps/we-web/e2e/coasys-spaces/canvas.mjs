@@ -54,12 +54,52 @@ export async function openDrawer(page, label) {
 }
 
 /**
- * "This call": the canvas of the call a person is in, opened by the call page's "Canvas" button, which
- * only someone in the call has. Everything extracted from the call is drawn there.
+ * A call's canvas, opened by the call page's "Canvas" button (the call's own row in the tree has a Canvas
+ * row too; an ended call has both). Everything extracted from the call is drawn there.
  */
 export async function showThisCall(page) {
   await page.getByRole('button', { name: 'Canvas', exact: true }).first().click();
   await page.waitForURL(/[?&]canvas=call\b/, { timeout: 30_000 });
+}
+
+/** The canvas's "Fit to view" button: a card can lie under the sidebar until the view is framed on them all. */
+export const fitView = (page) => page.locator('[title="Fit to view"], [aria-label="Fit to view"]').first().click();
+
+/**
+ * A picture of the page for the review, when `COASYS_SPACES_SHOTS` names a folder. 1280 wide. Nothing
+ * asserts on it and nothing is written without the variable.
+ */
+export async function shoot(page, name) {
+  const dir = process.env.COASYS_SPACES_SHOTS;
+  if (!dir) return;
+  const height = page.viewportSize()?.height ?? 860;
+  await page.setViewportSize({ width: 1280, height });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${dir}/${name}.png` });
+}
+
+/**
+ * Presses a button of the canvas page by its name: the view bar's ("Link all to space canvas") or a
+ * card's own ("Link to space canvas"), the second one's name being its `title`.
+ */
+export const canvasButton = (page, name) => page.getByRole('button', { name, exact: true }).first();
+
+/**
+ * Whether the crumbs of the canvas's path strip are on the page left to right on one line, as "<space> ›
+ * <call> › Canvas" reads. Each is found by its text.
+ */
+export async function pathStripReads(page, labels) {
+  await page.getByText(labels.at(-1), { exact: true }).first().waitFor({ timeout: 30_000 });
+  // The same words are in the tree too, so every match counts; a trail is one that reads along a line.
+  const boxesOf = async (label) =>
+    (await Promise.all((await page.getByText(label, { exact: true }).all()).map((el) => el.boundingBox()))).filter(
+      Boolean,
+    );
+  const all = await Promise.all(labels.map(boxesOf));
+  const follow = (from, i) =>
+    i === labels.length ||
+    all[i].some((box) => box.x > from.x && Math.abs(box.y - from.y) < box.height && follow(box, i + 1));
+  return all[0].some((first) => follow(first, 1));
 }
 
 /**
@@ -98,10 +138,11 @@ export async function feedPositions(page) {
  * the kind, and `modelLabel` draws both `Task` and `TaskBlock` as "Task", so the header cannot tell
  * them apart. `carrying` is text only the wanted card has, when two cards of one class share a title.
  * `timeout` is the wait for the card; the suite's own test passes a short one. The card is looked for
- * on the space's own canvas, the page this opens.
+ * on the space's own canvas, the page this opens; `open` is another way there (an async function of the
+ * page), or `null` when the page already shows the canvas wanted, as a call's does.
  */
-export async function openOnCanvas(page, title, { carrying, type, timeout = SLOW } = {}) {
-  await showCanvas(page);
+export async function openOnCanvas(page, title, { carrying, type, timeout = SLOW, open = showCanvas } = {}) {
+  if (open) await open(page);
   const typed = type ? `[data-type="${cssAttr(type)}"]` : '';
   let nodes = page.locator(`.we-graph__node.we-graph__node--card${typed}`).filter({
     has: page.getByText(title, { exact: true }),

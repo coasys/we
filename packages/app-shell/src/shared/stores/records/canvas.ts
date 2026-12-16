@@ -17,6 +17,7 @@ import { createHistory, type History } from '@we/history';
 
 import {
   drawnAmong,
+  freeSpots,
   type PlacementRow,
   sameSpot,
   type Spot,
@@ -42,6 +43,7 @@ export interface RecordCanvas extends Pick<
   | 'canvasHistory'
   | 'undoCanvas'
   | 'redoCanvas'
+  | 'linkToSpaceCanvas'
   | 'anchorOnCanvas'
   | 'rerouteOnCanvas'
   | 'retargetOnCanvas'
@@ -198,6 +200,46 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
       console.error('RecordStore: placing a record on a canvas failed', error);
       toasts.error('Could not save that position.');
       return null;
+    }
+  }
+
+  /**
+   * Put records on a canvas as well as where they are — "link", never "move": a record can sit on several
+   * canvases and nothing is taken off the one it comes from. Each goes at the next free spot, one write
+   * (`core.placeCards`). One the canvas already draws is left where it is, which is why this reads the
+   * canvas's placements first rather than handing every record to the operation, which would move it.
+   * Says what it did in a toast, and answers with how many it put there.
+   */
+  async function linkToSpaceCanvas(canvas: string, records: { id: string; entity: string }[]): Promise<number> {
+    const dataset = datasetStore.currentDataset();
+    if (!dataset || !canvas) return 0;
+    try {
+      const query = { parent: canvasChildren(canvas) };
+      const rows = (await heldFirst(deps.operations.predictions, 'Placement', dataset.handle, query, () =>
+        Placement.findAll(dataset.handle, query),
+      )) as unknown as PlacementRow[];
+      const there = new Set(rows.map((row) => row.node));
+      const fresh = records.filter(
+        (record, i) => record.id && !there.has(record.id) && records.findIndex((r) => r.id === record.id) === i,
+      );
+      if (!fresh.length) {
+        toasts.info('Those are already on the space canvas.');
+        return 0;
+      }
+      const spots = freeSpots(rows, fresh.length);
+      await runOp(
+        'core.placeCards',
+        { canvas, cards: fresh.map((record, i) => ({ node: record.id, nodeType: record.entity, ...spots[i] })) },
+        dataset.handle,
+      );
+      toasts.success(
+        fresh.length === 1 ? 'Linked 1 card to the space canvas' : `Linked ${fresh.length} cards to the space canvas`,
+      );
+      return fresh.length;
+    } catch (error) {
+      console.error('RecordStore: linking records to a canvas failed', error);
+      toasts.error('Could not link those to the space canvas.');
+      return 0;
     }
   }
 
@@ -473,6 +515,7 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
       history.scopeTo(canvas);
       await history.redo();
     },
+    linkToSpaceCanvas,
     anchorOnCanvas,
     rerouteOnCanvas,
     retargetOnCanvas,

@@ -1804,6 +1804,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       undoCanvas:
         "(canvas: string): puts back the last drop this agent made on THAT canvas while it is read as a tree. Everything else on a canvas — a move, a resize, a colour, a card taken off — is undone with history.undo('canvas:' + canvas)",
       redoCanvas: '(canvas: string): does again what undoCanvas put back, on the same terms and with the same argument',
+      linkToSpaceCanvas:
+        "(canvas: string, records: { id, entity }[]): puts records on a canvas as well as where they are, each at the next free spot, in one write, and says what it did in a toast ('Linked 3 cards to the space canvas'); answers with how many it put there. A record the canvas already draws is left where it is. 'Link', never 'move': a record can sit on several canvases and nothing is taken off the one it comes from",
       anchorOnCanvas:
         "(canvas: string, payload): pins which SIDE of a card a connection leaves or arrives on, for this canvas. Takes the graph's onEdgeAnchor payload as it arrives; an empty side clears that end, and a route with neither end pinned and no bends is deleted. Bends survive a clear — one record holds both, and letting go of a side says nothing about the shape somebody drew. Per canvas, like a placement — the same connection on somebody else's canvas is unaffected",
       rerouteOnCanvas:

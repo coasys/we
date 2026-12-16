@@ -15,6 +15,7 @@ import { canvasPane } from './canvas.ts';
 import { groupRoutes } from './groups.ts';
 import { exportTranscriptButton, liveDot } from './marks.ts';
 import {
+  callCanvasPath,
   CHANNEL,
   CHANNEL_EXPR,
   CHAT_COVERS,
@@ -520,28 +521,20 @@ export const callBarAside = (callId: string): SchemaNode[] => {
     },
     exportTranscriptButton(callId),
     /*
-      Minimise: the canvas on "This call" (this call is the one held, so the address needs no id), and the call shrunk to its small floating stage. The way back is that stage's own "go to the call". In the call only: "This call" is a canvas only while somebody is in it.
+      The call's canvas, by the call's id: for a call that has ended as well as one running (the tree's
+      Canvas row under the call opens the same address). For somebody in the call it is also the way to
+      minimise it: the call shrinks to its small floating stage, and that stage's own "go to the call" is the way back.
     */
     {
-      type: '$if',
-      props: {
-        condition: { $: `modules.call.callRecordId == ${callId}` },
-        then: {
-          type: 'we-tooltip',
-          props: { content: 'Back to the canvas', placement: 'bottom' },
-          children: [
-            {
-              type: 'we-button',
-              props: {
-                variant: 'soft',
-                size: 'sm',
-                onClick: navigateTo(`navigation.spacePath + '/canvas?canvas=call'`),
-              },
-              children: [{ type: 'we-icon', props: { name: 'squares-four' } }, 'Canvas'],
-            },
-          ],
+      type: 'we-tooltip',
+      props: { content: "This call's canvas", placement: 'bottom' },
+      children: [
+        {
+          type: 'we-button',
+          props: { variant: 'soft', size: 'sm', onClick: navigateTo(callCanvasPath(callId)) },
+          children: [{ type: 'we-icon', props: { name: 'squares-four' } }, 'Canvas'],
         },
-      },
+      ],
     },
   ];
 };
@@ -569,8 +562,9 @@ const toggleDrawer = (which: 'transcript' | 'interpretation'): SchemaProp => ({
 export const callPage: SchemaNode = {
   type: 'Column',
   props: { width: '100%', height: '100%', bg: 'page' },
-  // Which side drawer is open: 'transcript', 'interpretation', or '' for none.
-  $localState: { drawer: { type: 'string', initial: '' } },
+  // Which side drawer is open: 'transcript', 'interpretation', or '' for none. In the address (`?drawer=`), so
+  // the call's tree rows can open the page with one open, and a reload keeps it.
+  $localState: { drawer: { type: 'string', initial: '', syncParam: 'drawer' } },
   $queries: {
     callRecord: { entity: 'CollectionBlock', where: { id: { $: CALL_ID } }, limit: 1, when: { $: CALL_ID } },
   },

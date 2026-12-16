@@ -11,7 +11,19 @@ import { getEntityForDataset } from '@we/backend-ad4m';
 
 import { createSpace } from '../steps/space.mjs';
 import { leaveCall, startCall, stopTranscribing, typeIntoCall, unmute, untilHeard, watchCall } from './call.mjs';
-import { dropPointOnCanvas, openCallPage, openDrawer, pointOnCard, showFeed, showThisCall } from './canvas.mjs';
+import {
+  canvasButton,
+  dropPointOnCanvas,
+  fitView,
+  openCallPage,
+  openDrawer,
+  pathStripReads,
+  pointOnCard,
+  shoot,
+  showCanvas,
+  showFeed,
+  showThisCall,
+} from './canvas.mjs';
 import { SLOW, STUB, until, vertical, world } from './context.mjs';
 import { DNA, installDnaThroughUi, linked, spacePerspective } from './dna.mjs';
 import { HEARD, LINES } from './stub-llm.mjs';
@@ -21,6 +33,7 @@ import {
   FEED_BUG,
   expectedRecords,
   openSpacePath,
+  spaceTree,
   treeRow,
   untilInterpreted,
 } from './steps.mjs';
@@ -164,6 +177,169 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
     const record = STUB ? found.get(pick.cls).find((r) => r.title === pick.title) : [...found.values()].flat()[0];
     const type = [...found.entries()].find(([, list]) => list.some((r) => r.id === record.id))?.[0];
     await acceptInInspector(alice, perspective, { ...record, type });
+  });
+
+  // What follows is the call's canvas and the space's: the call's rows in the tree, a card linked to the
+  // space canvas, all of them linked, and the space canvas drawing them with the connection between two.
+  const recordOf = (pick) => ({
+    ...found.get(pick.cls).find((r) => r.title === pick.title),
+    type: pick.cls,
+  });
+  const space = () => ({ cards: expectedRecords().slice(0, 3).map(recordOf) });
+
+  v.step(
+    'two records the call found are connected, and the tree under "Space canvas" lists them, placed or not',
+    async () => {
+      if (!STUB) return;
+      const [a, b] = space().cards;
+      // The stub's script makes no connection, so Alice's is written as the canvas's own "connect" gesture
+      // writes it: a Relationship of two records, their types beside them.
+      await getEntityForDataset('Relationship', perspective).create(perspective, {
+        source: a.id,
+        target: b.id,
+        sourceType: a.type,
+        targetType: b.type,
+        label: 'leads to',
+        connection: `${a.title} → ${b.title}: leads to`,
+      });
+      // The tree draws a connected card; one filed in the space is a row whether or not anyone placed it.
+      for (const card of [a, b]) {
+        await treeRow(alice.page, card.title, 'Knowledge')
+          .first()
+          .waitFor({ timeout: 30_000 })
+          .catch(async () => {
+            const tree = await spaceTree(alice.page, 'Knowledge')
+              .ariaSnapshot()
+              .catch(() => 'no snapshot');
+            assert.fail(`"${card.title}" is not listed under "Space canvas" in the tree.\nThe tree: ${tree}`);
+          });
+      }
+      await shoot(alice.page, 'tree-under-root');
+    },
+  );
+
+  v.step('the call row opens into Transcript, Interpretation and Canvas, and Canvas is the call canvas', async () => {
+    const row = treeRow(alice.page, 'Call Live');
+    await row.waitFor({ timeout: 60_000 });
+    if ((await row.getAttribute('aria-expanded')) !== 'true') await row.locator('[part="caret"]').click();
+    for (const part of ['Transcript', 'Interpretation', 'Canvas']) {
+      await treeRow(alice.page, part).first().waitFor({ timeout: 30_000 });
+    }
+    await shoot(alice.page, 'call-rows');
+    await treeRow(alice.page, 'Canvas').first().click();
+    await alice.page.waitForURL(/[?&]canvas=call\b/, { timeout: 30_000 });
+    assert.ok(
+      await pathStripReads(alice.page, [SPACE, 'Call', 'Canvas']),
+      `the path strip reads "${SPACE} › Call › Canvas"`,
+    );
+    await shoot(alice.page, 'call-canvas-path');
+  });
+
+  v.step('Alice accepts the other finds, so every card can be linked', async () => {
+    if (!STUB) return;
+    // The first is accepted above; a find nobody has agreed is not linked. They are on the call's canvas,
+    // which the page above shows. A card can lie under the sidebar, so the view is fitted to all of them first,
+    // with the canvas's own button.
+    for (const card of space().cards.slice(1)) {
+      await fitView(alice.page);
+      await acceptInInspector(alice, perspective, card, { open: null });
+    }
+  });
+
+  let spaceCanvas;
+  const placedOn = async (canvas, id) => {
+    const rows = await getEntityForDataset('Placement', perspective).findAll(perspective, {
+      parent: { id: canvas, relation: 'children', entity: 'CollectionBlock' },
+    });
+    return rows.filter((row) => [row.node].flat().includes(id)).length;
+  };
+
+  v.step('one card selected on the call canvas is linked to the space canvas, with a toast', async () => {
+    if (!STUB) return;
+    const [landmark] = await getEntityForDataset('SpaceLandmark', perspective).findAll(perspective, {
+      where: { name: 'canvas' },
+    });
+    spaceCanvas = [landmark.node].flat()[0];
+    assert.ok(spaceCanvas, 'the space has a canvas landmark');
+    const [, one] = space().cards;
+    const card = alice.page
+      // By class too: the stub writes a Task and an ActionItem from the one line.
+      .locator(`.we-graph__node--card[data-type="${one.type}"]`)
+      .filter({ hasText: one.title })
+      .locator('.we-graph__card')
+      .first();
+    // The surface takes the press, at the card's place, as a person's does (see openOnCanvas).
+    await fitView(alice.page);
+    const { x, y } = await pointOnCard(alice.page, card, one.title);
+    await alice.page.mouse.click(x, y);
+    await canvasButton(alice.page, 'Link to space canvas').click();
+    await alice.page.getByText('Linked 1 card to the space canvas').first().waitFor({ timeout: 30_000 });
+    await shoot(alice.page, 'link-one-toast');
+    await until(() => placedOn(spaceCanvas, one.id), Boolean, {
+      timeout: 60_000,
+      what: `"${one.title}" placed on the space canvas`,
+    });
+    assert.equal(await placedOn(callId, one.id), 0, 'no placement of the call was written for it; it is only linked');
+  });
+
+  v.step('Link all puts the rest of the call canvas on the space canvas, with a toast', async () => {
+    if (!STUB) return;
+    const rest = space().cards.filter((_, i) => i !== 1);
+    await canvasButton(alice.page, 'Link all to space canvas').click();
+    await alice.page.getByText(`Linked ${rest.length} cards to the space canvas`).first().waitFor({ timeout: 30_000 });
+    await shoot(alice.page, 'link-all-toast');
+    for (const card of rest) {
+      await until(() => placedOn(spaceCanvas, card.id), Boolean, { timeout: 60_000, what: `"${card.title}" placed` });
+    }
+  });
+
+  v.step(
+    'a connection between two of them, drawn on the space canvas, with every card still on the call canvas',
+    async () => {
+      if (!STUB) return;
+      await showCanvas(alice.page);
+      const canvas = alice.page.locator('.we-graph').first();
+      await canvas.waitFor({ timeout: SLOW });
+      await pathStripReads(alice.page, ['Space canvas']);
+      await alice.page.getByText('root', { exact: true }).first().waitFor({ timeout: 30_000 });
+      for (const card of space().cards) {
+        await canvas
+          .locator('.we-graph__node--card')
+          .filter({ hasText: card.title })
+          .first()
+          // The node is a zero-size anchor; the box drawn on it is what shows (see openOnCanvas).
+          .locator('.we-graph__card')
+          .waitFor({ timeout: SLOW });
+      }
+      // A connection with no type is a line with an arrowhead and no label.
+      await canvas.locator('.we-graph__edges path').first().waitFor({ state: 'attached', timeout: SLOW });
+      assert.ok((await canvas.locator('.we-graph__edges path').count()) > 0, 'the connection is a line on the canvas');
+      await shoot(alice.page, 'space-canvas-linked');
+      // Linked, not moved: the call's canvas still draws them, and still holds the one placed by hand.
+      await openCallPage(alice.page);
+      await showThisCall(alice.page);
+      const onCall = alice.page.locator('.we-graph').first();
+      for (const card of space().cards) {
+        await onCall
+          .locator('.we-graph__node--card')
+          .filter({ hasText: card.title })
+          .first()
+          // The node is a zero-size anchor; the box drawn on it is what shows (see openOnCanvas).
+          .locator('.we-graph__card')
+          .waitFor({ timeout: SLOW });
+      }
+      assert.equal(await placedOn(callId, expectedRecords().map(recordOf)[0].id), 1, 'the call keeps its placement');
+    },
+  );
+
+  v.step('the tree under "Space canvas" lists each linked record once, placed and filed alike', async () => {
+    if (!STUB) return;
+    await showCanvas(alice.page);
+    for (const card of space().cards.slice(0, 2)) {
+      await treeRow(alice.page, card.title, 'Knowledge').first().waitFor({ timeout: SLOW });
+      assert.equal(await treeRow(alice.page, card.title, 'Knowledge').count(), 1, `"${card.title}" is one row`);
+    }
+    await shoot(alice.page, 'tree-under-root-linked');
   });
 
   v.step('Alice leaves, and the call stops showing as live', async () => {

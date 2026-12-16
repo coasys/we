@@ -149,13 +149,16 @@ function uncoveredRoles() {
  * Opens a pending record from the canvas into the inspector, presses its "Accept", and checks the
  * suggestion is no longer staged — on the screen and in the data.
  */
-export async function acceptInInspector(who, perspective, record) {
+export async function acceptInInspector(who, perspective, record, { open } = {}) {
   const { page, ports } = who;
   const staged = async () => (await ports.interpretation.proposals(perspective)).map((p) => p.id);
   assert.ok((await staged()).includes(record.id), `"${record.title}" is pending before it is accepted`);
   // The class, when the caller knows it. Two cards can share a title — the stub writes a Task and an
   // ActionItem from the same line — and `.first()` would open whichever the canvas listed first.
-  await openOnCanvas(page, record.title, record.type ? { type: record.type } : {});
+  await openOnCanvas(page, record.title, {
+    ...(record.type ? { type: record.type } : {}),
+    ...(open === undefined ? {} : { open }),
+  });
   const pending = page.getByText('Interpretation proposed this — pending acceptance.');
   await pending.waitFor({ timeout: 60_000 });
   // The inspector's own "Accept": the Interpretation panel, earlier in the page, has one per suggestion.

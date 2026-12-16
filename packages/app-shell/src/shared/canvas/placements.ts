@@ -55,6 +55,24 @@ export function drawnAmong(
 /** Where a stored placement puts its card; a missing coordinate is 0. */
 export const spotOf = (row: Record<string, unknown>): Spot => ({ x: Number(row.x) || 0, y: Number(row.y) || 0 });
 
+/** Cards in a row of newly linked ones, and the room one takes (a card is 200 × 140, plus a gutter). */
+const LINK_COLUMNS = 4;
+const LINK_STEP = { x: 240, y: 180 };
+
+/**
+ * Where `count` cards go when they are put on a canvas with no say in where: a grid starting under
+ * everything already there, at the canvas's left edge, so none lands on a card somebody placed.
+ */
+export function freeSpots(rows: readonly Record<string, unknown>[], count: number): Spot[] {
+  const placed = rows.map(spotOf);
+  const left = placed.length ? Math.min(...placed.map((spot) => spot.x)) : 0;
+  const top = placed.length ? Math.max(...placed.map((spot) => spot.y)) + LINK_STEP.y : 0;
+  return Array.from({ length: count }, (_, i) => ({
+    x: left + (i % LINK_COLUMNS) * LINK_STEP.x,
+    y: top + Math.floor(i / LINK_COLUMNS) * LINK_STEP.y,
+  }));
+}
+
 /**
  * Two coordinates within a pixel of each other.
  *

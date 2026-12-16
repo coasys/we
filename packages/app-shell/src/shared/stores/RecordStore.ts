@@ -221,6 +221,13 @@ export interface RecordStore {
    */
   anchorOnCanvas: (canvas: string, payload: unknown) => Promise<void>;
   /**
+   * Put records on a canvas as well as where they are, each at the next free spot, one write. A record
+   * the canvas already draws is left where it is. Says what it did in a toast and answers with how many
+   * it put there. The wording is "link", never "move": a record can sit on several canvases, and nothing
+   * is taken off the one it comes from.
+   */
+  linkToSpaceCanvas: (canvas: string, records: { id: string; entity: string }[]) => Promise<number>;
+  /**
    * Write the shape of one connection's route on this canvas. Takes the graph's `onEdgeReroute`
    * payload as it arrives.
    *
@@ -382,6 +389,7 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
     undoCanvas: onCanvas.undoCanvas,
     redoCanvas: onCanvas.redoCanvas,
     canvasPreviews: onCanvas.canvasPreviews,
+    linkToSpaceCanvas: onCanvas.linkToSpaceCanvas,
     anchorOnCanvas: onCanvas.anchorOnCanvas,
     rerouteOnCanvas: onCanvas.rerouteOnCanvas,
     retargetOnCanvas: onCanvas.retargetOnCanvas,

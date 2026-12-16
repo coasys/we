@@ -36,12 +36,14 @@ import {
   treeArrange,
   treeLayout,
   treeStrip,
+  UNCONFIRMED,
   vocabularyMap,
 } from '@we/template-kit';
 
 import { type Crumb, viewBar } from './bar.ts';
 import { BUCKET, bucketOf, CLASS_QUERIES, DNA_AT, dnaCrumbs, dnaFocusOf, editDna, onFocus, onMapModel } from './dna.ts';
 import {
+  callPath,
   CLOSE_INSPECTOR,
   DNA_FOCUS,
   DNA_PARAM,
@@ -51,6 +53,7 @@ import {
   PAGE_EXPR,
   viewSlot,
 } from './paths.ts';
+import { SPACE_CANVAS_LABEL } from './tree.ts';
 
 /**
  * The space's canvas: a page of the space at `/canvas`, which the tree's Canvas row opens, and which
@@ -67,8 +70,8 @@ import {
  * `space` (the default) is the space's own canvas — goals, work items and other records, with what only
  * makes sense inside one conversation left off unless placed; a record's id is a canvas somebody made
  * (a `CollectionBlock` of kind `canvas`), which draws what is placed on it, what was made on it and, muted,
- * what those relate to on other canvases; `call` is "This call", offered only while in a call: everything
- * extracted from it plus what that relates to. Each canvas has its own placements, so a record can sit
+ * what those relate to on other canvases; `call` is a call's canvas, for the call the address names (`?call=`, so an
+ * ended call has one too) or else the one being held: everything extracted from it plus what that relates to. Each canvas has its own placements, so a record can sit
  * on several. Calls and canvases are places, never cards.
  *
  * A route (`views.ts`), so it is mounted while the address is the canvas and drawn again when it comes
@@ -92,9 +95,12 @@ export const CANVAS = { $: CANVAS_EXPR };
  */
 const CANVAS_PARAM = 'canvas';
 const PARAM = `navigation.params.${CANVAS_PARAM}`;
-/** The call the reader is in, which "This call" draws; empty when in none. */
-const CALL_ID = `(modules.call.callRecordId ?? '')`;
-/** "This call" is the canvas on screen: asked for, and still in the call. */
+/**
+ * The call whose canvas is drawn: the one the address names (`?call=`, which the tree's Canvas row and the
+ * call page's button write, and which an ended call has too), else the call the reader is in.
+ */
+const CALL_ID = `(navigation.params.call ? navigation.params.call : (modules.call.callRecordId ?? ''))`;
+/** A call's canvas is on screen: asked for, and a call is known. */
 const ON_CALL = `(${CALL_ID}) && ${PARAM} == 'call'`;
 /** The id of the made canvas on screen; empty on the space's or the call's. */
 const USER_CANVAS = `(${PARAM} && ${PARAM} != 'space' && ${PARAM} != 'call' ? ${PARAM} : '')`;
@@ -223,19 +229,140 @@ const dnaMap: SchemaNode = vocabularyMap({
   focusRules: [focusDimWhere(`${DNA_AT} != 'all'`, OTHER_KINDS), focusDimWhere(ONE_CHOSEN, SIBLINGS)],
 });
 
-/** Where the bar says this is: the Social DNA in focus, or the canvas. */
+/** The space's own canvas is on screen: not a call's, a made one or the Social DNA map. */
+const ON_SPACE_CANVAS = `!(${ON_DNA}) && !(${ON_CALL}) && !(${ON_USER})`;
+
+/** The title of the call whose canvas is on screen, once it has been read. */
+const CALL_TITLE = `[local.canvasCall.map(c, c.title)[0]].map(t, t ? t : 'Call')[0]`;
+
+/**
+ * Where the bar says this is, so it is always plain which canvas is open: the Social DNA in focus, or
+ * the canvas — a call's as "<space> › <call> › Canvas" (the first two a way back), a made one by its title,
+ * the space's own as "Space canvas" with its root badge (`ROOT_BADGE`).
+ */
 const CRUMBS: Crumb[] = [
   ...dnaCrumbs(ON_DNA),
   {
-    label: {
-      $: `(${ON_USER}) ? [find(local.madeCanvases, { id: ${USER_CANVAS} })].map(c, c && c.title ? c.title : 'Untitled canvas')[0] : (${ON_CALL}) ? 'This call' : 'Canvas'`,
+    label: { $: 'spaceSettings.currentSpace.name' },
+    onClick: {
+      $invoke: 'navigation.navigate',
+      args: [{ $: "navigation.spacePath + '/canvas?canvas=space'" }],
     },
-    when: `!(${ON_DNA})`,
+    when: `!(${ON_DNA}) && (${ON_CALL})`,
   },
+  {
+    label: { $: CALL_TITLE },
+    onClick: { $invoke: 'navigation.navigate', args: [{ $: callPath(CALL_ID) }] },
+    when: `!(${ON_DNA}) && (${ON_CALL})`,
+  },
+  { label: 'Canvas', when: `!(${ON_DNA}) && (${ON_CALL})` },
+  {
+    label: {
+      $: `[find(local.madeCanvases, { id: ${USER_CANVAS} })].map(c, c && c.title ? c.title : 'Untitled canvas')[0]`,
+    },
+    when: `!(${ON_DNA}) && !(${ON_CALL}) && (${ON_USER})`,
+  },
+  { label: SPACE_CANVAS_LABEL, when: ON_SPACE_CANVAS },
 ];
 
+/** The space's canvas says it is the root, as its row in the tree does. */
+const ROOT_BADGE: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: ON_SPACE_CANVAS },
+    then: { type: 'we-badge', props: { tone: 'success', size: 'xs' }, children: ['root'] },
+  },
+};
+
 /**
- * "This call": the verbose canvas of one call — everything extracted from it, plus the space's records
+ * The records of a call's canvas that can sit on another: what was extracted from the call and what was
+ * placed on its canvas, minus places (a call, a channel, a board, a canvas) and finds not yet agreed.
+ * Neighbours drawn muted from the space are not the call's, so are left out.
+ */
+const LINKABLE = [
+  'distinct(',
+  'local.callFinds.filter(f, !(f.id in ' + UNCONFIRMED + ") && !(f.kind in ['call', 'channel', 'board', 'canvas']))",
+  '.map(f, { id: f.id, entity: f.__subjectClass }),',
+  'local.callPlaced.filter(p, p.node && !(p.node.id in ' +
+    UNCONFIRMED +
+    ") && !(p.node.kind in ['call', 'channel', 'board', 'canvas']))",
+  '.map(p, { id: p.node.id, entity: p.nodeType })',
+  ')',
+].join('');
+
+/** Every card the call's canvas draws, onto the space's canvas in one go. */
+const linkAll: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `!(${ON_DNA}) && (${ON_CALL})` },
+    then: {
+      type: 'we-button',
+      props: {
+        variant: 'soft',
+        size: 'sm',
+        label: 'Link all to space canvas',
+        disabled: { $: `count(${LINKABLE}) == 0` },
+        onClick: {
+          $invoke: 'weApp.content.linkToSpaceCanvas',
+          args: [{ $: CANVAS_EXPR }, { $: LINKABLE }],
+        },
+      },
+      children: [{ type: 'we-icon', props: { name: 'link', slot: 'start' } }, 'Link all to space canvas'],
+    },
+  },
+};
+
+/**
+ * The call canvas's gestures, with one more on a card and on a selection: Link to space canvas, which
+ * places the records on the space's canvas as well. Nothing leaves the call's canvas, and a record
+ * already on the space's canvas stays where it is. A find nobody has agreed yet is left out.
+ */
+const LINK = { id: 'link', icon: 'link', title: 'Link to space canvas' };
+const linkTo = (records: string) => ({
+  $invoke: 'weApp.content.linkToSpaceCanvas',
+  args: [{ $: CANVAS_EXPR }, { $: records }],
+});
+const callEditingBase = canvasEditing({
+  canvas: { $: CALL_ID },
+  contained: true,
+  onReview: inspect('event.recordId', { $: 'event.recordType' }, CALL_ID),
+  onInspect: inspect('event.recordId', { $: 'event.recordType' }, CALL_ID),
+  onEscape: ESCAPE_INSPECTOR,
+});
+export const callEditing = {
+  ...callEditingBase,
+  selectionActions: [LINK, ...callEditingBase.selectionActions],
+  onSelectionAction: [
+    ...callEditingBase.onSelectionAction,
+    {
+      $if: {
+        condition: { $: "event.action == 'link'" },
+        then: linkTo(
+          `event.records.filter(r, !(r.recordId in ${UNCONFIRMED})).map(r, { id: r.recordId, entity: r.recordType })`,
+        ),
+      },
+    },
+  ],
+  nodeActions: [
+    {
+      ...LINK,
+      when: { 'data.pending': { exists: false }, 'data.neighbour': { exists: false }, kind: { not: 'cluster' } },
+    },
+    ...callEditingBase.nodeActions,
+  ],
+  onNodeAction: [
+    ...callEditingBase.onNodeAction,
+    {
+      $if: {
+        condition: { $: "event.action == 'link'" },
+        then: linkTo('[{ id: event.recordId, entity: event.recordType }]'),
+      },
+    },
+  ],
+};
+
+/**
+ * A call's canvas: the verbose canvas of one call — everything extracted from it, plus the space's records
  * those relate to (one hop, marked as belonging to the space). The call is the canvas: moves, sizes,
  * colours and line routes are written against it, apart from the space canvas's own for the same record.
  */
@@ -294,13 +421,7 @@ const callGraph: SchemaNode = {
     resizable: true,
     empty: 'Nothing has been found in this call yet.',
     emptyIcon: 'phone',
-    ...canvasEditing({
-      canvas: { $: CALL_ID },
-      contained: true,
-      onReview: inspect('event.recordId', { $: 'event.recordType' }, CALL_ID),
-      onInspect: inspect('event.recordId', { $: 'event.recordType' }, CALL_ID),
-      onEscape: ESCAPE_INSPECTOR,
-    }),
+    ...callEditing,
     // Pressing a card selects it. It opens in the inspector on a double-click.
     onNodeDoubleClick: openInInspector(CALL_ID),
     focus: { $: 'navigation.params.card' },
@@ -469,39 +590,67 @@ export const canvasPane: SchemaNode = {
     typeStyles: KIND_STYLES_QUERY,
     // Which canvas is the space's own: its `canvas` landmark.
     ...landmarksQuery(),
+    // The call whose canvas is open, for its name in the bar.
+    canvasCall: {
+      entity: 'CollectionBlock',
+      where: { id: { $: CALL_ID } },
+      limit: 1,
+      when: { $: `(${ON_CALL})` },
+    },
+    // What the call's canvas holds, for linking it all to the space's canvas: what the call found, and
+    // what was placed on its canvas.
+    callFinds: {
+      entity: { $: "recordTypes.interpretable.filter(k, k != 'Relationship')" },
+      scope: { anchor: 'CollectionBlock', via: 'extracted', anchorId: { $: CALL_ID } },
+      limit: 300,
+      when: { $: `(${ON_CALL})` },
+    },
+    callPlaced: {
+      entity: 'Placement',
+      scope: { anchor: 'CollectionBlock', via: 'children', anchorId: { $: CALL_ID } },
+      include: { node: true },
+      limit: 300,
+      when: { $: `(${ON_CALL})` },
+    },
     // The canvases somebody made, for the bar to name the one on screen.
     madeCanvases: MADE_CANVASES,
   },
   children: [
-    viewBar(CRUMBS, { $: `(${ON_DNA}) ? 'dna' : 'squares-four'` }, [
-      /*
+    viewBar(
+      CRUMBS,
+      { $: `(${ON_DNA}) ? 'dna' : 'squares-four'` },
+      [
+        linkAll,
+        /*
         Which shapes of unaccepted finds the canvas shows. On "This call" the call's own, anywhere else
         every call's, since a find of any call may be drawn on a canvas of the space. The choice is in the
         address (`hideShapes`), so it is per canvas.
       */
-      {
-        type: '$if',
-        props: {
-          condition: { $: `!(${ON_DNA})` },
-          then: suggestionShapeFilter({
-            proposals: `((${ON_CALL}) ? modules.transcribe.proposalsFor[${CALL_ID}] : modules.transcribe.pendingProposals)`,
-          }),
-        },
-      },
-      {
-        type: '$if',
-        props: {
-          condition: { $: ON_DNA },
-          then: editDna,
-          // The canvas's undo and redo, as its keys press them (`canvasEditing`).
-          else: {
-            type: 'Row',
-            props: { gap: '100', ay: 'center' },
-            children: canvasUndoButtons(canvasUndo(ACTIVE, TREE_ON)),
+        {
+          type: '$if',
+          props: {
+            condition: { $: `!(${ON_DNA})` },
+            then: suggestionShapeFilter({
+              proposals: `((${ON_CALL}) ? modules.transcribe.proposalsFor[${CALL_ID}] : modules.transcribe.pendingProposals)`,
+            }),
           },
         },
-      },
-    ]),
+        {
+          type: '$if',
+          props: {
+            condition: { $: ON_DNA },
+            then: editDna,
+            // The canvas's undo and redo, as its keys press them (`canvasEditing`).
+            else: {
+              type: 'Row',
+              props: { gap: '100', ay: 'center' },
+              children: canvasUndoButtons(canvasUndo(ACTIVE, TREE_ON)),
+            },
+          },
+        },
+      ],
+      [ROOT_BADGE],
+    ),
     /*
       The canvas is a view slot too: another way of drawing the space's canvas — a timeline of it, a
       map — can take it, handed the canvas as its subject. The Social DNA map stays in the default

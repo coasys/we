@@ -88,11 +88,21 @@ click still goes to the page in the main view, and both ask the same mapping (`R
 `space/tree.ts`). Rows that go nowhere, such as a template or a theme being worn, do not drag out.
 
 Calls, channels and boards are places, never cards on a canvas, and the space's canvas does not draw
-them. A call's page holds the stage, with Transcript and Interpretation drawers and a Canvas button
-that goes to `?canvas=call`. That canvas is the call: what was found in it is drawn as cards placed
-under the call record, and it is drawn only while `modules.call.callRecordId` is set, so leaving the
-call leaves nothing behind. On it the people in the call show as pointers (`we-live-cursor` with a
-`badge`), and the floating call window stays over it until you hide it.
+them. A call's page holds the stage, with Transcript and Interpretation drawers and a Canvas button.
+In the tree a call opens into three rows, Transcript, Interpretation and Canvas (`callpart|<id>|<part>`):
+the first two open the call's page with that drawer open (`?drawer=`), the third its canvas. The canvas
+is `?canvas=call&call=<id>`, so a call that has ended has one too. That canvas is the call: what was
+found in it is drawn as cards placed under the call record. On it the people in the call show as
+pointers (`we-live-cursor` with a `badge`), and the floating call window stays over it until you hide it.
+
+The bar of a canvas always says which one is open: `<space> › <call> › Canvas` for a call's, the title
+for a made one, and "Space canvas" with a "root" badge for the space's own, the wording its row in the
+tree uses. A card, a selection, or the whole call canvas (Link all to space canvas) can be linked to the
+space's canvas: a placement is added there at the next free spot (`linkToSpaceCanvas`), the call's canvas
+keeps its own, and a record already on the space's canvas stays where it is.
+
+Records filed in the space by an interpretation need no placement to show in the tree: the Knowledge
+tree draws them (`knowledgeFiled`) as well as the cards placed on the space's canvas.
 
 Which canvas is shown is the `canvas` parameter on the address: `space`, `call`, or the id of a made
 canvas (a `CollectionBlock` of kind `canvas`, listed under Knowledge in the tree). Cards are written to

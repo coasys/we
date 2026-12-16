@@ -7,6 +7,7 @@
  */
 import { resolveParts } from '@shared/registries/moduleParts';
 import { provenanceOf } from '@shared/stores/BundleStore';
+import { ToastContainer, toastService } from '@we/components/solid';
 import { type CaptureItem, createCaptureStore, indexedDbStorage } from '@we/module-capture';
 import { feedView } from '@we/module-feed';
 import { GRAPH_LIBRARY_PARTS } from '@we/module-graph';
@@ -58,7 +59,8 @@ import {
   themeSides,
   withThemeSide,
 } from '@we/themes/presets';
-import { createSignal } from 'solid-js';
+import { createComponent, createSignal } from 'solid-js';
+import { render } from 'solid-js/web';
 
 import coasysBundle from '../../../../bundles/coasys.bundle.json';
 import fieldGuideBundle from '../../../../bundles/field-guide.bundle.json';
@@ -66,6 +68,7 @@ import toolLibraryBundle from '../../../../bundles/tool-library.bundle.json';
 // By path: the app shell does not depend on `@we/messages`, and a scenario only needs its reader.
 import { lineContent } from '../../../module-system/messages/src/index.ts';
 import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
+import { callEditing, canvasPane } from '../../../templates/cartridges/src/coasys/space/canvas.ts';
 import { treeSection } from '../../../templates/cartridges/src/coasys/space/tree.ts';
 import { callBarAside, spaceRoutes } from '../../../templates/cartridges/src/coasys/space/views.ts';
 import {
@@ -4501,7 +4504,182 @@ const overlayScroll = (): Scenario => ({
   stores: {},
 });
 
+/*
+  The call, the canvas and the tree under the root, as a space with one finished call has them.
+  Test data only. The call "Weekly sync" found three records, which the interpretation filed in the
+  space (children of its root collection, none placed on the space's canvas); one of the three was
+  placed on the call's own canvas, and two connections relate them.
+*/
+const CALL_UX_LANDMARKS = [{ id: 'lm-1', name: 'canvas', node: 'space-canvas', createdAt: '2026-11-01T09:00' }];
+const CALL_UX_FOUND = [
+  { id: 'goal-beta', title: 'Ship the beta', parentId: 'root', extractedFrom: 'call-1' },
+  { id: 'goal-docs', title: 'Write the guide', parentId: 'root', extractedFrom: 'call-1' },
+  { id: 'goal-test', title: 'Test with a friend', parentId: 'root', extractedFrom: 'call-1' },
+];
+const CALL_UX_TABLES = {
+  CollectionBlock: [
+    { id: 'root', kind: 'space', title: 'Garden club' },
+    { id: 'space-canvas', kind: 'canvas', title: 'Canvas' },
+    { id: 'call-1', kind: 'call', title: 'Weekly sync', createdAt: '2026-11-20T09:00' },
+    { id: 'canvas-plan', kind: 'canvas', title: 'Launch plan', createdAt: '2026-11-21T09:00' },
+  ],
+  SpaceLandmark: CALL_UX_LANDMARKS,
+  GoalBlock: CALL_UX_FOUND,
+  Placement: [{ id: 'pl-1', parentId: 'call-1', node: 'goal-beta', nodeType: 'GoalBlock', x: 80, y: 80 }],
+  Relationship: [
+    { id: 'rel-1', source: 'goal-beta', target: 'goal-docs', relationshipTypeId: '', createdAt: '2026-11-20T09:30' },
+    { id: 'rel-2', source: 'goal-beta', target: 'goal-test', relationshipTypeId: '', createdAt: '2026-11-20T09:31' },
+  ],
+};
+
+/** The space's own face for these: its name and path, the root and the kinds of record it lists. */
+const callUxStores = (params: Record<string, string>): Scenario['stores'] => ({
+  routeStore: { params, templateSegments: ['canvas'], setParam: () => {}, navigate: () => {} },
+  layoutStore: { collapsedLanes: [] },
+  spaceStore: {
+    spacePath: '/space/s1',
+    currentSpace: { id: 'space-1', name: 'Garden club', root: 'root', description: 'A club for gardeners.' },
+    activeModules: [],
+    firstScreenOpen: true,
+  },
+  recordStore: { interpretable: ['GoalBlock', 'TaskBlock', 'Question'] },
+  modules: { call: { callRecordId: '' }, transcribe: { unconfirmedIds: [] } },
+});
+
+/** The Coasys tree with a finished call and the records its interpretation filed in the space. */
+const callUxTree = (): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  return {
+    node: {
+      type: 'Column',
+      theme: glow,
+      props: { width: '320px', height: '760px', bg: 'chrome' },
+      children: [treeSection],
+    },
+    tables: CALL_UX_TABLES,
+    relations: {
+      CollectionBlock: { children: { type: 'hasMany', target: 'GoalBlock', foreignKey: 'parentId' } },
+    },
+    stores: callUxStores({}),
+  };
+};
+
+/**
+ * The bar of the canvas page, as the canvas route draws it, with the graph under it left out (it needs a
+ * graph host). `kind` is which canvas the address names. The store member that links to the space canvas
+ * is a stand-in that says what it was asked to do, in the toast the real one shows: the write itself is
+ * the unit tests' and the end-to-end suite's.
+ */
+const canvasBar = (kind: 'space' | 'made' | 'call'): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const bar = (function find(node: unknown): SchemaNode | undefined {
+    if (!node || typeof node !== 'object') return undefined;
+    const n = node as SchemaNode;
+    if ((n.props as { minHeight?: string } | undefined)?.minHeight === '56px') return n;
+    for (const value of Object.values(n)) {
+      const found = Array.isArray(value) ? value.map(find).find(Boolean) : find(value);
+      if (found) return found;
+    }
+    return undefined;
+  })(canvasPane)!;
+  const params: Record<string, string> =
+    kind === 'call' ? { canvas: 'call', call: 'call-1' } : kind === 'made' ? { canvas: 'canvas-plan' } : {};
+  const stores = callUxStores(params) as Record<string, Record<string, unknown>>;
+  stores.recordStore = {
+    ...stores.recordStore,
+    linkToSpaceCanvas: (_canvas: unknown, records: unknown[]) => {
+      (globalThis as { __linked?: unknown }).__linked = records;
+    },
+  };
+  return {
+    node: {
+      type: 'Column',
+      theme: glow,
+      props: { width: '100%', bg: 'page' },
+      $localState: canvasPane.$localState,
+      $queries: canvasPane.$queries,
+      children: [bar],
+    },
+    tables: CALL_UX_TABLES,
+    relations: {
+      CollectionBlock: {
+        children: { type: 'hasMany', target: 'Placement', foreignKey: 'parentId' },
+        extracted: { type: 'hasMany', target: 'GoalBlock', foreignKey: 'extractedFrom' },
+      },
+    },
+    stores: stores as Scenario['stores'],
+  };
+};
+
+/**
+ * A call's canvas, with the graph's own gestures from the cartridge (`callEditing`: the card's actions, the
+ * selection's, and what each one does) over a literal graph of three cards. The engine's own view draws it,
+ * which reads no records, so the cards are the ones the call found. Selecting a card offers Link to space
+ * canvas; pressing it hands the store that card's record, and nothing else.
+ *
+ * The store member that links is a stand-in that records what it was asked and raises the toast the real
+ * one raises, in the same words for one card; the write and the real toast are the unit tests' and the
+ * end-to-end suite's.
+ */
+const linkOne = (): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const at = (id: string) => `we-graph://entity/space-1/GoalBlock/${id}`;
+  const stores = callUxStores({ canvas: 'call', call: 'call-1' }) as Record<string, Record<string, unknown>>;
+  let toasts: HTMLElement | undefined;
+  stores.recordStore = {
+    ...stores.recordStore,
+    linkToSpaceCanvas: (_canvas: unknown, records: unknown[]) => {
+      (globalThis as { __linked?: unknown }).__linked = records;
+      if (!toasts) {
+        toasts = document.createElement('div');
+        document.body.appendChild(toasts);
+        render(() => createComponent(ToastContainer, {}), toasts);
+      }
+      toastService.success(
+        records.length === 1
+          ? 'Linked 1 card to the space canvas'
+          : `Linked ${records.length} cards to the space canvas`,
+      );
+    },
+  };
+  return {
+    node: {
+      type: 'Column',
+      theme: glow,
+      props: { width: '100%', height: '520px', bg: 'page' },
+      children: [
+        {
+          type: 'PlainGraphView',
+          props: {
+            width: '100%',
+            height: '100%',
+            seeds: {
+              literal: true,
+              nodes: CALL_UX_FOUND.map((f) => ({ id: at(f.id), kind: 'record', type: 'GoalBlock', label: f.title })),
+              edges: [],
+            },
+            layout: { type: 'grid', options: { columns: 3, gap: 260 } },
+            nodeStyle: [{ style: { shape: 'card', width: 200, height: 140 } }],
+            behaviours: ['select', 'pan-zoom'],
+            nodeActions: callEditing.nodeActions,
+            onNodeAction: callEditing.onNodeAction,
+            selectionActions: callEditing.selectionActions,
+            onSelectionAction: callEditing.onSelectionAction,
+          },
+        },
+      ],
+    },
+    tables: CALL_UX_TABLES,
+    stores: stores as Scenario['stores'],
+  };
+};
+
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
+  'coasys:call-ux-link-one': linkOne,
+  'coasys:call-ux-tree': callUxTree,
+  'coasys:call-ux-bar-space': () => canvasBar('space'),
+  'coasys:call-ux-bar-made': () => canvasBar('made'),
+  'coasys:call-ux-bar-call': () => canvasBar('call'),
   'overlay:scroll': overlayScroll,
   'devices:phone': devicesOnPhone,
   'coasys:about': coasysAbout,
