@@ -59,9 +59,12 @@ share no data: not the executor's folder, not the webview's, not the master
 key. Two exceptions: the iOS project still states one bundle id
 (`org.coasys.app`) for both networks, so only one iOS app installs per device;
 and `WE_AD4M_DATA_PATH`, when set, replaces the executor folder of every
-network, so give each network's app its own value. The identity store each network uses comes from the ad4m executor the
-build bundles; ad4m's `scripts/build-we.sh` sets `WE_NETWORK` from that
-executor's seed (see [ad4m-and-deploys.md](../contributing/ad4m-and-deploys.md)).
+network, so give each network's app its own value. A desktop app's identity store comes from the
+ad4m executor the build bundles; ad4m's `scripts/build-we.sh` sets `WE_NETWORK` from that
+executor's seed (see [ad4m-and-deploys.md](../contributing/ad4m-and-deploys.md)). The phone app
+bundles no executor: its build takes the store from `AD4M_IDENTITY_STORE_URL` and
+`AD4M_IDENTITY_STORE_KEYS`, which Gradle writes into `BuildConfig`
+(`apps/we-mobile/android/app/build.gradle`).
 The Electron app gives the custody sidecar `--network` from the generated
 `seed-runtime.json`; the Tauri app parses `seed_runtime::NETWORK`.
 
