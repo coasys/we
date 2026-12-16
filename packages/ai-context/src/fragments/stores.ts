@@ -1366,6 +1366,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'string — result of the last public URL check (empty before any check); shown in the reachability step',
       hostingReachabilityVerified:
         'boolean — the entered public URL answered over HTTPS and WSS; gates continuing past the reachability step',
+      hostingReachabilityPrivate:
+        'boolean — the verified URL is reachable on a private network only (loopback, RFC1918, tailnet/local names); it can be probed but must not be published to the index',
+      hostingReachabilityOutcome:
+        "'idle' | 'checking' | 'success' | 'failure' — where the last reachability check stands; the step draws a status from it",
 
       canManageTrust: 'boolean — gate the trusted-agents section on this',
       canManageNetwork: 'boolean — gate the peer-network section on this',

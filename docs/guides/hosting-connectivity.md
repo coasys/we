@@ -1,6 +1,6 @@
 # Public hosting connectivity
 
-The **Reachable from the internet** step accepts a public HTTPS origin (for example
+The **Connect your host to the internet** step accepts an HTTPS origin (for example
 `https://host.example:12001`) or its WSS RPC endpoint (`wss://host.example:12001/api/v1/ws`).
 It must point to the AD4M executor, not the WE app or the hosting index.
 
@@ -23,6 +23,22 @@ Certificate errors, DNS, proxy, CORS or firewall failures keep verification unsu
 service. Test from another network, such as a phone with Wi-Fi off, before inviting users.
 A public-looking hostname may still resolve privately (split DNS); this check cannot certify
 public routing or ownership. Recheck after changing the URL or network configuration.
+
+## Private-network addresses
+
+The check also runs for addresses that are only reachable on a private network, so a host can be
+tested on a LAN or a tailnet before it has a public name. An endpoint is classified `private` when
+its host is loopback, `0.0.0.0/8`, multicast or reserved (224.0.0.0 and up), RFC1918, link-local, CGNAT (100.64.0.0/10), a private IPv6 literal
+(loopback, ULA, link-local, IPv4-mapped), or a local-only name: `localhost`, `*.localhost`,
+`*.local`, `*.internal`, `*.lan`, `*.home.arpa`, `*.ts.net`, or a single-label name. Everything
+else is `public`.
+
+A private result verifies normally and the wizard says the host is reachable on the private
+network only — people outside it cannot connect. **Save verified URL to index profile** stays
+disabled, and the index client refuses to publish a private URL: the index lists public hosts
+only. Classification reads the address's host text, not where it resolves — a browser cannot see
+that a public-looking name points at a private IP, so `public` is a statement about the name, not
+about the route.
 
 ## Email and listing are separate
 
@@ -118,5 +134,7 @@ using the in-memory index session. Existing directory rates/models and profile i
 the deployed index rejects explicit empty model arrays and zero-priced rates. Executor prices
 control billing. Publication does not claim connectivity on the index's behalf. `set_host_registration` is only local persistence and is
 not a substitute for this HTTP update. URL changes immediately discard this browser's success.
-Free hosting needs neither a listing nor HoloFuel funding. Paid setup can join with an empty ledger;
+A verified private-network address cannot be published: the button stays disabled and the index
+client refuses the update, because the index lists public hosts only. Free hosting needs neither a
+listing nor HoloFuel funding. Paid setup can join with an empty ledger;
 funding is not a prerequisite for connectivity verification.

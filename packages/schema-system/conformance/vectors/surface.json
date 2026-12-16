@@ -347,6 +347,14 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.hostingReachabilityPrivate": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingReachabilityOutcome": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.hostingPublicUrlChanged": {
       "group": "runtime-admin",
       "kind": "action"

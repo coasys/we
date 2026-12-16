@@ -4016,6 +4016,12 @@ const hostingSettings = (
     get hostingReachabilityVerified() {
       return initial === 'dashboard' || connectivity.hostingReachabilityVerified();
     },
+    get hostingReachabilityPrivate() {
+      return connectivity.hostingReachabilityPrivate();
+    },
+    get hostingReachabilityOutcome() {
+      return connectivity.hostingReachabilityOutcome();
+    },
     canManageHosting: allowed,
     get hostingBusy() {
       return connectivity.hostingBusy();
@@ -4049,7 +4055,7 @@ const hostingSettings = (
       balanceError: null,
     },
     hostingTerms:
-      '# Beta terms (fixture)\n\nHosting is **experimental**. Read the terms served by the index before signing up.\n\n- No uptime guarantee\n- Usage is metered in HOT',
+      '# ADAM Executor Index — Beta Terms of Service\n\n**DRAFT — PENDING LEGAL REVIEW**\n\nThis software is provided as beta software for testing and evaluation purposes only.\n\n## No Warranty\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\n\n## Financial Risk\n\nHoloFuel held within this application is held in a beta environment and may be\nlost through software bugs, network issues, or other failures. You are strongly\nadvised to:\n\n- Keep balances small and limited to testing amounts\n- Move HoloFuel to a separate wallet regularly\n- Do not rely on balances shown in the application as an accurate record of\n  your holdings\n\nBy using this software you acknowledge and accept these risks.',
     hostingRates: joined ? HOSTING_FIXTURE_RATES : [],
     hostingRateRows: meteredRateRows(joined ? HOSTING_FIXTURE_RATES : [], HOSTING_FIXTURE_MODELS),
     hostingUnmeteredRates: [],
@@ -4214,8 +4220,53 @@ const hostingShell = (): Scenario => {
   };
 };
 
+/**
+ * The account step inside the scrolling surface the app gives Settings (`overlaySurfaceStyle`),
+ * so what opening the terms disclosure does to the page's scroll can be measured — the bare
+ * settings mount has no scroller and the page cannot move at all. Terms land late, as the real
+ * index's /terms answer does, so the disclosure can be open while the box is still empty.
+ */
+const hostingScrolled = (): Scenario => {
+  const s = hostingSettings('account');
+  const source = (s.stores?.runtimeStore ?? {}) as Record<string, unknown>;
+  // The real index answers /terms over the network: the disclosure can open before they land.
+  const [terms, setTerms] = createSignal('');
+  setTimeout(() => setTerms(source.hostingTerms as string), 400);
+  const runtimeStore: Record<string, unknown> = {};
+  for (const key of Object.keys(source))
+    Object.defineProperty(runtimeStore, key, Object.getOwnPropertyDescriptor(source, key)!);
+  Object.defineProperty(runtimeStore, 'hostingTerms', { enumerable: true, get: () => terms() });
+  // Filler below the card gives the page the scroll range a real settings page has.
+  return {
+    ...s,
+    stores: { ...s.stores, runtimeStore },
+    node: {
+      type: 'Column',
+      props: { width: '100%', height: '100vh', overflow: 'hidden' },
+      children: [
+        {
+          type: 'Column',
+          props: { display: 'block', styles: overlaySurfaceStyle() },
+          children: [
+            s.node,
+            {
+              type: 'Column',
+              props: { gap: '200', p: '400' },
+              children: Array.from({ length: 30 }, (_, i) => ({
+                type: 'we-text',
+                children: [`Filler row ${i + 1} giving the page scroll room`],
+              })),
+            },
+          ],
+        },
+      ],
+    },
+  };
+};
+
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'hosting:reachability': () => hostingSettings('reachability'),
+  'hosting:terms-scroll': hostingScrolled,
   'hosting:reachability-free': () => hostingSettings('reachability', { free: true }),
   'hosting:blocked': () => hostingBlocked(),
   'hosting:enable': () => hostingBlocked(false),

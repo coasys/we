@@ -396,6 +396,8 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - hostingStepErrors: Partial<Record<HostingWizardStep, string>> — step-local read or action errors; render only with their step
   - hostingReachabilityStatus: string — result of the last public URL check (empty before any check); shown in the reachability step
   - hostingReachabilityVerified: boolean — the entered public URL answered over HTTPS and WSS; gates continuing past the reachability step
+  - hostingReachabilityPrivate: boolean — the verified URL is reachable on a private network only (loopback, RFC1918, tailnet/local names); it can be probed but must not be published to the index
+  - hostingReachabilityOutcome: 'idle' | 'checking' | 'success' | 'failure' — where the last reachability check stands; the step draws a status from it
   - hostingBusy: boolean — one hosting action is in flight; disable forms until it settles
   - hostingProgress: string — the current join/account step or last result
   - hostingSnapshot: HostingSnapshot | null — installed and bundled DNA, key, joined provision, network, install errors and ledger

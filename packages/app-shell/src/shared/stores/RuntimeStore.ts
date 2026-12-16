@@ -58,6 +58,10 @@ export interface RuntimeStore {
   canManageHosting: Accessor<boolean>;
   hostingReachabilityStatus: Accessor<string>;
   hostingReachabilityVerified: Accessor<boolean>;
+  /** The verified URL is reachable on a private network only; it must not be published to the index. */
+  hostingReachabilityPrivate: Accessor<boolean>;
+  /** Where the last reachability check stands: idle, checking, success or failure. */
+  hostingReachabilityOutcome: Accessor<'idle' | 'checking' | 'success' | 'failure'>;
   hostingPublicUrlChanged: (input: string) => void;
   hostingVerifyReachability: (input: string) => Promise<void>;
   hostingUpdateListingUrl: (name?: string, description?: string, location?: string) => Promise<void>;
