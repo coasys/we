@@ -1,46 +1,31 @@
-# Seed Configuration Examples
+# Seed examples
 
-This directory contains example seed configurations for different WE deployments.
+Small seeds to start a deployment of your own from. For a full one, read
+[`seeds/coasys.seed.json`](../seeds/coasys.seed.json).
 
-## Usage
+- **`we-native.seed.json`**: WE with its default template and no embedded apps.
+- **`we-with-apps.seed.json`**: the same, with one external app (Flux) embedded. The app runs in an iframe
+  that stays loaded while you move around WE, so a call in it is not cut off.
 
-1. Copy the example closest to your needs:
+## Using one
+
+1. Copy it into `seeds/`, under a name of your own. `we-seed.json` is WE's own seed, so leave that alone.
 
    ```bash
-   cp seed-examples/we-native.seed.json we-seed.json
+   cp seed-examples/we-native.seed.json seeds/my-app.seed.json
    ```
 
-2. Edit paths in `we-seed.json` to match your local setup
+2. Edit it. Change `project`, and give the deployment its own `ad4m.dataPath`, so that it does not share
+   data with another WE on the same computer. Paths are relative to the repository root.
 
-3. Run setup:
+3. Build and run with `WE_SEED` naming it:
+
    ```bash
-   pnpm setup-workspace
+   export WE_SEED=seeds/my-app.seed.json
+   pnpm build
+   pnpm validate:seed
+   pnpm dev:web
    ```
 
-## Available Examples
-
-### `we-native.seed.json`
-
-**Pure WE app** — no embedded external apps.
-
-- WE shell with templates only (sidebar, spaces, settings, etc.)
-- Build UIs entirely from WE components and schemas
-- Ideal for: building decentralized apps natively inside the WE design system
-
-### `we-with-apps.seed.json`
-
-**WE + embedded apps** — external apps alongside templates.
-
-- WE shell with sidebar showing both templates and app icons
-- Each app runs in a persistent iframe (CSS-toggled, never unmounted)
-- Switching templates does not destroy app state / WebRTC sessions
-- Ideal for: bundling one or more existing web apps (e.g. Flux) into the WE shell
-
-## Creating Your Own
-
-1. Start with an example that's closest to your needs
-2. Update the `project` section (name, description, author)
-3. Change `ad4m.dataPath` to avoid collisions with other WE instances
-4. Add apps to the `apps` array — each needs `id`, `name`, `icon`, `paths.dist`, and `paths.devServer`
-
-See the [seed type definitions](../packages/app-framework/src/types/seed.ts) for the full schema.
+Every key is described in [The Seed System](../docs/getting-started/seed-system.md). For an embedded app,
+see [Embedding External Apps](../docs/guides/embedding-external-apps.md).
