@@ -144,6 +144,26 @@ export const VALIDATE_CASES: ValidateCase[] = [
     template([{ type: 'we-text', props: { text: { $nope: 'x' } } }]),
   ),
 
+  /* ── queries ────────────────────────────────────────────────────────────────────────────── */
+  C(
+    'validate.query.unknown-key',
+    'a key the query language does not have is an error',
+    template([
+      { type: '$each', props: { items: { $query: { entity: 'TaskBlock', wheer: {} } } }, children: [text('a')] },
+    ]),
+  ),
+  C(
+    'validate.query.unknown-operator',
+    'an operator the query language does not have is an error',
+    template([
+      {
+        type: '$each',
+        props: { items: { $query: { entity: 'TaskBlock', where: { state: { in: ['open'] } } } } },
+        children: [text('a')],
+      },
+    ]),
+  ),
+
   /* ── node rules ─────────────────────────────────────────────────────────────────────────── */
   C(
     'validate.if.children',

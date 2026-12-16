@@ -84,7 +84,7 @@ describe('an absent value matches no comparison', () => {
       { entity: 'Task', where: { steps: { some: where } } },
       { entity: 'Task', include: { steps: { where } } },
     ]) {
-      expect(compileQuery(query).unsupported).toEqual(['a condition on who wrote "assignee"']);
+      expect(compileQuery(query).unsupported.join()).toContain('a condition on who wrote "assignee"');
     }
   });
 

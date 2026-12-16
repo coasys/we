@@ -1577,6 +1577,68 @@
       }
     },
     {
+      "id": "query.core.unknown-key",
+      "level": "core",
+      "note": "a key the spec does not define is refused, never ignored",
+      "query": {
+        "entity": "Book",
+        "wher": {
+          "genre": "scifi"
+        }
+      },
+      "expect": {
+        "refused": true
+      }
+    },
+    {
+      "id": "query.core.unknown-operator",
+      "level": "core",
+      "note": "so is an operator the spec does not define",
+      "query": {
+        "entity": "Book",
+        "where": {
+          "genre": {
+            "in": ["scifi"]
+          }
+        }
+      },
+      "expect": {
+        "refused": true
+      }
+    },
+    {
+      "id": "query.core.condition-without-operator",
+      "level": "core",
+      "note": "a condition holding no operator is refused",
+      "query": {
+        "entity": "Book",
+        "where": {
+          "genre": {}
+        }
+      },
+      "expect": {
+        "refused": true
+      }
+    },
+    {
+      "id": "query.core.unknown-include-key",
+      "level": "core",
+      "note": "a key is refused at any depth: in an include",
+      "query": {
+        "entity": "Book",
+        "include": {
+          "reviews": {
+            "wher": {
+              "stars": 5
+            }
+          }
+        }
+      },
+      "expect": {
+        "refused": true
+      }
+    },
+    {
       "id": "query.core.include-to-one",
       "level": "core",
       "note": "an included to-one relation is the record",
@@ -2671,6 +2733,41 @@
             "id": "urn:example:dune"
           }
         ]
+      }
+    },
+    {
+      "id": "query.traversal.scope-unknown-key",
+      "level": "traversal",
+      "note": "an unknown key of a scope is refused",
+      "query": {
+        "entity": "Section",
+        "scope": {
+          "anchor": "Section",
+          "via": "subsections",
+          "anchorId": "urn:example:root",
+          "depth": 2
+        }
+      },
+      "expect": {
+        "refused": true
+      }
+    },
+    {
+      "id": "query.traversal.scope-transitive-and-levels",
+      "level": "traversal",
+      "note": "transitive and levels together are refused",
+      "query": {
+        "entity": "Section",
+        "scope": {
+          "anchor": "Section",
+          "via": "subsections",
+          "anchorId": "urn:example:root",
+          "transitive": true,
+          "levels": [1]
+        }
+      },
+      "expect": {
+        "refused": true
       }
     },
     {

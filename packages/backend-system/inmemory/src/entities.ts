@@ -376,7 +376,7 @@ function selectInIncludes(include: Record<string, unknown>): Record<string, unkn
   return Object.fromEntries(
     Object.entries(include).map(([key, spec]) => {
       if (!spec || typeof spec !== 'object' || key.startsWith('$')) return [key, spec];
-      const { properties, include: nested, ...rest } = spec as Record<string, unknown>;
+      const { properties, include: nested, polymorphic: _, ...rest } = spec as Record<string, unknown>;
       return [
         key,
         {

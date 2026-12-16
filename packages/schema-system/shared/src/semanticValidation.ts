@@ -18,6 +18,7 @@ import {
   referencedPaths,
   walkExpr,
 } from '@we/expressions';
+import { queryProblems } from '@we/query';
 import { radius, role, semanticValues, space, TONES } from '@we/tokens';
 
 import { FUNCTION_CATALOG_OF, FUNCTION_CATALOGS } from './catalogs';
@@ -2562,6 +2563,16 @@ function checkQueryInternals(
   state: WalkState,
   errors: ValidationError[],
 ): void {
+  /*
+    A key or an operator the query language does not have, found by the walk a query is refused by when
+    it is asked, so the author hears now what the screen would have said. Here and not in the
+    structural check, which a stored template is refused whole by: one query that cannot be asked
+    costs the list it fills, not the template around it.
+  */
+  const { when: _when, dataset: _dataset, ...asked } = query;
+  for (const problem of queryProblems(asked, { templated: true })) {
+    errors.push({ path: [path, ...problem.path].join('.'), message: problem.message, severity: 'error' });
+  }
   for (const [key, value] of Object.entries(query)) {
     // `entity` is a bare model name, already checked by the caller.
     if (key === 'entity') continue;
