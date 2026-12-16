@@ -443,6 +443,61 @@ describe('readProposals', () => {
     expect(flowFired).toHaveBeenCalledTimes(1);
     expect(Object.fromEntries(proposals.map((p) => [p.id, p.settled]))).toEqual({ 'p-fired': true, 'p-open': false });
   });
+
+  describe('a move a conversation suggested', () => {
+    const row = (id: string, proposer = 'did:agent') => ({
+      id,
+      flowInstance: 'run-a',
+      fromState: 'todo',
+      toState: 'dropped',
+      proposer,
+      rationale: 'Said to be a duplicate.',
+      evidence: [],
+    });
+    const mark = (source: string, author: string) => ({
+      author,
+      data: { source, predicate: 'ad4m://flow/proposer_abstains', target: 'literal://string:true' },
+    });
+    const read = async (rows: unknown[], links: unknown[]) => {
+      vi.spyOn(FlowTransitionProposal, 'findAll').mockResolvedValue(rows as never);
+      const perspective = {
+        get: async (query: { predicate?: string }) =>
+          links.filter((l) => (l as { data: { predicate: string } }).data.predicate === query.predicate),
+        flowFired: async () => [],
+      };
+      return readProposals(perspective as never, [{ id: 'run-a', subject: 'task-a', state: 'todo' }]);
+    };
+
+    it('has no voters while its proposer abstains, and keeps the reason as the rationale', async () => {
+      const [proposal] = await read([row('p1')], [mark('p1', 'did:agent')]);
+
+      expect(proposal.voters).toEqual([]);
+      expect(proposal.rationale).toBe('Said to be a duplicate.');
+    });
+
+    it('counts a person who accepts it, and not the proposer', async () => {
+      const accept = {
+        author: 'did:person',
+        data: { source: 'p1', predicate: 'ad4m://acceptedBy', target: 'did:person' },
+      };
+
+      const [proposal] = await read([row('p1')], [mark('p1', 'did:agent'), accept]);
+
+      expect(proposal.voters).toEqual(['did:person']);
+    });
+
+    it('ignores the mark when somebody other than the proposer signed it', async () => {
+      const [proposal] = await read([row('p1')], [mark('p1', 'did:other')]);
+
+      expect(proposal.voters).toEqual(['did:agent']);
+    });
+
+    it('is an ordinary ask when the proposer did not abstain', async () => {
+      const [proposal] = await read([row('p2')], []);
+
+      expect(proposal.voters).toEqual(['did:agent']);
+    });
+  });
 });
 
 describe('watch', () => {

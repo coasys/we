@@ -193,8 +193,13 @@ const PROPOSALS = `modules.transcribe.proposalsFor[${INTERPRETATION_SUBJECT_EXPR
  * change to an agreed task looked like a draft of it. Anything that is not an update is treated as
  * new, since that is the question every older proposal was being asked.
  */
-const NEW_PROPOSALS = `${PROPOSALS}.filter(p, p.kind != 'update')`;
+const NEW_PROPOSALS = `${PROPOSALS}.filter(p, p.kind != 'update' && p.kind != 'remove')`;
 const CHANGE_PROPOSALS = `${PROPOSALS}.filter(p, p.kind == 'update')`;
+/**
+ * A `remove` is a third question: "should this record go?", asked of a record somebody owns and
+ * answered Remove or Keep. Nothing is deleted until a person says Remove; Keep leaves the record as it is.
+ */
+const REMOVE_PROPOSALS = `${PROPOSALS}.filter(p, p.kind == 'remove')`;
 
 /**
  * Which shapes the new suggestions are of, and how many of each.
@@ -1244,6 +1249,134 @@ const suggestedChangesGroup: SchemaNode = {
 };
 
 /**
+ * Suggested removals of agreed records, each the record as it is and the model's reason.
+ *
+ * Its own group beside the pending changes, since it asks a different question of a record nobody is
+ * in doubt about. Nothing is deleted by showing it: Remove deletes the record, Keep drops the
+ * suggestion and leaves the record alone. The reason is the secondary line, as the model gave it.
+ */
+const suggestedRemovalsGroup: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `count(${REMOVE_PROPOSALS})` },
+    then: {
+      type: 'Column',
+      props: { gap: '200', width: '100%' },
+      children: [
+        foldingSectionLabel({
+          label: 'Suggested removals',
+          count: `count(${REMOVE_PROPOSALS})`,
+          tone: 'warning',
+          open: { field: 'removalsListOpen' },
+        }),
+        foldingBody({
+          open: { field: 'removalsListOpen' },
+          children: [
+            {
+              type: 'Grid',
+              props: { minChildWidth: '240px', gap: '200', width: '100%' },
+              children: [
+                {
+                  type: '$each',
+                  props: { items: { $: REMOVE_PROPOSALS }, as: 'proposal' },
+                  children: [
+                    {
+                      type: 'Column',
+                      // The record itself, by id, for its name: a removal carries no values to read one from.
+                      $queries: {
+                        current: {
+                          entity: { $: 'proposal.entity' },
+                          where: { id: { $: 'proposal.id' } },
+                          limit: 1,
+                          when: { $: 'proposal.entity' },
+                        },
+                      },
+                      props: {
+                        bg: 'surface',
+                        color: 'text',
+                        borderLeft: '3px solid danger',
+                        r: '300',
+                        px: '300',
+                        py: '300',
+                        gap: '200',
+                      },
+                      children: [
+                        {
+                          type: 'Row',
+                          props: { gap: '100', ay: 'center', width: '100%' },
+                          children: [cardKind(PROPOSAL_SHAPE)],
+                        },
+                        {
+                          type: 'we-text',
+                          props: {
+                            fontSize: '200',
+                            fontWeight: 'semibold',
+                            color: 'danger-text',
+                            text: 'Suggested: remove',
+                          },
+                        },
+                        {
+                          type: 'we-text',
+                          props: {
+                            fontWeight: 'semibold',
+                            text: { $: `${CURRENT}[${DISPLAY}.title] ?? 'Untitled'` },
+                          },
+                        },
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: 'proposal.reason' },
+                            then: {
+                              type: 'we-text',
+                              props: { fontSize: '200', color: 'text-muted', text: { $: 'proposal.reason' } },
+                            },
+                          },
+                        },
+                        {
+                          type: 'Row',
+                          props: { gap: '100', ay: 'center', ax: 'end', width: '100%' },
+                          children: [
+                            {
+                              type: 'we-button',
+                              props: {
+                                variant: 'ghost',
+                                size: 'xs',
+                                onClick: {
+                                  $invoke: 'modules.transcribe.rejectProposal',
+                                  args: [{ $: 'proposal.id' }],
+                                },
+                              },
+                              children: ['Keep'],
+                            },
+                            {
+                              type: 'we-button',
+                              props: {
+                                variant: 'outline',
+                                size: 'xs',
+                                color: 'danger-text',
+                                onClick: {
+                                  $invoke: 'modules.transcribe.acceptProposal',
+                                  args: [{ $: 'proposal.id' }],
+                                },
+                              },
+                              children: ['Remove'],
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+      ],
+    },
+  },
+};
+
+/**
  * Narrow the list of suggestions to some shapes, and read the call again.
  *
  * One chip per shape with how many are waiting. Filled is shown, outlined is put away — the state is in
@@ -1698,6 +1831,7 @@ const proposals: SchemaNode = {
               },
             },
             suggestedChangesGroup,
+            suggestedRemovalsGroup,
           ],
         },
       },
@@ -4132,6 +4266,7 @@ export const interpretationPanel: SchemaNode = {
                   // outlived the call it was made on would hide the next call's suggestions without a trace.
                   hiddenShapes: { type: 'array', initial: [] },
                   changesListOpen: { type: 'boolean', initial: true, persist: 'transcribe.changesListOpen' },
+                  removalsListOpen: { type: 'boolean', initial: true, persist: 'transcribe.removalsListOpen' },
                   extractedOpen: { type: 'boolean', initial: true, persist: 'transcribe.extractedOpen' },
                   amendmentsOpen: { type: 'boolean', initial: true, persist: 'transcribe.amendmentsOpen' },
                   // Folded to begin with: it is context, where the sections above are decisions.

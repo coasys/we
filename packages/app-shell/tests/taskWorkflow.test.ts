@@ -3,7 +3,7 @@
  * move does — driven through the in-memory workflow port with several agents asking.
  */
 import { createInMemoryWorkflowPort } from '@we/backend-inmemory';
-import type { MoveResult, WorkflowView } from '@we/backend-shared';
+import type { MoveResult, Proposal, WorkflowView } from '@we/backend-shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -179,6 +179,46 @@ describe('taskMoveCard', () => {
       rules: {},
     };
     expect(workflowStateOf(unknown, 'task')).toBeUndefined();
+  });
+});
+
+describe('taskMoveCard for a move a conversation suggested', () => {
+  const suggestion = { to: 'dropped', approvers: [], note: 'Said to be a duplicate.' };
+  const viewOf = (waiting: Proposal[]): TaskWorkflowView => ({
+    view: {
+      workflow: TASK_WORKFLOW,
+      items: [{ record: 'task', state: 'doing', since: 1, waiting, stalled: false }],
+    },
+    rules: {},
+  });
+
+  it('is a suggestion with its reason, which the viewer may accept', () => {
+    expect(taskMoveCard(viewOf([suggestion]), 'task', () => [], ANA)).toMatchObject({
+      to: 'dropped',
+      suggested: true,
+      note: 'Said to be a duplicate.',
+      mine: false,
+      canApprove: true,
+    });
+  });
+
+  it('is an ordinary ask, with no suggestion, once somebody asked for the move', () => {
+    const card = taskMoveCard(viewOf([{ ...suggestion, approvers: [BEN] }]), 'task', () => [], ANA);
+    expect(card).toMatchObject({ suggested: false, note: 'Said to be a duplicate.' });
+  });
+
+  it('gives way once the viewer dismissed it, but not for somebody who did not', () => {
+    const dismissed = viewOf([{ ...suggestion, rejecters: [ANA] }]);
+    expect(taskMoveCard(dismissed, 'task', () => [], ANA)).toBeUndefined();
+    expect(taskMoveCard(dismissed, 'task', () => [], BEN)).toMatchObject({ suggested: true });
+  });
+
+  it('shows the next waiting move when the first suggestion was dismissed', () => {
+    const view = viewOf([
+      { ...suggestion, rejecters: [ANA] },
+      { to: 'done', approvers: [BEN] },
+    ]);
+    expect(taskMoveCard(view, 'task', () => [], ANA)).toMatchObject({ to: 'done', suggested: false });
   });
 });
 

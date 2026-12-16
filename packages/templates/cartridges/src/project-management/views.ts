@@ -2,7 +2,7 @@ import { bundlePieceId, type SchemaNode, type SchemaProp, type TemplateSchema } 
 import { field, formModal } from '@we/template-kit';
 
 import { BUNDLE_ID } from './id.ts';
-import { FLOW, STEPS } from './model.ts';
+import { DROPPED, FLOW, STEPS } from './model.ts';
 
 /**
  * Project management's views: three lists — the goals outline, the backlog, the board — and a page for
@@ -86,8 +86,9 @@ const ancestors = (start: string): string => {
 const stepOf = (item: string) => `find(workflows.runs['${FLOW}'], { record: ${item}.id }).state`;
 const NO_STEP = (item: string) => `(${stepOf(item)} ? ${stepOf(item)} : 'Backlog')`;
 
-/** The work items anywhere below a goal. */
-const under = (goal: string) => `${ITEMS}.filter(w, ${goal}.id in ${ancestors('w.partOf.id')}.map(a, a.id))`;
+/** The work items anywhere below a goal that are still to be done or done: dropped work is neither. */
+const under = (goal: string) =>
+  `${ITEMS}.filter(w, ${goal}.id in ${ancestors('w.partOf.id')}.map(a, a.id) && ${NO_STEP('w')} != '${DROPPED}')`;
 const underDone = (goal: string) =>
   `${ITEMS}.filter(w, ${goal}.id in ${ancestors('w.partOf.id')}.map(a, a.id) && ${NO_STEP('w')} == 'Done')`;
 
@@ -162,7 +163,9 @@ const dueShort = (item: string): SchemaNode =>
 const stepBadge = (item: string): SchemaNode => ({
   type: 'we-badge',
   props: {
-    tone: { $: `${NO_STEP(item)} == 'Done' ? 'success' : (${NO_STEP(item)} == 'Backlog' ? 'neutral' : 'accent')` },
+    tone: {
+      $: `${NO_STEP(item)} == 'Done' ? 'success' : (${NO_STEP(item)} == 'Backlog' || ${NO_STEP(item)} == '${DROPPED}' ? 'neutral' : 'accent')`,
+    },
     size: 'xs',
   },
   children: [{ $: NO_STEP(item) }],
@@ -255,7 +258,7 @@ const planMeta = (
   ...(record ? { contexts: ['page' as const, 'panel' as const] } : {}),
   requires: {
     catalogs: { core: '^1' },
-    contracts: { 'record-types': '^0.6', navigation: '^0.5', workflows: '^0.6' },
+    contracts: { identity: '^0.5', 'record-types': '^0.6', navigation: '^0.5', workflows: '^0.6' },
   },
 });
 
@@ -639,7 +642,7 @@ const filterRow = (keys: FilterKey[]): SchemaNode => ({
 const BACKLOG_FILTERS: FilterKey[] = ['fStep', 'fPriority', 'fOwner', 'fGoal'];
 const BOARD_FILTERS: FilterKey[] = ['fPriority', 'fOwner', 'fGoal'];
 
-const BACKLOG = `sortBy(${ITEMS}.filter(w, ${NO_STEP('w')} != 'Done' && ${passes('w', BACKLOG_FILTERS)}), 'rank')`;
+const BACKLOG = `sortBy(${ITEMS}.filter(w, ${NO_STEP('w')} != 'Done' && ${NO_STEP('w')} != '${DROPPED}' && ${passes('w', BACKLOG_FILTERS)}), 'rank')`;
 
 const swap = (other: number): SchemaProp[] => [
   {
@@ -793,6 +796,53 @@ export const backlogView = planPage({
 
 // ─── Board: the Work flow as columns ────────────────────────────────────────────────────────────
 
+/**
+ * The moves nobody has asked for on a work item: a conversation suggested them and left the choice to a
+ * person (the proposal carries no asker). One the viewer has dismissed is not offered again.
+ */
+const SUGGESTED_MOVES = (item: string) =>
+  `(find(workflows.runs['${FLOW}'], { record: ${item}.id }).waiting ?? []).filter(w, count(w.approvers) == 0 && !(w.rejecters ?? []).exists(d, d in identity.ownDids))`;
+
+/**
+ * "Suggested: move to Dropped", why, and the two things to do about it. Accepting asks for the very move
+ * the suggestion names, as the arrow on the card does; dismissing votes against it.
+ */
+const suggestedMove = (item: string): SchemaNode =>
+  each(SUGGESTED_MOVES(item), 'ask', [
+    {
+      type: 'Column',
+      props: { gap: '100', bg: 'warning-soft', r: 'surface', px: '200', py: '100' },
+      children: [
+        text({ $: "'Suggested: move to ' + ask.to" }, { variant: 'label', fontWeight: 'semibold' }),
+        show('ask.note', muted({ $: 'ask.note' })),
+        {
+          type: 'Row',
+          props: { gap: '100', ay: 'center' },
+          children: [
+            {
+              type: 'we-button',
+              props: {
+                size: 'xs',
+                variant: 'solid',
+                onClick: { $invoke: 'workflows.move', args: [FLOW, { $: `${item}.id` }, { $: 'ask.to' }] },
+              },
+              children: ['Accept'],
+            },
+            {
+              type: 'we-button',
+              props: {
+                size: 'xs',
+                variant: 'ghost',
+                onClick: { $invoke: 'workflows.reject', args: [FLOW, { $: `${item}.id` }, { $: 'ask.to' }] },
+              },
+              children: ['Dismiss'],
+            },
+          ],
+        },
+      ],
+    },
+  ]);
+
 const card = (item: string, next: string | undefined): SchemaNode => ({
   type: 'Card',
   props: {
@@ -831,6 +881,7 @@ const card = (item: string, next: string | undefined): SchemaNode => ({
         },
       ],
     },
+    suggestedMove(item),
     {
       type: 'Row',
       props: { gap: '100', ay: 'center', wrap: true },
@@ -948,11 +999,11 @@ const field2 = (label: string, value: SchemaNode): SchemaNode => ({
 const MOVES = (item: string) =>
   `(workflows.moves['${FLOW}'][${item}.id] ? workflows.moves['${FLOW}'][${item}.id] : [])`;
 
-/** The five steps as a row of buttons: the one it is on is filled, any other moves it there. */
+/** The five steps, and Dropped, as a row of buttons: the one it is on is filled, any other moves it there. */
 const stepper = (item: string): SchemaNode => ({
   type: 'Row',
   props: { gap: '100', wrap: false, overflowX: 'auto' },
-  children: STEPS.map((step) => ({
+  children: [...STEPS, DROPPED].map((step) => ({
     type: 'we-button',
     props: {
       variant: { $: `${NO_STEP(item)} == '${step}' ? 'solid' : 'outline'` },

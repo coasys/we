@@ -35,8 +35,16 @@ type can carry, read by the sidebar, the shape page, pickers and kind labels thr
 
 ## Flow
 
-**Work**: Backlog, Ready, Doing, Review, Done. Moves: Make ready, Start, Ask for review, Finish, and Send back
-(Review to Doing). A work item with no step yet reads as Backlog.
+**Work**: Backlog, Ready, Doing, Review, Done, and Dropped. Moves: Make ready, Start, Ask for review, Finish, and Send back
+(Review to Doing). Work that will not be done goes to Dropped: **Drop** is a move from Backlog, Ready, Doing and
+Review, and it asks for nothing first (no `requires`), so one press, or one accepted suggestion, is enough. Done and
+Dropped are where work ends. Dropped is not a step: it has no column on the Board, and dropped work leaves the
+Backlog and the "done" counts of its goals. A work item with no step yet reads as Backlog.
+
+A conversation can suggest dropping work. That is an ordinary move proposal whose proposer does not vote
+(`ad4m://flow/proposer_abstains`), with the reason as its rationale, so it waits until a person accepts it. The
+Board card says "Suggested: move to Dropped", gives the reason, and offers **Accept** (asks for the same move) and
+**Dismiss** (a vote against it).
 
 ## Views
 
@@ -53,7 +61,7 @@ The sidebar lists each under its shape in Social DNA ("Goal", "Work item"). See 
 
 - **Goals** the goals as an outline with progress ("2 of 15 done") rolled up to each goal. **New goal** makes a
   goal at the top; **Add a smaller goal** and **Add work item** on a goal make one under it.
-- **Backlog** the work not done, in rank order, each with its link. **New work item** adds one, under no goal.
+- **Backlog** the work not done or dropped, in rank order, each with its link. **New work item** adds one, under no goal.
 - **Board** one column for each step, a card for each work item. **New work item** sits in the Backlog column.
   Where nothing exists yet, each page says what to do in one line.
 - **Goal** one goal: where it sits, how far it is, the work directly under it and the smaller goals

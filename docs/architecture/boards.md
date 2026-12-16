@@ -428,6 +428,19 @@ property by property, standing where it would have started until the move happen
 is given offers only the states that ask for nothing. This covers this app's Keep and its passes; another
 app's accept is unguarded, as `peers` enforcement says.
 
+**A suggestion to remove a record is answered with the same two calls.** A pass may suggest deleting a record
+that exists (`kind: 'remove'`, with the model's reason). It deletes nothing by itself: Remove is the
+backend's `accept`, which deletes the record and its links, and Keep is `reject`, which leaves the record.
+Neither is asked property by property, and it stages no values, so the move guard above has nothing to
+guard. The Interpretation panel, the inspector and a canvas card each say "Suggested: remove", give the
+reason and offer Remove and Keep; on a canvas the card stays whole with a red edge rather than fading, as
+it is still the record.
+
+**A move a conversation suggests waits on the card.** A card whose workflow has a waiting move that nobody
+asked for (no `approvers`; see `workflows.md`) says "Suggested: move to …" with the reason, and offers
+Accept (the same `workflows.move` the drop makes) and Dismiss (`workflows.reject`, the viewer's vote against
+it, after which that card stops offering it to them). The project-management Board does this on its cards.
+
 **Undoing a move is a move.** A task's move is undone by asking for the move back through `workflows.move`,
 never by writing the old state: a raw write of `status` back into a state that asks for agreement is
 refused like any other, and one into a state that asks for nothing changes a field nobody reads while

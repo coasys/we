@@ -1586,7 +1586,7 @@ describe('staged suggestions', () => {
   });
 
   function interpreterWith(
-    staged: Array<{ id: string; kind: string; entity?: string; values: Record<string, unknown> }>,
+    staged: Array<{ id: string; kind: string; entity?: string; reason?: string; values: Record<string, unknown> }>,
     proposed: string[] = staged.map((s) => s.id),
   ) {
     const resolved: Array<{ action: 'accept' | 'reject'; id: string }> = [];
@@ -1718,6 +1718,63 @@ describe('staged suggestions', () => {
 
     expect(i.resolved).toEqual([{ action: 'reject', id: 'task-1' }]);
     expect(h.store.proposals()).toEqual([]);
+  });
+
+  describe('a suggested removal', () => {
+    const staged = [
+      { id: 'task-1', kind: 'remove', entity: 'TaskBlock', reason: 'Said to be a duplicate.', values: {} },
+      { id: 'task-2', kind: 'update', entity: 'TaskBlock', values: { title: 'Two' } },
+      { id: 'task-3', kind: 'create', entity: 'TaskBlock', values: { title: 'Three' } },
+    ];
+
+    async function setup(connections?: (id: string) => Promise<unknown>) {
+      const i = interpreterWith(staged);
+      const h = harness(inCall, {
+        interpretation: connections ? { ...i.port, connections } : i.port,
+        records: { remove: async () => undefined },
+      });
+      await h.say('hello');
+      await h.store.interpret();
+      return { i, h };
+    }
+
+    it('is listed with its kind and the reason, among the other suggestions', async () => {
+      const { h } = await setup();
+
+      const removal = h.store.proposals().find((p) => p.id === 'task-1');
+
+      expect(removal).toMatchObject({ kind: 'remove', entity: 'TaskBlock', reason: 'Said to be a duplicate.' });
+      expect(h.store.proposals().find((p) => p.id === 'task-3')?.reason).toBe('');
+    });
+
+    it('is told apart from a change or a new record by removalIds', async () => {
+      const { h } = await setup();
+
+      expect(h.store.removalIds()).toEqual(['task-1']);
+      expect(h.store.changedIds()).toEqual(['task-2']);
+    });
+
+    it('is accepted with the backend accept, which deletes the record', async () => {
+      const { i, h } = await setup();
+
+      await h.store.acceptProposal('task-1');
+
+      expect(i.resolved).toEqual([{ action: 'accept', id: 'task-1' }]);
+      expect(h.store.removalIds()).toEqual([]);
+    });
+
+    it('is rejected with the backend reject, which keeps the record, and asks nothing about connections', async () => {
+      // Keeping a record discards nothing, so the connections that join it are not a question.
+      const { i, h } = await setup(async () => ({
+        ends: [],
+        connections: [{ id: 'link-9', entity: 'Relationship' }],
+      }));
+
+      await h.store.rejectProposal('task-1');
+
+      expect(h.store.tiedDecision()).toBeNull();
+      expect(i.resolved).toEqual([{ action: 'reject', id: 'task-1' }]);
+    });
   });
 
   /*

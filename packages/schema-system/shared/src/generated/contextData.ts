@@ -5427,7 +5427,7 @@ export const contextData: ContextData = {
         {
           name: 'pendingProposals',
           kind: 'state',
-          doc: 'The same suggestions as rows — { id, kind, entity, fields, summary }.',
+          doc: 'The same suggestions as rows — { id, kind, reason, entity, fields, summary }.',
         },
         {
           name: 'proposalDraft',
@@ -5473,6 +5473,7 @@ export const contextData: ContextData = {
           ambient: true,
         },
         { name: 'rejectProposal', kind: 'action', doc: 'Drops a suggestion.' },
+        { name: 'removalIds', kind: 'state', doc: 'Agreed records a pass suggests removing, by id.' },
         {
           name: 'reply',
           kind: 'action',

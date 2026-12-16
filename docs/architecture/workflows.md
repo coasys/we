@@ -40,6 +40,13 @@ backend enforces it:
   the record. The in-memory engine judges every rule form and declares the `consensus` level; the graph
   backend's adapter keeps a vote against as a link the voter signs beside the flow's accepts, and declares only
   counts, so it refuses a definition with any other rule.
+- **A move a conversation suggests** is an ordinary proposal, its rationale the reason, with one more link
+  the proposer signs (`ad4m://flow/proposer_abstains`): the proposer casts no vote. The graph backend's
+  adapter reads that mark, so the move reads as waiting with no `approvers`, and it stays so until a person
+  accepts it (`move` into the same state, or an accept) or votes against it (`reject`). A card or a view
+  draws a waiting move with no approvers as a suggestion ("Suggested: move to …", with `note` the reason,
+  Accept and Dismiss) rather than as an ask. The project-management bundle's Dropped state is reached this
+  way.
 - **A final state may call a declared operation** (`onComplete: { call, args }`, the `completion`
   level). When an ask agrees the move into it, the engine asks the policy whether that person may
   complete the run (`<workflow>.complete`), then runs the operation as them through

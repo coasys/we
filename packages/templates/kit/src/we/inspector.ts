@@ -16,7 +16,7 @@ import { involvementToggle } from './involvementToggle.ts';
 import { linkedRecords } from './linkedRecords.ts';
 import { signalDisplay } from './signalDisplay.ts';
 import { newSignalTypeButton } from './signalTypeForm.ts';
-import { answerButton, suggestedChanges, UNCONFIRMED } from './suggestions.ts';
+import { answerButton, suggestedChanges, suggestedRemoval, UNCONFIRMED } from './suggestions.ts';
 import { workflowsSection } from './workflows.ts';
 
 /**
@@ -1825,6 +1825,8 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                         },
                       },
                       suggestedChanges({ record: 'row', collapseAfter: 6 }),
+                      // A record the pass suggests deleting: Remove deletes it, Keep leaves it as it is.
+                      suggestedRemoval({ record: 'row' }),
                       /*
                       Reading, or editing — the same fields, as values or as controls.
 

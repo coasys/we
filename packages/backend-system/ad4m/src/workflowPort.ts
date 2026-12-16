@@ -127,6 +127,12 @@ const ACCEPTED_BY = 'ad4m://acceptedBy';
  */
 const REJECTED_BY = 'we://flow/rejected_by';
 const ABSTAINED_BY = 'we://flow/abstained_by';
+/**
+ * The executor's own mark: the proposer signed the proposal and casts no vote on it. A move a
+ * conversation suggests is written this way, so it waits for a person rather than counting the
+ * agent that proposed it.
+ */
+const PROPOSER_ABSTAINS = 'ad4m://flow/proposer_abstains';
 /** The engine's name for the record a run is about, substituted where a rule or guard is read. */
 const BASE = '$flow.base';
 /**
@@ -524,12 +530,19 @@ export async function readProposals(perspective: PerspectiveProxy, runs: readonl
   // One read for every vote at once, and one for what settled on every run with proposals — the
   // executor keeps settled proposals per agent, so there is no link to read instead.
   const runsWithProposals = [...new Set(mine.map((row) => row.flowInstance))];
-  const [votes, fired, against, abstained] = await Promise.all([
+  const [votes, fired, against, abstained, abstaining] = await Promise.all([
     perspective.get(new LinkQuery({ predicate: ACCEPTED_BY })),
     readFired(perspective, runsWithProposals),
     perspective.get(new LinkQuery({ predicate: REJECTED_BY })),
     perspective.get(new LinkQuery({ predicate: ABSTAINED_BY })),
+    perspective.get(new LinkQuery({ predicate: PROPOSER_ABSTAINS })),
   ]);
+  // Only the proposer's own signature on the mark counts, as the engine reads it.
+  const proposerAbstains = new Set(
+    abstaining
+      .filter((link) => (link.proof as { valid?: boolean } | undefined)?.valid !== false)
+      .map((link) => `${link.data.source}|${link.author}`),
+  );
   // Votes against and abstentions, each counting only when its voter signed it, as an accept does.
   const signedBy = (links: typeof votes) => {
     const out = new Map<string, string[]>();
@@ -563,7 +576,12 @@ export async function readProposals(perspective: PerspectiveProxy, runs: readonl
       from: row.fromState,
       to: row.toState,
       proposer: row.proposer,
-      voters: [row.proposer, ...(votersOf.get(row.id) ?? []).filter((did) => did !== row.proposer)],
+      // The proposer asked for the move unless it signed that it does not vote; then its own accept,
+      // if it gives one, still counts.
+      voters: [
+        ...(proposerAbstains.has(`${row.id}|${row.proposer}`) ? [] : [row.proposer]),
+        ...(votersOf.get(row.id) ?? []).filter((did) => did !== row.proposer),
+      ],
       ...(rejectersOf.get(row.id) ? { rejecters: rejectersOf.get(row.id) } : {}),
       ...(abstainersOf.get(row.id) ? { abstainers: abstainersOf.get(row.id) } : {}),
       ...(row.rationale ? { rationale: row.rationale } : {}),

@@ -4606,7 +4606,9 @@
             "needs": 2,
             "mine": true,
             "canApprove": false,
-            "approverKind": "reviewer"
+            "approverKind": "reviewer",
+            "suggested": false,
+            "note": ""
           }
         },
         "awaiting": [],
@@ -4759,7 +4761,9 @@
             "needs": 2,
             "mine": false,
             "canApprove": true,
-            "approverKind": ""
+            "approverKind": "",
+            "suggested": false,
+            "note": ""
           }
         },
         "awaiting": ["t:1"],

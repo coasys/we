@@ -232,6 +232,12 @@ export interface CanvasSeedOptions {
    */
   changed?: string[];
   /**
+   * Record ids that are agreed and that a pass **suggests deleting**. Read onto the matching node's
+   * data as `removing: true`. Its own flag, apart from `pending` and `changed`: the record is whole
+   * and stays so until a person accepts the removal, and the card has to say what is being asked.
+   */
+  removing?: string[];
+  /**
    * Record ids to leave off the canvas altogether — no card, and no line to or from one. A
    * connection's own id here leaves off that one line.
    *
@@ -496,7 +502,7 @@ export function canvasSeed(): SeedSource {
       hidden type is never asked for, so putting a kind away really does change which records the
       canvas is made of.
     */
-    refreshOptions: ['pending', 'changed', 'hidden', 'weigh', 'hideWhere'],
+    refreshOptions: ['pending', 'changed', 'removing', 'hidden', 'weigh', 'hideWhere'],
     /*
       Applied to answers already on the cards — see `derive` below. A reader re-weighing voices with a
       slider changes these many times a second, and none of it needs a read.
@@ -607,6 +613,7 @@ export function canvasSeed(): SeedSource {
         new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string' && id !== '') : []);
       const pending = idSet(options.pending);
       const changed = idSet(options.changed);
+      const removing = idSet(options.removing);
       /** Left off entirely — see `hidden` in the options. */
       const hidden = idSet(options.hidden);
       /** Types left off entirely — see `hiddenTypes`. */
@@ -960,6 +967,7 @@ export function canvasSeed(): SeedSource {
           // a value a rule could accidentally match on.
           ...(typeof row.id === 'string' && pending.has(row.id) ? { pending: true } : {}),
           ...(typeof row.id === 'string' && changed.has(row.id) ? { changed: true } : {}),
+          ...(typeof row.id === 'string' && removing.has(row.id) ? { removing: true } : {}),
           ...(originOf(row) ? { origin: originOf(row)! } : {}),
           ...(idAt(row, options.madeBy) ? { madeBy: idAt(row, options.madeBy)! } : {}),
           ...(at ? { ...at.style, x: at.x, y: at.y } : {}),
@@ -1310,6 +1318,7 @@ export function canvasSeed(): SeedSource {
               ...countsOf(row),
               ...(pending.has(id) ? { pending: true } : {}),
               ...(changed.has(id) ? { changed: true } : {}),
+              ...(removing.has(id) ? { removing: true } : {}),
               ...(routeFor.get(id) ?? {}),
             },
             // Keeps the record reachable, exactly as the reified expander does: clicking the line

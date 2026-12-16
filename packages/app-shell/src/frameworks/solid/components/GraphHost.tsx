@@ -211,6 +211,7 @@ function RecordCard(props: { node: GraphNode }) {
     lines: [],
     prose: [],
     pending: false,
+    removing: false,
     generated: false,
     signals: 0,
     responses: 0,

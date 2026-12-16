@@ -27,7 +27,7 @@
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
-import { CHANGED, UNCONFIRMED } from './suggestions.ts';
+import { CHANGED, REMOVING, UNCONFIRMED } from './suggestions.ts';
 
 /** The kinds of record extraction can make — what an unplaced card on a canvas can be. */
 export const INTERPRETABLE = 'recordTypes.interpretable';
@@ -88,6 +88,8 @@ export function canvasSeedOptions({ canvas, members, also }: CanvasSeedOptions):
     */
     pending: { $: UNCONFIRMED },
     changed: { $: CHANGED },
+    // Agreed cards a pass suggests deleting: marked, answered Remove or Keep, and left whole.
+    removing: { $: REMOVING },
     // Reactions and replies each card has collected, carried in the reads the seed already makes.
     counts: ['signals', 'responses'],
     limit: CANVAS_CARDS_PER_KIND,
@@ -128,6 +130,8 @@ export const SUGGESTION_STYLES = [
     style: { opacity: 0.5, borderStyle: 'dashed', borderColor: 'border-strong', borderWidth: 2 },
   },
   { when: { 'data.changed': true }, style: { borderColor: 'warning-text', borderWidth: 2 } },
+  // A card suggested for removal stays whole and says so with a red edge: it is still the record.
+  { when: { 'data.removing': true }, style: { borderColor: 'danger-text', borderWidth: 2 } },
 ];
 
 /** How faint what is out of focus is drawn: there to keep one's bearings by, and clearly not the point. */
@@ -510,6 +514,9 @@ export function canvasEditing({
       { id: 'accept', icon: 'check', title: 'Accept', when: { 'data.pending': true }, tone: 'positive' },
       { id: 'reject', icon: 'x', title: 'Reject', when: { 'data.pending': true }, tone: 'danger' },
       { id: 'review', icon: 'pencil-simple-line', title: 'Review pending change', when: { 'data.changed': true } },
+      // A suggested removal: Remove deletes the record, Keep drops the suggestion.
+      { id: 'removeRecord', icon: 'trash', title: 'Remove', when: { 'data.removing': true }, tone: 'danger' },
+      { id: 'keepRecord', icon: 'check', title: 'Keep', when: { 'data.removing': true }, tone: 'positive' },
       {
         id: 'color',
         control: 'color',
@@ -555,6 +562,19 @@ export function canvasEditing({
       {
         $if: {
           condition: { $: "event.action == 'reject'" },
+          then: { $invoke: 'modules.transcribe.rejectProposal', args: [{ $: 'event.recordId' }] },
+        },
+      },
+      // The two answers to a suggested removal: the same accept and reject, which delete or keep the record.
+      {
+        $if: {
+          condition: { $: "event.action == 'removeRecord'" },
+          then: { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'event.recordId' }] },
+        },
+      },
+      {
+        $if: {
+          condition: { $: "event.action == 'keepRecord'" },
           then: { $invoke: 'modules.transcribe.rejectProposal', args: [{ $: 'event.recordId' }] },
         },
       },
