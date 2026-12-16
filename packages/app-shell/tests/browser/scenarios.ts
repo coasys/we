@@ -13,8 +13,8 @@ import { ToastContainer, toastService } from '@we/components/solid';
 import { type CaptureItem, createCaptureStore, indexedDbStorage } from '@we/module-capture';
 import { feedView } from '@we/module-feed';
 import { GRAPH_LIBRARY_PARTS } from '@we/module-graph';
-import { markAction, markState } from '@we/module-shared';
-import { transcriptLines } from '@we/module-transcribe';
+import { markAction, markState, memberKind } from '@we/module-shared';
+import { createTranscribeStore, interpretationTargets, transcriptLines } from '@we/module-transcribe';
 import { LIBRARY_PARTS, ringChart, sampleActivity, sampleRoadmap, sampleTimeline, seasonsWheel } from '@we/module-vis';
 import {
   cardFace,
@@ -1328,6 +1328,75 @@ function captureStore() {
 }
 
 const PARENT = { parent: { id: 'thread-1', relation: 'children' } };
+
+/*
+  The interpretation panel's chips over the transcribe module's real store, with a host that answers
+  the way the app's does: a press shows at once, and the write lands a moment later with the list
+  read back whole. Only the host is stood in for — the list, the optimistic change and the late
+  landing — so what the case sees is the store's rows, the schema's grouping and the renderer's
+  keeping of a chip.
+*/
+const INTERPRET_OFFERED = ['TaskBlock', 'EventBlock', 'NoteBlock', 'Sighting', 'Species'];
+const INTERPRET_BUNDLES = [
+  { id: 'field-guide', name: 'Field Guide', icon: 'binoculars', shapes: ['Sighting', 'Species'] },
+  { id: 'events', name: 'Events', icon: 'calendar', shapes: ['EventBlock'] },
+];
+
+function interpretTargetsScenario(): Scenario {
+  const [on, setOn] = createSignal<readonly string[]>(['TaskBlock', 'Sighting']);
+  const interpretation = {
+    available: () => true,
+    targetsLoaded: () => true,
+    targets: () => INTERPRET_OFFERED.map((entity) => ({ entity, selected: on().includes(entity) })),
+    setTarget: async (_collection: string, entity: string | readonly string[], want: boolean) => {
+      const names = typeof entity === 'string' ? [entity] : [...entity];
+      // Shown at once, each press on the one before it, as the host does.
+      setOn((now) =>
+        want ? [...now, ...names.filter((n) => !now.includes(n))] : now.filter((n) => !names.includes(n)),
+      );
+      // The write lands later and the list is read back whole.
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      setOn((now) => [...now]);
+    },
+  };
+  const store = createTranscribeStore({
+    signal: <T>(value: T) => {
+      const [read, write] = createSignal<T>(value, { equals: false });
+      return [read, (next: T) => write(() => next)] as const;
+    },
+    effect: () => {},
+    state: markState,
+    action: markAction,
+    onDispose: () => {},
+    settings: () => ({}),
+    selfId: () => 'did:me',
+    selfIds: () => ['did:me'],
+    notify: () => {},
+    datasetUri: () => 'harness-space',
+    kernels: {
+      media: { input: () => null },
+      presence: { peers: () => [], setActivity: () => {}, clearActivity: () => {} },
+      records: {},
+      interpretation,
+    },
+  } as never);
+  // As the template bag draws a store: a state member reads as its value, an action stays callable.
+  const bagged: Record<string, unknown> = {};
+  for (const [key, member] of Object.entries(store as Record<string, unknown>))
+    if (memberKind(member) === 'state')
+      Object.defineProperty(bagged, key, { enumerable: true, get: () => (member as () => unknown)() });
+    else bagged[key] = member;
+  return {
+    node: { type: 'Column', props: { p: '400', bg: 'page', maxWidth: '420px' }, children: [interpretationTargets] },
+    tables: {},
+    stores: {
+      modules: { transcribe: bagged },
+      spaceStore: { mutedDids: [], currentSpace: { id: 'space-1', root: 'col-1' }, members: [] },
+      policyStore: { canAdministerCurrentSpace: true },
+      bundleStore: { installed: INTERPRET_BUNDLES },
+    },
+  };
+}
 
 const captureBarScenario = (): Scenario => ({
   node: {
@@ -4931,6 +5000,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'ds:animated-icons': animatedIcons,
   'arkhive:cards': arkhiveCards,
   'capture:bar': captureBarScenario,
+  'interpret:targets': interpretTargetsScenario,
   'capture:uses': captureBarUses,
   'vis:charts': visCharts,
   'vis:library': visLibrary,
