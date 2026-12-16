@@ -84,6 +84,10 @@ export interface ModuleHostServices {
    * Forwarded to a module as `showCallOnScreen`; see there for when it writes.
    */
   showCallOnScreen?: (recordId: string, datasetUri: string | null) => void;
+  /** The call whose own page is on screen, if any. Forwarded as `callPageOnScreen`. */
+  callPageOnScreen?: () => string | null;
+  /** Go to a call's own page, switching space if need be. Forwarded as `showCallPage`. */
+  showCallPage?: (recordId: string, datasetUri: string | null) => void;
   /**
    * Go to the page of the space on screen that draws a module's part, answering whether there was
    * one — bound by the store that holds the address. Forwarded as `showPart`; see there.
@@ -96,7 +100,7 @@ export interface ModuleHostServices {
   ephemeral?: EphemeralPort;
   presence?: {
     peers: () => Peer[];
-    setActivity: (activity: Activity) => void;
+    setActivity: (activity: Activity, options?: { pins?: boolean }) => void;
     clearActivity: (type: string, id?: string) => void;
   };
   /**
@@ -472,7 +476,7 @@ export function createModuleStoreDeps(
         for the life of the session, so it never sent a cursor at all.
       */
       peers: tracked(() => services.presence?.peers() ?? []),
-      setActivity: (activity) => services.presence?.setActivity(activity),
+      setActivity: (activity, options) => services.presence?.setActivity(activity, options),
       clearActivity: (type, id) => services.presence?.clearActivity(type, id),
     },
 
@@ -770,6 +774,8 @@ export function createModuleStoreDeps(
     spaceRoot: tracked(() => services.spaceRoot?.() ?? ''),
     callOnScreen: tracked(() => services.callOnScreen?.() ?? null),
     showCallOnScreen: (recordId, datasetUri) => services.showCallOnScreen?.(recordId, datasetUri),
+    callPageOnScreen: tracked(() => services.callPageOnScreen?.() ?? null),
+    showCallPage: (recordId, datasetUri) => services.showCallPage?.(recordId, datasetUri),
     showPart: (part) => services.showPart?.(part) ?? false,
     datasetRefKey: tracked(() => services.datasetRefKey?.() ?? ''),
     selfId: tracked(() => services.selfId?.() ?? null),

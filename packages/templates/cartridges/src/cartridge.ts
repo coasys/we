@@ -123,13 +123,30 @@ export function toFixture(cartridge: Cartridge): Fixture {
 export function shape(
   name: string,
   options: {
+    /** What people call the type, when its class name is not the word (`display.label`). */
+    label?: string;
     icon: string;
     description: string;
     hint?: string;
     title?: string;
     summary?: string;
+    /** A model may mint records of this class from a call. */
+    extractable?: boolean;
+    /** A member that sets its own `predicate` keeps it; the others are minted under the namespace. */
     properties: Record<string, Record<string, unknown>>;
-    relations?: Record<string, { target: string; cardinality: 'one' | 'many' }>;
+    relations?: Record<
+      string,
+      {
+        target: string;
+        cardinality: 'one' | 'many';
+        predicate?: string;
+        /** The targets are this record's parts: the one containment WE's trees follow. */
+        containment?: boolean;
+        ordered?: boolean;
+        polymorphic?: boolean;
+        interpretationHint?: string;
+      }
+    >;
     /** Records of this shape are never edited or deleted once written — see `EntitySchema.appendOnly`. */
     appendOnly?: boolean;
   },
@@ -138,7 +155,11 @@ export function shape(
   const snake = (member: string) => member.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
   const withPredicate = <T extends Record<string, unknown>>(members: Record<string, T>) =>
     Object.fromEntries(
-      Object.entries(members).map(([member, spec]) => [member, { ...spec, predicate: `${base}/${snake(member)}` }]),
+      Object.entries(members).map(([member, spec]) => [
+        member,
+        // Containment has one predicate on every backend, which the manifest adds itself.
+        spec.containment ? { ...spec } : { predicate: `${base}/${snake(member)}`, ...spec },
+      ]),
     );
   return {
     name,
@@ -150,11 +171,18 @@ export function shape(
         [name]: {
           extends: 'WeNode',
           ...(options.hint ? { interpretationHint: options.hint } : {}),
+          ...(options.extractable ? { extractable: true } : {}),
           ...(options.appendOnly ? { appendOnly: true } : {}),
           properties: withPredicate(options.properties),
           relations: withPredicate(options.relations ?? {}),
-          ...(options.title
-            ? { display: { title: options.title, ...(options.summary ? { summary: options.summary } : {}) } }
+          ...(options.title || options.label
+            ? {
+                display: {
+                  ...(options.label ? { label: options.label } : {}),
+                  ...(options.title ? { title: options.title } : {}),
+                  ...(options.summary ? { summary: options.summary } : {}),
+                },
+              }
             : {}),
         },
       },
@@ -181,7 +209,7 @@ export function toBundle(cartridge: Cartridge, version = '1.0.0'): Bundle {
  * A template lists everything it names, wherever it comes from, so a section that leaves the app still
  * says what it needs; the cartridge never writes the lists by hand.
  */
-function withNamesListed(bundle: Bundle): Bundle {
+export function withNamesListed(bundle: Bundle): Bundle {
   const sources = mergeNameSources(bundleNameSources(bundle), hostNames(contextData));
   const fill = <T>(template: T): T => withRequiredNames(template, sources);
   return {

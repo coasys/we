@@ -91,12 +91,21 @@ import {
   sameSet,
 } from './cull';
 import { createFocusFollow } from './focusFollow';
-import type { GraphBackdrop, GraphViewProps, NodeAction, NodeBadge, NodeContent } from './GraphView.types';
+import type {
+  GraphBackdrop,
+  GraphPresence,
+  GraphViewProps,
+  NodeAction,
+  NodeBadge,
+  NodeContent,
+} from './GraphView.types';
 import { isRecordAddress } from './recordAddress';
 import { type Grip, HANDLES, resizeBox } from './resize';
 
 /** Matches the engine's own floor, so a drag cannot leave a card the style layer would refuse. */
 const MIN_CARD = 40;
+/** Most faces a card shows for the people on its record; the rest are a count. */
+const PRESENCE_MAX = 3;
 /** Only reached by a card whose style names no size — the engine's defaults, kept in step. */
 const DEFAULT_CARD_WIDTH = 160;
 const DEFAULT_CARD_HEIGHT = 120;
@@ -2251,6 +2260,14 @@ export function GraphView(props: GraphViewProps) {
   }
 
   /** The badge a card's style names, when the host supplies one — see `NodeStyle.badge`. */
+  /** The people on a card's record, or nothing — empty lists are not drawn. */
+  const cardPeople = (nodeId: string): GraphPresence[] | undefined => {
+    const all = props.presence;
+    if (!all) return undefined;
+    const at = parseAddress(nodeId);
+    const people = isRecordAddress(at) && at.id ? all[at.id] : undefined;
+    return people?.length ? people : undefined;
+  };
   const cardBadge = (visual: { badge?: string }): NodeBadge | undefined =>
     visual.badge ? props.host?.nodeBadges?.[visual.badge] : undefined;
 
@@ -4664,6 +4681,32 @@ export function GraphView(props: GraphViewProps) {
                           </we-tooltip>
                         </Show>
                       </div>
+                    </Show>
+                    {/*
+                      The people whose sidebar row is this record, small, on the top-left corner. Only
+                      reads `presence` for this card, so somebody moving redraws two cards' faces and
+                      nothing else.
+                    */}
+                    <Show when={cardPeople(entry.node.id)}>
+                      {(people) => (
+                        <div class="we-graph__presence">
+                          <For each={people().slice(0, PRESENCE_MAX)}>
+                            {(person) => (
+                              <we-avatar
+                                class="we-graph__presence-face"
+                                size="xxs"
+                                title={person.name || 'Someone'}
+                                hash={person.did}
+                                image={person.image}
+                                initials={Array.from((person.name || '').trim())[0]?.toUpperCase() ?? ''}
+                              />
+                            )}
+                          </For>
+                          <Show when={people().length > PRESENCE_MAX}>
+                            <span class="we-graph__presence-count">+{people().length - PRESENCE_MAX}</span>
+                          </Show>
+                        </div>
+                      )}
                     </Show>
                     <Show when={cardBadge(entry.visual)}>
                       {(Badge) => {

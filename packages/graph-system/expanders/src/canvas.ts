@@ -179,6 +179,17 @@ export interface CanvasSeedOptions {
         max?: number;
       };
   /**
+   * Also draw what the canvas's own cards relate to, one hop out, in both directions.
+   *
+   * A canvas over one call's finds is closed on that call, so a find's relation to a goal or a work item
+   * of the space would end nowhere. With this on, every card the canvas draws is asked through all the
+   * relations its class declares (and through what points at it), and the records found that are not
+   * on the canvas yet are drawn as unplaced cards marked `data.neighbour: true`, with the line to the
+   * card that led there. Only one hop: neighbours are not walked from. The call that `members` names is
+   * never one, and neither is a record in `hidden` or of a type in `hiddenTypes`.
+   */
+  neighbours?: boolean;
+  /**
    * Entity holding this canvas's per-type colours, if any — WE passes `TypeStyle`.
    *
    * Read into every node's data as `canvasTypeColor`, for a style rule to pick up. The canvas decides
@@ -638,7 +649,7 @@ export function canvasSeed(): SeedSource {
         forward pass already declines to walk. The placement's own `node` is a relation in this
         sense too, and likewise left out — it is the canvas's furniture rather than its content.
       */
-      const followRelations = Boolean(options.relations);
+      const followRelations = Boolean(options.relations) || Boolean(options.neighbours);
       const pullChildren =
         followRelations &&
         (options.relations === true ||
@@ -1053,6 +1064,70 @@ export function canvasSeed(): SeedSource {
         round's parents, until a round produces nothing new or `max` is hit. `onCanvas` doubles as
         the visited set, so a loop in the data terminates rather than walking forever.
       */
+      /*
+        One hop of neighbours — see `neighbours`. Taken from the cards drawn so far, before any pull, so
+        what the walk below finds is never itself walked from. Every declared relation, either way: a
+        find's `partOf` goal, a work item that points at it. Drawn as unplaced cards, flagged so a style
+        can mark them as belonging elsewhere.
+      */
+      if (options.neighbours && onCanvas.size) {
+        const members = [...onCanvas].map((id) => ({ id, type: typeOf.get(id)! }));
+        const parentsByType = new Map<string, string[]>();
+        for (const { id, type } of members) parentsByType.set(type, [...(parentsByType.get(type) ?? []), id]);
+        const found: { entity: string; row: Record<string, unknown> }[] = [];
+        const links: RelationLink[] = [];
+        await Promise.all(
+          [...parentsByType.entries()].map(([type, ids]) =>
+            readRelations({
+              context,
+              dataset,
+              type,
+              ids,
+              forward: followed.filter((relation) => relation.holder === type && !hiddenTypes.has(relation.target)),
+              backward: followed.filter((relation) => relation.target === type && !hiddenTypes.has(relation.holder)),
+              include: pullInclude,
+              limit: maxNodes + 1,
+              signal,
+            }).then((answer) => {
+              found.push(...answer.rows);
+              links.push(...answer.links);
+            }),
+          ),
+        );
+        const anchor = options.members?.id;
+        let added = 0;
+        for (const { entity, row } of found.sort((a, b) => String(a.row.id).localeCompare(String(b.row.id)))) {
+          const id = typeof row.id === 'string' ? row.id : undefined;
+          if (!id || onCanvas.has(id) || hidden.has(id) || id === anchor || hiddenTypes.has(entity)) continue;
+          // A call or a canvas is the container being read, not a record the finds relate to.
+          if (entity === 'CollectionBlock' && (row.kind === 'call' || row.kind === 'canvas')) continue;
+          if (added >= maxNodes) {
+            context.warn(`canvas: stopped after ${maxNodes} neighbours — the rest are not drawn.`);
+            break;
+          }
+          const node = rowToNode(
+            row,
+            entity,
+            dataset,
+            shapes.find((s) => s.name === entity),
+            'canvas',
+          );
+          if (!node || seen.has(node.id)) {
+            dropped++;
+            continue;
+          }
+          seen.add(node.id);
+          const data = { ...cardData(entity, row, node), neighbour: true };
+          if (leftOff({ ...node, data })) continue;
+          nodes.push({ ...node, data });
+          onCanvas.add(id);
+          typeOf.set(id, entity);
+          cardRows.set(id, { entity, row });
+          added++;
+        }
+        for (const link of links) addRelationEdge(link);
+      }
+
       if (pullChildren && onCanvas.size) {
         let frontier = [...onCanvas].map((id) => ({ id, type: typeOf.get(id)! }));
         // Found but not yet drawn — the walk's backlog, and all the cap is counting against.

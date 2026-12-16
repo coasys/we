@@ -15,6 +15,8 @@ import { modelLabel } from './shapes/recordDisplay';
 export interface SubjectName {
   title: string;
   entity: string;
+  /** What the entity is called on screen, when the host knows its declaration (`display.label`). */
+  kind?: string;
 }
 
 const MAX_TITLE = 80;
@@ -43,5 +45,5 @@ export function shortIdOf(id: string): string {
 /** What a row calls the subject: its name, else its kind and a short id. */
 export function subjectLabel(subject: SubjectName, record: string): string {
   if (subject.title) return subject.title;
-  return `${subject.entity ? modelLabel(subject.entity) : 'Record'} ${shortIdOf(record)}`.trim();
+  return `${subject.kind || (subject.entity ? modelLabel(subject.entity) : 'Record')} ${shortIdOf(record)}`.trim();
 }

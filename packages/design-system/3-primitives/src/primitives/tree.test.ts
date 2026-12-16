@@ -374,3 +374,67 @@ describe('a tree', () => {
     }
   });
 });
+
+describe('a tree with people on its rows', () => {
+  const rows: Row[] = [
+    ['root', 'Root', [['a', 'Alpha', [['a1', 'Alpha one']], true]], true],
+    ['calls', 'Calls', [['c1', 'Call one']]],
+  ];
+  const ana = { did: 'did:ana', name: 'Ana', image: '', at: 'a' };
+  const ben = { did: 'did:ben', name: 'Ben', image: '', at: 'c1' };
+  const faces = (el: ItemEl, small: boolean) =>
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="face"]')].filter(
+      (f) => f.hasAttribute('data-small') === small,
+    );
+
+  async function withPeople(people: (typeof ana)[]) {
+    const tree = await makeTree(rows);
+    (tree as TreeEl & { presence: unknown }).presence = people;
+    await settle(tree);
+    return tree;
+  }
+
+  it('draws a full face on the row a person is on, named in its tooltip', async () => {
+    const tree = await withPeople([ana]);
+    const [face] = faces(byValue(tree, 'a'), false);
+    expect(face?.title).toBe('Ana');
+    expect(face?.textContent).toBe('A');
+  });
+
+  it('draws a small face on the nearest open row above one folded away', async () => {
+    // c1 sits under the closed Calls row.
+    const tree = await withPeople([ben]);
+    expect(faces(byValue(tree, 'c1'), false)).toHaveLength(0);
+    expect(faces(byValue(tree, 'calls'), true)).toHaveLength(1);
+    expect(faces(byValue(tree, 'calls'), false)).toHaveLength(0);
+  });
+
+  it('moves the small face back to the row when its parent opens', async () => {
+    const tree = await withPeople([ben]);
+    byValue(tree, 'calls').open = true;
+    await settle(tree);
+    expect(faces(byValue(tree, 'c1'), false)).toHaveLength(1);
+    expect(faces(byValue(tree, 'calls'), true)).toHaveLength(0);
+  });
+
+  it('shows three faces and a count for the rest, and ignores a row this tree lacks', async () => {
+    const crowd = ['1', '2', '3', '4', '5'].map((n) => ({ ...ana, did: `did:${n}`, name: `P${n}` }));
+    const tree = await withPeople([...crowd, { ...ana, did: 'did:x', at: 'nowhere' }]);
+    const row = byValue(tree, 'a');
+    expect(faces(row, false)).toHaveLength(3);
+    expect(row.shadowRoot!.querySelector('[part="face-count"]')?.textContent).toBe('+2');
+  });
+
+  it('says where it is when the selection moves, once per value', async () => {
+    const tree = await makeTree(rows);
+    const seen: string[] = [];
+    tree.addEventListener('selectedchange', (e) => seen.push((e as CustomEvent<{ value: string }>).detail.value));
+    tree.selected = 'a';
+    await settle(tree);
+    tree.selected = 'a';
+    await settle(tree);
+    tree.selected = 'calls';
+    await settle(tree);
+    expect(seen).toEqual(['a', 'calls']);
+  });
+});

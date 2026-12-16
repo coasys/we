@@ -1,10 +1,11 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { componentThemeVar, FOCUS_RING } from '@we/tokens';
-import { css, html, unsafeCSS } from 'lit';
+import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
+import { seededFill } from '../shared/seededColor';
 import sharedStyles from '../shared/styles';
 
 /*
@@ -77,6 +78,23 @@ interface RowDrag {
   pointerId: number;
 }
 
+/**
+ * A person to draw on a row: where they are (`at`, a row's value) and how to show them. The tree
+ * puts them on that row, or, where the row is folded away, on the nearest open row above it.
+ */
+export interface TreePerson {
+  did: string;
+  name: string;
+  /** A picture's URL; empty draws the initials. */
+  image: string;
+  at: string;
+}
+
+/** Most faces a row draws; the rest are a count. */
+const MAX_FACES = 3;
+
+const NO_FACES: TreePerson[] = [];
+
 @customElement('we-tree')
 export class Tree extends DesignSystemElement {
   static styles = [sharedStyles, TREE_STYLES];
@@ -104,6 +122,13 @@ export class Tree extends DesignSystemElement {
    * (`TREE_LEAD`). Absent, the caret's width.
    */
   @property({ type: String }) lead = '';
+  /**
+   * Other people, each with the value of the row they are on. A row draws the people on it as a small
+   * stack of faces at its end; a person whose row is folded under a closed row is drawn smaller on the
+   * nearest open row above ("they are in a subpage"). A value no row of this tree has draws nowhere, so
+   * every tree of a sidebar can be given the same list.
+   */
+  @property({ attribute: false }) presence: TreePerson[] = NO_FACES;
 
   /*
     `querySelectorAll` rather than slotted elements: the schema renderer wraps children in
@@ -127,13 +152,24 @@ export class Tree extends DesignSystemElement {
     if (this.lead) this.style.setProperty('--we-tree-lead', this.lead);
     else this.style.removeProperty('--we-tree-lead');
     this.syncItems();
+    // Said when the selection moves — by the address, not only by a press — so a template can report
+    // where this person is. Once at first, too: arriving somewhere is a place.
+    if (changed.has('selected') && this.reported !== this.selected) {
+      this.reported = this.selected;
+      this.dispatchEvent(
+        new CustomEvent('selectedchange', { detail: { value: this.selected }, bubbles: true, composed: true }),
+      );
+    }
   }
+
+  private reported: string | undefined;
 
   connectedCallback() {
     super.connectedCallback();
     this.addEventListener('keydown', this.onKeyDown);
     this.addEventListener('tree-item-select', this.onItemSelect as EventListener);
     this.addEventListener('tree-item-focus', this.onItemFocus as EventListener);
+    this.addEventListener('tree-item-open', this.onItemOpen);
     this.addEventListener('tree-item-drag', this.onItemDrag as EventListener);
     // Items mount after the tree; let them settle, then give exactly one of them the tab stop.
     this.mutations = new MutationObserver(() => this.syncItems());
@@ -145,6 +181,7 @@ export class Tree extends DesignSystemElement {
     this.removeEventListener('keydown', this.onKeyDown);
     this.removeEventListener('tree-item-select', this.onItemSelect as EventListener);
     this.removeEventListener('tree-item-focus', this.onItemFocus as EventListener);
+    this.removeEventListener('tree-item-open', this.onItemOpen);
     this.removeEventListener('tree-item-drag', this.onItemDrag as EventListener);
     this.mutations?.disconnect();
   }
@@ -164,9 +201,39 @@ export class Tree extends DesignSystemElement {
     // The row whose children hold the selected one: its guide draws a little stronger.
     const holder = this.items.find((item) => item.selected)?.parentItem();
     for (const item of this.items) item.scope = item === holder;
+    this.placePeople();
     const stop =
       visible.find((item) => item.value === this.focusedValue) ?? visible.find((item) => item.selected) ?? visible[0];
     for (const item of this.items) item.tabStop = item === stop;
+  }
+
+  /**
+   * Hand each row the people on it, and each open row the people folded under it. One pass over the
+   * rows with the list in a map by value; nothing is read per row beyond what the DOM already holds.
+   */
+  private placePeople() {
+    const here = new Map<TreeItem, TreePerson[]>();
+    const under = new Map<TreeItem, TreePerson[]>();
+    const people = this.presence ?? NO_FACES;
+    if (people.length) {
+      const byValue = new Map<string, TreeItem>();
+      for (const item of this.items)
+        if (!item.heading && item.value && !byValue.has(item.value)) byValue.set(item.value, item);
+      for (const person of people) {
+        let row: TreeItem | null = byValue.get(person.at) ?? null;
+        if (!row) continue;
+        const exact = row.isVisibleInTree();
+        // The nearest row with every ancestor open: the first one up the chain that is on screen.
+        while (row && !row.isVisibleInTree()) row = row.parentItem();
+        if (!row) continue;
+        const map = exact ? here : under;
+        map.set(row, [...(map.get(row) ?? []), person]);
+      }
+    }
+    for (const item of this.items) {
+      item.faces = here.get(item) ?? NO_FACES;
+      item.facesUnder = under.get(item) ?? NO_FACES;
+    }
   }
 
   private onItemSelect = (event: CustomEvent<{ value: string }>) => {
@@ -174,6 +241,11 @@ export class Tree extends DesignSystemElement {
     this.dispatchEvent(
       new CustomEvent('select', { detail: { value: event.detail.value }, bubbles: true, composed: true }),
     );
+  };
+
+  private onItemOpen = (event: Event) => {
+    event.stopPropagation();
+    this.placePeople();
   };
 
   private onItemDrag = (event: CustomEvent<RowDrag>) => {
@@ -443,6 +515,45 @@ const ITEM_STYLES = css`
   :host([caret-at='end']) [part='caret'][data-leaf] {
     display: none;
   }
+  /*
+    The people on a row, at its end and before the caret. Overlapped, each ringed in the row's own
+    surface so two faces read as two. The small ones are people on rows folded away under this one.
+  */
+  [part='people'] {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+  }
+  [part='people'] > * + * {
+    margin-inline-start: -4px;
+  }
+  [part='face'] {
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 8px;
+    font-weight: 600;
+    line-height: 1;
+    overflow: hidden;
+    background-size: cover;
+    background-position: center;
+    box-shadow: 0 0 0 1.5px var(--we-role-surface);
+  }
+  [part='face'][data-small] {
+    width: 10px;
+    height: 10px;
+    font-size: 0;
+    box-shadow: 0 0 0 1px var(--we-role-surface);
+  }
+  [part='face-count'] {
+    font-size: 9px;
+    color: var(--we-role-text-faint);
+    margin-inline-start: 2px;
+  }
   [part='content'] {
     display: flex;
     align-items: center;
@@ -499,6 +610,10 @@ export class TreeItem extends DesignSystemElement {
   @property({ type: Number }) level = 0;
   /** Its children hold the selected row, so its guide is the active scope. Set by the tree. */
   @property({ type: Boolean, reflect: true }) scope = false;
+  /** The people on this row, as the tree places them (`presence`). Set by the tree. */
+  @property({ attribute: false }) faces: TreePerson[] = NO_FACES;
+  /** The people on rows folded away under this one, drawn smaller. Set by the tree. */
+  @property({ attribute: false }) facesUnder: TreePerson[] = NO_FACES;
   /** Where its caret sits, as the tree says (`caret`). Set by the tree. */
   @property({ type: String, reflect: true, attribute: 'caret-at' }) caretAt: 'start' | 'end' = 'start';
 
@@ -545,6 +660,14 @@ export class TreeItem extends DesignSystemElement {
     super.willUpdate?.(changed);
     // Whatever the tree said before the row was made a heading, it is not the selected row.
     if (this.heading && this.selected) this.selected = false;
+  }
+
+  /** A row opening or closing changes which rows are on screen, which the tree places people by. */
+  override updated(changed: Map<PropertyKey, unknown>) {
+    super.updated(changed);
+    if (changed.has('open') && changed.get('open') !== undefined) {
+      this.dispatchEvent(new CustomEvent('tree-item-open', { bubbles: true, composed: true }));
+    }
   }
 
   override connectedCallback() {
@@ -657,6 +780,26 @@ export class TreeItem extends DesignSystemElement {
     );
   };
 
+  /** Up to three faces and a "+N" for the rest. The name is the tooltip, a picture or the initials the face. */
+  private renderPeople(people: TreePerson[], small: boolean) {
+    if (!people.length) return nothing;
+    const shown = people.slice(0, MAX_FACES);
+    const more = people.length - shown.length;
+    return html`<span part="people" ?data-small=${small}>
+      ${shown.map((person) => {
+        const { bg, fg } = seededFill(person.did);
+        const initials = Array.from(person.name.trim())[0]?.toUpperCase() ?? '';
+        const style = person.image
+          ? `background-image: url("${encodeURI(person.image).replace(/"/g, '%22')}")`
+          : `background-color: ${bg}; color: ${fg}`;
+        return html`<span part="face" ?data-small=${small} title=${person.name || 'Someone'} style=${style}
+          >${person.image || small ? '' : initials}</span
+        >`;
+      })}
+      ${more > 0 ? html`<span part="face-count">+${more}</span>` : nothing}
+    </span>`;
+  }
+
   render() {
     const expandable = this.hasChildren();
     // One `base` part around the row and its children, as every primitive draws: it is the box the
@@ -689,6 +832,7 @@ export class TreeItem extends DesignSystemElement {
             </svg>
           </button>
           <span part="content"><slot></slot></span>
+          ${this.renderPeople(this.faces, false)}${this.renderPeople(this.facesUnder, true)}
         </div>
         ${
           /*

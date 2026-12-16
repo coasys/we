@@ -3,7 +3,7 @@ import { emptyNote, MEMBERS } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
 import { exportTranscriptButton, liveDot } from './marks.ts';
-import { callPath, channelPath, personPath, slotTitle, SPACE_SUBJECT, viewSlot } from './paths.ts';
+import { callPath, channelPath, personPath, slotIcon, slotTitle, SPACE_SUBJECT, viewSlot } from './paths.ts';
 import { CALLS, LIVE, SUB_CHANNELS } from './tree.ts';
 
 /**
@@ -127,7 +127,11 @@ const groupPage = (opts: {
   ...(opts.queries ? { $queries: opts.queries } : {}),
   children: [
     // A view chosen for the page's part names the bar, as the page's own name does without one.
-    viewBar([{ label: { $: slotTitle(opts.path.slice(1), `'${opts.title}'`) } }], opts.icon, []),
+    viewBar(
+      [{ label: { $: slotTitle(opts.path.slice(1), `'${opts.title}'`) } }],
+      { $: slotIcon(opts.path.slice(1), `'${opts.icon}'`) },
+      [],
+    ),
     // Each group's page is a view of the whole space, which another can take — a map of the calls,
     // a directory of the people. Keyed by the page's address, which names the group.
     viewSlot(opts.path.slice(1), opts.title, { subject: 'space' }, SPACE_SUBJECT, {
@@ -252,8 +256,21 @@ const peoplePage = groupPage({
   ],
 });
 
+/**
+ * The plan: the part of the space a project-management bundle's views are drawn in — the goals, the
+ * backlog, the board and a work item. Without a view chosen it says where they are, since the views
+ * are the bundle's and a space without the bundle has none.
+ */
+const planPage = groupPage({
+  path: '/plan',
+  title: 'Plan',
+  icon: 'kanban',
+  empty: { when: 'true', note: 'Choose a view of the plan under Social DNA, in the Project management bundle.' },
+  cards: [],
+});
+
 /*
   No page lists the space's shapes, flows, templates or views: the sidebar lists them under Social DNA,
-  and each opens its own page.
+  and each opens its own page. The plan is the one page that is only a slot, for the views of a bundle.
 */
-export const groupRoutes: RouteSchema[] = [channelsPage, callsPage, peoplePage];
+export const groupRoutes: RouteSchema[] = [channelsPage, callsPage, peoplePage, planPage];

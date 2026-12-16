@@ -54,10 +54,19 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - microphones — The microphones this machine has — { deviceId, label, groupId } each. A label is empty until capture has been allowed once.
   - newCallsUseSfu — Whether this space's new calls start on the SFU rather than as a mesh. Running calls keep their own.
   - ongoing — Everyone in any call in the space on screen, as avatar faces { image, hash, initials, did }, whether or not this agent has joined.
+  - pictureStyle — A tile picture's 16:9 box styles.
   - problem — Why the call could not start or a device could not be reached, as a sentence to show, or null.
   - solo — Whether the spotlight has the stage to itself, with everyone else hidden.
+  - stageOnPage — Whether this call's own page is on screen. The page shows the stage, so the floating one is closed.
+  - stageOverflow — The stage grid overflow styles: it scrolls only along the strip, and only when the strip overflows.
+  - stageRows — The stage grid's row tracks while somebody has the spotlight; undefined otherwise.
+  - stageTemplate — The stage grid's column tracks while somebody has the spotlight; undefined otherwise.
   - switchingTopology — Whether this call is reconnecting everyone onto another topology, after somebody switched it.
+  - tileCells — Each tile's grid cell styles, by tile id.
+  - tileFaces — Each participant's face (picture, hash, name), by tile id.
+  - tilePins — Each tile's picture box styles, by tile id; the spotlight's is pinned while the strip scrolls.
   - tiles — One entry per participant in the call — { id, did, stream, isSelf } — changing only when somebody joins, leaves or their stream changes.
+  - tilesHidden — Whether the pictures are hidden in the stage (the "Video" menu line is off).
   - tileStates — Each participant's volatile flags by id — muted, camera, screen, connection, focused, hasPicture, plus retrying, attempts and transport for how the connection is faring — looked up with find() so a tile never remounts.
   - topology — Whether this call runs through the SFU relay ('sfu') or the peer-to-peer mesh ('mesh').
   - topologySwitchedBy — The DID of whoever switched this call to its topology by hand, or null if it runs on the one it started with.
@@ -82,13 +91,15 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - setCallConfigField — Write one field of the call config.
   - setDevice — Use a different microphone or camera; an empty id means whatever the system offers.
   - setNewCallsUseSfu — Make this space's new calls start on the SFU (true) or as a mesh (false). Running calls are not touched.
+  - setStageBox — Report the stage grid's measured { width, height }.
   - startCall — Start a new call in the space on screen, optionally about the record whose id is given; resolves once joined.
   - switchTopology — Switch this call to 'mesh' or 'sfu' for everyone in it, for this call only. Everyone reconnects at once.
   - toggleAudio — Mute or unmute this agent’s microphone.
   - toggleScreenShare — Start or stop sharing this agent’s screen; sharing replaces the camera until it stops.
   - toggleSolo — Hide everyone but the spotlight, or bring them back; does nothing while nobody is focused.
+  - toggleStage — Hide or show the pictures in the stage (the "Video" menu line). The controls stay.
   - toggleVideo — Turn this agent’s camera on or off, reporting through problem when it is refused.
-- Parts: `call.anchoredCallButton` (needs node — the record the call is about — anything with an id), `call.continueCallButton`, `call.renameCallButton` (subject: navigation.params.call ? navigation.params.call : modules.call.callRecordId), `call.deviceSettings`, `call.startCallButton`, `call.tile` (needs tile — the participant to show — one of modules.call.tiles)
+- Parts: `call.anchoredCallButton` (needs node — the record the call is about — anything with an id), `call.continueCallButton`, `call.renameCallButton` (subject: navigation.params.call ? navigation.params.call : modules.call.callRecordId), `call.deviceSettings`, `call.startCallButton`, `call.stage`, `call.tile` (needs tile — the participant to show — one of modules.call.tiles)
 - Panels (`meta.panels[].dock`): `stage` "Call" (module-owned openness)
 - Presence activities: `call` { id: string, anchor: object, media: object, record: string, continued: boolean, topology: object }
 
@@ -190,7 +201,7 @@ Needs: kernels records, presence, media, transcription, interpretation; permissi
   - toggle — Starts or stops recording this agent’s microphone into the call, and opens the transcript when starting.
   - toggleAutoInterpret — Turns automatic interpretation on or off for one collection, for everyone in it; defaults to the live call.
   - toggleInterpretationTarget — Includes or excludes one model from what a call interprets, for everyone in it; defaults to the live call.
-- Parts: `transcribe.transcriptFeed` (subject: navigation.params.call ? navigation.params.call : modules.transcribe.collectionId), `transcribe.transcriptLines` (subject: modules.transcribe.collectionId), `transcribe.transcriptComposer`, `transcribe.captureMeter`, `transcribe.captureStatus`, `transcribe.coverage`, `transcribe.interpretationTargets`, `transcribe.pendingUtterance`
+- Parts: `transcribe.transcriptFeed` (subject: navigation.params.call ? navigation.params.call : modules.transcribe.collectionId), `transcribe.transcriptLines` (subject: modules.transcribe.collectionId), `transcribe.transcriptComposer`, `transcribe.captureMeter`, `transcribe.captureStatus`, `transcribe.coverage`, `transcribe.interpretationTargets`, `transcribe.interpretation`, `transcribe.pendingUtterance`
 - Panels (`meta.panels[].dock`): `transcript` "Transcript" (module-owned openness), `interpretation` "Interpretation" (module-owned openness)
 - Settings: `recordCalls` (boolean; deployment, agent, space, agent-in-space) — Record calls automatically; `timelineOrder` (enum; agent) — Newest messages
 - Presence activities: `transcribe` { id: string, recording: boolean, anchor: object, collection: string }
@@ -255,12 +266,18 @@ Needs: kernels presence, ephemeral, view.
   - faces — One entry per cursor on screen — { did, name, image }.
   - following — Whether this agent is following somebody’s screen.
   - followingName — The name of whoever this agent is following.
+  - mockPeopleCount — How many mock people are here — development builds only.
+  - peopleAt — Each other person here with the sidebar row they are on — { did, name, image, at }.
+  - peopleOnRecords — Record id to the people whose sidebar row is that record — { did, name, image }[] each.
   - problem — Why something could not be done, as a sentence to show, or empty.
   - watching — How many other people here have live cursors on.
 - Actions (`{ "$invoke": "modules.live.<name>" }`):
+  - addMockPeople — Add mock people: faces on sidebar rows and canvas cards, and pointers on a canvas. Local only; development builds only.
   - dismissProblem — Dismiss the problem message.
   - follow — Follow whoever has the wheel.
   - releaseWheel — Give up the wheel.
+  - removeMockPeople — Remove every mock person.
+  - setWhere — Say which sidebar row this agent is on (its value), or clear it with an empty string. Others see a face there.
   - takeWheel — Take the wheel, so anybody who opts in follows this screen.
   - toggleCursors — Share this agent’s pointer and show other people’s, or stop.
   - toggleFollow — Follow whoever has the wheel, or stop — whichever this press means.
@@ -268,7 +285,7 @@ Needs: kernels presence, ephemeral, view.
   - unfollow — Stop following.
 - Parts: `live.cursorToggle`, `live.wheelButton`, `live.driverStrip`
 - Settings: `cursors` (boolean; deployment, agent, space, agent-in-space) — Live cursors; `driving` (boolean; deployment, space) — Driving; `cursorsOnArrival` (boolean; deployment) — Cursors on arrival; `trails` (boolean; deployment) — Cursor trails
-- Presence activities: `live` { cursors: boolean }; `driving` { since: number }; `following` { id: string }
+- Presence activities: `live` { cursors: boolean }; `driving` { since: number }; `following` { id: string }; `where` { at: string }
 
 ### Pocket (`pocket`) — the agent’s, not a space’s
 Keep things from any space — posts, people, spaces — in a panel that follows you.
