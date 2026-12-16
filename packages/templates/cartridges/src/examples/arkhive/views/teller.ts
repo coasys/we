@@ -9,6 +9,10 @@ import { NOW } from '../mementer.ts';
 import { chip, goTo, GUTTER, MEASURE, openZome, pencil, pill } from '../ui.ts';
 import { askUntil, firstName, lengthWord, standingOf, when, Z, ZOMES_QUERY } from '../zomes.ts';
 
+/** What the tale says it is, as kept, and as the box has it. */
+const TOLD = "(spaceSettings.currentSpace.description ?? '')";
+const ABOUT = `(local.about ?? ${TOLD})`;
+
 const IS_TELLER = 'local.tellers.exists(g, g.agent in identity.ownDids)';
 const EDIT_STATE = (e: string) =>
   `(first((workflows.byRecord[${e}.id] ?? []).filter(c, c.workflow == 'Edit')).state ?? 'proposed')`;
@@ -122,7 +126,7 @@ const page: SchemaNode = {
       props: {
         width: '100%',
         rows: 5,
-        value: { $: "local.about ?? spaceSettings.currentSpace.description ?? ''" },
+        value: { $: ABOUT },
         onInput: { $setLocal: 'about', value: { $: 'event.detail' } },
       },
     },
@@ -132,10 +136,10 @@ const page: SchemaNode = {
       children: [
         pill('Save what this tale is', {
           $invoke: 'ops.core.updateSpaceMeta',
-          args: [{ $: '{ space: spaceSettings.currentSpace.id, description: local.about }' }],
-          onSuccess: [{ $setLocal: 'saved', value: true }],
+          args: [{ $: `{ space: spaceSettings.currentSpace.id, description: ${ABOUT} }` }],
         }),
-        { type: '$if', props: { condition: { $: 'local.saved' }, then: pencil(['Saved.']) } },
+        // Told from the tale itself: a save draws this page again, and a note kept on it would go.
+        { type: '$if', props: { condition: { $: `${ABOUT} == ${TOLD}` }, then: pencil(['Saved.']) } },
       ],
     },
     {
@@ -252,7 +256,7 @@ export const tellerView: TemplateSchema & { id: string } = {
     edits: { entity: 'ZomeEdit', order: { createdAt: 'desc' }, limit: 200 },
     tellers: { entity: 'RoleGrant', where: { role: 'teller' }, limit: 50 },
   },
-  $localState: { about: { type: 'string', initial: null }, saved: { type: 'boolean', initial: false } },
+  $localState: { about: { type: 'string', initial: null } },
   children: [
     {
       type: 'Column',
