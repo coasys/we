@@ -672,6 +672,9 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
 
   const forget = (perspective: PerspectiveProxy, name: string) => definitions.get(perspective)?.delete(name);
 
+  /** Another member changed what the space holds: no flow read before it is still the one it holds. */
+  const forgetAll = (perspective: PerspectiveProxy) => definitions.delete(perspective);
+
   /** A flow as the dataset holds it, read at most once every {@link DEFINITION_TTL_MS}. */
   function stored(perspective: PerspectiveProxy, name: string): Promise<SHACLFlow | null> {
     let byName = definitions.get(perspective);
@@ -1160,7 +1163,11 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
     // The register of flows, and what each flow's states and transitions say: a workflow another
     // member installed arrives as exactly these links.
     watchDefinitions: (dataset, onChange) =>
-      watchQuestions(proxy(dataset), [HAS_FLOW, FLOW_URI, HAS_STATE, HAS_TRANSITION].map(predicateQuestion), onChange),
+      watchQuestions(proxy(dataset), [HAS_FLOW, FLOW_URI, HAS_STATE, HAS_TRANSITION].map(predicateQuestion), () => {
+        // Before the watcher reads, or it is answered from what it read ten seconds ago.
+        forgetAll(proxy(dataset));
+        onChange();
+      }),
 
     async history(dataset, flowName, record) {
       const perspective = proxy(dataset);

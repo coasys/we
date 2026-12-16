@@ -264,6 +264,37 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       );
     });
 
+    // A definition read for the space somebody just left lands after the switch; definitions are keyed by
+    // workflow name alone, so it would draw the old steps in a new space's workflow of the same name.
+    it('does not draw a definition read for the space it left in the one it is in', async () => {
+      const other = { id: 'space-2' };
+      await workflowPort.install(dataset, REVIEW);
+      await workflowPort.install(other, { ...REVIEW, states: [{ name: 'only' }], transitions: [] });
+      const store = mount();
+      await vi.waitFor(() => expect(store.list()[0]?.steps).toHaveLength(2));
+
+      const read = workflowPort.read.bind(workflowPort);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      workflowPort.read = async (h: never, name: string) => {
+        const answer = await read(h, name);
+        if (h === (dataset as never)) await gate;
+        return answer;
+      };
+      await workflowPort.install(dataset, {
+        ...REVIEW,
+        states: [...REVIEW.states, { name: 'archived' }],
+        transitions: [...REVIEW.transitions, { from: 'published', to: 'archived' }],
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      setSpace(other);
+      await vi.waitFor(() => expect(store.list()[0]?.steps.map((step) => step.name)).toEqual(['only']));
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(store.list()[0]?.steps.map((step) => step.name)).toEqual(['only']);
+    });
+
     it('lets go of the watch when the space changes, and hears nothing of the one it left', async () => {
       const store = mount();
       await vi.waitFor(() => expect(store.listLoaded()).toBe(true));

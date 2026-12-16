@@ -16,7 +16,10 @@ wirings). Where it is the shape of a model or a workflow, which no record query 
 ports announce the change (`SchemaPort.watchSchemas`, `WorkflowPort.watchDefinitions`; in AD4M one
 live SPARQL question per predicate the install writes) and the store reads again
 (`shared/watchSchemas.ts`): reads never overlap, a read for a space that was left is dropped, and the
-watch is released with the space. A backend with one writer omits the method; the in-memory backend
+watch is released with the space. A watch hears only what changes after it opens, so it reads once as it
+opens (through the same serialized path) for a change that landed between the store's own read and
+that; it is started whether or not the store's first read succeeded. The AD4M workflow port drops its
+kept definitions before it announces, so the read that follows is not answered from them. A backend with one writer omits the method; the in-memory backend
 has one writer and carries neither watch (a test that needs one wraps the port).
 
 A space's schemas are watched once: by `DatasetStore`, which reads the classes again and counts each

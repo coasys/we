@@ -67,13 +67,35 @@ describe('watching for changes', () => {
     const a = announcer();
     const reload = vi.fn(() => Promise.resolve());
     const stop = watchChanges(a.open, options(reload));
-    await Promise.resolve();
+    // The read the opening itself asks for.
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    reload.mockClear();
 
     stop();
     a.announce();
     await new Promise((resolve) => setTimeout(resolve, 10));
 
     expect(a.stop).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  // A change between the store's first read and the watch opening is not announced: the watch skips its first answer.
+  it('reads once when the watch has opened, for a change that landed before it did', async () => {
+    const a = announcer();
+    const reload = vi.fn(() => Promise.resolve());
+    watchChanges(a.open, options(reload));
+
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not read for a watch stopped while it was opening', async () => {
+    let opened!: (stop: () => void) => void;
+    const reload = vi.fn(() => Promise.resolve());
+    const stop = watchChanges(() => new Promise<() => void>((resolve) => (opened = resolve)), options(reload));
+    stop();
+    opened(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -99,9 +121,8 @@ describe('watching for changes', () => {
     const a = announcer();
     const reload = vi.fn().mockRejectedValueOnce(new Error('unreachable')).mockResolvedValue(undefined);
     watchChanges(a.open, options(reload));
-    await Promise.resolve();
 
-    a.announce();
+    // The read the opening asks for is the one that fails.
     await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
     a.announce();
     await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(2));

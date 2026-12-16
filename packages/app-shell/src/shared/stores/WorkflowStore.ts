@@ -401,8 +401,10 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     const p = port();
     const h = handle();
     if (!p || !h) return null;
+    const asked = datasetId();
     const read = await p.read(h, name);
-    if (read) holdDefinition(name, read);
+    // Definitions are keyed by name alone: one read for a space since left must not stand in the new space's.
+    if (read && datasetId() === asked) holdDefinition(name, read);
     return read;
   };
 

@@ -7,7 +7,7 @@
 import type { DatasetChangeHandlers, DatasetRef } from '@we/backend-shared';
 import { registerEntity } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { provideSeed } from '../src/shared/seedRegistry';
@@ -189,8 +189,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     expect(store.currentDatasetEntities().map((e) => e.name)).toEqual(['Message']);
     expect(b.state.watchers.get('a')?.size).toBe(1);
-    // The first read of a switch is not a revision: the shape store follows it through `currentDatasetEntitiesLoaded`.
-    expect(store.schemasRevision()).toBe(0);
+    // The first read of a switch is not a revision (the shape store follows it through
+    // `currentDatasetEntitiesLoaded`); the one read the watch's opening makes, for a change that landed
+    // before it opened, is.
+    expect(store.schemasRevision()).toBe(1);
     const registered = b.state.registered;
 
     // Another member's app arrives as synced links.
@@ -199,7 +201,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     expect(store.currentDatasetEntities().map((e) => e.name)).toEqual(['AgendaItem', 'Message']);
     expect(store.currentDatasetEntitiesLoaded()).toBe(true);
-    expect(store.schemasRevision()).toBe(1);
+    expect(store.schemasRevision()).toBe(2);
 
     // A change that leaves the classes as they were registers nothing and replaces nothing.
     const held = store.currentDatasetEntities();
@@ -210,7 +212,27 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(b.state.registered).toBe(after);
     expect(store.currentDatasetEntities()).toBe(held);
     // Still a revision: the models may have changed though the classes did not.
-    expect(store.schemasRevision()).toBe(2);
+    expect(store.schemasRevision()).toBe(3);
+  });
+
+  it('still watches the space’s classes when the first read of them fails', async () => {
+    const b = backend([ref('a', 'Garden')]);
+    let reads = 0;
+    b.schemas.foreignSchemas = async () => {
+      if (reads++ === 0) throw new Error('executor busy');
+      return [{ name: 'Message', properties: [] as never[] }];
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const store = mount(b);
+    await store.switchDataset('a');
+    await flush();
+    expect(store.currentDatasetEntitiesLoaded()).toBe(true);
+    expect(b.state.watchers.get('a')?.size).toBe(1);
+
+    b.state.watchers.get('a')!.forEach((fn) => fn());
+    await flush();
+    expect(store.currentDatasetEntities().map((e) => e.name)).toEqual(['Message']);
+    warn.mockRestore();
   });
 
   it('one announced change bumps the revision once, and a changed class list lands with it in one batch', async () => {
@@ -228,14 +250,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         }),
       ),
     );
-    expect(seen).toEqual(['1@0']);
+    expect(seen).toEqual(['1@1']);
 
     classes = [...classes, { name: 'AgendaItem', properties: [] }];
     b.state.watchers.get('a')!.forEach((fn) => fn());
     await flush();
     // One run, with both new values: never the new list under the old revision.
-    expect(seen).toEqual(['1@0', '2@1']);
-    expect(store.schemasRevision()).toBe(1);
+    expect(seen).toEqual(['1@1', '2@2']);
+    expect(store.schemasRevision()).toBe(2);
   });
 
   it('lets go of the classes watch on a switch, and ignores a read that lands for the space it left', async () => {

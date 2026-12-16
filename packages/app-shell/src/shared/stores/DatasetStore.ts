@@ -957,6 +957,15 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
       // this dataset) and publish their manifest — the port registers them for name-based query
       // resolution as part of the same pass.
       // Stale guard: if the user navigated away before this resolves, skip updates.
+      const watchForeign = () => {
+        if (readIsLatest() && currentDataset()?.id === uuid) {
+          stopForeignWatch = watchSchemas(schemas, handle, {
+            store: 'DatasetStore',
+            what: 'the space’s classes',
+            reload: () => refreshForeign(uuid, handle),
+          });
+        }
+      };
       void (async () => {
         try {
           const manifest = await schemas.foreignSchemas(handle);
@@ -972,13 +981,7 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
             again. Started only if this read is still the newest, so a switch that overtook it does
             not leave a watch on the space it left.
           */
-          if (readIsLatest() && currentDataset()?.id === uuid) {
-            stopForeignWatch = watchSchemas(schemas, handle, {
-              store: 'DatasetStore',
-              what: 'the space’s classes',
-              reload: () => refreshForeign(uuid, handle),
-            });
-          }
+          watchForeign();
         } catch (err) {
           console.warn('DatasetStore: foreignSchemas failed', err);
           // Read, and answered with nothing: a failed read must not hold back everything that waits on it.
@@ -987,6 +990,8 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
               setCurrentDatasetEntities([]);
               setEntitiesReadFor(uuid);
             });
+          // Followed all the same: a read that failed once is the one a later change reads again.
+          watchForeign();
         }
       })();
     } catch (error) {

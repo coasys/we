@@ -119,4 +119,28 @@ describe('watching a perspective’s workflows', () => {
     stop();
     expect(fake.disposed).toHaveLength(4);
   });
+
+  // The port keeps a definition for a few seconds; a change another member made inside them must not
+  // be answered from it, or the store reloads the old flow and nothing reads it again.
+  it('reads a flow afresh when it changed within the seconds a read of it is kept', async () => {
+    const fake = perspectiveOf();
+    let steps = ['draft'];
+    const getFlow = vi.fn(async () => ({ flowUri: 'we://flow/reviewFlow', steps: [...steps] }));
+    Object.assign(fake.perspective as object, { getFlow });
+    const port = createAd4mWorkflowPort();
+    const seen: unknown[] = [];
+    const reread = vi.fn(async () => {
+      seen.push(await port.read(fake.perspective, 'review').catch((e: Error) => e.message));
+    });
+
+    await port.watchDefinitions!(fake.perspective, () => void reread());
+    await port.read(fake.perspective, 'review').catch(() => undefined);
+    expect(getFlow).toHaveBeenCalledTimes(1);
+
+    steps = ['draft', 'published'];
+    fake.change(2);
+    await vi.waitFor(() => expect(reread).toHaveBeenCalledTimes(1));
+
+    expect(getFlow).toHaveBeenCalledTimes(2);
+  });
 });

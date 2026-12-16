@@ -58,8 +58,14 @@ export function watchChanges(
     if (live) void run();
   }).then(
     (stopWatching) => {
-      if (live) stop = stopWatching;
-      else stopWatching();
+      if (!live) {
+        stopWatching();
+        return;
+      }
+      stop = stopWatching;
+      // The watch hears what changes from now on; what changed between the store's read and here it
+      // does not, so read once more, through the same serialized path.
+      void run();
     },
     (error: unknown) => {
       if (live) console.warn(`${store}: could not watch ${what}`, error);
