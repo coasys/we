@@ -236,6 +236,17 @@ describe('install', () => {
     );
   });
 
+  it('takes away a state check the new definition no longer has', async () => {
+    const fake = fakePerspective();
+    const port = createAd4mWorkflowPort();
+    await port.install(fake.perspective as never, FLOW);
+    // An earlier definition, written by another app, checked a state; this one does not.
+    const check = { source: 'we://flow/Tasks.done', predicate: 'ad4m://stateCheck', target: 'literal:string:old' };
+    const seeded = fakePerspective([...fake.all(), check]);
+    await port.install(seeded.perspective as never, FLOW);
+    expect(seeded.all()).not.toContainEqual(check);
+  });
+
   it('never removes a link off the flow that is not part of its definition', async () => {
     const receiptIndex = {
       source: 'we://flow/TasksFlow',

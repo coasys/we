@@ -46,6 +46,7 @@ import {
 } from '@we/backend-shared';
 import { getEntityForDataset } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
+import { type Latest, latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import { type ActionOutcome, done, LOADING, pending, type ReadStatus, READY, refused } from '@we/schema-shared';
 
@@ -388,6 +389,8 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
   // Declared before `list`, which reads them: a memo runs as soon as it is made, and a signal
   // declared below it does not exist yet at that moment.
   const [definitions, setDefinitions] = signal<Record<string, WorkflowDefinition>>({});
+  /** Which read of each workflow's definition is the newest started. */
+  const definitionReads = new Map<string, Latest>();
   /** Hold one more definition, beside those already held. */
   const holdDefinition = (name: string, definition: WorkflowDefinition) =>
     setDefinitions({ ...untrack(definitions), [name]: definition });
@@ -402,9 +405,13 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     const h = handle();
     if (!p || !h) return null;
     const asked = datasetId();
+    // The newest read started for a name wins: an older one finishing after it must not draw over it.
+    const reads = definitionReads.get(name) ?? latest();
+    definitionReads.set(name, reads);
+    const isNewest = reads.begin();
     const read = await p.read(h, name);
     // Definitions are keyed by name alone: one read for a space since left must not stand in the new space's.
-    if (read && datasetId() === asked) holdDefinition(name, read);
+    if (read && datasetId() === asked && isNewest()) holdDefinition(name, read);
     return read;
   };
 

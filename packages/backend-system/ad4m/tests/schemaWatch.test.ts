@@ -6,10 +6,12 @@
  * answers once as the rows are (`initial`), pushes when a test says the rows changed, and records
  * whether it was disposed.
  */
+import { SHACLFlow } from '@coasys/ad4m';
 import { describe, expect, it, vi } from 'vitest';
 
+import { RDF_TYPE } from '../src/iris';
 import { predicateQuestion, WATCHED_SCHEMA_PREDICATES, watchQuestions, watchSchemaLinks } from '../src/schemaWatch';
-import { createAd4mWorkflowPort } from '../src/workflowPort';
+import { createAd4mWorkflowPort, WATCHED_DEFINITION_PREDICATES } from '../src/workflowPort';
 
 type Snapshot = { status: 'ready' | 'failed'; initial: boolean };
 
@@ -110,14 +112,64 @@ describe('watching a perspective’s workflows', () => {
     const onChange = vi.fn();
 
     const stop = await createAd4mWorkflowPort().watchDefinitions!(fake.perspective, onChange);
-    expect(fake.questions).toHaveLength(4);
+    expect(fake.questions).toHaveLength(WATCHED_DEFINITION_PREDICATES.length);
     expect(onChange).not.toHaveBeenCalled();
 
-    fake.change(2);
+    fake.change(fake.questions.indexOf(predicateQuestion('ad4m://hasState')));
 
     expect(onChange).toHaveBeenCalledTimes(1);
     stop();
-    expect(fake.disposed).toHaveLength(4);
+    expect(fake.disposed).toHaveLength(WATCHED_DEFINITION_PREDICATES.length);
+  });
+
+  // An edit of one value inside a definition — a transition's rule — writes none of the register, state
+  // or transition predicates, only its own.
+  it('asks for a read when only a rule inside a definition changed', async () => {
+    const fake = perspectiveOf();
+    const onChange = vi.fn();
+    const stop = await createAd4mWorkflowPort().watchDefinitions!(fake.perspective, onChange);
+
+    const index = fake.questions.indexOf(predicateQuestion('ad4m://consensusRule'));
+    expect(index).toBeGreaterThanOrEqual(0);
+    fake.change(index);
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  // The list is the engine's, so it cannot drift from what a definition is stored with: every predicate
+  // a flow with states, transitions, rules, actions and context writes is watched (but rdf:type).
+  it('watches every predicate a definition is written with', () => {
+    const flow = new SHACLFlow('Review', 'we://flow/');
+    flow.interpretationHint = 'hint';
+    flow.inputTypes = ['we://in'];
+    flow.outputTypes = ['we://out'];
+    flow.creationHint = 'created';
+    flow.context = [{ className: 'Task' }];
+    flow.consensusRule = { n: 2 };
+    flow.addState({
+      name: 'draft',
+      value: 0,
+      interpretationHint: 'state hint',
+      requires: [{ className: 'Task' }],
+      semanticCheck: 'check',
+      consensusRule: { n: 1 },
+    });
+    flow.addState({ name: 'done', value: 1 });
+    flow.addTransition({
+      actionName: 'finish',
+      fromState: 'draft',
+      toState: 'done',
+      actions: [{ action: 'addLink', source: 'this', predicate: 'p://q', target: 'x' }],
+    });
+
+    const written = new Set(flow.toLinks().map((link) => link.predicate));
+    expect(written.size).toBeGreaterThan(10);
+    for (const predicate of written) {
+      if (predicate === RDF_TYPE) continue;
+      expect(WATCHED_DEFINITION_PREDICATES, predicate).toContain(predicate);
+    }
+    expect(WATCHED_DEFINITION_PREDICATES).not.toContain(RDF_TYPE);
   });
 
   // The port keeps a definition for a few seconds; a change another member made inside them must not

@@ -141,31 +141,26 @@ const BASE = '$flow.base';
 const UNWIRED_SLOT_CLASS = 'we://unwired-slot/';
 
 /**
- * Every predicate `SHACLFlow.toLinks` writes — the only links {@link install} will remove.
+ * Every predicate `SHACLFlow.toLinks` writes, from the engine's own lists — the only links
+ * {@link install} will remove.
  *
- * Listed rather than derived from one definition's links, because a predicate the *old* definition
- * wrote and the new one does not (a hint since cleared) is exactly the kind that must go.
+ * Taken from those lists rather than derived from one definition's links, because a predicate the
+ * *old* definition wrote and the new one does not (a hint since cleared) is exactly the kind that must go.
  */
-const DEFINITION_PREDICATES = new Set([
-  RDF_TYPE,
-  'ad4m://flowName',
-  'ad4m://interpretationHint',
-  'ad4m://inputTypes',
-  'ad4m://outputTypes',
-  'ad4m://creationHint',
-  'ad4m://context',
-  'ad4m://consensusRule',
-  HAS_STATE,
-  HAS_TRANSITION,
-  'ad4m://stateName',
-  'ad4m://stateValue',
-  'ad4m://requires',
-  'ad4m://semanticCheck',
-  'ad4m://actionName',
-  'ad4m://fromState',
-  'ad4m://toState',
-  'ad4m://transitionActions',
+const DEFINITION_PREDICATES: ReadonlySet<string> = new Set([
+  ...SHACLFlow.FLOW_LEVEL_PREDICATES,
+  ...SHACLFlow.STATE_AND_TRANSITION_PREDICATES,
 ]);
+
+/**
+ * The predicates whose change means a workflow definition changed: WE's register of flows, and every
+ * predicate a definition is written with ({@link DEFINITION_PREDICATES}), so an edit that moves only a
+ * value inside a definition — a rule, an action, a state's value — is heard too. `rdf:type` is left
+ * out: it names every typed link in the space, and each definition write carries other predicates.
+ */
+export const WATCHED_DEFINITION_PREDICATES: readonly string[] = [HAS_FLOW, FLOW_URI, ...DEFINITION_PREDICATES].filter(
+  (predicate) => predicate !== RDF_TYPE,
+);
 
 /**
  * The links whose change means something about a run changed before anything settles: a run begun, a
@@ -1163,7 +1158,7 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
     // The register of flows, and what each flow's states and transitions say: a workflow another
     // member installed arrives as exactly these links.
     watchDefinitions: (dataset, onChange) =>
-      watchQuestions(proxy(dataset), [HAS_FLOW, FLOW_URI, HAS_STATE, HAS_TRANSITION].map(predicateQuestion), () => {
+      watchQuestions(proxy(dataset), WATCHED_DEFINITION_PREDICATES.map(predicateQuestion), () => {
         // Before the watcher reads, or it is answered from what it read ten seconds ago.
         forgetAll(proxy(dataset));
         onChange();

@@ -295,6 +295,44 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.list()[0]?.steps.map((step) => step.name)).toEqual(['only']);
     });
 
+    // Two reads of one workflow in one space, the older finishing last: it must not draw over the newer.
+    it('keeps the newer read of a definition when an older read of it finishes later', async () => {
+      await workflowPort.install(dataset, REVIEW);
+      const store = mount();
+      await vi.waitFor(() => expect(store.list()[0]?.steps).toHaveLength(2));
+
+      const read = workflowPort.read.bind(workflowPort);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      let reads = 0;
+      workflowPort.read = async (h: never, name: string) => {
+        const mine = ++reads;
+        const answer = await read(h, name);
+        if (mine === 1) await gate;
+        return answer;
+      };
+      await workflowPort.install(dataset, {
+        ...REVIEW,
+        states: [...REVIEW.states, { name: 'archived' }],
+        transitions: [...REVIEW.transitions, { from: 'published', to: 'archived' }],
+      });
+      await vi.waitFor(() => expect(reads).toBe(1));
+      await workflowPort.install(dataset, {
+        ...REVIEW,
+        states: [...REVIEW.states, { name: 'archived' }, { name: 'retired' }],
+        transitions: [
+          ...REVIEW.transitions,
+          { from: 'published', to: 'archived' },
+          { from: 'archived', to: 'retired' },
+        ],
+      });
+      await vi.waitFor(() => expect(store.list()[0]?.steps.map((step) => step.name)).toContain('retired'));
+
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(store.list()[0]?.steps.map((step) => step.name)).toContain('retired');
+    });
+
     it('lets go of the watch when the space changes, and hears nothing of the one it left', async () => {
       const store = mount();
       await vi.waitFor(() => expect(store.listLoaded()).toBe(true));
