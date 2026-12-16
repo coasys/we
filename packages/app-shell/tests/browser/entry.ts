@@ -216,6 +216,9 @@ function mount(name: string, width: number, scale?: number): void {
   releaseChromeBag = undefined;
   releasePageBag?.();
   releasePageBag = undefined;
+  // A toast is the app's, not the mount's: raised by one case's store, it outlives that case in its own
+  // container and its buttons would count as the next case's. Each case starts with none.
+  for (const toast of toastService.toasts()) toastService.remove(toast.id);
   const make = scenarios[name];
   if (!make) throw new Error(`unknown scenario "${name}" — have: ${Object.keys(scenarios).join(', ')}`);
   // A scenario that takes a scale seeds that many rows; one that does not ignores it, so every
