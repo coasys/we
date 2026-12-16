@@ -2239,38 +2239,6 @@ describe('staged suggestions', () => {
     expect(h.store.pendingIds()).toEqual(['task-elsewhere']);
   });
 
-  it('says a call’s suggestions are known only once they have been read, and stays unsure when the read fails', async () => {
-    /*
-      A card links to the space canvas only if no suggestion on it is waiting. "No suggestions found" and
-      "not read yet" both gave an empty list, so a card whose call had not been read looked agreed.
-    */
-    let fail = true;
-    const port = {
-      available: () => true,
-      runOnCollection: async () => ({ turns: 0, ids: [], proposed: [] }),
-      proposals: async (_target: unknown, collection?: string) => {
-        if (fail) throw new Error('graph unavailable');
-        return collection ? [{ id: 'task-1', kind: 'create', entity: 'TaskBlock', values: {} }] : [];
-      },
-      accept: async () => true,
-      reject: async () => true,
-    };
-    const h = harness(inCall, { interpretation: port });
-    const known = (key: string) => (h.store.proposalsKnown() as { get: (k: string) => boolean }).get(key);
-
-    expect(known('call-1')).toBe(false);
-    expect(known('')).toBe(false);
-    await h.settle();
-    // The read failed: an empty list is not an answer.
-    expect(known('call-1')).toBe(false);
-
-    fail = false;
-    h.store.proposalsFor();
-    (h.store.proposalsFor() as { get: (k: string) => unknown[] }).get('call-2');
-    await h.settle();
-    expect(known('call-2')).toBe(true);
-  });
-
   it('refuses to offer editing where nothing could write the result back', async () => {
     // A host lending no record-update surface. An edit control here would take the typing and
     // discard it on Keep, which is worse than not offering one.

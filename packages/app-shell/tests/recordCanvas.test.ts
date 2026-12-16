@@ -31,6 +31,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let errors: string[];
   let told: string[];
 
+  /** What the executor of each dataset holds as staged, by dataset handle; asked by the write. */
+  let staged: (dataset: unknown) => Promise<{ id: string; kind: string }[]>;
+
   function build(): RecordCanvas {
     const sessionStore = { me: () => ({ did: 'did:key:z6Mk' }) } as never;
     runTestOperationsAs(sessionStore);
@@ -60,7 +63,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           shapeStore: { spaceDefined: () => [], shapesLoaded: () => true },
         });
         const connections = createRecordConnections({ ...context, kinds });
-        canvas = createRecordCanvas({ ...context, connections, contentHome: (c) => c });
+        canvas = createRecordCanvas({
+          ...context,
+          connections,
+          contentHome: (c) => c,
+          interpretation: () => ({ proposals: (dataset: unknown) => staged(dataset) }) as never,
+        });
       }),
     );
     return canvas;
@@ -70,6 +78,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     reactivity = makePort();
     errors = [];
     told = [];
+    staged = async () => [];
     const ports = createInMemoryBackendPorts(
       { selfId: () => 'did:key:z6Mk' },
       { agent: { id: 'did:key:z6Mk', unlocked: true }, datasets: [{ id: 'ds-canvas', name: 'Canvas' }] },
@@ -98,38 +107,153 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('puts each record on the canvas at a free spot, once, and says how many', async () => {
       const canvas = build();
-      expect(await canvas.linkToSpaceCanvas(CANVAS, [goal('a'), goal('b'), goal('a')])).toBe(2);
+      expect(await canvas.linkToSpaceCanvas(CANVAS, [goal('a'), goal('b'), goal('a')])).toEqual({
+        added: 2,
+        skipped: 0,
+      });
       const rows = await placements(CANVAS);
       expect(rows.map((row) => row.node).sort()).toEqual(['a', 'b']);
       const spots = rows.map((row) => `${row.x},${row.y}`);
       expect(new Set(spots).size).toBe(2);
-      expect(told).toEqual(['Linked 2 cards to the space canvas']);
+      expect(told).toEqual(['Linked 2 cards to the space canvas.']);
     });
 
     it('says it in the singular for one card', async () => {
       const canvas = build();
       await canvas.linkToSpaceCanvas(CANVAS, [goal('a')]);
-      expect(told).toEqual(['Linked 1 card to the space canvas']);
+      expect(told).toEqual(['Linked 1 card to the space canvas.']);
     });
 
     it('leaves a record already on the canvas where it is, and puts new ones clear of it', async () => {
       const canvas = build();
       await canvas.writePlacement(CANVAS, 'a', 'TaskBlock', 500, 300);
-      expect(await canvas.linkToSpaceCanvas(CANVAS, [goal('a'), goal('b')])).toBe(1);
+      expect(await canvas.linkToSpaceCanvas(CANVAS, [goal('a'), goal('b')])).toEqual({ added: 1, skipped: 0 });
       const rows = await placements(CANVAS);
       const a = rows.find((row) => row.node === 'a')!;
       const b = rows.find((row) => row.node === 'b')!;
       expect([a.x, a.y]).toEqual([500, 300]);
       expect(Number(b.y)).toBeGreaterThan(300);
-      expect(told).toEqual(['Linked 1 card to the space canvas']);
+      expect(told).toEqual(['Linked 1 card to the space canvas.']);
     });
 
     it('writes nothing, and says so, when every record is already there', async () => {
       const canvas = build();
       await canvas.writePlacement(CANVAS, 'a', 'TaskBlock', 10, 10);
-      expect(await canvas.linkToSpaceCanvas(CANVAS, [goal('a')])).toBe(0);
+      expect(await canvas.linkToSpaceCanvas(CANVAS, [goal('a')])).toEqual({ added: 0, skipped: 0 });
       expect(await placements(CANVAS)).toHaveLength(1);
       expect(told).toEqual(['Those are already on the space canvas.']);
+    });
+
+    it('leaves a record that is still a suggestion off, whatever the caller thought, and says how many wait', async () => {
+      const canvas = build();
+      // Staged since the card was drawn: only the write can know.
+      staged = async () => [
+        { id: 'b', kind: 'create' },
+        { id: 'c', kind: 'create' },
+      ];
+      expect(await canvas.linkToSpaceCanvas(CANVAS, [goal('a'), goal('b'), goal('c')])).toEqual({
+        added: 1,
+        skipped: 2,
+      });
+      expect((await placements(CANVAS)).map((row) => row.node)).toEqual(['a']);
+      expect(told).toEqual(['Linked 1 card to the space canvas. 2 suggestions wait for review.']);
+    });
+
+    it('links nothing when every record is a suggestion', async () => {
+      const canvas = build();
+      staged = async () => [{ id: 'a', kind: 'create' }];
+      expect(await canvas.linkToSpaceCanvas(CANVAS, [goal('a')])).toEqual({ added: 0, skipped: 1 });
+      expect(await placements(CANVAS)).toHaveLength(0);
+      expect(told).toEqual(['Nothing linked. 1 suggestion waits for review.']);
+    });
+
+    it('links a record a pass only suggested changing: it is an agreed record', async () => {
+      const canvas = build();
+      staged = async () => [{ id: 'a', kind: 'update' }];
+      expect(await canvas.linkToSpaceCanvas(CANVAS, [goal('a')])).toEqual({ added: 1, skipped: 0 });
+    });
+
+    it('asks the dataset the canvas is in, and no other', async () => {
+      const canvas = build();
+      const asked: unknown[] = [];
+      staged = async (dataset) => {
+        asked.push(dataset);
+        return [];
+      };
+      await canvas.linkToSpaceCanvas(CANVAS, [goal('a')]);
+      expect(asked).toEqual([handle]);
+    });
+
+    it('links nothing, and says so, when the suggestions cannot be read', async () => {
+      const canvas = build();
+      staged = async () => {
+        throw new Error('executor unavailable');
+      };
+      expect(await canvas.linkToSpaceCanvas(CANVAS, [goal('a')])).toEqual({ added: 0, skipped: 0 });
+      expect(await placements(CANVAS)).toHaveLength(0);
+      expect(told).toEqual([]);
+      expect(errors).toEqual(['Could not check which of those are still suggestions, so none were linked.']);
+    });
+
+    describe('a whole call', () => {
+      const CALL = 'call-1';
+      /** A record the call extracted: a `TaskBlock` the call's `extracted` holds. */
+      const extracted = async (id: string, entity = 'TaskBlock', data: Record<string, unknown> = {}) =>
+        model(entity).create(handle, data, {
+          id,
+          parent: { id: CALL, relation: 'extracted', entity: 'CollectionBlock' },
+        });
+
+      beforeEach(async () => {
+        await model('CollectionBlock').create(handle, { kind: 'call' }, { id: CALL });
+      });
+
+      it('links every record the call extracted, past what a screen reads in one page', async () => {
+        const canvas = build();
+        const ids = Array.from({ length: 320 }, (_, i) => `f${i}`);
+        for (const id of ids) await extracted(id);
+        const answer = await canvas.linkCallToSpaceCanvas(CANVAS, CALL, ['TaskBlock']);
+        expect(answer).toEqual({ added: 320, skipped: 0 });
+        expect((await placements(CANVAS)).map((row) => row.node).sort()).toEqual([...ids].sort());
+        expect(told).toEqual(['Linked 320 cards to the space canvas.']);
+      }, 60_000);
+
+      it('adds what is placed on the call’s own canvas, once, and never a place', async () => {
+        const canvas = build();
+        await extracted('f1');
+        await extracted('ch', 'CollectionBlock', { kind: 'channel' });
+        await model('TaskBlock').create(handle, { title: 'p' }, { id: 'p1' });
+        await canvas.writePlacement(CALL, 'f1', 'TaskBlock', 0, 0);
+        await canvas.writePlacement(CALL, 'p1', 'TaskBlock', 10, 10);
+        await canvas.writePlacement(CALL, 'ch', 'CollectionBlock', 20, 20);
+        const answer = await canvas.linkCallToSpaceCanvas(CANVAS, CALL, ['TaskBlock', 'CollectionBlock']);
+        expect(answer).toEqual({ added: 2, skipped: 0 });
+        expect((await placements(CANVAS)).map((row) => row.node).sort()).toEqual(['f1', 'p1']);
+      });
+
+      it('leaves off what is still a suggestion, read at the write, and says so', async () => {
+        const canvas = build();
+        for (const id of ['a', 'b', 'c']) await extracted(id);
+        staged = async () => [
+          { id: 'b', kind: 'create' },
+          { id: 'c', kind: 'create' },
+        ];
+        expect(await canvas.linkCallToSpaceCanvas(CANVAS, CALL, ['TaskBlock'])).toEqual({ added: 1, skipped: 2 });
+        expect((await placements(CANVAS)).map((row) => row.node)).toEqual(['a']);
+        expect(told).toEqual(['Linked 1 card to the space canvas. 2 suggestions wait for review.']);
+      });
+
+      it('reads only the dataset the canvas is in', async () => {
+        const canvas = build();
+        await extracted('a');
+        const asked: unknown[] = [];
+        staged = async (dataset) => {
+          asked.push(dataset);
+          return [];
+        };
+        await canvas.linkCallToSpaceCanvas(CANVAS, CALL, ['TaskBlock']);
+        expect(asked).toEqual([handle]);
+      });
     });
 
     it('takes nothing off where the records came from: another canvas keeps its placement', async () => {

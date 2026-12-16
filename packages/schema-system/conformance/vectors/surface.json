@@ -1695,6 +1695,10 @@
       "group": "content",
       "kind": "action"
     },
+    "recordStore.linkCallToSpaceCanvas": {
+      "group": "content",
+      "kind": "action"
+    },
     "recordStore.anchorOnCanvas": {
       "group": "content",
       "kind": "action"

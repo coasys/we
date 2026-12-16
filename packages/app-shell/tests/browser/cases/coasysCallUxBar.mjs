@@ -6,8 +6,9 @@
  * - The space's canvas: "Space canvas" and a "root" badge, and no Link all.
  *
  * The store member that links is a stand-in in this tier: it records what it was asked to link, so the
- * case proves the control sends the records and never a call, a channel or a canvas. The write itself is
- * the unit tests' (tests/recordCanvas.test.ts).
+ * case proves the control hands the write the canvas, the call and the kinds to read — never rows, which
+ * is what made a page's limit the call's. The write itself, and which records it leaves off as suggestions,
+ * is the unit tests' (tests/recordCanvas.test.ts).
  *
  * `WE_BROWSER_SHOTS=<dir>` also writes pictures.
  */
@@ -36,12 +37,9 @@ export async function check({ evaluate, screenshot }) {
     await new Promise((r) => setTimeout(r, 300));
     return globalThis.__linked ?? null;
   });
-  const ids = (linked ?? [])
-    .map((r) => r.id)
-    .sort()
-    .join(',');
-  if (ids !== 'goal-beta,goal-docs,goal-test') problems.push(`Link all sent ${JSON.stringify(linked)}`);
-  if ((linked ?? []).some((r) => ['CollectionBlock', 'Placement'].includes(r.entity)))
-    problems.push('Link all sent a call or canvas');
+  if (!linked || linked.call !== 'call-1' || !linked.canvas) problems.push(`Link all sent ${JSON.stringify(linked)}`);
+  const entities = linked?.entities ?? [];
+  if (!entities.includes('GoalBlock') || entities.includes('Relationship'))
+    problems.push(`Link all named the wrong kinds: ${JSON.stringify(entities)}`);
   return problems;
 }

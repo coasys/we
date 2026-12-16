@@ -153,7 +153,6 @@ Needs: kernels records, presence, media, transcription, interpretation; permissi
   - proposalDraft — What has been typed into the open suggestion, keyed by property name.
   - proposals — Suggestions staged on the live call — prefer proposalsFor with the call named.
   - proposalsFor — Suggestions staged on one conversation, by record id — read as proposalsFor[id].
-  - proposalsKnown — Whether what is staged on one conversation has been read, by record id — read as proposalsKnown[id].
   - reconnecting — The link to the speech model dropped and is being re-established; what is said meanwhile is held.
   - recordingCall — This agent’s recording of the call it is in, wherever the call is — { enabled, listening, available }. For the call bar; the other members answer for the space on screen.
   - replyingTo — The line a reply is being written to — { id, text, author, surface } — or null. `surface` is always 'transcript'.

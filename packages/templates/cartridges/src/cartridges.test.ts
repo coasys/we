@@ -1157,7 +1157,7 @@ describe('the Coasys cartridge', () => {
           ]);
         });
 
-        it('links a selection, leaving out finds nobody has agreed yet', () => {
+        it('links a selection as it is, the write leaving out finds nobody has agreed yet', () => {
           const many = handler(view().onSelectionAction, 'link');
           expect(many.$invoke).toBe('weApp.content.linkToSpaceCanvas');
           const evaluate = at(
@@ -1165,6 +1165,7 @@ describe('the Coasys cartridge', () => {
             {},
             {
               ...spaceCanvasArg,
+              // What the page believes about suggestions decides nothing: the write reads them itself.
               modules: { transcribe: { unconfirmedIds: ['r2'] } },
               event: {
                 records: [
@@ -1174,10 +1175,13 @@ describe('the Coasys cartridge', () => {
               },
             },
           );
-          expect(evaluate(many.args[1])).toEqual([{ id: 'r1', entity: 'GoalBlock' }]);
+          expect(evaluate(many.args[1])).toEqual([
+            { id: 'r1', entity: 'GoalBlock' },
+            { id: 'r2', entity: 'Question' },
+          ]);
         });
 
-        it('has a Link all control on the bar only on a call’s canvas, over what it draws', () => {
+        it('has a Link all control on the bar only on a call’s canvas, handing the write the call', () => {
           const control = findNode(
             canvasPane,
             (n) =>
@@ -1185,90 +1189,33 @@ describe('the Coasys cartridge', () => {
           )!;
           const wrapper = findNode(canvasPane, (n) => n.type === '$if' && (n.props as Props).then === control)!
             .props as Props;
+          const evaluate = (p: Record<string, string>, extra: Record<string, unknown> = {}) =>
+            at(['canvas'], p, { ...spaceCanvasArg, ...extra });
           const params = { canvas: 'call', call: 'c1' };
-          const evaluate = (extra: Record<string, unknown>, p: Record<string, string> = params) =>
-            at(['canvas'], p, {
-              ...spaceCanvasArg,
-              modules: { transcribe: { unconfirmedIds: ['f3'], proposalsKnown: { c1: true } } },
-              ...extra,
-            });
-          const ready = { state: 'ready' };
-          const local = {
-            ...spaceCanvasArg.local,
-            callFindsStatus: ready,
-            callPlacedStatus: ready,
-            callFinds: [
-              { id: 'f1', __subjectClass: 'GoalBlock' },
-              { id: 'f2', __subjectClass: 'CollectionBlock', kind: 'channel' },
-              { id: 'f3', __subjectClass: 'Question' },
-            ],
-            callPlaced: [
-              { node: { id: 'f1' }, nodeType: 'GoalBlock' },
-              { node: { id: 'p9', kind: 'canvas' }, nodeType: 'CollectionBlock' },
-              { node: { id: 'p7' }, nodeType: 'TaskBlock' },
-            ],
-          };
-          expect(evaluate({ local })(wrapper.condition)).toBeTruthy();
-          expect(evaluate({ local }, { canvas: 'space' })(wrapper.condition)).toBeFalsy();
-          expect(evaluate({ local }, {})(wrapper.condition)).toBeFalsy();
+          expect(evaluate(params)(wrapper.condition)).toBeTruthy();
+          expect(evaluate({ canvas: 'space' })(wrapper.condition)).toBeFalsy();
+          expect(evaluate({})(wrapper.condition)).toBeFalsy();
           const { args, $invoke } = (control.props as Props).onClick;
-          expect($invoke).toBe('weApp.content.linkToSpaceCanvas');
-          expect(evaluate({ local })(args[0])).toBe('space-canvas');
-          // Records only: no place, nothing unconfirmed, each once.
-          expect(evaluate({ local })(args[1])).toEqual([
-            { id: 'f1', entity: 'GoalBlock' },
-            { id: 'p7', entity: 'TaskBlock' },
-          ]);
-          // Nothing to link: the control is disabled.
+          expect($invoke).toBe('weApp.content.linkCallToSpaceCanvas');
+          // The canvas, the call and the kinds a call can hold — never rows, so there is no page to run out of.
+          expect(args).toHaveLength(3);
+          expect(evaluate(params)(args[0])).toBe('space-canvas');
+          expect(evaluate(params)(args[1])).toBe('c1');
           expect(
-            evaluate({ local: { ...local, callFinds: [], callPlaced: [] } })((control.props as Props).disabled),
-          ).toBe(true);
-          const disabled = (extra: Record<string, unknown>) => evaluate(extra)((control.props as Props).disabled);
-          expect(disabled({ local })).toBe(false);
-          // The other call's rows still stand while this call's are asked for: nothing is linked from them.
-          expect(disabled({ local: { ...local, callFindsStatus: { state: 'stale' } } })).toBe(true);
-          expect(disabled({ local: { ...local, callPlacedStatus: { state: 'loading' } } })).toBe(true);
-          // Nor before the call's suggestions are read: an empty list then is not "none staged".
-          expect(disabled({ local, modules: { transcribe: { unconfirmedIds: [], proposalsKnown: {} } } })).toBe(true);
+            evaluate(params, { recordTypes: { interpretable: ['GoalBlock', 'Relationship', 'Question'] } })(args[2]),
+          ).toEqual(['GoalBlock', 'Question']);
+          // Always the same words and never waiting on a read: nothing it does depends on one.
+          expect((control.props as Props).label).toBe('Link all to space canvas');
+          expect((control.props as Props).disabled).toBeUndefined();
+          expect(JSON.stringify(view())).not.toContain('proposalsKnown');
         });
 
-        it('says Link all links only the first rows a full read holds', () => {
-          const control = findNode(
-            canvasPane,
-            (n) =>
-              n.type === 'we-button' && JSON.stringify((n.props as Props).label)?.includes('Link all to space canvas'),
-          )!;
-          const label = (n: number) =>
-            at(
-              ['canvas'],
-              { canvas: 'call', call: 'c1' },
-              {
-                local: { callFinds: Array.from({ length: n }, (_, i) => ({ id: `f${i}` })), callPlaced: [] },
-              },
-            )((control.props as Props).label);
-          expect(label(299)).toBe('Link all to space canvas');
-          expect(label(300)).toBe('Link first 300 to space canvas');
-        });
-
-        it('does not link a card or a selection while the call’s suggestions are unread', () => {
-          const condition = (list: unknown, action: string) =>
-            (list as { $if: { condition: { $: string } } }[]).find((h) => h.$if.condition.$.includes(`'${action}'`))!
-              .$if.condition;
-          for (const [list, action] of [
-            [view().onNodeAction, 'link'],
-            [view().onSelectionAction, 'link'],
-          ] as const) {
-            const gate = (known: Record<string, boolean>) =>
-              at(
-                ['canvas'],
-                { canvas: 'call', call: 'c1' },
-                {
-                  event: { action },
-                  modules: { transcribe: { proposalsKnown: known } },
-                },
-              )(condition(list, action));
-            expect(gate({ c1: true })).toBe(true);
-            expect(gate({})).toBe(false);
+        it('gates a card or a selection link on nothing the page knows about suggestions', () => {
+          for (const list of [view().onNodeAction, view().onSelectionAction]) {
+            const found = (list as { $if: { condition: { $: string } } }[]).find((h) =>
+              h.$if.condition.$.includes("'link'"),
+            )!;
+            expect(found.$if.condition.$).toBe("event.action == 'link'");
           }
         });
 

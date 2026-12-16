@@ -98,8 +98,11 @@ pointers (`we-live-cursor` with a `badge`), and the floating call window stays o
 The bar of a canvas always says which one is open: `<space> › <call> › Canvas` for a call's, the title
 for a made one, and "Space canvas" with a "root" badge for the space's own, the wording its row in the
 tree uses. A card, a selection, or the whole call canvas (Link all to space canvas) can be linked to the
-space's canvas: a placement is added there at the next free spot (`linkToSpaceCanvas`), the call's canvas
-keeps its own, and a record already on the space's canvas stays where it is.
+space's canvas: a placement is added there at the next free spot (`linkToSpaceCanvas`; Link all hands the
+write the call, `linkCallToSpaceCanvas`, which reads the whole call), the call's canvas keeps its own, and
+a record already on the space's canvas stays where it is. A record that is still an unaccepted suggestion
+is never linked: the write checks that when it runs, in the space the canvas belongs to, and the toast says
+how many wait for review.
 
 Records filed in the space by an interpretation need no placement to show in the tree: the Knowledge
 tree draws them (`knowledgeFiled`) as well as the cards placed on the space's canvas.

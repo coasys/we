@@ -36,7 +36,6 @@ import {
   treeArrange,
   treeLayout,
   treeStrip,
-  UNCONFIRMED,
   vocabularyMap,
 } from '@we/template-kit';
 
@@ -275,36 +274,10 @@ const ROOT_BADGE: SchemaNode = {
 };
 
 /**
- * The records of a call's canvas that can sit on another: what was extracted from the call and what was
- * placed on its canvas, minus places (a call, a channel, a board, a canvas) and finds not yet agreed.
- * Neighbours drawn muted from the space are not the call's, so are left out.
+ * Every card the call holds, onto the space's canvas in one go. The call goes, not rows: the store reads
+ * the whole call when it writes, in the dataset the canvas lives in, and leaves off any record that is
+ * still a suggestion — so the button needs no page of rows, no label about a limit and no wait.
  */
-/** How many rows each of the call canvas's two reads holds; one that is full may have left rows out. */
-const CALL_READ_LIMIT = 300;
-
-/**
- * Whether what the call canvas holds can be linked: both reads answered for the call on screen (not
- * `stale`, which still holds the call before), and the call's staged suggestions read — an empty list
- * before that read is not "none staged", and a record nobody has agreed to must not reach the space's canvas.
- */
-const CALL_READY_PROPOSALS = `modules.transcribe.proposalsKnown[${CALL_ID}] == true`;
-const CALL_READY = `local.callFindsStatus.state == 'ready' && local.callPlacedStatus.state == 'ready' && ${CALL_READY_PROPOSALS}`;
-
-/** Either read is full, so the call may hold more than it gave. */
-const CALL_READ_FULL = `count(local.callFinds) >= ${CALL_READ_LIMIT} || count(local.callPlaced) >= ${CALL_READ_LIMIT}`;
-
-const LINKABLE = [
-  'distinct(',
-  'local.callFinds.filter(f, !(f.id in ' + UNCONFIRMED + ") && !(f.kind in ['call', 'channel', 'board', 'canvas']))",
-  '.map(f, { id: f.id, entity: f.__subjectClass }),',
-  'local.callPlaced.filter(p, p.node && !(p.node.id in ' +
-    UNCONFIRMED +
-    ") && !(p.node.kind in ['call', 'channel', 'board', 'canvas']))",
-  '.map(p, { id: p.node.id, entity: p.nodeType })',
-  ')',
-].join('');
-
-/** Every card the call's canvas draws, onto the space's canvas in one go. */
 const linkAll: SchemaNode = {
   type: '$if',
   props: {
@@ -314,20 +287,13 @@ const linkAll: SchemaNode = {
       props: {
         variant: 'soft',
         size: 'sm',
-        // A full read says so: what is linked is the first rows it gave, not the whole call.
-        label: {
-          $: `(${CALL_READ_FULL}) ? 'Link first ${CALL_READ_LIMIT} to space canvas' : 'Link all to space canvas'`,
-        },
-        disabled: { $: `!(${CALL_READY}) || count(${LINKABLE}) == 0` },
+        label: 'Link all to space canvas',
         onClick: {
-          $invoke: 'weApp.content.linkToSpaceCanvas',
-          args: [{ $: CANVAS_EXPR }, { $: LINKABLE }],
+          $invoke: 'weApp.content.linkCallToSpaceCanvas',
+          args: [{ $: CANVAS_EXPR }, { $: CALL_ID }, { $: "recordTypes.interpretable.filter(k, k != 'Relationship')" }],
         },
       },
-      children: [
-        { type: 'we-icon', props: { name: 'link', slot: 'start' } },
-        { $: `(${CALL_READ_FULL}) ? 'Link first ${CALL_READ_LIMIT} to space canvas' : 'Link all to space canvas'` },
-      ],
+      children: [{ type: 'we-icon', props: { name: 'link', slot: 'start' } }, 'Link all to space canvas'],
     },
   },
 };
@@ -335,7 +301,8 @@ const linkAll: SchemaNode = {
 /**
  * The call canvas's gestures, with one more on a card and on a selection: Link to space canvas, which
  * places the records on the space's canvas as well. Nothing leaves the call's canvas, and a record
- * already on the space's canvas stays where it is. A find nobody has agreed yet is left out.
+ * already on the space's canvas stays where it is. A find nobody has agreed yet is left out by the write,
+ * which checks at that moment, not by what the card looked like when it was drawn.
  */
 const LINK = { id: 'link', icon: 'link', title: 'Link to space canvas' };
 const linkTo = (records: string) => ({
@@ -356,10 +323,8 @@ export const callEditing = {
     ...callEditingBase.onSelectionAction,
     {
       $if: {
-        condition: { $: `event.action == 'link' && (${CALL_READY_PROPOSALS})` },
-        then: linkTo(
-          `event.records.filter(r, !(r.recordId in ${UNCONFIRMED})).map(r, { id: r.recordId, entity: r.recordType })`,
-        ),
+        condition: { $: "event.action == 'link'" },
+        then: linkTo('event.records.map(r, { id: r.recordId, entity: r.recordType })'),
       },
     },
   ],
@@ -374,8 +339,8 @@ export const callEditing = {
     ...callEditingBase.onNodeAction,
     {
       $if: {
-        condition: { $: `event.action == 'link' && (${CALL_READY_PROPOSALS})` },
-        then: linkTo(`[{ id: event.recordId, entity: event.recordType }].filter(r, !(r.id in ${UNCONFIRMED}))`),
+        condition: { $: "event.action == 'link'" },
+        then: linkTo('[{ id: event.recordId, entity: event.recordType }]'),
       },
     },
   ],
@@ -615,21 +580,6 @@ export const canvasPane: SchemaNode = {
       entity: 'CollectionBlock',
       where: { id: { $: CALL_ID } },
       limit: 1,
-      when: { $: `(${ON_CALL})` },
-    },
-    // What the call's canvas holds, for linking it all to the space's canvas: what the call found, and
-    // what was placed on its canvas.
-    callFinds: {
-      entity: { $: "recordTypes.interpretable.filter(k, k != 'Relationship')" },
-      scope: { anchor: 'CollectionBlock', via: 'extracted', anchorId: { $: CALL_ID } },
-      limit: CALL_READ_LIMIT,
-      when: { $: `(${ON_CALL})` },
-    },
-    callPlaced: {
-      entity: 'Placement',
-      scope: { anchor: 'CollectionBlock', via: 'children', anchorId: { $: CALL_ID } },
-      include: { node: true },
-      limit: CALL_READ_LIMIT,
       when: { $: `(${ON_CALL})` },
     },
     // The canvases somebody made, for the bar to name the one on screen.

@@ -593,12 +593,6 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
    * way to learn. `$agent` demand-fetches a profile from a DID for exactly this reason.
    */
   const [proposalsByCall, setProposalsByCall] = signal<Record<string, ProposalView[]>>({});
-  /**
-   * Keys whose staged suggestions have been read and answered. An empty list is two things — nothing is staged,
-   * or nothing has been read (yet, or at all: a failed read leaves `[]`) — and this is what tells them apart,
-   * for an action that must not treat "unknown" as "agreed" (`proposalsKnown`).
-   */
-  const [proposalsRead, setProposalsRead] = signal<Record<string, boolean>>({});
   /** Keys already asked about, so a read in a render loop is one fetch and not one per frame. */
   const proposalsRequested = new Set<string>();
   /**
@@ -1096,7 +1090,6 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
         return { id: p.id, kind: p.kind, entity: p.entity ?? '', fields, summary: summarise(fields) };
       });
       setProposalsByCall({ ...proposalsByCall(), [key]: rows });
-      setProposalsRead({ ...proposalsRead(), [key]: true });
     } catch {
       /*
         Left as it was rather than emptied.
@@ -3521,16 +3514,6 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
      * across every call asked about, for the reason `pendingIds` gives at length.
      */
     pendingProposals: state(allProposals, 'The same suggestions as rows — { id, kind, entity, fields, summary }.'),
-    /**
-     * Whether what is staged on one conversation has been read — `modules.transcribe.proposalsKnown[<id>]`.
-     * False while the first read is out and after one that failed, when `proposalsFor` answers an empty
-     * list that does not mean nothing is staged. An action that would share a record beyond the call waits
-     * on this, so a suggestion nobody has agreed to is not taken for an agreed record.
-     */
-    proposalsKnown: state(
-      () => namespace((key: string) => (key ? (proposalsFor(key), proposalsRead()[key] === true) : false)),
-      'Whether what is staged on one conversation has been read, by record id — read as proposalsKnown[id].',
-    ),
     /**
      * Records a pass made that nobody has kept — draw them as provisional, and let a reader hide them.
      * See {@link pendingIds} for why this is a union across calls rather than keyed by one.

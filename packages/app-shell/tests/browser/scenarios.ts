@@ -4727,8 +4727,9 @@ const callUxStores = (params: Record<string, string>): Scenario['stores'] => ({
     firstScreenOpen: true,
   },
   recordStore: { interpretable: ['GoalBlock', 'TaskBlock', 'Question'] },
-  // The call's suggestions have been read (none waiting): linking is held back until they are.
-  modules: { call: { callRecordId: '' }, transcribe: { unconfirmedIds: [], proposalsKnown: { 'call-1': true } } },
+  // The kinds a call can hold: what Link all names for the write to read.
+  recordTypes: { interpretable: ['GoalBlock', 'TaskBlock', 'Question', 'Relationship'] },
+  modules: { call: { callRecordId: '' }, transcribe: { unconfirmedIds: [] } },
 });
 
 /** The Coasys tree with a finished call and the records its interpretation filed in the space. */
@@ -4752,8 +4753,8 @@ const callUxTree = (): Scenario => {
 /**
  * The bar of the canvas page, as the canvas route draws it, with the graph under it left out (it needs a
  * graph host). `kind` is which canvas the address names. The store member that links to the space canvas
- * is a stand-in that says what it was asked to do, in the toast the real one shows: the write itself is
- * the unit tests' and the end-to-end suite's.
+ * is a stand-in that records what it was asked to do: the write itself is the unit tests' and the
+ * end-to-end suite's.
  */
 const canvasBar = (kind: 'space' | 'made' | 'call'): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
@@ -4772,8 +4773,9 @@ const canvasBar = (kind: 'space' | 'made' | 'call'): Scenario => {
   const stores = callUxStores(params) as Record<string, Record<string, unknown>>;
   stores.recordStore = {
     ...stores.recordStore,
-    linkToSpaceCanvas: (_canvas: unknown, records: unknown[]) => {
-      (globalThis as { __linked?: unknown }).__linked = records;
+    // Linking a whole call hands the write the call, never rows; it reads the call itself.
+    linkCallToSpaceCanvas: (canvas: unknown, call: unknown, entities: unknown[]) => {
+      (globalThis as { __linked?: unknown }).__linked = { canvas, call, entities };
     },
   };
   return {
@@ -4822,8 +4824,8 @@ const linkOne = (): Scenario => {
       }
       toastService.success(
         records.length === 1
-          ? 'Linked 1 card to the space canvas'
-          : `Linked ${records.length} cards to the space canvas`,
+          ? 'Linked 1 card to the space canvas.'
+          : `Linked ${records.length} cards to the space canvas.`,
       );
     },
   };
