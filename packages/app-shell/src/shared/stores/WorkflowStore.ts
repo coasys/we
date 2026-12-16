@@ -197,6 +197,12 @@ export interface WorkflowStore {
    * answer, and the list is drawn as loading rather than as "no workflows".
    */
   listLoaded: Accessor<boolean>;
+  /**
+   * The list's read status: `loading` until it has answered for the space on screen, `error` when
+   * that first read failed, and `stale` when a later one did and the list held still stands. What a
+   * template reads as `workflows.listStatus`.
+   */
+  listRead: Accessor<ReadStatus>;
   /** By workflow: every record going through each workflow not put away, the task-state one included. */
   runs: Accessor<Record<string, WorkflowItem[]>>;
   /** By record id: every workflow not put away the record is going through, the task-state one included. */
@@ -352,6 +358,9 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
   */
   const [listedFor, setListedFor] = distinctSignal<string | null>(reactivity, null);
   const listLoaded = () => listedFor() === datasetId();
+  /** How the last read went wrong, or null when it answered: about the space `listedFor` names. */
+  const [listFailure, setListFailure] = distinctSignal<ReadStatus | null>(reactivity, null);
+  const listRead = (): ReadStatus => (listLoaded() ? (listFailure() ?? READY) : LOADING);
 
   async function refreshWorkflows(): Promise<void> {
     const p = port();
@@ -359,6 +368,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     const asked = datasetId();
     if (!p || !h) {
       setSummaries([]);
+      setListFailure(null);
       setListedFor(asked);
       return;
     }
@@ -366,14 +376,20 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       const listed = await p.list(h);
       if (datasetId() !== asked) return;
       setSummaries(listed);
+      setListFailure(null);
       setListedFor(asked);
       // Every definition, once: the list says which workflows there are, and a map of the space's workflows
       // draws their steps — a handful of workflows, each read once and kept until the space changes.
       for (const summary of listed) void definitionOfWorkflow(summary.name).catch(() => {});
     } catch (error) {
       console.warn('WorkflowStore: could not list the workflows', error);
-      // An answer of a kind: waiting on a list that failed would spin for ever.
-      if (datasetId() === asked) setListedFor(asked);
+      if (datasetId() !== asked) return;
+      // An answer of a kind, since waiting on a list that failed would spin for ever, and one that
+      // says it failed. A list already read for this space stands; any other is another space's.
+      const held = untrack(listedFor) === asked && untrack(listFailure)?.state !== 'error';
+      if (!held) setSummaries([]);
+      setListFailure({ state: held ? 'stale' : 'error', why: error instanceof Error ? error.message : String(error) });
+      setListedFor(asked);
     }
   }
 
@@ -953,6 +969,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     capabilities,
     list,
     listLoaded,
+    listRead,
     runs,
     byRecord,
     details,
