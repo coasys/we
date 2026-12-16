@@ -448,6 +448,9 @@ const ACTOR_WORDS = new Set(['member', 'author', 'anyone']);
  * `policy` with who may take one action set to `who` alone: the permission naming exactly that action
  * is replaced, or one is added. Replaced rather than added to, because permissions on one action
  * add up — "only admins may delete" has to take the members' permission away, not sit beside it.
+ *
+ * Who may change the rules replaces every permission saying so: a policy whose own could not be read
+ * has one for its admins beside it (`readPolicy`), and putting it right must not leave them it.
  */
 export function withRule(policy: Policy, rule: PolicyRuleInput): Policy {
   const action = `${rule.what || '*'}.${rule.verb}`;
@@ -456,7 +459,9 @@ export function withRule(policy: Policy, rule: PolicyRuleInput): Policy {
   const permissions =
     at === -1
       ? [...policy.permissions, { action, by }]
-      : policy.permissions.map((p, i) => (i === at ? { action, by } : p));
+      : policy.permissions
+          .map((p, i) => (i === at ? { action, by } : p))
+          .filter((p, i) => i === at || action !== POLICY_EDIT || p.action !== POLICY_EDIT);
   return { ...policy, format: Math.max(policy.format, 1), permissions };
 }
 

@@ -449,6 +449,17 @@ describe('rules that could not be read', () => {
     expect(policyChangeProblems(current, nobody)).toHaveLength(1);
   });
 
+  it('leave the rules to nobody else once who changes them is put right', () => {
+    const council = { action: 'Policy.edit', by: [{ role: 'council' }], wehn: {} };
+    const current = readPolicy({ format: 1, permissions: [{ action: '*', by: ['member'] }, council] })!;
+    const next = withRule(current, { what: 'Policy', verb: 'edit', who: 'council' });
+    expect(policyChangeProblems(current, next)).toEqual([]);
+    expect(next.permissions).toEqual([
+      { action: '*', by: ['member'] },
+      { action: 'Policy.edit', by: [{ role: 'council' }] },
+    ]);
+  });
+
   it('are described as allowing nobody', () => {
     expect(describePolicy(readPolicy(stored)!)[1]).toMatch(/could not be read: nobody may delete/);
   });
