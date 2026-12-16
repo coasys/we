@@ -89,6 +89,7 @@ import { RDF_TYPE } from './iris';
 import { recordMissingMethod } from './missingMethods';
 import { coreEntities, predicateOfRelation, relationOfPredicate } from './relationPredicates';
 import { rpcStatus } from './rpcStatus';
+import { predicateQuestion, watchQuestions } from './schemaWatch';
 
 /** The entities a workflow's records may be: those it names, or any WE declares. */
 const recordEntities = (entities: readonly string[]) => (entities.length ? entities : coreEntities());
@@ -115,6 +116,9 @@ export const AD4M_WORKFLOW_CAPABILITIES: WorkflowCapabilities = {
   contention: 'stall',
 };
 
+/** The register of flows by name: `ad4m://self has_flow <name>`, and `<name> flow_uri <flow>`. */
+const HAS_FLOW = 'ad4m://has_flow';
+const FLOW_URI = 'ad4m://flow_uri';
 const HAS_STATE = 'ad4m://hasState';
 const HAS_TRANSITION = 'ad4m://hasTransition';
 const ACCEPTED_BY = 'ad4m://acceptedBy';
@@ -137,31 +141,26 @@ const BASE = '$flow.base';
 const UNWIRED_SLOT_CLASS = 'we://unwired-slot/';
 
 /**
- * Every predicate `SHACLFlow.toLinks` writes — the only links {@link install} will remove.
+ * Every predicate `SHACLFlow.toLinks` writes, from the engine's own lists — the only links
+ * {@link install} will remove.
  *
- * Listed rather than derived from one definition's links, because a predicate the *old* definition
- * wrote and the new one does not (a hint since cleared) is exactly the kind that must go.
+ * Taken from those lists rather than derived from one definition's links, because a predicate the
+ * *old* definition wrote and the new one does not (a hint since cleared) is exactly the kind that must go.
  */
-const DEFINITION_PREDICATES = new Set([
-  RDF_TYPE,
-  'ad4m://flowName',
-  'ad4m://interpretationHint',
-  'ad4m://inputTypes',
-  'ad4m://outputTypes',
-  'ad4m://creationHint',
-  'ad4m://context',
-  'ad4m://consensusRule',
-  HAS_STATE,
-  HAS_TRANSITION,
-  'ad4m://stateName',
-  'ad4m://stateValue',
-  'ad4m://requires',
-  'ad4m://semanticCheck',
-  'ad4m://actionName',
-  'ad4m://fromState',
-  'ad4m://toState',
-  'ad4m://transitionActions',
+const DEFINITION_PREDICATES: ReadonlySet<string> = new Set([
+  ...SHACLFlow.FLOW_LEVEL_PREDICATES,
+  ...SHACLFlow.STATE_AND_TRANSITION_PREDICATES,
 ]);
+
+/**
+ * The predicates whose change means a workflow definition changed: WE's register of flows, and every
+ * predicate a definition is written with ({@link DEFINITION_PREDICATES}), so an edit that moves only a
+ * value inside a definition — a rule, an action, a state's value — is heard too. `rdf:type` is left
+ * out: it names every typed link in the space, and each definition write carries other predicates.
+ */
+export const WATCHED_DEFINITION_PREDICATES: readonly string[] = [HAS_FLOW, FLOW_URI, ...DEFINITION_PREDICATES].filter(
+  (predicate) => predicate !== RDF_TYPE,
+);
 
 /**
  * The links whose change means something about a run changed before anything settles: a run begun, a
@@ -363,8 +362,8 @@ export function isEditable(flow: SHACLFlow): boolean {
 function registrationLinks(name: string, flowUri: string): Link[] {
   const literal = Literal.from(name).toUrl();
   return [
-    new Link({ source: 'ad4m://self', predicate: 'ad4m://has_flow', target: literal }),
-    new Link({ source: literal, predicate: 'ad4m://flow_uri', target: flowUri }),
+    new Link({ source: 'ad4m://self', predicate: HAS_FLOW, target: literal }),
+    new Link({ source: literal, predicate: FLOW_URI, target: flowUri }),
   ];
 }
 
@@ -667,6 +666,9 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
   };
 
   const forget = (perspective: PerspectiveProxy, name: string) => definitions.get(perspective)?.delete(name);
+
+  /** Another member changed what the space holds: no flow read before it is still the one it holds. */
+  const forgetAll = (perspective: PerspectiveProxy) => definitions.delete(perspective);
 
   /** A flow as the dataset holds it, read at most once every {@link DEFINITION_TTL_MS}. */
   function stored(perspective: PerspectiveProxy, name: string): Promise<SHACLFlow | null> {
@@ -1152,6 +1154,15 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
         unsubscribe();
       };
     },
+
+    // The register of flows, and what each flow's states and transitions say: a workflow another
+    // member installed arrives as exactly these links.
+    watchDefinitions: (dataset, onChange) =>
+      watchQuestions(proxy(dataset), WATCHED_DEFINITION_PREDICATES.map(predicateQuestion), () => {
+        // Before the watcher reads, or it is answered from what it read ten seconds ago.
+        forgetAll(proxy(dataset));
+        onChange();
+      }),
 
     async history(dataset, flowName, record) {
       const perspective = proxy(dataset);

@@ -59,6 +59,7 @@ import { createAd4mReferencePort } from './referencePort';
 import { registerDeclaredRelations } from './relationPredicates';
 import { installRelationWrites } from './relationWrites';
 import { type Ad4mRuntimeOptions, createAd4mRuntimeAdmin } from './runtimeAdminAdapter';
+import { watchSchemaLinks } from './schemaWatch';
 import {
   ensureEntityRegistered,
   installModuleSdna,
@@ -89,6 +90,7 @@ export function createAd4mSchemaPort(backendClient: unknown): SchemaPort {
     installSpace: (dataset, moduleSchemas) => installSpaceSdna(proxy(dataset), moduleSchemas),
     installModules: (dataset, moduleSchemas) => installModuleSdna(proxy(dataset), moduleSchemas),
     refreshSpace: (dataset) => refreshSpaceSdna(proxy(dataset)),
+    watchSchemas: (dataset, onChange) => watchSchemaLinks(proxy(dataset), onChange),
     ensure: (dataset, schema) => ensureEntityRegistered(proxy(dataset), schema as never),
     hasCoreSchema: (dataset) => isEntityRegistered(proxy(dataset), Space),
     hasAnySchema: async (dataset) => (await proxy(dataset).shapes()).length > 0,

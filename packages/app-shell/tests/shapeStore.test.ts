@@ -43,6 +43,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let setDataset: Setter<AppDataset | null>;
   let setWeSpace: Setter<boolean>;
   let setPorts: Setter<object>;
+  let setRevision: Setter<number>;
+  /** The dataset store re-reading the space's schemas after a peer's write: it bumps its revision. */
+  let revisions = 0;
+  const announce = () => setRevision(++revisions);
 
   const schemas = {
     shapes: {
@@ -88,6 +92,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     let store!: ShapeStore;
     const [dataset, writeDataset] = reactivity.signal<AppDataset | null>(space('garden'));
     const [weSpace, writeWeSpace] = reactivity.signal(true);
+    const [revision, writeRevision] = reactivity.signal(0);
+    setRevision = writeRevision;
+    revisions = 0;
     const [ports, writePorts] = reactivity.signal<object>({
       schemas,
       languageModel: { available: async () => llm },
@@ -107,6 +114,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             isWeSpace: weSpace,
             currentDatasetEntities: () => foreign.list() as never,
             currentDatasetEntitiesLoaded: () => foreign.loaded(),
+            schemasRevision: revision,
             datasets: () => [space('garden'), space('orchard')],
           },
         });
@@ -171,6 +179,71 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.hintableTypes().filter((e) => e.source === 'shape')).toEqual([
       { entity: 'Sighting', source: 'shape' },
     ]);
+  });
+
+  it('picks up a model that arrives after the space was opened, with no switch', async () => {
+    const store = mount();
+    await flush();
+    expect(store.spaceDefined().map((s) => s.name)).toEqual(['Sighting', 'Lost']);
+
+    // Another member installed a bundle: its model reaches this executor as synced links.
+    models.set('garden', [
+      ...models.get('garden')!,
+      {
+        id: 'record-Task',
+        name: 'Task',
+        description: '',
+        icon: '',
+        shapeId: 'we://shapes/task-uuid',
+        version: 1,
+        forkedFrom: '',
+        manifest: manifestOf('Task'),
+        editable: true,
+      },
+    ]);
+    announce();
+    await flush();
+
+    expect(store.spaceDefined().map((s) => s.name)).toEqual(['Sighting', 'Lost', 'Task']);
+    expect(installed).toContain('Task');
+    expect(store.shapesLoaded()).toBe(true);
+  });
+
+  it('stays loaded while it reads a change, and reads once more for changes that land during the read', async () => {
+    const store = mount();
+    await flush();
+    let release!: () => void;
+    gates.set('garden', new Promise((r) => (release = r)));
+    announce();
+    await flush();
+    // The models already on screen are not taken away while the new read is out.
+    expect(store.shapesLoaded()).toBe(true);
+    expect(store.spaceDefined().map((s) => s.name)).toContain('Sighting');
+
+    models.set('garden', []);
+    announce();
+    announce();
+    gates.delete('garden');
+    release();
+    await flush();
+    expect(store.spaceDefined()).toEqual([]);
+  });
+
+  it('never applies a read for the space it left', async () => {
+    const store = mount();
+    await flush();
+    let release!: () => void;
+    gates.set('garden', new Promise((r) => (release = r)));
+    announce();
+    await flush();
+
+    models.set('orchard', []);
+    setDataset(space('orchard'));
+    await flush();
+
+    release();
+    await flush();
+    expect(store.spaceDefined()).toEqual([]);
   });
 
   it('lists nothing, and is loaded, in a space that is not a WE space', async () => {

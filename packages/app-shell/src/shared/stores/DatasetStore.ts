@@ -33,6 +33,7 @@ import { moduleRegistry } from '../registries/moduleRegistry';
 import { getSeed } from '../seedRegistry';
 import { isSystemDataset, SYSTEM_DATASET_NAMES, SYSTEM_DATASETS } from '../systemDatasets';
 import type { Toasts } from '../toasts';
+import { watchSchemas } from '../watchSchemas';
 import type { SessionStore } from './SessionStore';
 
 export type { EntityManifestEntry, EntityManifestProperty } from '@we/backend-shared';
@@ -76,6 +77,8 @@ export interface DatasetStore {
    * so until then an empty list — or the previous space's — says nothing about this one.
    */
   currentDatasetEntitiesLoaded: Accessor<boolean>;
+  /** Counts re-reads of the space on screen's schemas after a watched change (not its first read); dependents reload on it. */
+  schemasRevision: Accessor<number>;
   /** True once the current dataset is confirmed to have WE's `Space` schema installed. */
   isWeSpace: Accessor<boolean>;
   /**
@@ -229,6 +232,11 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
     const id = currentDataset()?.id;
     return Boolean(id) && entitiesReadFor() === id;
   };
+  /** Counts the watch-triggered re-reads of the space on screen's schemas — see `schemasRevision`. */
+  const [schemasRevision, setSchemasRevision] = signal(0);
+  /** Ends the watch on the space on screen's classes; replaced on each switch, and with the store. */
+  let stopForeignWatch: (() => void) | undefined;
+  onCleanup(() => stopForeignWatch?.());
   const [isWeSpace, setIsWeSpace] = distinctSignal(reactivity, false);
   const [rootDataset, setRootDataset] = distinctSignal<AppDataset | null>(reactivity, null);
   const [personalDataset, setPersonalDataset] = distinctSignal<AppDataset | null>(reactivity, null);
@@ -788,6 +796,43 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
    */
   let requestedDataset: string | null = null;
 
+  /**
+   * Read the space's foreign classes again, after a change announced under the open space.
+   *
+   * Asked first with the read that registers nothing: `foreignSchemas` replaces the dataset's
+   * registry of synthesised classes, the space's adopted models' among them, and the shape store
+   * adopts them again only when the list it reads against changes. So the registering read runs
+   * only when the list did change, and the list is replaced only then. A failed read leaves the list
+   * as it was. Nothing is applied to a space left, or after a newer read began.
+   */
+  async function refreshForeign(uuid: string, handle: AppDataset['handle']): Promise<void> {
+    const schemas = session.backendPorts()?.schemas;
+    if (!schemas) return;
+    const isLatest = entitiesRead.begin();
+    const stillHere = () => isLatest() && untrack(currentDataset)?.id === uuid;
+    const byName = (list: readonly EntityManifestEntry[]) => [...list].sort((a, b) => a.name.localeCompare(b.name));
+    const sameAsHeld = (next: readonly EntityManifestEntry[]) => {
+      try {
+        return JSON.stringify(byName(next)) === JSON.stringify(untrack(currentDatasetEntities));
+      } catch {
+        return false;
+      }
+    };
+    const seen = await schemas.foreignEntries(handle);
+    if (!stillHere()) return;
+    if (sameAsHeld(seen)) {
+      setSchemasRevision(untrack(schemasRevision) + 1);
+      return;
+    }
+    const manifest = await schemas.foreignSchemas(handle);
+    if (!stillHere()) return;
+    // One batch: the shape store, which depends on both, reads once.
+    batch(() => {
+      setCurrentDatasetEntities(byName(manifest));
+      setSchemasRevision(untrack(schemasRevision) + 1);
+    });
+  }
+
   async function switchDataset(uuid: string, options?: { stillWanted?: () => boolean }): Promise<void> {
     const lifecycle = session.lifecycle();
     if (!lifecycle) return;
@@ -884,6 +929,9 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
       // are pre-registered at module load; foreign (non-WE) model resolution isn't needed
       // for the visible switch at all — it's only consumed below, in the background.
       // A new read starts below, so whatever was read before — even for this same space — is not it.
+      // The previous space's watch ends with the switch, whichever way the switch goes on from here.
+      stopForeignWatch?.();
+      stopForeignWatch = undefined;
       const readIsLatest = entitiesRead.begin();
       /*
         Another space's classes are not this one's: left in place until the read below lands, the
@@ -909,6 +957,15 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
       // this dataset) and publish their manifest — the port registers them for name-based query
       // resolution as part of the same pass.
       // Stale guard: if the user navigated away before this resolves, skip updates.
+      const watchForeign = () => {
+        if (readIsLatest() && currentDataset()?.id === uuid) {
+          stopForeignWatch = watchSchemas(schemas, handle, {
+            store: 'DatasetStore',
+            what: 'the space’s classes',
+            reload: () => refreshForeign(uuid, handle),
+          });
+        }
+      };
       void (async () => {
         try {
           const manifest = await schemas.foreignSchemas(handle);
@@ -918,6 +975,13 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
               setCurrentDatasetEntities([...manifest].sort((a, b) => a.name.localeCompare(b.name)));
               setEntitiesReadFor(uuid);
             });
+          /*
+            Then followed. The classes another member's app or bundle brings reach this executor as
+            links after this read; without the watch they were not there until the space was opened
+            again. Started only if this read is still the newest, so a switch that overtook it does
+            not leave a watch on the space it left.
+          */
+          watchForeign();
         } catch (err) {
           console.warn('DatasetStore: foreignSchemas failed', err);
           // Read, and answered with nothing: a failed read must not hold back everything that waits on it.
@@ -926,6 +990,8 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
               setCurrentDatasetEntities([]);
               setEntitiesReadFor(uuid);
             });
+          // Followed all the same: a read that failed once is the one a later change reads again.
+          watchForeign();
         }
       })();
     } catch (error) {
@@ -944,6 +1010,7 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
     currentDatasetUri,
     currentDatasetEntities,
     currentDatasetEntitiesLoaded,
+    schemasRevision,
     isWeSpace,
     datasetsLoaded,
     systemDatasetUuids,

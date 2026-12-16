@@ -46,6 +46,7 @@ import {
 } from '@we/backend-shared';
 import { getEntityForDataset } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
+import { type Latest, latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import { type ActionOutcome, done, LOADING, pending, type ReadStatus, READY, refused } from '@we/schema-shared';
 
@@ -58,6 +59,7 @@ import { CORE_CATALOG } from '../shapes/spaceShapes';
 import { stableList } from '../stableList';
 import { type MoveOutcome, readMoveResult, TASK_WORKFLOW } from '../taskWorkflow';
 import type { Toasts } from '../toasts';
+import { watchWorkflowDefinitions } from '../watchSchemas';
 import { stateLabelOf, workflowLabelOf as labelOfName } from '../workflowDraft';
 import { subjectLabel, type SubjectName, subjectTitleOf } from '../workflowSubjects';
 import {
@@ -313,7 +315,7 @@ export interface WorkflowStoreDeps {
 
 export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
   const { reactivity, firstScreen, toasts } = deps;
-  const { signal, memo, effect, untrack, batch } = reactivity;
+  const { signal, memo, effect, untrack, batch, onCleanup } = reactivity;
   const session = deps.sessionStore;
   const datasetStore = deps.datasetStore;
   const spaceStore = deps.spaceStore;
@@ -353,7 +355,11 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
   const [listedFor, setListedFor] = distinctSignal<string | null>(reactivity, null);
   const listLoaded = () => listedFor() === datasetId();
 
-  async function refreshWorkflows(): Promise<void> {
+  /**
+   * Ask for the list. `again`: it is the same space, read again because another member changed what it
+   * holds — the list on screen stays until the new one lands, and each definition is read afresh.
+   */
+  async function refreshWorkflows(again = false): Promise<void> {
     const p = port();
     const h = handle();
     const asked = datasetId();
@@ -368,8 +374,9 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       setSummaries(listed);
       setListedFor(asked);
       // Every definition, once: the list says which workflows there are, and a map of the space's workflows
-      // draws their steps — a handful of workflows, each read once and kept until the space changes.
-      for (const summary of listed) void definitionOfWorkflow(summary.name).catch(() => {});
+      // draws their steps — a handful of workflows, each read once and kept until the space changes
+      // (or, `again`, until somebody changes the workflow).
+      for (const summary of listed) void definitionOfWorkflow(summary.name, again).catch(() => {});
     } catch (error) {
       console.warn('WorkflowStore: could not list the workflows', error);
       // An answer of a kind: waiting on a list that failed would spin for ever.
@@ -382,6 +389,8 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
   // Declared before `list`, which reads them: a memo runs as soon as it is made, and a signal
   // declared below it does not exist yet at that moment.
   const [definitions, setDefinitions] = signal<Record<string, WorkflowDefinition>>({});
+  /** Which read of each workflow's definition is the newest started. */
+  const definitionReads = new Map<string, Latest>();
   /** Hold one more definition, beside those already held. */
   const holdDefinition = (name: string, definition: WorkflowDefinition) =>
     setDefinitions({ ...untrack(definitions), [name]: definition });
@@ -395,8 +404,14 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     const p = port();
     const h = handle();
     if (!p || !h) return null;
+    const asked = datasetId();
+    // The newest read started for a name wins: an older one finishing after it must not draw over it.
+    const reads = definitionReads.get(name) ?? latest();
+    definitionReads.set(name, reads);
+    const isNewest = reads.begin();
     const read = await p.read(h, name);
-    if (read) holdDefinition(name, read);
+    // Definitions are keyed by name alone: one read for a space since left must not stand in the new space's.
+    if (read && datasetId() === asked && isNewest()) holdDefinition(name, read);
     return read;
   };
 
@@ -948,6 +963,25 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     });
   });
 
+  /*
+    A workflow another member installs, changes or removes reaches this space as links: the list read
+    above does not see it. The backend says when, and the list is read again in place — nothing
+    cleared, so the screen does not flash "no workflows" — with every definition read afresh. Held for
+    the space on screen only, and only once the list was asked for.
+  */
+  effect(() => {
+    const p = port();
+    const h = handle();
+    if (!p || !h || !firstScreen.open()) return;
+    onCleanup(
+      watchWorkflowDefinitions(p, h, {
+        store: 'WorkflowStore',
+        what: 'the space’s workflows',
+        reload: () => refreshWorkflows(true),
+      }),
+    );
+  });
+
   const store: WorkflowStore = {
     workflowsAvailable,
     capabilities,
@@ -959,7 +993,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     moves,
     active,
     standing,
-    refreshWorkflows,
+    refreshWorkflows: () => refreshWorkflows(),
     loadMoves,
     start,
     move,

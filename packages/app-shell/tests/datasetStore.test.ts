@@ -7,7 +7,7 @@
 import type { DatasetChangeHandlers, DatasetRef } from '@we/backend-shared';
 import { registerEntity } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { provideSeed } from '../src/shared/seedRegistry';
@@ -30,7 +30,15 @@ const ref = (id: string, name = id, sharedUri?: string): DatasetRef => ({
 
 /** A backend's dataset lifecycle and schema ports over a list the test holds. */
 function backend(list: DatasetRef[]) {
-  const state = { list, failGet: false, gates: new Map<string, Promise<void>>() };
+  const state = {
+    list,
+    failGet: false,
+    gates: new Map<string, Promise<void>>(),
+    /** Who watches each dataset's schemas, and how many watches were let go. */
+    watchers: new Map<string, Set<() => void>>(),
+    stopped: 0,
+    registered: 0,
+  };
   const subscribers = new Set<DatasetChangeHandlers>();
   const lifecycle = {
     // This backend's own spelling of a shared dataset's address.
@@ -62,7 +70,26 @@ function backend(list: DatasetRef[]) {
     hasAnySchema: async () => true,
     installModules: async () => {},
     refreshSpace: async () => [] as string[],
-    foreignSchemas: async () => [{ name: 'Message', properties: [] }],
+    foreignSchemas: async (): Promise<{ name: string; properties: never[] }[]> => {
+      state.registered++;
+      return [{ name: 'Message', properties: [] }];
+    },
+    /** The read that registers nothing: what `foreignSchemas` would answer. */
+    foreignEntries: async (): Promise<{ name: string; properties: never[] }[]> => {
+      const before = state.registered;
+      const answer = await schemas.foreignSchemas();
+      state.registered = before;
+      return answer;
+    },
+    async watchSchemas(dataset: { id: string }, onChange: () => void) {
+      const set = state.watchers.get(dataset.id) ?? new Set<() => void>();
+      state.watchers.set(dataset.id, set);
+      set.add(onChange);
+      return () => {
+        state.stopped++;
+        set.delete(onChange);
+      };
+    },
   };
   /** Says a change to everybody listening. */
   const emit = (): Required<DatasetChangeHandlers> => ({
@@ -148,6 +175,118 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     expect(store.currentDatasetEntitiesLoaded()).toBe(true);
     expect(store.currentDatasetEntities().map((e) => e.name)).toEqual(['Message']);
+  });
+
+  it('reads the space’s classes again when they change under the open space, without a switch', async () => {
+    const b = backend([ref('a', 'Garden', 'neighbourhood://QmA')]);
+    let classes = [{ name: 'Message', properties: [] as never[] }];
+    b.schemas.foreignSchemas = async () => {
+      b.state.registered++;
+      return classes;
+    };
+    const store = mount(b);
+    await store.switchDataset('a');
+    await flush();
+    expect(store.currentDatasetEntities().map((e) => e.name)).toEqual(['Message']);
+    expect(b.state.watchers.get('a')?.size).toBe(1);
+    // The first read of a switch is not a revision (the shape store follows it through
+    // `currentDatasetEntitiesLoaded`); the one read the watch's opening makes, for a change that landed
+    // before it opened, is.
+    expect(store.schemasRevision()).toBe(1);
+    const registered = b.state.registered;
+
+    // Another member's app arrives as synced links.
+    classes = [...classes, { name: 'AgendaItem', properties: [] }];
+    b.state.watchers.get('a')!.forEach((fn) => fn());
+    await flush();
+    expect(store.currentDatasetEntities().map((e) => e.name)).toEqual(['AgendaItem', 'Message']);
+    expect(store.currentDatasetEntitiesLoaded()).toBe(true);
+    expect(store.schemasRevision()).toBe(2);
+
+    // A change that leaves the classes as they were registers nothing and replaces nothing.
+    const held = store.currentDatasetEntities();
+    const after = b.state.registered;
+    expect(after).toBeGreaterThan(registered);
+    b.state.watchers.get('a')!.forEach((fn) => fn());
+    await flush();
+    expect(b.state.registered).toBe(after);
+    expect(store.currentDatasetEntities()).toBe(held);
+    // Still a revision: the models may have changed though the classes did not.
+    expect(store.schemasRevision()).toBe(3);
+  });
+
+  it('still watches the space’s classes when the first read of them fails', async () => {
+    const b = backend([ref('a', 'Garden')]);
+    let reads = 0;
+    b.schemas.foreignSchemas = async () => {
+      if (reads++ === 0) throw new Error('executor busy');
+      return [{ name: 'Message', properties: [] as never[] }];
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const store = mount(b);
+    await store.switchDataset('a');
+    await flush();
+    expect(store.currentDatasetEntitiesLoaded()).toBe(true);
+    expect(b.state.watchers.get('a')?.size).toBe(1);
+
+    b.state.watchers.get('a')!.forEach((fn) => fn());
+    await flush();
+    expect(store.currentDatasetEntities().map((e) => e.name)).toEqual(['Message']);
+    warn.mockRestore();
+  });
+
+  it('one announced change bumps the revision once, and a changed class list lands with it in one batch', async () => {
+    const b = backend([ref('a', 'Garden', 'neighbourhood://QmA')]);
+    let classes = [{ name: 'Message', properties: [] as never[] }];
+    b.schemas.foreignSchemas = async () => classes;
+    const store = mount(b);
+    await store.switchDataset('a');
+    await flush();
+    const seen: string[] = [];
+    disposers.push(
+      reactivity.root(() =>
+        reactivity.effect(() => {
+          seen.push(`${store.currentDatasetEntities().length}@${store.schemasRevision()}`);
+        }),
+      ),
+    );
+    expect(seen).toEqual(['1@1']);
+
+    classes = [...classes, { name: 'AgendaItem', properties: [] }];
+    b.state.watchers.get('a')!.forEach((fn) => fn());
+    await flush();
+    // One run, with both new values: never the new list under the old revision.
+    expect(seen).toEqual(['1@1', '2@2']);
+    expect(store.schemasRevision()).toBe(2);
+  });
+
+  it('lets go of the classes watch on a switch, and ignores a read that lands for the space it left', async () => {
+    const b = backend([ref('a', 'Garden'), ref('b', 'Workshop')]);
+    let land!: () => void;
+    const slow = new Promise<void>((resolve) => (land = resolve));
+    let classesOfA = [{ name: 'Message', properties: [] as never[] }];
+    let slowA = false;
+    b.schemas.foreignSchemas = async (handle?: unknown) => {
+      if ((handle as { id?: string } | undefined)?.id === 'b') return [];
+      if (slowA) await slow;
+      return classesOfA;
+    };
+    const store = mount(b);
+    await store.switchDataset('a');
+    await flush();
+    slowA = true;
+    classesOfA = [{ name: 'AgendaItem', properties: [] }];
+    b.state.watchers.get('a')!.forEach((fn) => fn());
+    await flush();
+
+    await store.switchDataset('b');
+    await flush();
+    expect(b.state.watchers.get('a')?.size).toBe(0);
+    expect(b.state.stopped).toBe(1);
+    expect(b.state.watchers.get('b')?.size).toBe(1);
+    land();
+    await flush();
+    expect(store.currentDatasetEntities()).toEqual([]);
   });
 
   it("never offers the last space's classes as the next one's while its own are read", async () => {

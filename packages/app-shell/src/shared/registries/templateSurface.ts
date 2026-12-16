@@ -564,6 +564,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     currentDatasetUri: WIRING,
     currentDatasetEntities: state('content'),
     currentDatasetEntitiesLoaded: WIRING,
+    schemasRevision: WIRING,
     // Read by the host, to decide what stands at a space's address — see `spaceStore.spaceGate`.
     isWeSpace: WIRING,
     datasetsLoaded: WIRING,

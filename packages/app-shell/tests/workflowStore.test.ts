@@ -52,9 +52,46 @@ const shape = (name: string, properties: Record<string, unknown>, display?: Reco
   problems: [],
 });
 
+/**
+ * The in-memory port, plus the `watchDefinitions` a backend with other writers has: it fires,
+ * asynchronously as a socket would, after a definition is installed or removed. Test-side only — the
+ * in-memory backend has one writer and carries no watch of its own.
+ */
+function withDefinitionWatch(port: ReturnType<typeof createInMemoryWorkflowPort>) {
+  const listeners = new Map<object, Set<() => void>>();
+  const announce = (dataset: object) => {
+    for (const listener of [...(listeners.get(dataset) ?? [])]) queueMicrotask(listener);
+  };
+  return {
+    ...port,
+    async install(...args: Parameters<typeof port.install>) {
+      await port.install(...args);
+      announce(args[0] as object);
+    },
+    async remove(...args: Parameters<typeof port.remove>) {
+      await port.remove(...args);
+      announce(args[0] as object);
+    },
+
+    async watchDefinitions(dataset: object, onChange: () => void) {
+      const set = listeners.get(dataset) ?? new Set<() => void>();
+      listeners.set(dataset, set);
+      let stopped = false;
+      const heard = () => {
+        if (!stopped) onChange();
+      };
+      set.add(heard);
+      return () => {
+        stopped = true;
+        set.delete(heard);
+      };
+    },
+  };
+}
+
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let reactivity: ReactivityPort;
-  let workflowPort: ReturnType<typeof createInMemoryWorkflowPort>;
+  let workflowPort: ReturnType<typeof withDefinitionWatch>;
   /** The foreign-schema snapshot the dataset store reads on navigation. */
   let foreignModels: Accessor<unknown[]>;
   let setForeignModels: Setter<unknown[]>;
@@ -70,7 +107,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   beforeEach(() => {
     reactivity = makePort();
-    workflowPort = createInMemoryWorkflowPort(() => 'did:test:me');
+    workflowPort = withDefinitionWatch(createInMemoryWorkflowPort(() => 'did:test:me'));
     [foreignModels, setForeignModels] = reactivity.signal<unknown[]>([]);
     [adoptedShapes, setAdoptedShapes] = reactivity.signal<unknown[]>([]);
     [space, setSpace] = reactivity.signal(dataset);
@@ -174,6 +211,141 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const store = mount();
       expect(store.listLoaded()).toBe(false);
       await vi.waitFor(() => expect(store.listLoaded()).toBe(true));
+    });
+  });
+
+  describe('a workflow another member changes while the space is open', () => {
+    // Their install reaches this space as links; the list read at open did not see them.
+    it('lists one installed after the space was opened, without a switch', async () => {
+      const store = mount();
+      await vi.waitFor(() => expect(store.listLoaded()).toBe(true));
+      expect(store.list()).toEqual([]);
+
+      await workflowPort.install(dataset, REVIEW);
+
+      await vi.waitFor(() => expect(store.list().map((f) => f.name)).toEqual(['review']));
+      await vi.waitFor(() => expect(store.list()[0]?.steps.map((s) => s.name)).toEqual(['draft', 'published']));
+    });
+
+    it('draws a workflow they edited with its new steps, and drops one they removed', async () => {
+      await workflowPort.install(dataset, REVIEW);
+      const store = mount();
+      await vi.waitFor(() => expect(store.list()[0]?.steps).toHaveLength(2));
+
+      await workflowPort.install(dataset, {
+        ...REVIEW,
+        states: [...REVIEW.states, { name: 'archived' }],
+        transitions: [...REVIEW.transitions, { from: 'published', to: 'archived' }],
+      });
+      await vi.waitFor(() => expect(store.list()[0]?.steps.map((s) => s.name)).toContain('archived'));
+
+      await workflowPort.remove(dataset, 'review');
+      await vi.waitFor(() => expect(store.list()).toEqual([]));
+    });
+
+    it('keeps the list on screen while it is read again', async () => {
+      await workflowPort.install(dataset, REVIEW);
+      const store = mount();
+      await vi.waitFor(() => expect(store.list().map((f) => f.name)).toEqual(['review']));
+
+      await workflowPort.install(dataset, { ...REVIEW, name: 'second' });
+      // Never an empty list between the two answers.
+      for (let i = 0; i < 20 && store.list().length < 2; i++) {
+        expect(store.list().length).toBeGreaterThan(0);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      await vi.waitFor(() =>
+        expect(
+          store
+            .list()
+            .map((f) => f.name)
+            .sort(),
+        ).toEqual(['review', 'second']),
+      );
+    });
+
+    // A definition read for the space somebody just left lands after the switch; definitions are keyed by
+    // workflow name alone, so it would draw the old steps in a new space's workflow of the same name.
+    it('does not draw a definition read for the space it left in the one it is in', async () => {
+      const other = { id: 'space-2' };
+      await workflowPort.install(dataset, REVIEW);
+      await workflowPort.install(other, { ...REVIEW, states: [{ name: 'only' }], transitions: [] });
+      const store = mount();
+      await vi.waitFor(() => expect(store.list()[0]?.steps).toHaveLength(2));
+
+      const read = workflowPort.read.bind(workflowPort);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      workflowPort.read = async (h: never, name: string) => {
+        const answer = await read(h, name);
+        if (h === (dataset as never)) await gate;
+        return answer;
+      };
+      await workflowPort.install(dataset, {
+        ...REVIEW,
+        states: [...REVIEW.states, { name: 'archived' }],
+        transitions: [...REVIEW.transitions, { from: 'published', to: 'archived' }],
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      setSpace(other);
+      await vi.waitFor(() => expect(store.list()[0]?.steps.map((step) => step.name)).toEqual(['only']));
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(store.list()[0]?.steps.map((step) => step.name)).toEqual(['only']);
+    });
+
+    // Two reads of one workflow in one space, the older finishing last: it must not draw over the newer.
+    it('keeps the newer read of a definition when an older read of it finishes later', async () => {
+      await workflowPort.install(dataset, REVIEW);
+      const store = mount();
+      await vi.waitFor(() => expect(store.list()[0]?.steps).toHaveLength(2));
+
+      const read = workflowPort.read.bind(workflowPort);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      let reads = 0;
+      workflowPort.read = async (h: never, name: string) => {
+        const mine = ++reads;
+        const answer = await read(h, name);
+        if (mine === 1) await gate;
+        return answer;
+      };
+      await workflowPort.install(dataset, {
+        ...REVIEW,
+        states: [...REVIEW.states, { name: 'archived' }],
+        transitions: [...REVIEW.transitions, { from: 'published', to: 'archived' }],
+      });
+      await vi.waitFor(() => expect(reads).toBe(1));
+      await workflowPort.install(dataset, {
+        ...REVIEW,
+        states: [...REVIEW.states, { name: 'archived' }, { name: 'retired' }],
+        transitions: [
+          ...REVIEW.transitions,
+          { from: 'published', to: 'archived' },
+          { from: 'archived', to: 'retired' },
+        ],
+      });
+      await vi.waitFor(() => expect(store.list()[0]?.steps.map((step) => step.name)).toContain('retired'));
+
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(store.list()[0]?.steps.map((step) => step.name)).toContain('retired');
+    });
+
+    it('lets go of the watch when the space changes, and hears nothing of the one it left', async () => {
+      const store = mount();
+      await vi.waitFor(() => expect(store.listLoaded()).toBe(true));
+      const other = { id: 'space-2' };
+      setSpace(other);
+      await vi.waitFor(() => expect(store.listLoaded()).toBe(true));
+
+      await workflowPort.install(dataset, REVIEW);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(store.list()).toEqual([]);
+
+      await workflowPort.install(other, { ...REVIEW, name: 'there' });
+      await vi.waitFor(() => expect(store.list().map((f) => f.name)).toEqual(['there']));
     });
   });
 

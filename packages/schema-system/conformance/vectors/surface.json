@@ -838,6 +838,9 @@
     "datasetStore.currentDatasetEntitiesLoaded": {
       "wiring": true
     },
+    "datasetStore.schemasRevision": {
+      "wiring": true
+    },
     "datasetStore.isWeSpace": {
       "wiring": true
     },

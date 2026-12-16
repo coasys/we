@@ -309,7 +309,12 @@ export interface ShapeStore {
 /** What the shape store reads of the dataset store: the space on screen, and the classes it already had. */
 export type ShapeDatasets = Pick<
   DatasetStore,
-  'currentDataset' | 'isWeSpace' | 'currentDatasetEntities' | 'currentDatasetEntitiesLoaded' | 'datasets'
+  | 'currentDataset'
+  | 'isWeSpace'
+  | 'currentDatasetEntities'
+  | 'currentDatasetEntitiesLoaded'
+  | 'schemasRevision'
+  | 'datasets'
 >;
 
 export interface ShapeStoreDeps {
@@ -530,7 +535,12 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
   /** The newest `loadShapes` — see `current` inside it. */
   const shapesLoad = latest();
 
-  async function loadShapes(): Promise<void> {
+  /**
+   * Read the space's models. `quiet` is a read of a space whose models are already on screen — a
+   * change another member made — and leaves them loaded meanwhile, so nothing gated on "loaded"
+   * flashes back to waiting.
+   */
+  async function loadShapes(quiet = false): Promise<void> {
     const ports = schemas();
     const dataset = handle();
     const uuid = datasetStore.currentDataset()?.id;
@@ -545,7 +555,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       });
       return;
     }
-    setShapesLoaded(false);
+    if (!quiet || !untrack(shapesDone) || !untrack(readForCurrent)) setShapesLoaded(false);
     const started = platform.elapsed();
     let step = started;
     const lap = () => {
@@ -590,11 +600,21 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     }
   }
 
+  /** What the models were last read for, to tell a re-read for new classes from a re-read for a new space. */
+  let lastRead: { dataset: string | undefined; weSpace: boolean; ports: unknown } | undefined;
   effect(() => {
     // Re-runs on every dataset switch, when the space's WE-ness settles, and on a new backend.
     const dataset = datasetStore.currentDataset();
-    void datasetStore.isWeSpace();
-    void session.backendPorts();
+    const weSpace = datasetStore.isWeSpace();
+    const ports = session.backendPorts();
+    /*
+      And when the space's schemas are read again under it (another member's app or model arrived:
+      the dataset store watches and announces it). The registry the models were adopted into is
+      replaced by that read, so they are adopted again, quietly: the space is the same one and its
+      models stay on screen meanwhile.
+    */
+    void datasetStore.schemasRevision();
+    const sameSpace = lastRead?.dataset === dataset?.id && lastRead?.weSpace === weSpace && lastRead?.ports === ports;
     /*
       And not before the space's own classes have been read. A model is checked against them (a
       relation to the space's `Message`), and the list of them is emptied on a switch rather than left
@@ -603,7 +623,8 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       so a query over them waits.
     */
     if (dataset && !datasetStore.currentDatasetEntitiesLoaded()) return;
-    untrack(() => void loadShapes());
+    lastRead = { dataset: dataset?.id, weSpace, ports };
+    untrack(() => void loadShapes(sameSpace));
   });
 
   // ── Wizard actions ────────────────────────────────────────────────────────────
