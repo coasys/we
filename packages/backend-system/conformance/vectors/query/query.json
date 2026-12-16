@@ -367,6 +367,52 @@
       }
     },
     {
+      "id": "query.core.where-eq",
+      "level": "core",
+      "note": "eq is the same condition as the bare value",
+      "query": {
+        "entity": "Book",
+        "where": {
+          "genre": {
+            "eq": "scifi"
+          }
+        }
+      },
+      "expect": {
+        "rows": [
+          {
+            "id": "urn:example:dune"
+          },
+          {
+            "id": "urn:example:found"
+          }
+        ]
+      }
+    },
+    {
+      "id": "query.core.where-eq-list",
+      "level": "core",
+      "note": "eq takes a list, as the bare value does",
+      "query": {
+        "entity": "Book",
+        "where": {
+          "pages": {
+            "eq": [0, 412]
+          }
+        }
+      },
+      "expect": {
+        "rows": [
+          {
+            "id": "urn:example:dune"
+          },
+          {
+            "id": "urn:example:zero"
+          }
+        ]
+      }
+    },
+    {
       "id": "query.core.where-equal-number",
       "level": "core",
       "note": "a number condition matches the number",

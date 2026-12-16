@@ -73,19 +73,9 @@ export interface CompileResult {
 export function leafFilter(field: string, cond: unknown): Filter {
   if (cond !== null && typeof cond === 'object' && !Array.isArray(cond)) {
     const c = cond as Record<string, unknown>;
-    // `{ comments: { some: {} } }` — has at least one; `{ some: { body: 'spam' } }` — has one that
-    // matches. An empty clause is "any", so the nested where is dropped rather than compiled to a
-    // filter that matches everything.
-    for (const op of ['some', 'none'] as const) {
-      if (op in c) {
-        const nested = c[op];
-        const where =
-          nested && typeof nested === 'object' && Object.keys(nested).length
-            ? translateWhere(nested as Record<string, unknown>)
-            : undefined;
-        return { rel: field, op, ...(where ? { where } : {}) };
-      }
-    }
+    // A quantifier over a relation. `translateCondition` compiles one with the clause it holds; here,
+    // where a value is tested with no relations to follow, only that it is a quantifier matters.
+    for (const op of ['some', 'none'] as const) if (op in c) return { rel: field, op };
     if ('contains' in c) return { field, op: 'contains', value: c.contains as Scalar };
     // `startsWith`/`endsWith` were in the IR and the engine from the start and unreachable from a
     // flat where clause, so a prefix match fell through to the equality below and compared a field
@@ -112,24 +102,53 @@ export function leafFilter(field: string, cond: unknown): Filter {
       const v = c.not;
       return Array.isArray(v) ? { field, op: 'nin', value: v as Scalar[] } : { field, op: 'ne', value: v as Scalar };
     }
+    // `{ eq: v }` is `v`, spelled so that who wrote the value can be asked beside it. Nothing here
+    // reads that second half, and answering the first alone would be a wider question than was asked:
+    // a query is refused over it (`translateCondition`), and a matcher, which refuses nothing, finds
+    // nothing.
+    if ('eq' in c) return 'author' in c ? { field, op: 'in', value: [] } : equals(field, c.eq);
   }
-  return Array.isArray(cond)
-    ? { field, op: 'in', value: cond as Scalar[] }
-    : { field, op: 'eq', value: cond as Scalar };
+  return equals(field, cond);
 }
 
-function translateWhere(where: Record<string, unknown>): Filter | undefined {
+/** Equality with a value, or with any of a list of them. */
+function equals(field: string, value: unknown): Filter {
+  return Array.isArray(value)
+    ? { field, op: 'in', value: value as Scalar[] }
+    : { field, op: 'eq', value: value as Scalar };
+}
+
+/** {@link leafFilter}, for a query: what the IR has no way to say is listed in `unsupported`. */
+function translateCondition(field: string, cond: unknown, unsupported: string[]): Filter {
+  if (isRecord(cond)) {
+    if ('eq' in cond && 'author' in cond) unsupported.push(`a condition on who wrote "${field}"`);
+    for (const op of ['some', 'none'] as const) {
+      if (!(op in cond)) continue;
+      const nested = cond[op];
+      const where = isRecord(nested) && Object.keys(nested).length ? translateWhere(nested, unsupported) : undefined;
+      return { rel: field, op, ...(where ? { where } : {}) };
+    }
+  }
+  return leafFilter(field, cond);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function translateWhere(where: Record<string, unknown>, unsupported: string[]): Filter | undefined {
   const clauses: Filter[] = [];
+  const branch = (clause: Record<string, unknown>) => translateWhere(clause, unsupported);
   for (const [key, cond] of Object.entries(where)) {
     if (key === 'OR') {
-      clauses.push({ or: (cond as Record<string, unknown>[]).map(translateWhere).filter(Boolean) as Filter[] });
+      clauses.push({ or: (cond as Record<string, unknown>[]).map(branch).filter(Boolean) as Filter[] });
     } else if (key === 'AND') {
-      clauses.push({ and: (cond as Record<string, unknown>[]).map(translateWhere).filter(Boolean) as Filter[] });
+      clauses.push({ and: (cond as Record<string, unknown>[]).map(branch).filter(Boolean) as Filter[] });
     } else if (key === 'NOT') {
-      const f = translateWhere(cond as Record<string, unknown>);
+      const f = branch(cond as Record<string, unknown>);
       if (f) clauses.push({ not: f });
     } else {
-      clauses.push(leafFilter(key, cond));
+      clauses.push(translateCondition(key, cond, unsupported));
     }
   }
   if (clauses.length === 0) return undefined;
@@ -155,7 +174,7 @@ function translateOrder(order: Record<string, 'asc' | 'desc'>): SortKey[] {
 
 function translateIncludeSpec(spec: Record<string, unknown>, path: string, unsupported: string[]): IncludeSpec {
   const out: IncludeSpec = {};
-  if (spec.where) out.filter = translateWhere(spec.where as Record<string, unknown>);
+  if (spec.where) out.filter = translateWhere(spec.where as Record<string, unknown>, unsupported);
   if (spec.order) out.sort = translateOrder(spec.order as Record<string, 'asc' | 'desc'>);
   if (spec.limit != null) {
     out.page = { limit: spec.limit as number, ...(spec.offset != null ? { offset: spec.offset as number } : {}) };
@@ -186,13 +205,13 @@ function translateInclude(
           over: spec.from as string,
           fn: 'count',
           ...(spec.transitive ? { transitive: true } : {}),
-          ...(spec.where ? { filter: translateWhere(spec.where as Record<string, unknown>) } : {}),
+          ...(spec.where ? { filter: translateWhere(spec.where as Record<string, unknown>, unsupported) } : {}),
         });
       } else {
         // single/filtered projection ($myLike) → an aliased include over the `from` relation. The
         // `$`-key is kept as the alias so `$item.$myLike` reads are unchanged; `limit: 1` → `first`.
         const aliasSpec: IncludeSpec = { over: spec.from as string };
-        if (spec.where) aliasSpec.filter = translateWhere(spec.where as Record<string, unknown>);
+        if (spec.where) aliasSpec.filter = translateWhere(spec.where as Record<string, unknown>, unsupported);
         if (spec.order) aliasSpec.sort = translateOrder(spec.order as Record<string, 'asc' | 'desc'>);
         if (spec.select) aliasSpec.select = spec.select as string[];
         if (spec.limit === 1) aliasSpec.first = true;
@@ -217,7 +236,7 @@ export function compileQuery(query: FlatQuery): CompileResult {
   const ir: QueryIR = { irVersion: 1, entity: query.entity };
 
   if (query.where) {
-    const filter = translateWhere(query.where);
+    const filter = translateWhere(query.where, unsupported);
     if (filter) ir.filter = filter;
   }
   if (query.order) ir.sort = translateOrder(query.order);
