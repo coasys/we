@@ -78,7 +78,16 @@ export interface GraphCardOptions {
 export function graphCard(o: GraphCardOptions): SchemaNode {
   return {
     type: 'Column',
-    props: { width: o.width ?? '720px', bg: 'surface', border: '1px solid border', r: '400', p: '500', gap: '300' },
+    // Its own width where there is room, and no wider than a phone where there is not: the graph refits.
+    props: {
+      width: o.width ?? '720px',
+      maxWidth: '100%',
+      bg: 'surface',
+      border: '1px solid border',
+      r: '400',
+      p: '500',
+      gap: '300',
+    },
     children: [
       {
         type: 'Row',

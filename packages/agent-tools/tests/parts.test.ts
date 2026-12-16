@@ -9,7 +9,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { RecordInput } from '../src/core/toolset';
 import { prepareForModel } from '../src/records/template/nodeAliases';
-import { insertablePart, liftPart, partTemplate, partWithSamples, sampleRows } from '../src/records/template/parts';
+import {
+  insertablePart,
+  liftPart,
+  onlySamples,
+  partTemplate,
+  partWithSamples,
+  sampleRows,
+} from '../src/records/template/parts';
 import { patchTemplate } from '../src/records/template/templateToolset';
 import {
   createLibraryToolset,
@@ -100,6 +107,26 @@ describe('lifting a part', () => {
     expect(drawn.$localState.ideas).toEqual({ type: 'array', initial: [{ title: 'Kindred' }] });
     // Read as a query's is: an empty state that waits for `ideasLoaded` shows the examples.
     expect(drawn.$localState.ideasLoaded).toEqual({ type: 'boolean', initial: true });
+  });
+
+  it('asks a space for nothing when drawn from its samples alone, at any depth, and leaves the part as it was', () => {
+    const part = Object.freeze({
+      type: 'Column',
+      children: [{ type: 'Row', $queries: { votes: { entity: 'Vote' } }, $localState: { open: { type: 'boolean' } } }],
+    }) as unknown as SchemaNode;
+    // A part read from a store is a proxy, which a structured clone refuses.
+    const drawn = onlySamples(new Proxy(part, {}));
+    expect(drawn.children).toEqual([
+      {
+        type: 'Row',
+        $localState: {
+          open: { type: 'boolean' },
+          votes: { type: 'array', initial: [] },
+          votesLoaded: { type: 'boolean', initial: true },
+        },
+      },
+    ]);
+    expect(JSON.stringify(part)).toContain('$queries');
   });
 
   it('goes into another template through the ordinary patch path, and draws its own data there', () => {
