@@ -268,7 +268,7 @@ resumed rather than asked.
 into a connection, `directory` reads the hosting index (`hosting.ad4m.dev/hosts`, offline when it does not
 answer) and a browser adds `signIn`, the email and password flow (`shared/connect/hostedSignIn.ts`) the
 base draws on its `sign-in` stage. The browser keeps one session under the one key `we.hosted.session`
-(`shared/connect/sessionStore.ts`); a host that refuses it sends the person back to the choice. The phone
+(`shared/connect/hostSessions.ts`); a host that refuses it sends the person back to the choice. The phone
 and the desktop add the host the same way, then sign in with the device key. A host is reached over
 `https://`; only a loopback address may use plain `http://`. The connection choice has four groups, in this order: This
 computer (where the device runs a backend), My hosts, Add a host by address and Find a host.

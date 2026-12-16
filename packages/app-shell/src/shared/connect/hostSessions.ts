@@ -28,13 +28,13 @@ export interface HostedSession {
   host?: StoredHostInfo;
 }
 
-export interface SessionState {
+export interface HostSessionsState {
   session: HostedSession | null;
   /** The hosts used before, most recent first. */
   hosts: string[];
 }
 
-const EMPTY: SessionState = { session: null, hosts: [] };
+const EMPTY: HostSessionsState = { session: null, hosts: [] };
 
 const MAX_HOSTS = 20;
 
@@ -53,8 +53,8 @@ function readSession(value: unknown): HostedSession | null {
   };
 }
 
-export interface SessionStore {
-  read(): SessionState;
+export interface HostSessions {
+  read(): HostSessionsState;
   /** Keeps a session and lists its host as used (a guest's is not listed). */
   save(session: HostedSession): void;
   /** Ends the session; the hosts used before stay. */
@@ -64,8 +64,8 @@ export interface SessionStore {
   forget(address: string): void;
 }
 
-export function createSessionStore(storage: PlatformStorage): SessionStore {
-  const read = (): SessionState => {
+export function createHostSessions(storage: PlatformStorage): HostSessions {
+  const read = (): HostSessionsState => {
     let raw: string | null;
     try {
       raw = storage.getItem(SESSION_KEY);
@@ -75,7 +75,7 @@ export function createSessionStore(storage: PlatformStorage): SessionStore {
     if (!raw) return EMPTY;
     try {
       const parsed = JSON.parse(raw) as Record<string, unknown>;
-      if (!parsed || typeof parsed !== 'object' || parsed.v !== 1) return EMPTY;
+      if (!parsed || typeof parsed !== 'object') return EMPTY;
       const hosts = Array.isArray(parsed.hosts)
         ? parsed.hosts.filter((h): h is string => typeof h === 'string' && h !== '')
         : [];
@@ -84,9 +84,9 @@ export function createSessionStore(storage: PlatformStorage): SessionStore {
       return EMPTY;
     }
   };
-  const write = (state: SessionState) => {
+  const write = (state: HostSessionsState) => {
     try {
-      storage.setItem(SESSION_KEY, JSON.stringify({ v: 1, ...state }));
+      storage.setItem(SESSION_KEY, JSON.stringify(state));
     } catch {
       // A full or blocked storage: the session lasts until the page does.
     }

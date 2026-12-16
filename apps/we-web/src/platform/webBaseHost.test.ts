@@ -2,7 +2,7 @@
  * The browser's host and the choice between it and the phone's.
  */
 import type { BackendConnector } from '@we/app-shell/shared';
-import { createSessionStore, type HostedPort, type PlatformStorage } from '@we/app-shell/shared';
+import { createHostSessions, type HostedPort, type PlatformStorage } from '@we/app-shell/shared';
 import { describe, expect, it, vi } from 'vitest';
 
 import { chooseHost } from './chooseBaseHost';
@@ -29,7 +29,7 @@ const port: HostedPort = {
 };
 
 function make(options: { online?: () => boolean; fetch?: typeof fetch } = {}) {
-  const store = createSessionStore(memory());
+  const store = createHostSessions(memory());
   const fetcher =
     options.fetch ?? (vi.fn(async () => new Response(JSON.stringify([]), { status: 200 })) as unknown as typeof fetch);
   const host = webBaseHost({

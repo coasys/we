@@ -504,7 +504,7 @@ describe('the browser, signing in to a host by its address', () => {
     executor.tokens.add('a-test-token');
     const { context, page } = await openBrowser({
       executor,
-      stored: { v: 1, session: { address: HOST, token: 'a-test-token', email: ACCOUNT.email }, hosts: [HOST] },
+      stored: { session: { address: HOST, token: 'a-test-token', email: ACCOUNT.email }, hosts: [HOST] },
     });
     await handedOff(page);
     assert.equal(await page.getByText('Add a host by address').count(), 0);
@@ -515,7 +515,7 @@ describe('the browser, signing in to a host by its address', () => {
     const executor = fakeExecutor({ up: false });
     const { context, page } = await openBrowser({
       executor,
-      stored: { v: 1, session: { address: HOST, token: 'a-test-token', email: ACCOUNT.email }, hosts: [HOST] },
+      stored: { session: { address: HOST, token: 'a-test-token', email: ACCOUNT.email }, hosts: [HOST] },
     });
     await sees(page, "Can't reach 127.0.0.1:12701");
     await sees(page, 'Try again');
@@ -531,7 +531,7 @@ describe('the browser, signing in to a host by its address', () => {
 
   it('ends a session the host turned down and returns to the choice', async () => {
     const { context, page } = await openBrowser({
-      stored: { v: 1, session: { address: HOST, token: 'revoked', email: ACCOUNT.email }, hosts: [HOST] },
+      stored: { session: { address: HOST, token: 'revoked', email: ACCOUNT.email }, hosts: [HOST] },
     });
     await sees(page, 'Add a host by address');
     assert.equal((await kept(page)).session, null);

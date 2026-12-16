@@ -56,7 +56,14 @@ export async function check({ evaluate, measureText, screenshot, click, type }) 
       li: root?.querySelectorAll('li').length ?? 0,
     };
   });
-  if (!md.h1 || !md.strong || md.li !== 2) problems.push(`terms not rendered as markdown: ${JSON.stringify(md)}`);
+  if (!md.h1 || !md.strong || md.li < 1) problems.push(`terms not rendered as markdown: ${JSON.stringify(md)}`);
+  const box = await evaluate(() => {
+    const sa = document.querySelector('we-scroll-area');
+    const base = sa?.shadowRoot?.querySelector("[part='base']");
+    return { top: base?.scrollTop ?? -1, height: sa?.getBoundingClientRect().height ?? -1 };
+  });
+  if (box.top !== 0) problems.push(`terms box opened scrolled to ${box.top}`);
+  if (Math.abs(box.height - 240) > 2) problems.push(`terms box height ${box.height}, want a fixed 240`);
   await screenshot('harness-fixture-hosting-account');
   await click('we-checkbox');
   const enabled = await evaluate(

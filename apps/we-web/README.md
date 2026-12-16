@@ -60,6 +60,12 @@ by default), and `WE_COASYS_SHOTS=<dir>` keeps a screenshot after each step.
 default writes its registries to `packages/app-shell/.seed-build/<name>/`, so it never overwrites the
 checked-in ones. `dist/` holds whichever seed was built last.
 
+### Paid hosts
+
+The connector in `src/platform/hostedConnector.ts` marks every session on somebody else's host as
+`hosted`. For those, `sessionStore.creditGate` shows the "Add credits to start" screen when the
+balance is zero, or when the host refused a call for credits.
+
 ### Hosts
 
 `src/platform/` holds the `BaseHost` for each device this page runs on; the desktop shells render the

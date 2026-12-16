@@ -15,12 +15,12 @@
  */
 import {
   type BackendConnector,
-  createSessionStore,
+  createHostSessions,
   type GuestJoinTarget,
   type HostedPort,
+  type HostSessions,
   parseGuestLink,
   parseHostAddress,
-  type SessionStore,
 } from '@we/app-shell/shared';
 
 import { createHostedConnector } from './hostedConnector';
@@ -46,17 +46,17 @@ export function parseGuestParams(): GuestJoinTarget | null {
  * identity for a throwaway one, from a link anybody can paste. A kept guest session does not count:
  * it is a throwaway this same flow made.
  */
-export function hasStoredSession(store: SessionStore = createSessionStore(webPlatform.storage)): boolean {
+export function hasStoredSession(store: HostSessions = createHostSessions(webPlatform.storage)): boolean {
   const { session } = store.read();
   return session !== null && session.guest !== true;
 }
 
 export interface GuestDeps {
-  store?: SessionStore;
+  store?: HostSessions;
   port?: HostedPort;
   /** A fresh random id, for the guest's email and secret. */
   randomId?: () => string;
-  connector?: (store: SessionStore) => BackendConnector;
+  connector?: (store: HostSessions) => BackendConnector;
 }
 
 /**
@@ -67,7 +67,7 @@ export interface GuestDeps {
  * the host (`hostedConnector` never says it does).
  */
 export function createGuestConnector(hostUrl: string, deps: GuestDeps = {}): BackendConnector {
-  const store = deps.store ?? createSessionStore(webPlatform.storage);
+  const store = deps.store ?? createHostSessions(webPlatform.storage);
   const port = deps.port ?? createHostedPort();
   const randomId = deps.randomId ?? (() => webPlatform.randomId());
   const carry = (deps.connector ?? ((s) => createHostedConnector({ store: s })))(store);

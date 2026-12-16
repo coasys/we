@@ -4,7 +4,7 @@
  * app draws the choice and the sign-in; this host says which hosts there are, where the hosting index
  * is, and which connector carries the session once one is had.
  *
- * What is kept is WE's own (`sessionStore`, one storage key). The identity comes with the session;
+ * What is kept is WE's own (`hostSessions`, one storage key). The identity comes with the session;
  * Devices and Security are Settings' once it runs.
  */
 import {
@@ -16,10 +16,10 @@ import {
   DEFAULT_HOSTING_INDEX,
   type HostedPort,
   type HostedSession,
+  type HostSessions,
   parseHostAddress,
   problemWords,
   readHostDirectory,
-  type SessionStore,
 } from '@we/app-shell/shared';
 
 import { isUnreachable } from './deviceKeyConnector';
@@ -46,7 +46,7 @@ export function unreachable(error: unknown, online: () => boolean): boolean {
 }
 
 export interface WebBaseHostDeps {
-  store: SessionStore;
+  store: HostSessions;
   port: HostedPort;
   /** The connector that carries the kept session. */
   connector: BackendConnector;

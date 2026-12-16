@@ -8,7 +8,7 @@ import { solidReactivity } from '@we/reactivity-solid';
 import { createRoot } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createHostedSignIn, createSessionStore, type HostedPort } from '../src/shared/connect';
+import { createHostedSignIn, createHostSessions, type HostedPort } from '../src/shared/connect';
 import { createCredential, type Credential } from '../src/shared/credential';
 import type {
   BaseConnection,
@@ -457,7 +457,7 @@ describe('baseStore, the connection', () => {
   /*
     Lal's P2 on #438: the host asks a remembered place first, so that a relaunch whose place is gone
     lands on the offline state. A person choosing a place from the list is not resuming, and the host
-    is told so (the browser's AD4M Connect then opens its own screen, where a new address goes).
+    is told so (the browser then opens its sign-in for that host).
   */
   it('tells the host a place was chosen by the person, and not when it resumes or tries again', async () => {
     const calls: [string, boolean][] = [];
@@ -819,7 +819,7 @@ describe('baseStore, a host reached by its address', () => {
 
   /** A hosted capability over a fake port: accounts the test sets, and the rows added. */
   function hostedHost(options: { directory?: BaseHosted['directory']; accounts?: Record<string, string> } = {}) {
-    const sessions = createSessionStore(memory());
+    const sessions = createHostSessions(memory());
     const accounts = { ...(options.accounts ?? { 'a@b.co': 'password1' }) };
     const port: HostedPort = {
       check: async () => ({ emailSignIn: true }),

@@ -4,13 +4,13 @@
  * The steps: an address, a check that the host answers and takes email sign-in, an email, then a
  * password (to sign in) or a new one (to create the account), and a session. It is a plain state
  * machine over a port of four calls (`check`, `login`, `create`, `logout`); the backend that makes
- * them lives with the shell (`@we/backend-ad4m`'s `createHostedPort`), so this names none.
+ * them lives with each app (the web app's `createHostedPort`), so this names none.
  *
  * Every refusal is a plain-word problem a person reads: the password is wrong, the host cannot be
  * reached, the address has no TLS. A password is held for the one call that sends it and is never kept.
  */
 import { parseHostAddress } from './hostDirectory';
-import type { HostedSession, SessionStore } from './sessionStore';
+import type { HostedSession, HostSessions } from './hostSessions';
 
 /** What a host answers of itself before anyone signs in. */
 export interface HostCheck {
@@ -128,7 +128,7 @@ export interface HostedSignIn {
   signOut(): Promise<void>;
 }
 
-export function createHostedSignIn(port: HostedPort, store: SessionStore): HostedSignIn {
+export function createHostedSignIn(port: HostedPort, store: HostSessions): HostedSignIn {
   let state: SignInView = { step: 'address', address: '', email: '', problem: null, detail: '' };
   const listeners = new Set<() => void>();
   // Each call that was asked for is dropped when a newer step began, so a slow host cannot move a person back.

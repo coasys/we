@@ -1,5 +1,5 @@
 import type { BaseHost } from '@we/app-shell/shared';
-import { createSessionStore } from '@we/app-shell/shared';
+import { createHostSessions } from '@we/app-shell/shared';
 
 import type { DeviceKeyPlugin } from './deviceKey';
 import { createHostedConnector } from './hostedConnector';
@@ -15,7 +15,7 @@ import { webPlatform } from './webPlatform';
  * is all a browser loads to reach a host.
  */
 export function browserBaseHost(): BaseHost {
-  const store = createSessionStore(webPlatform.storage);
+  const store = createHostSessions(webPlatform.storage);
   return webBaseHost({
     store,
     port: createHostedPort(),

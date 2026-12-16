@@ -7,7 +7,7 @@
  * operator, whatever token it holds. These tests read what each connector hands
  * `createAd4mBackendPorts`, with a fake client in place of a host.
  */
-import { createSessionStore, type HostedPort, type PlatformStorage } from '@we/app-shell/shared';
+import { createHostSessions, type HostedPort, type PlatformStorage } from '@we/app-shell/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { accountOf, createHostedConnector, HostedUnreachable, SessionEnded } from './hostedConnector';
@@ -69,7 +69,7 @@ afterEach(() => {
 describe('the hosted connector', () => {
   it('passes operator: false and administersNode: false, whatever the token is', async () => {
     for (const token of [GRANT, OPERATOR]) {
-      const store = createSessionStore(memory());
+      const store = createHostSessions(memory());
       store.save({ address: ADDRESS, token, email: 'a@b.co' });
       await createHostedConnector({ store, client: () => fakeClient().client }).initialize({} as never);
     }
@@ -78,7 +78,7 @@ describe('the hosted connector', () => {
   });
 
   it("hands over the host and the account's credits", async () => {
-    const store = createSessionStore(memory());
+    const store = createHostSessions(memory());
     store.save({ address: ADDRESS, token: GRANT, email: 'a@b.co', host: { name: 'Host Example' } });
     const result = await createHostedConnector({ store, client: () => fakeClient().client }).initialize({} as never);
     expect(result.host).toMatchObject({ name: 'Host Example', url: ADDRESS });
@@ -87,8 +87,15 @@ describe('the hosted connector', () => {
     expect(result.guest).toBeUndefined();
   });
 
+  it('marks the session as a customer of the host, so the credits screen follows its account', async () => {
+    const store = createHostSessions(memory());
+    store.save({ address: ADDRESS, token: GRANT, email: 'a@b.co' });
+    const result = await createHostedConnector({ store, client: () => fakeClient().client }).initialize({} as never);
+    expect(result.hosted).toBe(true);
+  });
+
   it('carries on without an account when the host does not say', async () => {
-    const store = createSessionStore(memory());
+    const store = createHostSessions(memory());
     store.save({ address: ADDRESS, token: GRANT, email: 'a@b.co' });
     const result = await createHostedConnector({
       store,
@@ -111,7 +118,7 @@ describe('the hosted connector', () => {
   });
 
   it('ends the session the host turned down, and says so', async () => {
-    const store = createSessionStore(memory());
+    const store = createHostSessions(memory());
     store.save({ address: ADDRESS, token: GRANT, email: 'a@b.co' });
     const { client, closed } = fakeClient({
       status: async () => {
@@ -128,7 +135,7 @@ describe('the hosted connector', () => {
   });
 
   it('keeps the session when the host does not answer, and says it is unreachable', async () => {
-    const store = createSessionStore(memory());
+    const store = createHostSessions(memory());
     store.save({ address: ADDRESS, token: GRANT, email: 'a@b.co' });
     const { client } = fakeClient({
       status: async () => {
@@ -144,14 +151,14 @@ describe('the hosted connector', () => {
   });
 
   it('is an error, not a screen, when no session was kept', async () => {
-    const store = createSessionStore(memory());
+    const store = createHostSessions(memory());
     await expect(
       createHostedConnector({ store, client: () => fakeClient().client }).initialize({} as never),
     ).rejects.toThrow('Choose a host to sign in to.');
   });
 
   it('signs out on the host and forgets the session here', async () => {
-    const store = createSessionStore(memory());
+    const store = createHostSessions(memory());
     store.save({ address: ADDRESS, token: GRANT, email: 'a@b.co' });
     const fake = fakeClient();
     const result = await createHostedConnector({ store, client: () => fake.client }).initialize({} as never);
@@ -161,7 +168,7 @@ describe('the hosted connector', () => {
   });
 
   it('forgets the session here even when the host is gone', async () => {
-    const store = createSessionStore(memory());
+    const store = createHostSessions(memory());
     store.save({ address: ADDRESS, token: GRANT, email: 'a@b.co' });
     const fake = fakeClient({
       logout: async () => {
@@ -188,7 +195,7 @@ describe('the guest connector', () => {
   }
 
   async function connector(
-    store: ReturnType<typeof createSessionStore>,
+    store: ReturnType<typeof createHostSessions>,
     p: HostedPort,
     host = 'https://node.example.org',
   ) {
@@ -203,7 +210,7 @@ describe('the guest connector', () => {
   }
 
   it('makes an account, signs in, and passes operator: false', async () => {
-    const store = createSessionStore(memory());
+    const store = createHostSessions(memory());
     const p = port();
     const result = await (await connector(store, p)).initialize({} as never);
     expect(p.create).toHaveBeenCalledWith('https://node.example.org', 'guest-id1@flux.demo', 'id2');
@@ -215,7 +222,7 @@ describe('the guest connector', () => {
   });
 
   it('uses the kept guest on a reload, making no account', async () => {
-    const store = createSessionStore(memory());
+    const store = createHostSessions(memory());
     store.save({
       address: 'https://node.example.org',
       token: GRANT,
@@ -230,7 +237,7 @@ describe('the guest connector', () => {
   });
 
   it('signs the same guest in again when the host ended its session', async () => {
-    const store = createSessionStore(memory());
+    const store = createHostSessions(memory());
     store.save({
       address: 'https://node.example.org',
       token: 'old',
@@ -247,7 +254,7 @@ describe('the guest connector', () => {
 
   it('is not a session of somebody who signed in: hasStoredSession says so', async () => {
     const { hasStoredSession } = await import('./guestConnector');
-    const store = createSessionStore(memory());
+    const store = createHostSessions(memory());
     expect(hasStoredSession(store)).toBe(false);
     store.save({ address: ADDRESS, token: 't', email: 'g@flux.demo', guest: true });
     expect(hasStoredSession(store)).toBe(false);

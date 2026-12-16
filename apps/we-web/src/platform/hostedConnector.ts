@@ -1,5 +1,5 @@
 /**
- * The browser's connector: the session WE keeps on a host (`sessionStore`), made by the base app's
+ * The browser's connector: the session WE keeps on a host (`hostSessions`), made by the base app's
  * sign-in (`hostedSignIn`) or by a guest link (`guestConnector`), and read from `@coasys/ad4m`
  * directly. Nothing here asks a person anything: with no session kept, the base app has not been
  * through its sign-in, and that is an error, not a screen.
@@ -15,7 +15,7 @@ import {
   type BackendInitResult,
   failedToAnswer,
   type HostedSession,
-  type SessionStore,
+  type HostSessions,
 } from '@we/app-shell/shared';
 import { capabilitiesFromToken, createAd4mBackendPorts } from '@we/backend-ad4m';
 import weSeed from '@we/seed-file';
@@ -77,7 +77,7 @@ export function accountOf(info: unknown): BackendAccountInfo | null {
 }
 
 export interface HostedConnectorDeps {
-  store: SessionStore;
+  store: HostSessions;
   /** The client for a session; `Ad4mClient` by default. */
   client?: (address: string, token: string) => Ad4mClient;
 }
@@ -127,6 +127,9 @@ export function createHostedConnector(deps: HostedConnectorDeps): BackendConnect
           connection: () => ({ url: address, token }),
         }),
         ...(session.guest ? { guest: true as const } : {}),
+        // A session on somebody else's host is that host's customer: the app reads the account itself and
+        // asks for credits on its own screen when a paid host has none left (`shared/connect/hostedAccount.ts`).
+        hosted: true,
         host: { id: address, name: session.host?.name || hostOf(address), url: address },
         ...(account ? { account } : {}),
         // Ending the session forgets it here and tells the host; the shell reloads, which brings the base app back.

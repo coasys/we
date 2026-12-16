@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createHostedSignIn, type HostedPort, hostWords } from '../src/shared/connect/hostedSignIn';
-import { createSessionStore, SESSION_KEY } from '../src/shared/connect/sessionStore';
+import { createHostSessions, SESSION_KEY } from '../src/shared/connect/hostSessions';
 
 function memory() {
   const map = new Map<string, string>();
@@ -16,7 +16,7 @@ function memory() {
 
 function setup(port: Partial<HostedPort> = {}) {
   const storage = memory();
-  const store = createSessionStore(storage);
+  const store = createHostSessions(storage);
   const full: HostedPort = {
     check: async () => ({ emailSignIn: true }),
     login: async () => 'token-1',
@@ -126,7 +126,7 @@ describe('hostedSignIn', () => {
   });
 });
 
-describe('sessionStore', () => {
+describe('hostSessions', () => {
   it('keeps everything under one key', () => {
     const { storage, store } = setup();
     store.save({ address: 'https://a.example', token: 't', email: 'e@x.co' });
