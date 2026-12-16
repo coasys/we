@@ -2260,13 +2260,17 @@
       "id": "effects.core-placeCards",
       "note": "WE’s core.placeCards",
       "operation": {
-        "description": "Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed.",
+        "description": "Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed. With onlyNew a card already placed is left alone. Answers { added }: how many cards had no placement and were given one.",
         "params": {
           "canvas": { "type": "string", "required": true, "description": "The canvas." },
           "cards": {
             "type": "list",
             "required": true,
             "description": "Each { node, nodeType, x, y }: the record, its entity, and where it now sits."
+          },
+          "onlyNew": {
+            "type": "boolean",
+            "description": "Leave a card the canvas already draws where it is, rather than moving it: add the missing ones."
           }
         },
         "steps": [
@@ -2303,7 +2307,8 @@
                         }
                       }
                     ]
-                  }
+                  },
+                  "when": { "$": "!onlyNew" }
                 },
                 {
                   "update": {
@@ -2314,7 +2319,7 @@
                     "fields": { "x": { "$": "card.x" }, "y": { "$": "card.y" } }
                   },
                   "when": {
-                    "$": "first(sortBy(sortBy(all.filter(p, p.node == card.node).filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))"
+                    "$": "!onlyNew && first(sortBy(sortBy(all.filter(p, p.node == card.node).filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))"
                   }
                 },
                 {
@@ -2336,7 +2341,12 @@
               ]
             }
           }
-        ]
+        ],
+        "returns": {
+          "added": {
+            "$": "count(cards.filter(c, !first(sortBy(sortBy(all.filter(p, p.node == c.node).filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))))"
+          }
+        }
       },
       "summary": {
         "entities": { "CollectionBlock": ["add:children"], "Placement": ["create", "deleteDuplicate", "edit"] },

@@ -1237,6 +1237,10 @@
       "group": "space-admin",
       "kind": "state"
     },
+    "spaceStore.addableBundles": {
+      "group": "space-admin",
+      "kind": "state"
+    },
     "spaceStore.enabledModules": {
       "wiring": true
     },
@@ -1686,6 +1690,10 @@
     },
     "recordStore.canvasHistory": {
       "wiring": true
+    },
+    "recordStore.linkToSpaceCanvas": {
+      "group": "content",
+      "kind": "action"
     },
     "recordStore.anchorOnCanvas": {
       "group": "content",
@@ -2770,6 +2778,14 @@
       "group": "library",
       "kind": "action",
       "ambient": true
+    },
+    "bundleStore.addableHere": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.addHere": {
+      "group": "library",
+      "kind": "action"
     },
     "bundleStore.openSetUp": {
       "group": "library",
