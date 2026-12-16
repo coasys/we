@@ -52,10 +52,12 @@ const ALLOWED_PATHS = [
   '.claude/CLAUDE.md',
 ];
 
-/** Packages that are gone, and are named to say why. */
+/** Names that are not workspace packages: one that is gone, named to say why, and an import alias. */
 const ALLOWED_PACKAGES = new Set([
   // docs/architecture/package-conventions.md: the package that should not have been one.
   '@we/utils',
+  // The alias a build gives the seed it was made for (scripts/seed-vite.mjs).
+  '@we/seed-file',
 ]);
 
 /** Records of a moment, which rightly name what has since gone. Their links are still checked. */
