@@ -28,9 +28,14 @@ import {
   when,
 } from '../ui.ts';
 
-/** The channel on screen: the one asked for, or the first. */
-const ROOM = `navigation.params.id ? find(local.rooms, { id: navigation.params.id }) : first(local.rooms)`;
-const ROOM_ID = `navigation.params.id ? navigation.params.id : first(local.rooms).id`;
+/**
+ * The channel on screen, by id: the one in the address, the one the message in the address was said in
+ * (this view is also a message's own page), or the first.
+ */
+const ROOM_ID = `(!navigation.params.id ? first(local.rooms).id : find(local.rooms, { id: navigation.params.id }) ? navigation.params.id : first(local.opened).partOf)`;
+const ROOM = `find(local.rooms, { id: ${ROOM_ID} })`;
+/** The message whose thread is open: the one asked for, or the one this is the page of. */
+const THREAD = '(navigation.params.thread ?? (count(local.opened) > 0 ? navigation.params.id : null))';
 
 /** How many messages are read at first, and again each time somebody asks for earlier ones. */
 const PAGE = 100;
@@ -453,7 +458,7 @@ const threadPanel: SchemaNode = col(
   col(
     { flex: '1', minHeight: '0', overflowY: 'auto', py: '300' },
     each(
-      'local.messages.filter(m, m.id == navigation.params.thread)',
+      `local.messages.filter(m, m.id == ${THREAD})`,
       'root',
       col(
         { gap: '200', pb: '300', borderBottom: '1px solid border' },
@@ -531,7 +536,7 @@ const threadPanel: SchemaNode = col(
               $invoke: 'ops.core.createPost',
               args: [
                 $(
-                  "{ root: { kind: 'reply', mode: 'document', textContent: trim(local.threadDraft) }, blocks: [], respondsTo: navigation.params.thread, thread: navigation.params.thread, threadEntity: 'CollectionBlock' }",
+                  `{ root: { kind: 'reply', mode: 'document', textContent: trim(local.threadDraft) }, blocks: [], respondsTo: ${THREAD}, thread: ${THREAD}, threadEntity: 'CollectionBlock' }`,
                 ),
               ],
               onSuccess: [{ $setLocal: 'threadDraft', value: '' }],
@@ -616,7 +621,7 @@ const room: SchemaNode = each(
   row(
     { width: '100%', height: '100%', minHeight: '0' },
     col({ flex: '1', minWidth: '0', height: '100%' }, header, timeline, composer("'Message #' + room.title")),
-    when('navigation.params.thread', threadPanel),
+    when(THREAD, threadPanel),
   ),
 );
 
@@ -650,6 +655,14 @@ export const chatView: TemplateSchema & { id: string } = {
     // A message can share an event, drawn as the feed draws one.
     events: { entity: 'CollectionBlock', where: { kind: 'event' }, include: EVENT_INCLUDE },
     rooms: CHANNELS,
+    // The record in the address, where it is a message rather than a channel.
+    opened: {
+      entity: 'CollectionBlock',
+      where: { id: $('navigation.params.id'), kind: 'message' },
+      select: ['kind', 'partOf'],
+      when: $('navigation.params.id'),
+      limit: 1,
+    },
     messages: {
       entity: 'CollectionBlock',
       where: { kind: 'message' },
@@ -668,10 +681,10 @@ export const chatView: TemplateSchema & { id: string } = {
     answers: {
       entity: 'CollectionBlock',
       where: { kind: 'reply' },
-      scope: { anchor: 'CollectionBlock', via: 'thread', anchorId: $('navigation.params.thread') },
+      scope: { anchor: 'CollectionBlock', via: 'thread', anchorId: $(THREAD) },
       include: { signals: true },
       order: { createdAt: 'asc' },
-      when: $('navigation.params.thread'),
+      when: $(THREAD),
     },
   },
   children: [
