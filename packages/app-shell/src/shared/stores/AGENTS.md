@@ -413,7 +413,7 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - hostingEnabled: boolean | null — executor multi-user setting; null until read; false means personal use only
   - hostingBlockReason: string — older-executor custody-channel refusal with update guidance; disables hosting until the backend connection changes
   - hostingBlockDetails: string — raw refusal for a collapsed Details disclosure only
-  - hostingWizardStep: 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'dashboard' — current expanded hosting decision
+  - hostingWizardStep: 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard' — current expanded hosting decision
   - hostingStepErrors: Partial<Record<HostingWizardStep, string>> — step-local read or action errors; render only with their step
   - hostingReachabilityStatus: string — result of the last public URL check (empty before any check); shown in the reachability step
   - hostingReachabilityVerified: boolean — the entered public URL answered over HTTPS and WSS; gates continuing past the reachability step

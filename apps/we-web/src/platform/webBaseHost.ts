@@ -87,7 +87,19 @@ export function webBaseHost(deps: WebBaseHostDeps): BaseHost {
       const { session } = store.read();
       return session && !session.guest ? hostConnectionId(session.address) : null;
     },
-    connector: () => Promise.resolve(deps.connector),
+    // Bound to the chosen host: if the kept session moved to another host (another tab signed in
+    // elsewhere), initialization refuses instead of connecting to that other host.
+    connector: (connection) =>
+      Promise.resolve({
+        ...deps.connector,
+        initialize: (...args: Parameters<BackendConnector['initialize']>) => {
+          const { session } = store.read();
+          if (connection?.address && session && session.address !== connection.address) {
+            return Promise.reject(new SessionEnded(connection.address));
+          }
+          return deps.connector.initialize(...args);
+        },
+      }),
     isUnreachable: (error) => unreachable(error, online),
     isRefused: (error) => error instanceof SessionEnded,
     online,

@@ -168,6 +168,7 @@ describe('createDeviceKeyConnector', () => {
     const client = result.client as { baseUrl: string; token?: string };
     expect([client.baseUrl, client.token]).toEqual(['https://b.example', 'token-1']);
     expect(result.connection).toEqual({ port: 443, token: 'token-1', url: 'https://b.example' });
+    expect(result.hosted).toBe(true);
     // The ordinary connector's pair is A's token with A's URL, as it was: nothing of B is beside it.
     expect(storage.entries()).toEqual(before);
   });

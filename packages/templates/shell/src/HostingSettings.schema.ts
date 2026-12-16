@@ -106,6 +106,7 @@ function field(label: string, name: string, type = 'text', placeholder = ''): Sc
 export const hostingLocalState = {
   ...hostingReachabilityLocalState,
   hostingTermsOpen: { type: 'boolean' as const, initial: false },
+  hostingFreeListingSignIn: { type: 'boolean' as const, initial: false },
   hostingBlockDetailsOpen: { type: 'boolean' as const, initial: false },
   hostingHelpCustody: { type: 'boolean' as const, initial: false },
   hostingAdvanced: { type: 'boolean' as const, initial: false },
@@ -251,6 +252,59 @@ const summary: SchemaNode = {
   ],
 };
 
+/** Index sign-up/log-in form: the paid Account step and the optional free-mode listing sign-in share it. */
+const signedOutForm: SchemaNode = stack([
+  field('Email', 'hostingEmail', 'email'),
+  {
+    type: 'we-form-field',
+    props: { label: 'Index password' },
+    children: [{ type: 'CredentialField', props: { purpose: 'unlock', placeholder: 'Index password' } }],
+  },
+  disclosure('Read beta terms', 'hostingTermsOpen', [
+    {
+      type: 'we-scroll-area',
+      // Fixed height: the terms arrive asynchronously, and a box that grows after
+      // opening pushes the page's scroll position and lands mid-document.
+      props: { height: '240px', maxHeight: '240px' },
+      children: [{ type: 'we-markdown', props: { content: value('hostingTerms') } }],
+    },
+  ]),
+  {
+    type: 'we-checkbox',
+    children: ['I accept the beta terms (for sign-up)'],
+    props: {
+      label: 'I accept the beta terms (for sign-up)',
+      checked: { $: 'local.hostingAccepted' },
+      onChange: { $setLocal: 'hostingAccepted', value: { $: 'event.detail' } },
+    },
+  },
+  row([
+    button('Sign up', 'hostingSignup', [{ $: 'local.hostingEmail' }, { $: 'local.hostingAccepted' }], {
+      variant: 'solid',
+      disabled: { $: '!local.hostingAccepted || !weApp.runtime.hostingTerms || weApp.runtime.hostingBusy' },
+    }),
+    button('Log in', 'hostingLogin', [{ $: 'local.hostingEmail' }]),
+  ]),
+  {
+    type: 'Column',
+    // Reserve the two-line loading/error hint's space: removing it after terms arrive must not
+    // move the Settings scroll anchor while the operator is reading below the disclosure.
+    props: { minHeight: '40px' },
+    children: [
+      when('!weApp.runtime.hostingTerms', hint('Can’t load the terms. Refresh to try again. You can still log in.')),
+    ],
+  },
+]);
+
+/** Email-code entry: the paid Verify step and the optional free-mode listing sign-in share it. */
+const verifyForm: SchemaNode[] = [
+  field('Email verification code', 'hostingCode'),
+  row([
+    button('Verify email', 'hostingVerify', [{ $: 'local.hostingCode' }], { variant: 'solid' }),
+    button('Send new code', 'hostingResend'),
+  ]),
+];
+
 /** Optional public profile: what is published, the fields, and the save. */
 const listing: SchemaNode = stack([
   subsection('List this host (optional)', [
@@ -258,6 +312,22 @@ const listing: SchemaNode = stack([
       'Listing makes this host easy to find. It publishes the verified address, name, description and a coarse location, never passwords or keys. Sign in to a verified index account first. Free hosting needs no index account.',
     ),
   ]),
+  // Free hosting needs no account, but listing does. Offer the sign-in here, optional, so a free
+  // operator never has to switch to paid mode (which changes the executor setting) to reach it.
+  when(
+    "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingAccountStage != 'ready'",
+    disclosure('Sign in to the hosting index (only for listing)', 'hostingFreeListingSignIn', [
+      when("weApp.runtime.hostingAccountStage == 'signed-out'", signedOutForm),
+      when("weApp.runtime.hostingAccountStage != 'signed-out'", stack(verifyForm)),
+    ]),
+  ),
+  when(
+    "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingAccountStage == 'ready'",
+    listRow([
+      hint({ $: '`Listing as ${weApp.runtime.hostingAccountEmail}`' }),
+      button('Use another account', 'hostingSignOut', [], { variant: 'ghost' }),
+    ]),
+  ),
   field('Public host name', 'hostingProfileName', 'text', 'Host name'),
   field('Public host description', 'hostingProfileDescription'),
   field('Public location (not a street address)', 'hostingProfileLocation'),
@@ -272,7 +342,7 @@ const listing: SchemaNode = stack([
       ],
       {
         disabled: {
-          $: "weApp.runtime.hostingBusy || !weApp.runtime.hostingReachabilityVerified || weApp.runtime.hostingReachabilityPrivate || weApp.runtime.hostingAccountStage != 'ready' || !local.hostingProfileName",
+          $: "weApp.runtime.hostingBusy || !local.hostingPublicUrl || !weApp.runtime.hostingReachabilityVerified || weApp.runtime.hostingReachabilityPrivate || weApp.runtime.hostingAccountStage != 'ready' || !local.hostingProfileName",
         },
       },
     ),
@@ -295,7 +365,9 @@ const reachabilityStep = step(
     row([
       button('Continue to dashboard', 'hostingWizardContinue', [], {
         variant: 'solid',
-        disabled: { $: 'weApp.runtime.hostingBusy || !weApp.runtime.hostingReachabilityVerified' },
+        disabled: {
+          $: 'weApp.runtime.hostingBusy || !local.hostingPublicUrl || !weApp.runtime.hostingReachabilityVerified',
+        },
       }),
     ]),
   ],
@@ -335,43 +407,7 @@ const accountStep = step(
   'account',
   'Hosting-index account',
   [
-    when(
-      "weApp.runtime.hostingAccountStage == 'signed-out'",
-      stack([
-        field('Email', 'hostingEmail', 'email'),
-        {
-          type: 'we-form-field',
-          props: { label: 'Index password' },
-          children: [{ type: 'CredentialField', props: { purpose: 'unlock', placeholder: 'Index password' } }],
-        },
-        disclosure('Read beta terms', 'hostingTermsOpen', [
-          {
-            type: 'we-scroll-area',
-            // Fixed height: the terms arrive asynchronously, and a box that grows after
-            // opening pushes the page's scroll position and lands mid-document.
-            props: { height: '240px', maxHeight: '240px' },
-            children: [{ type: 'we-markdown', props: { content: value('hostingTerms') } }],
-          },
-        ]),
-        {
-          type: 'we-checkbox',
-          children: ['I accept the beta terms (for sign-up)'],
-          props: {
-            label: 'I accept the beta terms (for sign-up)',
-            checked: { $: 'local.hostingAccepted' },
-            onChange: { $setLocal: 'hostingAccepted', value: { $: 'event.detail' } },
-          },
-        },
-        row([
-          button('Sign up', 'hostingSignup', [{ $: 'local.hostingEmail' }, { $: 'local.hostingAccepted' }], {
-            variant: 'solid',
-            disabled: { $: '!local.hostingAccepted || !weApp.runtime.hostingTerms || weApp.runtime.hostingBusy' },
-          }),
-          button('Log in', 'hostingLogin', [{ $: 'local.hostingEmail' }]),
-        ]),
-        when('!weApp.runtime.hostingTerms', hint('Can’t load the terms. Refresh to try again. You can still log in.')),
-      ]),
-    ),
+    when("weApp.runtime.hostingAccountStage == 'signed-out'", signedOutForm),
     when(
       "weApp.runtime.hostingAccountStage != 'signed-out'",
       stack([
@@ -406,23 +442,12 @@ const accountStep = step(
   },
 );
 
-const verifyStep = step(
-  'verify',
-  'Verify your email',
-  [
-    field('Email verification code', 'hostingCode'),
-    row([
-      button('Verify email', 'hostingVerify', [{ $: 'local.hostingCode' }], { variant: 'solid' }),
-      button('Send new code', 'hostingResend'),
-    ]),
-  ],
-  {
-    step: 'Step 2 of 5',
-    blurb: {
-      $: '`Enter the code sent to ${weApp.runtime.hostingAccountEmail}. The index needs it before it can invite this computer to HoloFuel.`',
-    },
+const verifyStep = step('verify', 'Verify your email', [...verifyForm], {
+  step: 'Step 2 of 5',
+  blurb: {
+    $: '`Enter the code sent to ${weApp.runtime.hostingAccountEmail}. The index needs it before it can invite this computer to HoloFuel.`',
   },
-);
+});
 
 const joinStep = step(
   'join',
@@ -695,7 +720,23 @@ export const hostingSection: SchemaNode = when(
             reachabilityStep,
             when(
               "weApp.runtime.hostingWizardStep == 'dashboard'",
-              row([button('Public URL · edit', 'hostingWizardEdit', ['reachability'])]),
+              row([
+                // The editor's local URL does not survive leaving Hosting, while the runtime keeps its
+                // verified URL. Clear that verification on edit so a blank field never counts as verified.
+                {
+                  type: 'we-button',
+                  props: {
+                    variant: 'soft',
+                    size: 'sm',
+                    disabled: value('hostingBusy'),
+                    onClick: [
+                      { $invoke: 'weApp.runtime.hostingPublicUrlChanged', args: [{ $: 'local.hostingPublicUrl' }] },
+                      { $invoke: 'weApp.runtime.hostingWizardEdit', args: ['reachability'] },
+                    ],
+                  },
+                  children: ['Public URL · edit'],
+                },
+              ]),
             ),
             modeStep,
             freeDashboard,

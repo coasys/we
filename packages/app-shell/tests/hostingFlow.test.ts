@@ -377,6 +377,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     vi.mocked(index.requestProof).mockRejectedValue(
       new HostingIndexError('request-membrane-proof: index answered 400: Email must be verified', 400),
     );
+    await flow.hostingLoad();
     await flow.hostingSetEnabled(true);
     flow.hostingWizardContinue();
     credential.set('password');
@@ -506,6 +507,86 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(flow.hostingEnabled()).toBe(false);
     expect(node.hostingEnabled).toHaveBeenCalledTimes(2);
     expect(flow.hostingError()).toBe('not allowed');
+  });
+  it('re-reads the account status on refresh after a failed status read', async () => {
+    const { flow, index, credential } = mount();
+    vi.mocked(index.status).mockRejectedValueOnce(new Error('index down'));
+    credential.set('password');
+    await flow.hostingLogin(session.email);
+    expect(flow.hostingAccountStage()).toBe('verify');
+    vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+    await flow.hostingLoad();
+    expect(flow.hostingAccountStage()).toBe('ready');
+  });
+  it('clears the submitted password before awaiting, never newer input', async () => {
+    const { flow, index, credential } = mount();
+    let finish!: (value: typeof session) => void;
+    vi.mocked(index.login).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    credential.set('password');
+    const login = flow.hostingLogin(session.email);
+    expect(credential.read()).toBe('');
+    credential.set('newer');
+    finish(session);
+    await login;
+    expect(index.login).toHaveBeenCalledWith(session.email, 'password');
+    expect(credential.read()).toBe('newer');
+  });
+  it('does not replace the rate table after a failed rates read', async () => {
+    const { flow, node } = mount();
+    vi.mocked(node.rates).mockRejectedValueOnce(new Error('rates down'));
+    await flow.hostingLoad();
+    vi.mocked(node.rates).mockRejectedValueOnce(new Error('rates down'));
+    await flow.hostingSetRate('link write', '0.5');
+    expect(node.setRates).not.toHaveBeenCalled();
+    vi.mocked(node.rates).mockResolvedValue([{ description: 'kept', price: 2 }]);
+    await flow.hostingSetRate('link write', '0.5');
+    expect(node.setRates).toHaveBeenCalledWith([
+      { description: 'kept', price: 2 },
+      { description: 'link write', price: 0.5 },
+    ]);
+  });
+  it('keeps a model-load error after a rate save', async () => {
+    const { flow, node } = mount();
+    vi.mocked(node.models).mockRejectedValueOnce(new Error('models down'));
+    await flow.hostingLoad();
+    expect(flow.hostingStepErrors().prices).toContain('models down');
+    flow.hostingWizardEdit('prices');
+    await flow.hostingSetEnabled(true);
+    flow.hostingWizardEdit('prices');
+    await flow.hostingSetRate('link write', '0');
+    await flow.hostingSaveSuggestedRates();
+    expect(flow.hostingStepErrors().prices).toContain('models down');
+    await flow.hostingLoad();
+    expect(flow.hostingStepErrors().prices).toBeUndefined();
+  });
+  it('keeps an acknowledged enable when the read-back fails', async () => {
+    const { flow, node } = mount();
+    vi.mocked(node.hostingEnabled).mockRejectedValueOnce(new Error('read failed'));
+    await flow.hostingSetEnabled(true);
+    expect(flow.hostingEnabled()).toBe(true);
+    expect(flow.hostingError()).toBe('read failed');
+  });
+  it('refuses to confirm an unknown hosting mode', async () => {
+    const { flow, node } = mount();
+    vi.mocked(node.freeAccess).mockRejectedValueOnce(new Error('mode down'));
+    await flow.hostingLoad();
+    await flow.hostingSetEnabled(true);
+    expect(flow.hostingWizardStep()).toBe('mode');
+    flow.hostingWizardContinue();
+    expect(flow.hostingWizardStep()).toBe('mode');
+    expect(flow.hostingError()).toContain('Choose Free or Paid');
+    await flow.hostingSetFreeAccess(false);
+    expect(flow.hostingWizardStep()).not.toBe('mode');
+  });
+  it('drops the previous transfer review when a replacement is refused', async () => {
+    const { flow, node } = mount();
+    const key = `uhCAk${'a'.repeat(48)}`;
+    await flow.hostingReviewTransfer(key, '1');
+    expect(flow.hostingTransferReview()).not.toBe('');
+    await flow.hostingReviewTransfer(key, '0');
+    expect(flow.hostingTransferReview()).toBe('');
+    await flow.hostingConfirmTransfer('SEND');
+    expect(node.sendHot).not.toHaveBeenCalled();
   });
   it('walks the wizard: off, mode, account, verify, join, prices, dashboard, with edits', async () => {
     const { flow, node, index, credential, setActive } = mount();

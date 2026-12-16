@@ -97,7 +97,7 @@ export const creditsGate: SchemaNode = {
                   type: 'we-text',
                   props: {
                     variant: 'footnote',
-                    color: { $: "weApp.chrome.creditGate.status == 'failed' ? 'danger' : 'text-muted'" },
+                    color: { $: "weApp.chrome.creditGate.status == 'failed' ? 'danger-text' : 'text-muted'" },
                   },
                   children: [{ $: 'weApp.chrome.creditGate.message' }],
                 },

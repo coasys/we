@@ -10,8 +10,9 @@ remote servers, and hosted users do not get this operator area.
    preference. Enabling it requires the executor's operator/admin credential. The host owner's
    custody channel may stay open; hosted users never put their master keys in this host's custody. It controls hosted accounts, not the computer's networking.
 2. Choose **Free for everyone** or **Paid with HoloFuel**. This persists through
-   `runtime.setFreeHostingEnabled`; free mode bypasses billing. Free hosting ends setup here and
-   shows the hosted users — no index account or HoloFuel wallet is required.
+   `runtime.setFreeHostingEnabled`; free mode bypasses billing. Free hosting then goes to
+   **Connect your host to the internet**: enter the public origin and run **Verify HTTPS and WSS**
+   before the dashboard with the hosted users. No index account or HoloFuel wallet is required.
 3. Paid hosting walks through five steps, with only the current decision expanded:
    - **Account:** sign up after reading/accepting the index's beta terms, or log in. Terms render
      as markdown in a collapsible, scrollable box.
@@ -38,26 +39,29 @@ The index defaults to `https://hosting.ad4m.dev`, matching `ad4m unyt`. The pass
 protected host credential field, never template state. Its bearer token stays in a private closure.
 Sign-out, changing connections, or closing the app discards it. No index session is saved on disk.
 Index requests time out after 30 seconds; the index must allow the desktop webview origin,
-GET/POST/DELETE and `Content-Type`/`Authorization` headers (cookies are omitted).
+GET/POST/PUT/DELETE (PUT publishes the directory listing) and `Content-Type`/`Authorization` headers (cookies are omitted).
 
-The repository pin is AD4M `b5efaf6ae871815b2d8b5dd82513a5a5e553b270`; its installed exported runtime
+The repository pin is AD4M `33da2c095ad9aa4bb49b45c8e9426ce861e76124` (the pkg.pr.new build of
+[AD4M #2224](https://github.com/coasys/ad4m/pull/2224), set in `package.json`); its exported runtime
 bundle contains the Unyt methods. The adapter nevertheless checks **the actual client's methods**,
 not its declared type. If a method is missing it tries the client's public generic `call`, when
 available, with the executor's RPC name/parameters. If neither exists it returns a clear update-client
 message in the relevant step, never a JavaScript “is not a function” crash. The pinned `Ad4mClient`
 does not expose generic `call`; this fallback serves newer/other clients that do. An older desktop
-bundle therefore needs updating before its missing paid-hosting actions can work. WE's pin is not
-silently changed by this PR.
+bundle therefore needs updating before its missing paid-hosting actions can work.
 
 Payment-link testing additionally needs an executor with [AD4M #2224](https://github.com/coasys/ad4m/pull/2224),
-restoring `hosting.requestPayment`. Build/run the executor matching the client pin/snapshot; this UI
-change does not prove a real paid transaction. No reset button is shown: origin/dev exposes no Unyt
+restoring `hosting.requestPayment`. Build the executor from that PR's head, `33da2c0`, the same
+commit as the client pin, so client and executor RPCs match. This UI change does not prove a real
+paid transaction. No reset button is shown: origin/dev exposes no Unyt
 reset RPC, and `unytReinstallDna` is not a reset.
 
 The operator wallet reads `runtime.unytWalletBalance` and `runtime.unytWalletHistory`; the initial
 join key uses `runtime.unytAgentKey` separately. An uninstalled ledger must not prevent a first join.
 Users come from `user.list`, not the authenticated tenant's `hosting.info`. Transfer out uses the
-admin-only `runtime.unytSendHot` after a review and typed **SEND**. The recipient node accepts it.
+admin-only `runtime.unytSendHot` after a review and typed **SEND**. A successful send only creates a
+proposal: the transfer stays pending until the recipient node accepts it, and the dashboard shows it
+as complete only after that acceptance.
 
 ## Earnings and rates
 

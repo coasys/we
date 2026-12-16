@@ -322,6 +322,40 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
       expect(hosted.view()?.message).toContain('10 HF');
     });
 
+    it('does not request payment after detaching during a wallet save', async () => {
+      const fake = fakeClient(fresh(account()));
+      let finish!: (saved: boolean) => void;
+      fake.behaviour.wallet = () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        });
+      hosted.attach(fake.client, true);
+      const pending = hosted.topUp('hw-new', '10');
+      hosted.detach();
+      finish(true);
+      await pending;
+      expect(fake.calls.payment).toEqual([]);
+      expect(hosted.view()).toBeNull();
+    });
+
+    it('does not let an old payment completion change a new gate', async () => {
+      const old = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
+      let finish!: (answer: { success: boolean; amountHOT: string }) => void;
+      old.behaviour.payment = () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        });
+      hosted.attach(old.client, true);
+      const pending = hosted.topUp('hw-1', '5');
+      hosted.detach();
+      const next = fakeClient(fresh(account()));
+      hosted.attach(next.client, true);
+      const before = hosted.view();
+      finish({ success: true, amountHOT: '5' });
+      await pending;
+      expect(hosted.view()).toEqual(before);
+    });
+
     it('does not save an address the host already has', async () => {
       const fake = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
       hosted.attach(fake.client, true);

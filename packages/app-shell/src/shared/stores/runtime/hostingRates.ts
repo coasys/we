@@ -46,8 +46,23 @@ function kindOf(kind: string): 'llm' | 'embedding' | 'transcription' | null {
   return null;
 }
 
+/**
+ * A rate as plain decimal text, never exponent notation and never rounded to zero:
+ * `1e-7` is `0.0000001`, `0.05` stays `0.05`.
+ */
+export function plainRate(n: number): string {
+  const text = String(n);
+  const m = /^(\d+)(?:\.(\d+))?e([+-]?\d+)$/i.exec(text);
+  if (!m) return text;
+  const digits = m[1] + (m[2] ?? '');
+  const point = m[1].length + Number(m[3]);
+  if (point <= 0) return `0.${'0'.repeat(-point)}${digits}`;
+  if (point >= digits.length) return digits + '0'.repeat(point - digits.length);
+  return `${digits.slice(0, point)}.${digits.slice(point)}`;
+}
+
 function price(n: number): string {
-  return `${Number(n.toFixed(6))} HOT`;
+  return `${plainRate(n)} HOT`;
 }
 
 /** One row per metered key: `link write` first, then each billable model once, in list order. */
@@ -92,10 +107,13 @@ export function unmeteredRates(saved: HostingRate[], rows: HostingRateRow[]): Ho
   return saved.filter((r) => !keys.has(r.description));
 }
 
-/** A rate as typed: a finite, non-negative decimal. Returns the number or an error message. */
+/**
+ * A rate as typed: a finite, non-negative decimal, optionally in exponent notation (`1e-7`) so a
+ * saved rate prefilled from its number round-trips. Returns the number or an error message.
+ */
 export function parseRatePrice(text: string): number | string {
   const t = text.trim();
-  if (!/^\d+(\.\d+)?$|^\.\d+$/.test(t)) return 'Enter a non-negative HOT rate, like 0 or 0.05.';
+  if (!/^(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?$/.test(t)) return 'Enter a non-negative HOT rate, like 0 or 0.05.';
   const n = Number(t);
   return Number.isFinite(n) ? n : 'Enter a non-negative HOT rate, like 0 or 0.05.';
 }

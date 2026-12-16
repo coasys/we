@@ -103,7 +103,8 @@ export interface HostingAdminPort {
   hostingEnabled(): Promise<boolean>;
   /**
    * Turns hosting on or off (`user.setMultiUserEnabled`). Turning it on is refused by the executor
-   * unless it has an admin credential, and while a custody channel is on; the rejection carries why.
+   * unless it has an admin credential. The owner's custody channel may remain open while hosting;
+   * older executors may still refuse this combination, with the reason in the rejection.
    */
   setHostingEnabled(enabled: boolean): Promise<void>;
   snapshot(): Promise<HostingSnapshot>;

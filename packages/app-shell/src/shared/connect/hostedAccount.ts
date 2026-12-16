@@ -166,6 +166,8 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
   /** The balance when a call was refused, while that is what holds the gate up; null otherwise. */
   let refusedAt: number | null = null;
   let up = false;
+  /** Changes when the gate closes or the client detaches: a top-up of an older gate must not touch this one. */
+  let generation = 0;
   let status: CreditGateView['status'] = 'idle';
   let message = '';
   let read = false;
@@ -196,6 +198,7 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
   function lower(): void {
     if (!up) return;
     up = false;
+    generation++;
     refusedAt = null;
     status = 'idle';
     message = '';
@@ -250,6 +253,7 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
     for (const release of releases.splice(0)) release();
     hosted = false;
     current = null;
+    generation++;
     account = null;
     refusedAt = null;
     up = false;
@@ -311,7 +315,10 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
       if (status === 'requesting') return;
       const wallet = address.trim() || account?.hotWalletAddress || '';
       const value = amount.trim();
+      const mine = generation;
+      const stale = () => mine !== generation || current !== client;
       const fail = (reason: string) => {
+        if (stale()) return;
         status = 'failed';
         message = reason;
         publish();
@@ -325,9 +332,11 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
         if (wallet !== (account?.hotWalletAddress ?? '')) {
           const saved = await client.agent.setHotWalletAddress(wallet);
           if (saved === false) return fail('The host did not accept that wallet address.');
+          if (stale()) return;
         }
         const result = await client.agent.requestPayment(value);
         if (!result.success) return fail('The host did not accept the payment request.');
+        if (stale()) return;
         status = 'waiting';
         message = `Payment of ${result.amountHOT ?? value} HF requested. Accept it in your HoloFuel wallet.`;
         publish();

@@ -4,6 +4,7 @@ import {
   EXECUTOR_LINK_WRITE_FALLBACK,
   meteredRateRows,
   parseRatePrice,
+  plainRate,
   ratesWith,
   ratesWithDefaults,
   SUGGESTED_RATES,
@@ -62,7 +63,14 @@ describe('metered host rates', () => {
   it('parses only non-negative decimals', () => {
     expect(parseRatePrice('0')).toBe(0);
     expect(parseRatePrice(' 0.05 ')).toBe(0.05);
-    for (const bad of ['', '-1', 'abc', '1e3', 'NaN']) expect(typeof parseRatePrice(bad)).toBe('string');
+    expect(parseRatePrice('1e-7')).toBe(1e-7);
+    expect(parseRatePrice(`${0.0000001}`)).toBe(0.0000001);
+    expect(meteredRateRows([{ description: 'link write', price: 1e-7 }], [])[0].summary).toBe('0.0000001 HOT per link');
+    expect(meteredRateRows([{ description: 'link write', price: 1.5e-7 }], [])[0].summary).toBe(
+      '0.00000015 HOT per link',
+    );
+    for (const bad of ['', '-1', 'abc', '1e', 'e3', '-1e-3', 'NaN', 'Infinity', '1e400'])
+      expect(typeof parseRatePrice(bad)).toBe('string');
   });
 });
 
@@ -91,4 +99,9 @@ describe('transfer gating', () => {
     expect(reviewTransfer(key, '0', users)).toMatch('positive HOT amount');
     expect(reviewTransfer('', '1', users)).toMatch('Enter a recipient');
   });
+});
+
+it('formats every positive finite rate without rounding it to zero', () => {
+  expect(plainRate(Number.MIN_VALUE)).toBe(`0.${'0'.repeat(323)}5`);
+  expect(plainRate(1e21)).toBe('1000000000000000000000');
 });

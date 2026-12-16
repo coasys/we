@@ -31,6 +31,7 @@ import type {
   HostingUser,
 } from '@we/backend-shared';
 
+import { recordMissingMethod } from './missingMethods';
 import { toReadableJson } from './readableJson';
 
 /** The executor RPCs this adapter calls, as `@coasys/ad4m`'s `RuntimeClient` on ad4m dev names them. */
@@ -133,11 +134,16 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     typeof client.call === 'function' ? (client.call as GenericCall).bind(client) : null;
 
   /** Call `runtime[name](...args)` when the SDK has it; otherwise send `wire` with `params` raw. */
-  function invoke<T>(name: string, wire: string, args: unknown[], params: Record<string, unknown>): Promise<T> {
-    const typed = runtime[name];
-    if (typeof typed === 'function') return (typed as (...a: unknown[]) => Promise<T>).apply(runtime, args);
-    if (generic) return generic(wire, params) as Promise<T>;
-    return Promise.reject(new HostingRpcUnavailableError(wire));
+  async function invoke<T>(name: string, wire: string, args: unknown[], params: Record<string, unknown>): Promise<T> {
+    try {
+      const typed = runtime[name];
+      if (typeof typed === 'function') return await (typed as (...a: unknown[]) => Promise<T>).apply(runtime, args);
+      if (generic) return await (generic(wire, params) as Promise<T>);
+      throw new HostingRpcUnavailableError(wire);
+    } catch (error) {
+      recordMissingMethod(error);
+      throw error;
+    }
   }
   const rpc: HostingRpc & HostingSwitchRpc = {
     unytStatus: () => invoke('unytStatus', 'runtime.unytStatus', [], {}),
@@ -226,13 +232,18 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
       return toHostingHistory(await rpc.unytWalletHistory(page, perPage));
     },
     async models(): Promise<HostingModel[]> {
-      const models =
-        ai && typeof ai.getModels === 'function'
-          ? await ai.getModels()
-          : generic
-            ? ((await generic('ai.models', {})) as { name: string; modelType: string }[])
-            : [];
-      return models.map((m) => ({ name: m.name, kind: m.modelType }));
+      try {
+        const models =
+          ai && typeof ai.getModels === 'function'
+            ? await ai.getModels()
+            : generic
+              ? ((await generic('ai.models', {})) as { name: string; modelType: string }[])
+              : [];
+        return models.map((m) => ({ name: m.name, kind: m.modelType }));
+      } catch (error) {
+        recordMissingMethod(error);
+        throw error;
+      }
     },
     sendHot: (recipient, amount) => rpc.unytSendHot(recipient, amount),
   };

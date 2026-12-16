@@ -34,7 +34,7 @@ export function isEmailUnverifiedError(error: unknown): boolean {
     error instanceof HostingIndexError &&
     (error.status === 400 || error.status === 403) &&
     (error.code === 'reverify_required' ||
-      /email must be verified|email.*not verified|verify.*email/i.test(error.message))
+      /email must be verified|email.*not verified|verify.*email/i.test(error.reason ?? error.message))
   );
 }
 
@@ -51,6 +51,7 @@ export class HostingIndexError extends Error {
     message: string,
     readonly status: number,
     readonly code?: string,
+    readonly reason?: string,
   ) {
     super(message);
     this.name = 'HostingIndexError';
@@ -115,7 +116,7 @@ async function jsonOrError(res: Response, what: string, path: string): Promise<u
       message = `${what}: index answered ${statusText} with an HTML error page — is it an older version or behind a proxy?`;
     else message = `${what}: index answered ${statusText}: ${snippet}`;
   }
-  throw new HostingIndexError(message, res.status, code);
+  throw new HostingIndexError(message, res.status, code, err ?? (body !== null ? JSON.stringify(body) : text));
 }
 
 export interface HostingIndexClientOptions {

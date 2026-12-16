@@ -1378,7 +1378,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       canManageHosting: 'boolean — desktop local operator only; gate the hosting route and nav on this',
       hostingEnabled: 'boolean | null — executor multi-user setting; null until read; false means personal use only',
       hostingWizardStep:
-        "'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'dashboard' — current expanded hosting decision",
+        "'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard' — current expanded hosting decision",
       hostingStepErrors:
         'Partial<Record<HostingWizardStep, string>> — step-local read or action errors; render only with their step',
       hostingBlockReason:

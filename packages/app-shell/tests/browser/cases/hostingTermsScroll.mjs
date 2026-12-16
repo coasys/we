@@ -9,7 +9,7 @@ export const widths = [390];
 const boxState = `(() => {
   const sa = document.querySelector('we-scroll-area');
   const base = sa?.shadowRoot?.querySelector("[part='base']");
-  let scroller = document.getElementById('mount');
+  let scroller = sa?.parentElement;
   while (scroller && scroller !== document.body) {
     const s = getComputedStyle(scroller);
     if ((s.overflowY === 'auto' || s.overflowY === 'scroll') && scroller.scrollHeight > scroller.clientHeight + 4) break;
@@ -48,7 +48,12 @@ export async function check({ evaluate, setViewport }) {
     if (el && el !== document.getElementById('mount')) {
       const r = filler.getBoundingClientRect();
       const er = el.getBoundingClientRect();
-      el.scrollTop += r.top - er.top - 10;
+      el.scrollTop = Math.min(
+        el.scrollTop + r.top - er.top - 10,
+        // Stay off the bottom boundary: removing the terms-loading hint legitimately reduces
+        // scrollHeight and clamps a bottom-pinned scroller, which is not a layout jump.
+        Math.max(0, el.scrollHeight - el.clientHeight - 100),
+      );
     }
   });
   const before = await evaluate(boxState);
@@ -58,6 +63,12 @@ export async function check({ evaluate, setViewport }) {
   // the page's scroll range may only shrink by the "terms could not be loaded" line.
   const growth = (after.pageScrollHeight ?? 0) - (before.pageScrollHeight ?? 0);
   if (growth > 40) problems.push(`page grew ${growth}px when terms landed: ${JSON.stringify({ before, after })}`);
+  if (before.pageScrollTop === undefined || after.pageScrollTop === undefined)
+    problems.push('Settings scrolling surface not found');
+  else if (Math.abs(after.pageScrollTop - before.pageScrollTop) > 2)
+    problems.push(`Settings scroll moved: ${JSON.stringify({ before, after })}`);
+  if (Math.abs((after.boxTop ?? 0) - (before.boxTop ?? 0)) > 2)
+    problems.push(`terms box moved: ${JSON.stringify({ before, after })}`);
   if (after.innerTop !== 0) problems.push(`terms box opened scrolled to ${after.innerTop}`);
   if (Math.abs((after.boxHeight ?? 0) - 240) > 2)
     problems.push(`terms box height ${after.boxHeight}, want a fixed 240`);

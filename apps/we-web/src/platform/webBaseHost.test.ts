@@ -102,6 +102,17 @@ describe('the browser host', () => {
     expect(host.hosted!.needsSignIn!(other)).toBe(true);
   });
 
+  it('rechecks the selected host at initialization after another tab switches sessions', async () => {
+    const { host, store } = make();
+    const chosen = await host.hosted!.addByAddress('one.example');
+    store.save({ address: 'https://one.example', token: 'one', email: 'a@b.co' });
+    const selected = await host.connector(chosen);
+    store.save({ address: 'https://two.example', token: 'two', email: 'a@b.co' });
+    await expect(selected.initialize({} as Parameters<BackendConnector['initialize']>[0])).rejects.toBeInstanceOf(
+      SessionEnded,
+    );
+  });
+
   it('reads the hosting index through the fetch it was given, and says offline when it does not answer', async () => {
     const answered = make();
     expect(await answered.host.hosted!.directory()).toEqual({ state: 'listed', hosts: [] });

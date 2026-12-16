@@ -639,9 +639,16 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStoreWithLend
    * Update one or more text fields of the own profile in the public dataset.
    * Merges with the existing cached entry and writes only the provided fields.
    */
+  let nameSaves = 0;
+
   async function updateOwnProfile(
     fields: Partial<Pick<AgentProfileSummary, 'firstName' | 'lastName' | 'handle' | 'bio'>>,
+    expectedNameSave?: number,
   ): Promise<void> {
+    if ('firstName' in fields || 'lastName' in fields) {
+      if (expectedNameSave !== undefined && expectedNameSave !== nameSaves) return;
+      if (expectedNameSave === undefined) nameSaves++;
+    }
     const myDid = session.me()?.did;
     const profilePort = session.backendPorts()?.profiles;
     if (!myDid || !profilePort) return;
@@ -683,9 +690,12 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStoreWithLend
     const trimmed = name.trim();
     if (!trimmed) return;
     dismissNamePrompt();
+    const mine = ++nameSaves;
     const publish = async (): Promise<void> => {
+      // A retry after a top-up must not publish a name that a later save has replaced.
+      if (mine !== nameSaves) return;
       try {
-        await updateOwnProfile({ firstName: trimmed });
+        await updateOwnProfile({ firstName: trimmed }, mine);
       } catch (err) {
         // A host that charges refused for want of credits: the credit screen says so, and the name is
         // published once it comes down. No toast of ours over the top of it.

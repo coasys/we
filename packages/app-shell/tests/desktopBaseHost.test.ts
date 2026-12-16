@@ -182,6 +182,13 @@ describe('the desktop host', () => {
     );
   });
 
+  it('adds a host with a path under the origin the desktop server list stores', async () => {
+    const host = desktopBaseHost({ readCustody, readAgent: unlocked, local, servers: servers([]) });
+    const row = await host.hosted!.addByAddress('https://host.example/team');
+    expect(row.id).toBe('server:https://host.example');
+    expect((await host.connections()).map((c) => c.id)).toContain(row.id);
+  });
+
   it('offers no address entry where the shell takes no server from the base app', () => {
     expect(desktopBaseHost({ readCustody, readAgent: unlocked, local }).hosted).toBeUndefined();
   });

@@ -25,6 +25,14 @@ const call = (f: ReturnType<typeof client>['fetch'], n = 0) => ({
 });
 
 describe('HostingIndexClient', () => {
+  it('does not classify an invalid verification code by its operation prefix', async () => {
+    const { c } = client(json(400, { error: 'Invalid verification code' }));
+    const error = await c.verify(s, 'wrong').catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(HostingIndexError);
+    expect(isEmailUnverifiedError(error)).toBe(false);
+    expect((error as Error).message).toContain('Invalid verification code');
+  });
+
   it('updates only the normalized profile URL using authenticated multipart', async () => {
     const { c, fetch } = client(json(200, { url: 'https://host.example' }));
     await c.updateUrl(s, 'wss://host.example/api/v1/ws');

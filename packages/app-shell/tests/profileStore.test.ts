@@ -276,6 +276,22 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(toasts).toEqual([]);
     });
 
+    it('does not retry a prompt name after a newer profile-editor name write', async () => {
+      profilePort.publish = async () => {
+        throw new Error('Insufficient compute credits');
+      };
+      const store = mount();
+      await store.saveNameFromPrompt('A');
+      await expect(store.updateOwnProfile({ firstName: 'B' })).rejects.toThrow('credits');
+      const published: unknown[] = [];
+      profilePort.publish = async (fields) => {
+        published.push(fields);
+      };
+      await setup.refusals[0]!.retry();
+      expect(published).toEqual([]);
+      expect(store.profiles().find((profile) => profile.did === DID)?.firstName).toBe('B');
+    });
+
     it('still toasts a failure that is not a credit refusal', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       profilePort.publish = async () => {

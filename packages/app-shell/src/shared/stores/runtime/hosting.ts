@@ -148,6 +148,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [email, setEmail] = r.signal('');
   const [stage, setStage] = r.signal<'signed-out' | 'verify' | 'ready'>('signed-out');
   const [free, setFree] = r.signal(false);
+  /** Whether `free` reflects the executor: set by a successful read or write, never by the default. */
+  let modeKnown = false;
+  /** The last `models()` failure; only a successful `models()` read clears it. */
+  let modelsError = '';
   const [rates, setRates] = r.signal<HostingRate[]>([]);
   const [users, setUsers] = r.signal<HostingUser[]>([]);
   const [wallet, setWallet] = r.signal('');
@@ -202,6 +206,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setReachabilityOutcome('idle');
     setSnapshot(null);
     setTerms(null);
+    setFree(false);
+    modeKnown = false;
+    modelsError = '';
     setRates([]);
     setUsers([]);
     setWallet('');
@@ -244,6 +251,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       if (current() && label !== 'Reading this node…') {
         const next = { ...r.untrack(loadErrors) };
         delete next[step];
+        // A rate save does not re-read the model inventory; keep its failure visible.
+        if (step === 'prices' && modelsError) next.prices = modelsError;
         setLoadErrors(next);
       }
     } catch (e) {
@@ -280,6 +289,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   async function load(): Promise<void> {
     await run('Reading this node…', async (port, current) => {
       // Independent reads: an unjoined wallet must not hide host rates or the signup form.
+      const account = session;
       const answers = await Promise.allSettled([
         port.snapshot(),
         port.freeAccess(),
@@ -288,10 +298,15 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         index.terms(),
         port.models(),
         port.hostingEnabled(),
+        // Re-read the index account too, so a failed status read can be retried without a new code.
+        account ? refreshAccount(account, current) : Promise.resolve(),
       ]);
       if (!current()) return;
       if (answers[0].status === 'fulfilled') setSnapshot(answers[0].value);
-      if (answers[1].status === 'fulfilled') setFree(answers[1].value);
+      if (answers[1].status === 'fulfilled') {
+        setFree(answers[1].value);
+        modeKnown = true;
+      }
       if (answers[2].status === 'fulfilled') setRates(answers[2].value);
       if (answers[3].status === 'fulfilled') {
         setUsers(answers[3].value);
@@ -300,10 +315,16 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       }
       if (answers[4].status === 'fulfilled') setTerms(answers[4].value);
       else setTerms(null); // Cannot accept stale terms after a failed reload.
-      if (answers[5].status === 'fulfilled') setModels(answers[5].value);
+      if (answers[5].status === 'fulfilled') {
+        setModels(answers[5].value);
+        modelsError = '';
+      } else {
+        const reason: unknown = answers[5].reason;
+        modelsError = reason instanceof Error ? reason.message : String(reason);
+      }
       if (answers[6].status === 'fulfilled') setEnabled(answers[6].value);
       const failures: Partial<Record<HostingWizardStep, string>> = {};
-      const steps: HostingWizardStep[] = ['join', 'mode', 'prices', 'dashboard', 'account', 'prices', 'off'];
+      const steps: HostingWizardStep[] = ['join', 'mode', 'prices', 'dashboard', 'account', 'prices', 'off', 'verify'];
       answers.forEach((answer, i) => {
         if (answer.status !== 'rejected') return;
         const step = steps[i];
@@ -323,15 +344,12 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       if (!address || !credential?.entered()) throw new Error('Enter your email and password.');
       const shownTerms = terms();
       if (kind === 'signup' && (!accepted || !shownTerms)) throw new Error('Read and accept the beta terms first.');
-      let s: HostSession;
-      try {
-        s =
-          kind === 'signup'
-            ? await index.signup(address, credential.read(), shownTerms!)
-            : await index.login(address, credential.read());
-      } finally {
-        credential.clear();
-      }
+      // Forget the submitted password before awaiting: the shared credential may hold newer input
+      // by the time this request settles, and that must not be cleared.
+      const password = credential.read();
+      credential.clear();
+      const s =
+        kind === 'signup' ? await index.signup(address, password, shownTerms!) : await index.login(address, password);
       if (!current()) return;
       session = s;
       setEmail(s.email);
@@ -432,7 +450,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         } catch (e) {
           failure = e;
         }
-        let actual = previous;
+        // An acknowledged write is the best knowledge when the read-back fails; a refused one is not.
+        let actual: boolean | null = failure ? previous : on;
         try {
           actual = await port.hostingEnabled();
         } catch (e) {
@@ -457,7 +476,14 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingWizardContinue: () => {
       const step = r.untrack(wizardStep);
       if (step === 'reachability' && !reachabilityVerified()) return;
-      if (step === 'mode') setModeConfirmed(true);
+      if (step === 'mode') {
+        if (!modeKnown) {
+          setError('Could not read the current hosting mode. Choose Free or Paid to set it explicitly.');
+          setErrorStep('mode');
+          return;
+        }
+        setModeConfirmed(true);
+      }
       if (step === 'prices') setPricesConfirmed(true);
       setEditing(null);
     },
@@ -528,6 +554,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         await port.setFreeAccess(enabled);
         if (current()) {
           setFree(enabled);
+          modeKnown = true;
           setModeConfirmed(true);
           setEditing(null);
           // Progress must name the mode just chosen; the other mode's text never survives a switch.
@@ -539,7 +566,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingRatesUnsaved: ratesUnsaved,
     hostingSaveSuggestedRates: () =>
       run('Saving suggested rates…', async (port, current) => {
-        await port.setRates(ratesWithDefaults(rates(), rateRows()));
+        // setRates replaces the whole table: build it only from a fresh, successful read.
+        const persisted = await port.rates();
+        if (!current()) return;
+        setRates(persisted);
+        await port.setRates(ratesWithDefaults(persisted, rateRows()));
         const saved = await port.rates();
         if (current()) {
           setRates(saved);
@@ -551,7 +582,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         if (!key) throw new Error('Choose an operation to price.');
         const amount = parseRatePrice(price);
         if (typeof amount === 'string') throw new Error(amount);
-        await port.setRates(ratesWith(rates(), rateRows(), key, amount));
+        const persisted = await port.rates();
+        if (!current()) return;
+        setRates(persisted);
+        await port.setRates(ratesWith(persisted, rateRows(), key, amount));
         const saved = await port.rates();
         if (current()) {
           setRates(saved);
@@ -581,6 +615,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     }),
     hostingReviewTransfer: (recipient, amount) =>
       run('Checking transfer…', (_, current) => {
+        // A refused replacement must not leave the previous review confirmable.
+        setTransfer(null);
         // Local check only; a throw here lands in run's catch like any other refusal.
         const review = reviewTransfer(recipient, amount, users());
         if (typeof review === 'string') throw new Error(review);

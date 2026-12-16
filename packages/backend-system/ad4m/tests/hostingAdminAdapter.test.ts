@@ -4,6 +4,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createAd4mHostingAdmin, HostingRpcUnavailableError } from '../src/hostingAdminAdapter';
+import { missingExecutorMethods, resetMissingExecutorMethods } from '../src/missingMethods';
 import { createAd4mRuntimeAdmin } from '../src/runtimeAdminAdapter';
 
 function stubRuntime() {
@@ -237,5 +238,16 @@ describe('an SDK that predates a method', () => {
     expect((error as HostingRpcUnavailableError).method).toBe('runtime.unytStatus');
     expect((error as Error).message).toMatch(/runtime\.unytStatus/);
     await expect(port.setHostingEnabled(true)).rejects.toThrow(/user\.setMultiUserEnabled/);
+  });
+});
+
+describe('hosting missing-method diagnostics', () => {
+  it.each([false, true])('records and rethrows missing RPC errors (generic=%s)', async (generic) => {
+    resetMissingExecutorMethods();
+    const error = new Error('Unknown type: runtime.unytStatus');
+    const fail = vi.fn().mockRejectedValue(error);
+    const client = generic ? { call: fail } : { runtime: { unytStatus: fail } };
+    await expect(createAd4mHostingAdmin(client).snapshot()).rejects.toBe(error);
+    expect(missingExecutorMethods().map((entry) => entry.method)).toContain('runtime.unytStatus');
   });
 });

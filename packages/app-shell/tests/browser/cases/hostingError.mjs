@@ -7,10 +7,14 @@ export async function check({ measureText, screenshot, evaluate }) {
   if (!(await measureText('Could not reach the hosting index. Check your connection and try again.')))
     problems.push('hosting index failure missing');
   const inCard = await evaluate(() => {
-    const alert = document.querySelector('we-alert');
-    return (
-      !!alert && !!alert.closest('[class], *') && document.getElementById('mount').textContent.includes('Step 2 of 5')
+    const title = [...document.querySelectorAll('we-text')].find(
+      (text) => text.textContent.trim() === 'Verify your email',
     );
+    // Card renders a themed div, not a we-card custom element.
+    const card = title?.closest('[style*="--we-theme-card"]');
+    return !!card
+      ?.querySelector('we-alert')
+      ?.textContent.includes('Could not reach the hosting index. Check your connection and try again.');
   });
   if (!inCard) problems.push('failure not shown inside the verify step');
   await screenshot('harness-fixture-hosting-error');

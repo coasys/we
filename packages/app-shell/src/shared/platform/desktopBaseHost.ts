@@ -252,7 +252,9 @@ export function desktopBaseHost<State>(options: DesktopHostOptions<State>): Base
             async addByAddress(typed: string) {
               const parsed = parseHostAddress(typed);
               if (parsed.problem) throw new Error(problemWords(parsed.problem, typed));
-              const server = { address: parsed.address, name: addressHost(parsed.address) };
+              // The desktop's server list keeps only the origin; return the same address it stores.
+              const address = new URL(parsed.address).origin;
+              const server = { address, name: addressHost(address) };
               await add(server);
               return serverConnection(server);
             },
