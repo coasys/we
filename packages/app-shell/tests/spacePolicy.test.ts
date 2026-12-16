@@ -2,7 +2,7 @@
  * The host's half of a space's rules: the presets say what they claim, the version in force is the
  * newest one somebody was allowed to write, and the write check refuses what the rules do not allow.
  */
-import { evaluate, type Policy, PolicyRefusal, validatePolicy } from '@we/backend-shared';
+import { evaluate, type Policy, PolicyRefusal, readPolicy, validatePolicy } from '@we/backend-shared';
 import { type EntityClass, type EntityWrite, type FlowAction, registerDynamicEntities } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { describe, expect, it, vi } from 'vitest';
@@ -17,10 +17,12 @@ import {
   type GovernedSpace,
   mayIn,
   OPEN_POLICY,
+  policyChangeProblems,
   policyInForce,
   policyView,
   presetOf,
   type SpaceStanding,
+  withRule,
 } from '../src/shared/spacePolicy';
 import { rolesView } from '../src/shared/spaceRoles';
 
@@ -422,5 +424,32 @@ describe('describePolicy', () => {
       'Members may do anything in the review workflow.',
       'Members may put records into the review workflow.',
     ]);
+  });
+});
+
+describe('rules that could not be read', () => {
+  const stored = {
+    format: 1,
+    permissions: [
+      { action: '*', by: ['member'] },
+      { action: 'Task.delete', by: [{ role: 'lead' }], when: { records: { open: true } } },
+      { action: 'Task.edit', by: ['member'], when: { change: { onlyy: ['status'] } } },
+      { action: 'Policy.edit', by: [{ role: 'admin' }] },
+    ],
+  };
+
+  it('are put right one at a time, the others staying closed', () => {
+    const current = readPolicy(stored)!;
+    const next = withRule(current, { what: 'Task', verb: 'delete', who: 'author' });
+    expect(policyChangeProblems(current, next)).toEqual([]);
+    expect(next.permissions[1]).toEqual({ action: 'Task.delete', by: ['author'] });
+    expect(readPolicy(next)!.permissions[2]).toEqual({ action: 'Task.edit', by: [] });
+    // A rule written to allow nobody is still refused: only what was already stored is carried on.
+    const nobody = { ...next, permissions: [...next.permissions, { action: 'Task.create', by: [] }] };
+    expect(policyChangeProblems(current, nobody)).toHaveLength(1);
+  });
+
+  it('are described as allowing nobody', () => {
+    expect(describePolicy(readPolicy(stored)!)[1]).toMatch(/could not be read: nobody may delete/);
   });
 });

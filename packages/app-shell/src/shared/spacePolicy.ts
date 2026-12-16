@@ -16,6 +16,7 @@ import {
   describeRefusal,
   evaluate,
   flowActionOf,
+  isAction,
   needsRecord,
   type Permission,
   type Policy,
@@ -24,6 +25,7 @@ import {
   PolicyRefusal,
   readPolicy,
   type Refusal,
+  validatePolicy,
   WIRING_EDIT,
 } from '@we/backend-shared';
 import {
@@ -459,6 +461,17 @@ export function withRule(policy: Policy, rule: PolicyRuleInput): Policy {
 }
 
 /**
+ * What stops `next` replacing `current`, as {@link validatePolicy} says it. The permissions of
+ * `current` that could not be read (`readPolicy` keeps each as allowing nobody) are passed over where
+ * `next` carries them on: a change to one rule is not refused for another, or with two that cannot be
+ * read neither could be put right by itself. They stay closed until replaced or removed.
+ */
+export function policyChangeProblems(current: Policy, next: Policy): string[] {
+  const closed = current.permissions.filter((permission) => !permission.by.length);
+  return validatePolicy({ ...next, permissions: next.permissions.filter((p) => !closed.includes(p)) });
+}
+
+/**
  * Whether the viewer may take `action` — what `can()` answers for a template, from the policy
  * `spaceSettings.policy` holds. `record` is what a query returned. Its `author` is the key it was
  * signed with, and the viewer is a person, so the author is read as the person that key speaks for
@@ -633,6 +646,11 @@ function actionWords(action: string): string {
  */
 export function describePolicy(policy: Policy, roles: readonly RoleView[] = []): string[] {
   const sentences = policy.permissions.map((permission) => {
+    // A stored permission that could not be read allows nobody (`readPolicy`).
+    if (!permission.by.length)
+      return isAction(permission.action)
+        ? `A rule that could not be read: nobody may ${actionWords(permission.action)} through it.`
+        : 'A rule that could not be read: until it is removed, no rule about "anything" allows anybody.';
     const who = list(permission.by.map((actor) => actorWords(actor, roles)));
     const except = permission.except?.length
       ? `, except ${list(permission.except.map((actor) => actorWords(actor, roles)))},`
