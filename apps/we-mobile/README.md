@@ -125,13 +125,12 @@ The device key once had no screens of its own (the identity page, below, is how 
 now). The hosts are the localStorage list `we-phone/hosts` (Settings → Devices writes it); `we-phone/key-host` (an http(s) URL; Settings adds `https://` only, an `http://` loopback one is for a debug build) still counts as a host; the
 plugin's calls can still be driven from DevTools. Each call names the document that is to get the
 answer (`CallerDelivery`, below), and `create`, `join` and `waitJoined` are the identity page's
-alone, so open `/mobile/identity.html` in the app and run every command against it with `--page`
-(without it the first page is used, which may be the main one and answers `NotAllowed`). Set the
-page's mark once and pass it:
+alone. Open the app's Join flow (the identity page on `?join`; without `?join` or `?change=` the
+page goes straight back to WE) and leave it on the offer screen: it has made the keys if there were
+none. Run every command against that page with `--page` (without it the first page is used, which
+may be the main one and answers `NotAllowed`), and pass the page's own mark:
 
 ```sh
-node scripts/cdp-eval.mjs --page identity.html "window.__weDeviceKeyDocument ??= '0'.repeat(32)"
-node scripts/cdp-eval.mjs --page identity.html "JSON.stringify(await Capacitor.Plugins.DeviceKey.create({document: window.__weDeviceKeyDocument}))"
 node scripts/cdp-eval.mjs --page identity.html "JSON.stringify(await Capacitor.Plugins.DeviceKey.join({link: '<offer link>', hint: 'My phone', document: window.__weDeviceKeyDocument}))"
 node scripts/cdp-eval.mjs --page identity.html "JSON.stringify(await Capacitor.Plugins.DeviceKey.waitJoined({seconds: 120, document: window.__weDeviceKeyDocument}))"
 node scripts/cdp-eval.mjs "(localStorage.setItem('we-phone/key-host', 'http://127.0.0.1:<port>'), location.reload())"
