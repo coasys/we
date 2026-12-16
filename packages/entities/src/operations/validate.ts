@@ -12,7 +12,10 @@
  * bundle judge does, and so does this package's own test of its core operations.
  */
 import {
+  agreementCovered,
   agreementProblems,
+  agreementRule,
+  type ConsensusRule,
   type EntityManifest,
   type EntitySchema,
   inCategory,
@@ -147,7 +150,11 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
       if (op.agreement.on && !view(op.agreement.on.entity))
         issue(`${base}.agreement.on.entity`, `unknown entity "${op.agreement.on.entity}"`);
       const self = `${opts.namespace ?? 'this'}.${opName}`;
-      for (const problem of completionProblems({ call: self }, (q) => (q === self ? op : lookup(q))))
+      for (const problem of completionProblems(
+        { call: self },
+        (q) => (q === self ? op : lookup(q)),
+        agreementRule(op.agreement),
+      ))
         issue(`${base}.agreement`, problem);
     }
 
@@ -494,6 +501,8 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
               issue(`${bp}.operation`, `no operation "${qualified}" is known`);
               break;
             }
+            if (callee.agreement)
+              issue(`${bp}.operation`, `${qualified} runs once others agree to it, so no operation calls it`);
             const args = (body.args as Record<string, unknown> | undefined) ?? {};
             const calleeParams = callee.params ?? {};
             for (const key of Object.keys(args))
@@ -603,10 +612,15 @@ function findCycle(
  * by id would read the dataset at large, and is refused here, in the operation and in every operation
  * it calls. A find that is scoped or names ids is judged again when it runs, against the records it
  * actually names. An operation that is not registered, or calls one that is not, is refused too.
+ *
+ * `agreed` is the rule the state asks before the completion runs (`consensusOf`). An operation that
+ * needs agreement is refused unless it asks at least as much, so no workflow is a way round it; and an
+ * operation calling one that needs agreement is refused whatever was agreed, since the call would fail.
  */
 export function completionProblems(
   completion: { call: string; args?: Record<string, unknown> },
   lookup: (qualified: string) => OperationDefinition | undefined,
+  agreed: ConsensusRule,
 ): string[] {
   const name = completion.call;
   const problems: string[] = [];
@@ -634,6 +648,15 @@ export function completionProblems(
       problems.push(`${path} calls "${qualified}", which is not a registered operation.`);
       return;
     }
+    if (qualified === name) {
+      if (!agreementCovered(op, agreed))
+        problems.push(
+          `needsAgreement: ${path} calls "${qualified}", which needs more agreement than entering this state asks for; ask at least as much here.`,
+        );
+    } else if (op.agreement)
+      problems.push(
+        `needsAgreement: ${path} calls "${qualified}", which runs once others agree to it, so no operation calls it.`,
+      );
     const visit = (steps: OperationStep[], at: string) => {
       for (const [index, step] of steps.entries()) {
         const { verb, body } = stepParts(step);

@@ -152,6 +152,27 @@ The operation runs as a workflow's completion, so it reads only within the
 [closed list](execution.md#the-closed-list); the [static checks](#static-checks) refuse one that
 could not, and one whose `agreement` is not of this form.
 
+### Covering an agreement
+
+Any workflow may call the operation on completion, and it then runs only when the rule entering that
+state takes ([Workflows: consensus rules](../workflows/definition.md#consensus-rules); a `count` read
+as `{ "atLeast": count, "of": from }`, and a state asking for nothing as `{ "atLeast": 1 }`) **covers**
+the operation's own: asks at least as much, whoever holds a role when it is judged. Rule `r` covers
+rule `a` when one of these holds, and otherwise does not:
+
+- `a` is an `allOf`, and `r` covers every rule in it;
+- `r` is an `anyOf`, and every rule in it covers `a`;
+- `r` is an `allOf`, and some rule in it covers `a`;
+- `a` is an `anyOf`, and `r` covers some rule in it;
+- `a` is `{ "atLeast": 1 }` of anybody, which every move takes;
+- `a` is `{ "atLeast": n, "of": w }`, and `r` is an `atLeast` of at least `n`, or `n` is 1 and `r` is a
+  `majority`, counting the same people, or anybody's agreement is enough for `a`;
+- `a` and `r` count the same people, and `r` is the same form (a `ratio` at least as large), or `r` is
+  `every` and `a` is a `ratio` or `noVeto`.
+
+Two `of`s count the same people when they are the same value, a role or a part read as the query it
+stands for. A slot covers only the same slot: what it is wired to can change.
+
 ## Params
 
 ```json
@@ -489,7 +510,8 @@ SHOULD report each problem with a path to it (`operations.vote.steps.2.forEach.s
     relation some known entity declares. A `scope.via` is a relation of `scope.anchor`.
 11. Every `check.error` is declared in `errors`.
 12. Every `call` names a known operation, passes only params it declares, and passes every one it
-    requires. The call graph is acyclic.
+    requires. The operation it names has no [`agreement`](#agreement), since only the completion of one
+    runs it. The call graph is acyclic.
 13. `forEach` nests at most three deep. A `forEach` without `key` whose `in` is a literal list has
     an `id` or a `key` on every item.
 14. A `create` with `identity` names a literal entity, and each identity field once, each a property
@@ -505,7 +527,8 @@ SHOULD report each problem with a path to it (`operations.vote.steps.2.forEach.s
 
 An operation a workflow's final state calls on completion is checked once more, when the workflow is
 installed, for the [closed list](execution.md#the-closed-list): every `find` in it or in an operation
-it calls is scoped or names its records by `id`. An operation nobody calls on completion is not held
+it calls is scoped or names its records by `id`. No operation it calls has an `agreement`, and the rule
+entering the state takes [covers](#covering-an-agreement) its own, if it has one. An operation nobody calls on completion is not held
 to that.
 
 An operation with [`agreement`](#agreement) runs only as such a completion, so it is held to that when

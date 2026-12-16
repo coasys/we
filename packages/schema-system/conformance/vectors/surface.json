@@ -3413,6 +3413,9 @@
       "group": "content",
       "kind": "state"
     },
+    "workflowStore.listRead": {
+      "wiring": true
+    },
     "workflowStore.listLoaded": {
       "wiring": true
     },

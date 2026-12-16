@@ -152,7 +152,7 @@ WE is local-first, and a layer that fetches its data at runtime draws nothing wi
 can take the globe down with it (a skybox whose textures failed stopped Cesium's render loop).
 
 - **Data the layer needs ships with the app.** Put it in `assets/` and read it from
-  `import.meta.env.WE_GLOBE_LAYER_ASSETS_URL` inside `onMount`, never at module scope; every WE app
+  `import.meta.env.WE_GLOBE_LAYER_ASSETS_URL` inside the layer's renderer, never at module scope; every WE app
   serves that folder through `globeLayerAssets()` from `@we/globe-layers/vite`. See
   `planet/country-outlines` and `assets/README.md`.
 - **Something only worth having online** (the 4k sky) loads in the background and replaces a local

@@ -189,9 +189,9 @@ The family's terms are in [the family README](../README.md#terms). This spec add
 4. **A relation to a record not held.** A relation may name a record the reader does not hold (yet):
    in a shared dataset, the record it names can arrive later. An include leaves such a record out.
    Whether a relation's id list also leaves it out is open.
-5. **Deleting a record others point at.** The references stay, naming a record that no longer
-   exists ([Writes: delete](writes.md#delete)). Whether deleting a record also deletes the records it
-   holds as parts is open.
+5. **Deleting a record others point at.** The delete takes the references the writer holds with it, and
+   a reader leaves out any written elsewhere ([Writes: delete](writes.md#delete)). Whether deleting a
+   record also deletes the records it holds as parts is open.
 6. **What `author` holds.** This draft: the person, never a key that signed for them; which key signed
    is the provenance level's. WE's implementation stores the signing key as `author` today, and
    resolves the person where a rule needs one (an operation's `invokerDids`, a policy judging by
@@ -202,11 +202,12 @@ The family's terms are in [the family README](../README.md#terms). This spec add
 The prose uses the family's words. These keys keep the names WE's implementation reads today, to be
 renamed once, with the shared syntax:
 
-| Key today   | Means                                  | Proposed           |
-| ----------- | -------------------------------------- | ------------------ |
-| `entities`  | the record types a document declares   | `types`            |
-| `abstract`  | a base type                            | `base`             |
-| `reverseOf` | a relation read backwards from another | `reverseOf` (kept) |
+| Key today        | Means                                  | Proposed           |
+| ---------------- | -------------------------------------- | ------------------ |
+| `entities`       | the record types a document declares   | `types`            |
+| `abstract`       | a base type                            | `base`             |
+| `reverseOf`      | a relation read backwards from another | `reverseOf` (kept) |
+| `__subjectClass` | the record's type, on a record as read | `type`             |
 
 ---
 

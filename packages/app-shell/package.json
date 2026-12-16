@@ -25,9 +25,6 @@
     "eval:context": "vitest run --config vitest.eval.config.ts eval/context.eval.ts",
     "eval:assistant": "vitest run --config vitest.eval.config.ts eval/assistant"
   },
-  "bin": {
-    "we-seed": "./dist/seed/cli.js"
-  },
   "exports": {
     "./shared": {
       "import": "./dist/shared/index.js",
@@ -41,10 +38,6 @@
     "./solid": {
       "import": "./src/frameworks/solid/index.ts",
       "types": "./src/frameworks/solid/index.ts"
-    },
-    "./seed": {
-      "import": "./dist/seed/index.js",
-      "types": "./dist/seed/index.d.ts"
     }
   },
   "dependencies": {

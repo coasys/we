@@ -1,8 +1,9 @@
 # `pnpm verify:ad4m` in CI: WE's live tests against an executor built from the AD4M commit the pin
-# stands for (`scripts/ad4m-pin.mjs`). Two files run (`packages/backend-system/ad4m/tests/live/`): the capability
-# check, which says whether every query feature `ad4mCapabilities` claims really holds, and the
-# shared backend conformance suite, which says whether AD4M behaves the way the contract says
-# through the same ports the app uses. docs/contributing/ad4m-and-deploys.md has what each result
+# stands for (`scripts/ad4m-pin.mjs`). Every `*.live.ts` file in
+# `packages/backend-system/ad4m/tests/live/` runs. The two broadest are the capability check, which
+# says whether every query feature `ad4mCapabilities` claims really holds, and the shared backend
+# conformance suite, which says whether AD4M behaves the way the contract says through the same ports
+# the app uses. The rest each cover one behaviour. docs/contributing/ad4m-and-deploys.md has what each result
 # means.
 #
 # Not a required check, and not meant to become one: the suite lists cases AD4M is known to fail,
@@ -43,6 +44,7 @@ on:
       - 'package.json'
       - '.github/workflows/ad4m-live.yaml'
       - '.github/actions/ad4m-executor/**'
+      - '.github/actions/ad4m-link-server/**'
       - 'scripts/ad4m-executor*'
       # And what the journeys exercise: the modules, the shell, the web app and the Coasys app's
       # seed and bundle, through the helpers they share and the runner.
@@ -63,6 +65,7 @@ on:
       - 'package.json'
       - '.github/workflows/ad4m-live.yaml'
       - '.github/actions/ad4m-executor/**'
+      - '.github/actions/ad4m-link-server/**'
       - 'scripts/ad4m-executor*'
       # And what the journeys exercise: the modules, the shell, the web app and the Coasys app's
       # seed and bundle, through the helpers they share and the runner.
@@ -226,7 +229,17 @@ jobs:
           ref: ${{ needs.resolve.outputs.commit }}
           mode: restore
 
+      - name: Run a link server
+        id: link-server
+        uses: ./.github/actions/ad4m-link-server
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+          seed: we-seed.json
+          log: ${{ runner.temp }}/calls-artifacts/link-server.log
+
       - name: Build the web app
+        env:
+          WE_SEED: ${{ steps.link-server.outputs.seed }}
         run: pnpm build:web
 
       # Chrome is on the runner image (`/usr/bin/google-chrome`), which `chromePath()` in `@we/e2e`
@@ -273,9 +286,17 @@ jobs:
           ref: ${{ needs.resolve.outputs.commit }}
           mode: restore
 
+      - name: Run a link server
+        id: link-server
+        uses: ./.github/actions/ad4m-link-server
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+          seed: seeds/coasys.seed.json
+          log: ${{ runner.temp }}/spaces-artifacts/link-server.log
+
       - name: Build the Coasys app
         env:
-          WE_SEED: seeds/coasys.seed.json
+          WE_SEED: ${{ steps.link-server.outputs.seed }}
         run: pnpm build:web
 
       - name: Coasys spaces

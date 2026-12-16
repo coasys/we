@@ -1,7 +1,7 @@
 # What the host keeps
 
 Almost everything on screen can come from somebody else: a space's template, a theme, a seed's
-white-labelled chrome, and in time a whole app installed as data. The design goal is to let all of it
+white-labelled chrome, a whole app installed as data. The design goal is to let all of it
 be customised except the few things that protect the person using it. This is the list of those
 things, how each one is enforced, and what to do when adding to it.
 
@@ -23,8 +23,8 @@ first three.
 
 ## The password field
 
-A sign-in screen can be redrawn: a seed replaces `core:bootScreen`, and an installed app will be able
-to draw its own. Drawing it is fine. Holding the password is not, and the attack needs nothing
+A sign-in screen can be redrawn: a seed replaces `core:bootScreen`, and an installed app can draw its
+own (`bootScreen`). Drawing it is fine. Holding the password is not, and the attack needs nothing
 exotic. A template's own field, bound to `$localState` with `"persist"`, survives in localStorage
 after sign-in unmounts it, and once the agent is unlocked a `record.create` can write it into a
 shared space.

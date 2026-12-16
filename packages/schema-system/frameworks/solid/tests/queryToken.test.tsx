@@ -679,6 +679,33 @@ describe('$query token', () => {
     );
   });
 
+  it('drops an OR branch whose operand has no value before the query is compiled, so it widens nothing', async () => {
+    // The compiler reads an empty branch as one every record satisfies. An absent value must never
+    // reach it as that: the branches that did resolve are still the question.
+    const builder = createMockBuilder();
+    const MockEntity = { query: vi.fn(() => builder), findAll: vi.fn() };
+    const stores = {
+      $currentDataset: () => ({ uuid: 'p1' }),
+      $getEntity: () => MockEntity,
+      navigation: { params: {} },
+    };
+    const absent = { $: 'navigation.params.owner' };
+    const query = (where: Record<string, unknown>) =>
+      ({ type: 'DataDisplay', props: { data: { $query: { entity: 'Post', where } } } }) as SchemaNode;
+
+    for (const where of [
+      { OR: [{ owner: absent }, { status: 'open' }] },
+      { OR: [{ owner: { not: absent } }, { status: 'open' }] },
+      { OR: [{ NOT: { owner: absent } }, { status: 'open' }] },
+      { OR: [absent, { status: 'open' }] },
+    ]) {
+      MockEntity.query.mockClear();
+      render(() => <RenderSchema node={query(where)} stores={asStores(stores)} registry={registry} />);
+      await tick();
+      expect(MockEntity.query).toHaveBeenCalledWith({ uuid: 'p1' }, { where: { OR: [{ status: 'open' }] } });
+    }
+  });
+
   // ---- Missing $getEntity ----
 
   it('is quietly empty without $getEntity, then goes live when the binding arrives', async () => {
@@ -988,6 +1015,162 @@ describe('a hoisted query’s read status', () => {
       { state: 'error', why: 'no such dataset' },
       true,
     ]);
+  });
+
+  /*
+    A refused query is never asked, so nothing would ever move it off `loading`: each way of refusing
+    has to answer for itself, or the skeleton drawn while it loads stays for good.
+  */
+  it.each([
+    [
+      'the entity is not one this dataset has',
+      { entity: 'Nope' },
+      {
+        $getEntity: () => {
+          throw new Error('unknown');
+        },
+      },
+      /Model "Nope" is not available/,
+    ],
+    ['the backend cannot run it', { entity: 'Task' }, { $queryAdapter: undefined }, /no \$queryAdapter/],
+    [
+      'none of several entities is one this dataset has',
+      { entity: ['Nope'] },
+      {
+        $getEntity: () => {
+          throw new Error('unknown');
+        },
+      },
+      /Model "Nope" is not available/,
+    ],
+    ['it pages over several entities', { entity: ['Task', 'Event'], offset: 10 }, {}, /cannot take an offset/],
+  ])('reads error, with why, when %s', async (_name, query, bindings, why) => {
+    const onError = vi.fn();
+    const stores = {
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
+      $getEntity: () => ({ query: vi.fn(), findAll: vi.fn() }),
+      $onError: onError,
+      ...bindings,
+    };
+    const node = {
+      type: 'DataDisplay',
+      $queries: { tasks: query },
+      props: { data: { $: '[local.tasksStatus, answered(local.tasksStatus), local.tasks]' } },
+    } as unknown as SchemaNode;
+    const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
+    await tick();
+    expect(JSON.parse(container.querySelector('[data-testid="data"]')?.textContent ?? '[]')).toEqual([
+      { state: 'error', why: expect.stringMatching(why) as string },
+      true,
+      [],
+    ]);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads loading while the dataset’s models are still being read, and error once they lack it', async () => {
+    const [pending, setPending] = createSignal(true);
+    const stores = {
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
+      $getEntity: () => {
+        throw new Error('unknown');
+      },
+      $modelsPending: () => pending(),
+      $onError: vi.fn(),
+    };
+    const node: SchemaNode = {
+      type: 'DataDisplay',
+      $queries: { tasks: { entity: 'Sighting' } },
+      props: { data: { $: 'local.tasksStatus.state' } },
+    };
+    const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
+    const state = () => JSON.parse(container.querySelector('[data-testid="data"]')?.textContent ?? 'null');
+    await tick();
+    expect(state()).toBe('loading');
+
+    setPending(false);
+    await tick();
+    expect(state()).toBe('error');
+  });
+
+  it('reads loading, not the old error, while a refused query is asked of a dataset that has the entity', async () => {
+    const [dataset, setDataset] = createSignal('without');
+    let answer: (rows: unknown[]) => void = () => {};
+    const findAll = () => new Promise((resolve) => (answer = resolve));
+    const stores = {
+      $currentDataset: () => ({ uuid: dataset() }),
+      $getEntity: () => {
+        if (dataset() === 'without') throw new Error('unknown');
+        return { query: vi.fn(), findAll };
+      },
+      $onError: vi.fn(),
+    };
+    const node: SchemaNode = {
+      type: 'DataDisplay',
+      $queries: { tasks: { entity: 'Sighting', subscribe: false } },
+      props: { data: { $: 'local.tasksStatus.state' } },
+    };
+    const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
+    const state = () => JSON.parse(container.querySelector('[data-testid="data"]')?.textContent ?? 'null');
+    await tick();
+    expect(state()).toBe('error');
+
+    setDataset('with');
+    await tick();
+    expect(state()).toBe('loading');
+
+    answer([{ id: 's1' }]);
+    await tick();
+    expect(state()).toBe('ready');
+  });
+});
+
+describe('$single over a query that waits', () => {
+  /*
+    An operand with no value is pruned, so a `$single` asked before its subject is chosen asks for
+    every record and draws whichever comes first. `when` is how the template says not to ask yet.
+  */
+  it('asks nothing and draws nothing until `when` is truthy, and again once it is not', async () => {
+    const [chosen, setChosen] = createSignal<string | null>(null);
+    const findAll = vi.fn((_dataset: unknown, _options: unknown) => Promise.resolve([{ id: 't1', title: 'Chosen' }]));
+    const stores = {
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
+      $getEntity: () => ({ query: vi.fn(), findAll }),
+      navigation: {
+        get chosen() {
+          return chosen();
+        },
+      },
+    };
+    const node = {
+      type: '$single',
+      props: {
+        item: {
+          $query: {
+            entity: 'Task',
+            subscribe: false,
+            where: { id: { $: 'navigation.chosen' } },
+            when: { $: 'navigation.chosen' },
+          },
+        },
+        as: 'task',
+      },
+      children: [{ type: 'span', children: [{ $: 'task.title' }] }],
+    } as unknown as SchemaNode;
+    const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
+    await tick();
+    expect(findAll).not.toHaveBeenCalled();
+    expect(container.textContent).toBe('');
+
+    setChosen('t1');
+    await tick();
+    expect(findAll).toHaveBeenCalledTimes(1);
+    expect(findAll.mock.calls[0][1]).toMatchObject({ where: { id: 't1' } });
+    expect(container.textContent).toBe('Chosen');
+
+    setChosen(null);
+    await tick();
+    expect(findAll).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toBe('');
   });
 });
 

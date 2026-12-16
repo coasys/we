@@ -4,6 +4,14 @@ An implementation states the version of this set it passes. The version is in ev
 (`version`). A major version changes the file's shape or an answer a step expects; a minor one adds
 cases; a patch changes wording only.
 
+## 1.3.0
+
+Adds two cases. Every file of the set is now at this version; no answer of an earlier case changed.
+
+- `completion.json`: an operation needing the agreement of two, called by a state one person may enter,
+  is refused when installed (`agreement-short-at-install`); called by a state asking for three, it runs
+  once they have asked (`agreement-met`). The file's operations add `stampOnceAgreed`.
+
 ## 1.2.0
 
 Adds a kind of file, with its schema and its function in the runner's contract, pinning what the

@@ -123,6 +123,10 @@ the next one at `dev`, and the label, the block and the title's suffix go by the
 
 ## Merging
 
+A pull request into `dev` or `main` needs these checks to pass: **Lint**, **Build**, **Typecheck**,
+**Test**, **Rust formatting**, **Validate schemas** and **Not waiting on ad4m**. The others do not block
+a merge, so read a red one before merging past it. An unticked box turns `Every task is ticked` red.
+
 | Merge with         | When                                                                                              |
 | ------------------ | ------------------------------------------------------------------------------------------------- |
 | **Squash**         | The commits are one change plus review churn: fix-ups, a test added and then removed              |

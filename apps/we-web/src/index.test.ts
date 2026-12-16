@@ -51,7 +51,10 @@ async function boot() {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-describe('the web entry', () => {
+/** Every boot imports the whole entry afresh, which a busy machine has taken past vitest's five seconds. */
+const IMPORTS_MS = 30_000;
+
+describe('the web entry', { timeout: IMPORTS_MS }, () => {
   beforeEach(() => {
     entry.reserve.mockClear();
     entry.render.mockClear();

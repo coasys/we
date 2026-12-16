@@ -18,8 +18,6 @@
  * - **No video uploads.** `VideoBlock` is url + provider; large media needs streamed storage.
  * - **No cross-space feed.** "Home" is this space's posts, because queries do not fan out yet.
  * - **No manual ordering.** Everything sorts by creation until the CRDT ordering work lands.
- *
- * See `notes/we/August-2026/collection-kinds-plan.md`.
  */
 export { discordTemplate } from './DiscordTemplate.schema.ts';
 export { eventsTemplate } from './EventsTemplate.schema.ts';

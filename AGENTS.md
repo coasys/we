@@ -39,7 +39,7 @@ AI-assisted, no code). **Modules** (tokens → primitives → components → wid
 blocks and feature modules) are the developer layer beneath — lower volume, but they raise the
 ceiling on what every template above can express. A deployment is described by a **seed file**
 (`we-seed.json`): which modules to include, how to arrange/theme them, platform settings.
-(Flux is the reference application built on WE.) See VISION.md for the full rationale.
+See VISION.md for the full rationale.
 
 ### Runtime: built on AD4M
 
@@ -48,7 +48,8 @@ Data is yours, stored locally and synced P2P (via Holochain) with no central ser
 app (`@we/app-shell`, hosted by the web/electron/tauri targets) talks to an **AD4M executor**
 (the ad4m runtime, reached with `@coasys/ad4m`; the browser signs in to a remote one through
 `ad4m-connect`) that holds perspectives and syncs
-neighbourhoods. Stores (`sessionStore`, `datasetStore`, `spaceStore`, …) expose reactive state to schemas.
+neighbourhoods. Stores (`sessionStore`, `datasetStore`, `spaceStore`, …) hold the reactive state. A schema names none of them: it reads the
+**host contracts** (`navigation`, `spaceSettings`, …) that the stores are published through.
 
 AD4M is reached through the **backend contract** rather than directly: `@we/backend-shared` declares
 the ports (`DataSource` + `QueryAdapter`, ephemeral, presence, transcription, model manifest) and
@@ -120,8 +121,8 @@ A stale `dist` hides a change: see Rebuilding in the development reference.
 - Code owns only what data cannot express; arrangement stays data. Never extract speculatively.
 - Fix a problem in the layer that causes it. Name any workaround and where the real fix belongs.
 - Record a decision every later change must respect in `docs/architecture/decisions/`.
-- Dependencies point inward to the contract packages, with no sideways edges. `@coasys/*` is imported
-  only by `@we/backend-ad4m`, `@we/entities` and modules that declare `backends: ['ad4m']`.
+- Dependencies point inward to the contract packages, with no sideways edges. Who may import
+  `@coasys/*` is in `docs/architecture/package-conventions.md`; stores, templates and neutral packages never do.
 - Create records with `Model.create(...)`, never `new Model()` followed by `save()`.
 - Name a colour role, not a scale position, in schemas and in code.
 - In Solid TSX use design-system primitives, and give a computed camelCase prop on a `we-*` element
@@ -143,7 +144,7 @@ commit both together. `schemaContext.ts` and `context.json` are gitignored build
 |---|---|
 | Every `AGENTS.md` in the index, `docs/reference/`, `.github/copilot-instructions.md`, `.cursor/rules/we-schema.mdc` | The sources its header names; the root and its copies: `packages/ai-context/src/fragments/` (where a section goes: `layout.ts`) |
 | `packages/ai-context/src/schemaContext.ts` | `packages/ai-context/src/fragments/` or `assembler.ts` |
-| `packages/ai-context/context.json`, `packages/schema-system/shared/src/generated/`, `packages/schema-system/conformance/catalog/node-props.json` | `packages/ai-context/src/generate.ts`, or the code it extracts from |
+| `packages/ai-context/context.json`, `packages/schema-system/shared/src/generated/`, `packages/schema-system/conformance/catalog/` | `packages/ai-context/src/generate.ts`, or the code it extracts from |
 
 ---
 
@@ -153,7 +154,7 @@ commit both together. `schemaContext.ts` and `context.json` are gitignored build
 
 - [`packages/AGENTS.md`](packages/AGENTS.md) — Package Map · The Three Seams · Render Pipeline · Where to look · Package Conventions
 - [`docs/reference/contribution-surfaces.md`](docs/reference/contribution-surfaces.md) — Contribution Surfaces
-- [`docs/reference/development.md`](docs/reference/development.md) — Git Workflow — Default Branch & PR Summaries · The executor must match the pin · Building the AD4M Executor Binary · Rebuilding — scope it to what changed
+- [`docs/reference/development.md`](docs/reference/development.md) — Git Workflow — Default Branch & PR Summaries · Review rules · The executor must match the pin · Building the AD4M Executor Binary · Rebuilding — scope it to what changed
 - [`packages/app-shell/AGENTS.md`](packages/app-shell/AGENTS.md) — Using the Design System in TypeScript Components · Solid + Lit Web Component Props: `prop:` and `weProps` · Solid + Lit Web Component Event Handling · Shadow DOM + Slots: Third-party Library Root Detection
 - [`packages/backend-system/ad4m/AGENTS.md`](packages/backend-system/ad4m/AGENTS.md) — Watching the graph from `@we/backend-ad4m` · Reading and registering shapes from `@we/backend-ad4m`
 - [`packages/module-system/call/AGENTS.md`](packages/module-system/call/AGENTS.md) — Looking at something that needs other people

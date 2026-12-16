@@ -29,7 +29,7 @@ it does while an operand has no value yet, is that system's own (for WE's templa
 ### Unknown keys
 
 A key this spec does not define, at any depth of a query, MUST be refused ([Refusal](#refusal)),
-never ignored. So MUST a key whose value has the wrong JSON type.
+never ignored. A key it defines that a backend or host does not answer is refused the same way. So MUST a key whose value has the wrong JSON type.
 
 > **Why refuse.** A query with a key its reader ignores answers a wider question than its writer
 > asked, and the answer looks right. A key spelled for another version, or another backend's dialect,
@@ -37,17 +37,19 @@ never ignored. So MUST a key whose value has the wrong JSON type.
 
 ---
 
-Implemented by: [`queryCompiler.ts`](../../../packages/query/src/queryCompiler.ts) (`compileQuery`),
+Implemented by: [`queryProblems.ts`](../../../packages/query/src/queryProblems.ts),
+[`queryCompiler.ts`](../../../packages/query/src/queryCompiler.ts) (`compileQuery`),
 [`queryIRSchema.ts`](../../../packages/backend-system/shared/src/queryIRSchema.ts),
 [`entities.ts`](../../../packages/backend-system/inmemory/src/entities.ts) (`unreadKeys`).
 Pinned by: `query.core.*`; `query-compile.json` family `q`.
 
 ## The where-object
 
-A where-object selects records. It is the one condition grammar of this family: a query's `where`,
-an operation's `find` ([Operations](../operations/format.md#find)), the expression functions
-`filter` and `find` ([Operations: expressions](../operations/expressions.md#core-functions)), and a
-policy's conditions all read it, and MUST all mean the same by it.
+A where-object selects records. It is the one grammar for doing so in this family: a query's
+`where`, an operation's `find` ([Operations](../operations/format.md#find)) and the expression
+functions `filter` and `find` ([Operations: expressions](../operations/expressions.md#core-functions))
+all read it, and MUST all mean the same by it. A policy's conditions are a smaller grammar of their own
+([Policy: conditions](../policy/format.md#conditions)).
 
 Each key of a where-object is a field name or a combinator, and every key must hold for a record to
 match. `{}` matches every record.
@@ -70,8 +72,9 @@ For a field `f` holding a condition `c`:
 | `{ "exists": false }`             | has no value. `{ "exists": true }`: has a value.                                                                    |
 
 A condition object is read by the first operator it holds, in this order: `some`, `none`,
-`contains`, `startsWith`, `endsWith`, `exists`, the range bounds, `not`, `eq`. An object holding none of
-them matches nothing.
+`contains`, `startsWith`, `endsWith`, `exists`, the range bounds, `not`, `eq`. An object holding a key
+that is none of them, or no key at all, makes a query invalid ([Refusal](#refusal)); in the expression
+functions, where nothing is refused, an object holding none of them matches nothing.
 
 **Comparing.** Numbers compare as numbers. Text compares by UTF-16 code units, so `'B'` comes before
 `'a'`, and ISO 8601 dates and times written in one form (`YYYY-MM-DD`, `YYYY-MM-DDTHH:mm`) compare
@@ -122,6 +125,8 @@ data model says the field is a relation.
 metadata](../records/README.md#record-metadata)), and a where-object may hold a condition on each as
 on a field. A condition on `author` is the [provenance level](provenance.md).
 
+> **Planned.** A condition on `type`: no backend runs one yet.
+
 ### Combinators
 
 | Key                 | Holds when                                |
@@ -157,6 +162,9 @@ Pinned by: `query.core.where-*`; `query-compile.json` (`q.where`, `q.where-in`, 
 [`whereMatch.test.ts`](../../../packages/query/src/whereMatch.test.ts); the backend
 conformance suite's empty-value cases.
 
+**Not yet right in WE.** A to-many relation compared with an id matches nothing: write
+`{ "some": { "id": … } }`.
+
 ## Order
 
 `order` is an object of field to `"asc"` or `"desc"`; its keys apply in the order written, the
@@ -191,6 +199,9 @@ Pinned by: `query.core.order-*`; `query-compile.json` (`q.order-limit`).
   `after` with `offset`, or without `limit`, is refused.
 
 A backend MUST run `offset`. A backend MAY refuse `after`, and then MUST refuse the query.
+
+> **Planned.** Paging by cursor (`after`, `nextCursor`) and `count` with its `totalCount`. Nothing runs
+> them yet and no vector pins them, so a backend MUST refuse a query that uses either.
 
 > **Open for the shared version.** The cursor's order. Paging by timestamp alone is simpler; this draft pages by the query's order, which a feed sorted by anything but time needs.
 
@@ -253,7 +264,8 @@ Pinned by: `query.core.select*`, `query.core.include-select`.
 `entity` as a list asks the same question of every record type in it, and answers with one list:
 a feed of several kinds of post, "everything this call produced", "which kinds are on this canvas".
 
-- Each row carries its record type under `type`.
+- Each row carries its record type under `type` (today `__subjectClass`:
+  [Pending renames](README.md#pending-renames)).
 - `where`, `include` and `select` apply to each type, as far as each type has the fields they name.
   A condition on a field one type lacks matches none of that type's records.
 - `order`, `limit`, `after` and `count` apply to the whole list, not to each type. `offset` is

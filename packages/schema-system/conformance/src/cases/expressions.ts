@@ -214,6 +214,7 @@ export const EXPRESSION_CASES: ExpressionCase[] = [
   C('eval.distinct-mixed', 'distinct(nothing, [1, 1, 2])', 'stock'),
   C('eval.distinct-none', 'distinct()'),
   C('eval.where-contains', "filter(items, { name: { contains: 'AN' } }).count()", 'where'),
+  C('eval.where-eq', "filter(items, { name: { eq: 'Bob' } }).count()", 'where'),
   C('eval.where-or', "filter(items, { OR: [{ name: 'Bob' }, { name: 'Anna' }] }).count()", 'where'),
   C('eval.where-exists', 'find(items, { tags: { exists: false } }).name', 'where'),
   C('eval.where-miss', "find(items, { name: 'Zed' }).name", 'where'),

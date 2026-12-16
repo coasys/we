@@ -1,5 +1,8 @@
 # Coasys phone app (`apps/we-mobile`)
 
+To build and run the app, go to [Build](#build) and [Run it on an emulator, or a phone over USB](#run-it-on-an-emulator-or-a-phone-over-usb).
+The sections before them describe how the phone connects and how it keeps its keys and identity.
+
 WE on a phone: `org.coasys.app`, shown as "Coasys" (a debug build: `org.coasys.app.debug`, "Coasys
 Dev"). A Capacitor 8 shell around WE's web build for the
 Coasys seed (`apps/we-web/dist`), copied unchanged. It runs in the platform WebView and reaches its
@@ -528,9 +531,13 @@ how; `node scripts/ad4m-executor.mjs --path` names the pinned binary. Run it mul
 adb reverse tcp:12600 tcp:12600
 ```
 
-and in the app choose **Connect to Remote Node**, type `http://127.0.0.1:12600` in the URL field,
-**Connect**, then register with a test email and password. This works the same on an emulator and
-on a phone plugged in over USB.
+The phone signs in with its device key, so the app needs an identity before it can connect, and the
+executor has to know that identity. Build with WebView debugging on (`WE_MOBILE_INSPECTABLE=1`,
+below), join the identity, and set `we-phone/key-host` to `http://127.0.0.1:12600` with
+`scripts/cdp-eval.mjs`: the commands are at the end of
+[The device key and key login](#the-device-key-and-key-login). Use that setting rather than Settings →
+Devices, which accepts only `https` hosts. This works the same on an emulator and on a phone plugged in
+over USB.
 
 Two things make that work, and both are debug-only or loopback-only:
 
@@ -540,7 +547,7 @@ Two things make that work, and both are debug-only or loopback-only:
 - `android/app/src/debug/res/xml/network_security_config.xml` allows cleartext to `127.0.0.1` and
   `localhost` in debug builds. A release build uses `src/main`'s, which allows none.
 
-For a key login, forward the executor's own port to the same port (`adb reverse tcp:P tcp:P`): the
+Forward the executor's own port to the same port (`adb reverse tcp:P tcp:P`): the
 signed statement names the origin the phone dials, and an executor with no `--public-origin`
 accepts only its own loopback origins on its own API port. The offer link names the identity store
 by its URL, so forward the store's port the same way.

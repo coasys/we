@@ -12,21 +12,35 @@ A token is a **named design value with a curated scale** that generates CSS cust
 
 Each token category lives in its own source file under `src/`:
 
-| File           | Tokens                                                 | CSS Prefix                                           |
-| -------------- | ------------------------------------------------------ | ---------------------------------------------------- |
-| `color.ts`     | Color hues, lightness, base colors                     | `--we-color-*`                                       |
-| `space.ts`     | Spacing scale                                          | `--we-space-*`                                       |
-| `font.ts`      | Font family, size, weight, line-height, letter-spacing | `--we-font-*`                                        |
-| `size.ts`      | Component sizes, radius, avatar sizes                  | `--we-size-*`, `--we-radius-*`, `--we-avatar-size-*` |
-| `border.ts`    | Border width, color                                    | `--we-border-*`                                      |
-| `shadow.ts`    | Shadow scale (the one components use via `shadow=`)    | `--we-shadow-*`                                      |
-| `role.ts`      | Semantic role slots over the scale                     | `--we-role-*`                                        |
-| `layout.ts`    | Layout measure widths                                  | `--we-layout-*`                                      |
-| `z-index.ts`   | Stacking layers                                        | `--we-z-*`                                           |
-| `animation.ts` | Transition durations                                   | `--we-transition-*`                                  |
-| `component.ts` | Component-specific tokens (scrollbar)                  | `--we-scrollbar-*`                                   |
+| File            | Tokens                                                    | CSS Prefix                                                                      |
+| --------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `color.ts`      | Colour ramps, lightness steps, base colours               | `--we-color-*`                                                                  |
+| `space.ts`      | Spacing scale                                             | `--we-space-*`                                                                  |
+| `font.ts`       | Font family, size and weight; line height; letter spacing | `--we-font-*`, `--we-line-height-*`, `--we-letter-spacing-*`                    |
+| `size.ts`       | Component sizes and heights, radius, avatar sizes         | `--we-size-*`, `--we-component-height-*`, `--we-radius-*`, `--we-avatar-size-*` |
+| `border.ts`     | Border width (a border's colour is a role)                | `--we-border-width`                                                             |
+| `shadow.ts`     | Shadow scale (the one components use via `shadow=`)       | `--we-shadow-*`                                                                 |
+| `role.ts`       | Semantic role slots over the scale                        | `--we-role-*`                                                                   |
+| `layout.ts`     | Layout measure widths                                     | `--we-layout-*`                                                                 |
+| `breakpoint.ts` | The widths at which a layout may change                   | `--we-breakpoint-*`                                                             |
+| `z-index.ts`    | Stacking layers                                           | `--we-z-*`                                                                      |
+| `animation.ts`  | Transition durations and easing curves                    | `--we-transition-*`, `--we-ease-*`                                              |
+| `component.ts`  | Component-specific tokens (scrollbar)                     | `--we-scrollbar-*`                                                              |
 
-All files are re-exported through `src/index.ts`.
+Beside them sit the files that say how a theme and a component meet the tokens:
+
+| File                | Holds                                                                                        |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| `families.ts`       | The colour families. Ramps, roles, `tone` and contrast checks are generated from this list   |
+| `familyRoles.ts`    | The roles every family has (`danger`, `on-danger`, `danger-soft`, …), and what `tone` writes |
+| `componentTheme.ts` | The variables a theme's component overrides and type roles are written to                    |
+| `themeFamily.ts`    | The shape and density groups (`control`, `surface`, `input`, …)                              |
+| `themeInputs.ts`    | Variables worked out from a theme's settings, re-declared wherever a theme is applied        |
+| `states.ts`         | How focus, a disabled state and reduced motion are drawn                                     |
+| `surfaceImages.ts`  | The surfaces a theme can lay a gradient over                                                 |
+| `texture.ts`        | The names a theme's texture layer is written to                                              |
+
+What other packages use is exported from `src/index.ts`.
 
 ## Naming Conventions
 
@@ -128,141 +142,55 @@ Two reasons it matters, and only the second is obvious:
    casting a shadow; a rail that must stay darker than its page in both modes cannot be written as
    `neutral-100` over `neutral-50`. This is the reason roles exist, not a nicety.
 
-**Scale positions remain right for a palette** — a graph's node colours by category, a chart series,
-a user-picked swatch. A node painted `warning-100` because it is a note is not a warning, and
-nothing about a theme should recolour it as one. Those are the only scale positions left in the
-templates, deliberately.
+**Categories take a palette family, not a status.** The ten palette hues (`teal`, `purple`, …) have
+the same roles as the accent does. A node painted `warning` because it is a note is not a warning.
+
+**Scale positions remain right for a swatch**: a colour somebody picked from the ramp, where nothing
+about a theme should say it means something else.
 
 Colours may be written in `oklch()` anywhere a colour is accepted; it is parsed and converted to
-sRGB like any other notation. The _ramps_ are still HSL — moving those is a separate decision that
-changes how every theme looks — but an author pasting a value from a modern palette tool should not
-be told it is unparseable, and OKLCH is the space in which a contrast check would like to reason.
+sRGB like any other notation, so an author can paste a value from a modern palette tool.
 
-When adding a role, give it a parametric default over the scale so every existing theme keeps
-working untouched, and say in its doc comment what relationship it exists to express — if the answer
-is only "a slightly different grey", it is a scale position and does not belong here.
+### Adding a role
 
-### Four ways to pin one, and what each survives
+Give it a parametric default over the scale, so every existing theme keeps working untouched, and say
+in its doc comment what relationship it exists to express. If the answer is only "a slightly different
+grey", it is a scale position and does not belong here.
 
-A theme overrides a role by giving it a value, and _which kind_ of value decides how much of the
-theme still reaches it afterwards. In descending order of how much survives:
+Write the default as a relationship where there is one. In `role.ts` the surfaces are steps from the
+page, written with `oklch(from var(--we-role-page) …)`:
 
-| Written as                                                                                                      | Survives                                                         | Use for                                                                |
-| --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| unset                                                                                                           | everything                                                       | the default; the role follows the scale                                |
-| `var(--we-color-neutral-200)`                                                                                   | hue, saturation, light/dark polarity                             | "surfaces sit two steps down" — most theme edits mean this             |
-| `oklch(22.7% calc(min(var(--we-color-neutral-saturation) * 0.0035, 0.18) * 0.454) var(--we-color-neutral-hue))` | hue and saturation; holds its lightness against a polarity flip  | a designed theme whose surface ramp is uneven — `channels`, `timeline` |
-| `color-mix(in srgb, var(--we-role-surface) 88%, var(--we-role-text))`                                           | everything, _including a later change to the role it references_ | "a step darker than the surface" — a relationship rather than a value  |
-| `oklch(from var(--we-role-page) calc(l + 0.045) c h)`                                                           | the same, and stays an even step at any lightness or hue         | "one step above the page" — how the elevation stack is written         |
-| `#1a1a1e`                                                                                                       | nothing                                                          | a brand colour that must not move                                      |
+- It holds when a theme moves the page.
+- A step of lightness in OKLCH looks the same size in a light theme and a dark one. A fixed percentage
+  in `color-mix` does not: it moves by a share of the distance left to the other colour.
+- It carries the page's hue and tint along.
 
-The two relative rows are worth reading twice: they are the only forms that express a _relationship_
-rather than a value, so it survives a change to the role it names — and because it mixes toward a
-role that inverts with the theme, "a step darker" in a light theme becomes "a step lighter" in a
-dark one without being told. The secondary button's hover and pressed states are written this way,
-which is why they need no roles of their own.
+`surfaceInverse`, the tooltip's fill, is written the same way: a little darker than the page and held
+within a dark range, so it stays dark in every theme.
 
-The `oklch(from …)` row is the stronger of the two and is why the elevation stack is written that
-way. `color-mix` interpolates _between two colours_, so a fixed percentage moves by a share of the
-distance remaining — 8% toward white is 0.4 lightness points from a near-white page and 7 from a
-dark one. `calc(l + n)` in OKLCH moves by a fixed _perceptual_ amount instead, which is the only
-thing that means the same in a light theme and a dark one. It also carries `c` and `h` through, so
-a theme that tints its neutrals gets a tinted stack without saying so.
+Some roles are corrected when a theme is applied, so a default is not the last word on them. See
+[How a theme becomes CSS](../../../docs/architecture/theming.md#how-a-theme-becomes-css). How a theme
+should pin a role, and which forms follow the theme afterwards, is in
+[THEME_AUTHORING.md](../2-themes/THEME_AUTHORING.md#6-pin-roles-sparingly).
 
-The ramp itself is OKLCH too, for the same reason at a different scale. Under HSL a step was a
-_coordinate_, so the same "500" landed at L* 46 for blue and L* 69 for green — a 39-point swing
-across the hue slider at one nominal step, which meant changing a hue silently changed how heavy the
-accent read, and the three status _text_ roles had to sit at three different steps to compensate.
-They share one step now.
+### What the scales are built on
 
-> Authoring a theme? See `packages/design-system/2-themes/THEME_AUTHORING.md`, which is the
-> author-facing version of this. What follows is the reasoning underneath it.
+Keep these when changing a ramp or a scale:
 
-### What a theme states
-
-    polarity           'light' | 'dark'   — which end the ramp counts from
-    lightnessFloor     '12%'              — the darkest lightness this theme uses
-    lightnessCeiling   '112%'             — the lightest; may exceed 100, which clamps at white
-    saturation         0–100              — the fraction of the chroma this hue can actually hold
-
-The floor and ceiling are also the contrast control: a narrow span is a soft theme, a full one is
-stark. They replaced `multiplier` (only ever ±1 — a boolean typed as a number) and `subtractor`
-(which meant "reflect and offset", and could only be understood by dragging it).
-
-Two consequences worth knowing when writing a theme by hand:
-
-- **A hue is an OKLCH angle**, which is not the HSL angle for the same colour — 220 (blue) is 263,
-  and 45 (amber) is 90. `migrate.ts` converts stored themes; a number typed fresh is an OKLCH angle.
-- **Saturation is a fraction of what the hue can hold**, measured per theme rather than capped at a
-  constant. sRGB holds very different amounts by hue — at mid lightness a violet reaches chroma
-  0.259 and a teal 0.103 — so a flat ceiling made one number mean different things depending on
-  where the hue slider was. 100 means "as colourful as this hue gets".
-
-### Two scales, and what each actually moves
-
-`fontScale` and `spacingScale` are separate controls, but not symmetrically. The space steps are in
-`rem` and `fontScale` sets the root font size, so **type carries spacing with it** and only the
-reverse is independent: you can make a layout denser without shrinking the text, not the other way
-round. That is deliberate rather than unfinished — rem-based spacing is what respects a reader's own
-font-size preference, and cutting that tie to gain symmetry would trade an accessibility property
-for a tidier API. To scale type alone, set both.
-
-There is no `radiusScale` to match them, also deliberately: radius does not scale usefully by a
-ratio — doubling a 2px radius and a 16px one produces two different design decisions — which is why
-shape is offered as four groups and a set of presets instead.
-
-### Wide-gamut displays
-
-The ceiling is measured against Display P3 when the screen reports it, and sRGB otherwise. That is
-worth ~36% more chroma for a green and ~34% for a teal, and it costs nothing on an older display —
-the ceiling is simply where it always was. Deliberately not a `@media (color-gamut: p3)` block: the
-ceiling depends on the theme's hue, which CSS cannot compute, so a static block could only carry a
-flat number — the exact thing per-hue normalisation exists to remove.
-
-### Colour-vision deficiency
-
-Red and green at the same lightness are the same colour to about one man in twelve, and no choice of
-hue fixes that for a palette built on red and green. The standard (WCAG 1.4.1) asks for redundancy
-rather than separability, and that is what the system provides: every status variant carries its own
-icon, asserted in `@we/primitives` beside the component that provides it.
-
-The theme editor _reports_ when a theme's `danger` and `success` converge under deuteranopia, as
-advice rather than a failure — an author dragging `successHue` toward `dangerHue` is making it worse
-with no other feedback.
-
-### Components the design system does not ship
-
-A feature module can register its own components into the theme cascade with
-`registerComponentCascade(name, { radiusGroup, paddingGroup, gapGroup })`, so a theme that squares
-off its surfaces reaches them too. Call it before the component first renders; the cascade is read
-while a component's styles are built, and a later registration has no effect on what is already on
-screen. Without this a module's only options were to borrow a core group whose meaning did not fit
-or to hardcode — and a hardcode is invisible to every theme written afterwards.
-
-### Contrast is checked twice
-
-WCAG 2 **and** APCA, with the stricter governing. WCAG 2 stays because it may be the compliance
-obligation; APCA is there because WCAG 2 adds a flat 0.05 to both sides of its ratio, which
-dominates the denominator against a near-black background — so dark themes score far better than
-they read. Every dark built-in passed WCAG 2 and failed APCA.
-
-Which is why six foregrounds are **derived rather than pinned**: `textMuted`, `textFaint`,
-`accentText` and the three status texts keep their hue and walk their lightness away from their
-background until they clear. A fixed step cannot serve both polarities — the step that reads in the
-dark is wrong in the light — and pinning one per theme is what the derivation replaced.
-
-A filled control (`accent`, `danger`, `success`, `warning`) has to sit **away from the middle of its
-theme's ramp**, or no label reads on it at either end. Where the middle falls depends on the range,
-which is why two themes pin their way out of it.
-
-The last row is the only one that really leaves the system, and it is the one a colour picker
-produces by default — which is why `we-color-picker` opens on the **token grid** when `tokens` is
-set, and why the theme editor names the rung each role is on rather than showing a swatch and
-leaving you to guess.
-
-Two roles are deliberately written the third way in `role.ts` itself: `surfaceInverse` and
-`onInverse`. A tooltip has to stay opposite to the page in _both_ polarities, and no expression
-over the scale can do that, because the whole ramp inverts together.
+- **The ramps are OKLCH**, so one step is equally light in every hue. Changing a hue does not change
+  how heavy a colour reads, and a family's text can sit at the same step as another's.
+- **Saturation is a share of what a hue can hold**, measured when a theme is applied. sRGB holds much
+  more violet than teal, so one fixed ceiling would make the same number mean different things. The
+  measure uses Display P3 where the screen has it, which a `@media` block could not do: the ceiling
+  depends on the theme's hue, and CSS cannot compute it.
+- **Spacing is in `rem`**, so `fontScale` carries spacing with it. That respects a reader's own font
+  size. A layout can be made denser without shrinking its text, but not the other way round: to scale
+  type alone, a theme sets `fontScale` and `spacingScale` together.
+- **There is no radius scale setting.** Doubling a 2px radius and a 16px one gives two different
+  designs, so shape is set per family of component instead.
+- **Colour never carries a status alone.** Many people cannot tell red and green apart at the same
+  lightness, so every status also has its own icon. The theme editor warns when a theme's `danger` and
+  `success` come too close.
 
 ## Runtime Consumption
 
@@ -300,9 +228,10 @@ const resolveLineHeight = makeTokenResolver(
 
 **Current props using `makeTokenResolver`:**
 
-| Prop         | Token keys                                            | Why not tokenVar?                                                              |
-| ------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `lineHeight` | `none`, `tight`, `snug`, `normal`, `relaxed`, `loose` | Bare number ratios (`1.6`, `2`) are indistinguishable from integer token keys  |
-| `fontWeight` | `'100'`–`'900'`                                       | CSS keywords (`bold`, `normal`, `bolder`, `lighter`) are strings without units |
+| Prop         | Token keys                                               | Why not tokenVar?                                                                 |
+| ------------ | -------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `lineHeight` | `none`, `tight`, `snug`, `normal`, `relaxed`, `loose`    | Bare number ratios (`1.6`, `2`) are indistinguishable from integer token keys     |
+| `fontWeight` | `'100'`–`'900'`, `regular`, `medium`, `semibold`, `bold` | CSS keywords (`normal`, `bolder`, `lighter`) are strings without units            |
+| `fontFamily` | `base`, `mozilla`, `boldonse`, `mono`                    | A font stack is a bare string. `base` and `mono` resolve to the theme's own faces |
 
 **Rule:** Any new token prop whose raw CSS escape hatch values are bare strings or numbers (no units, no `#`, no `var()`) should use `makeTokenResolver` instead of `tokenVar`.

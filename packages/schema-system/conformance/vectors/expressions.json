@@ -1000,6 +1000,15 @@
       "print": "filter(items, { name: { contains: 'AN' } }).count()"
     },
     {
+      "id": "eval.where-eq",
+      "note": "evaluation over the named env",
+      "source": "filter(items, { name: { eq: 'Bob' } }).count()",
+      "env": "where",
+      "core": true,
+      "result": 1,
+      "print": "filter(items, { name: { eq: 'Bob' } }).count()"
+    },
+    {
       "id": "eval.where-or",
       "note": "evaluation over the named env",
       "source": "filter(items, { OR: [{ name: 'Bob' }, { name: 'Anna' }] }).count()",

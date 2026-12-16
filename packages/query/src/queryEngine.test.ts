@@ -484,6 +484,65 @@ describe('executeQueryIR — bounded traversal', () => {
     ]);
   });
 
+  describe('through records of another type', () => {
+    // s0 holds j1 and s1; s1 holds j2 and s2; s2 holds j3. Each type keeps its own key.
+    const sections: InMemoryDataset = {
+      tables: {
+        Job: [
+          { id: 'j1', inSection: 's0', rank: 2 },
+          { id: 'j2', inSection: 's1', rank: 1 },
+          { id: 'j3', inSection: 's2', rank: 1 },
+        ],
+        Section: [{ id: 's0' }, { id: 's1', inSection: 's0', rank: 1 }, { id: 's2', inSection: 's1', rank: 2 }],
+      },
+      relations: { Section: { holds: { target: '', cardinality: 'many', foreignKey: 'inSection' } } },
+    };
+    const jobs = (scope: Partial<NonNullable<QueryIR['scope']>>, sort?: QueryIR['sort']) =>
+      ids(
+        executeQueryIR(
+          { irVersion: 1, entity: 'Job', scope: { via: 'holds', anchorId: 's0', anchor: 'Section', ...scope }, sort },
+          sections,
+        ),
+      );
+
+    it('reaches the rows below them, and answers with none of them', () => {
+      expect(jobs({ transitive: true }).sort()).toEqual(['j1', 'j2', 'j3']);
+      expect(jobs({ levels: [9, 9] }).sort()).toEqual(['j1', 'j2']);
+    });
+
+    it('counts them in what each level may keep, in the order of the query', () => {
+      expect(jobs({ levels: [1, 1] }, [{ by: 'rank', dir: 'asc' }])).toEqual(['j2']);
+    });
+
+    it('ends where the records lead back to one another', () => {
+      const looped = structuredClone(sections);
+      looped.tables.Section[0].inSection = 's2';
+      const scope = { via: 'holds', anchorId: 's0', anchor: 'Section', transitive: true };
+      const rows = executeQueryIR({ irVersion: 1, entity: 'Job', scope }, looped);
+      expect(ids(rows).sort()).toEqual(['j1', 'j2', 'j3']);
+    });
+
+    it('does not follow a relation of the same name that another type keeps on its own rows', () => {
+      // A Note `holds` one job and names it itself, so the row naming a note in `held` is not below it.
+      const mixed: InMemoryDataset = {
+        tables: {
+          Section: [{ id: 's0' }],
+          Note: [{ id: 'n1', inSection: 's0' }],
+          Job: [
+            { id: 'j1', inSection: 's0' },
+            { id: 'j9', held: 'n1' },
+          ],
+        },
+        relations: {
+          Section: { holds: { target: '', cardinality: 'many', foreignKey: 'inSection' } },
+          Note: { holds: { target: 'Job', cardinality: 'one', foreignKey: 'held' } },
+        },
+      };
+      const scope = { via: 'holds', anchorId: 's0', anchor: 'Section', transitive: true };
+      expect(ids(executeQueryIR({ irVersion: 1, entity: 'Job', scope }, mixed))).toEqual(['j1']);
+    });
+  });
+
   it('stays one step when not transitive', () => {
     expect(run({ via: 'comments', anchorId: 'root', anchor: 'Comment' }).sort()).toEqual(['c1', 'c2', 'c3']);
   });

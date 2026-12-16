@@ -17,7 +17,7 @@ every policy, request and writer a case names is in the file.
 | `version`  | The vector set's version ([Versions](#versions)).                                                                        |
 | `spec`     | The spec and its version whose judgement the cases pin: `{ "name": "policy", "version": "0.1" }`.                        |
 | `compare`  | How an answer is compared with `expected` ([Comparing](#comparing)).                                                     |
-| `policies` | Named policy documents, as stored: some valid, some needing lenient reading, one in a newer format.                      |
+| `policies` | Named policy documents, as stored: some valid, some holding permissions that are not well formed, one in a newer format. |
 | `requests` | Named [requests](judgement.md#the-write-as-judged): an action, and the author, `before`, `after` and `changed` it needs. |
 | `who`      | Named [facts](judgement.md#the-write-as-judged) about the writer: `person`, `member`, `roles`.                           |
 | `cases`    | One per policy, request and writer: `{ policy, request, who, expected }`.                                                |
@@ -25,7 +25,7 @@ every policy, request and writer a case names is in the file.
 `expected` is `null` for an allowed write, or the [refusal](judgement.md#refusals), as an object.
 
 The policies are not held to the [policy format](format.md) by the schema, on purpose: reading a
-stored policy leniently is part of what the cases test. Each is an object with a `format` and a
+stored policy that is not valid is part of what the cases test. Each is an object with a `format` and a
 `permissions` list, and nothing more is promised about it.
 
 ## The runner
@@ -36,7 +36,7 @@ An implementation writes one function:
 judge(policy, request, who) → refusal | null
 ```
 
-`policy` is the stored document exactly as the file holds it; `judge` reads it leniently
+`policy` is the stored document exactly as the file holds it; `judge` reads it as a stored policy
 ([A valid policy](format.md#a-valid-policy)) and judges `request` for the writer `who`
 ([Whether a write is allowed](judgement.md#whether-a-write-is-allowed)). The answer is `null` for an
 allowed write, or the refusal as a JSON object. `judge` may answer with a promise of either.
@@ -78,7 +78,9 @@ judgement shows up as each case it changed. The requests include flow actions (`
 `review.done.propose`, `review.done.vote` with a `record` condition, `review.complete`, a workflow
 covered only by `F.*`) and `Bundle.install` / `Bundle.uninstall`, so the file pins the flow
 wildcards, the scope rule for a move named exactly, and that no wildcard, `*` included, reaches
-setting a dataset up for an app. The inputs are written in the file by hand; `expected` is recorded
+setting a dataset up for an app. Two policies (`misspelt`, `unnamed`) hold permissions that are not well
+formed beside a `*`, so the file pins that one allows nobody and opens nothing to the wildcard, and
+that somebody can still change the rules. The inputs are written in the file by hand; `expected` is recorded
 from the reference implementation and re-recorded only on purpose.
 
 > **Planned.** Cases for [the policy in force](judgement.md#the-policy-in-force): a dataset's policy

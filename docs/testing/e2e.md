@@ -42,7 +42,7 @@ backend ports, and the desktop custody service through its screens. They use no 
 | -------------- | ------------------------------------------ | ---------------------------------------------- | ---------------------------- |
 | `backend-live` | `packages/backend-system/ad4m/tests/live/` | vitest (`vitest.live.config.ts`) · `*.live.ts` | `ad4m-live.yaml`, `live` job |
 
-`pnpm e2e backend-live` is `pnpm verify:ad4m`. What each of its files checks, and what a failure means
+`pnpm e2e backend-live` is `pnpm verify:ad4m`. What it checks, and what a failure means
 for an ad4m bump, is in [ad4m and Deploys](../contributing/ad4m-and-deploys.md#what-pnpm-verifyad4m-checks).
 Its setup (`tests/live/executor.ts`) starts one multi-user executor and signs up one account for the
 whole run. `AD4M_LIVE_URL` with `AD4M_LIVE_TOKEN` (and `AD4M_LIVE_MCP_URL`) point it at an executor
@@ -69,6 +69,14 @@ run the suites without building anything first: `pnpm --filter @we/app-web test:
 `test:spaces` and `test:feed-scale`. `pnpm e2e calls` builds the default app first; the spaces and
 feed-scale suites build the Coasys app (`WE_SEED=seeds/coasys.seed.json`). All three serve
 `apps/we-web/dist`, so after running one, run another without `--no-build`.
+
+A shared space syncs through a link server, by default the public `https://link.ad4m.dev`, so a local
+run of `calls` or `spaces` needs that host to answer. When it is slow, spaces time out being shared and
+people who joined never appear to each other. In CI both jobs run their own server on the runner
+(`.github/actions/ad4m-link-server`), built from ad4m's `link-server/` at the executor's commit, and
+build the app from a copy of the seed whose `ad4m.linkServerUrl` names it. To do the same locally,
+start that server with `--auto-admit` and build with such a seed (`WE_SEED=<file> pnpm build:web`),
+then run the suite with `--no-build`.
 
 The spaces suite has two tiers. The **stub** tier uses a scripted model and typed call lines, so its
 results are exact. It is the gate for product breaks. The **real** tier uses a model endpoint and a

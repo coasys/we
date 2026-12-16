@@ -26,7 +26,7 @@ template and filled by the person; what was typed reaches the host and nothing e
 
 ```
   requirement: sign-in
-  ├─ whole    { $part: 'host.signIn.form' }: the host draws it its own way
+  ├─ whole    { type: '$part', props: { id: 'host.signIn.form' } }: the host draws it its own way
   ├─ steps    session.signIn describes the current step as data; the template draws it
   └─ redraw   session.signInStep and the host's own members: one model of sign-in
 ```
@@ -101,7 +101,7 @@ next. The credential is read by the host from its own field, never from `values`
 | `session.signIn`                       | state  | `session` |       | The current step, described. |
 | `session.submitSignIn(action, values)` | action | `session` |       | Answer the current step.     |
 
-Contract id `we://contract/session`, version `0.2.0`. A host's own sign-in members (accounts on this
+Contract id `session`, version `0.2.0`. A host's own sign-in members (accounts on this
 device, switching, the AI step's choices) stay in its own namespace (`weApp.session` in WE).
 
 ---

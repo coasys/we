@@ -8,9 +8,9 @@
  *
  * ## Both directions, and why the reverse one matters
  *
- * WE's relations are one-directional — the neutral manifest does not emit `reverseOf`, and the IR
- * walks forward — so "what points at this?" has to be asked as its own query, against every shape
- * whose relations target this type. That is more work than following a relation, and it is not
+ * A relation's link is stored from one end, and most relations declare no way to read it from the
+ * other: `reverseOf` gives one, but only a few have it. So "what points at this?" has to be asked as
+ * its own query, against every shape whose relations target this type. That is more work than following a relation, and it is not
  * optional: a map you can only walk downstream is a tree, and the interesting question about a belief
  * is usually who holds it, not what it mentions.
  */

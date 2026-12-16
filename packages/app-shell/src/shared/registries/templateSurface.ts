@@ -1869,6 +1869,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     capabilities: state('content'),
     list: state('content'),
     // Read as its members' status (`STATUS_OF`), never by name.
+    listRead: WIRING,
     listLoaded: WIRING,
     runs: state('content'),
     byRecord: state('content'),
@@ -2840,8 +2841,10 @@ export const DATASET_NAMES: ReadonlyMap<string, string> = new Map([
  * Where WE learns that a state member has answered: the store flag behind its read status.
  *
  * Every state member a template reaches has a status beside it (`recordTypes.declaredStatus`, see
- * `ReadStatus`). A member listed here reads `loading` until its flag turns true; every other one is
- * one WE answers at once and reads `ready`. The flags themselves are wiring: no template names them.
+ * `ReadStatus`). A member listed here reads `loading` until its flag turns true, or whatever status the
+ * flag holds where the store keeps one: a store that catches a failed read reports it that way, so the
+ * member reads `error` rather than `ready` and empty. Every other member is one WE answers at once and
+ * reads `ready`. The flags themselves are wiring: no template names them.
  * A neutral member listed here is one its contract marks `loads`, and the test says so.
  */
 export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: string]> = new Map(
@@ -2872,7 +2875,7 @@ export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: strin
         'recordStore',
         'entitiesLoaded',
       ],
-      [['workflows.list', 'workflows.details'], 'workflowStore', 'listLoaded'],
+      [['workflows.list', 'workflows.details'], 'workflowStore', 'listRead'],
       [['weApp.keys.status'], 'identityStore', 'statusLoaded'],
       [['weApp.keys.keyLog'], 'identityStore', 'keyLogLoaded'],
       [['weApp.devices.devices'], 'deviceStore', 'devicesLoaded'],
@@ -2888,7 +2891,9 @@ function statusReader(path: string, stores: Record<string, unknown>): () => Read
   const [store, flag] = source;
   return () => {
     const value = (stores[store] as Record<string, unknown> | undefined)?.[flag];
-    return (typeof value === 'function' ? (value as () => unknown)() : value) ? READY : LOADING;
+    const flagged = typeof value === 'function' ? (value as () => unknown)() : value;
+    if (flagged && typeof flagged === 'object' && 'state' in flagged) return flagged as ReadStatus;
+    return flagged ? READY : LOADING;
   };
 }
 

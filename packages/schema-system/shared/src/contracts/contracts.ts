@@ -884,7 +884,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         group: 'navigation',
         shape: 'boolean',
         description:
-          'Whether this person administers the space on screen: they hold its `admin` role, or made it while nobody does; a personal space is its owner’s. The same answer the operations only an administrator may run check, under every set of rules — including rules nobody may change, or that give changing them to another role, since whether somebody may change the rules is a separate question (`can` with `Policy.edit`). Gate a settings control on it, not on who wrote a record.',
+          'Whether this person administers the space on screen: they hold its `admin` role, or made it while nobody does; a personal space is its owner’s. Where the backend does not enforce the space’s rules it is true for everybody in the space: to show whether they hold the `admin` role, read `spaceSettings.policy.roles`. The same answer the operations only an administrator may run check, under every set of rules — including rules nobody may change, or that give changing them to another role, since whether somebody may change the rules is a separate question (`can` with `Policy.edit`). Gate a settings control on it, not on who wrote a record.',
         events: ['space'],
       },
       {

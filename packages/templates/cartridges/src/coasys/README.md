@@ -26,10 +26,19 @@ writes it.
 | `space/views.ts`                        | The pages: the Feed, the flows (`/workflows?flow=<name>`), the canvas, and a call's own page                                 |
 | `space/canvas.ts`                       | The canvas page (`/canvas`): the space's canvas, and the vocabulary map over it                                              |
 | `space/bar.ts`                          | The bar over every view, with its trail                                                                                      |
-| `space/lockup.ts`                       | The mark and name, where the rail and the sign-in screen both draw them                                                      |
+| `lockup.ts`                             | The mark and name, where the rail and the sign-in screen both draw them                                                      |
+| `space/person.ts`                       | A person's page in a space                                                                                                   |
+| `space/groups.ts`                       | The pages behind the tree's groups: channels and calls                                                                       |
+| `about.ts`                              | The About page                                                                                                               |
+| `starter.ts`                            | What a space made in Coasys starts with                                                                                      |
 | `space/paths.ts`                        | The addresses the tree and the views share                                                                                   |
 | `space/marks.ts`                        | The live dot and the count pill the tree and the views share                                                                 |
 | `conversation.ts`                       | What a call is read into (agenda, topics, positions, questions, action items) and the flows they move through                |
+
+The **spec map** is one more page: the specs WE and Coasys propose, drawn as a map. `specMap.ts` is the page,
+`specFamilies.ts` and `coasysSpecFamily.json` the specs on it, `specProposal.ts` the proposed arrangement,
+`specExamples.ts` the short examples in its panel, and `specTopics.ts` its questions. Each question's text is a
+file in `topics/`, so those `.md` files are words the app shows, not documentation for developers.
 
 A second bundle, `project-management/` (State of Affairs and planning: shapes, the Work flow and four views of
 the `plan` slot), is DNA only and has its own README.

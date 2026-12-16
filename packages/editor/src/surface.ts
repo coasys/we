@@ -1,18 +1,15 @@
 import { createContext, useContext } from 'solid-js';
 
 /**
- * Where the editing chrome positions itself.
+ * How the editor treats the element it is mounted into.
  *
- * - `viewport` — pinned to the window (`position: fixed`). What WE's shell wants: the dock runs the
- *   full height of the screen beside the template, and the shell offsets its own content viewport to
- *   make room.
- * - `container` — pinned to the nearest positioned ancestor (`position: absolute`). What an embedding
- *   application wants when the editor lives inside a panel rather than owning the window.
+ * - `container` — `mountTemplateEditor` makes the element a positioned ancestor when it is not one
+ *   already, so the overlay fills that element.
+ * - `viewport` — the element is left as it is. Also what a surface rendered without
+ *   `mountTemplateEditor` reads, as in WE's shell.
  *
- * Opt-in rather than inferred. The alternative — always `absolute`, and let whoever mounts it supply
- * a positioned ancestor — silently changes where the dock lands in any host that has no such
- * ancestor, and the failure is a layout that looks *nearly* right. An explicit choice fails loudly
- * or not at all.
+ * Nothing in this package reads it to place itself: the editing bar is pinned to the window either
+ * way, and the host places the panels.
  */
 export type SurfacePositioning = 'viewport' | 'container';
 
