@@ -1,12 +1,14 @@
 import { MEMENTER } from '@we/calendar';
 import { describe as group, expect, it } from 'vitest';
 
-import { describe, layout, validateSpec } from './index';
+import { describe, emphasisRuns, layout, SEQUENCE_LIMIT, sequenceRows, validateSpec } from './index';
+import { bentRule } from './layout';
 import { arcPath, linePath } from './paths';
 import {
   bandScale,
   calendarTicks,
   formatNumber,
+  formatTime,
   gregorianTicks,
   linearScale,
   niceDomain,
@@ -52,11 +54,40 @@ group('scales', () => {
     const from = Date.UTC(2026, 0, 1);
     const to = Date.UTC(2026, 11, 31);
     const ticks = gregorianTicks(from, to, 6);
-    expect(ticks[0].label).toBe('2026');
-    expect(ticks.map((t) => t.label)).toEqual(['2026', 'Apr', 'Jul', 'Oct']);
+    expect(ticks.map((t) => t.label)).toEqual(['Jan', 'Apr', 'Jul', 'Oct']);
     expect(ticks.every((t) => new Date(t.at).getUTCDate() === 1)).toBe(true);
     const days = gregorianTicks(Date.UTC(2026, 4, 1), Date.UTC(2026, 4, 6), 5);
     expect(days.map((t) => t.label)).toEqual(['1 May', '2 May', '3 May', '4 May', '5 May', '6 May']);
+  });
+
+  it('chooses the calendar step nearest the count asked for, and names it by span or pattern', () => {
+    // Twelve ticks over a year are the months, though a month is a little longer than a twelfth.
+    const year = gregorianTicks(Date.UTC(2026, 0, 1), Date.UTC(2026, 11, 31), 12);
+    expect(year.map((t) => t.label)).toEqual([
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ]);
+    // Across a new year, the turn carries the year; the first tick does not need it.
+    const winter = gregorianTicks(Date.UTC(2026, 10, 1), Date.UTC(2027, 4, 31), 7);
+    expect(winter.map((t) => t.label)).toEqual(['Nov', 'Dec', "Jan '27", 'Feb', 'Mar', 'Apr', 'May']);
+    // A quarter in about six ticks is fortnights, on Mondays, as the pattern names them.
+    const quarter = gregorianTicks(Date.UTC(2026, 8, 21), Date.UTC(2026, 11, 13), 6, '%b %e');
+    expect(quarter[0].label).toBe('Sep 21');
+    expect(quarter.every((t) => new Date(t.at).getUTCDay() === 1)).toBe(true);
+    expect(quarter[1].at - quarter[0].at).toBe(14 * 864e5);
+    expect(formatTime(Date.UTC(2026, 8, 8, 9, 5), "%a %e %B %Y, %H:%M ('%y) %d%%")).toBe(
+      "Tue 8 September 2026, 09:05 ('26) 08%",
+    );
   });
 
   it('names ticks by calendar units, finer as the range narrows', () => {
@@ -287,6 +318,29 @@ group('check cases', () => {
     expect(data(scene, 'seasons')[2].fill).toBe('orange-500');
   });
 
+  it('a sequence makes the rows: ticks round a dial', () => {
+    const s = layout(
+      {
+        width: 200,
+        height: 200,
+        data: { sequence: { start: 0, stop: 90, as: 'year' } },
+        mark: { type: 'rule', innerRadius: '94%', outerRadius: '100%' },
+        encoding: { theta: { field: 'year', type: 'quantitative', scale: { domain: [0, 90] } } },
+      },
+      {},
+    );
+    expect(data(s)).toHaveLength(90);
+    expect(data(s)[0].datum).toEqual({ year: 0 });
+    expect(sequenceRows({ start: 1, stop: 0 })).toEqual([]);
+    expect(sequenceRows({ start: 0, stop: 1, step: 0.25, as: 't' })).toEqual([
+      { t: 0 },
+      { t: 0.25 },
+      { t: 0.5 },
+      { t: 0.75 },
+    ]);
+    expect(sequenceRows({ start: 0, stop: 1e9 })).toHaveLength(SEQUENCE_LIMIT);
+  });
+
   it('a pie stacks theta by share', () => {
     const scene = layout(
       { width: 100, height: 100, padding: 0, mark: 'arc', encoding: { theta: { field: 'n', type: 'quantitative' } } },
@@ -464,7 +518,7 @@ group('validateSpec', () => {
       data: { url: 'x.csv' },
       mark: 'geoshape',
       facet: { field: 'a' },
-      encoding: { x: { field: 'a', bin: true }, shape: { field: 'b' }, y: { field: 'c', scale: { type: 'log' } } },
+      encoding: { x: { field: 'a', bin: true }, shape: { field: 'b' }, y: { field: 'c', scale: { type: 'pow' } } },
       transform: [{ window: [] }, { filter: 'datum.a >' }],
       params: [],
     });
@@ -486,9 +540,260 @@ group('validateSpec', () => {
     expect(problems.find((p) => p.path === 'spec.transform[0]')?.message).toMatch(/window/);
   });
 
+  it('checks a sequence: numbers, a step towards stop, a field name', () => {
+    expect(validateSpec({ data: { sequence: { start: 0, stop: 90 } }, mark: 'point' })).toEqual([]);
+    const paths = validateSpec({
+      data: { sequence: { start: 0, stop: 10, step: -1, as: 3, extra: true } as never },
+      mark: 'point',
+    }).map((p) => p.path);
+    expect(paths).toEqual(
+      expect.arrayContaining(['spec.data.sequence.extra', 'spec.data.sequence', 'spec.data.sequence.as']),
+    );
+  });
+
+  it('checks time.view: a from and a to', () => {
+    expect(validateSpec({ time: { clock: 'tale', view: { from: '2026-01-01', to: 1e12 } }, mark: 'point' })).toEqual(
+      [],
+    );
+    expect(validateSpec({ time: { view: { from: 1 } as never }, mark: 'point' }).map((p) => p.path)).toEqual([
+      'spec.time.view',
+    ]);
+  });
+
   it('says a line has no polar form', () => {
     expect(validateSpec({ mark: 'line', encoding: { theta: { field: 'a' } } }).map((p) => p.message)).toEqual([
       expect.stringMatching(/no polar form/),
     ]);
+  });
+});
+
+group('bent rules', () => {
+  it('a rule from x to x2 with a bend is an arc over the chord, bowing up', () => {
+    const scene = layout(
+      {
+        width: 200,
+        height: 100,
+        padding: 0,
+        data: { values: [{ from: 0, to: 10, lane: 'a' }] },
+        mark: { type: 'rule', bend: 0.5 },
+        encoding: {
+          x: { field: 'from', type: 'quantitative', scale: { domain: [0, 10], nice: false, zero: false } },
+          x2: { field: 'to' },
+          y: { value: 100 },
+        },
+      },
+      {},
+    );
+    const [arc] = scene.marks.filter((m) => m.role === 'data');
+    expect(arc.kind).toBe('path');
+    expect(arc.fill).toBe('none');
+    // Chord 0→200 on y 100; the control point is lifted half the chord (100px) above its middle.
+    expect(arc.d).toBe('M0,100Q100,0 200,100');
+    expect(arc.centre).toEqual({ x: 100, y: 50 });
+  });
+
+  it('bends an upright rule to the right, and a negative bend the other way', () => {
+    expect(bentRule(0, 0, 0, 100, 0.2)?.d).toBe('M0,0Q20,50 0,100');
+    expect(bentRule(0, 100, 0, 0, 0.2)?.d).toBe('M0,100Q20,50 0,0');
+    expect(bentRule(0, 0, 100, 0, -0.2)?.d).toBe('M0,0Q50,20 100,0');
+  });
+
+  it('no bend, or a rule of no length, stays a straight line', () => {
+    expect(bentRule(0, 0, 100, 0, 0)).toBeNull();
+    expect(bentRule(5, 5, 5, 5, 0.5)).toBeNull();
+    expect(validateSpec({ mark: { type: 'rule', bend: 0.3 } })).toEqual([]);
+  });
+});
+
+group('labels, headers and titles', () => {
+  const texts = (scene: { marks: SceneMark[] }, layer?: string) =>
+    scene.marks.filter((m) => m.kind === 'text' && (!layer || m.layer === layer));
+
+  it('groups a band axis under header rows, with a gap after each group', () => {
+    const scene = layout({
+      width: 300,
+      height: 108,
+      padding: { top: 0, right: 0, bottom: 0, left: 100 },
+      data: {
+        values: [
+          { task: 'Inventory', stream: 'Space', n: 1 },
+          { task: 'Lending', stream: 'Space', n: 2 },
+          { task: 'Market', stream: 'Events', n: 3 },
+        ],
+      },
+      mark: 'bar',
+      encoding: {
+        x: { field: 'n', type: 'quantitative' },
+        y: {
+          field: 'task',
+          type: 'nominal',
+          group: { field: 'stream', header: 20, gap: 8 },
+          scale: { padding: 0 },
+          axis: { labelAlign: 'left' },
+        },
+      },
+    });
+    // 108 = two 20px headers + one 8px gap + three 20px rows.
+    const bars = scene.marks.filter((m) => m.role === 'data' && m.kind === 'rect');
+    expect(bars.map((b) => b.y)).toEqual([20, 40, 88]);
+    expect(bars.every((b) => b.height === 20)).toBe(true);
+    const axis = texts(scene).filter((t) => t.role === 'axis' && t.anchor === 'start');
+    expect(axis.map((t) => t.text)).toEqual(['SPACE', 'EVENTS', 'Inventory', 'Lending', 'Market']);
+    expect(axis.find((t) => t.text === 'EVENTS')?.y).toBe(78);
+    expect(axis.every((t) => t.x === 0 && t.anchor === 'start')).toBe(true);
+  });
+
+  it('keeps a label inside the plot by flipping it to the other side of its anchor', () => {
+    const spec: VisSpec = {
+      width: 200,
+      height: 40,
+      padding: 0,
+      data: {
+        values: [
+          { x: 10, t: 'Early' },
+          { x: 195, t: 'Spring fair' },
+        ],
+      },
+      mark: { type: 'text', align: 'left', dx: 8, contain: true },
+      encoding: {
+        x: { field: 'x', type: 'quantitative', scale: { domain: [0, 200], nice: false } },
+        text: { field: 't' },
+      },
+    };
+    const [early, late] = texts(layout(spec), 'layer-0');
+    expect(early).toMatchObject({ x: 18, anchor: 'start' });
+    expect(late).toMatchObject({ x: 187, anchor: 'end' });
+  });
+
+  it('drops labels to the first tier where they clear their neighbours, with a stem and a second line', () => {
+    const spec: VisSpec = {
+      width: 400,
+      height: 200,
+      padding: 0,
+      data: {
+        values: [
+          { x: 10, t: 'Seed swap', d: 'Feb 21' },
+          { x: 30, t: 'Bike clinic', d: 'Apr 18' },
+          { x: 300, t: 'Fair', d: 'Sep 26' },
+        ],
+      },
+      mark: { type: 'text', align: 'left', baseline: 'top', dx: 3, avoid: { tiers: [30, 58], leader: true } },
+      encoding: {
+        x: { field: 'x', type: 'quantitative', scale: { domain: [0, 400], nice: false } },
+        y: { value: 20 },
+        text: { field: 't' },
+        text2: { field: 'd' },
+      },
+    };
+    const scene = layout(spec);
+    const names = texts(scene).filter((t) => t.role === 'data');
+    expect(names.map((t) => t.y)).toEqual([50, 78, 50]);
+    const subs = texts(scene).filter((t) => t.role === 'label');
+    expect(subs.map((t) => t.text)).toEqual(['Feb 21', 'Apr 18', 'Sep 26']);
+    expect(subs[0].y).toBeGreaterThan(50);
+    const stems = scene.marks.filter((m) => m.kind === 'line' && m.role === 'label');
+    expect(stems.map((s) => [s.x1, s.y1])).toEqual([
+      [10, 20],
+      [30, 20],
+      [300, 20],
+    ]);
+  });
+
+  it('draws a badge behind a label, and a solid edge along a soft bar', () => {
+    const scene = layout({
+      width: 200,
+      height: 100,
+      padding: 0,
+      data: { values: [{ a: 20, b: 120 }] },
+      layer: [
+        {
+          mark: { type: 'bar', opacity: 0.2, thickness: 16, edge: { width: 3 } },
+          encoding: {
+            x: { field: 'a', type: 'quantitative', scale: { domain: [0, 200], nice: false } },
+            x2: { field: 'b' },
+          },
+        },
+        {
+          mark: { type: 'text', text: 'Today', color: 'on-accent', background: 'accent' },
+          encoding: { x: { field: 'a', type: 'quantitative' }, y: { value: 90 } },
+        },
+      ],
+    });
+    const [bar, edge, pill] = scene.marks.filter((m) => m.kind === 'rect');
+    expect(bar).toMatchObject({ x: 20, width: 100, opacity: 0.2 });
+    expect(edge).toMatchObject({ x: 20, width: 3, height: 16, fill: 'accent' });
+    expect(edge.opacity).toBeUndefined();
+    expect(pill.fill).toBe('accent');
+    expect(pill.rx).toBe((pill.height as number) / 2);
+    expect(scene.marks.indexOf(pill)).toBeLessThan(scene.marks.findIndex((m) => m.text === 'Today'));
+  });
+
+  it('labels each stream at its thickest point, and only where it fits', () => {
+    const values = [0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((w) => [
+      { w, k: 'Big', v: 10 + (w === 4 ? 20 : 0) },
+      { w, k: 'Thin', v: 0.5 },
+    ]);
+    const scene = layout({
+      width: 400,
+      height: 200,
+      padding: 0,
+      data: { values },
+      mark: { type: 'area', label: { minSize: 16, inset: 1, color: { Big: 'text' } } },
+      encoding: {
+        x: { field: 'w', type: 'quantitative', scale: { nice: false } },
+        y: { field: 'v', type: 'quantitative', stack: 'zero' },
+        color: { field: 'k' },
+      },
+    });
+    const labels = texts(scene).filter((t) => t.role === 'label');
+    expect(labels.map((t) => t.text)).toEqual(['Big']);
+    expect(labels[0]).toMatchObject({ x: 200, fill: 'text', anchor: 'middle' });
+  });
+
+  it('titles axes without rotating text, and overrides a tick label', () => {
+    const scene = layout({
+      width: 300,
+      height: 200,
+      data: {
+        values: [
+          { d: 0, n: 1 },
+          { d: 40, n: 5 },
+        ],
+      },
+      mark: 'point',
+      encoding: {
+        x: {
+          field: 'd',
+          type: 'quantitative',
+          axis: { title: 'Days to close', labelOverrides: { '40': '40+' } },
+          scale: { domain: [0, 40], nice: false },
+        },
+        y: { field: 'n', type: 'quantitative', axis: { title: 'Tasks' } },
+      },
+    });
+    const axis = texts(scene).filter((t) => t.role === 'axis');
+    expect(axis.map((t) => t.text)).toContain('40+');
+    expect(axis.find((t) => t.text === 'Days to close →')).toMatchObject({ anchor: 'end' });
+    expect(axis.find((t) => t.text === '↑ Tasks')).toMatchObject({ anchor: 'start', baseline: 'hanging' });
+  });
+
+  it('names an instant by pattern inside a chart’s transforms', () => {
+    const rows = applyTransforms(
+      [{ date: '2026-02-21', n: 46 }],
+      [{ calculate: "timeFormat(datum.date, '%b %e') + ' · ' + datum.n", as: 'when' }],
+    );
+    expect(rows[0].when).toBe('Feb 21 · 46');
+  });
+
+  it('carries emphasis from the description into the text alternative', () => {
+    const d = describe({
+      description: 'Posts grew from **59** to **89**.',
+      data: { values: [{ a: 1 }] },
+      mark: 'point',
+      encoding: { x: { field: 'a', type: 'quantitative' } },
+    });
+    expect(d.summary).toBe('Posts grew from 59 to 89. Drawn from 1 in layer-0.');
+    expect(d.runs.filter((r) => r.strong).map((r) => r.text)).toEqual(['59', '89']);
+    expect(emphasisRuns('no ** partner')).toEqual([{ text: 'no ** partner' }]);
   });
 });

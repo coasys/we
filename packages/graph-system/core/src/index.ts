@@ -79,6 +79,7 @@ export type { StoreChange } from './store';
 export {
   blendColors,
   edgeVisual,
+  initialsOf,
   matches,
   nodeVisual,
   readField,
@@ -86,6 +87,7 @@ export {
   resolveNumber,
   resolveStyle,
   resolveText,
+  textWidth,
 } from './style';
 export type { EdgeVisual, MetricValues } from './style';
 export { boundsFromPoints, boundsOf, Viewport } from './viewport';

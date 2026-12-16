@@ -9,7 +9,7 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { gatePrompt } from '@we/template-kit';
 
-import { compositionCard } from './cards';
+import { compositionCard, openPart } from './cards';
 import { DETAILS, FACET_LABEL, FACETS, familyName, themesOf } from './library';
 import { browserFrame, phoneFrame, segment, segmented, shot, swatchDisc, tag, textureBox, themedPage } from './pieces';
 
@@ -44,7 +44,7 @@ const CURRENT = '(find(view.pages, { route: local.page }) ?? first(view.pages))'
    Top bar
    ------------------------------------------------------------------------------------------------ */
 
-const crumb = (label: SchemaProp, onClick?: SchemaProp): SchemaNode =>
+export const crumb = (label: SchemaProp, onClick?: SchemaProp): SchemaNode =>
   onClick
     ? {
         type: 'we-button',
@@ -53,12 +53,13 @@ const crumb = (label: SchemaProp, onClick?: SchemaProp): SchemaNode =>
       }
     : text([label as never], { fontSize: '200', color: 'text', truncate: true, px: '200' });
 
-const caret: SchemaNode = {
+export const caret: SchemaNode = {
   type: 'we-icon',
   props: { name: 'caret-right', size: 'xs', color: 'text-faint', flexShrink: 0 },
 };
 
-const topBar: SchemaNode = {
+/** The bar over a page inside the library: the way back, and where the page is. */
+export const pageBar = (back: { label: string; onClick: SchemaProp }, crumbs: SchemaNode[]): SchemaNode => ({
   type: 'Row',
   props: {
     position: 'sticky',
@@ -77,15 +78,7 @@ const topBar: SchemaNode = {
       children: [
         {
           type: 'we-button',
-          props: {
-            variant: 'soft',
-            size: 'sm',
-            square: true,
-            r: 'full',
-            mr: '300',
-            'aria-label': 'Back to the examples',
-            onClick: { $invoke: 'navigation.navigate', args: ['~/examples'] },
-          },
+          props: { variant: 'soft', size: 'sm', square: true, r: 'full', mr: '300', ...back },
           children: [{ type: 'we-icon', props: { name: 'arrow-left' } }],
         },
         {
@@ -99,18 +92,25 @@ const topBar: SchemaNode = {
             },
             crumb('Examples', { $invoke: 'navigation.navigate', args: ['~/examples'] }),
             caret,
-            crumb('Compositions', {
-              $invoke: 'navigation.navigate',
-              args: ['~/examples', { query: { show: 'compositions' } }],
-            }),
-            caret,
-            crumb({ $: 'example.name' }),
+            ...crumbs,
           ],
         },
       ],
     },
   ],
-};
+});
+
+const topBar = pageBar(
+  { label: 'Back to the examples', onClick: { $invoke: 'navigation.navigate', args: ['~/examples'] } },
+  [
+    crumb('Compositions', {
+      $invoke: 'navigation.navigate',
+      args: ['~/examples', { query: { show: 'compositions' } }],
+    }),
+    caret,
+    crumb({ $: 'example.name' }),
+  ],
+);
 
 /* ------------------------------------------------------------------------------------------------
    Stage
@@ -359,7 +359,10 @@ const useIt = (props: Record<string, SchemaProp> = {}): SchemaNode => ({
   children: [{ type: 'we-icon', props: { name: 'download-simple', slot: 'start' } }, 'Use in this space'],
 });
 
-const askToAdapt = (props: Record<string, SchemaProp> = {}, label = 'Ask the assistant to adapt it'): SchemaNode => ({
+export const askToAdapt = (
+  props: Record<string, SchemaProp> = {},
+  label = 'Ask the assistant to adapt it',
+): SchemaNode => ({
   type: '$if',
   props: {
     condition: { $: 'shell' },
@@ -503,7 +506,7 @@ const designNote: SchemaNode = {
   ],
 };
 
-const groupHead = (icon: string, label: string, count: string): SchemaNode => ({
+export const groupHead = (icon: string, label: string, count: string): SchemaNode => ({
   type: 'Row',
   props: { gap: '200', ay: 'center', color: 'text-muted', mb: '200', mt: '400' },
   children: [
@@ -602,11 +605,16 @@ const inside: SchemaNode = {
                     flexShrink: 0,
                     pointerEvents: 'none',
                   },
-                  children: [{ type: 'TemplateRecordPreview', props: { schema: { $: 'insidePart' }, maxHeight: 44 } }],
+                  children: [
+                    {
+                      type: 'TemplateRecordPreview',
+                      props: { schema: { $: 'insidePart' }, maxHeight: 44, fitContent: true, samplesOnly: true },
+                    },
+                  ],
                 },
                 'insidePart.meta.name',
                 'insidePart.meta.description',
-                { $invoke: 'navigation.navigate', args: ['~/examples', { query: { show: 'parts' } }] },
+                openPart("example.id + '/' + insidePart.id"),
               ),
             ),
           ],

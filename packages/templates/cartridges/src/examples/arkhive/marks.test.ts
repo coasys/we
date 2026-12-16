@@ -37,6 +37,7 @@ describe('Arkhive marks', () => {
   const nodes: Record<string, SchemaNode> = {
     circumpunct: circumpunct(),
     'circumpunct (laps)': circumpunct({ laps: 'zome.laps', mode: 'voice' }),
+    'circumpunct (sweep)': circumpunct({ sweep: 'zome.progress', laps: 'zome.laps', mode: 'voice' }),
     makerSeal: makerSeal('zome.maker', { labelled: true }),
     holdingGlyph: holdingGlyph('zome.kind'),
     standingGlyph: standingGlyph('zome.standing'),
@@ -54,6 +55,17 @@ describe('Arkhive marks', () => {
     expect(beads(0)).toBe(0);
     expect(beads(3)).toBe(3);
     expect(beads(40)).toBe(12);
+  });
+
+  it("sweeps the ring as far as the moment has gone, from twelve o'clock", () => {
+    const node = circumpunct({ sweep: 'rec.progress' });
+    const dashOf = (progress: number) =>
+      (marksOf(node, { rec: { progress } }).find((m) => 'dash' in m) as { dash: string }).dash;
+    const length = 2 * Math.PI * 48;
+    expect(parseFloat(dashOf(0))).toBe(0);
+    expect(parseFloat(dashOf(0.25))).toBeCloseTo(length / 4, 1);
+    // Past the end it stays a whole ring.
+    expect(parseFloat(dashOf(3))).toBeCloseTo(length, 1);
   });
 
   it('gives the same name the same seal, and different names different ones', () => {

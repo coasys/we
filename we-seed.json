@@ -11,7 +11,7 @@
     "icon": "packages/templates/cartridges/src/coasys/assets/icon.svg"
   },
   "bundles": ["coasys"],
-  "examples": ["field-notes", "shared-ground", "hollyhock"],
+  "examples": ["field-notes", "shared-ground", "hollyhock", "arkhive"],
   "contentSecurity": {
     "images": ["https://coasys.org"],
     "media": ["https://coasys.org"]

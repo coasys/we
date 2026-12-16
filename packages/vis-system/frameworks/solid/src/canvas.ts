@@ -64,7 +64,7 @@ export function drawScene(
   scene.marks.forEach((m, i) => {
     const { opacity, ring } = emphasis(m, i);
     ctx.save();
-    if (m.role === 'data' && !scene.polar) {
+    if (m.role === 'data' && !scene.polar && !m.unclipped) {
       ctx.beginPath();
       ctx.rect(scene.plot.x, scene.plot.y, scene.plot.width, scene.plot.height);
       ctx.clip();
@@ -74,6 +74,12 @@ export function drawScene(
       ctx.font = `${m.fontWeight ?? 400} ${m.fontSize ?? 11}px ${font}`;
       ctx.textAlign = ALIGN[m.anchor ?? 'middle'];
       ctx.textBaseline = BASELINE[m.baseline ?? 'middle'];
+      if (m.halo) {
+        ctx.strokeStyle = colour(m.halo);
+        ctx.lineWidth = m.haloWidth ?? 4;
+        ctx.lineJoin = 'round';
+        ctx.strokeText(m.text ?? '', m.x ?? 0, m.y ?? 0);
+      }
       ctx.fillStyle = colour(m.fill);
       ctx.fillText(m.text ?? '', m.x ?? 0, m.y ?? 0);
     } else {

@@ -2,6 +2,9 @@
  * What the bar promises a template: the right controls for the kinds it takes, words sent on Enter,
  * a hold that says start and send, a keyboard press that records hands-free, and a length it stops at.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -155,5 +158,13 @@ describe('CaptureBar', () => {
     Object.defineProperty(clip, 'files', { value: [file], configurable: true });
     clip.dispatchEvent(new Event('change', { bubbles: true }));
     expect(onFiles).toHaveBeenCalledWith({ files: [file], kind: 'file' });
+  });
+});
+
+describe('CaptureBar theming', () => {
+  it("reads a theme's components['capture-bar'] ahead of its own frame", () => {
+    const css = readFileSync(join(process.cwd(), 'src/components/media/CaptureBar/CaptureBar.scss'), 'utf8');
+    for (const key of ['border', 'border-width', 'radius', 'fill'])
+      expect(css).toContain(`var(--we-theme-capture-bar-${key},`);
   });
 });

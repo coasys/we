@@ -138,6 +138,7 @@ export const typographyKeys = [
   'letterSpacing',
   'textDecoration',
   'textTransform',
+  'fontStretch',
   'whiteSpace',
   'overflowWrap',
 ] as const;
@@ -1052,6 +1053,7 @@ export const BASE_TYPOGRAPHY_SPECS: PropSpec[] = [
   ['letter-spacing', 'letter-spacing'],
   ['text-decoration', 'text-decoration'],
   ['text-transform', 'text-transform'],
+  ['font-stretch', 'font-stretch'],
   ['white-space', 'white-space'],
   /*
     Text breaks rather than pushing its container off the screen — the design system's answer, not
@@ -1462,6 +1464,7 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.letterSpacing) style['letter-spacing'] = tokenVar('letter-spacing', props.letterSpacing);
   if (props.textDecoration) style['text-decoration'] = props.textDecoration;
   if (props.textTransform) style['text-transform'] = props.textTransform;
+  if (props.fontStretch) style['font-stretch'] = props.fontStretch;
   if (props.whiteSpace) style['white-space'] = props.whiteSpace;
   if (props.overflowWrap) style['overflow-wrap'] = props.overflowWrap;
 
