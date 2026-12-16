@@ -48,6 +48,9 @@ export default {
   directories: {
     output: 'dist-electron',
   },
+  // Packaging never uploads: a release workflow (WE's electron-package.yaml, ad4m's Coasys build) publishes the files. Without this,
+  // electron-builder publishes on its own from a CI run that holds a GitHub token.
+  publish: null,
   /*
     `files` governs what goes into app.asar, which serves the MAIN PROCESS ONLY. The renderer is
     not in here: `extraResources` copies the Vite bundle to `resources/app/dist`, and main.js loads
