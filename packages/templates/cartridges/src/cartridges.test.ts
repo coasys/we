@@ -1197,13 +1197,11 @@ describe('the Coasys cartridge', () => {
           expect(evaluate({})(wrapper.condition)).toBeFalsy();
           const { args, $invoke } = (control.props as Props).onClick;
           expect($invoke).toBe('weApp.content.linkCallToSpaceCanvas');
-          // The canvas, the call and the kinds a call can hold — never rows, so there is no page to run out of.
-          expect(args).toHaveLength(3);
+          // The canvas and the call — never rows, so there is no page to run out of, and never a list of kinds:
+          // the store reads those itself, when it writes.
+          expect(args).toHaveLength(2);
           expect(evaluate(params)(args[0])).toBe('space-canvas');
           expect(evaluate(params)(args[1])).toBe('c1');
-          expect(
-            evaluate(params, { recordTypes: { interpretable: ['GoalBlock', 'Relationship', 'Question'] } })(args[2]),
-          ).toEqual(['GoalBlock', 'Question']);
           // Always the same words and never waiting on a read: nothing it does depends on one.
           expect((control.props as Props).label).toBe('Link all to space canvas');
           expect((control.props as Props).disabled).toBeUndefined();

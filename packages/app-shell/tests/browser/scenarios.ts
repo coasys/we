@@ -4774,8 +4774,8 @@ const canvasBar = (kind: 'space' | 'made' | 'call'): Scenario => {
   stores.recordStore = {
     ...stores.recordStore,
     // Linking a whole call hands the write the call, never rows; it reads the call itself.
-    linkCallToSpaceCanvas: (canvas: unknown, call: unknown, entities: unknown[]) => {
-      (globalThis as { __linked?: unknown }).__linked = { canvas, call, entities };
+    linkCallToSpaceCanvas: (canvas: unknown, call: unknown) => {
+      (globalThis as { __linked?: unknown }).__linked = { canvas, call };
     },
   };
   return {

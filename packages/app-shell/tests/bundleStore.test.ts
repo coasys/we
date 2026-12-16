@@ -262,6 +262,22 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.setUpPicker()).toBeNull();
   });
 
+  it('adds nothing when the asked-for app is gone, even with another app’s picker open', async () => {
+    const installs: WorkflowDefinition[] = [];
+    const store = mount({
+      spaces: [{ id: 'space-1', name: 'Launch', avatar: '', kind: 'personal' }],
+      onScreen: 'space-1',
+      mayInstall: { 'space-1': { offered: true, now: true } },
+      installs,
+    });
+    store.openSetUp('project-management');
+    await store.addHere('no-such-app');
+    // The open picker is another app's: it is neither confirmed nor closed.
+    expect(installs).toEqual([]);
+    expect(store.setUpPicker()).not.toBeNull();
+    expect(toasts.at(-1)).toBe('That app is no longer available to add here.');
+  });
+
   // Set-up writes the flows after the types and before the sections, so a space that has the types and
   // sections but not the flows was cut short, and the bundle is still on its add list.
   it('keeps a bundle on the add list while its flows are missing from the space, and drops it once they are listed', () => {

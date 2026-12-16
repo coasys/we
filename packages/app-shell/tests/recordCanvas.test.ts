@@ -5,9 +5,10 @@
  * Run once under each reactivity port, against the in-memory backend holding the canvas.
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
+import type * as EntitiesModule from '@we/entities';
 import { getEntity } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createRecordCanvas, type RecordCanvas } from '../src/shared/stores/records/canvas';
 import { createRecordConnections } from '../src/shared/stores/records/connections';
@@ -15,6 +16,25 @@ import { canvasChildren, operationRunner } from '../src/shared/stores/records/co
 import { createRecordKinds } from '../src/shared/stores/records/kinds';
 import { reactivityPorts } from './support/engines';
 import { runTestOperationsAs, testOperations, testPredictions } from './support/operations';
+
+/*
+  What the placements of the call's own canvas read as, where a test needs a shape the in-memory backend
+  never answers (a node as a bare URI). Everything else reads through.
+*/
+const answered = vi.hoisted(() => ({ call: undefined as unknown[] | undefined }));
+vi.mock('@we/entities', async (original) => {
+  const entities = await original<typeof EntitiesModule>();
+  const Placement = new Proxy(entities.Placement, {
+    get: (target, key, receiver) =>
+      key === 'findAll'
+        ? (handle: unknown, query?: { parent?: { id?: string } }) =>
+            query?.parent?.id === 'call-1' && answered.call
+              ? Promise.resolve(answered.call)
+              : target.findAll(handle as never, query as never)
+        : Reflect.get(target, key, receiver),
+  });
+  return { ...entities, Placement };
+});
 
 const CANVAS = 'canvas-1';
 type Row = Record<string, unknown> & { id: string };
@@ -32,6 +52,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let told: string[];
 
   /** What the executor of each dataset holds as staged, by dataset handle; asked by the write. */
+  /** Whether the record catalog reports its lists whole. */
+  let loaded: boolean;
   let staged: (dataset: unknown) => Promise<{ id: string; kind: string }[]>;
 
   function build(): RecordCanvas {
@@ -52,7 +74,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           datasetStore: {
             currentDataset: () => ({ id: 'ds', handle, name: 'Space' }),
             currentDatasetEntities: () => [],
-            currentDatasetEntitiesLoaded: () => true,
+            currentDatasetEntitiesLoaded: () => loaded,
             datasets: () => [],
           } as never,
           operations: testOperations,
@@ -66,6 +88,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         canvas = createRecordCanvas({
           ...context,
           connections,
+          kinds,
           contentHome: (c) => c,
           interpretation: () => ({ proposals: (dataset: unknown) => staged(dataset) }) as never,
         });
@@ -79,6 +102,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     errors = [];
     told = [];
     staged = async () => [];
+    loaded = true;
     const ports = createInMemoryBackendPorts(
       { selfId: () => 'did:key:z6Mk' },
       { agent: { id: 'did:key:z6Mk', unlocked: true }, datasets: [{ id: 'ds-canvas', name: 'Canvas' }] },
@@ -104,6 +128,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   describe('linking records to the space canvas', () => {
     const placements = (id: string) => model('Placement').findAll(handle, { parent: canvasChildren(id) });
     const goal = (id: string) => ({ id, entity: 'TaskBlock' });
+
+    // A record is linked only while it exists: these are the ones the tests name.
+    beforeEach(async () => {
+      for (const id of ['a', 'b', 'c']) await model('TaskBlock').create(handle, { title: id }, { id });
+    });
 
     it('puts each record on the canvas at a free spot, once, and says how many', async () => {
       const canvas = build();
@@ -212,7 +241,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         const canvas = build();
         const ids = Array.from({ length: 320 }, (_, i) => `f${i}`);
         for (const id of ids) await extracted(id);
-        const answer = await canvas.linkCallToSpaceCanvas(CANVAS, CALL, ['TaskBlock']);
+        const answer = await canvas.linkCallToSpaceCanvas(CANVAS, CALL);
         expect(answer).toEqual({ added: 320, skipped: 0 });
         expect((await placements(CANVAS)).map((row) => row.node).sort()).toEqual([...ids].sort());
         expect(told).toEqual(['Linked 320 cards to the space canvas.']);
@@ -226,33 +255,86 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         await canvas.writePlacement(CALL, 'f1', 'TaskBlock', 0, 0);
         await canvas.writePlacement(CALL, 'p1', 'TaskBlock', 10, 10);
         await canvas.writePlacement(CALL, 'ch', 'CollectionBlock', 20, 20);
-        const answer = await canvas.linkCallToSpaceCanvas(CANVAS, CALL, ['TaskBlock', 'CollectionBlock']);
+        const answer = await canvas.linkCallToSpaceCanvas(CANVAS, CALL);
         expect(answer).toEqual({ added: 2, skipped: 0 });
         expect((await placements(CANVAS)).map((row) => row.node).sort()).toEqual(['f1', 'p1']);
       });
 
       it('leaves off what is still a suggestion, read at the write, and says so', async () => {
         const canvas = build();
-        for (const id of ['a', 'b', 'c']) await extracted(id);
+        for (const id of ['x', 'y', 'z']) await extracted(id);
         staged = async () => [
-          { id: 'b', kind: 'create' },
-          { id: 'c', kind: 'create' },
+          { id: 'y', kind: 'create' },
+          { id: 'z', kind: 'create' },
         ];
-        expect(await canvas.linkCallToSpaceCanvas(CANVAS, CALL, ['TaskBlock'])).toEqual({ added: 1, skipped: 2 });
-        expect((await placements(CANVAS)).map((row) => row.node)).toEqual(['a']);
+        expect(await canvas.linkCallToSpaceCanvas(CANVAS, CALL)).toEqual({ added: 1, skipped: 2 });
+        expect((await placements(CANVAS)).map((row) => row.node)).toEqual(['x']);
         expect(told).toEqual(['Linked 1 card to the space canvas. 2 suggestions wait for review.']);
       });
 
       it('reads only the dataset the canvas is in', async () => {
         const canvas = build();
-        await extracted('a');
+        await extracted('x');
         const asked: unknown[] = [];
         staged = async (dataset) => {
           asked.push(dataset);
           return [];
         };
-        await canvas.linkCallToSpaceCanvas(CANVAS, CALL, ['TaskBlock']);
+        await canvas.linkCallToSpaceCanvas(CANVAS, CALL);
         expect(asked).toEqual([handle]);
+      });
+
+      it('keeps a placement whose node is a bare URI or has no stored type, and never a bare place', async () => {
+        const canvas = build();
+        // The call's placements as AD4M can answer them: the node a bare URI, or a type the row never stored.
+        answered.call = [
+          { id: 'r1', nodeType: 'TaskBlock', node: 'x' },
+          { id: 'r2', nodeType: '', node: { id: 'y', __subjectClass: 'TaskBlock' } },
+          { id: 'r3', nodeType: '', node: { id: 'w' } },
+          { id: 'r4', nodeType: 'CollectionBlock', node: { id: 'ch', kind: 'channel' } },
+        ];
+        for (const id of ['x', 'y']) await model('TaskBlock').create(handle, { title: id }, { id });
+        const answer = await canvas.linkCallToSpaceCanvas(CANVAS, CALL);
+        expect(answer).toEqual({ added: 2, skipped: 0 });
+        expect((await placements(CANVAS)).map((row) => row.node).sort()).toEqual(['x', 'y']);
+        answered.call = undefined;
+      });
+    });
+
+    describe('what is not there to link to or from', () => {
+      it('says a space has no canvas, and writes nothing, whichever link asks', async () => {
+        const canvas = build();
+        expect(await canvas.linkToSpaceCanvas('', [goal('a')])).toEqual({ added: 0, skipped: 0 });
+        expect(await canvas.linkCallToSpaceCanvas('', 'call-1')).toEqual({ added: 0, skipped: 0 });
+        expect(told).toEqual(['This space has no canvas to link to.', 'This space has no canvas to link to.']);
+        expect(await placements(CANVAS)).toHaveLength(0);
+      });
+
+      it('links nothing while the record catalog is still loading', async () => {
+        loaded = false;
+        const canvas = build();
+        await model('CollectionBlock').create(handle, { kind: 'call' }, { id: 'call-1' });
+        expect(await canvas.linkCallToSpaceCanvas(CANVAS, 'call-1')).toEqual({ added: 0, skipped: 0 });
+        expect(told).toEqual(['This space’s record types are still loading. Try again in a moment.']);
+      });
+
+      it('counts a record deleted since it was selected as neither added nor skipped', async () => {
+        const canvas = build();
+        staged = async () => [{ id: 'c', kind: 'create' }];
+        const gone = { id: 'gone', entity: 'TaskBlock' };
+        expect(await canvas.linkToSpaceCanvas(CANVAS, [goal('a'), goal('c'), gone])).toEqual({ added: 1, skipped: 1 });
+        expect((await placements(CANVAS)).map((row) => row.node)).toEqual(['a']);
+        expect(told).toEqual(['Linked 1 card to the space canvas. 1 suggestion waits for review.']);
+      });
+
+      it('says so when every record selected has been deleted', async () => {
+        const canvas = build();
+        expect(await canvas.linkToSpaceCanvas(CANVAS, [{ id: 'gone', entity: 'TaskBlock' }])).toEqual({
+          added: 0,
+          skipped: 0,
+        });
+        expect(told).toEqual(['Those records are no longer there.']);
+        expect(await placements(CANVAS)).toHaveLength(0);
       });
     });
 

@@ -288,29 +288,25 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
   v.step('Link all puts the rest of the call canvas on the space canvas, with a toast', async () => {
     if (!STUB) return;
     const rest = space().cards.filter((_, i) => i !== 1);
-    // What the call found and nobody has agreed: left off by the write, and said so in the toast.
-    // `found` holds the script's records of the package's classes; the stub also writes the starter's ActionItem
-    // from the line that gives the Task, which `found` does not list, so the count is at least what `found` leaves.
-    const accepted = new Set(space().cards.map((card) => card.id));
-    const atLeast = [...found.values()].flat().filter((r) => !accepted.has(r.id)).length;
-    assert.ok(atLeast > 0, 'the call still holds suggestions nobody has agreed, which Link all must leave off');
+    // What the call found and nobody has agreed is still a `create` proposal in the dataset: read now, before
+    // the press, because those are exactly the records the write must leave off. The space holds one call, so
+    // every proposal is one of its finds; a connection is not a card, so it is never counted. Those not yet on
+    // the space canvas are the ones the write skips, and the toast must say exactly that many.
+    const proposals = await alice.ports.interpretation.proposals(perspective);
+    const suggested = proposals.filter((p) => p.kind === 'create' && p.entity !== 'Relationship').map((p) => p.id);
+    const left = [];
+    for (const id of suggested) if (!(await placedOn(spaceCanvas, id))) left.push(id);
+    assert.ok(left.length > 0, 'the call still holds suggestions nobody has agreed, which Link all must leave off');
     const said = new RegExp(
-      `^Linked ${rest.length} cards to the space canvas\\. (\\d+) suggestions? waits? for review\\.$`,
+      `^Linked ${rest.length} cards to the space canvas\\. ${left.length} suggestions? waits? for review\\.$`,
     );
     await canvasButton(alice.page, 'Link all to space canvas').click();
     // The toast of the one card linked above may still be on screen, so the wait is for this one's own words.
-    const toast = await alice.page.getByText(said).first();
-    await toast.waitFor({ timeout: 30_000 });
-    const waiting = Number(said.exec((await toast.textContent()).trim())[1]);
-    assert.ok(waiting >= atLeast, `the toast counts the suggestions left off (${waiting}, at least ${atLeast})`);
+    await alice.page.getByText(said).first().waitFor({ timeout: 30_000 });
     await shoot(alice.page, 'link-all-toast');
-    // Left off the canvas, not merely left unsaid: no suggestion is placed on it.
-    for (const record of [...found.values()].flat().filter((r) => !accepted.has(r.id))) {
-      assert.equal(
-        await placedOn(spaceCanvas, record.id),
-        0,
-        `"${record.title}" is a suggestion, so not on the space canvas`,
-      );
+    // Left off the canvas, not merely left unsaid: those same suggestions are not placed on it.
+    for (const id of left) {
+      assert.equal(await placedOn(spaceCanvas, id), 0, `suggestion ${id} is not on the space canvas`);
     }
     for (const card of rest) {
       await until(() => placedOn(spaceCanvas, card.id), Boolean, { timeout: 60_000, what: `"${card.title}" placed` });

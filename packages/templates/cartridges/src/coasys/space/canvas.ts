@@ -290,7 +290,7 @@ const linkAll: SchemaNode = {
         label: 'Link all to space canvas',
         onClick: {
           $invoke: 'weApp.content.linkCallToSpaceCanvas',
-          args: [{ $: CANVAS_EXPR }, { $: CALL_ID }, { $: "recordTypes.interpretable.filter(k, k != 'Relationship')" }],
+          args: [{ $: CANVAS_EXPR }, { $: CALL_ID }],
         },
       },
       children: [{ type: 'we-icon', props: { name: 'link', slot: 'start' } }, 'Link all to space canvas'],

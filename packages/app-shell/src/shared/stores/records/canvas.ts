@@ -14,6 +14,7 @@
 import type { InterpretationPort } from '@we/backend-shared';
 import { type ContentInput, planPost } from '@we/block-shared';
 import { COMPOSE_CARD_POST, EdgeRoute, Placement, type PreviewLayer } from '@we/entities';
+import { nodeTypeOf } from '@we/graph-protocol';
 import { createHistory, type History } from '@we/history';
 
 import {
@@ -34,6 +35,8 @@ import { canvasChildren, entityNamed, type RecordContext, RELATIONSHIP } from '.
 
 export interface RecordCanvasDeps extends RecordContext {
   connections: Pick<RecordConnections, 'titlesFor'>;
+  /** The kinds an interpretation may have written, and whether the lists are whole — read when a call is linked. */
+  kinds: Pick<RecordStore, 'interpretable' | 'entitiesLoaded'>;
   /** Where content made on `canvas` lives — see `RecordStore.provideContentHomes`. */
   contentHome: (canvas?: string) => string | undefined;
   /**
@@ -232,7 +235,8 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
    */
   async function linkToSpaceCanvas(canvas: string, records: { id: string; entity: string }[]): Promise<Linked> {
     const dataset = datasetStore.currentDataset();
-    if (!dataset || !canvas) return NONE;
+    if (!dataset) return NONE;
+    if (!canvas) return noCanvas();
     try {
       return await linkRecords(dataset.handle, canvas, records);
     } catch (error) {
@@ -245,12 +249,19 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
   /**
    * Link everything a call holds: every record it extracted and every record placed on its own canvas,
    * read here in full (no page), then linked as {@link linkToSpaceCanvas} links. A place — a call, a
-   * channel, a board, a canvas — is never a card. `entities` are the kinds an interpretation could have
-   * written, which the template names (`recordTypes.interpretable`).
+   * channel, a board, a canvas — is never a card. The kinds an interpretation could have written are read
+   * here, at the write, from the record catalog; while that is still arriving the list is partial, so
+   * nothing is linked until it is whole.
    */
-  async function linkCallToSpaceCanvas(canvas: string, call: string, entities: string[]): Promise<Linked> {
+  async function linkCallToSpaceCanvas(canvas: string, call: string): Promise<Linked> {
     const dataset = datasetStore.currentDataset();
-    if (!dataset || !canvas || !call) return NONE;
+    if (!dataset || !call) return NONE;
+    if (!canvas) return noCanvas();
+    if (!deps.kinds.entitiesLoaded()) {
+      toasts.info('This space’s record types are still loading. Try again in a moment.');
+      return NONE;
+    }
+    const entities = deps.kinds.interpretable().filter((kind) => kind !== RELATIONSHIP);
     try {
       const handle = dataset.handle;
       const extracted = await Promise.all(
@@ -265,12 +276,17 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
         parent: canvasChildren(call),
         include: { node: true },
       })) as unknown as { nodeType?: string; node?: { id?: string; kind?: string } | string | null }[];
+      // The node may come back as a bare URI (an untyped relation): then the stored `nodeType` is the type
+      // and the kind is not known. The kind a hydrated node was read as is a fact and the stored one a
+      // claim, as the canvas's own reader takes them (`nodeTypeOf`).
       const records = [
         ...extracted.flat().map(({ row, entity }) => ({ id: row.id, entity, kind: row.kind })),
         ...placed.map((p) =>
-          p.node && typeof p.node === 'object'
-            ? { id: p.node.id ?? '', entity: p.nodeType ?? '', kind: p.node.kind }
-            : { id: '', entity: '', kind: undefined },
+          typeof p.node === 'string'
+            ? { id: p.node, entity: p.nodeType ?? '', kind: undefined }
+            : p.node
+              ? { id: p.node.id ?? '', entity: nodeTypeOf(p.node) || p.nodeType || '', kind: p.node.kind }
+              : { id: '', entity: '', kind: undefined },
         ),
       ]
         .filter((r) => r.id && r.entity && !PLACE_KINDS.includes(String(r.kind)))
@@ -281,6 +297,28 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
       toasts.error('Could not link those to the space canvas.');
       return NONE;
     }
+  }
+
+  function noCanvas(): Linked {
+    toasts.info('This space has no canvas to link to.');
+    return NONE;
+  }
+
+  /**
+   * Of `records`, the ones still in the dataset: one read per kind, by id. A member may have rejected one
+   * since the card was drawn, and a placement of it would point at nothing.
+   */
+  async function stillThere(handle: unknown, records: { id: string; entity: string }[]) {
+    const byEntity = new Map<string, string[]>();
+    for (const { id, entity } of records) byEntity.set(entity, [...(byEntity.get(entity) ?? []), id]);
+    const found = new Set<string>();
+    await Promise.all(
+      [...byEntity].map(async ([entity, ids]) => {
+        const rows = await entityNamed(entity, handle).findAll(handle, { where: { id: ids } });
+        for (const row of rows) found.add(row.id);
+      }),
+    );
+    return records.filter((record) => found.has(record.id));
   }
 
   /** The ids of what the executor of `handle` holds as a suggestion nobody has kept — a `create` proposal. */
@@ -303,11 +341,17 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
       Placement.findAll(handle, query),
     )) as unknown as PlacementRow[];
     const there = new Set(rows.map((row) => row.node));
-    const fresh = records.filter(
+    const unplaced = records.filter(
       (record, i) => record.id && !there.has(record.id) && records.findIndex((r) => r.id === record.id) === i,
     );
-    if (!fresh.length) {
+    if (!unplaced.length) {
       toasts.info('Those are already on the space canvas.');
+      return NONE;
+    }
+    // One no longer there is neither added nor skipped.
+    const fresh = await stillThere(handle, unplaced);
+    if (!fresh.length) {
+      toasts.info('Those records are no longer there.');
       return NONE;
     }
     const staged = await stagedIds(handle).catch((error: unknown) => {

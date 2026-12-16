@@ -102,7 +102,8 @@ space's canvas: a placement is added there at the next free spot (`linkToSpaceCa
 write the call, `linkCallToSpaceCanvas`, which reads the whole call), the call's canvas keeps its own, and
 a record already on the space's canvas stays where it is. A record that is still an unaccepted suggestion
 is never linked: the write checks that when it runs, in the space the canvas belongs to, and the toast says
-how many wait for review.
+how many wait for review. A record deleted since it was selected is neither linked nor counted, and a space with
+no canvas gets a toast saying so.
 
 Records filed in the space by an interpretation need no placement to show in the tree: the Knowledge
 tree draws them (`knowledgeFiled`) as well as the cards placed on the space's canvas.

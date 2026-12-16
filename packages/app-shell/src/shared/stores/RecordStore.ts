@@ -232,10 +232,10 @@ export interface RecordStore {
   linkToSpaceCanvas: (canvas: string, records: { id: string; entity: string }[]) => Promise<Linked>;
   /**
    * {@link linkToSpaceCanvas} for a whole call: every record it extracted and every record placed on its
-   * canvas, read in full at the write — not the rows a screen holds. `entities` are the kinds an
-   * interpretation could have written (`recordTypes.interpretable`).
+   * canvas, read in full at the write — not the rows a screen holds. The kinds an interpretation could
+   * have written are read by the write itself, from the record catalog once it is whole.
    */
-  linkCallToSpaceCanvas: (canvas: string, call: string, entities: string[]) => Promise<Linked>;
+  linkCallToSpaceCanvas: (canvas: string, call: string) => Promise<Linked>;
   /**
    * Write the shape of one connection's route on this canvas. Takes the graph's `onEdgeReroute`
    * payload as it arrives.
@@ -340,7 +340,13 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
   const contentHome = (canvas?: string): string | undefined =>
     canvas ? (contentHomes.get()?.forCanvas(canvas) ?? canvas) : contentHomes.get()?.root() || undefined;
 
-  const onCanvas = createRecordCanvas({ ...context, connections, contentHome, interpretation: deps.interpretation });
+  const onCanvas = createRecordCanvas({
+    ...context,
+    connections,
+    kinds,
+    contentHome,
+    interpretation: deps.interpretation,
+  });
   const tree = createRecordTree({ ...context, shapeStore: deps.shapeStore, kinds, connections, canvas: onCanvas });
   const drops = createRecordDrops({ ...context, kinds, canvas: onCanvas, contentHome });
 

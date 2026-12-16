@@ -950,6 +950,12 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
 
   async function addHere(bundleId: string): Promise<void> {
     openSetUp(bundleId);
+    // `openSetUp` leaves a picker as it is when the bundle is gone, and confirming that one would set up
+    // another app than the one asked for.
+    if (pickerFor() !== bundleId) {
+      toasts.error('That app is no longer available to add here.');
+      return;
+    }
     await confirmSetUp();
   }
 

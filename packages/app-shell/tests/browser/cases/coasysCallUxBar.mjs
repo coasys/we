@@ -38,8 +38,7 @@ export async function check({ evaluate, screenshot }) {
     return globalThis.__linked ?? null;
   });
   if (!linked || linked.call !== 'call-1' || !linked.canvas) problems.push(`Link all sent ${JSON.stringify(linked)}`);
-  const entities = linked?.entities ?? [];
-  if (!entities.includes('GoalBlock') || entities.includes('Relationship'))
-    problems.push(`Link all named the wrong kinds: ${JSON.stringify(entities)}`);
+  // The kinds are the store's to read, never the template's.
+  if (linked && 'entities' in linked) problems.push(`Link all named kinds itself: ${JSON.stringify(linked.entities)}`);
   return problems;
 }
