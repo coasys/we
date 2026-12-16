@@ -31,6 +31,7 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import { distinctSignal } from '../distinctSignal';
 import type { PlatformTimers } from '../platform/port';
+import { hostWords } from './hostedSignIn';
 
 /** What the executor answers a call it refuses for lack of credits. The SDK matches on the same words. */
 export const INSUFFICIENT_CREDITS = 'Insufficient compute credits';
@@ -331,7 +332,8 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
         message = `Payment of ${result.amountHOT ?? value} HF requested. Accept it in your HoloFuel wallet.`;
         publish();
       } catch (error) {
-        fail(error instanceof Error && error.message ? error.message : String(error));
+        // The host's own words, without the transport's "RPC error 500:" in front of them.
+        fail(hostWords(error) || 'The host did not accept the payment request.');
       }
     },
   };

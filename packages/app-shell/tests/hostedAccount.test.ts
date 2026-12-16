@@ -362,6 +362,18 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
       expect(hosted.view()).toMatchObject({ status: 'failed', message: sentence });
     });
 
+    it('drops the transport prefix from the host’s sentence', async () => {
+      const fake = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
+      fake.behaviour.payment = async () => {
+        throw new Error('RPC error 500: That is not a HoloFuel wallet address.');
+      };
+      hosted.attach(fake.client, true);
+
+      await hosted.topUp('hw-1', '5');
+
+      expect(hosted.view()).toMatchObject({ status: 'failed', message: 'That is not a HoloFuel wallet address.' });
+    });
+
     it('says so in plain words for a missing address, an unusable amount and a refused request', async () => {
       const fake = fakeClient(fresh(account()));
       hosted.attach(fake.client, true);
