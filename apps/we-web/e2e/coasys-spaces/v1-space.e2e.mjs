@@ -114,7 +114,7 @@ vertical('V1 space: create, invite, join', (v) => {
   /**
    * What the executor says of the space when the members do not show (we#609): the perspective's
    * sync state and who the neighbourhood lists, for both people, and the last requests to the link
-   * server that failed. The screen alone says only that a row never came, and the cause may be a link
+   * server that failed or links the executor stopped sending. The screen alone says only that a row never came, and the cause may be a link
    * language that did not sync.
    */
   async function membershipFacts() {
@@ -136,7 +136,7 @@ vertical('V1 space: create, invite, join', (v) => {
     facts.linkServerErrors = executor
       .log()
       .split('\n')
-      .filter((line) => line.includes('httpFetch network error'))
+      .filter((line) => line.includes('httpFetch network error') || line.includes('parked it'))
       .slice(-5);
     return facts;
   }

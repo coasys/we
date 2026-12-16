@@ -2,9 +2,9 @@ name: AD4M link server
 description: Runs ad4m's link server on the runner and writes a seed whose new shared spaces sync through it.
 
 # A shared space syncs through a link server, and unless the seed names one that is the public
-# https://link.ad4m.dev. When that host is slow the journeys fail for a reason no WE change caused: the
-# executor's requests time out, the space's links never leave the node, and the person who was invited
-# never appears to the one who invited them (we#609). So the journeys sync through a server of their
+# https://link.ad4m.dev. When requests to it time out the journeys fail for a reason no WE change caused:
+# after two timeouts the executor stops sending the space's links (coasys/ad4m#2251), and the person who
+# was invited never appears to the one who invited them (we#609). So the journeys sync through a server of their
 # own, built from the ad4m commit the executor came from, which is also the commit whose server link
 # language talks to it.
 #
