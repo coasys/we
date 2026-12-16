@@ -209,8 +209,20 @@ describe('the Coasys cartridge', () => {
     // The panel's own glyph, and its state on the button.
     expect(JSON.stringify(button)).toContain('sparkle');
     expect(JSON.stringify(button.props)).toContain("local.drawer == 'interpretation'");
-    // The export is not in the bar: it is in the transcript drawer's own header (below).
-    expect(JSON.stringify(callBarAside("'call-1'"))).not.toContain('modules.transcribe.exportTranscript');
+    // In the call the export is in the transcript drawer's own header (below); the bar carries it only for
+    // somebody not in the call, who has no drawer: the page's middle is the transcript.
+    const gate = findNode(
+      { children: callBarAside("'call-1'") },
+      (n) => n.type === '$if' && JSON.stringify((n.props as Record<string, unknown>).then).includes('exportTranscript'),
+    )!;
+    expect(gate).toBeDefined();
+    const exportOnly = (inCall: boolean) =>
+      evaluateExpression(parseExpression((gate.props as { condition: { $: string } }).condition.$), {
+        root: (name) => ({ bound: name === 'modules', value: { call: { callRecordId: inCall ? 'call-1' : '' } } }),
+        call: () => undefined,
+      });
+    expect(exportOnly(false)).toBe(true);
+    expect(exportOnly(true)).toBe(false);
   });
 
   /*
@@ -221,7 +233,8 @@ describe('the Coasys cartridge', () => {
     const drawer = JSON.stringify(callDrawer('id', 'inCall'));
     expect(drawer).toContain('"Transcript"');
     expect(drawer.match(/modules\.transcribe\.exportTranscript/g)).toHaveLength(1);
-    expect(JSON.stringify(callPage).match(/modules\.transcribe\.exportTranscript/g)).toHaveLength(1);
+    // Beside it, the bar's, shown only where there is no drawer (not in the call): one at a time.
+    expect(JSON.stringify(callPage).match(/modules\.transcribe\.exportTranscript/g)).toHaveLength(2);
     type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] };
     const header = findNode(
       callDrawer('id', 'inCall'),
@@ -235,7 +248,17 @@ describe('the Coasys cartridge', () => {
     expect(DRAWER_STATE.drawerWidth).toMatchObject({ type: 'number', persist: 'coasys.call.drawer' });
     type Node = { type?: string; props?: Record<string, unknown> };
     const handle = findNode(callDrawer('id', 'inCall'), (n) => n.type === 'we-resize-handle') as Node;
-    expect(handle.props).toMatchObject({ orientation: 'vertical', 'aria-valuemin': 320, 'aria-valuemax': 800 });
+    expect(handle.props).toMatchObject({ orientation: 'vertical' });
+    const aria = (name: string, surface: number) =>
+      evaluateExpression(parseExpression((handle.props?.[name] as { $: string }).$), {
+        root: (root) => ({ bound: root === 'surface', value: { width: surface } }),
+        call: (fn, args) =>
+          listFunctions()
+            .find((f) => f.name === fn)
+            ?.impl(args, { context: {}, stores: {} }),
+      });
+    expect([aria('aria-valuemin', 1200), aria('aria-valuemax', 1200)]).toEqual([320, 720]);
+    expect([aria('aria-valuemin', 0), aria('aria-valuemax', 0)]).toEqual([320, 800]);
     expect(JSON.stringify(handle.props?.['aria-valuenow'])).toContain('local.drawerWidth');
     expect(handle.props?.['aria-label']).toBeTruthy();
     // A drag to the left widens it, between the least and the most.
@@ -270,11 +293,15 @@ describe('the Coasys cartridge', () => {
       (n) => n.type === 'we-button' && JSON.stringify((n as SchemaNode).children).includes('Canvas'),
     )!;
     expect(button).toBeDefined();
-    const url = evaluateExpression(
-      parseExpression(((button.props as { onClick: { args: { $: string }[] } }).onClick.args[0] as { $: string }).$),
-      { root: (name) => ({ bound: name === 'navigation', value: { spacePath: '/space/s1' } }), call: () => undefined },
-    );
-    expect(url).toBe('/space/s1/canvas?canvas=call&call=call-1');
+    const args = (button.props as { onClick: { args: { $: string }[] } }).onClick.args;
+    const run = (src: string) =>
+      evaluateExpression(parseExpression(src), {
+        root: (name) => ({ bound: name === 'navigation', value: { spacePath: '/space/s1' } }),
+        call: () => undefined,
+      });
+    expect(run(args[0].$)).toBe('/space/s1/canvas');
+    // The id travels as a query value the navigator encodes, so an id with `&` or `#` stays one value.
+    expect(run(args[1].$)).toEqual({ query: { canvas: 'call', call: 'call-1' } });
     // Not behind a check that a call is being held: that left an ended call with no way in.
     expect(JSON.stringify(button)).not.toContain('callRecordId');
   });
@@ -1153,15 +1180,23 @@ describe('the Coasys cartridge', () => {
         it('has a Link all control on the bar only on a call’s canvas, over what it draws', () => {
           const control = findNode(
             canvasPane,
-            (n) => n.type === 'we-button' && (n.props as Props).label === 'Link all to space canvas',
+            (n) =>
+              n.type === 'we-button' && JSON.stringify((n.props as Props).label)?.includes('Link all to space canvas'),
           )!;
           const wrapper = findNode(canvasPane, (n) => n.type === '$if' && (n.props as Props).then === control)!
             .props as Props;
           const params = { canvas: 'call', call: 'c1' };
           const evaluate = (extra: Record<string, unknown>, p: Record<string, string> = params) =>
-            at(['canvas'], p, { ...spaceCanvasArg, modules: { transcribe: { unconfirmedIds: ['f3'] } }, ...extra });
+            at(['canvas'], p, {
+              ...spaceCanvasArg,
+              modules: { transcribe: { unconfirmedIds: ['f3'], proposalsKnown: { c1: true } } },
+              ...extra,
+            });
+          const ready = { state: 'ready' };
           const local = {
             ...spaceCanvasArg.local,
+            callFindsStatus: ready,
+            callPlacedStatus: ready,
             callFinds: [
               { id: 'f1', __subjectClass: 'GoalBlock' },
               { id: 'f2', __subjectClass: 'CollectionBlock', kind: 'channel' },
@@ -1188,6 +1223,73 @@ describe('the Coasys cartridge', () => {
           expect(
             evaluate({ local: { ...local, callFinds: [], callPlaced: [] } })((control.props as Props).disabled),
           ).toBe(true);
+          const disabled = (extra: Record<string, unknown>) => evaluate(extra)((control.props as Props).disabled);
+          expect(disabled({ local })).toBe(false);
+          // The other call's rows still stand while this call's are asked for: nothing is linked from them.
+          expect(disabled({ local: { ...local, callFindsStatus: { state: 'stale' } } })).toBe(true);
+          expect(disabled({ local: { ...local, callPlacedStatus: { state: 'loading' } } })).toBe(true);
+          // Nor before the call's suggestions are read: an empty list then is not "none staged".
+          expect(disabled({ local, modules: { transcribe: { unconfirmedIds: [], proposalsKnown: {} } } })).toBe(true);
+        });
+
+        it('says Link all links only the first rows a full read holds', () => {
+          const control = findNode(
+            canvasPane,
+            (n) =>
+              n.type === 'we-button' && JSON.stringify((n.props as Props).label)?.includes('Link all to space canvas'),
+          )!;
+          const label = (n: number) =>
+            at(
+              ['canvas'],
+              { canvas: 'call', call: 'c1' },
+              {
+                local: { callFinds: Array.from({ length: n }, (_, i) => ({ id: `f${i}` })), callPlaced: [] },
+              },
+            )((control.props as Props).label);
+          expect(label(299)).toBe('Link all to space canvas');
+          expect(label(300)).toBe('Link first 300 to space canvas');
+        });
+
+        it('does not link a card or a selection while the call’s suggestions are unread', () => {
+          const condition = (list: unknown, action: string) =>
+            (list as { $if: { condition: { $: string } } }[]).find((h) => h.$if.condition.$.includes(`'${action}'`))!
+              .$if.condition;
+          for (const [list, action] of [
+            [view().onNodeAction, 'link'],
+            [view().onSelectionAction, 'link'],
+          ] as const) {
+            const gate = (known: Record<string, boolean>) =>
+              at(
+                ['canvas'],
+                { canvas: 'call', call: 'c1' },
+                {
+                  event: { action },
+                  modules: { transcribe: { proposalsKnown: known } },
+                },
+              )(condition(list, action));
+            expect(gate({ c1: true })).toBe(true);
+            expect(gate({})).toBe(false);
+          }
+        });
+
+        it('puts the call’s own history on the call canvas’s Undo and Redo, the space’s elsewhere', () => {
+          // The key the bar's Undo presses: the argument of its `history.undo`.
+          const pressed = (value: unknown): { $: string } | undefined => {
+            if (!value || typeof value !== 'object') return undefined;
+            const record = value as Record<string, unknown>;
+            if (record.$invoke === 'history.undo') return (record.args as { $: string }[])[0];
+            for (const inner of Object.values(record)) {
+              const found = pressed(inner);
+              if (found) return found;
+            }
+            return undefined;
+          };
+          const expr = pressed(canvasPane);
+          expect(expr).toBeTruthy();
+          const key = (params: Record<string, string>) =>
+            at(['canvas'], params, { local: { spaceLandmarks: feedCanvas } })(expr);
+          expect(key({ canvas: 'call', call: 'c1' })).toBe('canvas:c1');
+          expect(key({ canvas: 'space' })).toBe('canvas:space-canvas');
         });
       });
 

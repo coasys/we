@@ -279,6 +279,20 @@ const ROOT_BADGE: SchemaNode = {
  * placed on its canvas, minus places (a call, a channel, a board, a canvas) and finds not yet agreed.
  * Neighbours drawn muted from the space are not the call's, so are left out.
  */
+/** How many rows each of the call canvas's two reads holds; one that is full may have left rows out. */
+const CALL_READ_LIMIT = 300;
+
+/**
+ * Whether what the call canvas holds can be linked: both reads answered for the call on screen (not
+ * `stale`, which still holds the call before), and the call's staged suggestions read — an empty list
+ * before that read is not "none staged", and a record nobody has agreed to must not reach the space's canvas.
+ */
+const CALL_READY_PROPOSALS = `modules.transcribe.proposalsKnown[${CALL_ID}] == true`;
+const CALL_READY = `local.callFindsStatus.state == 'ready' && local.callPlacedStatus.state == 'ready' && ${CALL_READY_PROPOSALS}`;
+
+/** Either read is full, so the call may hold more than it gave. */
+const CALL_READ_FULL = `count(local.callFinds) >= ${CALL_READ_LIMIT} || count(local.callPlaced) >= ${CALL_READ_LIMIT}`;
+
 const LINKABLE = [
   'distinct(',
   'local.callFinds.filter(f, !(f.id in ' + UNCONFIRMED + ") && !(f.kind in ['call', 'channel', 'board', 'canvas']))",
@@ -300,14 +314,20 @@ const linkAll: SchemaNode = {
       props: {
         variant: 'soft',
         size: 'sm',
-        label: 'Link all to space canvas',
-        disabled: { $: `count(${LINKABLE}) == 0` },
+        // A full read says so: what is linked is the first rows it gave, not the whole call.
+        label: {
+          $: `(${CALL_READ_FULL}) ? 'Link first ${CALL_READ_LIMIT} to space canvas' : 'Link all to space canvas'`,
+        },
+        disabled: { $: `!(${CALL_READY}) || count(${LINKABLE}) == 0` },
         onClick: {
           $invoke: 'weApp.content.linkToSpaceCanvas',
           args: [{ $: CANVAS_EXPR }, { $: LINKABLE }],
         },
       },
-      children: [{ type: 'we-icon', props: { name: 'link', slot: 'start' } }, 'Link all to space canvas'],
+      children: [
+        { type: 'we-icon', props: { name: 'link', slot: 'start' } },
+        { $: `(${CALL_READ_FULL}) ? 'Link first ${CALL_READ_LIMIT} to space canvas' : 'Link all to space canvas'` },
+      ],
     },
   },
 };
@@ -336,7 +356,7 @@ export const callEditing = {
     ...callEditingBase.onSelectionAction,
     {
       $if: {
-        condition: { $: "event.action == 'link'" },
+        condition: { $: `event.action == 'link' && (${CALL_READY_PROPOSALS})` },
         then: linkTo(
           `event.records.filter(r, !(r.recordId in ${UNCONFIRMED})).map(r, { id: r.recordId, entity: r.recordType })`,
         ),
@@ -354,8 +374,8 @@ export const callEditing = {
     ...callEditingBase.onNodeAction,
     {
       $if: {
-        condition: { $: "event.action == 'link'" },
-        then: linkTo('[{ id: event.recordId, entity: event.recordType }]'),
+        condition: { $: `event.action == 'link' && (${CALL_READY_PROPOSALS})` },
+        then: linkTo(`[{ id: event.recordId, entity: event.recordType }].filter(r, !(r.id in ${UNCONFIRMED}))`),
       },
     },
   ],
@@ -602,14 +622,14 @@ export const canvasPane: SchemaNode = {
     callFinds: {
       entity: { $: "recordTypes.interpretable.filter(k, k != 'Relationship')" },
       scope: { anchor: 'CollectionBlock', via: 'extracted', anchorId: { $: CALL_ID } },
-      limit: 300,
+      limit: CALL_READ_LIMIT,
       when: { $: `(${ON_CALL})` },
     },
     callPlaced: {
       entity: 'Placement',
       scope: { anchor: 'CollectionBlock', via: 'children', anchorId: { $: CALL_ID } },
       include: { node: true },
-      limit: 300,
+      limit: CALL_READ_LIMIT,
       when: { $: `(${ON_CALL})` },
     },
     // The canvases somebody made, for the bar to name the one on screen.
@@ -644,7 +664,8 @@ export const canvasPane: SchemaNode = {
             else: {
               type: 'Row',
               props: { gap: '100', ay: 'center' },
-              children: canvasUndoButtons(canvasUndo(ACTIVE, TREE_ON)),
+              // The call's canvas keeps its history under the call (`callEditing`), not under the space's.
+              children: canvasUndoButtons(canvasUndo({ $: `(${ON_CALL}) ? ${CALL_ID} : (${ACTIVE_EXPR})` }, TREE_ON)),
             },
           },
         },

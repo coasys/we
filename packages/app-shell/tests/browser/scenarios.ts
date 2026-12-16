@@ -4727,7 +4727,8 @@ const callUxStores = (params: Record<string, string>): Scenario['stores'] => ({
     firstScreenOpen: true,
   },
   recordStore: { interpretable: ['GoalBlock', 'TaskBlock', 'Question'] },
-  modules: { call: { callRecordId: '' }, transcribe: { unconfirmedIds: [] } },
+  // The call's suggestions have been read (none waiting): linking is held back until they are.
+  modules: { call: { callRecordId: '' }, transcribe: { unconfirmedIds: [], proposalsKnown: { 'call-1': true } } },
 });
 
 /** The Coasys tree with a finished call and the records its interpretation filed in the space. */

@@ -16,7 +16,8 @@ import { canvasPane } from './canvas.ts';
 import { groupRoutes } from './groups.ts';
 import { exportTranscriptButton, liveDot } from './marks.ts';
 import {
-  callCanvasPath,
+  CALL_CANVAS_PATH,
+  callCanvasQuery,
   CHANNEL,
   CHANNEL_EXPR,
   CHAT_COVERS,
@@ -450,6 +451,14 @@ export const callBarAside = (callId: string): SchemaNode[] => {
       },
     },
     {
+      // Not in the call: the page's middle is the transcript, with no drawer to carry the export.
+      type: '$if',
+      props: {
+        condition: { $: `modules.call.callRecordId != ${callId}` },
+        then: exportTranscriptButton(callId),
+      },
+    },
+    {
       // In the call only: for everybody else the page's middle already is the transcript.
       type: '$if',
       props: {
@@ -531,7 +540,14 @@ export const callBarAside = (callId: string): SchemaNode[] => {
       children: [
         {
           type: 'we-button',
-          props: { variant: 'soft', size: 'sm', onClick: navigateTo(callCanvasPath(callId)) },
+          props: {
+            variant: 'soft',
+            size: 'sm',
+            onClick: {
+              $invoke: 'navigation.navigate',
+              args: [{ $: CALL_CANVAS_PATH }, { $: callCanvasQuery(callId) }],
+            },
+          },
           children: [{ type: 'we-icon', props: { name: 'squares-four' } }, 'Canvas'],
         },
       ],
@@ -549,7 +565,7 @@ const toggleDrawer = (which: 'transcript' | 'interpretation'): SchemaProp => ({
 });
 
 /** The drawer's width when it first opens, and the narrowest and widest a drag or a key leaves it. */
-const DRAWER = { width: 400, min: 320, max: 800, step: 16 };
+const DRAWER = { width: 400, min: 320, max: 800, step: 16, share: 0.6 };
 
 /**
  * What the call page's drawer keeps: which one is open — 'transcript', 'interpretation', or '' for
@@ -564,8 +580,17 @@ export const DRAWER_STATE = {
   drawerFrom: { type: 'number', initial: DRAWER.width },
 } as const;
 
-/** The width as drawn: whatever was kept, held between the narrowest and widest. */
-const DRAWER_WIDTH = `max(${DRAWER.min}, min(${DRAWER.max}, local.drawerWidth))`;
+/**
+ * The most of the surface the drawer may take, so the stage beside it keeps room: a width kept on a wide
+ * window is still drawn whole on a narrow one rather than clipped by the page. Unmeasured (0) is no cap.
+ */
+const DRAWER_FIT = `(surface.width > 0 ? surface.width * ${DRAWER.share} : ${DRAWER.max})`;
+
+/**
+ * The width as drawn: whatever was kept, held between the narrowest and widest, and within what the
+ * surface can give. The kept width itself is not changed — it comes back when there is room.
+ */
+const DRAWER_WIDTH = `min(${DRAWER_FIT}, max(${DRAWER.min}, min(${DRAWER.max}, local.drawerWidth)))`;
 
 /**
  * The drawer's inner edge, which a drag or the arrow keys move: `we-resize-handle`, a separator the
@@ -586,12 +611,13 @@ const drawerEdge: SchemaNode = {
     zIndex: 'sticky',
     'aria-label': { $: "local.drawer == 'interpretation' ? 'Resize the interpretation' : 'Resize the transcript'" },
     'aria-valuenow': { $: DRAWER_WIDTH },
-    'aria-valuemin': DRAWER.min,
-    'aria-valuemax': DRAWER.max,
+    'aria-valuemin': { $: `min(${DRAWER_FIT}, ${DRAWER.min})` },
+    'aria-valuemax': { $: `min(${DRAWER_FIT}, ${DRAWER.max})` },
     onResizestart: { $setLocal: 'drawerFrom', value: { $: DRAWER_WIDTH } },
     onResize: {
       $setLocal: 'drawerWidth',
       value: { $: `max(${DRAWER.min}, min(${DRAWER.max}, local.drawerFrom - event.detail.delta))` },
+      // The kept width is the person's wish; what is drawn is held to the surface above (`DRAWER_WIDTH`).
     },
   },
 };

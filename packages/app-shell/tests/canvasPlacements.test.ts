@@ -111,4 +111,12 @@ describe('freeSpots', () => {
     expect(spots[3]).toEqual({ x: 720, y: 0 });
     expect(spots[4]).toEqual({ x: 0, y: 180 });
   });
+
+  it('clears a card resized taller, and starts at the left edge of a wider one', () => {
+    // A placement is its card's centre: a 400-tall card at y 0 reaches 200, so the next row's cards
+    // (140 tall, centred) start at 200 + 40 gutter + 70.
+    expect(freeSpots([{ x: 0, y: 0, height: 400 }], 1)).toEqual([{ x: 0, y: 310 }]);
+    // A 600-wide card centred at 300 starts at 0, so the first new card's centre is 100.
+    expect(freeSpots([{ x: 300, y: 0, width: 600 }], 1)).toEqual([{ x: 100, y: 180 }]);
+  });
 });

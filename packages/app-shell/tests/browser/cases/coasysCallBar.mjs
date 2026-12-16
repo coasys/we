@@ -1,12 +1,12 @@
 /**
- * A running call's bar: the Live badge beside Join, and no transcript export (that is the drawer's).
+ * A running call's bar: the Live badge beside Join, and the transcript export (the reader is not in the call, so the bar carries it).
  *
  * The badge was `md`, a size bigger than the `sm` Join pill beside it, which is what the eye compares
  * it with. An md badge also had no gap, so its dot touched the word. Measured rather than asserted from
  * props, because both are arithmetic a browser does: a badge's height is its size's component height
  * plus the theme's offset.
  */
-export const name = "a call's bar: Live as tall as Join, and no export";
+export const name = "a call's bar: Live as tall as Join, and one export";
 export const scenario = 'coasys:call-bar';
 export const widths = [900];
 
@@ -37,14 +37,14 @@ export async function check({ evaluate, partStyle, screenshot }) {
   const gap = await partStyle('we-badge', 'column-gap');
   if (!gap || gap === '0px' || gap === 'normal') problems.push(`no gap between the dot and Live (${gap})`);
 
-  // The export is not in the bar: it is in the transcript drawer's header, in one place.
+  // Not in the call, there is no drawer to hold the export, so the bar has it, once (in the call it is the drawer's).
   const exports = await evaluate(
     () =>
       [...document.querySelectorAll('we-button')].filter(
         (b) => b.getAttribute('label') === 'Export the transcript' || b.label === 'Export the transcript',
       ).length,
   );
-  if (exports !== 0) problems.push(`the bar still has ${exports} Export button(s); it belongs in the drawer`);
+  if (exports !== 1) problems.push(`the bar has ${exports} Export button(s), wanted one for a reader not in the call`);
 
   // The Interpretation button opens the call page's own drawer, and shuts it on a second press.
   const drawer = await evaluate(async () => {

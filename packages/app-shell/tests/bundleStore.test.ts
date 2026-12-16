@@ -75,6 +75,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       fillers?: SpaceFillers;
       /** Every workflow installed into a space, as the port was handed it. */
       installs?: WorkflowDefinition[];
+      /** What the space on screen already has: its record types and sections, and the flows it lists (null: not read yet). */
+      has?: { recordTypes: string[]; views: string[]; flows: string[] | null };
     } = {},
   ): BundleStore {
     let store!: BundleStore;
@@ -96,7 +98,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           prompts: createHostPrompts(reactivity),
           files,
           toasts: { success: (message) => toasts.push(message), error: (message) => toasts.push(message) },
-          workflowStore: { refreshWorkflows: async () => void refreshes.push('list') },
+          workflowStore: {
+            refreshWorkflows: async () => void refreshes.push('list'),
+            list: () => (options.has?.flows ?? []).map((name) => ({ name })) as never,
+            listLoaded: () => options.has?.flows != null,
+          },
           policyStore: {
             governance: () => Promise.resolve(null),
             mayOffer: (id, action) =>
@@ -149,10 +155,16 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             writeLibraryTheme: async (theme) => theme.id,
             deleteTheme: async () => {},
           },
-          shapeStore: { spaceDefined: () => [], addRecordTypes: async () => [] },
+          shapeStore: {
+            spaceDefined: () => (options.has?.recordTypes ?? []).map((name) => ({ name })) as never,
+            addRecordTypes: async () => [],
+          },
           spaceStore: {
             spaces,
-            spaceFeatures: () => ({}),
+            spaceFeatures: () =>
+              options.has
+                ? { [options.onScreen ?? '']: { views: options.has.views.map((id) => ({ id, enabled: true })) } }
+                : {},
             installedModules: () => [],
             setModuleInstalled: async () => {},
             setViewEnabled: async () => {},
@@ -248,6 +260,26 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(installs.map((flow) => flow.name)).toEqual(['Work']);
     expect(toasts.at(-1)).toContain('set up for “Project management”');
     expect(store.setUpPicker()).toBeNull();
+  });
+
+  // Set-up writes the flows after the types and before the sections, so a space that has the types and
+  // sections but not the flows was cut short, and the bundle is still on its add list.
+  it('keeps a bundle on the add list while its flows are missing from the space, and drops it once they are listed', () => {
+    const spaces = [{ id: 'space-1', name: 'Launch', avatar: '', kind: 'personal' as const }];
+    const base = { spaces, onScreen: 'space-1', mayInstall: { 'space-1': { offered: true, now: true } } };
+    const entry = mount(base)
+      .installed()
+      .find((b) => b.id === 'project-management')!;
+    const full = { recordTypes: entry.shapes, views: entry.views };
+    const addable = (flows: string[] | null) =>
+      mount({ ...base, has: { ...full, flows } })
+        .addableHere()
+        .some((b) => b.id === 'project-management');
+    expect(entry.flows).toEqual(['Work']);
+    expect(addable([])).toBe(true);
+    // Not judged before the list is read: the flows would look missing from every space opened.
+    expect(addable(null)).toBe(false);
+    expect(addable(entry.flows)).toBe(false);
   });
 
   it('offers nothing to add where the space’s rules do not let this agent set it up', () => {

@@ -290,4 +290,28 @@ describe('under a zoomed ancestor', () => {
     const el = await inside([]);
     expect(bubble(el).style.zoom).toBe('');
   });
+
+  it('follows the slot a tooltip is assigned to, so a zoom inside the host counts too', async () => {
+    // Zoom 2 on the outer host and 0.5 on the container around its slot: the tooltip draws at 1, so
+    // its bubble needs no compensation. Walking light-tree parents alone counted only the 2.
+    const host = document.createElement('div');
+    host.style.setProperty('zoom', '2');
+    const root = host.attachShadow({ mode: 'open' });
+    const container = document.createElement('div');
+    container.style.setProperty('zoom', '0.5');
+    container.appendChild(document.createElement('slot'));
+    root.appendChild(container);
+    document.body.appendChild(host);
+    const el = document.createElement('we-tooltip') as HTMLElement & {
+      updateComplete: Promise<unknown>;
+      open: boolean;
+    };
+    el.setAttribute('content', 'Edit Social DNA');
+    el.innerHTML = '<we-badge>x</we-badge>';
+    host.appendChild(el);
+    await el.updateComplete;
+    el.open = true;
+    await el.updateComplete;
+    expect(bubble(el).style.zoom).toBe('');
+  });
 });

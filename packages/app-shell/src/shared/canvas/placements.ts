@@ -58,15 +58,25 @@ export const spotOf = (row: Record<string, unknown>): Spot => ({ x: Number(row.x
 /** Cards in a row of newly linked ones, and the room one takes (a card is 200 × 140, plus a gutter). */
 const LINK_COLUMNS = 4;
 const LINK_STEP = { x: 240, y: 180 };
+const LINK_CARD = { width: 200, height: 140 };
 
 /**
  * Where `count` cards go when they are put on a canvas with no say in where: a grid starting under
  * everything already there, at the canvas's left edge, so none lands on a card somebody placed.
  */
 export function freeSpots(rows: readonly Record<string, unknown>[], count: number): Spot[] {
-  const placed = rows.map(spotOf);
-  const left = placed.length ? Math.min(...placed.map((spot) => spot.x)) : 0;
-  const top = placed.length ? Math.max(...placed.map((spot) => spot.y)) + LINK_STEP.y : 0;
+  // A placement is where its card's centre is, and the card is as big as it was resized to: the free row
+  // starts under the lowest bottom edge, and the grid at the leftmost left edge, whatever the sizes.
+  const extent = (row: Record<string, unknown>, field: 'width' | 'height', fallback: number) =>
+    Number(row[field]) > 0 ? Number(row[field]) : fallback;
+  const left = rows.length
+    ? Math.min(...rows.map((row) => spotOf(row).x - extent(row, 'width', LINK_CARD.width) / 2)) + LINK_CARD.width / 2
+    : 0;
+  const top = rows.length
+    ? Math.max(...rows.map((row) => spotOf(row).y + extent(row, 'height', LINK_CARD.height) / 2)) +
+      LINK_STEP.y -
+      LINK_CARD.height / 2
+    : 0;
   return Array.from({ length: count }, (_, i) => ({
     x: left + (i % LINK_COLUMNS) * LINK_STEP.x,
     y: top + Math.floor(i / LINK_COLUMNS) * LINK_STEP.y,

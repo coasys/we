@@ -171,11 +171,14 @@ export const callPath = (idExpr: string, drawer?: string): string =>
   `navigation.spacePath + '/record/CollectionBlock?kind=call&id=' + (${idExpr}) + '&call=' + (${idExpr})${drawer ? ` + '&drawer=' + (${drawer})` : ''}`;
 
 /**
- * A call's canvas, by the call's id — for a call that has ended as well as one running. `canvas=call`
- * says which canvas; `call` (the parameter every call-reading part already follows) says which call.
+ * A call's canvas, by the call's id — for a call that has ended as well as one running: the canvas page
+ * (`CALL_CANVAS_PATH`) with the query `callCanvasQuery` says. `canvas=call` says which canvas; `call` (the
+ * parameter every call-reading part already follows) says which call.
  */
-export const callCanvasPath = (idExpr: string): string =>
-  `navigation.spacePath + '/canvas?canvas=call&call=' + (${idExpr})`;
+export const CALL_CANVAS_PATH = `navigation.spacePath + '/canvas'`;
+
+/** The navigation options for `CALL_CANVAS_PATH`: a query object, so the id is encoded (`urn:call:a+b` stays itself). */
+export const callCanvasQuery = (idExpr: string): string => `{ query: { canvas: 'call', call: ${idExpr} } }`;
 
 /** A person's address: their profile, drawn as the view. */
 export const personPath = (didExpr: string): string => `navigation.spacePath + '/person?did=' + (${didExpr})`;

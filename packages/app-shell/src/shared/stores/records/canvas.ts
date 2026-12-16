@@ -207,7 +207,8 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
    * Put records on a canvas as well as where they are — "link", never "move": a record can sit on several
    * canvases and nothing is taken off the one it comes from. Each goes at the next free spot, one write
    * (`core.placeCards`). One the canvas already draws is left where it is, which is why this reads the
-   * canvas's placements first rather than handing every record to the operation, which would move it.
+   * canvas's placements first, for where the new ones go, and asks the operation to add only: it leaves a
+   * placement it finds as it is.
    * Says what it did in a toast, and answers with how many it put there.
    */
   async function linkToSpaceCanvas(canvas: string, records: { id: string; entity: string }[]): Promise<number> {
@@ -227,15 +228,23 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
         return 0;
       }
       const spots = freeSpots(rows, fresh.length);
-      await runOp(
+      // `onlyNew`: the operation leaves a card already placed where it is, as it finds the canvas when it runs
+      // — a peer may have placed one since the read above — and says how many it added.
+      const { added } = await runOp<{ added: number }>(
         'core.placeCards',
-        { canvas, cards: fresh.map((record, i) => ({ node: record.id, nodeType: record.entity, ...spots[i] })) },
+        {
+          canvas,
+          onlyNew: true,
+          cards: fresh.map((record, i) => ({ node: record.id, nodeType: record.entity, ...spots[i] })),
+        },
         dataset.handle,
       );
-      toasts.success(
-        fresh.length === 1 ? 'Linked 1 card to the space canvas' : `Linked ${fresh.length} cards to the space canvas`,
-      );
-      return fresh.length;
+      if (!added) {
+        toasts.info('Those are already on the space canvas.');
+        return 0;
+      }
+      toasts.success(added === 1 ? 'Linked 1 card to the space canvas' : `Linked ${added} cards to the space canvas`);
+      return added;
     } catch (error) {
       console.error('RecordStore: linking records to a canvas failed', error);
       toasts.error('Could not link those to the space canvas.');

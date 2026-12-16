@@ -5574,6 +5574,11 @@ export const contextData: ContextData = {
           doc: 'Suggestions staged on one conversation, by record id — read as proposalsFor[id].',
         },
         {
+          name: 'proposalsKnown',
+          kind: 'state',
+          doc: 'Whether what is staged on one conversation has been read, by record id — read as proposalsKnown[id].',
+        },
+        {
           name: 'readTranscriptFromStart',
           kind: 'action',
           doc: 'Shows the beginning of the transcript, to be read forwards.',
@@ -7167,7 +7172,7 @@ export const contextData: ContextData = {
     {
       name: 'core.placeCards',
       description:
-        'Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed.',
+        'Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed. With onlyNew a card already placed is left alone. Answers { added }: how many cards had no placement and were given one.',
       params: {
         canvas: { type: 'string', required: true, description: 'The canvas.' },
         cards: {
@@ -7175,8 +7180,13 @@ export const contextData: ContextData = {
           required: true,
           description: 'Each { node, nodeType, x, y }: the record, its entity, and where it now sits.',
         },
+        onlyNew: {
+          type: 'boolean',
+          description:
+            'Leave a card the canvas already draws where it is, rather than moving it: add the missing ones.',
+        },
       },
-      returns: false,
+      returns: true,
       effects: {
         entities: { CollectionBlock: ['add:children'], Placement: ['create', 'deleteDuplicate', 'edit'] },
         categories: {},

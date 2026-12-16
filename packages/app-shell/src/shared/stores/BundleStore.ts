@@ -326,7 +326,7 @@ export interface BundleStoreDeps {
    * Read again after a space on screen is set up, so the flows an app brought are in the list the
    * sidebar and the pickers read: the list is read when a space is entered, not when one is written.
    */
-  workflowStore: Pick<WorkflowStore, 'refreshWorkflows'>;
+  workflowStore: Pick<WorkflowStore, 'refreshWorkflows' | 'list' | 'listLoaded'>;
   /** Where the boot snapshot is kept, and the clock an install is dated by. */
   platform: Pick<PlatformPort, 'storage' | 'now' | 'images'>;
   /** The host's safety prompts, where an app read from a file waits for a person's answer. */
@@ -486,7 +486,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
    * switches them on last; the space on screen also has its record types checked, which are loaded
    * for it and for no other.
    */
-  const isSetUpIn = (source: Pick<SetUpSource, 'recordTypes' | 'views'>, spaceId: string) => {
+  const isSetUpIn = (source: Pick<SetUpSource, 'recordTypes' | 'views' | 'workflows'>, spaceId: string) => {
     const row = spacesYouMaySetUp().find((r) => r.id === spaceId);
     if (!row) return false;
     const views = spaceStore.spaceFeatures()[row.id]?.views ?? [];
@@ -494,7 +494,12 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     if (!source.views.every((id) => enabled.has(id))) return false;
     if (spaceId !== datasetStore.currentDataset()?.id) return source.views.length > 0;
     const shapes = new Set(shapeStore.spaceDefined().map((shape) => shape.name));
-    return source.recordTypes.every((type) => shapes.has(type.name));
+    if (!source.recordTypes.every((type) => shapes.has(type.name))) return false;
+    // Its flows too, which set-up writes after the types and before the sections: a bundle with neither
+    // types nor sections has nothing else to show it was done. Not judged until the list has been read.
+    if (!source.workflows.length || !deps.workflowStore.listLoaded()) return true;
+    const flows = new Set(deps.workflowStore.list().map((flow) => flow.name));
+    return source.workflows.every((workflow) => flows.has(workflow.name));
   };
 
   const setUpState = (source: SetUpSource): InstalledBundleView['setUp'] => {

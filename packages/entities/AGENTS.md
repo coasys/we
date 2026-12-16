@@ -705,9 +705,9 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: adds to CollectionBlock.children; creates a Placement; deletes duplicates of a Placement; edits a Placement (may write many records in one call)
 
-- ops.core.placeCards — Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed.
-  Params: canvas: string (required) — The canvas.; cards: list (required) — Each { node, nodeType, x, y }: the record, its entity, and where it now sits.
-  Returns: nothing
+- ops.core.placeCards — Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed. With onlyNew a card already placed is left alone. Answers { added }: how many cards had no placement and were given one.
+  Params: canvas: string (required) — The canvas.; cards: list (required) — Each { node, nodeType, x, y }: the record, its entity, and where it now sits.; onlyNew: boolean — Leave a card the canvas already draws where it is, rather than moving it: add the missing ones.
+  Returns: a value, read in onSuccess as result
   Writes: adds to CollectionBlock.children; creates a Placement; deletes duplicates of a Placement; edits a Placement (may write many records in one call)
 
 - ops.core.placeView — Put a view in the space’s Space list at a position, or move it there if it is already listed — for every member. Without a position it goes last.

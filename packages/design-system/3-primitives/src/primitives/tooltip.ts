@@ -335,7 +335,8 @@ export default class Tooltip extends LayoutElement {
    * hint does, rather than at the sidebar's.
    *
    * Computed zoom is each element's own value (it does not accumulate), so the effective one is the
-   * product up the composed tree. The bubble's own is cleared first so it is not counted.
+   * product up the composed tree — through the slot a slotted element is assigned to, and out of a shadow
+   * root by its host. The bubble's own is cleared first so it is not counted.
    */
   private neutraliseZoom() {
     this.tooltipEl.style.zoom = '';
@@ -347,7 +348,11 @@ export default class Tooltip extends LayoutElement {
         const own = value.endsWith('%') ? parseFloat(value) / 100 : parseFloat(value);
         if (own > 0) zoom *= own;
       }
-      node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
+      // Composed ancestry: a slotted element is drawn inside its slot, so what zooms the slot zooms it.
+      node =
+        (node instanceof Element ? node.assignedSlot : null) ??
+        node.parentNode ??
+        (node instanceof ShadowRoot ? node.host : null);
     }
     if (Math.abs(zoom - 1) > 0.001) this.tooltipEl.style.zoom = String(1 / zoom);
   }
