@@ -1,6 +1,6 @@
 /**
  * The renderer's own functions: the form-state readers — `error()`, `valid()`, `touched()`,
- * `formValid()` — `answered()` and `formatJson()`, registered into the expression library by every
+ * `formValid()` — `answered()`, `formatJson()` and `spanningForest()`, registered into the expression library by every
  * renderer.
  *
  * They are not the expression language's core. The form readers answer the renderer's form state,
@@ -19,6 +19,7 @@
 import { defineFunction } from '@we/expressions';
 
 import type { LocalMetaMap } from './propResolvers/local';
+import { spanningForest } from './spanningForest';
 import type { ValidationRule } from './types';
 import { validateField } from './validation';
 
@@ -125,6 +126,15 @@ export function defineRendererFunctions(): void {
     doc: 'A JSON string indented for reading, or the text unchanged when it will not parse, which is the case worth showing rather than swallowing. Options: text. For displaying a stored blob (an extraction pass\u2019s prompt and response); a template has no JSON.stringify of its own.',
     example: 'formatJson({ text: pass.prompt })',
     impl: ([options]) => formatJson(options),
+  });
+
+  defineFunction({
+    name: 'spanningForest',
+    category: 'list',
+    params: ['cards', 'links'],
+    doc: "One tree out of connections, deciding which card sits under which. `cards` are records with an `id`; `links` are connections (`source`, `target`, `relationshipTypeId`, `createdAt`, `id`). Only a link with no `relationshipTypeId` between two given cards counts, and it puts `target` under `source`. Oldest link first: a link makes a card's parent only when the card has none yet and it closes no cycle, so a newer link never moves a placed card. Every other such link is a reference. Answers { roots, children, references, descendants, cards }: ids, except `cards`, which maps each id to its record; `children[id]`, `references[id]` and `descendants[id]` are absent for a card with none. A card with no such link is not in it. Anything that is not a list reads as [].",
+    example: 'spanningForest(local.cards, local.links).children[card.id] ?? []',
+    impl: ([cards, links]) => spanningForest(cards, links),
   });
 }
 

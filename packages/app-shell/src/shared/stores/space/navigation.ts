@@ -24,6 +24,7 @@ import { moduleRegistry } from '../../registries/moduleRegistry';
 import { landmarksByName, readSpaceLandmarks } from '../../spaceLandmarks';
 import { relationId, spaceRowQuery } from '../../spaceSync';
 import { canonicalSpaceId } from '../DatasetStore';
+import { queryString } from '../routerState';
 import type { RouteStore } from '../RouteStore';
 import type { ShellStore } from '../ShellStore';
 import type { SpaceStore } from '../SpaceStore';
@@ -554,7 +555,10 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       const segs = routeStore.segments();
       const space = datasetUri ? sharedIdOf(datasetUri) : segs[0] === 'space' ? (segs[1] ?? '') : '';
       if (!space) return;
-      void navigateToSpace(space, `record/CollectionBlock?kind=call&id=${recordId}&call=${recordId}`);
+      void navigateToSpace(
+        space,
+        `record/CollectionBlock?${queryString({ kind: 'call', id: recordId, call: recordId })}`,
+      );
     },
     /*
       A module's part, on the page of this space that draws it: the template as written, and the
