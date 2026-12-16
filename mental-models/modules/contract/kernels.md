@@ -8,7 +8,7 @@ A **kernel** is a host capability that a module asks for by name in `manifest.re
 
 <details><summary>How it works</summary>
 
-`KERNEL_NAMES` lists 13 kernels:
+`KERNEL_NAMES` lists 14 kernels:
 
 | Kernel           | Type                   | What it gives                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ---------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -25,6 +25,7 @@ A **kernel** is a host capability that a module asks for by name in `manifest.re
 | `interpretation` | `InterpretationKernel` | Extraction passes over a collection, and their proposals ([Interpretation](../bundled/transcription/interpretation.md)).                                                                                                                                                                                                                                                                                              |
 | `secrets`        | `SecretsKernel`        | `get(key)` for this module's `secret` settings.                                                                                                                                                                                                                                                                                                                                                                       |
 | `clocks`         | `ClocksKernel`         | `clock(id)`: a named clock from `@we/clock`, shared with `clockStore` and the globe.                                                                                                                                                                                                                                                                                                                                  |
+| `files`          | `FilesKernel`          | `store(file, target)` and `fetch(address, target)`: files kept with the space's records.                                                                                                                                                                                                                                                                                                                              |
 
 The host implements the kernels in [Host kernels](../registry/host-kernels.md). A test passes fakes ([Module testing](testing.md)).
 

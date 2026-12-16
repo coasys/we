@@ -1,6 +1,6 @@
 # Providers
 
-`PlatformProvider` is the outermost component that a target renders. It takes the seed, the platform adapter and the backend connector, registers what the seed names, and gives the platform and the connector to every component below it. `App` then mounts `BootController`, which composes the stores once with `composeStores` and gives them to the components below it.
+`PlatformProvider` is the outermost component of a session. [`BaseBoot`](before-session.md) renders it once a connection is chosen. It takes the seed, the platform adapter and the backend connector, registers what the seed names, and gives the platform and the connector to every component below it. `App` then mounts `BootController`, which composes the stores once with `composeStores` and gives them to the components below it.
 
 **Why:** `PlatformProvider` reads its three props once (`untrack`). A target cannot change them after the first render, so every store reads one platform and one connector for the life of the page. `composeStores` is framework-neutral, so a host on another framework calls the same composition and writes its own binding over the result (`BootController.tsx`).
 

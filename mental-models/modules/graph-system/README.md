@@ -20,7 +20,7 @@ The graph system draws a graph that is explored lazily: each kind of node knows 
 | `@we/graph-protocol`  | Contracts only: addresses, expanders, layouts, renderers, behaviours, style rules, the spec.               | nothing                      |
 | `@we/graph-core`      | The engine: store, expansion state, viewport, spatial index, styles, behaviours. No framework, no backend. | protocol                     |
 | `@we/graph-expanders` | The first-party expanders and seed sources.                                                                | protocol                     |
-| `@we/graph-layouts`   | `force` (over d3-force), `tree`, `forest`, `radial`, `grid`, `manual`.                                     | protocol, d3-force           |
+| `@we/graph-layouts`   | `force` (over d3-force), `tree`, `forest`, `matrix`, `radial`, `grid`, `manual`, `bands`.                  | protocol, d3-force           |
 | `@we/graph-solid`     | The Solid adapter: DOM nodes, SVG edges, pointer events.                                                   | core, expanders, layouts     |
 | `@we/module-graph`    | The feature module: fragments that a template can place, and the plugin catalogue.                         | module-shared, schema-shared |
 

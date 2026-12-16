@@ -1,6 +1,6 @@
 # Persistence
 
-Persistence writes a composition as records and reads it back. `writePost` saves a new composition through the declared operation `core.createPost`, `reconcileBlocks` saves an edit, and `loadBlocks` rebuilds a composition from its records. A collection's `mode` (`document`, `feed` or `collaborative`) controls which of these may write to it.
+Persistence writes a composition as records and reads it back. `writePost` saves a new composition through the declared operation `core.createPost`, the composer saves an edit through `core.updatePost`, `reconcileBlocks` applies a whole document to a stored one, and `loadBlocks` rebuilds a composition from its records. A collection's `mode` (`document`, `feed` or `collaborative`) controls which of these may write to it.
 
 **Why:** An edit computes its removals against the keys that the author loaded (`document.base`), so a block that another agent added in the meantime is kept. `reconcileBlocks` refuses a `feed` collection, because in a container that many agents write to, a removal pass would delete every message that the editor's document does not name (`reconcileBlocks` comment).
 
@@ -12,7 +12,7 @@ Persistence writes a composition as records and reads it back. `writePost` saves
 
 | Mode            | Who writes                                                               | Write path                                                |
 | --------------- | ------------------------------------------------------------------------ | --------------------------------------------------------- |
-| `document`      | One agent authors one artifact: a post, a reply, a message.              | `writePost`, then `reconcileBlocks`.                      |
+| `document`      | One agent authors one artifact: a post, a reply, a message.              | `writePost`, then `core.updatePost`.                      |
 | `feed`          | Many agents append: a channel, a board, a call record. No `editorState`. | Append: one record for each new child.                    |
 | `collaborative` | Many agents edit one artifact in one live session.                       | A save writes the merged session document to the records. |
 
@@ -29,7 +29,7 @@ Persistence writes a composition as records and reads it back. `writePost` saves
 
 `flattenBlocks` is a kernel: data in, data out, with recorded vectors (`vectors/flattenBlocks.json`), so another host plans the same ids.
 
-**Edit** (`reconcileBlocks(dataset, root, document)`): updates the blocks whose `_key` is still there, creates the others, and removes only what was in `base` and is now absent.
+**Edit** (`preparePostEdit`, which calculates the arguments of `core.updatePost` with the kernel `planPostEdit`; `reconcileBlocks` has the same rules for a direct write): updates the blocks whose `_key` is still there, creates the others, and removes only what was in `base` and is now absent.
 
 **Load:** `decodeEditorState(blob)` reads the blob. `loadBlocks(dataset, rootId)` rebuilds the composition from `children` when the root has no blob (for example a call record) or when the blob is behind the records.
 
@@ -39,7 +39,7 @@ Other functions: `createBlock` (one block as its own record, with an optional `a
 
 <details><summary>Where in the code</summary>
 
-- [packages/block-system/shared/src/serialization.ts](../../../packages/block-system/shared/src/serialization.ts): `planPost`, `writePost`, `WritePostOptions`, `reconcileBlocks`, `loadBlocks`, `childrenToBlocks`, `copyableContent`.
+- [packages/block-system/shared/src/serialization.ts](../../../packages/block-system/shared/src/serialization.ts): `planPost`, `writePost`, `WritePostOptions`, `preparePostEdit`, `reconcileBlocks`, `loadBlocks`, `childrenToBlocks`, `copyableContent`.
 - [packages/block-system/shared/src/kernels/flattenBlocks.ts](../../../packages/block-system/shared/src/kernels/flattenBlocks.ts): `flattenBlocks`, with its vectors.
 - [packages/entities/src/manifest/operations/content.ts](../../../packages/entities/src/manifest/operations/content.ts): the `createPost` operation. The format: [docs/spec/operations/](../../../docs/spec/operations/README.md).
 - [packages/block-system/shared/src/modes.ts](../../../packages/block-system/shared/src/modes.ts): `CollectionMode`, `isCollectionMode`, `isReconcilable`.

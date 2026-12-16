@@ -9,9 +9,9 @@ A **clock** (`@we/clock`) is a moment that something shows, plus the playback th
 <details><summary>How it works</summary>
 
 1. `ClockRegistry.get(id)` makes a clock the first time its name is asked for and keeps it. A name says what is played (`"events"`, `call:<id>`), not where.
-2. `ClockState` has `at`, `from`, `to`, `playing`, `speed`, `duration`, `rate`, `loop` and `driven`. `at` is `null` until a seek or a play, and `null` means "show everything".
+2. `ClockState` has `at`, `from`, `to`, `playing`, `speed`, `duration`, `rate`, `loop`, `driven`, `viewFrom` and `viewTo` (the range in view). `at` is `null` until a seek or a play, and `null` means "show everything".
 3. `contribute(key, extent)` adds a follower's span; the range is the union, until `configure` sets one. `drive(read)` takes the moment from outside, for example a video position.
-4. While it plays, a clock moves every animation frame and tells listeners with cause `'tick'`. Every other change has cause `'change'`. `throttle(clock, ms, cb)` listens at a lower rate but hears every `'change'` at once.
+4. While it plays, a clock moves every animation frame and tells listeners with cause `'tick'`. A change of the range in view has cause `'view'`. Every other change has cause `'change'`. `throttle(clock, ms, cb)` listens at a lower rate but hears every `'change'` at once.
 5. `ClockStore` subscribes through `throttle` at 200 ms. Its `ClockView` adds `atIso`, `fromIso`, `toIso`, `atLabel`, `ticks`, `progress` and `canPlay`, because a schema has no dates. Its actions are `play`, `pause`, `toggle`, `seek`, `seekProgress`, `setSpeed`, `setLoop` and `configure`.
 
 `composeStores` makes the registry on the platform's frames (`createAppClocks`) and lends it (`provideAppClocks`). Templates (through `clockStore`), modules (through the `clocks` kernel, [Kernels](../../modules/contract/kernels.md)) and the globe (through its `clocks` prop, [Globe](../../modules/bundled/space-tools/globe.md)) use it.

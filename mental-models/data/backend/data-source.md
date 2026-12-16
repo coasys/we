@@ -13,8 +13,9 @@ The **data source** is the part of the contract that the schema renderer reads d
 3. `$queryAdapter` turns the query into the `QueryOptions` this backend reads ([Query planning](queries.md)).
 4. `EntityClass.query` returns a `LiveQuery<Page<T>>`. `Page` holds `results` and an optional `totalCount`.
 5. A `LiveQuery` has `first`, `getSnapshot`, `subscribe` and `dispose`. A `Snapshot` has `status` (`loading`, `ready`, `error`), `data`, `error` and `initial`. The snapshot object changes only when the result or the status changes.
-6. The host adds its own bindings beside the adapter's, such as `$onError`, which shows a failure as a toast.
-7. The host wraps the data bindings with `withPredictedReads`, so every `$query` draws this agent's [predictions](../entities/operations/predictions.md).
+6. Live reads go through the backend's `livePool`, so a template and a store that ask the same question share one subscription.
+7. The host adds its own bindings beside the adapter's, such as `$onError`, which shows a failure as a toast.
+8. The host wraps the data bindings with `withPredictedReads`, so every `$query` draws this agent's [predictions](../entities/operations/predictions.md).
 
 `createLiveQuery`, `combineLiveQueries` and `mapLiveQuery` build, merge and transform live queries. How the renderer uses these bindings belongs to [Renderer](../../interface/renderer/README.md) and [Queries](../../interface/renderer/queries.md).
 
@@ -22,8 +23,9 @@ The **data source** is the part of the contract that the schema renderer reads d
 
 <details><summary>Where in the code</summary>
 
-- [packages/backend-system/shared/src/dataSource.ts](../../../packages/backend-system/shared/src/dataSource.ts): `DatasetHandle`, `QueryOptions`, `EntityClass`, `DataSource`, `QueryAdapter`, `RendererDataBindings`, `RENDERER_BINDING_NAMES`.
-- [packages/backend-system/shared/src/liveQuery.ts](../../../packages/backend-system/shared/src/liveQuery.ts): `LiveQuery`, `Snapshot`, `Page`, `createLiveQuery`, `combineLiveQueries`, `mapLiveQuery`.
+- [packages/backend-system/shared/src/dataSource.ts](../../../packages/backend-system/shared/src/dataSource.ts): `DatasetHandle`, `EntityClass`, `DataSource`, `RendererDataBindings`, `RENDERER_BINDING_NAMES`.
+- [packages/query/src/queryAdapter.ts](../../../packages/query/src/queryAdapter.ts): `QueryOptions`, `QueryAdapter`.
+- [packages/query/src/liveQuery.ts](../../../packages/query/src/liveQuery.ts): `LiveQuery`, `Snapshot`, `Page`, `createLiveQuery`, `combineLiveQueries`, `mapLiveQuery`.
 - [packages/backend-system/shared/src/backendPorts.ts](../../../packages/backend-system/shared/src/backendPorts.ts): `DataBindingDeps`.
 - [packages/backend-system/ad4m/src/ad4mAdapter.ts](../../../packages/backend-system/ad4m/src/ad4mAdapter.ts): `createAd4mDataBindings`.
 - [packages/app-shell/src/frameworks/solid/providers/TemplateProvider.tsx](../../../packages/app-shell/src/frameworks/solid/providers/TemplateProvider.tsx): where the host calls `dataBindings`.

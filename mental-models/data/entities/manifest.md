@@ -19,6 +19,7 @@ The **manifest** is the neutral declaration of WE's entities: an `EntityManifest
 | `properties`           | scalar fields (`PropertySchema`: `type`, `required`, `format: 'file'`, …)          |
 | `relations`            | `RelationSchema`: `target`, `cardinality`, `predicate`, `reverseOf`, `containment` |
 | `blockable`            | the entity is a block and can be composed into documents                           |
+| `appendOnly`           | a record of the entity is created and then never edited or deleted                 |
 | `extractable`          | the entity is eligible as an interpretation target                                 |
 | `authoring`, `display` | the fields a generated form offers, and how a record is summarised                 |
 

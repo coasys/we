@@ -23,8 +23,8 @@ activeModules = (enabled ∩ installed − muted)  ∪  (agent-scoped modules th
 
 An **agent-scoped module** (`manifest.scope: 'agent'`, such as notes and Pocket) skips the community layer. It is active wherever the agent is, also outside a space.
 
-- **Chrome gate:** `gateOnSpace` wraps each slot and panel frame in `$if` with the condition `'<id>' in spaceStore.activeModules`. If the module declares `holds`, the condition is `… || modules.<id>.<holds>`, so the call's chrome stays while the agent walks into a space that does not enable calls.
-- **Rail:** `spaceStore.moduleLaunchers` has, for each active module, one entry per panel with an `icon` (its label becomes `activeLabel` while open, and `busy` comes from `busyWhen`), then the module's own `launchers`. An entry with `availableWhen` false is left out. The key order of the generated registry, which is the seed's order, is the rail's order.
+- **Chrome gate:** `gateOnSpace` wraps each slot and panel frame in `$if` with the condition `'<id>' in weApp.spaces.activeModules`. If the module declares `holds`, the condition is `… || modules.<id>.<holds>`, so the call's chrome stays while the agent walks into a space that does not enable calls.
+- **Rail:** `spaceStore.moduleLaunchers`, which a template reads as `shell.moduleLaunchers`, has, for each active module, one entry per panel with an `icon` (its label becomes `activeLabel` while open, and `busy` comes from `busyWhen`), then the module's own `launchers`. An entry with `availableWhen` false is left out. The key order of the generated registry, which is the seed's order, is the rail's order.
 - **Settings:** `moduleInstallSettings` lists every registered module for the agent layer, with its `capabilitiesOf` list. A `capability` module has no switch. The space settings show only community-decided modules.
 
 </details>

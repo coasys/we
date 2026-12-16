@@ -23,6 +23,7 @@ An **adapter** implements the [backend contract](../backend/README.md) for one b
 | ephemeral      | `createAd4mEphemeralPort`                                                              | `createInMemoryEphemeralPort`                      |
 | shapes         | `createAd4mShapeStore` (SHACL)                                                         | `createJsonShapeStore` (`Shape` records)           |
 | transactions   | `runAd4mTransaction`                                                                   | `runInMemoryTransaction`                           |
+| space rules    | `enforcesSpaceRules` is not set                                                        | `enforcesSpaceRules` is set                        |
 
 The host picks the adapter through its [backend connector](../../hosts/platform/backend-connector.md).
 

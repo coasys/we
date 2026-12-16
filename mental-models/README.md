@@ -9,7 +9,7 @@ This folder holds the mental models of this repository: a high-level expression 
 ## Parts
 
 - [Interface](interface/README.md): what a person sees — schemas, templates, the design system and the editor.
-- [Modules](modules/README.md): what extends WE — feature modules, blocks, the graph system and the seed.
+- [Modules](modules/README.md): what extends WE — feature modules, blocks, the graph system, charts and the seed.
 - [Data](data/README.md): what WE stores and how it reaches it — entities, the backend contract, stores and spaces.
 - [Hosts](hosts/README.md): what runs WE and how it starts — the targets, boot, identity custody, AI and the development hosts.
 
@@ -21,7 +21,7 @@ Terms: [Glossary](GLOSSARY.md).
  we-seed.json (seed) ── modules, templates, themes, apps ─────────┐
    │                                                              │ [Modules] contribute
    ▼                                                              ▼
- target: web │ Electron │ Tauri │ preview          [Hosts]   feature modules, blocks,
+ target: web │ Electron │ Tauri │ phone │ preview  [Hosts]   feature modules, blocks,
    │ platform adapter + backend connector                     graph plugins, elements
    ▼                                                              │
  app shell: PlatformProvider ─► App ─► BootController ◄───────────┘
@@ -33,7 +33,7 @@ Terms: [Glossary](GLOSSARY.md).
  DOM                          backend contract: DataSource, ports   [Data]
                                             │ @we/backend-ad4m
                                             ▼
-                              AD4M executor (local or through ad4m-connect)
+                              AD4M executor (on this computer or elsewhere)
 ```
 
 1. A target starts the [app shell](hosts/boot/README.md) with the seed, its platform adapter and its backend connector.
@@ -45,17 +45,18 @@ Terms: [Glossary](GLOSSARY.md).
 
 <details><summary>Where in the code</summary>
 
-- [apps/](../apps/): the targets (web, Electron, Tauri), the preview host and the playgrounds.
+- [apps/](../apps/): the targets (web, Electron, Tauri, the phone app), the preview host and the playgrounds.
 - [packages/app-shell/](../packages/app-shell/): the app shell, its stores and registries.
 - [packages/reactivity-system/](../packages/reactivity-system/): the reactivity port that the stores are written against, and its Solid implementation.
 - [packages/schema-system/](../packages/schema-system/), [packages/design-system/](../packages/design-system/), [packages/templates/](../packages/templates/), [packages/editor/](../packages/editor/): schemas and their expression language (`schema-system/expressions`), components, templates and the editor.
-- [packages/module-system/](../packages/module-system/), [packages/block-system/](../packages/block-system/), [packages/graph-system/](../packages/graph-system/): modules, blocks and the graph engine.
+- [packages/module-system/](../packages/module-system/), [packages/block-system/](../packages/block-system/), [packages/graph-system/](../packages/graph-system/), [packages/vis-system/](../packages/vis-system/): modules, blocks, the graph engine and charts.
 - [packages/entities/](../packages/entities/), [packages/backend-system/](../packages/backend-system/): the entities and the backend contract with its adapters.
-- [packages/](../packages/): the other packages, among them `ai-context`, `agent-tools`, `identity-window`, `cli`, `e2e` and `csp`.
-- [crates/custody/](../crates/custody/): the desktop custody service.
-- [we-seed.json](../we-seed.json), [seed-examples/](../seed-examples/), [bundles/](../bundles/): the default seed, example seeds and app bundles.
+- [packages/query/](../packages/query/): the query IR, its compiler and its planner.
+- [packages/](../packages/): the other packages, among them `ai-context`, `agent-tools`, `identity-window`, `cli`, `e2e`, `calendar` and `csp`.
+- [we-seed.json](../we-seed.json), [seeds/](../seeds/), [seed-examples/](../seed-examples/): the default seed, the seed of another deployment, and example seeds.
+- [bundles/](../bundles/): the folder that the build writes the app bundles to, and the pictures of the examples.
 - [scripts/](../scripts/): workspace scripts (seed validation, the executor download, the neutral-store check, `pnpm e2e`).
-- [docs/](../docs/): the architecture docs and the guides; [docs/spec/](../docs/spec/README.md): the specifications of templates, declared operations and capability profiles; [VISION.md](../VISION.md): the reasons for WE.
+- [docs/](../docs/): the architecture docs and the guides; [docs/spec/](../docs/spec/README.md): the specifications of templates, queries, declared operations, host contracts, workflows and policy; [VISION.md](../VISION.md): the reasons for WE.
 
 </details>
 
@@ -78,6 +79,7 @@ Terms: [Glossary](GLOSSARY.md).
     - [Templates](interface/templates/README.md)
       - [Fragments](interface/templates/fragments.md)
       - [Views](interface/templates/views.md)
+      - [View slots and record pages](interface/templates/view-slots.md)
       - [Bundles](interface/templates/bundles.md)
       - [Template tiers](interface/templates/tiers.md)
       - [Editor](interface/templates/editor.md)
@@ -115,6 +117,7 @@ Terms: [Glossary](GLOSSARY.md).
         - [Interpretation](modules/bundled/transcription/interpretation.md)
       - [Feed](modules/bundled/feed.md)
       - [Personal modules](modules/bundled/personal.md)
+      - [Capture](modules/bundled/capture.md)
       - [Space tools](modules/bundled/space-tools/README.md)
         - [Polls](modules/bundled/space-tools/polls.md)
         - [Globe](modules/bundled/space-tools/globe.md)
@@ -127,6 +130,7 @@ Terms: [Glossary](GLOSSARY.md).
       - [Engine](modules/graph-system/engine.md)
       - [Plugins](modules/graph-system/plugins.md)
       - [View](modules/graph-system/view.md)
+    - [Visualisation](modules/visualisation.md)
   - [Data](data/README.md)
     - [Entities](data/entities/README.md)
       - [Manifest](data/entities/manifest.md)
@@ -135,6 +139,7 @@ Terms: [Glossary](GLOSSARY.md).
       - [Relations](data/entities/relations.md)
       - [Declared operations](data/entities/operations/README.md)
         - [Runner](data/entities/operations/runner.md)
+        - [Agreement](data/entities/operations/agreement.md)
         - [Effects](data/entities/operations/effects.md)
         - [Predictions](data/entities/operations/predictions.md)
         - [Optimism](data/entities/operations/optimism.md)
@@ -144,6 +149,7 @@ Terms: [Glossary](GLOSSARY.md).
       - [Schemas](data/backend/schemas.md)
       - [Query planning](data/backend/queries.md)
       - [Ephemeral and presence](data/backend/ephemeral.md)
+      - [Workflows](data/backend/workflows.md)
     - [Adapters](data/adapters/README.md)
       - [AD4M adapter](data/adapters/ad4m.md)
       - [In-memory adapter](data/adapters/inmemory.md)
@@ -160,17 +166,19 @@ Terms: [Glossary](GLOSSARY.md).
       - [Policy](data/spaces/policy.md)
   - [Hosts](hosts/README.md)
     - [Boot](hosts/boot/README.md)
+      - [Before a session](hosts/boot/before-session.md)
       - [Providers](hosts/boot/providers.md)
       - [Session start](hosts/boot/session.md)
       - [First screen](hosts/boot/first-screen.md)
       - [Build freshness](hosts/boot/build-freshness.md)
     - [Platform](hosts/platform/README.md)
+      - [Platform port](hosts/platform/port.md)
       - [Backend connector](hosts/platform/backend-connector.md)
       - [Accounts](hosts/platform/accounts.md)
       - [Embedded apps](hosts/platform/embedded-apps.md)
-      - [Platform port](hosts/platform/port.md)
     - [Targets](hosts/targets/README.md)
       - [Web](hosts/targets/web.md)
+      - [Phone](hosts/targets/phone.md)
       - [Electron](hosts/targets/electron/README.md)
         - [Executor process](hosts/targets/electron/executor-process.md)
         - [Main process](hosts/targets/electron/main-process.md)

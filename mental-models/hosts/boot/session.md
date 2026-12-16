@@ -9,10 +9,10 @@ Session start takes the session from the first connection to the first space. `S
 <details><summary>How it works</summary>
 
 1. `composeStores` builds `SessionStore` and registers `startBoot` with `onSessionUnlocked`. `BootController` then starts the [app bridge](../platform/embedded-apps.md). An effect in the store runs `initialise` once.
-2. `initialise` calls `firstScreen.hold()`, then `backend.initialize({ selfId, afterFirstScreen })`.
+2. `initialise` calls `firstScreen.hold()`, then `backend.initialize({ selfId, afterFirstScreen, timers })`.
 3. `session.status()` sets the state: no agent gives `createAgent`, a locked agent gives `login`, and an unlocked agent runs the post-unlock load. A failure sets `error` and keeps `bootError`.
 4. `unlock()` reads `credential.read()`, calls `login`, and then calls `credential.clear()`. `login` calls `session.signIn`. `profileStore.completeAccountSetup` calls `createAgent`, which calls `session.signUp`. After a first run's load, `markReady` sets `finishing` until `finishSetup` sets `ready`.
-5. On unlock, `startBoot` runs: `refreshMe` and `readDatasets`, `prepareSpaceAt`, then the system datasets and the opening space in parallel, `loadDatasets`, `subscribeToChanges` and `markReady`. After the first screen opens, it runs `loadSpaces`.
+5. On unlock, `startBoot` runs: `refreshMe`, `subscribeToChanges` and `readDatasets`, then the system datasets and the opening space (`prepareSpaceAt`) in parallel, then `loadDatasets` and `markReady`. After the first screen opens, it runs `loadSpaces`.
 6. A guest goes to `/space/<id>`, and joins first when the guest link says `autoJoin`. Any other session goes to the saved deep link, or to `/`.
 
 | Sign-in step             | Shown when                                                              |
@@ -29,7 +29,7 @@ Session start takes the session from the first connection to the first space. `S
 
 - [shared/stores/SessionStore.ts](../../../packages/app-shell/src/shared/stores/SessionStore.ts): `BootState`, `initialise`, `login`, `unlock`, `createAgent`, `markReady`, `finishSetup`, `onSessionUnlocked`. The store itself: [Session store](../../data/stores/session.md).
 - [shared/composeStores.ts](../../../packages/app-shell/src/shared/composeStores.ts): `startBoot`, the post-unlock load and the first navigation.
-- [shared/signInStep.ts](../../../packages/app-shell/src/shared/signInStep.ts): `SignInStep`, `signInStep`; [shared/aiSetupStep.ts](../../../packages/app-shell/src/shared/aiSetupStep.ts): the AI step of a first run.
+- [shared/signInStep.ts](../../../packages/app-shell/src/shared/signInStep.ts): `SignInStep`, `signInStep`; [aiSetupStep.ts](../../../packages/app-shell/src/shared/stores/runtime/aiSetupStep.ts): the AI step of a first run.
 - [components/CredentialField.tsx](../../../packages/app-shell/src/frameworks/solid/components/CredentialField.tsx) and [shared/credential.ts](../../../packages/app-shell/src/shared/credential.ts): the credential field and `createCredential`; [credential.ts](../../../packages/app-shell/src/frameworks/solid/credential.ts): the app's one `credential`.
 
 </details>

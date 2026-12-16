@@ -28,7 +28,8 @@ media.input() ─► AudioWorkletNode (WORKLET_SOURCE, thresholds from VAD)
 <details><summary>Where in the code</summary>
 
 - [packages/module-system/transcribe/src/workletSource.ts](../../../../packages/module-system/transcribe/src/workletSource.ts): `WORKLET_SOURCE`, `WORKLET_NAME`, the messages the worklet sends.
-- [packages/module-system/transcribe/src/store.ts](../../../../packages/module-system/transcribe/src/store.ts): `VAD`, `MAX_CHARS`, `FLUSH_AFTER_MS`, `RECONNECT_DELAYS_MS`, `MAX_HELD_SAMPLES`, `REFUSALS_BEFORE_DROPPING`, `QUEUE_FULL_RETRY_MS`, `MAX_BACKLOG_SAMPLES`.
+- [packages/module-system/transcribe/src/vad.ts](../../../../packages/module-system/transcribe/src/vad.ts): `VAD`.
+- [packages/module-system/transcribe/src/store.ts](../../../../packages/module-system/transcribe/src/store.ts): `MAX_CHARS`, `FLUSH_AFTER_MS`, `RECONNECT_DELAYS_MS`, `MAX_HELD_SAMPLES`, `REFUSALS_BEFORE_DROPPING`, `QUEUE_FULL_RETRY_MS`, `MAX_BACKLOG_SAMPLES`.
 - [packages/backend-system/shared/src/transcription.ts](../../../../packages/backend-system/shared/src/transcription.ts): `TranscriptionPort` (`models`, `open`, `setup`), which the `transcription` kernel is.
 
 </details>

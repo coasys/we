@@ -9,10 +9,10 @@ The web target (`@we/app-web`) runs WE in a browser tab. It connects through ad4
 <details><summary>How it works</summary>
 
 1. `parseGuestParams()` reads a guest link from the URL. `hasStoredSession()` checks for a stored ad4m-connect session.
-2. The connector is `createGuestConnector(hostUrl)` for a guest link without a stored session, else `ad4mConnector` ([Backend connector](../platform/backend-connector.md)).
-3. With `ad4mConnector`, the target calls `registerHostChromeReserve('ad4m-connect', {bottom: 54})`, because ad4m-connect draws its settings button in the bottom-right corner of the window.
+2. For a guest link without a stored session, it renders `PlatformProvider` with `createGuestConnector(hostUrl)` and `App`. Else `chooseHost` picks the browser's host, or the phone's host where the `DeviceKey` plugin is present ([Phone](phone.md)).
+3. In a browser, the target calls `registerHostChromeReserve('ad4m-connect', {bottom: 54})`, because ad4m-connect draws its settings button in the bottom-right corner of the window.
 4. For a guest link, `writeGuestBootTarget({spaceId, autoJoin})` tells `startBoot` which space to open. `autoJoin` is true only when no session is stored.
-5. It renders `PlatformProvider` with `webPlatform` and `App`.
+5. It renders `BaseBoot` with the chosen host and `webPlatform` ([Before a session](../boot/before-session.md)). The browser's connector is `ad4mConnector` ([Backend connector](../platform/backend-connector.md)).
 
 </details>
 

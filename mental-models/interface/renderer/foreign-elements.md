@@ -27,7 +27,6 @@ A **foreign element** is a custom element from a third-party library that a depl
 <details><summary>Where in the code</summary>
 
 - [packages/app-shell/scripts/generateElementRegistry.mjs](../../../packages/app-shell/scripts/generateElementRegistry.mjs): the generator.
-- [foreignElements.generated.ts](../../../packages/app-shell/src/shared/registries/foreignElements.generated.ts): `foreignElementTags`.
 - [packages/csp/src/index.js](../../../packages/csp/src/index.js): `buildContentSecurityPolicy`, `seedSources`, `DEFAULT_SOURCES`, `SKYBOX_TEXTURES`.
 - [packages/csp/src/vite.js](../../../packages/csp/src/vite.js): `contentSecurityPolicy`.
 - [we-seed.json](../../../we-seed.json): `contentSecurity`.

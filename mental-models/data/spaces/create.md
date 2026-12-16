@@ -12,8 +12,8 @@
 
 1. `lifecycle.create(name)` makes the dataset. A `shared` space on a backend with no `publish` is refused.
 2. `schemas.installSpace` installs the space schema and the module schemas. A refused module is reported, and the others install.
-3. `addSpaceToDataset` writes the `Space` record (`uuid` is the dataset id) and its `LocationBlock`, then reads the record back.
-4. `writeSpaceStructure` writes the space collection (`Space.root`, a `CollectionBlock` in `feed` mode) and then the starter's records and landmarks.
+3. `createSpaceRecord` runs the operation `core.createSpace`, which writes the `Space` record (`uuid` is the dataset id), its `LocationBlock` and the space collection (`Space.root`). Then it reads the record back.
+4. `writeSpaceStructure` writes the starter's records and landmarks.
 5. `writeAdminGrant` and `writeStartingPolicy` ([Policy](policy.md)).
 6. `datasetStore.trackDataset`, and the space goes into `mySpaces`.
 7. A starter from an app sets the space up for that app (`setUpNewSpaceForApp`): its record types, workflows and sections. This runs before sharing.
@@ -28,13 +28,13 @@
 
 `listInGlobal` copies the `Space` record into the global dataset (`syncSpaceToParent`). A failure there is logged; the space is not affected.
 
-`removeSpace(uuid)` removes the global listing only if this agent wrote it, then calls `datasetStore.removeDataset`.
+`removeSpace(uuid)` removes the global listing only if one of this person's devices wrote it, then calls `datasetStore.removeDataset`.
 
 </details>
 
 <details><summary>Where in the code</summary>
 
-- [packages/app-shell/src/shared/stores/space/spaces.ts](../../../packages/app-shell/src/shared/stores/space/spaces.ts): `createSpace`, `setUpNewSpaceForApp`, `addSpaceToDataset`, `writeSpaceStructure`, `share`, `shareSpace`, `listInGlobal`, `removeSpace`.
+- [packages/app-shell/src/shared/stores/space/spaces.ts](../../../packages/app-shell/src/shared/stores/space/spaces.ts): `createSpace`, `setUpNewSpaceForApp`, `createSpaceRecord`, `writeSpaceStructure`, `share`, `shareSpace`, `listInGlobal`, `removeSpace`.
 - [packages/app-shell/src/shared/spaceSync.ts](../../../packages/app-shell/src/shared/spaceSync.ts): `syncSpaceToParent`, `removeSpaceFromParent`.
 - [packages/backend-system/shared/src/lifecycle.ts](../../../packages/backend-system/shared/src/lifecycle.ts): `DatasetLifecyclePort.create`, `publish`, `sharingOptions`.
 

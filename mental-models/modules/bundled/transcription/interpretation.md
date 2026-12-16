@@ -14,17 +14,17 @@ Interpretation is a pass of the backend's language model over one conversation (
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Can it run                   | `available` (the node has a model), `autoEnabled(collectionId?)` (the space or the call decided to interpret as the conversation grows) |
 | Group decisions for one call | `setAuto`, `targets` (one row per entity, ticked when on), `targetsLoaded`, `setTarget`                                                 |
-| Passes                       | `runOnCollection`, `watchCollection`, `unwatchCollection`, `reconcileCollection`, `passSettled`                                         |
+| Passes                       | `runOnCollection`, `watchCollection`, `unwatchCollection`, `passSettled`                                                                |
 | Readout                      | `activity` (this agent's and the peers' passes, as strings for a schema), `proposalsRevision`                                           |
 | Review                       | `proposals`, `accept`, `reject` (a whole record or one property), `connections`                                                         |
 
-**The host side.** `interpretationRuntime` (owned by `SpaceStore`, made in its extraction part) gathers the turns (`gatherTranscriptTurns`), runs the pass, and files the results with relations of the collection:
+**The host side.** The interpretation runtime (lent by `InterpretationStore`) gathers the turns (`gatherTranscriptTurns`), runs the pass, and files the results with relations of the collection:
 
 - `runs`: a `ModelRun` with `kind: 'extraction'` for each pass.
-- `extracted`: a record that a model proposed from the conversation. It is also a child, so the call's board shows it.
+- `extracted`: a record that a model proposed from the conversation. The record is filed in the space, as top-level content, and this link says which conversation it came from.
 - `recognised`: a record that a pass matched and did not make.
 
-A record that a model wrote has `generatedBy` set to its run, in the same write. `passSettled` reconciles the collection, and then makes sure the collection has a board (`ensureBoardFor`). Calls for one collection are coalesced.
+A record that a model wrote has `generatedBy` set to its run, in the same write. `passSettled` makes sure the collection has a board (`ensureBoardFor`). Calls for one collection are coalesced.
 
 `InterpretationStore` joins the backend's report of this node's passes, the peers' reports from the relay, and the profiles, into the `activity` list. The transcribe module's interpretation panel uses `busyWhen: 'passRunning'`, so the rail shows that a pass runs.
 
@@ -33,7 +33,7 @@ A record that a model wrote has `generatedBy` set to its run, in the same write.
 <details><summary>Where in the code</summary>
 
 - [packages/module-system/shared/src/interpretation.ts](../../../../packages/module-system/shared/src/interpretation.ts): `InterpretationKernel`, `InterpretationActivitySummary`.
-- [packages/app-shell/src/shared/stores/space/interpretationRuntime.ts](../../../../packages/app-shell/src/shared/stores/space/interpretationRuntime.ts): passes, watches, the `runs` / `extracted` / `recognised` relations; [extraction.ts](../../../../packages/app-shell/src/shared/stores/space/extraction.ts) makes it and publishes its services.
+- [packages/app-shell/src/shared/stores/interpretation/runtime.ts](../../../../packages/app-shell/src/shared/stores/interpretation/runtime.ts): passes, watches, the `runs` / `extracted` / `recognised` relations; [extraction.ts](../../../../packages/app-shell/src/shared/stores/interpretation/extraction.ts) makes it and publishes its services.
 - [packages/app-shell/src/shared/stores/InterpretationStore.ts](../../../../packages/app-shell/src/shared/stores/InterpretationStore.ts): the `activity` readout.
 - [packages/app-shell/src/shared/interpretation/](../../../../packages/app-shell/src/shared/interpretation): `transcriptTurns.ts`, `activityView.ts`, `callExport.ts`.
 - [packages/app-shell/src/shared/registries/moduleHostServices.ts](../../../../packages/app-shell/src/shared/registries/moduleHostServices.ts): the kernel built from the host's services, and `passSettled`.

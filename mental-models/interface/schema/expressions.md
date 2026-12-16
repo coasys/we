@@ -2,7 +2,7 @@
 
 An **expression** is a prop or child value `{ $: '<source>' }`. It computes a value from stores, local state and bound names with one closed grammar: literals, references, comparison, boolean and arithmetic operators, string interpolation, a ternary, and five comprehension macros (`filter`, `map`, `find`, `exists`, `all`). A capability that the grammar lacks goes into the function library. The language is its own package, `@we/expressions`, and a declared operation uses the same language.
 
-**Why:** With a closed grammar, an author, the validator and the AI context learn one language that does not grow. Each computation beyond the grammar is a catalogued function in the library (`ast.ts`). An expression cannot define functions, recurse or call a value's own methods (`a.f(b)` means the library call `f(a, b)`), so evaluation is total. Every node carries a `span`, so the checker can name a column. `@we/expressions` depends only on `@we/backend-shared`, so `@we/entities` can evaluate the expressions of a declared operation without the template code.
+**Why:** With a closed grammar, an author, the validator and the AI context learn one language that does not grow. Each computation beyond the grammar is a catalogued function in the library (`ast.ts`). An expression cannot define functions, recurse or call a value's own methods (`a.f(b)` means the library call `f(a, b)`), so evaluation is total. Every node carries a `span`, so the checker can name a column. `@we/expressions` depends only on `@we/query`, so `@we/entities` can evaluate the expressions of a declared operation without the template code.
 
 **Parent:** [Schema language](README.md)
 

@@ -27,7 +27,7 @@ Both parts use `whileShown`, so the feed reads only while it is on screen.
 **`@we/messages`:**
 
 - `SPOKEN`, `TYPED`, `CORRECTED`: the `source` of a line. `sourceAfterEdit` makes an edited spoken line `corrected`. A bot's line has no source.
-- `threadLines`: a page of lines with each line's `thread` put in beside it, and each reply with a quote of what it answers, sorted by time. It is also the expression function `threadLines` (`threadLinesFunction`).
+- `threadLines`: a page of lines with each line's `thread` put in beside it, and each reply with a quote of what it answers, sorted by time. The transcribe module gives it to expressions as `transcribeThreadLines`.
 - `repliesInclude`: the `include: { thread: true }` that brings the replies.
 - `lineContent`: the blocks of a line's text, with marks and links.
 - `messageLine`: the schema fragment for one line.

@@ -1,6 +1,6 @@
 # Bundled modules
 
-The bundled modules are the module packages in `packages/module-system/` that WE's own seed builds in: `call`, `transcribe`, `feed`, `live`, `pocket`, `notes`, `globe`, `graph`, `flux` and `polls`. Each package exports `createModule(host)`.
+The bundled modules are the module packages in `packages/module-system/` that WE's own seed builds in: `call`, `transcribe`, `feed`, `live`, `pocket`, `notes`, `globe`, `graph`, `vis`, `flux`, `capture` and `polls`. Each package exports `createModule(host)`.
 
 **Why:** Most of their user interface is schema fragments in their contributions, and the store is the only code. So a module can be read as a manifest, its parts and one store (`module.ts` header: "the first two are data, the third is code").
 
@@ -12,6 +12,7 @@ The bundled modules are the module packages in `packages/module-system/` that WE
 - [Transcription](transcription/README.md): capture of each agent's own microphone into the call record, and the interpretation passes over it.
 - [Feed](feed.md): the space's timeline of posts and calls, and `@we/messages`, which draws one message line.
 - [Personal modules](personal.md): notes and Pocket, which are agent-scoped and keep their data in the agent's personal space.
+- [Capture](capture.md): one recorder for voice, photos and films, and the outbox that keeps them until they are stored.
 - [Space tools](space-tools/README.md): polls, the globe and Flux.
 
 <details><summary>How it works</summary>
@@ -28,8 +29,10 @@ The bundled modules are the module packages in `packages/module-system/` that WE
 | `globe`      | space | —                                                         | capability |
 | `graph`      | space | —                                                         | capability |
 | `flux`       | space | — (requires the `ad4m` backend)                           | capability |
+| `vis`        | space | —                                                         | capability |
+| `capture`    | space | media, files, records                                     | chrome     |
 
-The graph module is on the [Graph system](../graph-system/README.md) page, with the engine that it lends to templates.
+The `vis` module is on the [Visualisation](../visualisation.md) page. The graph module is on the [Graph system](../graph-system/README.md) page, with the engine that it lends to templates.
 
 Calls and transcription meet without naming each other. The call publishes a `call` presence activity with its `record`. Transcription reads that activity and the stream that the call publishes on the `media` kernel, and puts its toggle in the call's `call-controls` anchor.
 
@@ -39,6 +42,6 @@ Calls and transcription meet without naming each other. The call publishes a `ca
 
 - [packages/module-system/](../../../packages/module-system): one folder per module.
 - [packages/module-system/README.md](../../../packages/module-system/README.md): the package list.
-- [packages/app-shell/src/shared/registries/bundledModules.generated.ts](../../../packages/app-shell/src/shared/registries/bundledModules.generated.ts): the modules in this build.
+- `bundledModules.generated.ts` in [packages/app-shell/src/shared/registries/](../../../packages/app-shell/src/shared/registries): the modules in this build.
 
 </details>

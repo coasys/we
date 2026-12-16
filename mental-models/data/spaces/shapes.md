@@ -15,7 +15,7 @@ A **shape** is an entity that a space defines for itself. It is stored once, in 
 
 1. `SchemaPort.shapes` has `list(dataset)`, `save(dataset, shape, id?)` and `remove(dataset, id)`.
 2. The adoption rail: on a switch into a WE space, `ShapeStore` lists the shapes and checks each with `validateManifest` (against core vocabulary, sibling shapes and foreign entities). `adoptShape` compiles it with `declareInDataset` (module id `shape/<id>`) and, for an editable shape, installs its schema with `installModules`. After that, `$query { entity: "<ShapeName>" }`, the record forms and extraction work on it.
-3. The shape wizard: `openShapeWizard`, the draft (`shapeDraft`) and `saveShapeDraft`. The structured editor and the AI flow (`generateShapeDraft`) fill the same draft.
+3. The record-type editor: `openRecordTypeEditor`, the draft (`shapeDraft`) and `saveShapeDraft`. The structured editor and the AI flow (`generateShapeDraft`) fill the same draft.
 4. The hint editor: per-space interpretation hints through `SchemaPort.interpretationHints`.
 5. On AD4M, `remove` takes away the annotations only. The SHACL stays, so records of that entity stay readable. A shape that holds more than a manifest can say reads back as not editable.
 6. `TypeStyle` overrides only what it sets. All other presentation comes from the entity's defaults, and a template can still override it in its own nodes.
@@ -24,7 +24,7 @@ A **shape** is an entity that a space defines for itself. It is stored once, in 
 
 <details><summary>Where in the code</summary>
 
-- [packages/app-shell/src/shared/stores/ShapeStore.ts](../../../packages/app-shell/src/shared/stores/ShapeStore.ts): `ShapeStore`, `adoptShape`, `spaceShapes`, the wizard and the hint editor.
+- [packages/app-shell/src/shared/stores/ShapeStore.ts](../../../packages/app-shell/src/shared/stores/ShapeStore.ts): `ShapeStore`, `adoptShape`, `spaceShapes`, the record-type editor and the hint editor.
 - [packages/backend-system/shared/src/shapes.ts](../../../packages/backend-system/shared/src/shapes.ts): `ShapeStore` (the port), `StoredShape`, `ShapeInput`.
 - [packages/entities/src/shapeStore.ts](../../../packages/entities/src/shapeStore.ts): `createJsonShapeStore`.
 - [packages/backend-system/ad4m/src/nativeShapes.ts](../../../packages/backend-system/ad4m/src/nativeShapes.ts), [shapeCodec.ts](../../../packages/backend-system/ad4m/src/shapeCodec.ts): `createAd4mShapeStore` and the annotations.

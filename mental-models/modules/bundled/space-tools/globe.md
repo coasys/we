@@ -20,7 +20,7 @@ The globe module (`@we/module-globe`) lends templates the `CesiumGlobe` componen
 
 **Engine.** The `engine` setting is `auto`, `cesium` or `maplibre`. `resolveEngine` gives MapLibre for `auto` on a device with a coarse pointer, 4 GB of memory or less, or 4 cores or fewer. The host's `GlobeOnDemand` loads the engine that it chooses (see [Host kernels](../../registry/host-kernels.md)). Both engines draw every planet kind. Only Cesium draws the background kinds. The store has `engine` and `drawsSpace`, so a template can leave out the background layers where they would not be drawn.
 
-**Settings** (deployment and agent levels): `engine`, `imagery` (`nasa` by default, or `ion`, `esri`, `mapbox`), and a key for each commercial provider. A provider without a key draws NASA's imagery.
+**Settings** (deployment and agent levels): `engine`, `imagery` (`nasa` by default, or `ion`, `esri`, `mapbox`), a key for each commercial provider, and `streetsStyle` for the street map. A provider without a key draws NASA's imagery.
 
 **The catalogue.** `GLOBE_LAYER_CATALOG` lists the `factory` names, their options and how style rules work, so that the generated context tells a template author which layers exist.
 

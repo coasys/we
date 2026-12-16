@@ -8,17 +8,17 @@
 
 <details><summary>How it works</summary>
 
-| Service slice                                                                                                                                                                                                         | Published by                                                          |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `dataset`, `datasetUri`, `datasetRefKey`, `selfId`, `ephemeral`, `call`, `transcription`, `languageModel`, `interpretation`                                                                                           | `DatasetStore`                                                        |
-| `datasetByUri`, `createEntity`, `linkEntity`, `unlinkEntity`, `updateEntity`, `removeEntity`, `findEntities`, `subscribeEntities`, `threadSubject`, `documents`, `agentData`, `runOperation`                          | `TemplateProvider`                                                    |
-| `presence`                                                                                                                                                                                                            | `PresenceStore`                                                       |
-| `notify`, `identities`                                                                                                                                                                                                | `ProfileStore`                                                        |
-| `callOnScreen`, `showCallOnScreen`, `showPart`, `datasets`, `spaceRoot`                                                                                                                                               | `SpaceStore` (`space/navigation.ts`)                                  |
-| `ensureBoardFor`                                                                                                                                                                                                      | `SpaceStore` (`space/content.ts`)                                     |
-| `interpretationTargets`, `interpretationTargetsLoaded`, `setInterpretationTarget`, `setAutoInterpret`, `interpretCollection`, `watchCollection`, `unwatchCollection`, `reconcileCollection`, `proposalsForCollection` | `SpaceStore` (`space/extraction.ts`), through `interpretationRuntime` |
-| `interpretationAvailable`, `interpretationActivity`, `interpretationProposalsRevision`, `autoInterpretEnabled`                                                                                                        | `InterpretationStore`                                                 |
-| `view`                                                                                                                                                                                                                | `LiveView`                                                            |
+| Service slice                                                                                                                                                                                  | Published by                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `dataset`, `datasetUri`, `datasetRefKey`, `selfId`, `selfIds`, `ephemeral`, `call`, `transcription`, `languageModel`, `interpretation`                                                         | `DatasetStore`                                         |
+| `datasetByUri`, `createEntity`, `linkEntity`, `unlinkEntity`, `updateEntity`, `removeEntity`, `findEntities`, `subscribeEntities`, `threadSubject`, `documents`, `agentData`, `runOperation`   | `TemplateProvider`                                     |
+| `presence`                                                                                                                                                                                     | `PresenceStore`                                        |
+| `notify`, `identities`                                                                                                                                                                         | `ProfileStore`                                         |
+| `callOnScreen`, `showCallOnScreen`, `callPageOnScreen`, `showCallPage`, `showPart`, `datasets`, `spaceRoot`                                                                                    | `SpaceStore` (`space/navigation.ts`)                   |
+| `ensureBoardFor`                                                                                                                                                                               | `SpaceStore` (`space/content.ts`)                      |
+| `interpretationTargets`, `interpretationTargetsLoaded`, `setInterpretationTarget`, `setAutoInterpret`, `interpretCollection`, `watchCollection`, `unwatchCollection`, `proposalsForCollection` | `InterpretationStore` (`interpretation/extraction.ts`) |
+| `interpretationAvailable`, `interpretationActivity`, `interpretationProposalsRevision`, `autoInterpretEnabled`                                                                                 | `InterpretationStore`                                  |
+| `view`                                                                                                                                                                                         | `LiveView`                                             |
 
 - `provideModuleHostServices(slice)` merges a slice and returns a function that withdraws only the entries it still owns.
 - Each forwarding accessor reads a revision signal (`tracked`), and each provide bumps it. An effect that a store starts before a service exists therefore runs again when the service arrives. Without this, the effect would track nothing and never run again.
@@ -30,7 +30,7 @@
 - `secrets` is built per module in the registry's `depsFor`, not here ([Module settings](../contract/settings.md)).
 - `notifyCopiedIn(event)` tells the modules that called `records.onCopiedIn` that a post arrived from another space.
 
-`moduleHostComponents` lends framework components to module factories: `CesiumGlobe` (`GlobeOnDemand`, which loads the Cesium or the MapLibre engine from the globe settings) and `GraphView` (`GraphViewOnDemand`, which loads `GraphHost` on first use). `registerModuleComponents(moduleRegistry.components())` makes the components that modules contribute names that a template can use.
+`moduleHostComponents` lends framework components to module factories: `CesiumGlobe` (`GlobeOnDemand`, which loads the Cesium or the MapLibre engine from the globe settings), `VisChart` ([Visualisation](../visualisation.md)) and `GraphView` (`GraphViewOnDemand`, which loads `GraphHost` on first use). `registerModuleComponents(moduleRegistry.components())` makes the components that modules contribute names that a template can use.
 
 </details>
 

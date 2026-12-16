@@ -9,7 +9,7 @@ The **renderer** is `RenderSchema` in `@we/schema-solid`. It walks a schema tree
 ## Parts
 
 - [Component registry](component-registry.md): the map from a `type` name to a Solid component, and how modules add to it.
-- [Template queries](queries.md): `$query` and `$queries`, and the subscription pool that shares one live question between nodes.
+- [Template queries](queries.md): `$query` and `$queries`, and the live pool that shares one live question between nodes.
 - [Foreign elements](foreign-elements.md): custom elements from a library, named in the seed, and the content security policy.
 - [Reactivity port](reactivity.md): `ReactivityPort` in `@we/reactivity`, which the prop resolvers and every store take.
 - [Conformance](conformance.md): the recorded vectors of the template language in `@we/template-conformance`.

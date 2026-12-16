@@ -11,7 +11,7 @@ A template is a tree of **schema nodes**. Each node names a `type` and carries `
 - [Schema nodes](nodes.md): the node fields, the root `meta`, node identity, and shared definitions (`$defs` and `$ref`).
 - [Expressions](expressions.md): the `{ $ }` grammar, its roots and its function library.
 - [Handler tokens](handlers.md): `$invoke`, the local-state tokens and the `$if` handler, plus `$localState`.
-- [Node operators](operators.md): `$each`, `$if`, `$single`, `$routes`, `$animate`, `$surface`, `$agent`, and the host's `$part`, `$panels` and `$slot`.
+- [Node operators](operators.md): `$each`, `$if`, `$single`, `$routes`, `$animate`, `$surface`, `$agent`, and the host's `$part`, `$panels`, `$slot` and `$viewSlot`.
 - [Validation](validation.md): structural and semantic checks, and the CLI audits.
 
 <details><summary>How it works</summary>

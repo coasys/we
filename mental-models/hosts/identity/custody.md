@@ -1,29 +1,29 @@
 # Custody
 
-The **custody service** (`we-custody`, in `crates/custody`) keeps the person's master key on a desktop computer and runs the changes to the identity: make the identity, add a device, revoke a device. The Tauri app links it into its main process (`we_custody::spawn`). The Electron app runs it as a sidecar process beside the executor. It reaches the executor only over the executor's RPC with the admin credential.
+The **custody service** (`ad4m-custody`) keeps the person's master key on a desktop computer and runs the changes to the identity. For example, it makes an identity, links or revokes a device, and restores or rotates the master key. It is a crate of the AD4M repository. The Tauri app links it into its main process (`ad4m_custody::spawn`), and the Electron app runs it as a sidecar process beside the executor.
 
-**Why:** The service holds every secret of a step, and the main window gets only how the step ended and `CustodyPublic` (`service.rs`). Both desktop apps use this one crate for the vault and the flows. Nothing in the crate links the executor, and `tests/boundary.rs` keeps it so. The crate has no Windows version, and Electron starts no custody service on Windows.
+**Why:** The service holds every secret of a step, and the main window gets only how the step ended and the public state. Both desktop apps use the same crate, so the vault and the flows exist once. The service reaches the executor over the executor's custody channel with a credential of its own, not with the admin credential.
 
 **Parent:** [Identity](README.md)
 
 <details><summary>How it works</summary>
 
-1. `DesktopVault` keeps each master key in this computer's store: the macOS keychain behind Touch ID, or sealed under a passphrase (`seal`: Argon2id and XChaCha20-Poly1305) in the Linux Secret Service, or a 0600 file in `custody_dir`. The place is decided for each identity, and a key stays where it already is.
-2. `PendingIncepts` keeps the incept of a new identity until its publish is confirmed. A create that did not finish is completed on the next start.
-3. `service` runs an `IdentityStep` (`Create`, `AddDevice`, `Revoke {keyId}`) as a series of screens: `show-words`, `confirm-words`, `set-passphrase`, `enter-passphrase`, `identity-ready`, `offer`, `match`, `linked`, `revoke-confirm`, `revoked`, `pending-refused`, `failed`. Each screen comes with an outcome: `done`, `failed`, or none yet.
-4. Before each step, the service asks the executor which identity store it uses and whether it trusts it (`identity.status`). With no trusted store, it refuses the step before it makes any words.
-5. `CustodyPublic {did, holdsMaster, unlock, blocked}` is the only state that goes to the main window.
-6. The sidecar: `we-custody --executor-port <port>`, with the credential in `AD4M_ADMIN_CREDENTIAL`. It reads and writes JSON lines on stdin and stdout with the methods `publicState`, `start`, `step` and `cancel`. When stdin closes, it cancels the open step and exits 0.
-7. Electron: `startCustody` spawns it after the executor is ready, and `superviseCustody` restarts it, at most 3 times in 60 s. `custodyBinary()` is the packaged binary, else the crate's release build.
+1. The custody service runs an identity step as a series of screens, and the [identity window](identity-window.md) draws them. Each screen comes with an outcome: `done`, `failed`, or none yet.
+2. The public state is the only state that goes to the main window. `readCustody` turns it into an `IdentityCustodyView`: `did`, `holdsMaster`, `unlock`, `blocked`, `devices`, `endedHolders` and `requests`.
+3. The sidecar is `ad4m-custody --executor-port <port>`. The app writes the custody credential as the first line on its stdin. After that, the two exchange JSON lines on stdin and stdout.
+4. Electron: `startCustody` spawns the sidecar after the executor is ready, and `superviseCustody` restarts it, at most 3 times in 60 s. Electron starts no custody service on Windows.
+5. `build-custody.mjs` installs the binary from the AD4M commit that WE pins, or takes one from `AD4M_CUSTODY` or `AD4M_CHECKOUT`.
+6. Tauri: `start` calls `ad4m_custody::spawn` with a vault and the executor's address.
+
+On a phone, the `DeviceKey` plugin does this work ([Phone](../targets/phone.md)).
 
 </details>
 
 <details><summary>Where in the code</summary>
 
-- [crates/custody/src/](../../../crates/custody/src/): `vault.rs` (`DesktopVault`), `store.rs`, `seal.rs`, `pending.rs` (`PendingIncepts`), `service.rs` (`IdentityStep`, `Screen`, `CustodyPublic`), `sidecar.rs`, `host.rs` (`custody_dir`), `window.rs`, `bin/we-custody.rs`.
-- [crates/custody/tests/](../../../crates/custody/tests/): `boundary.rs`, `sidecar.rs`, `live.rs` (`CUSTODY_LIVE=1`).
-- [custodySidecar.js](../../../apps/we-electron/electron/custodySidecar.js): `custodySpawn`, `custodyClient`, `startCustody`, `superviseCustody`.
-- [lib.rs](../../../apps/we-tauri/src-tauri/src/lib.rs): `we_custody::spawn`; [commands/identity.rs](../../../apps/we-tauri/src-tauri/src/commands/identity.rs).
-- Depth: [crates/custody/README.md](../../../crates/custody/README.md).
+- [custodySidecar.js](../../../apps/we-electron/electron/custodySidecar.js): `custodySpawn`, `custodyClient`, `startCustody`, `superviseCustody`; [build-custody.mjs](../../../apps/we-electron/scripts/build-custody.mjs): where the binary comes from.
+- [lib.rs](../../../apps/we-tauri/src-tauri/src/lib.rs): `ad4m_custody::spawn`; [commands/identity.rs](../../../apps/we-tauri/src-tauri/src/commands/identity.rs).
+- [identityPort.ts](../../../packages/backend-system/ad4m/src/identityPort.ts): `readCustody`, `Ad4mCustodyHost`.
+- The vault and the flows: the AD4M repository's `ad4m-custody` crate.
 
 </details>

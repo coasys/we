@@ -30,7 +30,7 @@ Stopping is per microphone. It removes this agent's words from the record, and d
 
 - Panels `transcript` (order 90) and `interpretation` (order 91, `busyWhen: 'passRunning'`).
 - Parts such as `transcriptFeed`, `transcriptLines`, `transcriptComposer`, `captureMeter`, `captureStatus` and `coverage`.
-- Modals in `overlay`, and the function `threadLines` from `@we/messages`.
+- Modals in `overlay`, and the function `transcribeThreadLines`, over `threadLines` from `@we/messages`.
 - `holds: 'enabled'`, so the chrome stays on screen while the agent records, in a space that has not enabled the module.
 - The activity `transcribe` `{ id, recording, anchor, collection }`.
 - Settings: `recordCalls` (`restrict`, all four levels, default true) and `timelineOrder` (agent).

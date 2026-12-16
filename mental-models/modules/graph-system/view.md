@@ -26,7 +26,7 @@
 
 - `requires: { frameworks: ['solid'] }`, because the component is Solid. It names no backend, because all reads go through the host's port.
 - `components: { GraphView }`. No store and no entities.
-- Parts: `schemaMap` (the space's entity types and their relations, `schema` seed, `force`), `contentTree` (collections as a `tree`), `staticDiagram` (a fixed three-step diagram with a literal seed) and `knowledgeMapPosts` (`knowledgeMap({ entity: 'Post' })`, a `query` seed that opens on double-click).
+- Parts: `schemaMap` (the space's entity types and their relations, `schema` seed, `force`), `contentTree` (collections as a `tree`), `staticDiagram` (a fixed three-step diagram with a literal seed) and `knowledgeMapPosts` (`knowledgeMap({ entity: 'Post' })`, a `query` seed that opens on double-click). `library.ts` adds more (`GRAPH_LIBRARY_PARTS`).
 - `GRAPH_PLUGIN_CATALOG` gets into the generated context through `context: { type: 'plugins' }` in the package's `package.json`.
 
 </details>

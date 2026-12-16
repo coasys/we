@@ -10,11 +10,11 @@ The Tauri target (`@we/app-tauri`) runs WE in a desktop window from one Rust pro
 
 1. `run()` adds the single-instance plugin, so a second start shows the first one's window and runs none of `start`. Then it adds the dialog plugin and the commands.
 2. `start()`: `move_former_webview_data` (Linux), `find_port(12000, 13000)` and a new `Uuid` admin credential, then `AccountRegistry` and `resolve_ad4m_data_path` (`WE_AD4M_DATA_PATH`, else `resolve_active_path`; [Accounts](../platform/accounts.md)).
-3. It opens the executor log, runs `rust_executor::init::init` when `mainnet_seed.seed` is missing, and calls `we_custody::spawn` with a `DesktopVault` and the executor's address ([Custody](../identity/custody.md)).
+3. It opens the executor log, runs `rust_executor::init::init` when `mainnet_seed.seed` is missing, and calls `ad4m_custody::spawn` with a vault, the executor's address and a custody credential of its own ([Custody](../identity/custody.md)).
 4. `main_window::create` and `create_tray`. In a release build, `generated::setup_seed_servers` serves the [embedded apps](../platform/embedded-apps.md) with `serve_static_app`.
 5. It spawns `rust_executor::run(Ad4mConfig { port, admin_credential, app_data_path, run_dapp_server: false, connect_holochain: true, … })` on the async runtime. On Linux, `enable_media` lets the webview use the camera, the microphone and WebRTC.
-6. The renderer calls `get_port` and `request_credential` to connect, the account commands for [Accounts](../platform/accounts.md), `get_executor_settings`/`set_executor_settings`, `choose_file` and `restart_executor`.
-7. The main window may call only `identity_open` and `identity_public_state`. The identity window may call only the `identity_flow_*` commands. `capabilities/main.json`, `capabilities/identity.json` and `we_custody::window::require` check the caller's window label.
+6. The renderer draws [`BaseBoot`](../boot/before-session.md) with `desktopBaseHost`. It calls `get_port` and `request_credential` to connect, the account commands for [Accounts](../platform/accounts.md), `get_executor_settings`/`set_executor_settings`, `choose_file` and `restart_executor`.
+7. The main window may call only `identity_open`, `identity_public_state` and `identity_forget_unlinked` of the identity commands. The identity window may call only the `identity_flow_*` commands. `capabilities/main.json`, `capabilities/identity.json` and `ad4m_custody::window::require` check the caller's window label.
 8. Closing the window hides it while a tray host shows the icon. Else closing quits the app.
 
 </details>

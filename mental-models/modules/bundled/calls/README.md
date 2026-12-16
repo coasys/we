@@ -33,14 +33,13 @@ A failed connection is not a peer that left, so the mesh never tells presence wh
 
 Contributions:
 
-- The `stage` panel, whose bid comes from the store (`stageBid`).
+- The `stage` panel, whose bid comes from the store (`stageBid`). It is hidden while the call's own page is on screen.
 - Slots in `dock-bottom` (`problem`, `audioSink`, `stageStrip`) and in `overlay` (the device settings).
 - A launcher ("Start call" / "Go to the call").
-- The parts `startCallButton`, `anchoredCallButton`, `continueCallButton`, `renameCallButton`, `deviceSettings` and `tile`.
+- The parts `startCallButton`, `anchoredCallButton`, `continueCallButton`, `renameCallButton`, `deviceSettings`, `stage` and `tile`.
 - The anchors `call-controls`, `call-menu`, `call-status`, and `call-dev` when synthetic peers are available.
-- The `iceServers` setting.
 
-The module ships no TURN server. A deployment, a space or an agent sets `iceServers`, as URL lines or a JSON `RTCIceServer` list (`iceServers.ts`). The chosen microphone and camera are kept in `localStorage` (`devices.ts`), because a device id names a device on one machine only.
+The module has no settings. The mesh uses public STUN servers (`ICE_SERVERS`), and the backend supplies the ICE servers of a backend session. The chosen microphone and camera are kept in `localStorage` (`devices.ts`), because a device id names a device on one machine only.
 
 </details>
 
@@ -48,7 +47,7 @@ The module ships no TURN server. A deployment, a space or an agent sets `iceServ
 
 - [packages/module-system/call/src/index.ts](../../../../packages/module-system/call/src/index.ts): `callModule`, `createModule`, the anchors, panels, slots and parts.
 - [packages/module-system/call/src/store.ts](../../../../packages/module-system/call/src/store.ts): `createCallStore`, `startCall`, `continueCall`, `join`, `publishActivity`, `liveCalls`.
-- [packages/module-system/call/src/iceServers.ts](../../../../packages/module-system/call/src/iceServers.ts), [devices.ts](../../../../packages/module-system/call/src/devices.ts), [strip.ts](../../../../packages/module-system/call/src/strip.ts), [devPeers.ts](../../../../packages/module-system/call/src/devPeers.ts): relay parsing, remembered devices, the filmstrip layout and synthetic peers.
+- [devices.ts](../../../../packages/module-system/call/src/devices.ts), [strip.ts](../../../../packages/module-system/call/src/strip.ts), [devPeers.ts](../../../../packages/module-system/call/src/devPeers.ts): remembered devices, the filmstrip layout and synthetic peers.
 - [docs/architecture/transcripts.md](../../../../docs/architecture/transcripts.md): the shape of a call record.
 
 </details>

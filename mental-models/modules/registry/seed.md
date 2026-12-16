@@ -23,7 +23,7 @@ bundledModules.generated.ts   import { createModule as module_<id> } from '<pack
 
 The generator refuses an entry without a valid id, an id named twice, and a package that is not installed for `@we/app-shell`. `pnpm validate:seed` (`scripts/validate-seed.cjs`) checks the same entries, and warns where the build would fail.
 
-The default seed's generated files are checked in. `scripts/seed.cjs` writes the generated files for any other seed into `.seed-build/<name>/` beside the package, and `scripts/seed-vite.mjs` points the apps at them.
+The generated files of the default seed are build output in the app shell's registries folder, and git ignores them. `scripts/seed.cjs` writes the generated files for any other seed into `.seed-build/<name>/` beside the package, and `scripts/seed-vite.mjs` points the apps at them.
 
 At run time, `PlatformProvider` calls `initializeIntegrations` ([Providers](../../hosts/boot/providers.md)), which gives the parsed seed to `provideSeed`, and `seedModuleIds(seed)` gives the ids to `activateSeedModules`. An id that the build does not contain is reported as missing. The seed's top-level `settings` is the `deployment` level of [module settings](../contract/settings.md).
 
@@ -35,8 +35,7 @@ At run time, `PlatformProvider` calls `initializeIntegrations` ([Providers](../.
 
 - [we-seed.json](../../../we-seed.json): WE's own seed.
 - [packages/app-shell/src/types/seed.ts](../../../packages/app-shell/src/types/seed.ts): `WeSeedFile`, `WeSeedModule`, `WeSeedElements`.
-- [packages/app-shell/scripts/generateModuleRegistry.mjs](../../../packages/app-shell/scripts/generateModuleRegistry.mjs): the generator.
-- [packages/app-shell/src/shared/registries/bundledModules.generated.ts](../../../packages/app-shell/src/shared/registries/bundledModules.generated.ts): its output.
+- [packages/app-shell/scripts/generateModuleRegistry.mjs](../../../packages/app-shell/scripts/generateModuleRegistry.mjs): the generator, which writes `bundledModules.generated.ts`.
 - [packages/app-shell/src/shared/seedModules.ts](../../../packages/app-shell/src/shared/seedModules.ts): `seedModuleEntry`, `seedModuleIds`, `seedDefaultEnabledModules`.
 - [scripts/seed.cjs](../../../scripts/seed.cjs), [scripts/validate-seed.cjs](../../../scripts/validate-seed.cjs), [scripts/seed-vite.mjs](../../../scripts/seed-vite.mjs): which seed, its checks, and the build's view of it.
 - [packages/app-shell/src/seed/](../../../packages/app-shell/src/seed): the `we-seed` tool and its [README](../../../packages/app-shell/src/seed/README.md).

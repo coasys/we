@@ -10,12 +10,12 @@ Where the connected backend can run a call, the call module uses the `call` kern
 
 **The kernel** (`CallKernel`):
 
-| Member                                                  | What it does                                                                |
-| ------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `available()`                                           | True when the backend has a call port.                                      |
-| `session(callId, { iceServers, topology, datasetUri })` | Builds the backend's session in the named space, or in the space on screen. |
-| `config()` / `setConfig(config)`                        | Reads and writes the call policy of the space on screen.                    |
-| `configurable()`                                        | True when the space on screen has a call policy (not a personal space).     |
+| Member                                      | What it does                                                                                                      |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `available()`                               | True when the backend has a call port.                                                                            |
+| `session(callId, { topology, datasetUri })` | Builds the backend's session in the named space, or in the space on screen. The backend supplies the ICE servers. |
+| `config()` / `setConfig(config)`            | Reads and writes the call policy of the space on screen.                                                          |
+| `configurable()`                            | True when the space on screen has a call policy (not a personal space).                                           |
 
 **Topology.** `CallTopology` is `mesh` or `sfu` (a relay server).
 

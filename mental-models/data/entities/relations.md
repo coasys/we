@@ -15,6 +15,7 @@ A connection between two records lives in one of three tiers: a free-text `label
 | declared relation  | whoever owns the schema    | fully                           | no                   |
 
 - Containment uses `CONTAINMENT_PREDICATE` (`we://child`): `CollectionBlock.children`, read back as `WeNode.partOf`. A record has at most one container. The AD4M adapter stores it as `ad4m://has_child` and translates at its boundary (`installContainmentPredicate`).
+- Deleting a record also removes the links that other records hold to it.
 - A response is never a child. Where a response was said is derived: `inThread`, then `partOf`.
 - A position on a canvas is a `Placement` record, not `x`/`y` on the block.
 - A reaction is a `Signal`, typed by a space's `SignalType`.

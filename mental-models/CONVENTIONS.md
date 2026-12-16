@@ -10,7 +10,7 @@ This folder holds the mental models of the WE code base: one tree of short pages
 
 ## The tree
 
-One root, four branches, then 2–5 children per page, until each leaf points at code. The app process (the targets, the app shell's boot, the platform adapter, the backend connector, the executor that a desktop target starts, and the custody service) sits under Hosts: a target runs WE, and the Hosts branch covers what runs WE and how it starts.
+One root, four branches, then 2–6 children per page, until each leaf points at code. The app process (the targets, the app shell's boot, the platform adapter, the backend connector, the executor that a desktop target starts, and the custody service) sits under Hosts: a target runs WE, and the Hosts branch covers what runs WE and how it starts.
 
 ```
 mental-models/README.md (WE)
@@ -32,7 +32,7 @@ A reader must be able to stop at any level and hold a correct, if coarse, pictur
 ## Links
 
 - Link pages with relative paths from the page. From this file: [Session start](hosts/boot/session.md), [Boot](hosts/boot/README.md).
-- Link code with relative paths from the page to the file or directory. From this file: [firstScreen.ts](../packages/app-shell/src/shared/firstScreen.ts). The link then always matches the commit the page sits in. Link only paths that exist.
+- Link code with relative paths from the page to the file or directory. From this file: [firstScreen.ts](../packages/app-shell/src/shared/firstScreen.ts). The link then always matches the commit the page sits in. Link only paths that are in git. Name a generated file that git ignores in backticks, and link the script that writes it.
 - No line anchors (`#L10-L20`): they go out of date. Name the symbol in backticks instead: `createFirstScreen` in [firstScreen.ts](../packages/app-shell/src/shared/firstScreen.ts).
 - No links to issues or pull requests, unless the issue describes current behaviour and the reader needs it.
 

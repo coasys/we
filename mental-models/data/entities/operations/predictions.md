@@ -13,15 +13,16 @@ A **prediction** is the set of writes that one invocation of a declared operatio
 3. Speculations run one after another per dataset, so each one reads the predictions made before it.
 4. A speculation reads the rows that the live reads on screen already hold, where those are enough (`heldAnswer`, `heldRows`).
 5. Reads draw predictions in two places. An entity proxy wraps `query`, `findAll` and `findOne` with `withPredictions`. `withPredictedReads` wraps the renderer's data bindings, so a template's `$query` draws them too.
-6. `applyPredictions` lays the predicted writes over a result by id.
-7. A live read stops drawing a prediction by the [optimism](optimism.md) rules, judged per read. A one-shot read draws only predictions whose real run is still going.
+6. A preview (`invoke` with `preview`) draws an operation's writes while a person still chooses, and writes nothing.
+7. `applyPredictions` lays the predicted writes over a result by id.
+8. A live read stops drawing a prediction by the [optimism](optimism.md) rules, judged per read. A one-shot read draws only predictions whose real run is still going.
 
 </details>
 
 <details><summary>Where in the code</summary>
 
 - [packages/entities/src/operations/speculate.ts](../../../../packages/entities/src/operations/speculate.ts): `speculateOperation`, `onSpeculationMiss`.
-- [packages/entities/src/predictions/](../../../../packages/entities/src/predictions): `registry.ts` (`createPredictions`, `Predictions`, `PredictedWrite`, `bindPredictions`), `overlay.ts` (`applyPredictions`, `predictionFingerprint`), `live.ts` (`withPredictions`), `held.ts`.
+- [packages/entities/src/predictions/](../../../../packages/entities/src/predictions): `registry.ts` (`createPredictions`, `Predictions`, `PredictedWrite`, `bindPredictions`), `overlay.ts` (`applyPredictions`, `predictionFingerprint`), `live.ts` (`withPredictions`), `previews.ts` (`PreviewLayer`), `held.ts`.
 - [packages/entities/src/entityProxy.ts](../../../../packages/entities/src/entityProxy.ts): `PREDICTED_READS`.
 - [packages/app-shell/src/shared/predictedBindings.ts](../../../../packages/app-shell/src/shared/predictedBindings.ts): `withPredictedReads`.
 - [packages/app-shell/src/shared/invokeOperation.ts](../../../../packages/app-shell/src/shared/invokeOperation.ts): where `invoke` speculates and predicts.

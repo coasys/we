@@ -17,7 +17,7 @@ A **protected piece** is a part of the interface that no template, theme, seed o
 
 **The safety prompts.**
 
-1. `PROTECTED_SLOTS` holds `core:consentPrompt`, `core:consentSecret`, `core:removeAccount`, `core:screenSource`, `core:installPrompt`, `core:bundlePrompt` and `core:destructivePrompt`. The slot registry refuses to replace, remove or register these slots again.
+1. `PROTECTED_SLOTS` holds `core:consentPrompt`, `core:consentSecret`, `core:removeAccount`, `core:screenSource`, `core:installPrompt`, `core:bundlePrompt`, `core:joinPrompt`, `core:leavePrompt` and `core:destructivePrompt`. The slot registry refuses to replace, remove or register these slots again.
 2. The prompts render in their own layer. While a prompt is open, that layer holds the top layer (`top-layer.ts`) and the rest of the app is `inert`.
 3. The host asks before each destructive action, and `describeDestructive` writes the question. So a space template does not show its own confirmation.
 

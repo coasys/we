@@ -10,10 +10,10 @@ A **board** is a `CollectionBlock` of kind `board` whose children are its column
 
 1. `children` is ownership: when a board is deleted, its columns go with it. `arranges` is position: a column arranges cards that it does not own, so a deleted column cannot delete a card.
 2. `gathers` on the board names where its cards come from: the space collection (the **Everything** board), a container, or nothing (a board that a person made).
-3. A drop on a bound column writes the task's `status`, so every board follows. A drop on a board lane writes one link on this board only.
+3. A drop on a bound column changes the task's state, so every board follows. The state is the task's `status`, or the state of its workflow run where a workflow governs it. A drop on a board lane writes one link on this board only.
 4. **Unplaced** holds the work in scope that no column on this board shows, and the board offers a column for each of its states.
 5. `arrangeBoard` (`kernels/boardArrangement.ts`) calculates which cards each column shows, in which order, and the unplaced work, with recorded vectors for another host. `arrangedBoard` is a host source that adds people, workflow moves and the picker choices. The `taskBoard` fragment only arranges what `arrangedBoard` returns.
-6. The board writes are declared operations under `ops.core` (`createBoard`, `addBoardColumn`, `arrangeColumn`, `reorderBoardColumns`, `moveCard`, …). `createBoardActions` keeps on `spaceStore` the actions that need the host, such as `moveCardToColumn`, which settles a staged suggestion and asks a workflow first. A move is one `core.moveCard` transaction. `spliceSubsetOrder` keeps the slots of cards that a filter hides.
+6. The board writes are declared operations under `ops.core` (`createBoard`, `addBoardColumn`, `arrangeColumn`, `reorderBoardColumns`, `moveCard`, …). `createBoardActions` keeps on `spaceStore` the one action that needs the host, `ensureBoardFor`, which gives a collection its board. Where a workflow governs the task, the template asks for the move through the `workflows` contract, and then places the card. A move is one `core.moveCard` transaction. `spliceSubsetOrder` keeps the slots of cards that a filter hides.
 7. The order in a column is an ordered relation, so two people who arrange one column get the same order on every peer.
 
 Declared relations such as `children` and `arranges`: [Relations](../../data/entities/relations.md).

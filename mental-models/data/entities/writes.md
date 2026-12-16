@@ -10,17 +10,18 @@ Every record write — a create, an edit, a delete, a relation add or remove —
 
 1. A caller writes through an entity proxy, for example `TextBlock.create(dataset, data)`.
 2. Before it writes, the backend builds an `EntityWrite` {`dataset`, `entity`, `kind`, `id`, `relation`, `data`, `record`} and awaits `checkEntityWrite`. `record` is lazy: the check reads the record only when its rule needs it.
-3. The registered check resolves, or rejects with the reason. A rejection stops the write. With no check registered, every write goes ahead.
+3. The registered check resolves, or rejects with the reason. A rejection stops the write. With no check registered, every write goes ahead, except an edit or a delete of an append-only entity (`appendOnly`), which is always refused.
 4. `runEntityTransaction(dataset, fn, join?)` runs `fn` as one write group. On AD4M the runner is `runAd4mTransaction`, over `Ad4mModel.transaction`. The default runner is a passthrough: each write commits on its own. `join` runs inside an open batch, so two writes that make one act land as one commit.
 5. Reads inside a write group see committed state only. The write check sees the group's own writes: `EntityWrite.record` gives the record as the group's earlier writes leave it, and the backend answers it. On AD4M `installStagedRecords` keeps that view per batch.
-6. A property with `format: 'file'` stores its content through `getFileStore()`. With no file store, callers keep the content inline.
+6. A delete of a record also removes the links that other records hold to it.
+7. A property with `format: 'file'` stores its content through `getFileStore()`. With no file store, callers keep the content inline.
 
 | Backend   | Where it calls `checkEntityWrite`                                                                                        |
 | --------- | ------------------------------------------------------------------------------------------------------------------------ |
 | AD4M      | `installWriteChecks(Ad4mModel)` patches `save`, `delete`, `addRelationValue`, `removeRelationValue`, `setRelationValues` |
 | In memory | each write method that `compileEntities` builds                                                                          |
 
-The check that WE registers judges the space's policy: see [Policy](../spaces/policy.md).
+The check that WE registers judges the space's policy where the backend enforces space rules: see [Policy](../spaces/policy.md). A start, a proposal or a vote in a [workflow](../backend/workflows.md) goes through a check of its own (`registerFlowActionCheck`, `checkFlowAction`).
 
 </details>
 

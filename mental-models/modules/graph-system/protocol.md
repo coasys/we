@@ -1,6 +1,6 @@
 # Protocol
 
-`@we/graph-protocol` holds only contracts: the node address, the expander and seed-source contracts, and `GraphSpec`, the JSON that a template writes. It has no dependencies, and its types erase at build time.
+`@we/graph-protocol` holds only contracts: the node address, the expander and seed-source contracts, and `GraphSpec`, the JSON that a template writes. It depends only on `@we/query`, and its types erase at build time.
 
 **Why:** Each node has one stable string address, and the core treats it as opaque. Thus nodes from different expanders merge into one, positions can persist, and one graph can show records from two datasets (`graph-system/README.md`). The spec is all JSON, because a template is data and a value that only a function can give is a value that no community member can write. Where code is necessary, the spec names a registered plugin (`spec.ts` header).
 
@@ -37,6 +37,7 @@
 | `behaviours`, `controls` | Registered behaviour and control ids.                                                                                                                                  |
 | `viewport`               | The start camera.                                                                                                                                                      |
 | `live`                   | Read the seeds again when their records change. On by default where the host can report changes. Set it to `false` for a graph that must not change while it is shown. |
+| `emphasis`               | `{ on, depth }`: which neighbours stay strong when a node is hovered or selected.                                                                                      |
 
 `layout.ts` and `render.ts` hold the `Layout`, `NodeRenderer`, `Behaviour`, `GraphControl` and `Metric` contracts.
 

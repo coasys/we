@@ -18,7 +18,8 @@ A **dataset** is the neutral name for one queryable data container; on AD4M it i
 
 | `DatasetLifecyclePort` member                  | What it does                                                   |
 | ---------------------------------------------- | -------------------------------------------------------------- |
-| `list({ fresh })`, `get(id)`                   | read the datasets; `fresh` asks the backend again              |
+| `list()`, `get(id)`                            | read the datasets                                              |
+| `status?(id)`                                  | how far a shared dataset has synced (`DatasetStatus`)          |
 | `create(name)`, `remove(id)`                   | make or delete a local dataset                                 |
 | `publish?(id, { sharing, server })`            | share a local dataset; returns `uri` and `sharedId`            |
 | `join?(idOrUri)`                               | join a shared dataset; accepts a full URI or a bare shared id  |

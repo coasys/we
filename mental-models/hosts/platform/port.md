@@ -1,8 +1,8 @@
 # Platform port
 
-The **platform port** (`PlatformPort`) is what a store reaches of the place it runs: storage, the address and history, the window's size, media queries and input events, animation frames, an image codec and the drawn document. `PlatformAdapter` extends it, so the stores take the target's platform adapter as `platform`. A target that renders into a web page spreads `createBrowserPlatform()` into its adapter.
+The **platform port** (`PlatformPort`) is what a store reaches of the place it runs: storage, the address and history, the window's size, media queries and input events, timers and clocks, animation frames, an image codec and the drawn document. `PlatformAdapter` extends it, so the stores take the target's platform adapter as `platform`. A target that renders into a web page spreads `createBrowserPlatform()` into its adapter.
 
-**Why:** A store reads `platform.storage` and never `localStorage`, so the same store runs in a browser, in a test with no DOM, or on a host that draws nothing (`port.ts`). Every member is one that a store under `shared/stores/` uses. Timers and `performance.now()` are not on the port, because every JavaScript runtime has them and a test's fake clock controls them.
+**Why:** A store reads `platform.storage` and never `localStorage`, so the same store runs in a browser, in a test with no DOM, or on a host that draws nothing (`port.ts`). Every member is one that a store under `shared/stores/` uses. Timers and clocks (`timers`, `now`, `elapsed`) are on the port too, so a test or a host decides when time passes.
 
 **Parent:** [Platform](README.md)
 
@@ -21,7 +21,7 @@ The **platform port** (`PlatformPort`) is what a store reaches of the place it r
 
 <details><summary>Where in the code</summary>
 
-- [shared/platform/port.ts](../../../packages/app-shell/src/shared/platform/port.ts): `PlatformPort`, `PlatformStorage`, `PlatformAddress`, `PlatformDocument`, `PlatformEvents`.
+- [shared/platform/port.ts](../../../packages/app-shell/src/shared/platform/port.ts): `PlatformPort`, `PlatformStorage`, `PlatformAddress`, `PlatformDocument`, `PlatformEvents`, `PlatformTimers`.
 - [shared/platform/browser.ts](../../../packages/app-shell/src/shared/platform/browser.ts): `createBrowserPlatform`; [shared/platform/testPlatform.ts](../../../packages/app-shell/src/shared/platform/testPlatform.ts): `createTestPlatform`, `TestPlatform`.
 - [scripts/check-neutral-stores.mjs](../../../scripts/check-neutral-stores.mjs): the check.
 - The stores that read it: [Stores](../../data/stores/README.md). Depth: [package-conventions.md](../../../docs/architecture/package-conventions.md).

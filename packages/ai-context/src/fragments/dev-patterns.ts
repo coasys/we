@@ -128,12 +128,14 @@ primitive does not take — that missing piece is the fix, not the local value.
 **Say what you worked around.** When a problem in the architecture cannot be fixed in the PR that met
 it, a workaround is fine — but name it, in the PR description or an issue, with where the real fix
 belongs, so it is resolved rather than walked around again.
+`;
 
----
-
+/** What a reviewer checks in every pull request, beside how one is described and merged (`docs/contributing/pull-requests.md`). */
+export const reviewRules = `
 ### Review rules
 
-Reviewers apply these to every PR. Check a change against them before you push.
+Reviewers apply these to every PR, beside \`docs/contributing/pull-requests.md\`. Check a change against
+them before you push.
 
 **Keep \`mental-models/\` true in the same PR.** \`mental-models/\` describes how this code works, one
 concept per page, from WE down to links into the code. A change to how the system works (a

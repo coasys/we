@@ -9,16 +9,17 @@ A **declared operation** is a compound write held as data: a named list of steps
 ## Parts
 
 - [Runner](runner.md): `runOperation`, one transaction, derived ids, and the host's `invoke`.
+- [Agreement](agreement.md): an operation that runs only after the people it names agree.
 - [Effects](effects.md): what an operation may write, worked out without running it.
 - [Predictions](predictions.md): a speculative run whose writes every read draws before they land.
 - [Optimism](optimism.md): `@we/optimism`, the rules for when a drawn value stops being believed.
 
 <details><summary>How it works</summary>
 
-1. An `OperationDefinition` has `description`, `params`, `errors`, `steps`, `returns` and `serial`.
+1. An `OperationDefinition` has `description`, `params`, `errors`, `steps`, `returns`, `serial` and `agreement`.
 2. The steps are `find`, `create`, `update`, `delete`, `link`, `unlink`, `setRelation`, `forEach`, `check` and `call` (`OPERATION_VERBS`). Any step can carry a `when` guard.
 3. A value in a step is an expression in the core subset of the expression language (`CORE_FUNCTIONS`).
-4. `validateOperations` checks a set of definitions statically. `PROTECTED_ENTITIES` names the policy entities, which no operation can write.
+4. `validateOperations` checks a set of definitions statically. `PROTECTED_ENTITIES` names the governance entities (`Policy`, `Role`, `RoleGrant`, `RoleRevocation`, `Wiring`), which no operation can write.
 5. `registerOperations(namespace, ops, { version, entities })` fills the registry. The host assigns the namespace: `core` for `CORE_MANIFEST`, a module's id for its operations, and a bundle's id for a bundle's operations.
 
 </details>

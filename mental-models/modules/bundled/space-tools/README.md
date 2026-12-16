@@ -14,11 +14,11 @@ Three modules that a space uses for its content and not for its chrome: polls, w
 
 <details><summary>How it works</summary>
 
-| Module  | Requires                                           | Contributes                                                                                                | Store                                               |
-| ------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `polls` | nothing                                            | entities `Poll`, `Vote`; operation `polls.vote`; block; view `pollsView`; parts; function `tally`; setting | `vote`, `voting`, `lastError`, `revealBeforeVoting` |
-| `globe` | framework `solid`; network permissions for imagery | component `CesiumGlobe`; five settings                                                                     | `engine`, `drawsSpace`                              |
-| `flux`  | backend `ad4m`                                     | nothing                                                                                                    | `subgroupMessages`                                  |
+| Module  | Requires                                           | Contributes                                                                                                     | Store                                               |
+| ------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `polls` | nothing                                            | entities `Poll`, `Vote`; operation `polls.vote`; block; view `pollsView`; parts; function `pollsTally`; setting | `vote`, `voting`, `lastError`, `revealBeforeVoting` |
+| `globe` | framework `solid`; network permissions for imagery | component `CesiumGlobe`; six settings                                                                           | `engine`, `drawsSpace`                              |
+| `flux`  | backend `ad4m`                                     | nothing                                                                                                         | `subgroupMessages`                                  |
 
 The graph module is also a capability module. It is on the [Graph system](../../graph-system/README.md) page.
 

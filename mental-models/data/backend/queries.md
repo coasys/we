@@ -2,7 +2,7 @@
 
 The **query IR** (`QueryIR`) is the backend-neutral, versioned description of the data a template asks for: `entity`, `filter`, `sort`, `page`, `select`, `include`, `aggregate`, `scope` and `live`. `routeQuery(query, adapter)` compiles a template's flat query to the IR, asks the backend's `QueryAdapter` to plan it, and either lowers it to the backend's `QueryOptions` or refuses it.
 
-**Why:** Each backend declares its `AdapterCapabilities`, and `planQuery` gives every feature a disposition. A query that a backend cannot run fails loud with the reason. There is no fallback that hands the backend the raw flat dialect: that dialect matches only AD4M's native query, so on another backend it would hide real gaps. The one exception is a `degraded` gap: the rows are correct but one named feature is not applied, so the query runs and returns a diagnostic. `routeQuery` lives in the contract, not in the renderer, so each branch of the decision is tested as a plain function.
+**Why:** Each backend declares its `AdapterCapabilities`, and `planQuery` gives every feature a disposition. A query that a backend cannot run fails loud with the reason. There is no fallback that hands the backend the raw flat dialect: that dialect matches only AD4M's native query, so on another backend it would hide real gaps. The one exception is a `degraded` gap: the rows are correct but one named feature is not applied, so the query runs and returns a diagnostic. `routeQuery` lives in `@we/query`, a package that imports no backend and no renderer, so each branch of the decision is tested as a plain function.
 
 **Parent:** [Backend contract](README.md)
 
@@ -31,14 +31,15 @@ The **query IR** (`QueryIR`) is the backend-neutral, versioned description of th
 
 <details><summary>Where in the code</summary>
 
-- [packages/backend-system/shared/src/queryIR.ts](../../../packages/backend-system/shared/src/queryIR.ts): `QueryIR`, `Filter`, `Op`, `Scope`, `validateQueryIR`.
-- [packages/backend-system/shared/src/queryCompiler.ts](../../../packages/backend-system/shared/src/queryCompiler.ts): `FlatQuery`, `compileQuery`, `irToFlatQuery`.
-- [packages/backend-system/shared/src/queryCapabilities.ts](../../../packages/backend-system/shared/src/queryCapabilities.ts): `AdapterCapabilities`, `Disposition`, `CapabilityGap`, `QueryPlan`, `planQuery`.
-- [packages/backend-system/shared/src/queryRouting.ts](../../../packages/backend-system/shared/src/queryRouting.ts): `routeQuery`, `QueryRouting`, `QueryDiagnostic`.
-- [packages/backend-system/shared/src/queryEngine.ts](../../../packages/backend-system/shared/src/queryEngine.ts): `executeQueryIR`, `InMemoryDataset`.
-- [packages/backend-system/shared/src/whereMatch.ts](../../../packages/backend-system/shared/src/whereMatch.ts): `matchesWhere`, `filterMatches`, `compareValue`, `isAbsent`.
-- [packages/backend-system/shared/src/queryUnion.ts](../../../packages/backend-system/shared/src/queryUnion.ts): `combineEntityRows`, `unionByFanOut`.
-- [packages/backend-system/shared/src/queryValidation.ts](../../../packages/backend-system/shared/src/queryValidation.ts): `validateQueryAgainstManifest`.
+- [packages/query/src/queryIR.ts](../../../packages/query/src/queryIR.ts): `QueryIR`, `Filter`, `Op`, `Scope`.
+- [packages/query/src/queryCompiler.ts](../../../packages/query/src/queryCompiler.ts): `FlatQuery`, `compileQuery`, `irToFlatQuery`.
+- [packages/query/src/queryCapabilities.ts](../../../packages/query/src/queryCapabilities.ts): `AdapterCapabilities`, `Disposition`, `CapabilityGap`, `QueryPlan`, `planQuery`.
+- [packages/query/src/queryRouting.ts](../../../packages/query/src/queryRouting.ts): `routeQuery`, `QueryRouting`, `QueryDiagnostic`.
+- [packages/query/src/queryEngine.ts](../../../packages/query/src/queryEngine.ts): `executeQueryIR`, `InMemoryDataset`.
+- [packages/query/src/whereMatch.ts](../../../packages/query/src/whereMatch.ts): `matchesWhere`, `filterMatches`, `compareValue`, `isAbsent`.
+- [packages/backend-system/shared/src/queryUnion.ts](../../../packages/backend-system/shared/src/queryUnion.ts): `unionByFanOut`; [packages/query/src/entityRows.ts](../../../packages/query/src/entityRows.ts): `combineEntityRows`.
+- [packages/backend-system/shared/src/queryValidation.ts](../../../packages/backend-system/shared/src/queryValidation.ts): `validateQueryAgainstManifest`; [queryIRSchema.ts](../../../packages/backend-system/shared/src/queryIRSchema.ts): `validateQueryIR`.
 - [packages/schema-system/frameworks/solid/src/SchemaRenderer.tsx](../../../packages/schema-system/frameworks/solid/src/SchemaRenderer.tsx): the caller of `routeQuery`.
+- [docs/spec/query/](../../../docs/spec/query/README.md): the specification of the query language.
 
 </details>

@@ -29,7 +29,7 @@
 <details><summary>Where in the code</summary>
 
 - [navigationPaths.ts](../../../packages/schema-system/shared/src/navigationPaths.ts): `resolvePath`.
-- [RouteStore.ts](../../../packages/app-shell/src/shared/stores/RouteStore.ts), [ShellRouteStore.ts](../../../packages/app-shell/src/shared/stores/ShellRouteStore.ts): `navigate`, `setParam`, `params`, `templateSegments`, which a template reaches under the `navigation` profile ([Template tiers](../templates/tiers.md)).
+- [RouteStore.ts](../../../packages/app-shell/src/shared/stores/RouteStore.ts), [ShellRouteStore.ts](../../../packages/app-shell/src/shared/stores/ShellRouteStore.ts): `navigate`, `setParam`, `params`, `templateSegments`, which a template reaches under the `navigation` contract ([Template tiers](../templates/tiers.md)).
 - [TemplateLayout.tsx](../../../packages/app-shell/src/frameworks/solid/layouts/TemplateLayout.tsx): the main router and the shell overlay's `MemoryRouter`.
 - [DatasetStore.ts](../../../packages/app-shell/src/shared/stores/DatasetStore.ts): `canonicalSpaceId`; [datasetIdentity.ts](../../../packages/app-shell/src/shared/datasetIdentity.ts): `datasetAddressedBy`.
 - [viewRoutes.ts](../../../packages/schema-system/shared/src/viewRoutes.ts): `SPACE_ROUTE_PATH`.

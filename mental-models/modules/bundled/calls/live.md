@@ -29,7 +29,7 @@ Presence expires on a TTL. So a driver who closes the laptop releases every foll
 
 **Following stops** when the follower navigates, moves the region or scrolls to a different record (`followRelease`, after `SETTLE_MS`).
 
-**Contributions:** menu items in `call-menu`, the driver strip and a problem strip in `call-status`, the parts `cursorToggle`, `wheelButton` and `driverStrip`, and the launcher "Follow the driver" (`availableWhen: 'canFollow'`). Settings: `cursors` (`restrict`, at deployment, space and agent-in-space) and `driving` (`override`, at deployment and space). The cursor switch itself is for the session only and is not stored.
+**Contributions:** menu items in `call-menu`, the driver strip and a problem strip in `call-status`, the parts `cursorToggle`, `wheelButton` and `driverStrip`, and the launchers "Share your pointer" and "Follow the driver". Settings: `cursors` (`restrict`, at all four levels), `driving` (at deployment and space), and `cursorsOnArrival` and `trails` (at deployment). The cursor switch itself is for the session only and is not stored.
 
 </details>
 

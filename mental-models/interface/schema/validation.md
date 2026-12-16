@@ -11,12 +11,12 @@
 1. `validateSchema(schema, context)` checks the format version first (`templateVersionProblem`). Then it calls `expandDefinitions`, then `validateStructure`, then `validateSemantic`. A template without `schemaVersion` gets a warning.
 2. `validateStructure` uses `zTemplateSchema` when the value has `meta`, else `zSchemaNode`.
 3. `buildValidationContext(data)` builds the context from a `ContextData` value. The `@we/ai-context` generator writes the same data to `context.json`, which the CLI reads.
-4. `validateSemantic` checks components, props and their allowed values, store paths, expression syntax and names (`checkExpression`), `$query` entity names, the parts and panels of modules, declared operations (`ops.<namespace>.<name>`), and actions that need a gesture or an argument. It checks `meta.requires` against the modules and the capability profiles that the template names ([Template tiers](../templates/tiers.md)). `meta.stores` and `meta.components` add names for one template.
-5. `withEntities`, `withOperations`, `withOwnModule`, `asHostChrome` and `withHostOnlyReport` adjust the context for a space's record types, for more declared operations, for a module's own chrome, for host chrome, and for a report of members that only WE provides.
+4. `validateSemantic` checks components, props and their allowed values, store paths, expression syntax and names (`checkExpression`), `$query` entity names, the parts and panels of modules, declared operations (`ops.<namespace>.<name>`), and actions that need a gesture or an argument. It checks `meta.requires` against the modules and the host contracts and function catalogs that the template names ([Template tiers](../templates/tiers.md)). `meta.stores` and `meta.components` add names for one template.
+5. `withEntities`, `withOperations`, `withNames`, `withBundle`, `withOwnModule`, `asHostChrome` and `asBuiltIn` adjust the context: for a space's record types, for more declared operations or names, for a bundle's own pieces, for a module's own chrome, for host chrome, and for a built-in template, which must list its contracts.
 
-Each error has a `path`, a `message` and a `severity` (`error` or `warning`). A result is valid when it has no `error`.
+Each error has a `path`, a `message` and a `severity` (`error`, `warning` or `info`). A result is valid when it has no `error`.
 
-The editor (`EditorStore`) and the template tools of `@we/agent-tools` build a validation context that includes the space's entities. `pnpm validate:schemas` runs `we-validate-schemas` over the templates of the app shell, the template packages and the modules. Six more audits report patterns that validation does not refuse: `absent-audit` (a where-object in `filter()` or `find()` that expects a record without the field to match), `query-audit` (a `$query` with no `limit`), `role-audit` (a scale position where a colour role belongs), `size-audit` (template size and repeated subtrees), `surface-audit` (a `surface-sunken` box with no contrast against its ground) and `tooltip-audit` (a `title` attribute where `we-tooltip` belongs).
+The editor and the template tools of `@we/agent-tools` build a validation context that includes the space's entities. `pnpm validate:schemas` runs `we-validate-schemas` over the templates of the app shell, the template packages and the modules. Six more audits report patterns that validation does not refuse: `absent-audit` (a where-object in `filter()` or `find()` that expects a record without the field to match), `query-audit` (a `$query` with no `limit`), `role-audit` (a scale position where a colour role belongs), `size-audit` (template size and repeated subtrees), `surface-audit` (a `surface-sunken` box with no contrast against its ground) and `tooltip-audit` (a `title` attribute where `we-tooltip` belongs).
 
 </details>
 
@@ -24,9 +24,9 @@ The editor (`EditorStore`) and the template tools of `@we/agent-tools` build a v
 
 - [validators.ts](../../../packages/schema-system/shared/src/validators.ts): `validateStructure`, `ValidationError`, `ValidationResult`.
 - [zodSchemas.ts](../../../packages/schema-system/shared/src/zodSchemas.ts): `zSchemaNode`, `zTemplateSchema`.
-- [semanticValidation.ts](../../../packages/schema-system/shared/src/semanticValidation.ts): `validateSchema`, `validateSemantic`, `buildValidationContext`, `ValidationContext`, `withEntities`, `withOperations`, `withOwnModule`, `asHostChrome`, `withHostOnlyReport`.
+- [semanticValidation.ts](../../../packages/schema-system/shared/src/semanticValidation.ts): `validateSchema`, `validateSemantic`, `buildValidationContext`, `ValidationContext`, `withEntities`, `withOperations`, `withOwnModule`, `asHostChrome`, `asBuiltIn`.
 - [contextTypes.ts](../../../packages/schema-system/shared/src/contextTypes.ts): `ContextData`.
 - [cli/](../../../packages/schema-system/shared/src/cli): `we-validate-schemas.ts` and the six audits.
-- [EditorStore.ts](../../../packages/app-shell/src/shared/stores/EditorStore.ts): validation while a template is edited.
+- [editorSessionHost.ts](../../../packages/app-shell/src/shared/editorSessionHost.ts): the context while a template is edited.
 
 </details>
