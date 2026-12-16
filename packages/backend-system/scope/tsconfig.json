@@ -10,5 +10,5 @@
   },
   "include": ["src", "tests", "*.config.ts"],
   // canMoss.test.ts reaches into app-shell and the ad4m-spec checkout by path (experiment); vitest checks it, tsc does not.
-  "exclude": ["node_modules", "dist", "tests/canMoss.test.ts"]
+  "exclude": ["node_modules", "dist", "tests/canMoss.test.ts", "tests/semtreeView.test.ts"]
 }

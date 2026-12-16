@@ -23,7 +23,9 @@ import { useStore } from '../../../packages/app-shell/src/frameworks/solid/store
  * only exist inside `BootController`, which is why `src/index.tsx` composes the root from
  * `BootController` + `TemplateProvider` rather than using the packaged `<App/>`.
  */
-export function PreviewBootstrap(props: { datasetId: string; route: string }) {
+export function PreviewBootstrap(props: { datasetId: string | (() => string); route: string | (() => string) }) {
+  // A function when the host learns them at connect (the scope backend mints the dataset id).
+  const read = (v: string | (() => string)) => (typeof v === 'function' ? v() : v);
   const session = useStore('sessionStore');
   const datasetStore = useStore('datasetStore');
   const routeStore = useStore('routeStore');
@@ -40,8 +42,8 @@ export function PreviewBootstrap(props: { datasetId: string; route: string }) {
     done = true;
 
     void (async () => {
-      await datasetStore.switchDataset(props.datasetId);
-      routeStore.navigate(props.route);
+      await datasetStore.switchDataset(read(props.datasetId));
+      routeStore.navigate(read(props.route));
       // The shell deliberately boots onto the About overlay, which sits *over* the template.
       // Correct for the real app — a first-run user should meet the pitch, not an empty space — and
       // wrong for a host whose entire job is photographing what is underneath it.

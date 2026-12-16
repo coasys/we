@@ -16,7 +16,10 @@
   },
   "dependencies": {
     "@we/app-shell": "workspace:*",
+    "@ad4m-spec/core": "github:coasys/ad4m-spec#2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7&path:/packages/core",
+    "@ad4m-spec/memory-scope": "github:coasys/ad4m-spec#2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7&path:/packages/memory-scope",
     "@we/backend-inmemory": "workspace:*",
+    "@we/backend-scope": "workspace:*",
     "@we/backend-shared": "workspace:*",
     "@we/components": "workspace:*",
     "@we/entities": "workspace:*",

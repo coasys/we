@@ -11,3 +11,9 @@
   same job and is what `triple-slash-reference` forbids, which is why this is configuration rather than
   a line of code.
 */
+
+// Experiment (SEMTREE-VIEW.md): the Moss adapter from a local ad4m-spec checkout (vite.config.ts alias).
+declare module '@ad4m-spec-local/moss' {
+  export const InProcessSemTreeHost: unknown;
+  export const createMossSemtreeScope: unknown;
+}

@@ -30,6 +30,7 @@ import {
 import { ENABLED_VIEWS, notHereNode, noViewsNode } from '@shared/registries/viewGate';
 import { viewRegistry } from '@shared/registries/viewRegistry';
 import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safeMode';
+import { scopeCanNow } from '@shared/scopeCan';
 import { hostSourceBag } from '@shared/sources';
 import { spaceRootIn } from '@shared/spaceSync';
 import { landsOnRoot } from '@shared/templateLanding';
@@ -537,6 +538,14 @@ export default function TemplateProvider() {
       `templateSurface.ts`.
     */
     ops: operationHost,
+    // Experiment (SEMTREE-VIEW.md): an operation the space's scope declares, sent as its INVOKE.
+    scope: {
+      invoke: async (action: unknown, record: unknown) => {
+        const lent = scopeCanNow();
+        if (!lent?.invoke || typeof action !== 'string') throw new Error(`${String(action)}: no scope to invoke it on`);
+        return lent.invoke(action, record);
+      },
+    },
     /*
       Copy a string, and say so. A host action rather than a store's, because what is copied is
       whatever the schema is showing — a prompt, a log, an id — and no store owns that. The toast is

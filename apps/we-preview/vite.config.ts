@@ -7,10 +7,27 @@ import solidPlugin from 'vite-plugin-solid';
 
 import { seedPath, weSeed } from '../../scripts/seed-vite.mjs';
 
+const MOSS_DIR = process.env.AD4M_SPEC_MOSS_DIR ?? '/home/data/code/ad4m-spec-moss';
+
+/**
+ * Inside the local ad4m-spec checkout, `@ad4m-spec/*` is that checkout's own source, not WE's pinned
+ * copy (the Moss adapter needs a newer adapter-ad4m than WE pins). Everything else is untouched.
+ */
+const mossOwnPackages = {
+  name: 'moss-own-ad4m-spec',
+  enforce: 'pre' as const,
+  resolveId(id: string, importer?: string) {
+    if (!importer?.startsWith(MOSS_DIR)) return null;
+    const m = /^@ad4m-spec\/([a-z0-9-]+)$/.exec(id);
+    return m ? path.join(MOSS_DIR, 'packages', m[1], 'src/index.ts') : null;
+  },
+};
+
 export default defineConfig({
   assetsInclude: ['**/*.glb'],
   // The web app's policy, so a template that the preview draws and the app refuses cannot pass here.
   plugins: [
+    mossOwnPackages,
     weSeed(),
     solidPlugin(),
     contentSecurityPolicy({ host: 'web', seedFile: seedPath() }),
@@ -23,7 +40,8 @@ export default defineConfig({
     // beside a real app — comparing the two is how you find out the preview is lying.
     port: 3100,
     // The root seed lives above this package.
-    fs: { allow: ['../..'] },
+    // …and the local ad4m-spec checkout the Moss experiment imports (`?backend=scope&scope=moss`).
+    fs: { allow: ['../..', MOSS_DIR] },
   },
   build: {
     target: 'esnext',
@@ -35,6 +53,8 @@ export default defineConfig({
     alias: {
       '@shared': path.resolve(import.meta.dirname, '../../packages/app-shell/src/shared'),
       '@solid': path.resolve(import.meta.dirname, '../../packages/app-shell/src/frameworks/solid'),
+      // Experiment (SEMTREE-VIEW.md): the Moss adapter from a local ad4m-spec checkout, not a package.
+      '@ad4m-spec-local/moss': path.join(MOSS_DIR, 'packages/scope-moss-semtree/src/index.ts'),
     },
   },
 });

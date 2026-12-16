@@ -39,3 +39,6 @@ export {
 } from './scopeData';
 export { createScopeBackendPortsForAd4mClient, scopeOptionsForAd4mClient, type ScopeAd4mOptions } from './ad4mClient';
 export { createScopeWorkflowPort, SCOPE_WORKFLOW_CAPABILITIES } from './workflows';
+// Experiment (SEMTREE-VIEW.md): a semtree VIEW compiled to a WE template, and the Moss poll demo.
+export { compileSemtreeView, parseViewAsk, type CompiledView } from './semtreeView';
+export { POLL_SHAPE, POLL_MANIFEST, POLLS_VIEW, startMossPollGroup } from './pollsDemo';

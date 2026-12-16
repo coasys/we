@@ -24,6 +24,7 @@ import { render } from 'solid-js/web';
 
 import { bareNode, type ExternalTemplate } from './bare';
 import { inMemoryConnector, requestedFixture, startRoute, useExternalFixture } from './platform/inMemoryConnector';
+import { mossConnector, useMossScope } from './platform/mossConnector';
 import { previewPlatform } from './platform/previewPlatform';
 import { PreviewBootstrap } from './PreviewBootstrap';
 
@@ -188,6 +189,22 @@ if (bare) {
     document.getElementById('root')!,
   );
   (window as unknown as Record<string, unknown>).__wePreview = { templateId: externalTemplate.id, path, bare: true };
+} else if (useMossScope()) {
+  // `?backend=scope&scope=moss` (experiment, SEMTREE-VIEW.md): the scope backend, one space whose
+  // polls come from a Moss tool, drawn by the template compiled from a semtree VIEW.
+  const preview = () => (window as unknown as { __wePreview?: { datasetId: string; path: string } }).__wePreview;
+  render(
+    () => (
+      <PlatformProvider seed={previewSeed} platform={previewPlatform} backend={mossConnector}>
+        <BootController>
+          <PreviewBootstrap datasetId={() => preview()?.datasetId ?? ''} route={() => preview()?.path ?? '/'} />
+          <TemplateProvider />
+          <ToastContainer />
+        </BootController>
+      </PlatformProvider>
+    ),
+    document.getElementById('root')!,
+  );
 } else {
   render(
     () => (

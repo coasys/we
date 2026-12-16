@@ -1978,6 +1978,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   clipboard: {
     copy: action('clipboard'),
   },
+
+  /**
+   * Experiment (SEMTREE-VIEW.md): run an operation the space's scope declares on a record — the
+   * INVOKE its CAN answer names. A content write like `record.update`; the owner re-checks the guard.
+   */
+  scope: {
+    invoke: action('content'),
+  },
 };
 
 /**

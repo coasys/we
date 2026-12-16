@@ -8,14 +8,24 @@
 export interface LentScopeCan {
   answer(action: string, record: unknown): boolean | undefined;
   why?(action: string, record: unknown): string | undefined;
+  /** Send the INVOKE the CAN answer named (`scope.invoke` in a template's bag). */
+  invoke?(action: string, record: unknown): Promise<unknown>;
 }
 
 let lent: LentScopeCan | null = null;
+let track: (() => unknown) | undefined;
 
-export function lendScopeCan(can: LentScopeCan | null): void {
+/**
+ * `changed`, when given, is a reactive read (a signal the host bumps on the scope's `onChange`):
+ * `can()` reads it first, so a template drawing `can()` is drawn again when a CAN answer arrives or
+ * changes without the record changing (the first answer, a role grant).
+ */
+export function lendScopeCan(can: LentScopeCan | null, changed?: () => unknown): void {
   lent = can;
+  track = can ? changed : undefined;
 }
 
 export function scopeCanNow(): LentScopeCan | null {
+  track?.();
   return lent;
 }
