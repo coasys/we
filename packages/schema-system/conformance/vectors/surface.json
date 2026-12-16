@@ -2814,6 +2814,10 @@
       "group": "library",
       "kind": "state"
     },
+    "bundleStore.moduleParts": {
+      "group": "library",
+      "kind": "state"
+    },
     "bundleStore.installExample": {
       "group": "library",
       "kind": "action"
@@ -2903,6 +2907,21 @@
       "ambient": true
     },
     "clockStore.configure": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "clockStore.setView": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "clockStore.zoomView": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "clockStore.panView": {
       "group": "view-state",
       "kind": "action",
       "ambient": true
@@ -3374,6 +3393,9 @@
       "group": "content",
       "kind": "state"
     },
+    "workflowStore.listRead": {
+      "wiring": true
+    },
     "workflowStore.listLoaded": {
       "wiring": true
     },
@@ -3747,7 +3769,20 @@
         "closePanel"
       ],
       "shellStore": ["scrollToId"],
-      "clockStore": ["clocks", "play", "pause", "toggle", "seek", "seekProgress", "setSpeed", "setLoop", "configure"],
+      "clockStore": [
+        "clocks",
+        "play",
+        "pause",
+        "toggle",
+        "seek",
+        "seekProgress",
+        "setSpeed",
+        "setLoop",
+        "configure",
+        "setView",
+        "zoomView",
+        "panView"
+      ],
       "spaceStore": ["reactionOrders", "holdReactionOrder"]
     },
     "session": {
@@ -4086,6 +4121,10 @@
       "chosen": []
     },
     "core.setSlotView": {
+      "group": "space-settings",
+      "chosen": []
+    },
+    "core.setSpaceCalendar": {
       "group": "space-settings",
       "chosen": []
     },

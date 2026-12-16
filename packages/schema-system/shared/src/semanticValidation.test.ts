@@ -10,6 +10,7 @@ import {
   withOperations,
 } from './semanticValidation';
 import type { SchemaNode } from './types';
+import { validateStructure } from './validators';
 
 // The generated context, from this package's own tracked copy: `@we/ai-context` writes it beside its
 // `context.json` from the same object, and this package deliberately does not depend on that build tool.
@@ -55,6 +56,38 @@ describe('map projections', () => {
       props: { avatars: { $: 'spaceStore.definitelyNotAMember.map(m, { hash: m.did })' } },
     };
     expect(messages(node, 'warning').join()).toContain('definitelyNotAMember');
+  });
+});
+
+describe('a key or operator the query language does not have', () => {
+  const inline = (query: Record<string, unknown>): SchemaNode => ({
+    type: '$each',
+    props: { items: { $query: { entity: 'CollectionBlock', ...query } } },
+    children: [{ type: 'Row' }],
+  });
+
+  it('is an error, at the place it was written', () => {
+    const errors = check(inline({ wheer: {}, where: { kind: { in: ['post'] } } })).errors;
+    expect(errors.filter((e) => e.severity === 'error').map((e) => e.path)).toEqual([
+      expect.stringMatching(/\$query\.wheer$/),
+      expect.stringMatching(/\$query\.where\.kind\.in$/),
+    ]);
+    const hoisted = { type: 'Column', $queries: { rows: { entity: 'CollectionBlock', after: 'x' } } } as SchemaNode;
+    expect(messages(hoisted, 'error').join()).toContain('paging by cursor is not supported');
+  });
+
+  it('leaves a stored template holding one readable: the query is refused, not the template', () => {
+    expect(validateStructure(inline({ wheer: {} })).valid).toBe(true);
+  });
+
+  it('accepts what a template adds, and an expression wherever a value may be one', () => {
+    const query = {
+      when: { $: 'true' },
+      dataset: '$currentDataset',
+      select: ['title'],
+      where: { kind: { not: { $: 'navigation.params.kind' } } },
+    };
+    expect(messages(inline(query), 'error')).toEqual([]);
   });
 });
 

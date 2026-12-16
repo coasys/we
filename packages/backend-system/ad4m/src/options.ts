@@ -9,8 +9,8 @@
  *
  * A `vocabulary` property emits nothing. Its declared `options` are only the floor: the real value
  * set is per space — see `PropertySchema.vocabulary`, whose one case today is `TaskBlock.status`.
- * Once the executor enforces `sh:in` (AD4M task A1), a fixed `todo`/`doing`/`done` list would
- * reject the states a community named for itself, so the guard lives here rather than in each
+ * An executor that enforces `sh:in` would hold a fixed `todo`/`doing`/`done` list against the
+ * states a community named for itself and reject them, so the guard lives here rather than in each
  * compiler.
  */
 export type Ad4mOption = { value: string; label?: string };
@@ -20,6 +20,7 @@ export function toAd4mOptions(spec: { options?: (string | number)[]; vocabulary?
     return undefined;
   }
   // The SDK's option type is `value: string`. A number value is stored `literal:number:N`, so the
-  // string kept is the decoded scalar's own form — what A1 compares `String(term)` against.
+  // string kept is the decoded scalar's own form — what an
+  // executor enforcing `sh:in` compares `String(term)` against.
   return spec.options.map((value) => ({ value: String(value) }));
 }

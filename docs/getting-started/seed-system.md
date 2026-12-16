@@ -4,20 +4,22 @@ Every WE deployment starts from a **seed file** — `we-seed.json` at the
 workspace root. It declares what this deployment _is_: project metadata, which
 feature modules ship, which external apps are embedded, how the bundled AD4M
 executor is wired, and the shared spaces a fresh install is offered.
-White-labeling a deployment is a matter of swapping the seed.
+White-labelling a deployment is a matter of swapping the seed.
 
 > **Source of truth:** the seed's shape is
 > [`packages/app-shell/src/types/seed.ts`](../../packages/app-shell/src/types/seed.ts)
-> (`WeSeedFile`), which is thoroughly commented. This page is the guided tour;
-> when they disagree, the type wins — and please fix this page in the same PR.
+> (`WeSeedFile`), which is thoroughly commented. This page is the guided tour.
+> When they disagree, check the code that reads the key, and fix whichever is wrong in the same PR.
 
 ## Validating
 
 ```bash
-pnpm validate:seed        # validates ./we-seed.json against the schema
+pnpm validate:seed        # checks ./we-seed.json
 ```
 
-Run it after any seed edit; `setup-workspace` also depends on a valid seed.
+Run it after any seed edit. It reads the bundles and examples the seed names, and WE's own are build
+output, so on a fresh clone build them first: `pnpm --filter '@we/template-cartridges...' build`, or
+`pnpm setup-workspace`, which builds everything. Setup itself checks only that the seed parses.
 
 ## Building another deployment
 
@@ -75,8 +77,8 @@ build reads as the app's launcher icon: the adaptive icon's foreground, with
 the tile at 80% of it so every launcher mask shows the tile and not its corners.
 The launch screen is Android's own, which draws that icon.
 
-The registries generated from a seed (`*.generated.ts` in the shell) and the
-desktop icons are checked in for WE's own seed. For another seed they are
+The registries generated from a seed (`*.generated.ts` in the shell) are build output,
+ignored by git. The desktop icons are checked in for WE's own seed. For another seed both are
 written under a `.seed-build/<name>/` directory beside the package that makes
 them, ignored by git, and the apps' Vite plugin (`scripts/seed-vite.mjs`) and
 the shell's tsup build read them from there. Building a second deployment never
@@ -88,8 +90,8 @@ A seed says which deployment this is. Whether a build has **developer features**
 is a separate question, and it is the build's: the showcase templates that are
 not ready to ship, the pretend people on a canvas, the synthetic participants in
 a call, and Settings → Developer. They are in a build Vite serves, and in a build
-made with `WE_DEV_FEATURES=true`, which Netlify sets for the `dev` branch and pull
-request previews. A production build does not contain them at all.
+made with `WE_DEV_FEATURES=true`, which Netlify sets for pull request previews and every
+branch it deploys except `main`. A production build does not contain them at all.
 
 So a seed can list a template marked `dev` and a production build of that seed
 still leaves it out. Separate dev and production seeds were considered and
@@ -101,7 +103,8 @@ decides what that means:
 
 - **A template:** `dev: true` in the catalogue in
   `packages/app-shell/scripts/generateTemplateRegistry.mjs`. Every showcase
-  template is marked, so a production build has only `default` and `workshop`.
+  template except `workshop` is marked, so a production build has `default`, `blank-slate` and
+  `workshop`.
   When one is ready to ship, drop the mark, and if it is named after a product it
   imitates (Discord, Twitter, Instagram, YouTube, Trello), give it a descriptive
   name in the picker: that name is fine only while it ships to nobody.
@@ -182,7 +185,7 @@ key. A provider with no key, or a key it refuses, draws NASA's.
 
 A deployment with its own agreement with a provider sets these here; a person can also set them for
 themselves. A space cannot, since a key is somebody's account. Whoever supplies a key accepts that
-provider's terms; WE ships none.
+provider's terms.
 
 ### `elements`
 
@@ -221,12 +224,18 @@ them. Two things differ from a primitive: a foreign element takes **no design-sy
 handler is written with the exact name — `"on:sl-change"` — since `onSlChange` would listen for
 `slchange`.
 
-### `features`
+### `templates`
 
-Experimental flags the running app reads. Currently `useQueryIR` — route
-template queries through the neutral QueryIR before they reach the backend.
-Safe to flip in dev (the seed is a watched import); a production build bakes
-the seed in.
+The built-in space templates this deployment ships, by id. `generate-templates` writes the imports from
+this list, so a template not named here is not in the build. Each id must be in the catalogue in
+`packages/app-shell/scripts/generateTemplateRegistry.mjs`. `default` is always included, listed or not.
+
+### `views`
+
+The built-in views this deployment ships, by id, from the catalogue in
+`packages/app-shell/scripts/generateViewRegistry.mjs`. **The order is the default section order**: a
+space nobody has configured shows its sections in the order written here. Leave the key out to ship every
+view; an empty list gives spaces no sections.
 
 ### `bundles`
 
@@ -250,6 +259,12 @@ names `host.ui.app: "we-app"`.
 ```json
 "bundles": ["field-guide"]
 ```
+
+### `examples`
+
+Finished designs the deployment offers in its library, by id. Each names
+`bundles/examples/<id>.example.json`, which `@we/template-cartridges`'s build writes for WE's own.
+`pnpm validate:seed` checks each one is there.
 
 ### `spaceStarters`
 
@@ -297,15 +312,14 @@ not have (an old `roles`, say) fails `validate:seed` rather than being ignored.
 
 ### `host`
 
-Optional shell white-labeling: `host.theme` (color/font overrides),
-`host.ui.bootScreen` (a schema node replacing the default boot screen), `host.ui.spaceGate` (a
+Optional shell white-labelling: `host.ui.bootScreen` (a schema node replacing the default boot screen), `host.ui.spaceGate` (a
 schema node replacing what stands at a space's address while the space cannot be drawn, placing
 `host.spaceGate.join` and `host.spaceGate.initialize`; see `docs/architecture/apps-as-data.md`, "A
 space not held") and `host.ui.app` (the app the deployment opens in, `we-app` for WE's own; without
 it, the first built-in bundle bringing an app). `host.ui.assistant: false` keeps the space's
 assistant closed, even over a new space, for a deployment that doesn't offer it; it is offered by
 default. An app can decide for itself with `meta.offersAssistant`, which wins while it is the app in
-use.
+use. Colours and fonts come from the theme of the app the deployment opens in, not from the seed.
 
 A replacement boot screen draws everything except the password field. It places
 the host's own field, `CredentialField`, which keeps what is typed out of
@@ -365,7 +379,10 @@ How the bundled executor is set up:
   and the pinned commit's executor is downloaded and used (`pnpm ad4m:executor`;
   see "The executor you run locally" in
   [ad4m-and-deploys.md](../contributing/ad4m-and-deploys.md#the-executor-you-run-locally)).
-- `repoPath` — an ad4m source checkout, needed by the Tauri build only.
+- `repoPath` — an ad4m source checkout, needed by the Tauri build only. `pnpm validate:seed` warns when
+  it is not there.
+- `linkServerUrl` — the server a new shared space syncs through, offered before AD4M's own. Every member
+  must be able to reach it. Run it with `AUTO_ADMIT=true`, or only the space's creator gets in.
 - `ai`, `perspectives`, `languages`, `executor` — optional executor-side setup.
 
 ### `globalSpaceUrl` / `marketplaceUrl`
@@ -424,18 +441,26 @@ package and Gradle `namespace` stay `org.coasys.app` whatever the seed says.
 Desktop packaging knobs: `appDistPath`, and `basePort` for the local HTTP
 servers that serve embedded app bundles.
 
+### `tauri`
+
+Optional, for the Tauri build: `appDistPath`, and `basePort` as for `electron`.
+
 ### `apps` (required, may be empty)
 
 External applications embedded in the shell sidebar. Each entry carries:
 
-- `id`, `name`, `icon` (Phosphor name), optional `image` / `description`
+- `id`, `name`, `icon` (Phosphor name), optional `image` / `description`. Without a `name` or an `icon`
+  the launcher rejects the seed, and no feature module starts
 - `capabilities` — the AD4M permissions the app needs
-  (`perspectives` | `languages` | `agents` | `filesystem` | `network`)
-- `commands` — `install` (required), `build`, `dev`
+  (`perspectives` | `languages` | `agents` | `filesystem` | `network`). They describe the app and do not
+  limit it: an embedded app gets WE's own connection, so list only apps you trust with all of it
+- `commands` — `install`, `build`, `dev`: what to run in the app's project
 - `paths` — `projectRoot`, `dist`, optional `devServer` (`port`, `host`) and
   `webUrl` (used on the web platform)
 
-How an embedded app receives its AD4M credentials at runtime is documented in
+A complete entry is in
+[Developer Setup](./developer-setup.md#embedding-an-external-app). How an embedded app receives its AD4M
+credentials at runtime, and what it must check, is documented in
 [`docs/guides/embedding-external-apps.md`](../guides/embedding-external-apps.md).
 
 ## Examples
@@ -445,5 +470,6 @@ How an embedded app receives its AD4M credentials at runtime is documented in
 - `we-native.seed.json` — WE standalone, no embedded apps
 - `we-with-apps.seed.json` — WE with an embedded external app (Flux)
 
-Copy one to the workspace root as `we-seed.json`, adjust paths, and run
-`pnpm validate:seed`.
+Copy one to `seeds/<name>.seed.json`, edit it, and name it in `WE_SEED` as in
+[Building another deployment](#building-another-deployment). Do not copy it over `we-seed.json`, which is
+WE's own seed. For a larger one, read `seeds/coasys.seed.json`.

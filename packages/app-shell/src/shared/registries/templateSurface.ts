@@ -1659,6 +1659,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     marketplaceLoading: state('library'),
     examples: state('library'),
     exampleDetails: state('library'),
+    moduleParts: state('library'),
     installExample: action('library'),
   },
 
@@ -1706,6 +1707,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setSpeed: ambient('view-state'),
     setLoop: ambient('view-state'),
     configure: ambient('view-state'),
+    setView: ambient('view-state'),
+    zoomView: ambient('view-state'),
+    panView: ambient('view-state'),
   },
 
   /*
@@ -1860,6 +1864,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     capabilities: state('content'),
     list: state('content'),
     // Read as its members' status (`STATUS_OF`), never by name.
+    listRead: WIRING,
     listLoaded: WIRING,
     runs: state('content'),
     byRecord: state('content'),
@@ -2072,7 +2077,20 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'closePanel',
     ],
     shellStore: ['scrollToId'],
-    clockStore: ['clocks', 'play', 'pause', 'toggle', 'seek', 'seekProgress', 'setSpeed', 'setLoop', 'configure'],
+    clockStore: [
+      'clocks',
+      'play',
+      'pause',
+      'toggle',
+      'seek',
+      'seekProgress',
+      'setSpeed',
+      'setLoop',
+      'configure',
+      'setView',
+      'zoomView',
+      'panView',
+    ],
     spaceStore: ['reactionOrders', 'holdReactionOrder'],
   },
   session: {
@@ -2285,6 +2303,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'marketplaceLoading',
       'examples',
       'exampleDetails',
+      'moduleParts',
       'installExample',
     ],
   },
@@ -2812,8 +2831,10 @@ export const DATASET_NAMES: ReadonlyMap<string, string> = new Map([
  * Where WE learns that a state member has answered: the store flag behind its read status.
  *
  * Every state member a template reaches has a status beside it (`recordTypes.declaredStatus`, see
- * `ReadStatus`). A member listed here reads `loading` until its flag turns true; every other one is
- * one WE answers at once and reads `ready`. The flags themselves are wiring: no template names them.
+ * `ReadStatus`). A member listed here reads `loading` until its flag turns true, or whatever status the
+ * flag holds where the store keeps one: a store that catches a failed read reports it that way, so the
+ * member reads `error` rather than `ready` and empty. Every other member is one WE answers at once and
+ * reads `ready`. The flags themselves are wiring: no template names them.
  * A neutral member listed here is one its contract marks `loads`, and the test says so.
  */
 export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: string]> = new Map(
@@ -2844,7 +2865,7 @@ export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: strin
         'recordStore',
         'entitiesLoaded',
       ],
-      [['workflows.list', 'workflows.details'], 'workflowStore', 'listLoaded'],
+      [['workflows.list', 'workflows.details'], 'workflowStore', 'listRead'],
       [['weApp.keys.status'], 'identityStore', 'statusLoaded'],
       [['weApp.keys.keyLog'], 'identityStore', 'keyLogLoaded'],
       [['weApp.devices.devices'], 'deviceStore', 'devicesLoaded'],
@@ -2860,7 +2881,9 @@ function statusReader(path: string, stores: Record<string, unknown>): () => Read
   const [store, flag] = source;
   return () => {
     const value = (stores[store] as Record<string, unknown> | undefined)?.[flag];
-    return (typeof value === 'function' ? (value as () => unknown)() : value) ? READY : LOADING;
+    const flagged = typeof value === 'function' ? (value as () => unknown)() : value;
+    if (flagged && typeof flagged === 'object' && 'state' in flagged) return flagged as ReadStatus;
+    return flagged ? READY : LOADING;
   };
 }
 

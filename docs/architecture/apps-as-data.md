@@ -2,7 +2,7 @@
 
 A **bundle** is a whole app as JSON: the app around every space, the space templates and sections it
 renders with, a theme, the kinds of record it is about, and how it wants spaces shown. A deployment
-builds bundles in through its seed; a person installs one from a file. "Cartridge" is the
+builds bundles in through its seed; a person installs one from a file or from the marketplace. "Cartridge" is the
 conversational name — this is the literal one.
 
 **A bundle cannot bring code.** It names modules and cannot ship one; a module this build does not
@@ -15,7 +15,7 @@ data the host already understands.
 
 | Field                                   | What it is                                                                                                  |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `format`, `formatVersion`               | `we-bundle`, `1`, `2` or `3`. Checked before anything else. See "Format versions".                          |
+| `format`, `formatVersion`               | `we-bundle`, `1` to `4`. Checked before anything else. See "Format versions".                               |
 | `id`, `version`                         | The app's own. Lowercase with single dashes; an install is recognised by the id.                            |
 | `name`, `description`, `icon`, `author` | `author` is a claim — a file attests nothing.                                                               |
 | `app`                                   | A template with `meta.role: 'app'`: the chrome around every space (see `chrome-and-panels.md`).             |
@@ -33,6 +33,7 @@ data the host already understands.
 | `needsRoles`, `needsParts`              | `{ slot, hint }` each: the slots its workflows count people by. Format 3 only. See "Slots".                 |
 | `display`                               | `{ spaces: 'ours' \| 'theirs', template? }` — see "How an app shows spaces".                                |
 | `starters`                              | Space starters, as a seed's `spaceStarters` are: what a space made in the app begins with. See below.       |
+| `assets`                                | The files the rest refers to by hash, by that hash: `{ type, size, data? }`. Format 4 only. See "Files".    |
 
 **Format versions.** A reader refuses a `formatVersion` it does not know rather than reading the
 parts it recognises, so a host that predates a field refuses a bundle using it instead of installing
@@ -42,19 +43,49 @@ holds what it carries (`bundleFormatVersionFor`), so a bundle without operations
 and the older host still reads it; a file claiming format 1 and carrying operations is refused.
 Format 3 is format 2 plus slots (`needsRoles`, `needsParts`), stamped only on a bundle that declares
 one, and refused in a file claiming 1 or 2.
+Format 4 is format 3 plus `assets`, the files below; a bundle with any is format 4 whatever else it
+carries, and a file claiming less is refused.
+
+**Files.** A picture, a recording, a film or a type face may sit anywhere a bundle would hold a
+`data:` URL (a template's image, a theme's font, a record's picture) as a reference instead:
+`asset:sha256-<64 hex digits>`, the SHA-256 of the file's bytes. The file's type and size are listed
+once in `assets`, keyed by the same hash, and its bytes are either there too (`data`, base64) or
+served beside the JSON. `assets.ts` in `@we/schema-shared` holds the helpers and the checks:
+
+- Only `image/*`, `audio/*`, `video/*` and `font/*` files. Each is drawn as what it is, so nothing in
+  one runs; an SVG's script included.
+- At most 25 MiB a file and 100 MiB in all (`MAX_ASSET_BYTES`, `MAX_ASSETS_BYTES`).
+- A reference to a file the table does not list is refused, as is a listed size the bytes do not
+  match. A bundle read from a file must carry every file's bytes: one somebody shares cannot lean on
+  a deployment's copy. Only the deployment's own examples may leave them out (`readBundle(input,
+{ servedAssets: true })`).
+- A reference is never a URL, so nothing a bundle says points outside it. Where the bytes come from
+  is the reader's to settle.
+
+WE's examples ship this way. `pnpm --filter @we/template-cartridges build` takes every file of 4 KB
+or more out of an example (a whole `data:` URL, or one inside CSS) and writes it to `bundles/assets/`
+as `<hash>.<ext>`, one folder for every example so a file two use is kept once. A theme's own faces
+and texture stay inline: a theme takes those only as bytes (`fontFaces.ts`, `texture.ts` in
+`@we/themes`), so it never draws something it would have to fetch. The app's seed plugin
+(`scripts/seed-vite.mjs`) serves the files the examples refer to under `<base>we-assets/` and copies
+them into the build; the catalog stays small, and a picture is fetched when something draws it
+(`servedExample`, `app-shell/src/shared/registries/examples.ts`). Whatever keeps a piece of one (an
+example installed, a part added to the library) puts every file back in as its `data:` URL first
+(`inlineAssets`, `app-shell/src/shared/bundles/assets.ts`): a URL of one deployment's draws nothing
+for a member whose app is served from another.
 
 **What a bundle needs and what it can do are not in it.** `judgeBundle`
 (`app-shell/src/shared/bundles/judgeBundle.ts`) works both out from its templates — the app and its pages at the app tier, its sign-in screen at the
 pre-sign-in tier, its screens before a session at the base tier, everything else at the space tier (see "What an installed app may do") — and validates its record types and its operations (against WE's vocabulary and those record types). A
 list an author writes is a claim; an install prompt shows only what the walk found.
 
-`bundles/` at the repository root holds the bundles a seed can build in (Coasys, the field guide and
-the tool library), written from the cartridges by `@we/template-cartridges`'s build, which `pnpm build`
+`bundles/` at the repository root holds the bundles a seed can build in (Coasys, the field guide,
+the tool library and project management), written from the cartridges by `@we/template-cartridges`'s build, which `pnpm build`
 runs. They are gitignored build outputs.
 
-## Two routes in, one way to land
+## Three routes in, one way to land
 
-`bundlePieces` (`shared/bundles/bundlePieces.ts`) is the one function both routes go through. Every
+`bundlePieces` (`shared/bundles/bundlePieces.ts`) is the one function every route goes through. Every
 piece is put under the bundle's id (`field-guide--species`), so a second install updates the same
 records and nothing can take a built-in's id; every template is stamped `source: { bundle, version,
 piece }`; and references to the bundle's own pieces (`meta.themeId`, `display.template`,
@@ -74,6 +105,14 @@ for this space, and how it shows spaces. Confirming writes the app, templates an
 agent's library, turns its modules on, records what it wrote in `AgentSettings.installedBundles`, and
 makes its app the one in use. What an app brought is that app's: its templates are read-only, so
 editing one forks it, and it is removed with the app.
+
+**Installed, from the marketplace.** The marketplace's Apps shelf lists bundles as `BundleListing`
+records, each carrying the whole file. `weApp.bundles.installFromMarketplace` reads the bundle out and
+raises the same prompt, with the same checks and the same writes, so a listing grants nothing a file
+would not. `weApp.bundles.publishSpace` signs the space on screen and lists it there as an app. A
+bundle that brings only a kind of record or a flow is listed on a shelf of its own and installed the
+same way. The examples this deployment ships go through the prompt too
+(`weApp.bundles.installExample`).
 
 **Installing a newer version** updates in place, and asks first like any install. An update must
 not inherit consent it was never given, so the install record keeps what was agreed to — the
@@ -116,13 +155,14 @@ person's library, so the install checks a record type's name against WE's own vo
 An installed app's sections are first **copied into the space**, because a section switched on is a
 section every member is shown, and they live only in one person's library. Which spaces is asked, as
 a checklist of the spaces the installer may set up (`weApp.bundles.spaceChoices`), with the one on
-screen ticked to start with: the install prompt carries it, and Settings → Apps → "Set up a space…"
+screen ticked to start with: the install prompt carries it, and Settings → Apps & templates → "Set up a space…"
 opens it on its own for an app already installed. A space's policy says who may set it up, as the
-governance action `Bundle.install` (see [space-policy.md](./space-policy.md)): its admins, under
+governance action `Bundle.install`: its admins, under
 both presets, and no wildcard reaches it. Nobody is offered a space whose rules do not let them, each
 space ticked is judged again when the set-up starts, and a space already set up is shown as such
 rather than offered again. Taking an app's pieces back out of a space would be `Bundle.uninstall`;
-nothing does that yet.
+nothing does that yet. On AD4M a space's rules are saved and shown but not enforced yet, so any
+member can set a space up ([space-policy.md](./space-policy.md)).
 
 ## Slots
 
@@ -419,8 +459,8 @@ as WE's own chrome. Three tiers, all in `templateSurface.ts`, and the choice bet
   what such a screen has no business with (a space's administration, the library).
 
 Which tier is chosen by where the app came from, at the render site — never by anything the app says
-about itself. The library record it was read from says that: its `origin`. An app installed from the
-marketplace (any origin but made here or `bundle`) is a stranger's, drawn at the space tier, which is
+about itself. The library record it was read from says that: its `origin`. An app template installed from the
+marketplace on its own, rather than in a bundle (any origin but made here or `bundle`) is a stranger's, drawn at the space tier, which is
 also what its install showed the person. The library marks it so as it reads the record
 (`TemplateSchema._fromStranger`) and drops any `source` it carries, so a listing naming a bundle's id
 gets nothing of that bundle's; installing one keeps no `source` either, since only a bundle install
@@ -443,7 +483,5 @@ bag, in the boot-screen slot.
 
 ## Not yet
 
-Bundles from the marketplace, with an author behind them, and updates that reach a subscriber
-without a file being installed again. Subscribed versus forked. A grant per group the person
-can refuse at install, rather than all or nothing. Bundles at the space-template and section layer — the format leaves room, since an app is
-optional.
+Updates that reach a subscriber without the bundle being installed again. Subscribed versus forked. A grant per group the person
+can refuse at install, rather than all or nothing.

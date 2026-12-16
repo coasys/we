@@ -424,6 +424,44 @@ export default [
   },
   {
     /*
+      AD4M's packages are the backend's, and everything else reaches the backend through the ports in
+      `@we/backend-shared`. Who may import them, and why, is docs/architecture/package-conventions.md
+      ("Who may import `@coasys/*`"); the ignores below are that list. Type-only imports count: a type
+      from the SDK in a contract ties the contract to it as surely as a value does.
+
+      It reads `import` and `export … from`, not a dynamic `import()` or a `require`.
+    */
+    name: 'we/coasys-imports',
+    files: ['{packages,apps}/**/*.{ts,tsx,js,jsx,mjs,cjs}'],
+    ignores: [
+      'packages/backend-system/ad4m/**',
+      // Each app's platform connector opens the connection the backend is given.
+      'apps/*/src/platform/**',
+      // Tests, and the tooling that drives a real executor.
+      '**/*.test.{ts,tsx,mjs}',
+      '**/tests/**',
+      'packages/e2e/**',
+      'apps/*/e2e/**',
+      // Modules whose manifest declares `requires: { backends: ['ad4m'] }`, named one by one.
+      'packages/module-system/flux/**',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@coasys/*'],
+              message:
+                'Reach the backend through the ports in @we/backend-shared. Who may import @coasys/* is in docs/architecture/package-conventions.md.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    /*
       `console.log` is a debugging statement that got committed.
 
       Twenty of them sat in library source across three audits, saying things like
@@ -440,8 +478,8 @@ export default [
       "DatasetStore: creating root dataset" to anybody who happened to open devtools, which is the
       noise a real warning has to be found in.
 
-      Scoped to library source. A CLI's whole output is `console.log` (`seed/cli.ts`, the context
-      generator, the schema validator), a test may print, and a playground is not shipped.
+      Scoped to library source. A CLI's whole output is `console.log` (the context generator, the
+      schema validator), a test may print, and a playground is not shipped.
     */
     name: 'we/no-console-log-in-library-source',
     files: ['packages/**/src/**/*.ts', 'packages/**/src/**/*.tsx'],
@@ -450,7 +488,6 @@ export default [
       '**/*.test.tsx',
       '**/src/cli/**',
       '**/cli/src/**',
-      '**/app-shell/src/seed/cli.ts',
       // A component whose entire purpose is to print when it re-renders.
       '**/RerenderLog/**',
       '**/ai-context/src/**',

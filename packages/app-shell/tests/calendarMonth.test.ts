@@ -7,7 +7,7 @@
  * previous December.
  */
 import { calendarMonth, calendarMonths, monthLabel, yearLabel } from '@shared/sources/calendarMonth';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const dates = (options: Parameters<typeof calendarMonth>[0]) => calendarMonth(options).map((cell) => cell.date);
 const inMonth = (options: Parameters<typeof calendarMonth>[0]) => calendarMonth(options).filter((cell) => cell.inMonth);
@@ -164,3 +164,27 @@ describe('calendarMonths', () => {
     expect(yearLabel({ month: '2026-12-15', offset: 1 })).toBe('2027');
   });
 });
+
+/*
+  A date on its own is a day in the viewer's calendar, wherever they are. Read as a moment it is
+  midnight UTC, which is the evening before anywhere west of it, and the 1st became the month before.
+*/
+describe.each(['America/New_York', 'Pacific/Honolulu', 'UTC', 'Europe/Berlin', 'Pacific/Auckland'])(
+  'the 1st of a month, in %s',
+  (zone) => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('is in that month', () => {
+      vi.stubEnv('TZ', zone);
+      // The zone took: without this the case could pass by running in UTC every time.
+      expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone);
+
+      expect(inMonth({ month: '2026-12-01' })[0].date).toBe('2026-12-01');
+      expect(inMonth({ month: '2026-12-01' })).toHaveLength(31);
+      expect(inMonth({ month: '2026-12-01', offset: 1 })[0].date).toBe('2027-01-01');
+      expect(monthLabel({ month: '2026-12-01' })).toMatch(/December 2026/);
+      expect(yearLabel({ month: '2027-01-01' })).toBe('2027');
+      expect(calendarMonths({ month: '2026-12-01' }).find((month) => month.isShown)?.month).toBe(11);
+    });
+  },
+);

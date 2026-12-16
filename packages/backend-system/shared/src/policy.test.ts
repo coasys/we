@@ -18,6 +18,7 @@ import {
   isPolicyRefusal,
   needsRecord,
   type Policy,
+  POLICY_EDIT,
   POLICY_FORMAT,
   PolicyRefusal,
   policyWarnings,
@@ -276,6 +277,12 @@ describe('validatePolicy', () => {
     expect(validatePolicy({ ...POLICY, frozen: true })).toEqual([expect.stringContaining('frozen and also')]);
   });
 
+  it('refuses a frozen that is not true or false, which reads as a policy somebody may change', () => {
+    const misread = { format: 1, frozen: 'true', permissions: [{ action: '*', by: ['member'] }] };
+    expect(readPolicy(misread)?.frozen).toBeUndefined();
+    expect(validatePolicy(misread as never)).toEqual([expect.stringContaining('"frozen" that is not true or false')]);
+  });
+
   it('refuses malformed permissions', () => {
     const bad: Policy = {
       format: 1,
@@ -320,14 +327,89 @@ describe('policyWarnings', () => {
 });
 
 describe('readPolicy', () => {
-  it('reads a stored document, dropping only the permissions that do not parse', () => {
+  const LEADS_DELETE = { action: 'Task.delete', by: [{ role: 'lead' }] };
+  const reading = (...permissions: unknown[]) => readPolicy({ format: 1, permissions })!;
+  const deleteTask = { action: 'Task.delete', author: ann.person, before: { title: 'a' } };
+
+  it('closes the permissions that are not well formed, in place, and keeps the rest', () => {
     const stored = {
       format: 1,
-      permissions: [ADMIN_EDITS, { action: 'Post.create', by: ['everybody'] }, { action: 'Post.edit' }],
+      permissions: [{ action: 'Post.create', by: ['everybody'] }, ADMIN_EDITS, { action: 'Post.edit' }, null],
     };
-    expect(readPolicy(stored)).toEqual({ format: 1, permissions: [ADMIN_EDITS] });
+    expect(readPolicy(stored)).toEqual({
+      format: 1,
+      permissions: [
+        { action: 'Post.create', by: [] },
+        ADMIN_EDITS,
+        { action: 'Post.edit', by: [] },
+        { action: '', by: [] },
+      ],
+    });
     expect(readPolicy(JSON.stringify(stored))).toBeNull();
     expect(readPolicy({ permissions: [] })).toBeNull();
+  });
+
+  it('never lets a wildcard reach an action whose permission could not be read', () => {
+    const everything = { action: '*', by: ['member'] };
+    const bad = { action: 'Task.delete', by: [{ role: 'lead' }, { team: 'ops' }] };
+    const policy = reading(everything, bad, ADMIN_EDITS);
+    expect(evaluate(policy, deleteTask, ann)?.reason).toBe('not-permitted');
+    expect(evaluate(policy, { ...deleteTask, action: 'Task.create' }, ann)).toBeNull();
+    // Another permission on the action still governs it.
+    const lead: ActorFacts = { person: 'did:test:lead', member: true, roles: ['lead'] };
+    expect(evaluate(reading(everything, bad, LEADS_DELETE, ADMIN_EDITS), deleteTask, lead)).toBeNull();
+    // Written back and read again, it stays closed.
+    expect(readPolicy(JSON.parse(JSON.stringify(policy)))).toEqual(policy);
+  });
+
+  it('lets no wildcard allow anything beside a permission whose action cannot be read', () => {
+    const policy = reading({ action: '*', by: ['member'] }, { ...LEADS_DELETE, action: 'Task delete' }, ADMIN_EDITS);
+    expect(evaluate(policy, deleteTask, ann)?.reason).toBe('not-permitted');
+    expect(evaluate(policy, { action: POLICY_EDIT }, admin)).toBeNull();
+  });
+
+  const MALFORMED: [string, object][] = [
+    ['a misspelt condition', { when: { records: { status: 'open' } } }],
+    ['a misspelt key', { wen: { record: { status: 'open' } } }],
+    ['a misspelt limit', { when: { change: { onlyy: ['status'] } } }],
+    ['a "when" that is a list', { when: [] }],
+    ['a "when" that is null', { when: null }],
+    ['a record that is not fields', { when: { record: ['status'] } }],
+    ['a record value that is not a scalar', { when: { record: { status: { not: 'done' } } } }],
+    ['one field as text', { when: { change: { only: 'status' } } }],
+    ['a "not" with a number in it', { when: { change: { not: ['status', 1] } } }],
+    ['an "except" that is not a list', { except: 'muted' }],
+    ['an "except" that is one actor', { except: { role: 'muted' } }],
+    ['an actor with a key it does not have', { by: [{ role: 'lead', team: 'ops' }] }],
+  ];
+  it.each(MALFORMED)('refuses %s, when saved and when read', (_name, part) => {
+    const permission = { action: 'Task.edit', by: ['member'], ...part };
+    expect(validatePolicy({ format: 1, permissions: [permission, ADMIN_EDITS] } as Policy)).toEqual([
+      expect.stringMatching(/^Permission 1 \(Task\.edit\) /),
+    ]);
+    const edit = { action: 'Task.edit', author: ann.person, before: {}, after: {}, changed: ['s'] };
+    expect(evaluate(reading(permission, ADMIN_EDITS), edit, ann)?.reason).toBe('not-permitted');
+  });
+
+  it('closes a permission limiting a change on an action that has none', () => {
+    const policy = reading(
+      { action: 'Task.delete', by: ['member'], when: { change: { only: ['title'] } } },
+      ADMIN_EDITS,
+    );
+    expect(evaluate(policy, deleteTask, ann)?.reason).toBe('not-permitted');
+  });
+
+  it('leaves the rules to the admins when closing leaves nobody to repair them, unless they are frozen', () => {
+    const broken = { ...ADMIN_EDITS, when: { recrod: {} } };
+    expect(evaluate(reading(broken), { action: POLICY_EDIT }, admin)).toBeNull();
+    expect(evaluate(reading(broken), { action: POLICY_EDIT }, ann)?.reason).toBe('not-permitted');
+    const frozen = readPolicy({ format: 1, frozen: true, permissions: [broken] })!;
+    expect(evaluate(frozen, { action: POLICY_EDIT }, admin)?.reason).toBe('frozen');
+  });
+
+  it('answers problems, never throws, for a document that is not a policy', () => {
+    expect(validatePolicy({ format: 1 } as Policy)).toEqual(['The policy has no list of permissions.']);
+    expect(validatePolicy({ format: 1, permissions: [null, 'x', { action: 'Task.edit' }] } as never)).toHaveLength(3);
   });
 });
 

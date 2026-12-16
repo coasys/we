@@ -75,9 +75,10 @@ before it.
 
 ### Ids
 
-`id` is `{ "template": t }`, an [RFC 6570](https://www.rfc-editor.org/rfc/rfc6570) URI template of
-level 1, whose variables are the item's parts: `container`, `key` and `author`. The record's id is
-the template expanded with the item's parts.
+`id` is `{ "template": t }`, in the syntax of an [RFC 6570](https://www.rfc-editor.org/rfc/rfc6570)
+URI template of level 1, whose variables are the item's parts: `container`, `key` and `author`. The
+record's id is the template with each variable replaced by the part as it stands. Unlike RFC 6570's
+expansion, nothing is percent-encoded, so a DID keeps its colons.
 
 The template MUST be reversible: each variable at most once, and each pair of variables separated by
 literal text that cannot occur in the first. A runner reads an id back into the item's parts by
@@ -145,7 +146,7 @@ A relation map reads one relation. Where the relation's members are held says wh
 | Form                                                                   | Members are held                                                                                                                | Example                                                                                               |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `{ "path": p, "ref"?, "single"? }`                                     | **here**: in this item's body, at `p`, as one reference (a to-one) or a list (a to-many)                                        | an ATProto reply's `reply.parent.uri`; a foreign-key column; a graph node's links under one predicate |
-| `{ "heldBy": { "path": p, "ref"? } }`                                  | **by the members**: each member item holds a reference to this record at `p`                                                    | a channel's messages, each naming its channel; a reply naming the post it answers                     |
+| `{ "heldBy": { "path": p, "ref"?, "order"? } }`                        | **by the members**: each member item holds a reference to this record at `p`                                                    | a channel's messages, each naming its channel; a reply naming the post it answers                     |
 | `{ "join": { "container": c, "from": f, "to": t, "ref"?, "order"? } }` | **in join items** of their own: each item in container `c` holds this record's reference at path `f` and a member's at path `t` | a SQL join table; a membership record somebody else wrote                                             |
 
 `ref` says how a reference in the system becomes a record id:
@@ -227,8 +228,9 @@ hands them to the driver as one batch ([Apply](contract.md#apply)).
 ### Update, delete and relation writes
 
 - **Update** writes each field given at its path, and leaves the rest of the body as it was.
-- **Delete** deletes the record's item. Members held by other items and join items naming it are left
-  as they are ([Records: delete](../records/writes.md#delete)).
+- **Delete** deletes the record's item, and takes out the references to it in other items, join items
+  included, that the writer may change ([Records: delete](../records/writes.md#delete)). A reference in
+  an item the writer may not change stays, and does not refuse the delete: a reader leaves it out.
 - **Add, remove and set** on a relation held here rewrite the list at its path; held by members,
   write each member item's reference (set or cleared); held in join items, create or delete join
   items.

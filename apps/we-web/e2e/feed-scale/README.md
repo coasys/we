@@ -8,13 +8,13 @@ at a million messages (the nightly job in coasys/ad4m, `scripts/feed-scale.sh`).
 
 ```sh
 WE_SEED=seeds/coasys.seed.json pnpm build:web
-WE_SEED=seeds/coasys.seed.json FEED_SCALE_MESSAGES=10000 AD4M_EXECUTOR=/path/to/ad4m-executor pnpm --filter @we/app-web test:feed-scale
+WE_SEED=seeds/coasys.seed.json FEED_SCALE_MESSAGES=10000 pnpm --filter @we/app-web test:feed-scale
 ```
 
 (`pnpm e2e feed-scale` does the build itself.) The executor must include ad4m
-[#1780](https://github.com/coasys/ad4m/pull/1780)'s `runtime.importData`. The pinned executor
-predates it, so set `AD4M_EXECUTOR` until the pin moves: with the pinned one the suite stops at
-the import, before it measures the Feed. The binary is found as it is for the other e2e suites
+[#1780](https://github.com/coasys/ad4m/pull/1780)'s `runtime.importData`, which the
+pinned one does. With an older one, set through `AD4M_EXECUTOR`, the suite stops at the import, before
+it measures the Feed. The binary is found as it is for the other e2e suites
 (`@we/e2e`, `docs/testing/e2e.md`).
 The environment table is at the top of `feed-scale.e2e.mjs`.
 

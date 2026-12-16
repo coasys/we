@@ -26,6 +26,8 @@ export interface FunctionCatalogCase {
   catalog: string;
   name: string;
   options: EncodedValue;
+  /** Why the case no longer holds. It keeps its id, so nothing reuses it, and is recorded with nothing to judge. */
+  retired?: string;
   /** The instant, as ISO 8601, the host's clock reads while the case is judged. */
   now?: string;
   /**
@@ -84,6 +86,8 @@ const H = (
   ...(now ? { now } : {}),
   ...(host ? { host } : {}),
 });
+/** A case that no longer holds, kept in its place so the ids after it stay what they were. */
+const retired = (name: string, why: string): FunctionCatalogCase => ({ ...H(name, U), retired: why });
 const numbered = (cases: FunctionCatalogCase[]): FunctionCatalogCase[] => {
   const seen = new Map<string, number>();
   return cases.map((c) => {
@@ -96,6 +100,23 @@ const numbered = (cases: FunctionCatalogCase[]): FunctionCatalogCase[] => {
 
 /** A fixed moment for the cases that read the clock: mid-August 2026, in UTC. */
 const NOW = '2026-08-14T12:00:00.000Z';
+
+/** The kinds the involvement cases read by: two with a name of the community's own, one for tasks only, one withdrawn. */
+const INVOLVEMENT_KINDS: EncodedValue = [
+  { slug: 'owner', name: 'Shepherd', semantic: 'responsible', icon: 'user', color: 'blue' },
+  { slug: 'reviewer', name: 'Reviewing', semantic: 'reviewing', appliesTo: ['TaskBlock'] },
+  { slug: 'watching', name: 'Watching', semantic: 'interested', retired: true },
+  { slug: 'going', name: 'Going', semantic: 'committed', reflexive: true },
+  { slug: 'not-going', name: 'Not going', semantic: 'declined', reflexive: true },
+];
+const MENU_PROFILES: EncodedValue = [
+  { did: 'did:me', name: 'Mia' },
+  { did: 'did:c', name: 'Cleo', avatar: 'cleo.png' },
+  { did: 'did:b', name: 'Ben Ode' },
+];
+/** Why the first involvement cases were retired: an answer that is always empty passed them. */
+const MISNAMED =
+  'its rows and kinds named fields an involvement does not have, so every answer was empty: the cases after it pin the same with the real ones';
 
 const CASES: FunctionCatalogCase[] = [
   /* ---- reactors: who reacted with one type ---- */
@@ -173,58 +194,110 @@ const CASES: FunctionCatalogCase[] = [
   H('signalTypesByUse', U),
 
   /* ---- involvement: who is on each record ---- */
+  retired('involvement', MISNAMED),
+  retired('involvement', MISNAMED),
+  H('involvement', { rows: [], types: [], me: 'did:me' }),
+  retired('involvement', MISNAMED),
+  H('involvement', U),
+  // Grouped by what a kind means: a renamed kind lands in its list, and one nobody declared reads as responsible.
   H('involvement', {
     rows: [
-      { id: 'i:1', nodeId: 'r:1', did: 'did:a', kind: 'assignee' },
-      { id: 'i:2', nodeId: 'r:1', did: 'did:b', kind: 'reviewer' },
-      { id: 'i:3', nodeId: 'r:2', did: 'did:c', kind: 'interested' },
+      { id: 'i:1', node: 'r:1', agent: 'did:b', kind: 'reviewer' },
+      { id: 'i:2', node: 'r:1', agent: 'did:a', kind: 'owner' },
+      { id: 'i:3', node: { id: 'r:2' }, agent: 'did:c', kind: 'watching' },
+      { id: 'i:4', node: 'r:2', agent: 'did:a', kind: 'no-such-kind' },
     ],
-    types: [
-      { id: 'it:1', semantic: 'assignee', icon: 'pin', color: 'orange' },
-      { id: 'it:2', semantic: 'reviewer' },
-    ],
+    types: INVOLVEMENT_KINDS,
     me: 'did:a',
   }),
+  // A person's own answer: the newest of theirs counts, and who declined is left out of `dids`.
   H('involvement', {
     rows: [
-      { id: 'i:1', nodeId: 'r:1', did: 'did:a', kind: 'going', answer: 'going' },
-      { id: 'i:2', nodeId: 'r:1', did: 'did:b', kind: 'going', answer: 'maybe' },
+      { id: 'i:1', node: 'r:1', agent: 'did:me', kind: 'going', createdAt: '2026-08-01T10:00:00.000Z' },
+      { id: 'i:2', node: 'r:1', agent: 'did:me', kind: 'not-going', createdAt: '2026-08-02T10:00:00.000Z' },
+      { id: 'i:3', node: 'r:1', agent: 'did:b', kind: 'going', createdAt: '2026-08-01T10:00:00.000Z' },
     ],
-    types: [{ id: 'it:1', semantic: 'going' }],
-    me: 'did:a',
+    types: INVOLVEMENT_KINDS,
+    me: 'did:me',
+  }),
+  // `nodes` narrows the top-level `dids` and nothing else; the viewer leads it; a pair written twice is one.
+  H('involvement', {
+    rows: [
+      { id: 'i:1', node: 'r:1', agent: 'did:b', kind: 'owner' },
+      { id: 'i:2', node: 'r:1', agent: 'did:b', kind: 'owner' },
+      { id: 'i:3', node: 'r:1', agent: 'did:me', kind: 'reviewer' },
+      { id: 'i:4', node: 'r:2', agent: 'did:c', kind: 'owner' },
+    ],
+    types: INVOLVEMENT_KINDS,
+    me: 'did:me',
     nodes: ['r:1'],
   }),
-  H('involvement', { rows: [], types: [], me: 'did:me' }),
-  H('involvement', { rows: [{ nodeId: 'r:1', did: 'did:a', kind: 'declined' }], types: [] }),
-  H('involvement', U),
-
+  // Two devices of one person are one face in `dids`, and each key is kept where the involvement is.
+  H(
+    'involvement',
+    {
+      rows: [
+        { id: 'i:1', node: 'r:1', agent: 'did:a-laptop', kind: 'owner' },
+        { id: 'i:2', node: 'r:1', agent: 'did:a-phone', kind: 'reviewer' },
+      ],
+      types: INVOLVEMENT_KINDS,
+      me: ['did:a-phone', 'did:a-laptop', 'did:a'],
+    },
+    undefined,
+    { persons: { 'did:a-laptop': 'did:a', 'did:a-phone': 'did:a' } },
+  ),
+  // A row with no record, no person or no kind is nobody's part in anything.
+  H('involvement', {
+    rows: [{ agent: 'did:a', kind: 'owner' }, { node: 'r:1', kind: 'owner' }, { node: 'r:1', agent: 'did:a' }, null],
+    types: INVOLVEMENT_KINDS,
+  }),
   /* ---- involvementMenu: the entries of a "who is on this" menu ---- */
+  retired('involvementMenu', MISNAMED),
+  retired('involvementMenu', MISNAMED),
+  H('involvementMenu', { node: 'r:1', entity: 'TaskBlock', rows: [], types: [], members: [], me: 'did:me' }),
+  H('involvementMenu', { node: 'r:9' }),
+  H('involvementMenu', U),
+  // Holders ticked and first, then the viewer, then everybody by name; no group for a reflexive or retired kind.
   H('involvementMenu', {
     node: 'r:1',
     entity: 'TaskBlock',
-    rows: [{ id: 'i:1', nodeId: 'r:1', did: 'did:a', kind: 'assignee' }],
-    types: [{ id: 'it:1', semantic: 'assignee', label: 'Assignee' }],
-    members: ['did:a', 'did:me'],
-    profiles: [
-      { did: 'did:a', name: 'Ada' },
-      { did: 'did:me', name: 'Me' },
-    ],
+    rows: [{ id: 'i:1', node: 'r:1', agent: 'did:c', kind: 'owner' }],
+    types: INVOLVEMENT_KINDS,
+    members: ['did:b', 'did:c', 'did:me'],
+    profiles: MENU_PROFILES,
     me: 'did:me',
   }),
+  // Nobody is on it and one member answers to the name somebody said: they are offered first.
   H('involvementMenu', {
     node: 'r:1',
     entity: 'TaskBlock',
     rows: [],
-    types: [{ id: 'it:1', semantic: 'assignee' }],
-    members: ['did:me'],
-    profiles: [{ did: 'did:me', name: 'Me' }],
+    types: INVOLVEMENT_KINDS,
+    members: ['did:b', 'did:c', 'did:me'],
+    profiles: MENU_PROFILES,
     me: 'did:me',
-    said: 'Me',
+    said: 'ben',
   }),
-  H('involvementMenu', { node: 'r:1', entity: 'TaskBlock', rows: [], types: [], members: [], me: 'did:me' }),
-  H('involvementMenu', { node: 'r:9' }),
-  H('involvementMenu', U),
-
+  // A kind for other entities gets no group, and the viewer holding the work is not offered it again.
+  H('involvementMenu', {
+    node: 'r:1',
+    entity: 'EventBlock',
+    rows: [{ id: 'i:1', node: 'r:1', agent: 'did:me', kind: 'owner' }],
+    types: INVOLVEMENT_KINDS,
+    members: ['did:me'],
+    profiles: MENU_PROFILES,
+    me: 'did:me',
+  }),
+  // Somebody who holds a part and has left the space is still listed, so the menu can untick them.
+  H('involvementMenu', {
+    node: 'r:1',
+    entity: 'TaskBlock',
+    rows: [{ id: 'i:1', node: 'r:1', agent: 'did:gone', kind: 'owner' }],
+    types: INVOLVEMENT_KINDS,
+    members: ['did:me'],
+    profiles: MENU_PROFILES,
+    me: 'did:me',
+  }),
   /* ---- can: whether the viewer may take an action, under the space's policy ---- */
   H('can', {
     policy: {
@@ -451,6 +524,11 @@ const CASES: FunctionCatalogCase[] = [
   H('yearLabel', { month: '2020-12-31', offset: 1 }, NOW),
   H('yearLabel', { offset: -13 }, NOW),
   H('yearLabel', U, NOW),
+  // A date on its own is a day in the viewer's calendar, so the 1st is in its own month in any zone.
+  H('calendarMonth', { month: '2020-03-01', fixedWeeks: false }, NOW),
+  H('calendarMonths', { month: '2020-01-01' }, NOW),
+  H('monthLabel', { month: '2020-03-01' }, NOW),
+  H('yearLabel', { month: '2020-01-01' }, NOW),
   H('calendarFile', {
     title: 'Seed swap, Hall; bring jars',
     start: '2026-12-13T10:30:00Z',
@@ -462,6 +540,37 @@ const CASES: FunctionCatalogCase[] = [
   H('calendarFile', { title: 'No end', start: '2026-12-13T10:30:00Z' }),
   H('calendarFile', { title: 'No start' }),
   H('calendarFile', U),
+
+  /* ---- a community's own calendars: a shipped one by id, a document, and nothing that reads ---- */
+  H('calendarPlace', { calendar: 'mementer', at: '2021-12-05T12:00:00+01:00' }),
+  H('calendarPlace', { calendar: 'mementer', at: '2021-12-31T12:00:00Z' }),
+  H('calendarPlace', { calendar: 'sprints', at: 0 }),
+  H('calendarPlace', { calendar: 'no-such', at: 0 }),
+  H('calendarPlace', U),
+  H('calendarBoundaries', {
+    calendar: 'mementer',
+    unit: 'spin',
+    from: '2026-11-01T00:00:00.000Z',
+    to: '2027-01-10T00:00:00.000Z',
+  }),
+  H('calendarBoundaries', { calendar: 'mementer', unit: 'wheel', from: '2026-06-01', to: '2027-04-01' }),
+  H('calendarBoundaries', U),
+  H('calendarSpan', { calendar: 'mementer', position: { game: 7, spin: 10 } }),
+  H('calendarSpan', { calendar: 'mementer', position: { game: 1, 'out-of-time': 2 } }),
+  H('calendarSpan', { calendar: 'mementer', position: { game: 2, spin: 14 } }),
+  H('calendarSpan', U),
+  H('calendarLabel', { calendar: 'mementer', at: '2021-01-01T12:00:00+01:00' }),
+  H('calendarLabel', { calendar: 'thirteen-moon', at: '2026-07-25T12:00:00Z' }),
+  H('calendarLabel', { calendar: 'mementer', at: '2021-01-01T12:00:00+01:00', units: ['spin', 'play'] }),
+  H('calendarLabel', U),
+  H('calendarGloss', { calendar: 'mementer', unit: 'play', index: 11 }),
+  H('calendarGloss', { calendar: 'mementer', unit: 'moment' }),
+  H('calendarGloss', U),
+  H('calendarProblems', { calendar: { format: 1, id: 'x', name: 'X', epoch: '2026-02-30', units: [] } }),
+  H('calendarProblems', { calendar: 'academic-terms' }),
+  H('calendarProblems', U),
+  H('calendarExamples', {}),
+  H('calendarExamples', U),
 
   /* ---- arrangedBoard: a board from its records, and the task workflow's runs ---- */
   H('arrangedBoard', {
@@ -572,6 +681,21 @@ const CASES: FunctionCatalogCase[] = [
   ...RECORD_FORM_CASES(),
   /* ---- t: a template's own words in the viewer's language ---- */
   ...MESSAGE_CASES(),
+
+  /* ---- inArea: whether a place is inside an area ---- */
+  H('inArea', { latitude: 51.5, longitude: -0.12, area: { west: -1, south: 51, east: 1, north: 52 } }),
+  H('inArea', { latitude: 48.85, longitude: 2.35, area: { west: -1, south: 51, east: 1, north: 52 } }),
+  // Edges are inside; latitudes and longitudes as text are numbers.
+  H('inArea', { latitude: '51', longitude: '1', area: { west: -1, south: 51, east: 1, north: 52 } }),
+  // An area across the antimeridian is the two stretches either side of it.
+  H('inArea', { latitude: -17.7, longitude: 178.1, area: { west: 170, south: -30, east: -170, north: 0 } }),
+  H('inArea', { latitude: -14.3, longitude: -170.7, area: { west: 170, south: -30, east: -170, north: 0 } }),
+  H('inArea', { latitude: -14.3, longitude: 0, area: { west: 170, south: -30, east: -170, north: 0 } }),
+  // No area yet, or no place: false.
+  H('inArea', { latitude: 51.5, longitude: -0.12 }),
+  H('inArea', { latitude: 91, longitude: 0, area: { west: -180, south: -90, east: 180, north: 90 } }),
+  H('inArea', { longitude: 0, area: { west: -180, south: -90, east: 180, north: 90 } }),
+  H('inArea', U),
 ];
 
 /** The tables the `t` cases are written against: English as the template's own, Welsh, and a regional English. */

@@ -198,7 +198,7 @@ function withAggregates(row: Row, entity: string, aggregates: Aggregation[], dat
 // ─── scope (drill-down) ───────────────────────────────────────────────────────────
 
 /** Restrict rows to those reached from `anchorId` via the anchor's `via` relation. */
-function scopeRows(rows: Row[], entity: string, scope: Scope, data: InMemoryDataset): Row[] {
+function scopeRows(rows: Row[], entity: string, scope: Scope, data: InMemoryDataset, sort?: SortKey[]): Row[] {
   /*
     `direction: 'in'` reads the records whose `via` holds an anchor, so `via` is the result's own
     relation. Where it is a to-one, the result row holds the key, which is the shape an outward walk
@@ -243,52 +243,10 @@ function scopeRows(rows: Row[], entity: string, scope: Scope, data: InMemoryData
     : (r: Row) => anchorSet.has(parentOf(r));
 
   let kept: Row[];
-  if (scope.levels && outward) {
-    // The walk, level by level: each depth keeps `levels[depth]` rows per anchor, and the anchors
-    // for the next depth are whatever survived this one. Breadth-first, and deduplicated by id so a
-    // node reachable two ways is walked once and a cycle terminates.
-    const seen = new Set<string>();
-    let frontier = anchorSet;
-    kept = [];
-    for (const perAnchor of scope.levels) {
-      if (frontier.size === 0) break;
-      const takenPerAnchor = new Map<string, number>();
-      const next = new Set<string>();
-      for (const r of rows) {
-        const parent = parentOf(r);
-        if (!frontier.has(parent)) continue;
-        const id = idOf(r);
-        if (seen.has(id)) continue;
-        const taken = takenPerAnchor.get(parent) ?? 0;
-        if (taken >= perAnchor) continue;
-        takenPerAnchor.set(parent, taken + 1);
-        seen.add(id);
-        kept.push(r);
-        next.add(id);
-      }
-      frontier = next;
-    }
-    return kept;
-  }
-  if (scope.transitive && outward) {
-    // Walk down a level at a time until nothing new appears. A real graph store answers this with a
-    // path expression; in memory the honest equivalent is the loop, and it terminates on the
-    // visited set rather than on depth so a cycle cannot hang it.
-    const seen = new Set<string>();
-    let frontier = anchorSet;
-    kept = [];
-    while (frontier.size > 0) {
-      const next = new Set<string>();
-      for (const r of rows) {
-        if (!frontier.has(parentOf(r))) continue;
-        const id = idOf(r);
-        if (seen.has(id)) continue;
-        seen.add(id);
-        kept.push(r);
-        next.add(id);
-      }
-      frontier = next;
-    }
+  if (outward && (scope.levels || scope.transitive)) {
+    const reached = walk(rows, entity, scope, rel, anchorSet, data, sort);
+    if (scope.levels) return reached;
+    kept = reached;
   } else {
     kept = rows.filter(matches);
   }
@@ -305,6 +263,75 @@ function scopeRows(rows: Row[], entity: string, scope: Scope, data: InMemoryData
     takenPerAnchor.set(key, taken + 1);
     return true;
   });
+}
+
+/**
+ * The rows a walk of more than one step reaches, level by level from the anchors.
+ *
+ * It goes through every record on the way, whatever its type: a job in a section of a section is
+ * below the outer one, though a query for jobs never answers with the section between them. So the
+ * walk covers the whole dataset, following the relation each record's own type declares by that name,
+ * and only the rows it kept are narrowed to what was asked for.
+ *
+ * `levels[depth]` bounds how many records, of any type, are kept under each record at that depth, and
+ * ends the walk; without it the walk ends when nothing new appears. Both stop on a record already
+ * seen, so a cycle terminates and a record reachable two ways is walked once.
+ */
+function walk(
+  rows: Row[],
+  entity: string,
+  scope: Scope,
+  first: InMemoryRelation,
+  anchors: Set<string>,
+  data: InMemoryDataset,
+  sort?: SortKey[],
+): Row[] {
+  const inward = scope.direction === 'in';
+  // A to-one's key is on the row holding it and a to-many's on the rows held, so a relation of the same
+  // name kept the other way round from the first step's would be read backwards. It is not followed.
+  const keyIn = (type: string) => {
+    const relation = data.relations?.[type]?.[scope.via];
+    return relation?.cardinality === first.cardinality ? relation.foreignKey : undefined;
+  };
+  const typeOf = new Map<Row, string>(rows.map((r) => [r, entity]));
+  const own = new Set(rows.map((r) => String(r.id)));
+  for (const [type, table] of Object.entries(data.tables)) {
+    if (type !== entity) for (const r of table) if (!own.has(String(r.id))) typeOf.set(r, type);
+  }
+  // A bound keeps the first of the query's order, which is among every record it counts.
+  const everything = scope.levels && sort ? applySort([...typeOf.keys()], sort, entity, data) : [...typeOf.keys()];
+
+  const seen = new Set<string>();
+  const kept: Row[] = [];
+  // Each record the walk stands on, and the key its children name it under. Read inward, the key is
+  // the pointing record's own instead.
+  let frontier = new Map<string, string | undefined>([...anchors].map((id) => [id, first.foreignKey]));
+  for (let depth = 0; frontier.size > 0 && depth < (scope.levels?.length ?? Infinity); depth++) {
+    const perRecord = scope.levels?.[depth] ?? Infinity;
+    const taken = new Map<string, number>();
+    const next = new Map<string, string | undefined>();
+    const keys = new Set(frontier.values());
+    for (const r of everything) {
+      const id = String(r.id);
+      if (seen.has(id)) continue;
+      const type = typeOf.get(r)!;
+      for (const key of inward ? [keyIn(type)] : keys) {
+        const held = key === undefined ? undefined : r[key];
+        if (typeof held !== 'string' && typeof held !== 'number') continue;
+        const parent = String(held);
+        if (!frontier.has(parent) || (!inward && frontier.get(parent) !== key)) continue;
+        const count = taken.get(parent) ?? 0;
+        if (count >= perRecord) continue;
+        taken.set(parent, count + 1);
+        seen.add(id);
+        if (type === entity) kept.push(r);
+        next.set(id, keyIn(type));
+        break;
+      }
+    }
+    frontier = next;
+  }
+  return kept;
 }
 
 // ─── include ────────────────────────────────────────────────────────────────────
@@ -356,7 +383,7 @@ export function executeQueryIR(query: QueryIR, data: InMemoryDataset): Row[] {
     // applied before the walk chooses; the sort below then orders what was kept.
     const bounded = query.scope.levels !== undefined || query.scope.limitPerAnchor !== undefined;
     if (bounded && query.sort) rows = applySort(rows, query.sort, entity, data);
-    rows = scopeRows(rows, entity, query.scope, data);
+    rows = scopeRows(rows, entity, query.scope, data, query.sort);
   }
   if (query.filter) rows = rows.filter((r) => matchesFilter(r, query.filter!, entity, data));
 

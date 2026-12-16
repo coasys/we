@@ -17,9 +17,12 @@
  *   `WE_DEV_FEATURES=true`, and `false` otherwise. Every app takes this plugin, so this is the one
  *   place that decides whether a build has developer features. See `devFeatures.ts` in
  *   `@we/module-shared`.
+ * - The files the seed's examples refer to by hash are served at `<base>we-assets/<name>` while
+ *   serving and written there by a build, exactly the ones the shell's generator listed
+ *   (`seedAssets.generated.json`); `__WE_ASSET_BASE__` says where. See `bundles/assets.ts` in the shell.
  */
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
@@ -42,15 +45,26 @@ export function weSeed() {
   const seed = seedFile.readSeed();
   const generated = seedFile.generatedDir(SHELL_DIR);
   const productName = seed.desktop?.productName;
+  let assetBase = '/we-assets/';
 
   return {
     name: 'we-seed',
     enforce: 'pre',
-    config(_config, { command }) {
+    config(config, { command }) {
+      assetBase = assetBaseFor(config.base);
       return {
         resolve: { alias: { '@we/seed-file': seedFile.seedPath() } },
-        define: { __WE_DEV_FEATURES__: JSON.stringify(devFeatures(command)) },
+        define: {
+          __WE_DEV_FEATURES__: JSON.stringify(devFeatures(command)),
+          __WE_ASSET_BASE__: JSON.stringify(assetBase),
+        },
       };
+    },
+    // The examples' files, as a build writes them: each under the name it is served by.
+    generateBundle() {
+      for (const [name, path] of Object.entries(servedAssets(generated))) {
+        this.emitFile({ type: 'asset', fileName: `we-assets/${name}`, source: readFileSync(path) });
+      }
     },
     resolveId(source, importer) {
       if (!generated || !importer) return null;
@@ -66,12 +80,72 @@ export function weSeed() {
       watcher starts first and queues behind it, so a cartridge saved while it runs is built after it.
     */
     async configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const path = (request.url ?? '').split('?')[0];
+        if (!path.startsWith(assetBase)) return next();
+        const file = servedAssets(generated)[path.slice(assetBase.length)];
+        if (!file) return next();
+        response.setHeader('Content-Type', contentTypeOf(file));
+        // Named by what is in it, so a copy is good for as long as anybody keeps it.
+        response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        response.end(readFileSync(file));
+      });
       const startUp = writeGeneratedOnStart(server.config.logger);
       if (seed.bundles?.length || seed.examples?.length) rebuildBundlesOnChange(server, startUp);
       await startUp;
     },
   };
 }
+
+/** Where a build with this `base` serves the examples' files. */
+export function assetBaseFor(base = '/') {
+  if (!base || base.startsWith('.')) return './we-assets/';
+  return `${base.endsWith('/') ? base : `${base}/`}we-assets/`;
+}
+
+let servedList = { file: '', mtime: 0, list: {} };
+
+/**
+ * The files this seed's examples refer to, by the name each is served under, as absolute paths —
+ * from the list the shell's generator wrote (`seedAssets.generated.json`), read again when it changes.
+ * Empty before the generator has run, or for a seed with no examples.
+ */
+export function servedAssets(generated = seedFile.generatedDir(SHELL_DIR)) {
+  const file = join(generated ?? REGISTRIES_DIR, 'seedAssets.generated.json');
+  if (!existsSync(file)) return {};
+  const mtime = statSync(file).mtimeMs;
+  if (servedList.file !== file || servedList.mtime !== mtime) {
+    const listed = JSON.parse(readFileSync(file, 'utf8'));
+    servedList = {
+      file,
+      mtime,
+      list: Object.fromEntries(Object.entries(listed).map(([name, path]) => [name, resolve(seedFile.REPO_ROOT, path)])),
+    };
+  }
+  return servedList.list;
+}
+
+/** The types of the names `assetFileName` (in @we/schema-shared) writes, as this plain script needs them. */
+const CONTENT_TYPES = {
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  avif: 'image/avif',
+  svg: 'image/svg+xml',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  ogg: 'audio/ogg',
+  wav: 'audio/wav',
+  weba: 'audio/webm',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  woff: 'font/woff',
+  woff2: 'font/woff2',
+  ttf: 'font/ttf',
+  otf: 'font/otf',
+};
+const contentTypeOf = (file) => CONTENT_TYPES[file.slice(file.lastIndexOf('.') + 1)] ?? 'application/octet-stream';
 
 const run = promisify(execFile);
 

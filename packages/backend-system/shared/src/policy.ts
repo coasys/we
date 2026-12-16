@@ -75,6 +75,7 @@ export interface Condition {
 export interface Permission {
   /** `Post.delete`, `CollectionBlock.children.add`, `*.create`. */
   action: string;
+  /** Who may. Empty in a policy as read, for a permission that was not well formed: nobody, through it. */
   by: Actor[];
   /** Actors the permission does not reach, even when `by` does. A mute is `except: [{ role: 'muted' }]`. */
   except?: Actor[];
@@ -223,7 +224,9 @@ function wildcardCovers(pattern: string, action: string, classIri?: string): boo
 
 /**
  * The permissions that govern `action`: those naming it exactly, or, when none does, the wildcards
- * covering it. `classIri` is the class of the record a write is to, as for {@link isGovernanceAction}.
+ * covering it. A permission whose action is not one, in a policy as {@link readPolicy} reads it, may have
+ * been narrowing any of them, so no wildcard covers anything beside it. `classIri` is
+ * the class of the record a write is to, as for {@link isGovernanceAction}.
  */
 export function permissionsFor(
   policy: Policy,
@@ -233,6 +236,7 @@ export function permissionsFor(
   const all = policy.permissions.map((permission, index) => ({ permission, index }));
   const exact = all.filter(({ permission }) => permission.action === action);
   if (exact.length) return exact;
+  if (policy.permissions.some(({ action: named }) => !isAction(named))) return [];
   return all.filter(
     ({ permission }) => isWildcard(permission.action) && wildcardCovers(permission.action, action, classIri),
   );
@@ -432,12 +436,82 @@ export interface PolicyCatalogue {
   workflows?: Readonly<Record<string, readonly string[]>>;
 }
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isTextList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+
+/** The keys of `value` that are not in `known`, quoted, or null when every one is. */
+function unknownKeys(value: Record<string, unknown>, known: readonly string[]): string | null {
+  const unknown = Object.keys(value).filter((key) => !known.includes(key));
+  return unknown.length ? unknown.map((key) => `"${key}"`).join(', ') : null;
+}
+
 function actorProblem(actor: unknown): string | null {
   if (actor === 'anyone' || actor === 'member' || actor === 'author') return null;
-  if (actor && typeof actor === 'object' && typeof (actor as { role?: unknown }).role === 'string') {
-    return (actor as { role: string }).role.trim() ? null : 'a role with no slug';
+  if (isPlainObject(actor) && typeof actor.role === 'string' && !unknownKeys(actor, ['role'])) {
+    return actor.role.trim() ? null : 'a role with no slug';
   }
   return `${JSON.stringify(actor)}, which is not an actor`;
+}
+
+/** What is wrong with a permission's `when`, as ends of sentences. */
+function conditionProblems(when: unknown, action: string): string[] {
+  if (!isPlainObject(when)) return ['has a "when" that is not an object.'];
+  const problems: string[] = [];
+  const extra = unknownKeys(when, ['record', 'change']);
+  if (extra) problems.push(`has a "when" with ${extra}, which is not a condition: "record" or "change".`);
+  const { record, change } = when;
+  if (record !== undefined) {
+    if (
+      !isPlainObject(record) ||
+      !Object.values(record).every((v) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
+    )
+      problems.push('has a "when.record" that is not fields and the text, number or boolean each must hold.');
+    if (GOVERNANCE_ACTIONS.has(action)) problems.push(`asks something of a record, and ${action} is not taken on one.`);
+  }
+  if (change !== undefined) {
+    if (!isPlainObject(change)) problems.push('has a "when.change" that is not an object.');
+    else {
+      const unknown = unknownKeys(change, ['only', 'not']);
+      if (unknown) problems.push(`has a "when.change" with ${unknown}, which is neither "only" nor "not".`);
+      for (const key of ['only', 'not'])
+        if (change[key] !== undefined && !isTextList(change[key]))
+          problems.push(`has a "when.change.${key}" that is not a list of field names.`);
+    }
+    if (!action.endsWith('.edit') && action !== '*')
+      problems.push('limits which fields a change touches, which only an edit has.');
+  }
+  return problems;
+}
+
+/**
+ * What stops a permission meaning what it says, as ends of sentences — empty when it is well formed.
+ * Strict: a key it does not know may be a condition misspelt, and leaving that out would allow what
+ * the permission was written to limit. The reader and the validator both ask this, so what one
+ * refuses to save the other never applies.
+ */
+function permissionProblems(permission: unknown): string[] {
+  if (!isPlainObject(permission)) return ['is not an object.'];
+  const problems: string[] = [];
+  const { by, except, when } = permission;
+  const action = typeof permission.action === 'string' ? permission.action : '';
+  if (!isAction(action))
+    problems.push(
+      'does not name an action: "Entity.create", "Entity.relation.add", "workflow.state.propose", or a wildcard.',
+    );
+  const extra = unknownKeys(permission, ['action', 'by', 'except', 'when']);
+  if (extra) problems.push(`has ${extra}, which a permission does not have.`);
+  if (!Array.isArray(by)) problems.push('has no list of who it allows ("by").');
+  if (except !== undefined && !Array.isArray(except)) problems.push('has an "except" that is not a list.');
+  const actors: unknown[] = [by, except].flatMap((list): unknown[] => (Array.isArray(list) ? list : []));
+  for (const actor of actors) {
+    const problem = actorProblem(actor);
+    if (problem) problems.push(`names ${problem}.`);
+  }
+  if (when !== undefined) problems.push(...conditionProblems(when, action));
+  return problems;
 }
 
 /** Whether some actor could ever take `action` under `policy` — the test for a policy that locks itself. */
@@ -479,28 +553,22 @@ export function validatePolicy(policy: Policy, catalogue?: PolicyCatalogue): str
   else if (policy.format > POLICY_FORMAT) {
     problems.push(`The policy is format ${policy.format}; this version reads up to ${POLICY_FORMAT}.`);
   }
-  policy.permissions.forEach((permission, i) => {
-    const at = `Permission ${i + 1} (${permission.action || 'no action'})`;
-    if (!isAction(permission.action)) {
-      problems.push(
-        `${at} does not name an action: "Entity.create", "Entity.relation.add", "workflow.state.propose", or a wildcard.`,
-      );
-    } else if (catalogue) {
-      problems.push(...catalogueProblems(permission.action, catalogue).map((problem) => `${at} ${problem}`));
-    }
-    if (!permission.by.length) problems.push(`${at} allows nobody.`);
-    for (const actor of [...permission.by, ...(permission.except ?? [])]) {
-      const problem = actorProblem(actor);
-      if (problem) problems.push(`${at} names ${problem}.`);
-    }
-    const change = permission.when?.change;
-    if (change && !permission.action.endsWith('.edit') && permission.action !== '*') {
-      problems.push(`${at} limits which fields a change touches, which only an edit has.`);
-    }
-    if (permission.when?.record && GOVERNANCE_ACTIONS.has(permission.action)) {
-      problems.push(`${at} asks something of a record, and ${permission.action} is not taken on one.`);
-    }
+  // Any other value reads as not frozen, so saving one would leave the rules open to change.
+  if (policy.frozen !== undefined && typeof policy.frozen !== 'boolean')
+    problems.push('The policy has a "frozen" that is not true or false.');
+  if (!Array.isArray(policy.permissions)) return [...problems, 'The policy has no list of permissions.'];
+  const formed = policy.permissions.map((permission, i) => {
+    const action: unknown = isPlainObject(permission) ? permission.action : undefined;
+    const at = `Permission ${i + 1} (${typeof action === 'string' && action ? action : 'no action'})`;
+    const found = permissionProblems(permission);
+    if (typeof action === 'string' && isAction(action) && catalogue)
+      found.push(...catalogueProblems(action, catalogue));
+    problems.push(...found.map((problem) => `${at} ${problem}`));
+    if (!found.length && !permission.by.length) problems.push(`${at} allows nobody.`);
+    return isPlainObject(permission) && Array.isArray(permission.by);
   });
+  // What follows reads who each permission allows, so it is asked only of a policy that says.
+  if (!formed.every(Boolean)) return problems;
   if (policy.frozen && policy.permissions.some((p) => p.action === POLICY_EDIT)) {
     problems.push(`The policy is frozen and also says who may edit it; say one or the other.`);
   }
@@ -531,22 +599,32 @@ export function policyWarnings(policy: Policy): string[] {
   return warnings;
 }
 
+/** Who may repair a policy that, as read, lets nobody change it: the role a space's rules start with. */
+const REPAIRERS: readonly Actor[] = [{ role: 'admin' }];
+
 /**
- * A stored policy, read leniently: what parses is kept, what does not is dropped, and anything that is
- * not a policy at all reads as `null`. A policy that half-parsed must not quietly allow more than it
- * said, and dropping a permission only ever allows less.
+ * A stored policy, as it is judged by; anything that is not a policy at all reads as `null`.
+ *
+ * A permission that is not well formed is **closed** rather than taken out: it keeps its place and its
+ * action, and allows nobody (`by: []`). Taken out, it would stop naming its action, and an action no
+ * permission names is one the wildcards reach, so a rule written to narrow "members may delete
+ * anything" would widen it by being misspelt. One whose action is not an action could have been
+ * narrowing anything, so while a policy holds one its wildcards reach nothing ({@link permissionsFor}).
+ *
+ * Closing can leave nobody able to change the rules, and so nobody able to repair them. Unless the
+ * policy is `frozen`, which is a community saying so, its admins then may.
  */
 export function readPolicy(document: unknown): Policy | null {
   if (!document || typeof document !== 'object') return null;
   const raw = document as { format?: unknown; permissions?: unknown; frozen?: unknown };
   if (typeof raw.format !== 'number' || !Array.isArray(raw.permissions)) return null;
-  const permissions = raw.permissions.filter(
-    (p): p is Permission =>
-      Boolean(p) &&
-      typeof (p as Permission).action === 'string' &&
-      Array.isArray((p as Permission).by) &&
-      (p as Permission).by.every((actor) => actorProblem(actor) === null) &&
-      ((p as Permission).except ?? []).every((actor) => actorProblem(actor) === null),
-  );
-  return { format: raw.format, permissions, ...(raw.frozen === true ? { frozen: true } : {}) };
+  const permissions = raw.permissions.map((stored: unknown): Permission => {
+    if (!permissionProblems(stored).length) return stored as Permission;
+    const action = isPlainObject(stored) ? stored.action : undefined;
+    return { action: typeof action === 'string' ? action : '', by: [] };
+  });
+  const frozen = raw.frozen === true;
+  const policy: Policy = { format: raw.format, permissions, ...(frozen ? { frozen: true } : {}) };
+  if (!frozen && !reachable(policy, POLICY_EDIT)) permissions.push({ action: POLICY_EDIT, by: [...REPAIRERS] });
+  return policy;
 }

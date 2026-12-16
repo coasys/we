@@ -5945,6 +5945,111 @@
       ]
     },
     {
+      "id": "render.agent.person-changes",
+      "note": "$agent draws nobody once `did` names a person whose profile has not arrived, or nobody at all, and the person again once it names them",
+      "template": {
+        "type": "Column",
+        "children": [
+          {
+            "type": "$agent",
+            "props": {
+              "did": {
+                "$": "app.author"
+              },
+              "as": "who"
+            },
+            "children": [
+              {
+                "type": "we-text",
+                "children": [
+                  {
+                    "$": "who.name"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "data": {
+        "app": {
+          "author": "did:ann"
+        }
+      },
+      "identities": {
+        "did:ann": {
+          "did": "did:ann",
+          "name": "Ann"
+        }
+      },
+      "steps": [
+        {
+          "op": "data",
+          "store": "app",
+          "member": "author",
+          "value": "did:unknown"
+        },
+        {
+          "op": "data",
+          "store": "app",
+          "member": "author",
+          "value": "did:ann"
+        },
+        {
+          "op": "data",
+          "store": "app",
+          "member": "author",
+          "value": null
+        }
+      ],
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "we-text",
+                  "children": ["Ann"]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column"
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "we-text",
+                  "children": ["Ann"]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column"
+            }
+          ],
+          "actions": []
+        }
+      ]
+    },
+    {
       "id": "render.panels.outlet",
       "note": "a $panels outlet is handed to the host as a lane, its props untouched",
       "template": {
@@ -9287,6 +9392,1278 @@
           ],
           "actions": [],
           "leaving": []
+        }
+      ]
+    },
+    {
+      "id": "render.routes.redirect-bare",
+      "note": "a route with a bare `redirect` draws nothing and sends the address there, joined to its parent’s path",
+      "template": {
+        "type": "Column",
+        "children": [
+          {
+            "type": "$routes"
+          }
+        ],
+        "routes": [
+          {
+            "path": "/shop",
+            "type": "Column",
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["shop "]
+              },
+              {
+                "type": "$routes"
+              }
+            ],
+            "routes": [
+              {
+                "path": "/old",
+                "redirect": "/new"
+              },
+              {
+                "path": "/new",
+                "type": "Column",
+                "children": [
+                  {
+                    "type": "we-text",
+                    "children": ["new"]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "start": "/shop/old",
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "children": ["shop "]
+                    },
+                    {
+                      "type": "Column",
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "children": ["new"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        }
+      ]
+    },
+    {
+      "id": "render.routes.keep-alive",
+      "note": "a route with `keepAlive` is mounted once and hidden while a sibling shows, so what it holds is there on return; a sibling without it starts again",
+      "template": {
+        "type": "Column",
+        "children": [
+          {
+            "type": "$routes"
+          }
+        ],
+        "routes": [
+          {
+            "path": "/space",
+            "type": "Column",
+            "children": [
+              {
+                "type": "$routes"
+              }
+            ],
+            "routes": [
+              {
+                "path": "/map",
+                "keepAlive": true,
+                "type": "Column",
+                "$localState": {
+                  "zoom": {
+                    "type": "number",
+                    "initial": 1
+                  }
+                },
+                "children": [
+                  {
+                    "type": "we-text",
+                    "children": [
+                      "zoom ",
+                      {
+                        "$": "local.zoom"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "we-button",
+                    "props": {
+                      "data-case": "zoom",
+                      "onClick": {
+                        "$setLocal": "zoom",
+                        "value": 5
+                      }
+                    },
+                    "children": ["zoom"]
+                  }
+                ]
+              },
+              {
+                "path": "/list",
+                "type": "Column",
+                "$localState": {
+                  "page": {
+                    "type": "number",
+                    "initial": 1
+                  }
+                },
+                "children": [
+                  {
+                    "type": "we-text",
+                    "children": [
+                      "page ",
+                      {
+                        "$": "local.page"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "we-button",
+                    "props": {
+                      "data-case": "page",
+                      "onClick": {
+                        "$setLocal": "page",
+                        "value": 2
+                      }
+                    },
+                    "children": ["page"]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "start": "/space/map",
+      "steps": [
+        {
+          "op": "click",
+          "target": "zoom"
+        },
+        {
+          "op": "navigate",
+          "to": "/space/list"
+        },
+        {
+          "op": "click",
+          "target": "page"
+        },
+        {
+          "op": "navigate",
+          "to": "/space/map"
+        },
+        {
+          "op": "navigate",
+          "to": "/space/list"
+        }
+      ],
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "Column",
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "children": ["zoom 1"]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "data-case": "zoom"
+                          },
+                          "children": ["zoom"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "Column",
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "children": ["zoom 5"]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "data-case": "zoom"
+                          },
+                          "children": ["zoom"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "hidden": true,
+                      "children": [
+                        {
+                          "type": "Column",
+                          "children": [
+                            {
+                              "type": "we-text",
+                              "children": ["zoom 5"]
+                            },
+                            {
+                              "type": "we-button",
+                              "props": {
+                                "data-case": "zoom"
+                              },
+                              "children": ["zoom"]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "children": ["page 1"]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "data-case": "page"
+                          },
+                          "children": ["page"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "hidden": true,
+                      "children": [
+                        {
+                          "type": "Column",
+                          "children": [
+                            {
+                              "type": "we-text",
+                              "children": ["zoom 5"]
+                            },
+                            {
+                              "type": "we-button",
+                              "props": {
+                                "data-case": "zoom"
+                              },
+                              "children": ["zoom"]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "children": ["page 2"]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "data-case": "page"
+                          },
+                          "children": ["page"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "Column",
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "children": ["zoom 5"]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "data-case": "zoom"
+                          },
+                          "children": ["zoom"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "hidden": true,
+                      "children": [
+                        {
+                          "type": "Column",
+                          "children": [
+                            {
+                              "type": "we-text",
+                              "children": ["zoom 5"]
+                            },
+                            {
+                              "type": "we-button",
+                              "props": {
+                                "data-case": "zoom"
+                              },
+                              "children": ["zoom"]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "children": ["page 1"]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "data-case": "page"
+                          },
+                          "children": ["page"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        }
+      ]
+    },
+    {
+      "id": "render.routes.views-marker",
+      "note": "the $views marker becomes one route per view of the space, at the segment the space gave it, beside the template’s own",
+      "template": {
+        "type": "Column",
+        "children": [
+          {
+            "type": "$routes"
+          }
+        ],
+        "routes": [
+          {
+            "path": "/space",
+            "type": "Column",
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["shell "]
+              },
+              {
+                "type": "$routes"
+              }
+            ],
+            "routes": [
+              {
+                "path": "$views"
+              },
+              {
+                "path": "/own",
+                "type": "Column",
+                "children": [
+                  {
+                    "type": "we-text",
+                    "children": ["own page"]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "start": "/space/posts",
+      "views": [
+        {
+          "id": "view-posts",
+          "segment": "posts",
+          "schema": {
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Posts",
+              "description": "Posts",
+              "icon": "note",
+              "role": "view",
+              "segment": "suggested"
+            },
+            "type": "Column",
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["posts view"]
+              }
+            ]
+          }
+        },
+        {
+          "id": "view-map",
+          "segment": "map",
+          "schema": {
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Map",
+              "description": "Map",
+              "icon": "map-pin",
+              "role": "view"
+            },
+            "type": "Column",
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["map view"]
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "op": "navigate",
+          "to": "/space/map"
+        },
+        {
+          "op": "navigate",
+          "to": "/space/own"
+        }
+      ],
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "children": ["shell "]
+                    },
+                    {
+                      "type": "Column",
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "children": ["posts view"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "children": ["shell "]
+                    },
+                    {
+                      "type": "Column",
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "children": ["map view"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "children": ["shell "]
+                    },
+                    {
+                      "type": "Column",
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "children": ["own page"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        }
+      ]
+    },
+    {
+      "id": "render.view-slot.default",
+      "note": "a $viewSlot with nothing chosen draws its default, with `subject` bound; a new subject is drawn in its place",
+      "template": {
+        "type": "Column",
+        "children": [
+          {
+            "type": "$viewSlot",
+            "props": {
+              "id": "flow",
+              "accepts": {
+                "subject": "record",
+                "entity": "Flow"
+              },
+              "subject": {
+                "$": "{ type: 'record', entity: 'Flow', id: app.flow }"
+              },
+              "default": {
+                "type": "we-text",
+                "children": [
+                  "default ",
+                  {
+                    "$": "subject.id"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "data": {
+        "app": {
+          "flow": "f1"
+        },
+        "spaceSettings": {
+          "currentSpace": {}
+        }
+      },
+      "views": [
+        {
+          "id": "board",
+          "segment": "board",
+          "schema": {
+            "schemaVersion": 2,
+            "meta": {
+              "name": "board",
+              "description": "board",
+              "icon": "kanban",
+              "role": "view",
+              "draws": [
+                {
+                  "subject": "record",
+                  "entity": "Flow"
+                }
+              ]
+            },
+            "type": "Column",
+            "children": [
+              {
+                "type": "we-text",
+                "children": [
+                  "board ",
+                  {
+                    "$": "subject.id"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "op": "data",
+          "store": "app",
+          "member": "flow",
+          "value": "f2"
+        }
+      ],
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "we-text",
+                  "children": ["default f1"]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "we-text",
+                  "children": ["default f2"]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        }
+      ]
+    },
+    {
+      "id": "render.view-slot.choices",
+      "note": "the reader’s choice is drawn before the community’s, and the community’s before the default; a choice naming no view that fits is passed over",
+      "template": {
+        "type": "Column",
+        "children": [
+          {
+            "type": "$routes"
+          }
+        ],
+        "routes": [
+          {
+            "path": "/flow",
+            "type": "Column",
+            "children": [
+              {
+                "type": "$viewSlot",
+                "props": {
+                  "id": "flow",
+                  "accepts": {
+                    "subject": "record",
+                    "entity": "Flow"
+                  },
+                  "subject": {
+                    "$": "{ type: 'record', entity: 'Flow', id: app.flow }"
+                  },
+                  "default": {
+                    "type": "we-text",
+                    "children": [
+                      "default ",
+                      {
+                        "$": "subject.id"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "start": "/flow?view-flow=list",
+      "data": {
+        "app": {
+          "flow": "f1"
+        },
+        "spaceSettings": {
+          "currentSpace": {
+            "slotViews": {
+              "flow": "board"
+            }
+          }
+        }
+      },
+      "views": [
+        {
+          "id": "board",
+          "segment": "board",
+          "schema": {
+            "schemaVersion": 2,
+            "meta": {
+              "name": "board",
+              "description": "board",
+              "icon": "kanban",
+              "role": "view",
+              "draws": [
+                {
+                  "subject": "record",
+                  "entity": "Flow"
+                }
+              ]
+            },
+            "type": "Column",
+            "children": [
+              {
+                "type": "we-text",
+                "children": [
+                  "board ",
+                  {
+                    "$": "subject.id"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "list",
+          "segment": "list",
+          "schema": {
+            "schemaVersion": 2,
+            "meta": {
+              "name": "list",
+              "description": "list",
+              "icon": "kanban",
+              "role": "view",
+              "draws": [
+                {
+                  "subject": "record",
+                  "entity": "Flow"
+                }
+              ]
+            },
+            "type": "Column",
+            "children": [
+              {
+                "type": "we-text",
+                "children": [
+                  "list ",
+                  {
+                    "$": "subject.id"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "op": "navigate",
+          "to": "/flow?view-flow=nowhere"
+        },
+        {
+          "op": "data",
+          "store": "spaceSettings",
+          "member": "currentSpace",
+          "value": {
+            "slotViews": {}
+          }
+        }
+      ],
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "Column",
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "children": ["list f1"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "Column",
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "children": ["board f1"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "children": ["default f1"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        }
+      ]
+    },
+    {
+      "id": "render.part.inputs",
+      "note": "a $part’s inputs are bound by name in the part: what the placement gives over the part’s defaults, read live",
+      "template": {
+        "type": "Column",
+        "children": [
+          {
+            "type": "$part",
+            "props": {
+              "id": "cards.greeting",
+              "inputs": {
+                "name": {
+                  "$": "app.who"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "data": {
+        "app": {
+          "who": "Ann"
+        }
+      },
+      "parts": {
+        "cards.greeting": {
+          "node": {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "greeting"
+              },
+              " ",
+              {
+                "$": "name"
+              }
+            ]
+          },
+          "inputs": {
+            "greeting": {
+              "default": "Hello"
+            },
+            "name": {
+              "default": "nobody"
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "op": "data",
+          "store": "app",
+          "member": "who",
+          "value": "Ben"
+        }
+      ],
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "PartFrame",
+                  "props": {
+                    "part": "cards.greeting"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "children": ["Hello Ann"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "PartFrame",
+                  "props": {
+                    "part": "cards.greeting"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "children": ["Hello Ben"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        }
+      ]
+    },
+    {
+      "id": "render.page.own-address",
+      "note": "a $page in a panel draws the template’s routes at an address of its own: moving it leaves the address on screen, and moving that leaves it",
+      "template": {
+        "type": "Column",
+        "meta": {
+          "panels": [
+            {
+              "id": "side",
+              "node": {
+                "type": "Column",
+                "children": [
+                  {
+                    "type": "$page",
+                    "props": {
+                      "path": "/a",
+                      "query": {
+                        "tab": "one",
+                        "gone": ""
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "children": [
+          {
+            "type": "$routes"
+          }
+        ],
+        "routes": [
+          {
+            "path": "/",
+            "type": "Column",
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["home"]
+              }
+            ]
+          },
+          {
+            "path": "/a",
+            "type": "Column",
+            "children": [
+              {
+                "type": "we-text",
+                "children": [
+                  "page a, tab ",
+                  {
+                    "$": "navigation.params.tab"
+                  }
+                ]
+              },
+              {
+                "type": "we-button",
+                "props": {
+                  "data-case": "to-b",
+                  "onClick": {
+                    "$invoke": "navigation.navigate",
+                    "args": ["/b"]
+                  }
+                },
+                "children": ["to-b"]
+              }
+            ]
+          },
+          {
+            "path": "/b",
+            "type": "Column",
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["page b"]
+              }
+            ]
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "click",
+          "target": "to-b"
+        },
+        {
+          "op": "navigate",
+          "to": "/a?tab=two"
+        }
+      ],
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "children": ["home"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "panel": "side",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "$page",
+                      "children": [
+                        {
+                          "type": "Column",
+                          "children": [
+                            {
+                              "type": "we-text",
+                              "children": ["page a, tab one"]
+                            },
+                            {
+                              "type": "we-button",
+                              "props": {
+                                "data-case": "to-b"
+                              },
+                              "children": ["to-b"]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "children": ["home"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "panel": "side",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "$page",
+                      "children": [
+                        {
+                          "type": "Column",
+                          "children": [
+                            {
+                              "type": "we-text",
+                              "children": ["page b"]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "children": ["page a, tab two"]
+                    },
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "data-case": "to-b"
+                      },
+                      "children": ["to-b"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "panel": "side",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "$page",
+                      "children": [
+                        {
+                          "type": "Column",
+                          "children": [
+                            {
+                              "type": "we-text",
+                              "children": ["page b"]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
         }
       ]
     }

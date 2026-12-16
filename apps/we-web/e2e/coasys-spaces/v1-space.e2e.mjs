@@ -112,9 +112,10 @@ vertical('V1 space: create, invite, join', (v) => {
   });
 
   /**
-   * What each executor says of the space when the members do not show (we#609): the perspective's
-   * sync state and who the neighbourhood lists, for both people. The screen alone says only that a
-   * row never came, and the cause may be a link language that did not sync.
+   * What the executor says of the space when the members do not show (we#609): the perspective's
+   * sync state and who the neighbourhood lists, for both people, and the last requests to the link
+   * server that failed or links the executor stopped sending. The screen alone says only that a row never came, and the cause may be a link
+   * language that did not sync.
    */
   async function membershipFacts() {
     const facts = {};
@@ -131,6 +132,12 @@ vertical('V1 space: create, invite, join', (v) => {
         otherAgents: await who.client.neighbourhood.otherAgents(own?.uuid).catch((e) => `unreadable: ${e.message}`),
       };
     }
+    const { executor } = await world();
+    facts.linkServerErrors = executor
+      .log()
+      .split('\n')
+      .filter((line) => line.includes('httpFetch network error') || line.includes('parked it'))
+      .slice(-5);
     return facts;
   }
 
@@ -158,8 +165,10 @@ vertical('V1 space: create, invite, join', (v) => {
     try {
       await bothSeeTwoMembers();
     } catch (error) {
-      error.message += `\nThe executors' view of the space: ${JSON.stringify(await membershipFacts(), null, 2)}`;
-      throw error;
+      // A new error rather than a longer message on this one: the test reporter prints the stack, which
+      // holds the message the error was made with.
+      const facts = JSON.stringify(await membershipFacts(), null, 2);
+      throw new Error(`${error.message}\nThe executor's view of the space: ${facts}`, { cause: error });
     }
   });
 

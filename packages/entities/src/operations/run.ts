@@ -22,8 +22,12 @@
  * for relations. Nothing here knows which backend it is talking to.
  */
 import {
+  agreementCovered,
+  agreementRule,
+  type ConsensusRule,
   isPolicyRefusal,
   isRecordExists,
+  isSlotRef,
   type OneOfEntry,
   type OperationCategory,
   type OperationDefinition,
@@ -31,6 +35,9 @@ import {
   type OperationScope,
   type OperationStep,
   RECORD_BASE_FIELDS,
+  resolveWho,
+  type Who,
+  whosOf,
 } from '@we/backend-shared';
 import {
   CORE_FUNCTIONS,
@@ -153,6 +160,11 @@ export interface RunCompletion {
   args?: Record<string, unknown>;
   receipt?: Record<string, unknown>;
   params?: Record<string, unknown>;
+  /**
+   * The rule the move met (`consensusOf` the state entered). An operation needing agreement fails with
+   * static `needsAgreement` unless it asks at least what the operation does; absent, it always fails.
+   */
+  agreed?: ConsensusRule;
 }
 
 /** The names a completion's args may read. */
@@ -255,6 +267,12 @@ function once<T>(fn: () => T): () => T {
   return () => (held ??= { value: fn() }).value;
 }
 
+/** Whether who counts is read from the record moved, so counting on another record names other people. */
+function countedInRecord(who: Who): boolean {
+  const query = resolveWho(who);
+  return query !== null && !isSlotRef(query) && query.recordField !== undefined;
+}
+
 /**
  * Run a registered operation by qualified name (`core.createPost`), and answer with its `returns`.
  * Fails with an `OperationError` — static or precondition — and then nothing it wrote has landed.
@@ -276,9 +294,15 @@ export async function runOperation(
 ): Promise<unknown> {
   const op = getOperation(name);
   if (!op) throw staticError('unknownOperation', `No operation "${name}" is registered`);
-  // Run only once others agree, as its workflow's completion: never straight from a call.
-  if (op.agreement && !options.completion)
-    throw staticError('needsAgreement', `${name} runs once others agree to it: invoke it to ask them`);
+  // Run only once others agree, as the completion of a move that asked at least what it does: never
+  // straight from a call, nor from a workflow installed before the operation asked for agreement.
+  if (!agreementCovered(op, options.completion?.agreed))
+    throw staticError(
+      'needsAgreement',
+      options.completion
+        ? `${name} needs more agreement than the move that calls it took`
+        : `${name} runs once others agree to it: invoke it to ask them`,
+    );
   const [namespace] = splitName(name);
   const registeredVersion = operationsVersion(namespace);
   if (options.version !== undefined && registeredVersion !== undefined && options.version !== registeredVersion)
@@ -321,6 +345,15 @@ export async function runOperation(
           ]);
           given = resolve(options.completion.args, scope, 'completion.args') as Record<string, unknown>;
         }
+        // Whoever is counted in the record that moved (a part, or a query with a `recordField`) was counted
+        // on that record, so it must be the one the operation is on.
+        const on = op.agreement?.on;
+        if (
+          on &&
+          given[on.param] !== options.completion.record &&
+          whosOf(agreementRule(op.agreement!)).some(countedInRecord)
+        )
+          throw staticError('needsAgreement', `${name} was agreed on another record than its "${on.param}"`);
       }
       const result = await invoke(run, name, op, given, [], name);
       await checkExpectations(run);

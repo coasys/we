@@ -156,6 +156,10 @@ function main() {
     // running whichever executor happened to be built next door. Absolute, because the main process
     // resolves it relative to nothing it can rely on.
     ad4mExecutorPath: executorPath,
+    // Development only, like the executor path: where each app's own dev server runs. The renderer
+    // loads an app from there in development, so the main process has to trust the same address —
+    // see `trustedOrigins` in electron/navigationPolicy.js.
+    ...(hasApps ? { appDevServers: seed.apps.map((app) => app.paths.devServer).filter(Boolean) } : {}),
     // Development only, like the executor path: the main process hands the renderer the local
     // server link language build from this checkout, so it can be tried before the node's seed
     // ships one. See `get-dev-link-language-bundle` in main.js.

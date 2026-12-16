@@ -1,58 +1,100 @@
-# WE Documentation
+# WE documentation
 
-Start with **[Why WE Exists](../VISION.md)** — the vision, the problem, and what WE is for.
+| I want to…                          | Start with                                                                                 |
+| ----------------------------------- | ------------------------------------------------------------------------------------------ |
+| Know what WE is for                 | [Why WE Exists](../VISION.md)                                                              |
+| Run WE on my machine                | [Developer Setup](getting-started/developer-setup.md)                                      |
+| Add something to WE                 | [Contribution Surfaces](contributing/surfaces.md), then [CONTRIBUTING](../CONTRIBUTING.md) |
+| Ship my own version of WE           | [The Seed System](getting-started/seed-system.md)                                          |
+| Run WE's formats in another program | [Specifications](spec/README.md)                                                           |
+| Know who may do what in a space     | [Space policy](architecture/space-policy.md)                                               |
+| Report a security problem           | [SECURITY](../SECURITY.md)                                                                 |
 
-## Getting Started
+## Getting started
 
-New to WE? Start here.
-
-- [Developer Setup](getting-started/developer-setup.md) — Prerequisites, clone, build, run
-- [Seed System](getting-started/seed-system.md) — How `we-seed.json` configures everything
-
-## Contributing
-
-- [Contribution Surfaces](contributing/surfaces.md) — **Every slot WE accepts a contribution into.**
-  What each is for, which one your intent belongs in, where its rules live, how to register it and
-  how to check it. Start here when you know what you want to build but not where it goes.
-- [CONTRIBUTING.md](../CONTRIBUTING.md) — The four contributor tracks, the workflow, working with an agent
-- [Pull Requests](contributing/pull-requests.md) — How a PR is described, reviewed and merged
-- [ad4m and Deploys](contributing/ad4m-and-deploys.md) — Which ad4m each build uses, where it deploys,
-  pinning an ad4m change a WE PR needs, bumping the pin, and making a release
-- [End-to-end Tests](testing/e2e.md) — The three kinds of test past jsdom (browser layout, live
-  contract, journeys): where each lives, how to run it with `pnpm e2e`, and where it runs in CI
-
-## Architecture
-
-How WE is designed and why.
-
-- [Codebase Map](architecture/codebase-map.md) — **Start here.** Current package layering, AD4M runtime, render pipeline, framework-agnosticism strategy
-- [Package Conventions](architecture/package-conventions.md) — How packages are structured and named in the monorepo
-- [Routing & View State](architecture/routing-and-view-state.md) — Where UI state lives: path, query params (`syncParam`), device (`persist`), or nowhere — and how links carry template/theme suggestions
-- [Template Fragments](architecture/template-fragments.md) — The template kit: what fragments are, the extraction threshold, and where the fragment layer is going. Read before adding to `@we/template-kit`
-- [Why a Meta-App Instead of Many Separate Apps?](architecture/meta-app-vs-separate-apps.md) — Why shared continuity and cumulative evolution matter
-- [Practical Examples](architecture/examples.md) — Simple examples of how WE ideas work in practice
-- [Performance](architecture/performance.md) — What the template system and design system cost, measured against raw DOM and plain Solid
-- [Distribution](architecture/module-marketplace.md) — The distribution ladder: which contribution surfaces can ship outside the repo, and what moves one down it
+- [Developer Setup](getting-started/developer-setup.md): what each target needs, the first run, commands and troubleshooting
+- [The Seed System](getting-started/seed-system.md): how `we-seed.json` decides what a deployment includes, and how to build another one
+- [Why a Meta-App Instead of Many Separate Apps?](architecture/meta-app-vs-separate-apps.md): the case for one environment that grows
+- [Practical Examples](architecture/examples.md): imagined communities, and how each could use WE
 
 ## Guides
 
-How to build with WE.
+- [Writing a Module](guides/writing-a-module.md): adding a stateful capability, such as polls or notes, that a space can turn on
+- [Authoring a Theme](../packages/design-system/2-themes/THEME_AUTHORING.md): every setting a theme has, and how to write one
+- [Embedding External Apps](guides/embedding-external-apps.md): running an existing web app inside WE, and connecting it safely
 
-- [Embedding External Apps](guides/embedding-external-apps.md) — The postMessage contract for embedding apps like Flux in the launcher
+## Contributing
 
-Per-system docs live with the code — every `packages/<system>/` directory has a README
-(`graph-system`'s is the model), and packages with authoring rules carry a `CONVENTIONS.md`.
+- [Contribution Surfaces](contributing/surfaces.md): every kind of thing you can add, where it goes, how it is registered and how to check it
+- [CONTRIBUTING](../CONTRIBUTING.md): the ways to contribute, the workflow, and working with an AI agent
+- [Pull Requests](contributing/pull-requests.md): how a change is described, stacked, reviewed and merged
+- [Builds, Deploys and Releases](contributing/ad4m-and-deploys.md): which AD4M each branch uses, pinning a change that needs a newer one, and releasing
+- [End-to-end Tests](testing/e2e.md): the tests that need a real browser or a real node, including the browser layout tests
+
+## How WE works
+
+**Start here:** the [Codebase Map](architecture/codebase-map.md), with the package list in
+[packages/AGENTS.md](../packages/AGENTS.md).
+
+- [Package Conventions](architecture/package-conventions.md): how packages are named, what may depend on what, and where AD4M may be imported
+- [Capabilities and Surfaces](architecture/capabilities-and-surfaces.md): deciding between a port, a store and a module. Read it before adding a module, panel or store
+
+### Templates and what they draw
+
+- [Views](architecture/views.md): the swappable parts of a space, and how they differ from a whole template
+- [Routing & View State](architecture/routing-and-view-state.md): what belongs in the path, the query string, the device or nowhere
+- [Template Fragments](architecture/template-fragments.md): reusable arrangements, and when one is worth extracting
+- [Theming](architecture/theming.md): how tokens, roles and themes turn into colours on the page
+- [Visualisation](architecture/visualisation.md): charts written as data, and what they do not do
+- [Time and Calendars](architecture/time-and-calendars.md): clocks, and a community's own units of time
+
+### The app around them
+
+- [Apps as Data](architecture/apps-as-data.md): the bundle format, installing one, and what an installed app may do
+- [Chrome and Panels](architecture/chrome-and-panels.md): the frame around a space, and the panels that open in it
+- [What the Host Keeps](architecture/protected-pieces.md): the few pieces no template or app can replace
+- [Distribution](architecture/module-marketplace.md): which contributions can be shared without a new build, and which cannot
+
+### Data and people
+
+- [Relations](architecture/relations.md): where a connection between two things should live. Read it before adding one
+- [Boards](architecture/boards.md): how columns, cards and states fit together
+- [Workflows](architecture/workflows.md): states, moves, and moves that need somebody's agreement
+- [Space Policy](architecture/space-policy.md): roles and rules in a space, and what is enforced today
+- [Transcripts](architecture/transcripts.md): how what is said in a call is stored and drawn
+- [Agents](architecture/agents.md): the assistant and other AI agents, and what they can reach
+
+### Cost
+
+- [Performance](architecture/performance.md): what the template and design systems cost, measured against plain DOM and Solid
 
 ## Specifications
 
-Normative specs of WE's portable formats, for another implementation to read and run the same data,
-each with a conformance suite: [spec/](spec/README.md) — [declared operations](spec/operations/README.md)
-and [the template format's stable core](spec/template/README.md).
+[The family](spec/README.md): WE's portable formats, for another implementation to read and run. Most have
+a conformance suite.
+
+- [Records](spec/records/README.md): what a stored record is, and how it is written
+- [Query](spec/query/README.md): asking for records, live or once
+- [Operations](spec/operations/README.md): writes of several records, declared as data
+- [Bridges](spec/bridges/README.md): carrying records to and from other systems
+- [Workflows](spec/workflows/README.md): states and the moves between them
+- [Policy](spec/policy/README.md): who may write what, and how that is judged
+- [Templates](spec/template/README.md): the stable core of the template format
+- [Host Contracts](spec/host-contracts/README.md): what a host offers a template
+- [Host Functions](spec/host-functions/catalogs.md): the functions a template may call
 
 ## Decisions
 
-The choices every later change has to respect — one file each, with what was rejected and when to
-revisit it: [architecture/decisions/](architecture/decisions/README.md). For the current state of the
-code, use the [Codebase Map](architecture/codebase-map.md).
+[Decision records](architecture/decisions/README.md): the choices every later change has to respect, what
+lost, and when to look again.
 
-Working notes — plans, research, drafts — are kept outside the repo.
+## Generated reference
+
+Written by `@we/ai-context`. Edit the source named in a file's header, never the file.
+
+- [Contribution surfaces, short form](reference/contribution-surfaces.md): the routing table agents read
+- [Development reference](reference/development.md): rebuilding, testing and working in the repository
+- [Reference index](../AGENTS.md#reference-index): components, tokens, expressions, stores and the rest
+
+Documentation for one package lives with it: usually a README for what it is, and a `CONVENTIONS.md`
+where it has authoring rules. Working notes — plans, research, drafts — are kept outside the repo.

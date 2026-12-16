@@ -1,5 +1,7 @@
 # WE Tauri App
 
+**Status:** maintained, but not fully tested or offered to users; Electron (`apps/we-electron`) is the supported desktop app.
+
 Tauri desktop application for the WE platform. This launcher uses the `@we/app-shell` package to provide a cross-platform AD4M-powered interface, with Tauri-specific platform adapters.
 
 ## What This App Does
@@ -18,7 +20,8 @@ The WE Tauri launcher:
   - Exposes Tauri commands for AD4M connection details
   - Handles resource bundling for embedded apps
 - **Frontend** (`src/`): SolidJS app using the shared `@we/app-shell`
-- **Platform Adapter** (`src/platform/tauriAdapter.ts`): Implements AD4M connection using Tauri commands
+- **Platform Adapter** (`src/platform/tauriPlatform.ts`): what this host can do, over Tauri commands
+- **Backend Connector** (`src/platform/ad4mConnector.ts`): connects to the executor in this process
 
 ## How it Works
 
@@ -37,12 +40,9 @@ This launcher can embed external apps (like Flux) via iframe. The embedded apps 
 
 ### Tauri-Specific Considerations
 
-**Screen Sharing:** Works natively in Tauri - no polyfill required (unlike Electron).
-
 **Resource Bundling:** Embedded apps are bundled into the Tauri app at build time:
 
-- Configured in `src-tauri/tauri.conf.json` under `resources`
-- Served via custom protocol or HTTP in development
+- Listed under `apps` in the seed; the resources in `src-tauri/tauri.conf.json` are generated from it
 - See `DEVELOPMENT.md` for setup details
 
 ## Prerequisites
@@ -52,8 +52,8 @@ Requires the AD4M Rust libraries from the ad4m monorepo:
 - `ad4m/rust-client`
 - `ad4m/rust-executor`
 
-Paths are configured in `src-tauri/Cargo.toml`. Ensure the AD4M repo is cloned as a sibling directory (see DEVELOPMENT.md for details).
+The seed's `ad4m.repoPath` says where that checkout is, by default beside this repo. See [DEVELOPMENT.md](./DEVELOPMENT.md#prerequisites).
 
 ## Development
 
-See [DEVELOPMENT.md](./DEVELOPMENT.md) for setup instructions and optional Flux integration example.
+See [DEVELOPMENT.md](./DEVELOPMENT.md) for setup, the main window, identity and embedding.

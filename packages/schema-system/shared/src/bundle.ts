@@ -20,13 +20,15 @@
  * the bundle's own, recorded against what it installed so a later version can be recognised as an
  * update to the same app rather than a second copy.
  *
- * Format 2 added `operations`, and format 3 the slots an app's workflows count (`needsRoles`,
- * `needsParts`). A reader refuses a format it does not know rather than reading what it recognises,
- * so a host that predates operations refuses a bundle carrying them instead of installing the app
- * without its writes, and one that predates slots refuses workflows naming them instead of installing
- * them unwired with nobody to wire them. A writer stamps the lowest format that holds what it carries
- * ({@link bundleFormatVersionFor}), so a bundle with neither stays readable by those hosts; this
- * build reads all three.
+ * Format 2 added `operations`, format 3 the slots an app's workflows count (`needsRoles`,
+ * `needsParts`), and format 4 `assets` (files named by their hash rather than written out inline — see
+ * `assets.ts`). A reader refuses a format it does not know rather than reading what it recognises, so a
+ * host that predates operations refuses a bundle carrying them instead of installing the app without
+ * its writes, one that predates slots refuses workflows naming them instead of installing them unwired
+ * with nobody to wire them, and one that predates assets refuses a bundle whose pictures it could not
+ * find. A writer stamps the lowest format that holds what it carries
+ * ({@link bundleFormatVersionFor}), so a bundle with none of these stays readable by those hosts; this
+ * build reads all four.
  */
 import {
   bundleNamespace,
@@ -44,6 +46,7 @@ import {
   workflowIri,
 } from '@we/backend-shared';
 
+import { assetProblems, type BundleAssets } from './assets';
 import type { Authorship } from './authorship';
 import type { NameSources } from './contracts/recordTypes';
 import { type SpaceStarter, STARTER_KEYS } from './spaceStarter';
@@ -51,10 +54,10 @@ import type { SchemaNode, TemplateSchema } from './types';
 
 export const BUNDLE_FORMAT = 'we-bundle';
 /** The newest bundle format this build reads and writes. */
-export const BUNDLE_FORMAT_VERSION = 3;
+export const BUNDLE_FORMAT_VERSION = 4;
 /** Every bundle format this build reads. */
-export const BUNDLE_FORMAT_VERSIONS: readonly BundleFormatVersion[] = [1, 2, 3];
-export type BundleFormatVersion = 1 | 2 | 3;
+export const BUNDLE_FORMAT_VERSIONS: readonly BundleFormatVersion[] = [1, 2, 3, 4];
+export type BundleFormatVersion = 1 | 2 | 3 | 4;
 
 /** Whether a bundle declares slots, or its workflows count one. */
 const carriesSlots = (bundle: Pick<Bundle, 'needsRoles' | 'needsParts' | 'workflows'>) =>
@@ -64,12 +67,13 @@ const carriesSlots = (bundle: Pick<Bundle, 'needsRoles' | 'needsParts' | 'workfl
   );
 
 /**
- * The lowest format that holds what a bundle carries: 3 once it declares slots or its workflows count
- * one, 2 once it declares operations, else 1.
+ * The lowest format that holds what a bundle carries: 4 once it carries files, 3 once it declares slots
+ * or its workflows count one, 2 once it declares operations, else 1.
  */
 export function bundleFormatVersionFor(
-  bundle: Pick<Bundle, 'operations' | 'needsRoles' | 'needsParts' | 'workflows'>,
+  bundle: Pick<Bundle, 'operations' | 'needsRoles' | 'needsParts' | 'workflows' | 'assets'>,
 ): BundleFormatVersion {
+  if (bundle.assets && Object.keys(bundle.assets).length) return 4;
   if (carriesSlots(bundle)) return 3;
   return bundle.operations && Object.keys(bundle.operations).length ? 2 : 1;
 }
@@ -275,6 +279,12 @@ export interface Bundle {
    * see `spaceStarter.ts`.
    */
   starters?: SpaceStarter[];
+  /**
+   * The files the bundle refers to (`asset:sha256-…`), by the hash of each, with its type and size —
+   * and its bytes, in a file somebody shares. A reader resolves each reference to where the bytes are;
+   * see `assets.ts`. Needs format 4.
+   */
+  assets?: BundleAssets;
 }
 
 /** Every theme a bundle brings, whichever of `theme` and `themes` it used. */
@@ -327,6 +337,13 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
  */
 export function readBundle(
   input: unknown,
+  options: {
+    /**
+     * The bundle is one this deployment ships, whose files it serves beside it. Otherwise every file
+     * the bundle refers to must carry its bytes: a file from anywhere else has nowhere else to find them.
+     */
+    servedAssets?: boolean;
+  } = {},
 ): { bundle: Bundle; problems: [] } | { bundle: null; problems: BundleProblem[] } {
   const problems: BundleProblem[] = [];
   const problem = (path: string, message: string) => problems.push({ path, message });
@@ -343,7 +360,7 @@ export function readBundle(
       problems: [
         {
           path: 'formatVersion',
-          message: `Made for bundle format ${String(input.formatVersion)}; this build reads formats ${BUNDLE_FORMAT_VERSIONS.join(' and ')}`,
+          message: `Made for bundle format ${String(input.formatVersion)}; this build reads formats ${BUNDLE_FORMAT_VERSIONS.slice(0, -1).join(', ')} and ${BUNDLE_FORMAT_VERSIONS.at(-1)}`,
         },
       ],
     };
@@ -501,6 +518,11 @@ export function readBundle(
     if (!parsed.success)
       for (const issue of parsed.error.issues) problem(['operations', ...issue.path].join('.'), issue.message);
   }
+
+  // Files: every reference listed, every listing a file a bundle may carry. A format-2 reader would
+  // install the references as they are, drawing nothing, so a file claiming an older format cannot.
+  for (const issue of assetProblems(input, { bytesInFile: !options.servedAssets })) problems.push(issue);
+  if (input.assets !== undefined && input.formatVersion !== 4) problem('assets', 'Files need bundle format 4');
 
   if (input.workflows !== undefined) {
     if (!Array.isArray(input.workflows)) problem('workflows', 'workflows must be a list');

@@ -1,8 +1,8 @@
 {
   "$schema": "./static-checks.schema.json",
   "family": "operations",
-  "version": "1.2.0",
-  "spec": { "name": "operations", "version": "1.5" },
+  "version": "1.3.0",
+  "spec": { "name": "operations", "version": "1.6" },
   "about": "Manifests to refuse: register each case’s operations, with entities and under namespace, as one manifest. Refuse every case whose refused is true and accept every other; paths are where the reference refuses it, which an implementation SHOULD report too.",
   "compare": { "ignore": ["/paths"], "unordered": [] },
   "namespace": "conformance",
@@ -526,6 +526,17 @@
         "operations.c.steps.0.call.args.m",
         "operations.c.steps.1.call.operation"
       ]
+    },
+    {
+      "id": "static.call-needs-agreement",
+      "check": 12,
+      "note": "a call to an operation needing agreement, which only the completion of its agreement runs",
+      "operations": {
+        "a": { "description": "A case.", "steps": [], "agreement": { "count": 2 } },
+        "b": { "description": "A case.", "steps": [{ "call": { "operation": "conformance.a" } }] }
+      },
+      "refused": true,
+      "paths": ["operations.b.steps.0.call.operation"]
     },
     {
       "id": "static.forEach-depth",

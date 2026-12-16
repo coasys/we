@@ -1596,7 +1596,11 @@ const workflowList = (f: FlowChoice): SchemaNode => ({
           type: '$if',
           props: {
             condition: { $: '!count(workflows.list)' },
-            then: text('No flows yet.', { variant: 'footnote', color: 'text-faint' }),
+            // A list that could not be read is not an empty one.
+            then: text(
+              { $: "workflows.listStatus.state == 'error' ? 'The flows could not be read.' : 'No flows yet.'" },
+              { variant: 'footnote', color: 'text-faint' },
+            ),
           },
         },
         else: {

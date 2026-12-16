@@ -8,6 +8,8 @@ export interface RdfCase {
   id: string;
   note: string;
   template: Record<string, unknown>;
+  /** Why the case no longer holds. It keeps its id, so nothing reuses it, and is recorded with nothing to judge. */
+  retired?: string;
 }
 
 const meta = { name: 'Case', description: 'An RDF case', icon: 'graph' };
@@ -75,6 +77,24 @@ export const RDF_CASES: RdfCase[] = [
   {
     id: 'rdf.props-as-triples',
     note: 'each prop is one triple under we:prop/<name>, a name like a key of the format included; a number and a boolean are typed literals, data and an empty props one JSON literal each, a token a node, and a node in a node prop a node',
+    template: {},
+    retired:
+      'its template held a handler the format does not have, so it was no valid document: rdf.props-as-triples-valid pins the same',
+  },
+  {
+    id: 'rdf.leave-guard',
+    note: 'a leaveGuard is one rdf:JSON literal holding the guard as written, its expression included',
+    template: {
+      schemaVersion: 1,
+      meta,
+      type: 'Column',
+      $localState: { draft: { type: 'string', initial: '' } },
+      leaveGuard: { when: { $: "local.draft != ''" }, message: 'Your note is not saved.' },
+    },
+  },
+  {
+    id: 'rdf.props-as-triples-valid',
+    note: 'each prop is one triple under we:prop/<name>, a name like a key of the format included; a number and a boolean are typed literals, data and an empty props one JSON literal each, a token a node, and a node in a node prop a node',
     template: {
       schemaVersion: 1,
       meta,
@@ -94,19 +114,8 @@ export const RDF_CASES: RdfCase[] = [
             then: { type: 'we-text', props: { variant: 'caption' }, children: ['open'] },
           },
         },
-        { type: 'we-button', props: { label: 'Go', onClick: { $navigate: { to: '/board' } } } },
+        { type: 'we-button', props: { label: 'Go', onClick: { $invoke: 'navigation.navigate', args: ['~/board'] } } },
       ],
-    },
-  },
-  {
-    id: 'rdf.leave-guard',
-    note: 'a leaveGuard is one rdf:JSON literal holding the guard as written, its expression included',
-    template: {
-      schemaVersion: 1,
-      meta,
-      type: 'Column',
-      $localState: { draft: { type: 'string', initial: '' } },
-      leaveGuard: { when: { $: "local.draft != ''" }, message: 'Your note is not saved.' },
     },
   },
 ];

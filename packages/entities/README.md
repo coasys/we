@@ -1,23 +1,24 @@
 # @we/entities
 
-WE's domain models — Space, the block models (TextBlock, ImageBlock,
-CollectionBlock, …), Signal/SignalType, Template, Theme, AgentSettings —
-declared as AD4M (SDNA/SHACL-typed) classes, plus the registry that resolves
-a model name to a class at runtime.
+WE's own entities (Space, the blocks such as TextBlock and CollectionBlock, Signal, Template, Theme,
+AgentSettings and the rest), declared as plain data that no backend owns, plus the registry that
+resolves an entity's name to a backend's implementation at runtime.
 
-Two entry points, one registry: the root exports entity stand-ins that _read_
-the registry; `/classes` holds the AD4M implementations a backend adapter
-_registers_. The registry hangs off `globalThis` so a bundler emitting the
-two entries as separate chunks cannot split it (see `src/entityRegistry.ts`
-and `tests/entityRegistry.test.ts` for the precedence rules).
+Two entry points:
 
-`src/generated/coreManifest.ts` is the neutral model manifest generated from
-these classes (`pnpm --filter @we/entities generate:manifest`) — what the
-in-memory backend compiles into row-backed entities and the schema validator
-reads. Regenerate it when a model changes; CI diffs it.
+- **`@we/entities/manifest`** is the declaration: `CORE_MANIFEST`, authored one module per entity in
+  `src/manifest/`. A backend reads it to make its implementations. The in-memory backend compiles it
+  when it starts; `@we/backend-ad4m` generates classes from it.
+- **`@we/entities`** is what the rest of WE imports: a typed stand-in for each entity, which looks up
+  whatever the connected backend registered. The registry hangs off `globalThis`, so a bundler that
+  emits this package twice cannot split it (`src/entityRegistry.ts`).
 
-**Before adding or changing a model, read [`CONVENTIONS.md`](./CONVENTIONS.md)**
-— entities vs blocks, predicate naming, the type statement, WeNode, and the
-`Model.create()` pattern.
+**Before adding or changing an entity, read [`CONVENTIONS.md`](./CONVENTIONS.md)**: what makes one
+blockable, how predicates are named, what `WeNode` gives, and
+[every step of adding one](./CONVENTIONS.md#adding-a-new-entity).
+
+`src/manifest/types.ts` is generated (`pnpm --filter @we/entities generate:types`). A build does not
+regenerate it, so run the generators yourself after a change; the tests in `@we/backend-ad4m` fail when
+the manifest and the generated classes disagree.
 
 Tests: `pnpm --filter @we/entities test`.

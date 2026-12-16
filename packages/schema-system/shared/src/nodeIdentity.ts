@@ -10,8 +10,7 @@
  * could not edit one template, and a selection or a comment could not outlive a reload.
  *
  * A permanent id per node is what Figma, Notion, Webflow and Framer converged on, and what every tree
- * CRDT is built on. WE already made the same call for shapes (`shapeId`, `forkedFrom`). See
- * `notes/we/October-2026/node-identity-decision.md` for the decision and what it buys.
+ * CRDT is built on. WE already made the same call for shapes (`shapeId`, `forkedFrom`).
  *
  * ## Two kinds of id, one format
  *

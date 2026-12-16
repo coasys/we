@@ -1,0 +1,91 @@
+name: AD4M link server
+description: Runs ad4m's link server on the runner and writes a seed whose new shared spaces sync through it.
+
+# A shared space syncs through a link server, and unless the seed names one that is the public
+# https://link.ad4m.dev. When requests to it time out the journeys fail for a reason no WE change caused:
+# after two timeouts the executor stops sending the space's links (coasys/ad4m#2251), and the person who
+# was invited never appears to the one who invited them (we#609). So the journeys sync through a server of their
+# own, built from the ad4m commit the executor came from, which is also the commit whose server link
+# language talks to it.
+#
+# Nothing else changes: the app offers the seed's `ad4m.linkServerUrl` first, as it does for any
+# deployment that names one. Needs node, so it runs after `.github/actions/setup`. The server runs
+# until the job ends.
+
+inputs:
+  ref:
+    description: The ad4m commit to run the server from, the executor's.
+    required: true
+  seed:
+    description: The seed to copy, relative to the workspace.
+    required: true
+  log:
+    description: Where the server's log goes. Name a file in the directory the job uploads on failure.
+    required: true
+
+outputs:
+  seed:
+    description: The copied seed, for `WE_SEED`.
+    value: ${{ steps.seed.outputs.path }}
+
+runs:
+  using: composite
+  steps:
+    # By Node version too: its SQLite module is built for one.
+    - name: Restore the link server
+      id: cache
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/ad4m-link-server
+        key: ad4m-link-server-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.nvmrc') }}-${{ inputs.ref }}
+
+    - name: Build the link server
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        DIR: ${{ runner.temp }}/ad4m-link-server
+        REF: ${{ inputs.ref }}
+      run: |
+        git init -q "$DIR"
+        git -C "$DIR" sparse-checkout set link-server
+        git -C "$DIR" fetch -q --depth 1 --filter=blob:none https://github.com/coasys/ad4m.git "$REF"
+        git -C "$DIR" checkout -q FETCH_HEAD
+        cd "$DIR/link-server"
+        npm ci --no-audit --no-fund
+        npm run build
+
+    # `--auto-admit`: whoever opens an invite link is let in, as on the public server.
+    - name: Start the link server
+      shell: bash
+      env:
+        DIR: ${{ runner.temp }}/ad4m-link-server/link-server
+        DATA: ${{ runner.temp }}/ad4m-link-server-data
+        LOG: ${{ inputs.log }}
+      run: |
+        mkdir -p "$(dirname "$LOG")"
+        nohup node "$DIR/dist/index.js" --host 127.0.0.1 --port 3456 --auto-admit --data "$DATA" > "$LOG" 2>&1 &
+        for _ in $(seq 30); do
+          if curl -fs http://127.0.0.1:3456/health; then exit 0; fi
+          sleep 1
+        done
+        echo "::error::The link server did not answer within 30 s."
+        cat "$LOG"
+        exit 1
+
+    # Named for the seed it copies, which is what a build names its generated files after.
+    - name: Write the seed
+      id: seed
+      shell: bash
+      env:
+        SEED: ${{ inputs.seed }}
+        OUT_DIR: ${{ runner.temp }}/seeds
+      run: |
+        mkdir -p "$OUT_DIR"
+        node -e '
+          const { readFileSync, writeFileSync } = require("node:fs");
+          const [from, to] = process.argv.slice(1);
+          const seed = JSON.parse(readFileSync(from, "utf8"));
+          seed.ad4m = { ...seed.ad4m, linkServerUrl: "http://127.0.0.1:3456" };
+          writeFileSync(to, JSON.stringify(seed, null, 2));
+        ' "$SEED" "$OUT_DIR/$(basename "$SEED")"
+        echo "path=$OUT_DIR/$(basename "$SEED")" >> "$GITHUB_OUTPUT"

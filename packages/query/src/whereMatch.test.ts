@@ -23,6 +23,8 @@ function both(where: Record<string, unknown>) {
 describe('an absent value matches no comparison', () => {
   const cases: [string, Record<string, unknown>, string[]][] = [
     ['equality', { assignee: 'Ann' }, ['set']],
+    ['eq', { assignee: { eq: 'Ann' } }, ['set']],
+    ['eq with a list', { points: { eq: [3, 8] } }, ['set', 'other']],
     ["equality with ''", { assignee: '' }, []],
     ['inequality', { assignee: { not: 'Ann' } }, ['other']],
     ['exclusion from a list', { assignee: { not: ['Ann', 'Cy'] } }, ['other']],
@@ -42,6 +44,25 @@ describe('an absent value matches no comparison', () => {
     });
   }
 
+  it('takes an empty clause as one every record satisfies, wherever it stands', () => {
+    const all = ROWS.map((row) => row.id);
+    for (const [where, expected] of [
+      [{}, all],
+      [{ NOT: {} }, []],
+      [{ OR: [{}] }, all],
+      [{ OR: [{}, { assignee: 'Ann' }] }, all],
+      [{ OR: [{ NOT: {} }, { assignee: 'Ann' }] }, ['set']],
+      [{ AND: [{}, { assignee: 'Ann' }] }, ['set']],
+      [{ AND: [{}] }, all],
+      [{ NOT: { OR: [{}] } }, []],
+      [{ NOT: { NOT: {} } }, all],
+      [{ OR: [] }, []],
+      [{ AND: [] }, all],
+    ] as [Record<string, unknown>, string[]][]) {
+      expect(both(where), JSON.stringify(where)).toEqual({ client: expected, query: expected });
+    }
+  });
+
   it('asks about absence only through exists', () => {
     expect(both({ assignee: { exists: false } }).client).toEqual(['never', 'null', 'empty']);
     expect(both({ assignee: { exists: true } }).client).toEqual(['set', 'other']);
@@ -52,6 +73,19 @@ describe('an absent value matches no comparison', () => {
       'null',
       'empty',
     ]);
+  });
+
+  it('never answers a value alone when who wrote it was asked too', () => {
+    const where = { assignee: { eq: 'Ann', author: 'did:example:ann' } };
+    expect(matchesWhere(ROWS[0], where)).toBe(false);
+    for (const query of [
+      { entity: 'Task', where },
+      { entity: 'Task', where: { NOT: where } },
+      { entity: 'Task', where: { steps: { some: where } } },
+      { entity: 'Task', include: { steps: { where } } },
+    ]) {
+      expect(compileQuery(query).unsupported.join()).toContain('a condition on who wrote "assignee"');
+    }
   });
 
   it('answers a malformed combinator with nothing rather than throwing', () => {

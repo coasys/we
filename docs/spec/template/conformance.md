@@ -8,29 +8,35 @@ disagree ([Conventions](../README.md#conventions)).
 
 ## The files
 
-Every file is `{ "version": 1, "cases": [ … ] }`, with `version` the file's own format version.
+Every family's file has `version`, the file's own format version, `1`, and `cases`. Some hold more
+beside them: `expressions.json` its environments (`envs`), `rdf.json` the JSON-LD `context`, and
+`contracts.json` the contracts and worlds its cases were recorded against.
 Every case carries `id`, unique in its file and stable (**case ids are append-only**: a case is
 never renamed or reused), and `note`, one line saying what it pins. A case whose rule no longer holds
 is retired rather than removed: it keeps its `id` and `note`, carries `retired`, saying why, and
 nothing else, and a runner skips it.
 
-| File                     | Family            | Input → output                                                                                     | Kind              |
-| ------------------------ | ----------------- | -------------------------------------------------------------------------------------------------- | ----------------- |
-| `expressions.json`       | expressions       | source and an environment → value, the printed form, or a syntax error                             | format            |
-| `functions.json`         | functions         | a function name and arguments → value                                                              | format            |
-| `paths.json`             | paths             | a path, the address on screen and the node's base → the address it leads to                        | format            |
-| `navigation.json`        | navigation        | a script of navigations and local-state writes → the address and history after each                | format            |
-| `query-compile.json`     | query-compile     | a `$query`, a where-object or a scope → its descriptor, its pruned form, or whether it is anchored | format            |
-| `render.json`            | render            | a template, data and a script of events → the drawn tree and the actions fired, after each         | format            |
-| `validate.json`          | validate          | a document → whether it is valid, and the path of each error                                       | format            |
-| `safety.json`            | safety            | a template, its grants and a script of events → the drawn tree, actions fired and confirmations    | host              |
-| `panels.json`            | panels            | panel declarations and an address → the panels present; a panel's three rungs → its placement      | host              |
-| `rdf.json`               | rdf               | a template → the triples it denotes through the [JSON-LD context](rdf.md), as canonical N-Quads    | format            |
-| `authorship.json`        | authorship        | a signed or unsigned work, and whether the host made it → its [authorship](authorship.md) level    | host              |
-| `style.json`             | style             | design-system props and a theme → the style emitted and each token's value                         | core catalog      |
-| `tokens/<theme>.json`    | tokens            | a theme → every token's computed value                                                             | core catalog      |
-| `function-catalogs.json` | function-catalogs | a catalog function and its options (and the clock or persons, where it reads them) → value         | function catalogs |
-| `query/query.json`       | query             | entity schemas, a dataset and a query → the rows it answers with; after writes, for a live case    | backend           |
+| File                     | Family            | Input → output                                                                                                                                                              | Kind              |
+| ------------------------ | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `expressions.json`       | expressions       | source and an environment → value, the printed form, or a syntax error                                                                                                      | format            |
+| `functions.json`         | functions         | a function name and arguments → value                                                                                                                                       | format            |
+| `paths.json`             | paths             | a path, the address on screen and the node's base → the address it leads to                                                                                                 | format            |
+| `navigation.json`        | navigation        | a script of navigations and local-state writes → the address and history after each                                                                                         | format            |
+| `query-compile.json`     | query-compile     | a `$query`, a where-object or a scope → its descriptor, its pruned form, or whether it is anchored                                                                          | format            |
+| `render.json`            | render            | a template, data and a script of events → the drawn tree and the actions fired, after each                                                                                  | format            |
+| `validate.json`          | validate          | a document → whether it is valid, and the path of each error                                                                                                                | format            |
+| `safety.json`            | safety            | a template, its grants and a script of events → the drawn tree, actions fired and confirmations                                                                             | host              |
+| `panels.json`            | panels            | panel declarations and an address → the panels present; a panel's three rungs → its placement                                                                               | host              |
+| `rdf.json`               | rdf               | a template → the triples it denotes through the [JSON-LD context](rdf.md), as canonical N-Quads                                                                             | format            |
+| `authorship.json`        | authorship        | a signed or unsigned work, and whether the host made it → its [authorship](authorship.md) level                                                                             | host              |
+| `style.json`             | style             | design-system props and a theme → the style emitted and each token's value                                                                                                  | core catalog      |
+| `tokens/<theme>.json`    | tokens            | a theme → every token's computed value                                                                                                                                      | core catalog      |
+| `function-catalogs.json` | function-catalogs | a catalog function and its options (and the clock or persons, where it reads them) → value                                                                                  | function catalogs |
+| `contracts.json`         | contracts         | a world and a script of reads and calls → what each contract member answers, and its change events ([Host contracts: conformance](../host-contracts/README.md#conformance)) | host contracts    |
+| `query/query.json`       | query             | entity schemas, a dataset and a query → the rows it answers with; after writes, for a live case                                                                             | backend           |
+
+`surface.json` stands beside them and holds no cases: it is the template surface as data (the
+capability groups, the tiers, every member, contract and operation).
 
 **Kind** says who runs a family. A `format` family is the format's own: every implementation of the
 class that runs it ([below](#which-families-a-class-runs)) passes it. A `host` family is the host
@@ -202,6 +208,8 @@ start?, steps?, expect }`:
 | `storage`    | Device storage at mount, for `persist`, by full key.                                                                                                                                                                                                                    |
 | `identities` | The profiles the host can answer for `$agent`, by identifier.                                                                                                                                                                                                           |
 | `spaceGate`  | What the host knows of the space at `start` — `{ heldKnown, held, onScreen?: { weSpace }, node }` — and its gate's node. The host draws the gate, nothing, or the template, by [A space not held](routing.md#a-space-not-held); its answer is `weApp.spaces.spaceGate`. |
+| `views`      | The space's views, `{ id, segment, schema }`: what a `$views` marker routes and a `$viewSlot` can take.                                                                                                                                                                 |
+| `parts`      | The parts the host's modules publish, by id: `{ node, inputs? }`.                                                                                                                                                                                                       |
 | `steps`      | The script, run in order.                                                                                                                                                                                                                                               |
 
 Steps:
@@ -229,9 +237,11 @@ reads them; `queries`, in a case with `spaceGate`, is how many queries the templ
 - text is a string;
 - the [missing marker](degradation-and-versioning.md#the-missing-marker) is
   `{ "missing": "<type>", "reason": "<reason>" }`;
-- a responsive boundary is `{ "type": "$surface", "children" }`.
+- a responsive boundary is `{ "type": "$surface", "children" }`;
+- a kept route that is not on screen is `{ "hidden": true, "children" }`;
+- a `$page` is an entry of its own, `{ "type": "$page", … }`.
 
-Block types other than `$surface` leave no entry of their own: what they draw stands in their place.
+Block types other than `$surface` and `$page` leave no entry of their own: what they draw stands in their place.
 Boxes a renderer adds for its own reasons (a wrapper carrying a theme, a frame with no box) are left
 out. The layout components the cases use (`Column`, `Row`, `Card`, `Grid`, and the host's
 `PartFrame` and `PanelLane`) are **probes**: they draw only their props and children, since what a
@@ -251,10 +261,10 @@ A **static renderer** compares only the first entry of each case's `expect`.
 | A host providing the core catalog                | Also `style` and `tokens`.                                                                                               |
 | A backend                                        | `query`: the cases of the levels it implements, its known gaps listed and run inverted.                                  |
 
-The render family has a case for every block type (`$each`, `$if`, `$single`, `$animate`, `$routes`,
-`$surface`, `$slot`, `$part`, `$panels`, `$agent`, `$ref`) and every handler (`$invoke`,
+The render family has a case for every block type (`$each`, `$if`,
+`$single`, `$animate`, `$routes`, `$surface`, `$slot`, `$part`, `$panels`, `$agent`, `$ref`, `$page`, `$viewSlot`) and every handler (`$invoke`,
 `$setLocal`, `$toggleLocal`, `$toggleLocalIn`, `$callLocal`, `$touch`, `$resetLocal`, handler `$if`,
-and the three lifecycle callbacks), which a coverage test holds it to. The expression and function
+and the four lifecycle callbacks), which a coverage test holds it to. The expression and function
 families are held to every operator and every function the shipped bundle uses. The validate family
 is held to a case for every refusal the format names (each version refusal, the structural ones,
 `$if` children, a template `$slot`, `$resetLocal`, a token in children, an unknown radius, a missing
@@ -266,7 +276,8 @@ chapter names as planned.
 
 ## What the vectors do not yet carry
 
-> **Planned.** `$single` and `$queries` with an answer, which need a data source; transition timing;
+> **Planned.** `$single` and `$queries` with an answer, which need a data source; a
+> relative `redirect`; a `$views` marker with a view the space does not offer; transition timing;
 > themes on nodes. The protected pieces stay pinned by the host's own tests: they are host chrome a
 > template cannot name, and drawing them needs the host.
 

@@ -38,6 +38,7 @@ import {
   type TemplateSchema,
 } from '@we/schema-shared';
 
+import { inlineBundleAssets } from '../bundles/assets';
 import { selectBootSnapshot, writeBootSnapshot } from '../bundles/bootSnapshot';
 import { currentProductName } from '../bundles/brand';
 import { syncBundleOperations } from '../bundles/bundleOperations';
@@ -61,6 +62,7 @@ import { type FileTable, isFileToken, type PickedFile } from '../fileTable';
 import type { PlatformPort } from '../platform/port';
 import { exampleSummaries, loadExamples } from '../registries/examples';
 import { moduleRegistry } from '../registries/moduleRegistry';
+import { type CatalogPart, catalogParts } from '../registries/partCatalog';
 import { seedBundlePieces } from '../registries/seedBundles';
 import type { Toasts } from '../toasts';
 import { explain } from '../userMessage';
@@ -198,6 +200,11 @@ export interface BundleStore {
    * first load, and the Examples shelf is the first thing that wants one.
    */
   exampleDetails: Accessor<readonly ExampleEntry[]>;
+  /**
+   * The parts the modules here publish, each opened to draw on a card: the library's Parts shelf shows
+   * them beside the examples' parts, and the editor's parts palette offers the same list.
+   */
+  moduleParts: Accessor<readonly CatalogPart[]>;
   /** Raise the install prompt for an example's design, as for an app from a file. */
   installExample: (exampleId: string) => Promise<void>;
 }
@@ -582,8 +589,9 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
    * listing alike, so a listing grants nothing a file would not. `source` is what the prompt names
    * it by; `what` is how a refusal refers to it.
    */
-  async function holdBundle(decoded: unknown, source: string, what: string): Promise<void> {
-    const read = readBundle(decoded);
+  /** `served`: a bundle this deployment ships, whose files it serves rather than the file carrying them. */
+  async function holdBundle(decoded: unknown, source: string, what: string, served = false): Promise<void> {
+    const read = readBundle(decoded, { servedAssets: served });
     if (!read.bundle) {
       const first = read.problems[0];
       console.warn('Not a bundle:', read.problems);
@@ -656,8 +664,20 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     const sameAuthor = !!previous && check.level === 'signed' && previous.authorship?.key === check.key;
     const news = sameAuthor ? whatIsNew(judged, previous.granted) : null;
     const digest = check.hash;
+    /*
+      Its files go into the library as their bytes, as they always have: a reference, or a URL of
+      this deployment's, draws nothing for a member whose app is served from elsewhere. After the
+      authorship check, which is over the file as it came.
+    */
+    let installable: Bundle;
+    try {
+      installable = await inlineBundleAssets(bundle);
+    } catch (error) {
+      toasts.error(`${what} could not be read whole — ${explain(error, 'one of its files is missing')}`);
+      return;
+    }
     setPending({
-      bundle,
+      bundle: installable,
       grant: grantOf(judged),
       digest,
       authorship,
@@ -1087,7 +1107,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
         toasts.error('That example is not in this version of the app');
         return;
       }
-      await holdBundle(example.bundle, `${example.name}, one of the examples`, `“${example.name}”`);
+      await holdBundle(example.bundle, `${example.name}, one of the examples`, `“${example.name}”`, true);
     } catch (error) {
       toasts.error(explain(error, 'The example could not be read'));
     } finally {
@@ -1125,6 +1145,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       readExamples();
       return exampleDetails();
     },
+    moduleParts: catalogParts,
     installExample,
   };
 

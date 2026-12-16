@@ -9,7 +9,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { applyThemeVars, setThemeLive } from './themeStyles';
 
-describe('a live edit', () => {
+/**
+ * Each application writes hundreds of properties and jsdom is slow to resolve them: well under a
+ * second on a laptop, past vitest's five on a loaded CI runner. These count reads, not time.
+ */
+const SLOW_RUNNER_MS = 30_000;
+
+describe('a live edit', { timeout: SLOW_RUNNER_MS }, () => {
   afterEach(() => {
     setThemeLive(false);
     vi.restoreAllMocks();
@@ -23,9 +29,10 @@ describe('a live edit', () => {
 
     const reads = vi.spyOn(window, 'getComputedStyle');
     setThemeLive(true);
-    for (let hue = 201; hue < 211; hue++) applyThemeVars(root, { accentHue: hue }, { crossFade: false });
+    // Three frames: enough for a read on any frame but the first to show.
+    for (let hue = 201; hue < 204; hue++) applyThemeVars(root, { accentHue: hue }, { crossFade: false });
     expect(reads).not.toHaveBeenCalled();
-    expect(root.style.getPropertyValue('--we-color-accent-hue')).toBe('210');
+    expect(root.style.getPropertyValue('--we-color-accent-hue')).toBe('203');
 
     setThemeLive(false);
     expect(reads).toHaveBeenCalled();
