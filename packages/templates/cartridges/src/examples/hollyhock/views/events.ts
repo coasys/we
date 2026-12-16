@@ -84,9 +84,9 @@ const head: SchemaNode = row(
     t({ variant: 'heading-lg', fontSize: '600', tag: 'h1', mdUpProps: { fontSize: '700' } }, 'Events'),
   ),
   row(
-    { gap: '300', ay: 'center' },
+    { gap: '300', ay: 'center', wrap: true },
     row(
-      { p: '2px', gap: '2px', r: 'pill', bg: 'surface-sunken', border: '1px solid border' },
+      { p: '2px', gap: '2px', r: 'pill', flex: '0 0 auto', bg: 'surface-sunken', border: '1px solid border' },
       segmented('List', 'list-bullets', 'list'),
       segmented('Month', 'squares-four', 'month'),
     ),

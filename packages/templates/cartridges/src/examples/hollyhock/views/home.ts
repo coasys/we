@@ -181,9 +181,9 @@ const comingUp: SchemaNode = card(
         dateTile(`${whenOf('event')}.startDate`),
         col(
           { flex: '1', minWidth: '0', gap: '2px', ax: 'start' },
-          t({ fontSize: '200', fontWeight: 'semibold', truncate: true }, $('event.title')),
+          t({ fontSize: '200', fontWeight: 'semibold', truncate: true, maxWidth: '100%' }, $('event.title')),
           row(
-            { gap: '100' },
+            { gap: '100', maxWidth: '100%' },
             {
               type: 'we-timestamp',
               props: {
@@ -196,7 +196,7 @@ const comingUp: SchemaNode = card(
               },
             },
             t(
-              { fontSize: '100', color: 'text-muted', truncate: true },
+              { fontSize: '100', color: 'text-muted', truncate: true, flex: '1', minWidth: '0' },
               $(
                 `find(local.places, { id: ${whenOf('event')}.location }) ? ' · ' + find(local.places, { id: ${whenOf('event')}.location }).name : ''`,
               ),

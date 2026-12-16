@@ -250,7 +250,10 @@ export function pollOptions(post: string): SchemaNode {
       ),
       row(
         { gap: '6px', ay: 'center', pt: '100' },
-        t({ fontSize: '100', color: 'text-muted' }, $(`sum(${tally}.map(c, c.count)) + ' votes'`)),
+        t(
+          { fontSize: '100', color: 'text-muted' },
+          $(`sum(${tally}.map(c, c.count)) + (sum(${tally}.map(c, c.count)) == 1 ? ' vote' : ' votes')`),
+        ),
         dot,
         t({ fontSize: '100', color: 'text-muted' }, $(`${poll}.closed ? 'Closed' : 'Open'`)),
       ),
@@ -982,19 +985,26 @@ export function eventRow(event = 'event'): SchemaNode {
           topicChip(topicOf(event)),
         ),
         t(
-          { fontSize: '500', fontWeight: 'semibold', letterSpacing: 'tight', truncate: true, variant: 'heading-sm' },
+          {
+            fontSize: '500',
+            fontWeight: 'semibold',
+            letterSpacing: 'tight',
+            truncate: true,
+            maxWidth: '100%',
+            variant: 'heading-sm',
+          },
           $(`${event}.title`),
         ),
         row(
-          { gap: '200', ay: 'center', wrap: true },
+          { gap: '200', ay: 'center', wrap: true, maxWidth: '100%' },
           icon('clock', { size: 'xs', color: 'text-muted' }),
           timeRange(at, { fontSize: '200', color: 'text-muted' }),
           when(
             placeOf(at),
             row(
-              { gap: '200', ay: 'center', pl: '100', minWidth: '0' },
+              { gap: '200', ay: 'center', pl: '100', minWidth: '0', maxWidth: '100%' },
               icon('map-pin', { size: 'xs', color: 'text-muted' }),
-              t({ fontSize: '200', color: 'text-muted', truncate: true }, $(placeOf(at))),
+              t({ fontSize: '200', color: 'text-muted', truncate: true, flex: '1', minWidth: '0' }, $(placeOf(at))),
             ),
           ),
         ),
