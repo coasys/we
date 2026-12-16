@@ -353,6 +353,14 @@
       "group": "runtime-admin",
       "kind": "action"
     },
+    "runtimeStore.hostingCopyAgentInstructions": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingAgentInstructionsCopied": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.hostingServerFields": {
       "group": "runtime-admin",
       "kind": "state"

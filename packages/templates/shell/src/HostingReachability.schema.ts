@@ -301,6 +301,28 @@ export const hostingReachabilityStep: SchemaNode = stack([
     '200',
   ),
   when('weApp.runtime.hostingReachabilityPrivate', hint('A private address can’t be published to the index.')),
-  reachHelp,
+  {
+    type: 'Row',
+    props: { gap: '200', wrap: true, ay: 'center' },
+    children: [
+      reachHelp,
+      {
+        type: 'we-button',
+        props: {
+          variant: 'soft',
+          size: 'sm',
+          onClick: {
+            $invoke: 'weApp.runtime.hostingCopyAgentInstructions',
+            args: [{ $: 'weApp.runtime.hostingPublicUrl' }],
+          },
+        },
+        children: [
+          {
+            $: "weApp.runtime.hostingAgentInstructionsCopied ? 'Copied' : 'Copy setup instructions for your AI agent'",
+          },
+        ],
+      },
+    ],
+  },
   checkHelp,
 ]);

@@ -120,6 +120,8 @@ export interface RuntimeStore {
   // Hosting server: the executor's HTTPS/WSS listener and SMTP account (`multi_user_config`), applied
   // by a restart. The SMTP password is read from the host credential, never an argument or a field.
   /** The form, loaded from the config file. Defaults: TLS port 12001, SMTP port 587. */
+  hostingCopyAgentInstructions: (publicUrl: string) => Promise<void>;
+  hostingAgentInstructionsCopied: Accessor<boolean>;
   hostingServerFields: Accessor<HostingServerFields>;
   hostingServerSet: (field: keyof HostingServerFields, value: string | boolean) => void;
   /** Ask the host for a path: TLS certificate, TLS key, or an SMTP password file. */
@@ -360,6 +362,8 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   });
   const hostingServer = createHostingServer({
     reactivity,
+    copyText: platform.copyText,
+    platformName: platform.platform,
     runtime,
     desktop: platform.platform === 'electron' || platform.platform === 'tauri',
     executorHost: () => platform.executor,

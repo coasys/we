@@ -3528,6 +3528,7 @@ export const contextData: ContextData = {
       name: 'weApp.runtime',
       state: {
         canManageHosting: { type: 'boolean' },
+        hostingAgentInstructionsCopied: { type: 'boolean' },
         hostingServerFields: {
           type: 'object',
           properties: [
@@ -3633,6 +3634,7 @@ export const contextData: ContextData = {
         consentSecret: { type: 'string' },
       },
       actions: [
+        'hostingCopyAgentInstructions',
         'hostingServerSet',
         'hostingChooseServerFile',
         'hostingSaveServerSettings',
@@ -3690,6 +3692,8 @@ export const contextData: ContextData = {
       ],
       homes: {
         canManageHosting: 'runtimeStore',
+        hostingCopyAgentInstructions: 'runtimeStore',
+        hostingAgentInstructionsCopied: 'runtimeStore',
         hostingServerFields: 'runtimeStore',
         hostingServerSet: 'runtimeStore',
         hostingChooseServerFile: 'runtimeStore',
@@ -3841,6 +3845,7 @@ export const contextData: ContextData = {
         exportDatabase: 'runtime-admin',
         hostingAccountEmail: 'runtime-admin',
         hostingAccountStage: 'runtime-admin',
+        hostingAgentInstructionsCopied: 'runtime-admin',
         hostingBlockDetails: 'runtime-admin',
         hostingBlockReason: 'runtime-admin',
         hostingBusy: 'runtime-admin',
@@ -3850,6 +3855,7 @@ export const contextData: ContextData = {
         hostingCanSaveSmtpPassword: 'runtime-admin',
         hostingChooseServerFile: 'runtime-admin',
         hostingConfirmTransfer: 'runtime-admin',
+        hostingCopyAgentInstructions: 'runtime-admin',
         hostingDelete: 'runtime-admin',
         hostingEarnings: 'runtime-admin',
         hostingEnabled: 'runtime-admin',

@@ -111,7 +111,12 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
   function mount(
     node: RuntimeAdminPort | undefined,
     host: ExecutorHost | undefined,
-    extra: { storage?: PlatformStorage; now?: () => number; verifyOk?: () => boolean } = {},
+    extra: {
+      storage?: PlatformStorage;
+      now?: () => number;
+      verifyOk?: () => boolean;
+      copyText?: (text: string) => Promise<boolean>;
+    } = {},
   ) {
     const r: ReactivityPort = makePort();
     const credential = createCredential(r);
@@ -129,6 +134,8 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
           desktop: true,
           executorHost: () => host,
           credential,
+          copyText: extra.copyText,
+          platformName: 'electron',
           storage: extra.storage,
           now: extra.now,
           timers: globalThis,
@@ -142,6 +149,21 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     );
     return { s, credential, verify, setActive };
   }
+
+  it('copies a safe prompt and reports clipboard refusal instead of success', async () => {
+    const copyText = vi.fn(async (_text: string) => true);
+    const { s, credential } = mount(runtimePort({ enabled: true }).port, { restart: vi.fn() }, { copyText });
+    s.hostingServerSet('tlsPort', '14443');
+    credential.set('never-copy-this-secret');
+    await s.hostingCopyAgentInstructions('https://host.example:14443');
+    expect(s.hostingAgentInstructionsCopied()).toBe(true);
+    expect(copyText.mock.calls[0]?.[0]).toContain('TLS port: 14443');
+    expect(copyText.mock.calls[0]?.[0]).not.toContain('never-copy-this-secret');
+    copyText.mockResolvedValue(false);
+    await s.hostingCopyAgentInstructions('https://host.example');
+    expect(s.hostingAgentInstructionsCopied()).toBe(false);
+    expect(s.hostingServerError()).toContain('clipboard access');
+  });
 
   it('loads, saves the password through the host and merges into a fresh read', async () => {
     const node = runtimePort({ enabled: true, keep: 'me' });

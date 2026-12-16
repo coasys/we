@@ -15,6 +15,7 @@ import type { ExecutorConfig, RuntimeAdminPort } from '@we/backend-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import type { Credential } from '../../credential';
+import { hostingAgentInstructions } from '../../hosting/agentInstructions';
 import { hostingPublicEndpoint } from '../../hosting/reachability';
 import type { PlatformStorage, PlatformTimers } from '../../platform/port';
 import type { ExecutorHost } from '../../platform/types';
@@ -35,6 +36,8 @@ export interface HostingServerFields {
 
 export type HostingServerMembers = Pick<
   RuntimeStore,
+  | 'hostingCopyAgentInstructions'
+  | 'hostingAgentInstructionsCopied'
   | 'hostingServerFields'
   | 'hostingServerSet'
   | 'hostingChooseServerFile'
@@ -180,6 +183,8 @@ export interface HostingServerDeps {
   desktop: boolean;
   executorHost: () => ExecutorHost | undefined;
   credential?: Credential;
+  copyText?: (text: string) => Promise<boolean>;
+  platformName?: 'electron' | 'tauri' | 'web';
   storage?: PlatformStorage;
   timers: PlatformTimers;
   /** The host clock; without it no resume intent is kept (the re-check then needs no reload). */
@@ -205,6 +210,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
   const storage = now ? deps.storage : undefined;
   const retry = deps.retry ?? { attempts: 6, delayMs: 3000, busyWaitMs: 30_000 };
   const [fields, setFields] = r.signal<HostingServerFields>({ ...DEFAULT_SERVER_FIELDS });
+  const [copied, setCopied] = r.signal(false);
   const [busy, setBusy] = r.signal(false);
   const [status, setStatus] = r.signal('');
   const [error, setError] = r.signal('');
@@ -424,6 +430,25 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
   });
 
   return {
+    hostingAgentInstructionsCopied: copied,
+    hostingCopyAgentInstructions: async (publicUrl) => {
+      setCopied(false);
+      setError('');
+      const form = r.untrack(fields);
+      const text = hostingAgentInstructions({
+        platform: deps.platformName,
+        tlsPort: form.tlsPort,
+        publicUrl,
+        certificateSet: !!form.tlsCertPath.trim(),
+        privateKeySet: !!form.tlsKeyPath.trim(),
+      });
+      try {
+        if (!(await deps.copyText?.(text))) throw new Error('Could not copy. Allow clipboard access and try again.');
+        setCopied(true);
+      } catch {
+        setError('Could not copy. Allow clipboard access and try again.');
+      }
+    },
     hostingServerFields: fields,
     hostingServerSet: (field, value) => {
       if (!Object.prototype.hasOwnProperty.call(DEFAULT_SERVER_FIELDS, field)) return;
@@ -431,6 +456,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       const isBool = field === 'tlsEnabled' || field === 'smtpEnabled';
       (next as unknown as Json)[field] = isBool ? value === true || value === 'true' : String(value);
       setFields(next);
+      setCopied(false);
     },
     hostingChooseServerFile: (kind) =>
       guarded(async (_, current) => {

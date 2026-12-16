@@ -438,6 +438,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     hostingSetEnabled: action('runtime-admin'),
     hostingWizardContinue: action('runtime-admin'),
     hostingWizardEdit: action('runtime-admin'),
+    hostingCopyAgentInstructions: action('runtime-admin'),
+    hostingAgentInstructionsCopied: state('runtime-admin'),
     hostingServerFields: state('runtime-admin'),
     hostingServerSet: action('runtime-admin'),
     hostingChooseServerFile: action('runtime-admin'),
@@ -2641,6 +2643,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
   'weApp.runtime': {
     runtimeStore: [
       'canManageHosting',
+      'hostingCopyAgentInstructions',
+      'hostingAgentInstructionsCopied',
       'hostingServerFields',
       'hostingServerSet',
       'hostingChooseServerFile',

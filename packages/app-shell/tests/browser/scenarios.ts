@@ -4885,6 +4885,15 @@ const hostingServerSettings = (): Scenario => {
       },
     }),
     credential: smtpCredential,
+    platformName: 'electron',
+    copyText: async (text) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        return false;
+      }
+    },
     storage: {
       getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => {
@@ -4904,6 +4913,7 @@ const hostingServerSettings = (): Scenario => {
   });
   const runtimeStore = Object.defineProperties({}, Object.getOwnPropertyDescriptors(source)) as Record<string, unknown>;
   const state = new Set([
+    'hostingAgentInstructionsCopied',
     'hostingServerFields',
     'hostingServerBusy',
     'hostingServerStatus',

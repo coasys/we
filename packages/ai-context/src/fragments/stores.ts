@@ -133,6 +133,7 @@ export const storeEntries: StoreEntry[] = [
           'smtpPasswordFile',
         ],
       },
+      hostingAgentInstructionsCopied: { type: 'boolean' },
       hostingServerBusy: { type: 'boolean' },
       hostingServerStatus: { type: 'string' },
       hostingServerError: { type: 'string' },
@@ -1492,6 +1493,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       consentSecret: 'string — a code an approval returned, to be relayed to the asking app',
       hostingServerFields:
         '{ tlsEnabled, tlsCertPath, tlsKeyPath, tlsPort, smtpEnabled, smtpHost, smtpPort, smtpUser, smtpFrom, smtpPasswordFile } — the TLS/SMTP form, read from the executor config file when settings open. Ports are strings (defaults 12001 and 587). No password field: use the protected credential field',
+      hostingAgentInstructionsCopied: 'boolean — the current hosting setup prompt was copied to the clipboard',
       hostingServerBusy: 'boolean — a server-settings save, file choice, restart or re-check is running',
       hostingServerStatus: 'string — progress of the last server-settings action',
       hostingServerError:
@@ -1537,6 +1539,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(field: keyof hostingServerFields, value: string | boolean): edits the TLS/SMTP form; nothing is written until hostingSaveServerSettings',
       hostingChooseServerFile:
         "(kind: 'cert' | 'key' | 'smtp-password'): asks the host for a file path and puts it in the form; only when hostingCanChooseServerFile",
+      hostingCopyAgentInstructions:
+        '(publicUrl: string): copies a non-secret setup prompt for an AI agent using the current TLS port, URL and certificate/key presence',
       hostingSaveServerSettings:
         '(): writes TLS and SMTP into multi_user_config, keeping the hosting switch and other keys. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServerError and nothing is applied',
       hostingRestartServer:
