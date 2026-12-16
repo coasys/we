@@ -7,6 +7,8 @@
  */
 import { evaluateExpression, getFunction, parseCached } from '@we/expressions';
 
+import { binRows, quantileRows, quantileSorted, treemapRows, treeRows, waffleRows } from './arrange';
+import { formatTime } from './scales';
 import type { AggregateOp, Datum, Transform } from './types';
 
 /** A field of a datum by dotted path: `location.lat`. A literal dot is written `\\.`. */
@@ -23,10 +25,11 @@ export function readField(datum: Datum | null | undefined, field: string): unkno
 
 /**
  * A WE expression over one datum: `datum`, its `index`, and `now` (ms) — the one moment a template
- * cannot spell, which a now line or a "lived so far" band needs. A broken expression is undefined:
- * it never throws into a render.
+ * cannot spell, which a now line or a "lived so far" band needs. In a transform, `count` is how many
+ * rows it was given, so `index == count - 1` is the last (a line's latest point). A broken
+ * expression is undefined: it never throws into a render.
  */
-export function evalOver(source: string, datum: Datum, index = 0, now: number = Date.now()): unknown {
+export function evalOver(source: string, datum: Datum, index = 0, now: number = Date.now(), count?: number): unknown {
   try {
     return evaluateExpression(parseCached(source), {
       root: (name) =>
@@ -36,8 +39,15 @@ export function evalOver(source: string, datum: Datum, index = 0, now: number = 
             ? { bound: true, value: index }
             : name === 'now'
               ? { bound: true, value: now }
-              : { bound: false, value: undefined },
-      call: (name, args) => getFunction(name)?.impl(args, { context: {}, stores: {} }),
+              : name === 'count' && count !== undefined
+                ? { bound: true, value: count }
+                : { bound: false, value: undefined },
+      // `timeFormat(t, '%b %e')` names an instant by pattern (see `formatTime`): Vega-Lite's word,
+      // offered inside a chart's own transforms, where labels are made.
+      call: (name, args) =>
+        name === 'timeFormat'
+          ? formatTime(toTime(args[0]), typeof args[1] === 'string' ? args[1] : '%e %b')
+          : getFunction(name)?.impl(args, { context: {}, stores: {} }),
     });
   } catch {
     return undefined;
@@ -85,11 +95,13 @@ export function aggregateValues(op: AggregateOp, values: unknown[]): number {
       return Math.min(...nums);
     case 'max':
       return Math.max(...nums);
-    case 'median': {
-      const sorted = [...nums].sort((a, b) => a - b);
-      const mid = Math.floor(sorted.length / 2);
-      return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-    }
+    case 'median':
+    case 'q1':
+    case 'q3':
+      return quantileSorted(
+        [...nums].sort((a, b) => a - b),
+        op === 'median' ? 0.5 : op === 'q1' ? 0.25 : 0.75,
+      );
   }
 }
 
@@ -107,14 +119,27 @@ export function groupRows(rows: Datum[], fields: readonly string[]): { key: Datu
   return [...groups.values()];
 }
 
-/** The transforms applied in order. Unknown transforms are skipped (the validator names them). */
-export function applyTransforms(rows: Datum[], transforms: readonly Transform[] | undefined, now?: number): Datum[] {
+/**
+ * The transforms applied in order. Unknown transforms are skipped (the validator names them).
+ * `size` is the plot's width and height, for a layout transform (a treemap) that fills it.
+ */
+export function applyTransforms(
+  rows: Datum[],
+  transforms: readonly Transform[] | undefined,
+  now?: number,
+  size: [number, number] = [400, 300],
+): Datum[] {
   let out = rows;
   for (const t of transforms ?? []) {
     if ('filter' in t && typeof t.filter === 'string') {
-      out = out.filter((row, i) => evalOver(t.filter, row, i, now) === true);
+      const n = out.length;
+      out = out.filter((row, i) => evalOver(t.filter, row, i, now, n) === true);
     } else if ('calculate' in t && typeof t.calculate === 'string' && t.as) {
-      out = out.map((row, i) => ({ ...row, [t.as]: evalOver(t.calculate, row, i, now) }));
+      const n = out.length;
+      out = out.map((row, i) => ({ ...row, [t.as]: evalOver(t.calculate, row, i, now, n) }));
+    } else if ('fold' in t && Array.isArray(t.fold)) {
+      const [key, value] = t.as ?? ['key', 'value'];
+      out = out.flatMap((row) => t.fold.map((field) => ({ ...row, [key]: field, [value]: readField(row, field) })));
     } else if ('aggregate' in t && Array.isArray(t.aggregate)) {
       const by = t.groupby ?? [];
       out = groupRows(out, by).map(({ key, rows: members }) => {
@@ -124,6 +149,17 @@ export function applyTransforms(rows: Datum[], transforms: readonly Transform[] 
         }
         return row;
       });
+    } else if ('bin' in t && t.field) {
+      const as: [string, string] = Array.isArray(t.as) ? t.as : [t.as, `${t.as}_end`];
+      out = binRows(out, t.field, t.bin === true ? {} : t.bin, as, readField, toNumber);
+    } else if ('quantile' in t && typeof t.quantile === 'string') {
+      out = quantileRows(groupRows(out, t.groupby ?? []), t, readField, toNumber);
+    } else if ('waffle' in t && typeof t.waffle === 'string') {
+      out = waffleRows(out, t, readField, toNumber);
+    } else if ('treemap' in t && typeof t.treemap === 'string') {
+      out = treemapRows(out, t, t.size ?? size, readField, toNumber);
+    } else if ('tree' in t && typeof t.tree === 'string') {
+      out = treeRows(out, t, readField, toNumber);
     }
   }
   return out;

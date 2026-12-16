@@ -16,7 +16,7 @@ export {
   type LayoutOptions,
   type Leaf,
 } from './layout';
-export { describe, type VisDescription, type VisTable } from './describe';
+export { describe, emphasisRuns, type TextRun, type VisDescription, type VisTable } from './describe';
 export {
   validateSpec,
   MARKS,
@@ -33,7 +33,9 @@ export {
   calendarTicks,
   CATEGORY_COLOURS,
   formatNumber,
+  formatTime,
   gregorianTicks,
+  groupedBandScale,
   linearScale,
   niceDomain,
   niceTicks,

@@ -592,6 +592,67 @@ const SECTIONS: Record<
   },
 };
 
+/** A shelf's cards in its grid. */
+function grid(s: (typeof SECTIONS)[Shelf], items: string): SchemaNode {
+  return {
+    type: 'Grid',
+    props: { columns: { $: s.columns }, gap: '400', smUpProps: { gap: '500' }, width: '100%' },
+    children: [{ type: '$each', props: { items: { $: items }, as: s.as }, children: [s.card] }],
+  };
+}
+
+/**
+ * The Parts shelf: its first few under "All", and on its own tab grouped by where each part is from —
+ * the modules that publish parts first, by name, then each example. A module's parts are the pieces a
+ * space with that module on can place; an example's are pieces of its design to copy.
+ */
+function partsBody(items: string): SchemaNode {
+  const s = SECTIONS.parts;
+  const groups =
+    `concat(distinct(${items}.filter(x, x.module).map(x, x.from)), ` +
+    `distinct(${items}.filter(x, !x.module).map(x, x.from)))`;
+  const inGroup = `${items}.filter(x, x.from == group)`;
+  return {
+    type: '$if',
+    props: {
+      condition: { $: "local.show == 'all'" },
+      then: grid(s, `slice(${items}, 0, ${s.preview})`),
+      else: {
+        type: 'Column',
+        props: { gap: '700', width: '100%' },
+        children: [
+          {
+            type: '$each',
+            props: { items: { $: groups }, as: 'group' },
+            children: [
+              {
+                type: 'Column',
+                props: { gap: '400', width: '100%' },
+                children: [
+                  {
+                    type: 'Row',
+                    props: { gap: '200', ay: 'center' },
+                    children: [
+                      { type: 'we-icon', props: { name: { $: `first(${inGroup}).fromIcon` }, color: 'text-faint' } },
+                      text([{ $: 'group' }], { tag: 'h3', fontSize: '300', fontWeight: 'medium', color: 'text' }),
+                      text([{ $: `first(${inGroup}).module ? 'Module' : 'Example'` }], {
+                        variant: 'footnote',
+                        color: 'text-faint',
+                      }),
+                      text([{ $: `count(${inGroup})` }], { variant: 'footnote', color: 'text-faint', ml: 'auto' }),
+                    ],
+                  },
+                  grid(s, inGroup),
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  };
+}
+
 /** One shelf as a section: all of it on its own tab, its first few under "All". */
 function section(shelf: Shelf): SchemaNode {
   const s = SECTIONS[shelf];
@@ -610,17 +671,9 @@ function section(shelf: Shelf): SchemaNode {
             subtitle: s.subtitle,
             seeAll: { shelf, count: `count(${items})`, when: `local.show == 'all' && count(${items}) > ${s.preview}` },
           }),
-          {
-            type: 'Grid',
-            props: { columns: { $: s.columns }, gap: '400', smUpProps: { gap: '500' }, width: '100%' },
-            children: [
-              {
-                type: '$each',
-                props: { items: { $: `local.show == 'all' ? slice(${items}, 0, ${s.preview}) : ${items}` }, as: s.as },
-                children: [s.card],
-              },
-            ],
-          },
+          shelf === 'parts'
+            ? partsBody(items)
+            : grid(s, `local.show == 'all' ? slice(${items}, 0, ${s.preview}) : ${items}`),
         ],
       },
     },
