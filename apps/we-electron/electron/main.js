@@ -706,8 +706,9 @@ function startAppServer() {
 }
 
 /**
- * What `navigationPolicy` needs to work out the trusted set: where the app is served from, and the
- * ports the build assigned the seed's embedded apps.
+ * What `navigationPolicy` needs to work out the trusted set: where the app is served from, the ports
+ * the build assigned the seed's embedded apps, and, in a development run only, the servers those apps
+ * are developed on.
  *
  * `readFileSync` rather than a JSON import, to match how `seedDataPath` already reads its generated
  * runtime file and to avoid depending on import-attribute support in whichever Node the packaged
@@ -720,7 +721,16 @@ function policyOptions() {
   } catch {
     // No port map means no embedded apps to trust, which is the safe reading.
   }
-  return { appUrl: appUrl(), seedPorts };
+  const development = !app.isPackaged && Boolean(process.env.VITE_DEV_SERVER_URL);
+  let appDevServers = [];
+  if (development) {
+    try {
+      appDevServers = JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).appDevServers ?? [];
+    } catch {
+      // The same safe reading: no servers known, none trusted.
+    }
+  }
+  return { appUrl: appUrl(), seedPorts, development, appDevServers };
 }
 
 const trusted = (url) => isTrusted(url, trustedOrigins(policyOptions()));

@@ -278,7 +278,8 @@ Just build Flux once and the Electron app will serve it from `dist/`.
 **Development:**
 
 - Launcher: Uses Vite dev server on available port (set via `VITE_DEV_SERVER_URL`)
-- Flux iframe: `http://localhost:3030` (Flux dev server, if running)
+- Flux iframe: `http://localhost:3030` (Flux dev server, if running). The camera, the microphone and the
+  screen are granted to exactly the `devServer` addresses the seed gives its apps, and only in development
 
 **Production:**
 

@@ -10,8 +10,20 @@
  * list for free.
  */
 
-/** Origins allowed to load in this window, hold media permissions, and receive navigation. */
-export function trustedOrigins({ appUrl, seedPorts = {}, launcherPort = 9080 } = {}) {
+/**
+ * Origins allowed to load in this window, hold media permissions, and receive navigation.
+ *
+ * `appDevServers` are the development servers the seed gives its apps (`paths.devServer`), and count
+ * only with `development`: a packaged build never loads one, so there whatever happens to answer on
+ * that port is a stranger.
+ */
+export function trustedOrigins({
+  appUrl,
+  seedPorts = {},
+  launcherPort = 9080,
+  development = false,
+  appDevServers = [],
+} = {}) {
   const origins = new Set();
   const add = (url) => {
     const origin = safeOrigin(url);
@@ -27,6 +39,15 @@ export function trustedOrigins({ appUrl, seedPorts = {}, launcherPort = 9080 } =
   // embed URLs from this same file, so the host trusts exactly the origins the app will load
   // rather than a second list that drifts from it.
   for (const port of Object.values(seedPorts)) add(`http://localhost:${port}`);
+
+  // In development an app that names its own server is loaded from there instead: the same address
+  // `resolveAppUrl` builds in `@we/app-shell`'s desktop platform. An entry with no port is skipped,
+  // since `http://localhost` alone is an origin nobody named.
+  if (development) {
+    for (const server of appDevServers) {
+      if (server?.port) add(`http://${server.host || 'localhost'}:${server.port}`);
+    }
+  }
 
   return origins;
 }
