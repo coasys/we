@@ -17,8 +17,7 @@ not say "ad4m builds" describes this pipeline.
 **ad4m also builds the Coasys app, and only that.** ad4m pins one WE commit in its `we.ref` file,
 fetches WE in the jobs that build it, and builds it with `seeds/coasys.seed.json` against the SDK,
 connect, executor and custody service of its own commit: the Coasys desktop app, the Android APK and
-the iOS TestFlight build, and the web app on the Coasys app's own Netlify site (not WE's
-`coasys-we` site). ad4m publishes its own GitHub release. A WE change reaches the Coasys app once
+the web app on the Coasys app's own Netlify site (not WE's `coasys-we` site). ad4m publishes its own GitHub release. A WE change reaches the Coasys app once
 ad4m's bump PR moves `we.ref` to a commit that has it.
 
 The two share no release, tag or Netlify site. WE only offers the inputs ad4m's build sets
@@ -87,10 +86,10 @@ against — the kind of pin, and its commit. The page logs the same line to the 
    target from it and runs WE's live tests against the executor it built, and the change ships with
    ad4m's next staging release (a push to ad4m's `staging`), then production with ad4m's `main`.
 
-| Pipeline | Built by        | From                  | Seed                     | Goes to                                                                 |
-| -------- | --------------- | --------------------- | ------------------------ | ----------------------------------------------------------------------- |
-| WE       | this repository | the PR, `dev`, `main` | `we-seed.json`           | WE's Netlify site (previews, dev, production) and WE's GitHub releases  |
-| Coasys   | ad4m            | `we.ref`              | `seeds/coasys.seed.json` | the Coasys app's own Netlify site, ad4m's GitHub release and TestFlight |
+| Pipeline | Built by        | From                  | Seed                     | Goes to                                                                |
+| -------- | --------------- | --------------------- | ------------------------ | ---------------------------------------------------------------------- |
+| WE       | this repository | the PR, `dev`, `main` | `we-seed.json`           | WE's Netlify site (previews, dev, production) and WE's GitHub releases |
+| Coasys   | ad4m            | `we.ref`              | `seeds/coasys.seed.json` | the Coasys app's own Netlify site and ad4m's GitHub release            |
 
 ## What ad4m's Coasys build sets
 
