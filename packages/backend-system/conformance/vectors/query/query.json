@@ -116,6 +116,35 @@
           "ordered": true
         }
       }
+    },
+    "Folder": {
+      "properties": {
+        "rank": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string",
+          "default": ""
+        }
+      },
+      "relations": {
+        "contents": {
+          "target": "",
+          "cardinality": "many"
+        }
+      }
+    },
+    "Leaf": {
+      "properties": {
+        "rank": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string",
+          "default": ""
+        }
+      },
+      "relations": {}
     }
   },
   "dataset": [
@@ -341,6 +370,44 @@
       "id": "urn:example:work",
       "fields": {
         "name": "Work"
+      }
+    },
+    {
+      "entity": "Leaf",
+      "id": "urn:example:leaf1",
+      "fields": {
+        "title": "leaf1",
+        "rank": 2
+      }
+    },
+    {
+      "entity": "Leaf",
+      "id": "urn:example:leaf2",
+      "fields": {
+        "title": "leaf2",
+        "rank": 1
+      }
+    },
+    {
+      "entity": "Folder",
+      "id": "urn:example:folder1",
+      "fields": {
+        "title": "folder1",
+        "rank": 1
+      },
+      "relations": {
+        "contents": ["urn:example:leaf2"]
+      }
+    },
+    {
+      "entity": "Folder",
+      "id": "urn:example:folder",
+      "fields": {
+        "title": "folder",
+        "rank": 0
+      },
+      "relations": {
+        "contents": ["urn:example:leaf1", "urn:example:folder1"]
       }
     }
   ],
@@ -2407,6 +2474,30 @@
       }
     },
     {
+      "id": "query.traversal.scope-transitive-through-types",
+      "level": "traversal",
+      "note": "a walk goes through records of other types, and answers with the query's own",
+      "query": {
+        "entity": "Leaf",
+        "scope": {
+          "anchor": "Folder",
+          "via": "contents",
+          "anchorId": "urn:example:folder",
+          "transitive": true
+        }
+      },
+      "expect": {
+        "rows": [
+          {
+            "id": "urn:example:leaf1"
+          },
+          {
+            "id": "urn:example:leaf2"
+          }
+        ]
+      }
+    },
+    {
       "id": "query.traversal.scope-levels",
       "level": "traversal",
       "note": "levels walks depth by depth and stops after the last",
@@ -2471,6 +2562,30 @@
           },
           {
             "id": "urn:example:b1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "query.traversal.scope-levels-through-types",
+      "level": "traversal",
+      "note": "levels goes through records of other types, and its bound counts them",
+      "query": {
+        "entity": "Leaf",
+        "scope": {
+          "anchor": "Folder",
+          "via": "contents",
+          "anchorId": "urn:example:folder",
+          "levels": [1, 1]
+        },
+        "order": {
+          "rank": "asc"
+        }
+      },
+      "expect": {
+        "rows": [
+          {
+            "id": "urn:example:leaf2"
           }
         ]
       }
