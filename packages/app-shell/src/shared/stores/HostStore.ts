@@ -405,7 +405,9 @@ export function createHostStore({
     setSignup: (signup) =>
       operate(async (op) => {
         setPolicy(await op.setPolicy({ signup, maxTenants: null, displayName: null }));
-      }),
+        // The lists are read again too: after a failed first read, clearing the error alone would
+        // leave them empty with nothing saying so.
+      }, true),
     createInvite: (note) =>
       operate(async (op) => {
         const created = await op.createInvite(INVITE_DAYS, note.trim() || undefined);

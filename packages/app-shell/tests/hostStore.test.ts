@@ -5,7 +5,7 @@
  *
  * Plain store tests, run once under each engine (Solid, the test port, Vue).
  */
-import type { HostPort, TenantHostPort, TenantUsageView } from '@we/backend-shared';
+import type { HostPolicyView, HostPort, TenantHostPort, TenantUsageView } from '@we/backend-shared';
 import type { Accessor, ReactivityPort, Setter } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -53,8 +53,9 @@ function fakeHosts(options: { held?: boolean; multiUser?: boolean; failReads?: {
   const calls: string[] = [];
   const dialled: string[] = [];
   const closed: string[] = [];
-  const policy = {
-    signup: 'no_one' as const,
+  // The host keeps what `setPolicy` set, as a real one does.
+  let policy: HostPolicyView = {
+    signup: 'no_one',
     maxTenants: null,
     display: { name: 'My host', run_by_coasys: false },
     choiceNeeded: true,
@@ -94,7 +95,8 @@ function fakeHosts(options: { held?: boolean; multiUser?: boolean; failReads?: {
       },
       setPolicy: async (patch) => {
         calls.push(`signup:${patch.signup}`);
-        return { ...policy, signup: patch.signup ?? policy.signup, choiceNeeded: false };
+        policy = { ...policy, signup: patch.signup ?? policy.signup, choiceNeeded: false };
+        return policy;
       },
       createInvite: async (days, note) => {
         calls.push(`invite:${days}:${note}`);
@@ -461,6 +463,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await store.refreshOperator();
       expect(f.calls).toEqual(['invite:7:for Sam']);
       expect(store.operatorError()).toBe('');
+    });
+
+    it('reads the lists again after a sign-up change, so a failed first read is not left as empty lists', async () => {
+      const failReads = { value: true };
+      setPorts({ hosts: fakeHosts({ failReads }).hosts });
+      const store = mount();
+      await flush();
+      expect(store.operatorError()).toBe("Can't read this host. Try again.");
+      expect(store.invites()).toEqual([]);
+
+      failReads.value = false;
+      await store.setSignup('by_invite');
+      expect(store.operatorError()).toBe('');
+      expect(store.invites()).toHaveLength(1);
     });
 
     it('forgets the invite code once it is dismissed', async () => {
