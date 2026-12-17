@@ -11,6 +11,7 @@ import {
   stepRequirementFields,
 } from '@we/template-kit';
 
+import { adminOnly } from './adminOnly.ts';
 import { focusRow } from './focusRow';
 
 /**
@@ -419,7 +420,7 @@ const stateRow: SchemaNode = {
         },
       ],
     },
-    {
+    adminOnly({
       type: 'we-tooltip',
       props: { content: 'Edit this state' },
       children: [
@@ -446,8 +447,8 @@ const stateRow: SchemaNode = {
           children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }],
         },
       ],
-    },
-    {
+    }),
+    adminOnly({
       type: 'we-tooltip',
       props: { content: { $: "state.retired ? 'Bring this state back' : 'Stop offering this state'" } },
       children: [
@@ -470,7 +471,7 @@ const stateRow: SchemaNode = {
           ],
         },
       ],
-    },
+    }),
   ],
 };
 
@@ -478,14 +479,14 @@ export const taskStatesSection: SchemaNode = sectionCard({
   title: SOCIAL_DNA_LABELS.states,
   description:
     'The stages work moves through here — "To do", "Blocked", "Shipped". Each becomes a column on the tasks board, and each says what it counts as so the rest of the app can still tell finished work from outstanding. A state can also ask for agreement, or for something to be there first: then a card dragged into it waits until enough people have approved, or is refused until it is.',
-  aside: {
+  aside: adminOnly({
     type: 'we-button',
     props: { variant: 'soft', size: 'sm', onClick: { $setLocal: 'createTaskStateOpen', value: true } },
     children: [
       { type: 'we-icon', props: { name: 'plus' } },
       { type: 'we-text', children: ['Add State'] },
     ],
-  },
+  }),
   children: [
     {
       /*

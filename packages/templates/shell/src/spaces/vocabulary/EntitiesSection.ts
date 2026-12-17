@@ -1,6 +1,8 @@
 import type { SchemaNode } from '@we/schema-shared';
 import { sectionCard, SOCIAL_DNA_LABELS } from '@we/template-kit';
 
+import { adminOnly } from './adminOnly.ts';
+
 /**
  * The Models section of space settings: the content models this space defines, and per-space tuning of
  * interpretation hints — for the space's own models and for the core vocabulary (tasks, events) alike.
@@ -80,7 +82,7 @@ const shapeRow: SchemaNode = {
                 { type: 'we-text', children: ['AI hints'] },
               ],
             },
-            {
+            adminOnly({
               type: 'we-button',
               // Square for the same reason as the wizard's row buttons — an icon with no word
               // beside it should not sit in padding meant for one.
@@ -92,8 +94,8 @@ const shapeRow: SchemaNode = {
                 onClick: { $invoke: 'shell.openRecordTypeEditor', args: [{ $: 'shape.id' }] },
               },
               children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }],
-            },
-            {
+            }),
+            adminOnly({
               type: 'we-button',
               props: {
                 variant: 'ghost',
@@ -109,7 +111,7 @@ const shapeRow: SchemaNode = {
                 onClick: { $invoke: 'shell.deleteRecordType', args: [{ $: 'shape.id' }] },
               },
               children: [{ type: 'we-icon', props: { name: 'trash' } }],
-            },
+            }),
           ],
         },
       ],
@@ -255,14 +257,14 @@ export const modelsSection: SchemaNode = sectionCard({
           { type: 'we-icon', props: { name: 'arrow-right' } },
         ],
       },
-      else: {
+      else: adminOnly({
         type: 'we-button',
         props: { variant: 'soft', size: 'sm', onClick: { $invoke: 'shell.openRecordTypeEditor' } },
         children: [
           { type: 'we-icon', props: { name: 'plus' } },
           { type: 'we-text', children: ['New shape'] },
         ],
-      },
+      }),
     },
   },
   children: [

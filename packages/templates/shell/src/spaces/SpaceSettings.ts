@@ -448,18 +448,18 @@ const moduleStatus: SchemaNode = {
 };
 
 /**
+ * How the space is reached from outside, off the space's row: `spaceStore.spaceInvites`, which only
+ * WE's own chrome is granted, so an app drawing a list of spaces is never handed every space's link.
+ */
+const INVITE = 'weApp.spaces.spaceInvites[space.id]';
+
+/**
  * The link that gets someone else in here.
  *
  * Only for a shared space — a personal one has no global id, so `shareLink` is empty and there is
  * nothing a link could reach. Shown rather than hidden behind the copy button, because a link is
  * something people also read out, screenshot, or paste somewhere the clipboard cannot follow.
  */
-/**
- * How the space is reached from outside, off the space's row: `spaceStore.spaceInvites`, which only
- * WE's own chrome is granted, so an app drawing a list of spaces is never handed every space's link.
- */
-const INVITE = 'weApp.spaces.spaceInvites[space.id]';
-
 export const shareSection: SchemaNode = {
   type: '$if',
   props: {
@@ -1030,6 +1030,24 @@ export const callSettingsSection: SchemaNode = {
 };
 
 /**
+ * A setting the store reads for the open space only (`spaceSettings.currentSpace`), which the row
+ * being configured may not be: on Settings → Spaces & data it is any row. There, for another space,
+ * it says to open that space rather than showing the open one's value as this one's.
+ */
+const openSpaceOnly = (node: SchemaNode): SchemaNode => ({
+  type: '$if',
+  props: {
+    condition: { $: 'space.id == weApp.spaces.currentDataset.id' },
+    then: node,
+    else: {
+      type: 'we-text',
+      props: { variant: 'footnote', color: 'text-faint', px: '400' },
+      children: ['Open this space to see and change how it interprets calls and threads replies.'],
+    },
+  },
+});
+
+/**
  * Whether new conversations here start out extracted automatically — a community default, and
  * priced like one.
  *
@@ -1043,7 +1061,7 @@ export const callSettingsSection: SchemaNode = {
  * that is easy to miss — a standing watch spends an LLM call on whichever member's node wins the
  * election, and writes what it finds into everyone's copy of the space.
  */
-export const autoInterpretSection: SchemaNode = {
+export const autoInterpretSection: SchemaNode = openSpaceOnly({
   type: 'Column',
   props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
@@ -1085,20 +1103,8 @@ export const autoInterpretSection: SchemaNode = {
       ],
     },
   ],
-};
+});
 
-/**
- * Whether extraction shows its working to the whole space.
- *
- * Beside auto-interpretation because it is the same feature seen from the other side: whoever turned
- * that on is exactly who might want to see what it is doing. It was a switch inside each expanded
- * pass in the call bar, which repeated one setting per row and implied it applied to that pass.
- *
- * Framed as bandwidth rather than privacy, because that is what it is. In a call the prompt is
- * built from a transcript every participant already holds, so nothing here is hidden from them —
- * it is simply tens of KB per pass on a transport meant for small messages, which is a poor
- * standing default and a very reasonable thing to switch on while working on extraction.
- */
 /**
  * How deep conversations go here.
  *
@@ -1111,7 +1117,7 @@ export const autoInterpretSection: SchemaNode = {
  * fractal back on lets it grow again. Said plainly, because a setting that sounded like it
  * restructured a year of conversation is one nobody would touch.
  */
-export const threadModeSection: SchemaNode = {
+export const threadModeSection: SchemaNode = openSpaceOnly({
   type: 'Column',
   props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
@@ -1154,7 +1160,7 @@ export const threadModeSection: SchemaNode = {
       ],
     },
   ],
-};
+});
 
 /**
  * Which models a new conversation here starts out extracting.

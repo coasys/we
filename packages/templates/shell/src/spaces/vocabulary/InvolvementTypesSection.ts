@@ -1,6 +1,7 @@
 import type { SchemaNode } from '@we/schema-shared';
 import { field, formModal, sectionCard, SOCIAL_DNA_LABELS } from '@we/template-kit';
 
+import { adminOnly } from './adminOnly.ts';
 import { focusRow } from './focusRow';
 
 /**
@@ -261,7 +262,7 @@ const kindRow: SchemaNode = {
         },
       ],
     },
-    {
+    adminOnly({
       type: 'we-tooltip',
       props: { content: 'Edit this kind' },
       children: [
@@ -276,8 +277,8 @@ const kindRow: SchemaNode = {
           children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }],
         },
       ],
-    },
-    {
+    }),
+    adminOnly({
       type: 'we-tooltip',
       props: { content: { $: "kind.retired ? 'Bring this kind back' : 'Stop offering this kind'" } },
       children: [
@@ -297,7 +298,7 @@ const kindRow: SchemaNode = {
           ],
         },
       ],
-    },
+    }),
   ],
 };
 
@@ -305,14 +306,14 @@ export const involvementTypesSection: SchemaNode = sectionCard({
   title: SOCIAL_DNA_LABELS.kinds,
   description:
     'The parts people can have in things here — assigned to a task, reviewing it, going to an event. Each says what it counts as, so a board can find who is doing the work whatever this space calls it.',
-  aside: {
+  aside: adminOnly({
     type: 'we-button',
     props: { variant: 'soft', size: 'sm', onClick: { $setLocal: 'createInvolvementTypeOpen', value: true } },
     children: [
       { type: 'we-icon', props: { name: 'plus' } },
       { type: 'we-text', children: ['Add Kind'] },
     ],
-  },
+  }),
   children: [
     {
       // From the store, for `TaskStatesSection`'s reason: with none written down the list a space uses

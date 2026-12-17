@@ -1,6 +1,7 @@
 import type { SchemaNode } from '@we/schema-shared';
 import { field, formModal, sectionCard, SOCIAL_DNA_LABELS } from '@we/template-kit';
 
+import { deleteAsked } from './adminOnly.ts';
 import { focusRow } from './focusRow';
 
 /**
@@ -141,22 +142,18 @@ const topicRow: SchemaNode = {
         },
       ],
     },
-    {
-      type: 'we-button',
-      props: {
-        size: 'xs',
-        variant: 'ghost',
-        color: 'danger-text',
-        /*
-          Removing a topic leaves the connections that pointed at it, exactly as removing a
-          connection type leaves the connections that used it. Those relationships keep their label
-          and lose their far end, which is the right degradation: deleting them here would delete
-          claims people made because somebody tidied a vocabulary.
-        */
-        onClick: { $invoke: 'record.delete', args: ['Topic', { $: 'topic.id' }] },
-      },
-      children: [{ type: 'we-icon', props: { name: 'trash' } }],
-    },
+    /*
+      Removing a topic leaves the connections that pointed at it, exactly as removing a connection
+      type leaves the connections that used it. Those relationships keep their label and lose their
+      far end, which is the right degradation: deleting them here would delete claims people made
+      because somebody tidied a vocabulary.
+    */
+    deleteAsked({
+      label: 'Delete this topic',
+      title: "'Delete “' + topic.name + '”?'",
+      body: 'Connections that point at it stay, with nothing at their far end.',
+      confirm: { $invoke: 'record.delete', args: ['Topic', { $: 'topic.id' }] },
+    }),
   ],
 };
 

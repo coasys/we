@@ -1,6 +1,7 @@
 import type { SchemaNode } from '@we/schema-shared';
 import { field, formModal, sectionCard, SOCIAL_DNA_LABELS } from '@we/template-kit';
 
+import { adminOnly, deleteAsked } from './adminOnly.ts';
 import { focusRow } from './focusRow';
 
 /**
@@ -192,19 +193,15 @@ const kindRow: SchemaNode = {
         },
       ],
     },
-    {
-      type: 'we-button',
-      props: {
-        size: 'xs',
-        variant: 'ghost',
-        color: 'danger-text',
-        // Removing a kind leaves the connections that used it: they keep their label and lose their
-        // colour, which is the right degradation. Deleting them with it would delete claims people
-        // made because somebody tidied a vocabulary.
-        onClick: { $invoke: 'record.delete', args: ['RelationshipType', { $: 'kind.id' }] },
-      },
-      children: [{ type: 'we-icon', props: { name: 'trash' } }],
-    },
+    // Removing a kind leaves the connections that used it: they keep their label and lose their
+    // colour, which is the right degradation. Deleting them with it would delete claims people made
+    // because somebody tidied a vocabulary.
+    deleteAsked({
+      label: 'Delete this kind of connection',
+      title: "'Delete “' + kind.name + '”?'",
+      body: 'Connections of this kind stay, keeping their label and losing their colour.',
+      confirm: { $invoke: 'record.delete', args: ['RelationshipType', { $: 'kind.id' }] },
+    }),
   ],
 };
 
@@ -212,7 +209,7 @@ export const relationshipTypesSection: SchemaNode = sectionCard({
   title: SOCIAL_DNA_LABELS.connections,
   description:
     'The kinds of connection members can draw between things here — "contradicts", "came out of". Naming a kind lets the graph colour it, and lets you find every connection of that kind.',
-  aside: {
+  aside: adminOnly({
     type: 'we-button',
     props: {
       variant: 'soft',
@@ -223,7 +220,7 @@ export const relationshipTypesSection: SchemaNode = sectionCard({
       { type: 'we-icon', props: { name: 'plus' } },
       { type: 'we-text', children: ['Add Kind'] },
     ],
-  },
+  }),
   children: [
     {
       type: '$each',

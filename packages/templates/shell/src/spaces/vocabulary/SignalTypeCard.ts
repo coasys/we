@@ -1,5 +1,7 @@
 import type { SchemaNode } from '@we/schema-shared';
 
+import { adminOnly } from './adminOnly.ts';
+
 export const signalTypeCard: SchemaNode = {
   type: 'Card',
   props: { bg: 'surface', border: '1px solid border' },
@@ -60,7 +62,7 @@ export const signalTypeCard: SchemaNode = {
               record, so this button and the one beside it are the same decision in both directions.
               See `core.setSignalTypeRetired`.
             */
-            {
+            adminOnly({
               type: '$if',
               props: {
                 condition: { $: 'signalType.retired' },
@@ -91,7 +93,7 @@ export const signalTypeCard: SchemaNode = {
                   children: [{ type: 'we-icon', props: { name: 'archive' } }],
                 },
               },
-            },
+            }),
           ],
         },
         {
