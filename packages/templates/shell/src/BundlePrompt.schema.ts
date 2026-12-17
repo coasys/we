@@ -126,6 +126,40 @@ const lookChoice: SchemaNode = {
 };
 
 /**
+ * Whether what the app's own new spaces start with is added too: its reactions, channels and topics,
+ * which an app leans on and a space set up without them lacks. Named and counted, since it is written
+ * for everyone, and only what the space does not have.
+ */
+const kitChoice: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: "weApp.bundles.kitAdds != ''" },
+    then: {
+      type: 'Column',
+      props: { gap: '100', pt: '200' },
+      children: [
+        {
+          type: 'we-checkbox',
+          props: {
+            label: 'Also add what it starts with',
+            checked: { $: 'weApp.bundles.addKit' },
+            onChange: { $invoke: 'weApp.bundles.setAddKit', args: [{ $: 'event.detail' }] },
+          },
+          children: ['Also add what it starts with'],
+        },
+        {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted' },
+          children: [
+            { $: '`Adds ${weApp.bundles.kitAdds}, for everyone. Only what is missing: nothing there now changes.`' },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+/**
  * The spaces this agent runs, ticked to be set up for an app. Shared by the install prompt and the
  * Settings picker, which both read `bundleStore.spaceChoices` for whichever app they are about.
  * Only spaces this agent runs are listed: a space's record types and sections are its community's,
@@ -158,8 +192,8 @@ export function spaceChecklist(intro: SchemaNode['children']): SchemaNode {
                         props: {
                           flex: '1',
                           label: { $: 'choice.name' },
-                          checked: { $: 'choice.chosen || choice.done' },
-                          disabled: { $: 'choice.done' },
+                          checked: { $: "choice.chosen || (choice.done && choice.kit == '')" },
+                          disabled: { $: "choice.done && choice.kit == ''" },
                           onChange: { $invoke: 'weApp.bundles.toggleSpace', args: [{ $: 'choice.id' }] },
                         },
                         // `label` names the control for a screen reader; what is seen is the slot.
@@ -168,7 +202,11 @@ export function spaceChecklist(intro: SchemaNode['children']): SchemaNode {
                       {
                         type: 'we-text',
                         props: { variant: 'footnote', color: 'text-muted' },
-                        children: [{ $: "choice.done ? 'Already set up' : choice.here ? 'This space' : ''" }],
+                        children: [
+                          {
+                            $: "choice.done ? (choice.kit == '' ? 'Already set up' : 'Set up, without all it starts with') : choice.here ? 'This space' : ''",
+                          },
+                        ],
                       },
                     ],
                   },
@@ -184,6 +222,7 @@ export function spaceChecklist(intro: SchemaNode['children']): SchemaNode {
         },
       },
       lookChoice,
+      kitChoice,
     ],
   };
 }

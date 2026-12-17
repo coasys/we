@@ -861,6 +861,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     createSpace: action('space-admin'),
     shareSpace: action('space-admin'),
     initializeAsWeSpace: action('space-admin'),
+    // Host code only, given a kit the host read from an app it installed.
+    missingFromKit: WIRING,
+    addKit: WIRING,
     removeSpace: destructive('space-admin'),
     /*
       The host's half of setting the space's picture: what the record stores for the one chosen.
@@ -1658,6 +1661,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setInstallTo: ambient('library'),
     makeLook: state('library'),
     setMakeLook: ambient('library'),
+    kitAdds: state('library'),
+    addKit: state('library'),
+    setAddKit: ambient('library'),
     pickerBringsLook: state('library'),
     // Each names the space it changes, which only a surface holding every space may.
     useTemplateInSpace: action('library'),
@@ -2325,6 +2331,9 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'setInstallTo',
       'makeLook',
       'setMakeLook',
+      'kitAdds',
+      'addKit',
+      'setAddKit',
       'pickerBringsLook',
       'useTemplateInSpace',
       'useThemeInSpace',

@@ -235,6 +235,8 @@ export async function linkSpaceRelations(
 export interface StarterTarget extends StarterContext {
   rootId: string;
   spaceId: string;
+  /** Records already there that the starter's may refer to, by `$id` — see {@link starterMissingFrom}. */
+  known?: ReadonlyMap<string, string>;
 }
 
 /**
@@ -256,6 +258,7 @@ export async function applyStarterRecords(
   const ids = new Map<string, string>([
     [referenceName(ROOT_REF)!, target.rootId],
     [referenceName(SPACE_REF)!, target.spaceId],
+    ...(target.known ?? []),
   ]);
   /** A value with its references resolved, or null when one of them names a record that was not written. */
   const resolve = (value: unknown): { value: unknown } | null => {
@@ -343,6 +346,63 @@ export async function applyStarterRecords(
     }
   }
   return landmarks;
+}
+
+/** Never added to a space that exists: who may do what there is its community's, not a kit's. */
+const NOT_ADDED: ReadonlySet<string> = new Set(['Role', 'RoleGrant', 'Policy']);
+
+/**
+ * What makes a starter's record the same one as a record a space has: its slug, else its name, else,
+ * for a collection, its kind and title. Null for one nothing tells apart from another like it, such as
+ * a post with no title, which a second press would write twice.
+ */
+export function starterRecordKey(entity: string, fields: Record<string, unknown> | undefined): string | null {
+  const said = (name: string) => {
+    const value = fields?.[name];
+    return typeof value === 'string' && value.trim() ? value.trim().toLowerCase() : null;
+  };
+  const own = said('slug') ?? said('name');
+  if (own) return `${entity}:${own}`;
+  const title = entity === 'CollectionBlock' ? said('title') : null;
+  return title ? `${entity}:${said('kind') ?? ''}:${title}` : null;
+}
+
+/**
+ * The part of a starter a space does not have yet, for a bundle added to a space people already use.
+ *
+ * Records only. The starter's settings, policy, landmarks and template say how a space begins, and this
+ * one has begun. Roles are left out for the same reason the policy is. A record inside one the space
+ * has is left out with it: a board the community has rearranged does not want the kit's columns back.
+ *
+ * `known` is the `$id`s of the records found there, so what is new may still refer to them.
+ */
+export function starterMissingFrom(
+  starter: SpaceStarter,
+  existing: readonly { id: string; entity: string; fields: Record<string, unknown> }[],
+): { starter: SpaceStarter; known: Map<string, string> } {
+  const there = new Map<string, string>();
+  for (const record of existing) {
+    const key = starterRecordKey(record.entity, record.fields);
+    if (key && !there.has(key)) there.set(key, record.id);
+  }
+  const known = new Map<string, string>();
+  /** The `$id`s of records left out, whose contents are left out with them. */
+  const left = new Set<string>();
+  const records: SpaceStarterRecord[] = [];
+  for (const record of starter.records ?? []) {
+    const key = starterRecordKey(record.entity, record.fields);
+    const found = key ? there.get(key) : undefined;
+    const container = referenceName(record.in);
+    const inside = container !== null && left.has(container);
+    if (!found && !inside && key && !NOT_ADDED.has(record.entity)) {
+      records.push(record);
+      continue;
+    }
+    if (!record.$id) continue;
+    left.add(record.$id);
+    if (found) known.set(record.$id, found);
+  }
+  return { starter: { id: starter.id, records }, known };
 }
 
 /**

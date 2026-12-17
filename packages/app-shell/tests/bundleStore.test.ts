@@ -9,7 +9,7 @@ import { createInMemoryBackendPorts } from '@we/backend-inmemory';
 import type { WorkflowDefinition } from '@we/backend-shared';
 import { BundleListing, type DatasetProxy } from '@we/entities';
 import type { ReactivityPort, Setter } from '@we/reactivity';
-import { newSigner, signWork, type TemplateSchema } from '@we/schema-shared';
+import { newSigner, signWork, type SpaceStarter, type TemplateSchema } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { SpaceFacts } from '../src/shared/bundles/exportSpace';
@@ -76,6 +76,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       mayInstall?: Record<string, { offered: boolean | null; now: boolean }>;
       /** The space's roles and kinds of involvement, which fill an app's slots of the same name. */
       fillers?: SpaceFillers;
+      /** What of an app's starting kit a space lacks; nothing unless said. */
+      lacks?: (kit: SpaceStarter, spaceId: string) => SpaceStarter | null;
       /** Every workflow installed into a space, as the port was handed it. */
       installs?: WorkflowDefinition[];
     } = {},
@@ -167,6 +169,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             enableModules: async (ids, id) => void (ids.length && inSpace.push(`${id}:modules:${ids.join()}`)),
             setSpaceLook: async (look, id) => void inSpace.push(`${id}:look:${JSON.stringify(look)}`),
             navigateToSpace: async (id, view) => void went.push(`${id}/${view ?? ''}`),
+            missingFromKit: async (kit, id) => options.lacks?.(kit, id) ?? null,
+            addKit: async (kit, id) => void inSpace.push(`${id}:kit:${kit.id}`),
           },
         });
       }),
@@ -244,6 +248,60 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     // The Work flow is written, and the list the sidebar reads is asked again, after it.
     expect(installs.map((flow) => flow.name)).toEqual(['Work']);
     expect(refreshes).toEqual(['list']);
+  });
+
+  it('offers what an app starts with to a space that lacks it, and adds it only when ticked', async () => {
+    const reaction = (slug: string) => ({ entity: 'SignalType', fields: { slug, name: slug } });
+    const starter = { id: 'garden-start', records: [reaction('love'), reaction('thanks')] };
+    const store = mount({
+      spaces: [{ id: 'space-2', name: 'Allotments', avatar: '', kind: 'personal' }],
+      mayInstall: { 'space-2': { offered: true, now: true } },
+      lacks: (kit) => ({ ...kit, records: kit.records?.slice(1) }),
+    });
+    await store.installFromFile(fileOf({ ...GARDEN, starters: [starter] }));
+    expect(store.kitAdds()).toBe('');
+    store.toggleSpace('space-2');
+    await flush();
+    expect(store.kitAdds()).toBe('1 reaction');
+    // Nothing says the space is unused, so adding for everyone in it is left to the person.
+    expect(store.addKit()).toBe(false);
+    store.setAddKit(true);
+    await store.confirmInstall();
+    expect(inSpace.filter((line) => line.includes(':kit:'))).toEqual(['space-2:kit:garden-start']);
+  });
+
+  it('lets a space already set up be ticked for the kit alone, and suggests it', async () => {
+    const starter = { id: 'garden-start', records: [{ entity: 'Topic', fields: { name: 'News' } }] };
+    const store = mount({
+      spaces: [{ id: 'space-1', name: 'Launch', avatar: '', kind: 'personal' }],
+      // On screen, with every section and record type the app has: none, so it is set up already.
+      onScreen: 'space-1',
+      mayInstall: { 'space-1': { offered: true, now: true } },
+      lacks: (kit) => kit,
+    });
+    await store.installFromFile(fileOf({ ...GARDEN, starters: [starter] }));
+    await flush();
+    expect(store.spaceChoices()[0]).toMatchObject({ done: true, chosen: false, kit: '1 topic' });
+    store.toggleSpace('space-1');
+    await flush();
+    expect(store.addKit()).toBe(true);
+    store.setMakeLook(false);
+    await store.confirmInstall();
+    expect(inSpace).toEqual(['space-1:kit:garden-start']);
+  });
+
+  it('says nothing of a kit the space already has', async () => {
+    const store = mount({
+      spaces: [{ id: 'space-1', name: 'Launch', avatar: '', kind: 'personal' }],
+      onScreen: 'space-1',
+      mayInstall: { 'space-1': { offered: true, now: true } },
+    });
+    await store.installFromFile(fileOf({ ...GARDEN, starters: [{ id: 'garden-start', records: [] }] }));
+    store.setInstallTo('space');
+    await flush();
+    expect(store.kitAdds()).toBe('');
+    store.setAddKit(true);
+    expect(store.addKit()).toBe(false);
   });
 
   it('installs through the template library and the settings, then says so', async () => {

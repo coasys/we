@@ -34,7 +34,13 @@ import {
   Space,
 } from '@we/entities';
 import type { LivePage, LiveQuery } from '@we/query';
-import { applyStarterRecords, linkSpaceRelations, type SpaceStarter, starterSettings } from '@we/schema-shared';
+import {
+  applyStarterRecords,
+  linkSpaceRelations,
+  type SpaceStarter,
+  starterMissingFrom,
+  starterSettings,
+} from '@we/schema-shared';
 
 import { spaceStarterChoices } from '../../bundles/bundleStarter';
 import { readInstalledBundles } from '../../bundles/installedBundles';
@@ -728,12 +734,18 @@ export function createSpaceList(deps: SpaceListDeps) {
    * fails is reported and skipped: the space and its collection are written, and the person's space
    * exists.
    */
-  async function writeSpaceStructure(dataset: DatasetProxy, space: Space, starter?: SpaceStarter): Promise<void> {
+  async function writeSpaceStructure(
+    dataset: DatasetProxy,
+    space: Space,
+    starter?: SpaceStarter,
+    known?: ReadonlyMap<string, string>,
+  ): Promise<void> {
     const rootId = typeof space.root === 'string' ? space.root : (space.root?.id ?? '');
     const target = {
       rootId,
       spaceId: space.id,
       space: { name: space.name ?? '', description: space.description ?? '' },
+      known,
     };
     await applyStarterRecords(starter, target, {
       create: async (entity, fields, parentId) => {
@@ -769,6 +781,42 @@ export function createSpaceList(deps: SpaceListDeps) {
         await refreshComposition(dataset, id);
       },
     });
+  }
+
+  /** The part of a kit a space does not have yet, read from what it holds — see `starterMissingFrom`. */
+  async function kitMissing(starter: SpaceStarter, spaceUuid: string) {
+    const handle = datasetStore.datasets().find((dataset) => dataset.id === spaceUuid)?.handle;
+    if (!handle) return null;
+    const existing: { id: string; entity: string; fields: Record<string, unknown> }[] = [];
+    for (const entity of new Set((starter.records ?? []).map((record) => record.entity))) {
+      const Model = getEntityForDataset(entity, handle) as EntityStatic<RecordInstance> | undefined;
+      if (!Model) continue;
+      // Only the kinds the kit has, so a space's every message is not read to look for a channel.
+      const kinds = new Set(
+        (starter.records ?? [])
+          .filter((record) => record.entity === entity && typeof record.fields?.kind === 'string')
+          .map((record) => record.fields!.kind as string),
+      );
+      const wheres = entity === 'CollectionBlock' && kinds.size ? [...kinds].map((kind) => ({ kind })) : [undefined];
+      for (const where of wheres)
+        for (const row of await Model.findAll(handle, where ? { where } : {}))
+          existing.push({ id: row.id, entity, fields: row as unknown as Record<string, unknown> });
+    }
+    return { handle, ...starterMissingFrom(starter, existing) };
+  }
+
+  /** What {@link addKit} would write into a space, to say before it does. */
+  async function missingFromKit(starter: SpaceStarter, spaceUuid: string): Promise<SpaceStarter | null> {
+    return (await kitMissing(starter, spaceUuid))?.starter ?? null;
+  }
+
+  /** Add to a space people already use the records of a kit it does not have. Read again at the press. */
+  async function addKit(starter: SpaceStarter, spaceUuid: string): Promise<void> {
+    const missing = await kitMissing(starter, spaceUuid);
+    if (!missing?.starter.records?.length) return;
+    const space = await Space.findOne(missing.handle);
+    if (!space) return;
+    await writeSpaceStructure(missing.handle, space, missing.starter, missing.known);
   }
 
   /**
@@ -1298,6 +1346,8 @@ export function createSpaceList(deps: SpaceListDeps) {
     | 'shareSpace'
     | 'joinSpace'
     | 'initializeAsWeSpace'
+    | 'missingFromKit'
+    | 'addKit'
     | 'removeSpace'
     | 'copyShareLink'
     | 'copyGuestLink'
@@ -1318,6 +1368,8 @@ export function createSpaceList(deps: SpaceListDeps) {
     shareSpace,
     joinSpace,
     initializeAsWeSpace,
+    missingFromKit,
+    addKit,
     removeSpace,
     copyShareLink,
     copyGuestLink,
