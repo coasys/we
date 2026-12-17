@@ -77,7 +77,7 @@ itself.
 | `@we/module-feed`                              | calls in the feed, with their lines                                 |
 | the host's `interpretation/transcriptTurns.ts` | the lines and their threads, as turns for an interpretation pass    |
 | `views/RecordPage`                             | one call's own page, at `/record/CollectionBlock?kind=call&id=<id>` |
-| Coasys call page's drawer                      | the Feed on the call, with Export in its own header                 |
+| Coasys call page's Transcript pane             | the Feed on the call, with Export in its own header                 |
 | `@we/module-graph`'s fragments                 | styles a call node on a graph                                       |
 | `modules.transcribe.exportTranscript`          | writes a `.txt` with real speaker names                             |
 

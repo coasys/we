@@ -167,18 +167,35 @@ export const channelPath = (idExpr: string): string => `navigation.spacePath + '
  * panel, its count on the call bar and the transcript all follow the page's call rather than the
  * call this agent has joined.
  */
-export const callPath = (idExpr: string, drawer?: string): string =>
-  `navigation.spacePath + '/record/CollectionBlock?kind=call&id=' + (${idExpr}) + '&call=' + (${idExpr})${drawer ? ` + '&drawer=' + (${drawer})` : ''}`;
+export const callPath = (idExpr: string): string =>
+  `navigation.spacePath + '/record/CollectionBlock?kind=call&id=' + (${idExpr}) + '&call=' + (${idExpr})`;
 
 /**
- * A call's canvas, by the call's id — for a call that has ended as well as one running: the canvas page
- * (`CALL_CANVAS_PATH`) with the query `callCanvasQuery` says. `canvas=call` says which canvas; `call` (the
- * parameter every call-reading part already follows) says which call.
+ * The panes of a call's page, in the order they are drawn: the transcript, then the canvas, then the
+ * interpretation — so the interpretation is always directly beside the canvas it works on. Each is a toggle
+ * (the tree's rows under the call, the bar's buttons); the ones on are in the address as `?panes=` as a
+ * comma-separated list (`panes=canvas,interpretation`).
  */
-export const CALL_CANVAS_PATH = `navigation.spacePath + '/canvas'`;
+export const CALL_PANES = ['transcript', 'canvas', 'interpretation'] as const;
+export type CallPane = (typeof CALL_PANES)[number];
 
-/** The navigation options for `CALL_CANVAS_PATH`: a query object, so the id is encoded (`urn:call:a+b` stays itself). */
-export const callCanvasQuery = (idExpr: string): string => `{ query: { canvas: 'call', call: ${idExpr} } }`;
+const PANE_ORDER = `[${CALL_PANES.map((p) => `'${p}'`).join(', ')}]`;
+
+/**
+ * The panes that are on, in order, as a list: the ones the address names (`paramExpr`, the text of
+ * `?panes=`), else a call's own default — the canvas and the interpretation, with the transcript too while the
+ * call is live (`liveExpr`, truthy while it is).
+ */
+export const panesOn = (paramExpr: string, liveExpr: string): string =>
+  `[split(${paramExpr}, ',').filter(s, s != '')].map(l, count(l) > 0 ? l : (${liveExpr}) ? ${PANE_ORDER} : ['canvas', 'interpretation'])[0]`;
+
+/**
+ * The text `?panes=` takes after `pane` is pressed, given the list that is on now (`onExpr`): that pane
+ * flipped, the rest as they were, in the fixed order. At least one stays on: pressing the last one on
+ * changes nothing.
+ */
+export const panesToggled = (onExpr: string, paneExpr: string): string =>
+  `[${onExpr}].map(cur, [${PANE_ORDER}.filter(p, p == (${paneExpr}) ? !(p in cur) : (p in cur))].map(next, join(count(next) > 0 ? next : cur, ','))[0])[0]`;
 
 /** A person's address: their profile, drawn as the view. */
 export const personPath = (didExpr: string): string => `navigation.spacePath + '/person?did=' + (${didExpr})`;
@@ -227,10 +244,10 @@ export const SELECTED_EXPR = [
   // chosen as well. The graph of every flow and shape lights the bundle row it shows.
   `: ${DNA_SHOWN} ? [${DNA_AT}].map(a, a == 'all' ? 'bundle|' + ${BUNDLE_AT} : startsWith(a, 'policy|') ? 'dnaprop|' + a : startsWith(a, 'model|') ? 'dna|model|' + split(a, '|')[1] : 'dnakind|' + a)[0]`,
   // On the canvas, the record chosen there lights its Knowledge row, else a made canvas its own row, else the space's.
-  `: (${IN_CANVAS}) ? (navigation.params.card ? 'item|' + navigation.params.cardType + '|' + navigation.params.card : navigation.params.canvas == 'call' && navigation.params.call ? 'callpart|' + navigation.params.call + '|canvas' : navigation.params.canvas && !(navigation.params.canvas in ['space', 'call']) ? 'canvas|' + navigation.params.canvas : 'knowledge|root')`,
+  `: (${IN_CANVAS}) ? (navigation.params.card ? 'item|' + navigation.params.cardType + '|' + navigation.params.card : navigation.params.canvas && !(navigation.params.canvas in ['space', 'call']) ? 'canvas|' + navigation.params.canvas : 'knowledge|root')`,
   `: navigation.params.card && ${INSPECTED_DNA} ? 'dna|model|' + navigation.params.cardType`,
-  // A call's page lights the call's row, or its Transcript or Interpretation row while that drawer is open.
-  `: (${PAGE_EXPR}) == 'record' ? (navigation.params.drawer in ['transcript', 'interpretation'] ? 'callpart|' + navigation.params.id + '|' + navigation.params.drawer : 'call|' + navigation.params.id)`,
+  // A call's page lights the call's row; its panes' rows are switches, lit apart from it (`pressed`).
+  `: (${PAGE_EXPR}) == 'record' ? 'call|' + navigation.params.id`,
   // A flow's page lights the flow's row under Social DNA, with one of its records open too.
   `: (${PAGE_EXPR}) == 'workflows' ? 'workflow|' + navigation.params.flow`,
   `: (${PAGE_EXPR}) in [${GROUP_PAGES.map((p) => `'${p}'`).join(', ')}] ? 'group|' + (${PAGE_EXPR})`,

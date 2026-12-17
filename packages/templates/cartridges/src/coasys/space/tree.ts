@@ -35,6 +35,9 @@ import {
   IN_CANVAS,
   INSPECTOR_PANEL,
   MADE_CANVASES,
+  PAGE_EXPR,
+  panesOn,
+  panesToggled,
   ROW_ID,
   SELECTED_EXPR,
   showDna,
@@ -358,13 +361,15 @@ const callPeople: SchemaNode = peopleTooltip({
 });
 
 /**
- * What a call holds, a row each under it: the transcript and the interpretation open the call's page with
- * that drawer open; the canvas opens the call's canvas, which an ended call has too. `callpart|<id>|<part>`.
+ * What a call holds, a row each under it, in the order the call's page draws them. Each is a switch for one
+ * pane of that page (`callpart|<id>|<part>`): lit while the call's page is open with that pane on. The
+ * page's own default (`panesOn`) is read from the address, so a choice kept on this device but not in the
+ * address is not shown here.
  */
 const CALL_PARTS = [
   ['transcript', 'Transcript', 'waveform'],
-  ['interpretation', 'Interpretation', 'sparkle'],
   ['canvas', 'Canvas', 'squares-four'],
+  ['interpretation', 'Interpretation', 'sparkle'],
 ] as const;
 
 const calls = group(
@@ -388,7 +393,15 @@ const calls = group(
           onOpenChange: { $toggleLocalIn: 'openRows', value: { $: "'call|' + call.id" } },
           expandable: true,
           children: CALL_PARTS.map(([part, label, icon]) =>
-            treeRow({ nested: true, value: { $: `'callpart|' + call.id + '|${part}'` }, label, icon }),
+            treeRow({
+              nested: true,
+              value: { $: `'callpart|' + call.id + '|${part}'` },
+              label,
+              icon,
+              pressed: {
+                $: `(${PAGE_EXPR}) == 'record' && navigation.params.id == call.id && '${part}' in (${panesOn("navigation.params.panes ?? ''", LIVE)})`,
+              },
+            }),
           ),
           badge: {
             type: '$if',
@@ -880,13 +893,14 @@ const shutOnPhone = closeWhenCompact(
 );
 
 /**
- * Where a call's part row goes (`callpart|<id>|<part>`): the canvas of that call, or the call's page with
- * the part's drawer open (`?drawer=`).
+ * Where a call's part row goes (`callpart|<id>|<part>`): the call's page with that pane flipped. A row is a
+ * switch, not a place: on the call's page it flips the pane in the address (`?panes=`); from anywhere else it
+ * opens the call showing its default panes with that one flipped.
  */
 const CALL_PART_PAGE = [
-  "[split(event.detail.value, '|')].map(v, v[2] == 'canvas'",
-  "? { path: navigation.spacePath + '/canvas', query: { canvas: 'call', call: v[1] } }",
-  ": { path: navigation.spacePath + '/record/CollectionBlock', query: { kind: 'call', id: v[1], call: v[1], drawer: v[2] } })[0]",
+  `[split(event.detail.value, '|')].map(v, [(${PAGE_EXPR}) == 'record' && navigation.params.id == v[1]]`,
+  `.map(here, [${panesOn(`here ? (navigation.params.panes ?? '') : ''`, 'find(modules.call.liveCalls, { recordId: v[1] })')}]`,
+  `.map(cur, { path: navigation.spacePath + '/record/CollectionBlock', query: { kind: 'call', id: v[1], call: v[1], panes: ${panesToggled('cur', 'v[2]')} } })[0])[0])[0]`,
 ].join(' ');
 
 /**

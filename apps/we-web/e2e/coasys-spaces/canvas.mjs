@@ -53,23 +53,44 @@ export const openCallPage = async (page, name = 'Call Live') => {
 };
 
 /**
- * One of the call page's side drawers, by the label on the header's button: "Transcript" or
- * "Interpretation". Opened unless it is open already. Only someone in the call has the Transcript
- * button. The button's label is its name, and its open state is `aria-expanded`.
+ * One pane of the call page, by the switch in its bar: "Transcript", "Canvas" or "Interpretation". Switched on
+ * unless it is on already; the switch's state is `aria-pressed`. A call opens with the Canvas and Interpretation
+ * on, and the Transcript too while it is live.
  */
-export async function openDrawer(page, label) {
-  const button = page.getByRole('button', { name: new RegExp(`^${label}\\b`) }).first();
+export async function showPane(page, label) {
+  const name = new RegExp(`^${label}\\b`);
+  const button = page.getByRole('button', { name }).first();
   await button.waitFor({ timeout: 60_000 });
-  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+  if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+  await page.getByRole('button', { name, pressed: true }).first().waitFor({ timeout: 30_000 });
 }
 
 /**
- * A call's canvas, opened by the call page's "Canvas" button (the call's own row in the tree has a Canvas
- * row too; an ended call has both). Everything extracted from the call is drawn there.
+ * A call's canvas, a pane of the call's page: its switch is on, and the graph is drawn. Everything extracted
+ * from the call is drawn there.
  */
 export async function showThisCall(page) {
-  await page.getByRole('button', { name: 'Canvas', exact: true }).first().click();
-  await page.waitForURL(/[?&]canvas=call\b/, { timeout: 30_000 });
+  await showPane(page, 'Canvas');
+  await page.locator('.we-graph').first().waitFor({ timeout: 30_000 });
+}
+
+/**
+ * Accepts a find from the Interpretation pane, the one beside the canvas: its own "Accept" button, in the
+ * card of the suggestion with this title. Returns where the pane's button was, so a caller can say the pane
+ * is beside the canvas and not over it.
+ */
+export async function acceptInPane(page, title) {
+  const canvas = await page.locator('.we-graph').first().boundingBox();
+  const card = page
+    .locator('*')
+    .filter({ has: page.getByText(title, { exact: true }) })
+    .filter({ has: page.getByRole('button', { name: 'Accept', exact: true }) })
+    .last();
+  const accept = card.getByRole('button', { name: 'Accept', exact: true }).first();
+  await accept.waitFor({ timeout: 30_000 });
+  const box = await accept.boundingBox();
+  await accept.click();
+  return { canvas, accept: box };
 }
 
 /** The canvas's "Fit to view" button: a card can lie under the sidebar until the view is framed on them all. */
@@ -79,13 +100,18 @@ export const fitView = (page) => page.locator('[title="Fit to view"], [aria-labe
  * A picture of the page for the review, when `COASYS_SPACES_SHOTS` names a folder. 1280 wide. Nothing
  * asserts on it and nothing is written without the variable.
  */
-export async function shoot(page, name) {
+export async function shoot(page, name, width = 1280) {
   const dir = process.env.COASYS_SPACES_SHOTS;
   if (!dir) return;
-  const height = page.viewportSize()?.height ?? 860;
-  await page.setViewportSize({ width: 1280, height });
+  const before = page.viewportSize() ?? { width, height: 860 };
+  await page.setViewportSize({ width, height: before.height });
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${dir}/${name}.png` });
+  // The window goes back to what it was, so the steps after a picture are measured in the same window.
+  if (before.width !== width) {
+    await page.setViewportSize(before);
+    await page.waitForTimeout(400);
+  }
 }
 
 /**
