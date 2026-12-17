@@ -1281,6 +1281,12 @@
       "group": "space-admin",
       "kind": "action"
     },
+    "spaceStore.missingFromKit": {
+      "wiring": true
+    },
+    "spaceStore.addKit": {
+      "wiring": true
+    },
     "spaceStore.removeSpace": {
       "group": "space-admin",
       "kind": "action",
@@ -2798,6 +2804,19 @@
       "kind": "state"
     },
     "bundleStore.setMakeLook": {
+      "group": "library",
+      "kind": "action",
+      "ambient": true
+    },
+    "bundleStore.kitAdds": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.addKit": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.setAddKit": {
       "group": "library",
       "kind": "action",
       "ambient": true
