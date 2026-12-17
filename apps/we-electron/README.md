@@ -76,7 +76,7 @@ This launcher can embed external apps (like Flux) via iframe. The embedded apps 
 
 **HTTP Servers:** In production, both the launcher and embedded apps are served via Express:
 
-- Launcher: `http://localhost:9080`
+- Launcher: `http://localhost:9080` (production; staging 9081, development 9082)
 - Embedded apps: one port each, counting up from the seed's `electron.basePort` (8080 by default)
 - This avoids cross-origin issues between iframe and parent
 

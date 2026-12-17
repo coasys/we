@@ -103,7 +103,9 @@ On Linux the webview keeps its data (local storage, IndexedDB, cookies) in
 the new folder exists already, the app changes neither folder. Nothing else moves, because the
 identifier names nothing else: the executor's data is at `ad4m.dataPath`, and the custody service
 keeps the master key in `<data dir>/coasys/custody` and in keychain items with constant names (a production
-build: `<data dir>/coasys-production/custody` and items named `production:…`; the network is `seed_runtime::NETWORK`).
+build: `<data dir>/coasys-production/custody` and items named `production:…`; a development build:
+`<data dir>/coasys-dev/custody` and items named `development:…`; the network is `seed_runtime::NETWORK`,
+parsed by the `ad4m-custody` crate the app is pinned to, which knows `development` from the ad4m revision that adds it).
 
 ## The identity: custody and the identity window
 

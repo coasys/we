@@ -206,6 +206,21 @@ const seedNetwork = (() => {
     return undefined;
   }
 })();
+/**
+ * The port the packaged app serves its UI on, from `seed-runtime.json` (`launcherPort`, per network:
+ * production 9080, staging 9081, development 9082). The address is also the renderer's localStorage
+ * origin, so two networks' apps on one machine need two ports. Every build writes the file, so only
+ * a broken build lacks it; that build takes development's port, never production's.
+ */
+const launcherPort = (() => {
+  try {
+    const port = JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).launcherPort;
+    if (Number.isInteger(port) && port > 0 && port < 65536) return port;
+  } catch {
+    // Generated file missing or unreadable — fall through to development's port.
+  }
+  return 9082;
+})();
 const seedProductName = (() => {
   try {
     return JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).productName;
@@ -672,11 +687,11 @@ function startAppServer() {
   // Setup seed-based app servers (Flux, Playground, etc.)
   setupSeedServers();
 
-  // Setup launcher (WE app itself) on port 9080
+  // Setup launcher (WE app itself) on this network's port
   const launcherDir = rendererDir();
 
   if (existsSync(launcherDir)) {
-    console.log('📦 Starting WE launcher server on http://localhost:9080');
+    console.log(`📦 Starting WE launcher server on http://localhost:${launcherPort}`);
     console.log('   Serving from:', launcherDir);
 
     const launcherApp = express();
@@ -699,8 +714,15 @@ function startAppServer() {
       res.sendFile('index.html', { root: launcherDir });
     });
 
-    launcherApp.listen(9080, () => {
-      console.log('   ✓ WE launcher listening on port 9080\n');
+    const server = launcherApp.listen(launcherPort, () => {
+      console.log(`   ✓ WE launcher listening on port ${launcherPort}\n`);
+    });
+    // Without a handler a taken port ends in an uncaught exception and no hint of which port.
+    server.on('error', (error) => {
+      console.error(
+        `[we] the launcher could not listen on port ${launcherPort} (${error.code ?? error.message}): ` +
+          'another copy of this network’s app, or another program, holds it. The window will not load.',
+      );
     });
   } else {
     console.warn('⚠️  WE launcher directory not found at:', launcherDir);
@@ -732,7 +754,7 @@ function policyOptions() {
       // The same safe reading: no servers known, none trusted.
     }
   }
-  return { appUrl: appUrl(), seedPorts, development, appDevServers };
+  return { appUrl: appUrl(), seedPorts, launcherPort, development, appDevServers };
 }
 
 const trusted = (url) => isTrusted(url, trustedOrigins(policyOptions()));
@@ -974,7 +996,7 @@ function contentSecurityPolicy(dev) {
  * over HTTP rather than file:// so it shares a protocol with the app iframes.
  */
 function appUrl() {
-  return process.env.VITE_DEV_SERVER_URL || 'http://localhost:9080';
+  return process.env.VITE_DEV_SERVER_URL || `http://localhost:${launcherPort}`;
 }
 
 /**

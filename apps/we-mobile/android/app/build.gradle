@@ -98,8 +98,8 @@ android {
         // would receive a person's data.
         debug {
             applicationIdSuffix '.debug'
-            resValue "string", "app_name", resourceText("${seeded.appName} Dev")
-            resValue "string", "title_activity_main", resourceText("${seeded.appName} Dev")
+            resValue "string", "app_name", resourceText("${seeded.appName} Debug")
+            resValue "string", "title_activity_main", resourceText("${seeded.appName} Debug")
         }
         release {
             signingConfig signingConfigs.release
