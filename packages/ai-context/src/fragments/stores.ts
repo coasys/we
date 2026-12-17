@@ -1325,7 +1325,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   },
   sessionStore: {
     state: {
-      client: 'the backend client handle | undefined',
       bootState: "string — 'initialising' | 'login' | 'createAgent' | 'finishing' | 'ready' | 'error'",
       signInStep:
         "string — which step of signing in the screen is on: 'switching' | 'setUpAi' | 'settingUp' | 'starting' | 'preparing' | 'unlock' | 'create' | 'failed' | 'ready'. One answer, in that order of precedence — a sign-in screen draws the step this names rather than working it out from bootState and the account flags",

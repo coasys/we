@@ -235,9 +235,6 @@
     "sessionStore.serverUrl": {
       "wiring": true
     },
-    "sessionStore.client": {
-      "wiring": true
-    },
     "sessionStore.agentSession": {
       "wiring": true
     },

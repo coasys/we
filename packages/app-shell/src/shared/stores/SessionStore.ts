@@ -1,7 +1,7 @@
 /**
  * SessionStore — the connection to the backend and the authenticated identity.
  *
- * Owns: the client handle, connection details (port/token/url), boot state, login/logout, and
+ * Owns: the backend's ports, connection details (port/token/url), boot state, login/logout, and
  * `me` (the agent's identity). Everything downstream — datasets, spaces, profiles — depends on
  * this store; it depends on nothing but the host-supplied backend connector.
  *
@@ -101,11 +101,9 @@ export interface SessionStore {
   /** Set when `createAgent` failed; carries the backend's message for display. */
   createAgentError: Accessor<string>;
   createAgentLoading: Accessor<boolean>;
-  /** The backend client, opaque to the shell — handed to adapter helpers, never inspected. */
-  client: Accessor<unknown>;
-  /** The agent-session port over that client. Null until connected. */
+  /** The agent-session port. Null until connected. */
   agentSession: Accessor<AgentSessionPort | null>;
-  /** The dataset-lifecycle port over that client. Null until connected. */
+  /** The dataset-lifecycle port. Null until connected. */
   lifecycle: Accessor<DatasetLifecyclePort | null>;
   /** The full port bundle the connector supplied. Null until connected. */
   backendPorts: Accessor<BackendPorts | null>;
@@ -287,7 +285,7 @@ export interface SessionStore {
    * Start the whole boot again, from the failure screen.
    *
    * A reload rather than a second `initialise()`: a failed boot can have got anywhere before it
-   * threw — a client set but no ports, a connect UI already mounted — and re-entering over that
+   * threw — a host recorded but no ports, a connect UI already mounted — and re-entering over that
    * would produce a second attempt racing the remains of the first. Reloading is the one way to
    * retry that is the same on every host and leaves nothing behind.
    */
@@ -383,7 +381,6 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
 
   // Set for the duration of a first run, so markReady() lands on 'finishing' instead of 'ready'.
   let settingUp = false;
-  const [client, setClient] = flag<unknown>(undefined);
   const [agentSession, setAgentSession] = flag<AgentSessionPort | null>(null);
   const [lifecycle, setLifecycle] = flag<DatasetLifecyclePort | null>(null);
   const [me, setMe] = flag<SessionIdentity | undefined>(undefined);
@@ -540,7 +537,6 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       // acquisition, settling delays) — the shell receives a ready backend and runs the session
       // state machine over it.
       const {
-        client: c,
         ports,
         connection,
         disconnect,
@@ -557,7 +553,6 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       setHost(hostInfo);
       setHostAccount(account);
       setIsGuest(guest === true);
-      setClient(c);
       setHosted(isHosted === true);
       hostedAccount.attach(ports.credits, isHosted === true);
       setBackendPorts(ports);
@@ -866,7 +861,6 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     loginLoading,
     createAgentError,
     createAgentLoading,
-    client,
     agentSession,
     lifecycle,
     backendPorts,

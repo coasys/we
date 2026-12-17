@@ -400,7 +400,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     token: WIRING,
     port: WIRING,
     serverUrl: WIRING,
-    client: WIRING,
     agentSession: WIRING,
     lifecycle: WIRING,
     backendPorts: WIRING,
