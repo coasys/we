@@ -274,7 +274,9 @@ export const crossings: Block = {
 
 // --------------------------------------------------------------------------------- coming
 
-const NEXT = 'local.events.find(e, (e.endDate ?? e.startDate) >= iso(time(today())))';
+// An event with no end date may hold an empty one rather than none — `endDate` defaults to '' in the
+// model — so `??` never reached the start and such an event never counted as coming.
+const NEXT = 'local.events.find(e, (e.endDate ? e.endDate : e.startDate) >= iso(time(today())))';
 const COMING = `distinct(local.going.filter(g, g.node == ${NEXT}.id).map(g, g.agent))`;
 const I_AM = `(${ME} in ${COMING})`;
 
