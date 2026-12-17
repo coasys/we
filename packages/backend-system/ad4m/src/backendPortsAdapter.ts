@@ -41,6 +41,7 @@ import { installCallerIds } from './callerIds';
 import { createAd4mCallPort } from './callPort';
 import { installContainmentPredicate } from './containment';
 import { Space } from './entities';
+import { createAd4mHostingPort } from './hostingPort';
 import { createAd4mHostPort } from './hostPort';
 import { type Ad4mCustodyHost, type Ad4mServing, createAd4mIdentityPort } from './identityPort';
 import { createAd4mInterpretationPort } from './interpretationAdapter';
@@ -345,6 +346,8 @@ export function createAd4mBackendPorts(
     persons: createAd4mPersonPort(backendClient),
     // The agent's own key, so what this person exports is signed and checks on any host.
     signer: createAd4mSignerPort(backendClient as Ad4mClient),
+    // This device's listing in the hosting index: the device's own executor signs in to the index.
+    hosting: createAd4mHostingPort(options.identityClient ?? backendClient),
     // The tenant half signs in to a host with this computer's own executor, which only the desktop
     // (the custody service's computer) may ask: a phone signs in with its own key, not through here.
     ...(options.custody ? { hosts: createAd4mHostPort((options.identityClient ?? backendClient) as Ad4mClient) } : {}),

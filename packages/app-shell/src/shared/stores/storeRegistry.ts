@@ -23,6 +23,7 @@ import type { DatasetStore } from './DatasetStore';
 import type { DeviceStore } from './DeviceStore';
 import type { EditorStore } from './EditorStore';
 import type { HistoryStore } from './HistoryStore';
+import type { HostingStore } from './HostingStore';
 import type { HostStore } from './HostStore';
 import type { IdentityStore } from './IdentityStore';
 import type { InterpretationStore } from './InterpretationStore';
@@ -74,6 +75,7 @@ export interface StoreRegistry {
   files: FileTable;
   historyStore: HistoryStore;
   hostStore: HostStore;
+  hostingStore: HostingStore;
   identityStore: IdentityStore;
   interpretationStore: InterpretationStore;
   /**

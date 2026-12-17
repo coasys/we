@@ -101,6 +101,7 @@ export const CAPABILITY_GROUPS = {
   keys: 'See your identity and its key log, and ask to make or change it — you confirm every change yourself',
   devices: 'See the devices that act as you, and ask to add or remove one — you confirm every change yourself',
   spaces: "See which spaces you're in",
+  hosting: 'Read the hosting index to find a host, and list or withdraw this device in it',
 } as const;
 
 export type CapabilityGroup = keyof typeof CAPABILITY_GROUPS;
@@ -180,6 +181,12 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
     the Default template's home page hold it as WE's own; a copy of one does not, and asks.
   */
   'spaces',
+  /*
+    Chrome and installed apps only, an app only where the person agreed at install. Listing a device
+    tells the hosting index where it is and who runs it, and reading the index is a request to the
+    platform that a community's template could make on every page view, so no space template names it.
+  */
+  'hosting',
 ];
 
 /**
@@ -1887,6 +1894,43 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   },
 
   /*
+    Reading the index is a request to the platform, so `loadHosts` is not ambient: it runs from a
+    press ("Add a cloud device", "Try again"), never because a screen mounted. Choosing a host only
+    records the choice for the flow that joins it.
+  */
+  hostingStore: {
+    hosts: state('hosting'),
+    hostListState: state('hosting'),
+    hostListError: state('hosting'),
+    address: state('hosting'),
+    addressProblem: state('hosting'),
+    chosen: state('hosting'),
+    available: state('hosting'),
+    loaded: WIRING,
+    error: state('hosting'),
+    // Read by the store's own tests and other hosts; the page gates on `noOperator` and `notAllowed`.
+    canOffer: WIRING,
+    notAllowed: state('hosting'),
+    noOperator: state('hosting'),
+    indexError: state('hosting'),
+    listing: state('hosting'),
+    isListed: state('hosting'),
+    draft: state('hosting'),
+    problem: state('hosting'),
+    publishing: state('hosting'),
+    withdrawing: state('hosting'),
+    loadHosts: action('hosting'),
+    setAddress: ambient('hosting'),
+    choose: ambient('hosting'),
+    chooseAddress: ambient('hosting'),
+    clearChoice: ambient('hosting'),
+    setDraftField: ambient('hosting'),
+    refresh: WIRING,
+    publish: action('hosting'),
+    withdraw: action('hosting'),
+  },
+
+  /*
     A workflow's records and moves are the community's content, so reading them and asking for a move are
     `content`; templates read them as the `workflows` contract. Which workflow a page shows, and the draft
     of one being written, are the page's own state. Writing a workflow — saving, removing — changes the
@@ -2463,6 +2507,35 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'createInvite',
       'revokeInvite',
       'removePerson',
+    ],
+  },
+  'weApp.hosting': {
+    hostingStore: [
+      'hosts',
+      'hostListState',
+      'hostListError',
+      'address',
+      'addressProblem',
+      'chosen',
+      'available',
+      'error',
+      'notAllowed',
+      'noOperator',
+      'indexError',
+      'listing',
+      'isListed',
+      'draft',
+      'problem',
+      'publishing',
+      'withdrawing',
+      'loadHosts',
+      'setAddress',
+      'choose',
+      'chooseAddress',
+      'clearChoice',
+      'setDraftField',
+      'publish',
+      'withdraw',
     ],
   },
   'weApp.editor': {

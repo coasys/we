@@ -62,6 +62,7 @@ import { createDeviceStore } from './stores/DeviceStore';
 import { createEditorStore } from './stores/EditorStore';
 import { createEditTarget } from './stores/editTarget';
 import { createHistoryStore } from './stores/HistoryStore';
+import { createHostingStore } from './stores/HostingStore';
 import { createHostStore } from './stores/HostStore';
 import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
@@ -216,6 +217,13 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   const identityStore = createIdentityStore({ reactivity, platform, sessionStore });
   const deviceStore = createDeviceStore({ reactivity, toasts, sessionStore, identityStore });
   const hostStore = createHostStore({ reactivity, platform, sessionStore, identityStore });
+  // Reads the backend's hosting port and the platform API the seed names: it needs only the session.
+  const hostingStore = createHostingStore({
+    reactivity,
+    sessionStore,
+    deviceStore,
+    platformApiUrl: getSeed().platformApiUrl,
+  });
   const { store: datasetStore, lends: datasetLends } = createDatasetStore({
     reactivity,
     firstScreen,
@@ -804,6 +812,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     files,
     historyStore,
     hostStore,
+    hostingStore,
     identityStore,
     interpretationStore,
     layoutStore,
