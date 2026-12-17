@@ -25,6 +25,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createInMemoryBackendPorts } from '../src/lifecycle';
+import { createInMemoryWorkflowPort } from '../src/workflows';
 
 const ALICE = 'did:test:alice';
 const BOB = 'did:test:bob';
@@ -613,5 +614,16 @@ describe('in-memory workflows: runs opened apart from records', () => {
     ).toContain(
       '"Retitle" opens a run for each invocation of an operation needing agreement, which this backend cannot do.',
     );
+  });
+});
+
+describe('acting as another member', () => {
+  it('casts their vote, and leaves who is signed in alone', async () => {
+    const own = createInMemoryWorkflowPort(() => ALICE);
+    await own.install(dataset, WORKFLOW);
+    await own.start(dataset, 'Tasks', task, { at: 'doing' });
+    await own.as(BOB, (p) => p.move(dataset, 'Tasks', task, 'done'));
+    expect(await own.move(dataset, 'Tasks', task, 'done')).toMatchObject({ outcome: 'moved', state: 'done' });
+    expect((await own.history(dataset, 'Tasks', task))[0].approvers).toEqual([BOB, ALICE]);
   });
 });

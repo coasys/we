@@ -109,6 +109,16 @@ describe('a space saved as an app', () => {
     });
   });
 
+  it('keeps a record’s own page, naming the section by the id it is exported under', () => {
+    const recordViews = { Item: 'Map_of_tools', Note: 'cards' };
+    const exported = spaceToBundle({
+      ...facts,
+      template: { ...template, meta: { ...template.meta, recordViews } } as TemplateSchema,
+    });
+    const own = exported.bundle?.templates?.find((piece) => piece.id === 'space');
+    expect(own?.meta.recordViews).toEqual({ Item: 'view-1', Note: 'cards' });
+  });
+
   it('says what does not travel: a built-in layout, and rules of the space’s own', () => {
     const exported = spaceToBundle({ ...facts, template: undefined, policy: null });
     if (!exported.bundle) throw new Error(exported.problems.join(' '));

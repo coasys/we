@@ -4,7 +4,7 @@
  * installed since, each under its declarer's namespace. What an install compares a template's entries
  * with, and what the editor and the assistant fill a template's lists from.
  */
-import { bundleNamespace, moduleNamespace, operationIri } from '@we/backend-shared';
+import { bundleNamespace, moduleNamespace, operationIri, workflowIri } from '@we/backend-shared';
 import { listOperations } from '@we/entities';
 import { contextData, hostNames, mergeNameSources, type NameSources } from '@we/schema-shared';
 
@@ -40,4 +40,13 @@ export function spaceTypeNames(
     if (iri) recordTypes[shape.name] = iri;
   }
   return { recordTypes };
+}
+
+/**
+ * The flows a space has, by name. A flow has no identity beyond its name within its space, unlike a
+ * type, so each is listed as this space's own: enough for a template to say it needs the flow, and
+ * for a host it is taken to to see that it lacks it.
+ */
+export function spaceFlowNames(flows: readonly { name: string }[]): Partial<NameSources> {
+  return { workflows: Object.fromEntries(flows.map((flow) => [flow.name, workflowIri('we://space/', flow.name)])) };
 }

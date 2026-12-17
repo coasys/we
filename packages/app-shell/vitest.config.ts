@@ -30,6 +30,7 @@ const STORE_TESTS = [
   'tests/editTarget.test.ts',
   'tests/followLive.test.ts',
   'tests/identityStore.test.ts',
+  'tests/inboxStore.test.ts',
   'tests/interpretationExtraction.test.ts',
   'tests/interpretationStore.test.ts',
   'tests/keyedSignals.test.ts',
@@ -159,6 +160,7 @@ const SOLID_TESTS = [
   'tests/threadDepth.test.tsx',
   // A record form held in a template's locals, drawn through the real renderer and catalog functions.
   'tests/heldRecordForm.test.tsx',
+  'tests/recordFormPicture.test.tsx',
   // A workflow being written, held in the Workflows page's locals and drawn through the real renderer.
   'tests/workflowEditor.test.tsx',
   // A space's calendar drawn through the real renderer, bounded by a clock's range in view.

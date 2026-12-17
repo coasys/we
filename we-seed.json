@@ -11,7 +11,7 @@
     "icon": "packages/templates/cartridges/src/coasys/assets/icon.svg"
   },
   "bundles": ["coasys", "project-management"],
-  "examples": ["field-notes", "shared-ground", "hollyhock", "arkhive"],
+  "examples": ["everyday", "field-notes", "shared-ground", "hollyhock", "arkhive", "slackwater", "larch"],
   "contentSecurity": {
     "images": ["https://coasys.org"],
     "media": ["https://coasys.org"]
@@ -318,7 +318,7 @@
             "kind": "board",
             "mode": "feed",
             "title": "Everything",
-            "gathers": ["$root"]
+            "gathers": "$root"
           },
           "in": "$root"
         },

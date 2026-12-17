@@ -737,6 +737,25 @@ describe('the Coasys cartridge', () => {
     expect(Object.keys(coasysTheme.overrides)).toEqual(expect.arrayContaining(['light', 'dark']));
   });
 
+  it('names its own pieces by the ids they have in the bundle', () => {
+    for (const { cartridge } of examples) {
+      const bundle = toBundle(cartridge);
+      const templates = new Set(bundle.templates?.map((t) => t.id));
+      const themes = new Set(bundleThemes(bundle).map((t) => t.id));
+      for (const template of bundle.templates ?? []) {
+        for (const view of Object.values(template.meta.recordViews ?? {})) {
+          if (typeof view === 'string') expect(templates, `${cartridge.id} record view`).toContain(view);
+        }
+      }
+      for (const { settings } of bundle.starters ?? []) {
+        if (settings?.defaultTemplateId) expect(templates).toContain(settings.defaultTemplateId);
+        if (settings?.defaultThemeId) expect(themes).toContain(settings.defaultThemeId);
+      }
+    }
+    const hollyhock = toBundle(examples.find((e) => e.cartridge.id === 'hollyhock')!.cartridge);
+    expect(hollyhock.templates?.[0].meta.recordViews).toMatchObject({ 'CollectionBlock:event': 'events' });
+  });
+
   it('leads with Glow and offers Coasys beside it, Glow carrying its font rather than fetching it', () => {
     const bundle = cartridgeBundles().find((b) => b.id === 'coasys')!;
     const themes = bundleThemes(bundle);

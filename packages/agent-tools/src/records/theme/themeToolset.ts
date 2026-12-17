@@ -20,6 +20,7 @@ import { parseOverrides, THEME_SCHEMA_VERSION, type ThemeOverrides, validateStru
 import { SPECIAL_SETTINGS, THEME_SETTINGS, themingReference } from '@we/themes/presets';
 
 import { type AgentTool, readArguments, type RecordInput, type RecordToolset, type ToolCall } from '../../core/toolset';
+import { namesKeptFile, withoutFiles } from '../../core/withoutFiles';
 
 export const THEME_READ = 'theme_read';
 export const THEME_UPDATE = 'theme_update';
@@ -81,10 +82,13 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 export function mergeOverrides(stored: ThemeOverrides, given: Record<string, unknown>): ThemeOverrides {
   const next: Record<string, unknown> = { ...stored };
   for (const [key, value] of Object.entries(given)) {
+    // A font read back as "a file, kept" and handed on with the rest says nothing new.
+    if (namesKeptFile(value) && !(NESTED.has(key) && isObject(value))) continue;
     if (value === null) delete next[key];
     else if (NESTED.has(key) && isObject(value) && isObject(next[key])) {
       const inner: Record<string, unknown> = { ...next[key] };
       for (const [k, v] of Object.entries(value)) {
+        if (namesKeptFile(v)) continue;
         if (v === null) delete inner[k];
         else inner[k] = v;
       }
@@ -151,7 +155,7 @@ const updateTool: AgentTool = {
 
 function read({ record }: ToolCall): string {
   const { name, version, overrides, css } = readRecord(record);
-  return JSON.stringify({ name, version, overrides, css });
+  return JSON.stringify(withoutFiles({ name, version, overrides, css }));
 }
 
 function update({ record, args }: ToolCall) {
@@ -193,6 +197,10 @@ function update({ record, args }: ToolCall) {
     if (removed.length) changed.push(`removed ${removed.join(', ')}`);
   }
 
+  if (typeof parsed.css === 'string' && namesKeptFile(parsed.css))
+    return {
+      text: 'Error: The CSS holds a file that was not written out when it was read, so it cannot be replaced from here. Change the settings instead.',
+    };
   if (typeof parsed.css === 'string') {
     const problem = cssProblem(parsed.css);
     if (problem) return { text: `Error: ${problem}` };

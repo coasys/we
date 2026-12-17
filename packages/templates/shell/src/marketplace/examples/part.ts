@@ -102,6 +102,8 @@ const drawn: SchemaNode = {
   type: 'TemplateRecordPreview',
   props: {
     schema: { $: 'part.schema' },
+    people: { $: 'part.people' },
+    space: { $: 'part.from' },
     layoutWidth: 0,
     maxHeight: 4000,
     fitContent: true,

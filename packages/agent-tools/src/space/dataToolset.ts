@@ -82,6 +82,8 @@ const isConversation = (name: string, row: Record<string, unknown> | null | unde
 const MAX_LIMIT = 50;
 const DEFAULT_LIMIT = 20;
 const MAX_FIELD = 400;
+/** How many of a space's people are named. */
+const PEOPLE_SHOWN = 40;
 
 /** What a registered entity class offers, as far as these tools use it. */
 interface RecordModel {
@@ -104,6 +106,41 @@ export const MODEL_FIELD_TYPES = [
 ] as const;
 export type ModelFieldType = (typeof MODEL_FIELD_TYPES)[number];
 
+/** The arguments of `define_model` and `extend_model` that say what a kind holds. */
+const MODEL_MEMBERS = {
+  properties: {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        name: {
+          type: 'string',
+          description: `Not ${RECORD_BASE_FIELDS.join(', ')}: every record has those already (say "writer" or "creator" rather than "author").`,
+        },
+        type: {
+          type: 'string',
+          enum: MODEL_FIELD_TYPES.slice(0, -1),
+          description: 'paragraph is long text; link is a web address; select is one of `options`.',
+        },
+        required: { type: 'boolean' },
+        options: { type: 'array', items: { type: 'string' }, description: 'For a select.' },
+      },
+      required: ['name', 'type'],
+    },
+  },
+  links: {
+    type: 'array',
+    description:
+      'Links to other kinds: { name: "location", to: "LocationBlock" } for where a record is, ' +
+      '{ name: "photo", to: "ImageBlock" } for a picture, or a kind of this space. many for a list.',
+    items: {
+      type: 'object',
+      properties: { name: { type: 'string' }, to: { type: 'string' }, many: { type: 'boolean' } },
+      required: ['name', 'to'],
+    },
+  },
+};
+
 export interface ModelDefinition {
   name: string;
   description?: string;
@@ -123,8 +160,12 @@ export interface DataToolsetOptions {
    * `define_model` adds is there for the next call of the same conversation.
    */
   models?: EntityManifestEntry[] | (() => EntityManifestEntry[]);
+  /** The kinds the features on in the space bring (a Poll), read and written like WE's own. */
+  featureModels?: () => EntityManifestEntry[];
   /** Define a new kind of record in the space, answering its name. Absent: the tool is not offered. */
   defineModel?: (definition: ModelDefinition) => Promise<string>;
+  /** Add fields and links to a kind the space defined, answering its name. Absent: not offered. */
+  extendModel?: (definition: ModelDefinition) => Promise<string>;
   /**
    * The `ModelRun` this conversation is, where the host keeps one. What the tools create then
    * carries it as `generatedBy`, and what they change on a record that already existed is kept as an
@@ -151,6 +192,8 @@ export interface DataToolsetOptions {
    * person's vote, so the tool asks them first. Absent: the tool is not offered.
    */
   moveRecord?: (workflow: string, record: string, move: { to: string }) => Promise<string>;
+  /** The people in the space, by id and name: whom a field holding a person may name. Absent: not told. */
+  people?: () => { id: string; name: string }[];
 }
 
 /** The host's way to run a declared operation, as far as these tools call it. */
@@ -186,9 +229,11 @@ const CREATED_THROUGH: Record<
   Involvement: {
     operation: 'core.setInvolvement',
     args: (fields, on) =>
-      on && str(fields.agent) && str(fields.kind)
-        ? { node: on, agent: fields.agent, kind: fields.kind, on: true }
-        : 'Error: An Involvement needs `on` (the record they are on) and `fields` { agent, kind }.',
+      Object.keys(fields).some((key) => key !== 'agent' && key !== 'kind')
+        ? 'Error: An Involvement is made from `fields` { agent, kind } alone. Set anything else on it, such as a note, with update_record once it is made.'
+        : on && str(fields.agent) && str(fields.kind)
+          ? { node: on, agent: fields.agent, kind: fields.kind, on: true }
+          : 'Error: An Involvement needs `on` (the record they are on) and `fields` { agent, kind }.',
   },
   // The space's vocabularies: a slug derived from the name, and refused when the space holds it.
   SignalType: named('core.createSignalType', 'A SignalType'),
@@ -224,6 +269,14 @@ const coreEntries = (() => {
     ));
 })();
 
+/**
+ * Links every record may have that are made another way: by `in`, `respondsTo`, a reaction or an
+ * involvement. Naming one among the fields would pass by what each of those does as well.
+ */
+const MADE_ELSEWHERE = new Set([...Object.keys(CORE_MANIFEST.entities.WeNode?.relations ?? {}), 'children']);
+/** A link `fields` may set: the record's own, from its own end. */
+const isSettable = (property: EntityManifestProperty) => !property.reverse && !MADE_ELSEWHERE.has(property.name);
+
 const isRelation = (property: EntityManifestProperty) => property.isCollection || property.type === 'uri';
 const str = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -241,10 +294,22 @@ function shown(value: unknown, relation: boolean): unknown {
   return value;
 }
 
+/** What a field held, as a write takes it back: a link as its id or ids, whatever was read with it. */
+function held(entry: EntityManifestEntry, field: string, value: unknown): unknown {
+  const property = entry.properties.find((p) => p.name === field);
+  if (!property || !isRelation(property)) return value ?? null;
+  const idOf = (v: unknown) => (typeof v === 'string' ? v : ((v as { id?: string } | null)?.id ?? null));
+  return property.isCollection ? (Array.isArray(value) ? value.map(idOf).filter(Boolean) : []) : idOf(value);
+}
+
 export function createDataToolset(options: DataToolsetOptions): SessionToolset {
   const { dataset } = options;
   const own = () => (typeof options.models === 'function' ? options.models() : (options.models ?? []));
-  const entries = () => [...coreEntries(), ...own()];
+  const features = () => {
+    const held = new Set([...coreEntries(), ...own()].map((e) => e.name));
+    return (options.featureModels?.() ?? []).filter((e) => !held.has(e.name));
+  };
+  const entries = () => [...coreEntries(), ...own(), ...features()];
   const entryOf = (name: string) => entries().find((e) => e.name === name);
 
   const unknownEntity = (name: string) =>
@@ -341,19 +406,40 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
       const lines = [`${name}${declared?.description ? ` — ${declared.description}` : ''}`];
       if (entry.interpretationHint) lines.push(entry.interpretationHint);
       for (const p of entry.properties) {
-        const options = declared?.properties[p.name]?.options;
+        const options = declared?.properties[p.name]?.options ?? p.options?.map((option) => option.value);
         lines.push(
           isRelation(p)
-            ? `- ${p.name}: ${p.isCollection ? 'many' : 'one'} ${p.relatedEntity || 'record'}${p.ordered ? ', in order' : ''}${p.reverse ? ' (read from the other end)' : ''}`
-            : `- ${p.name}: ${p.type}${p.required ? ', required' : ''}${options?.length ? ` — one of ${options.join(', ')}` : ''}`,
+            ? `- ${p.name}: ${p.isCollection ? 'many' : 'one'} ${p.relatedEntity || 'record'}${p.ordered ? ', in order' : ''}${
+                p.reverse
+                  ? ` (read from the other end${p.relatedEntity && p.reverseOf ? `: set \`${p.reverseOf}\` on the ${p.relatedEntity}` : ''})`
+                  : isSettable(p)
+                    ? p.isCollection
+                      ? ' (a link: set the whole list of ids)'
+                      : ' (a link: set its id)'
+                    : ''
+              }`
+            : `- ${p.name}: ${p.json ? 'a list or an object' : p.type}${p.required ? ', required' : ''}${options?.length ? ` — one of ${options.join(', ')}` : ''}${p.interpretationHint ? ` — ${p.interpretationHint}` : ''}`,
         );
       }
+      const through = CREATED_THROUGH[name] && getOperation(CREATED_THROUGH[name].operation)?.params;
+      if (through && !('node' in through))
+        lines.push(
+          `To make one, give create_record: ${Object.entries(through)
+            .map(([field, p]) => `${field} (${p.type}${p.required ? ', required' : ''})`)
+            .join(', ')}. Anything else, its slug among them, is worked out.`,
+        );
       return { text: lines.join('\n') };
     }
     const root = await spaceRoot();
+    const people = options.people?.().slice(0, PEOPLE_SHOWN) ?? [];
     const kinds = entries().map((e) => {
       const description = CORE_MANIFEST.entities[e.name]?.description;
-      return `- ${e.name}${description ? ` — ${description}` : own().some((m) => m.name === e.name) ? ' (this space’s own)' : ''}`;
+      const from = own().some((m) => m.name === e.name)
+        ? ' (this space’s own)'
+        : features().some((m) => m.name === e.name)
+          ? ' (from a feature that is on)'
+          : '';
+      return `- ${e.name}${description ? ` — ${description}` : from}`;
     });
     return {
       text: [
@@ -363,9 +449,17 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
         '- A collection (CollectionBlock) holds its children in order; `kind` says what it is: post, reply, feed, board, column…',
         '- A reply is a response to what it answers, never a child of anything. write_post with `respondsTo` makes one.',
         '- Something made in a collection is its child: `in` on create_record or write_post.',
+        '- A link a kind has of its own (a Project’s tasks, a Booking’s room) is a field: give the linked record’s id, or the list of ids, among `fields`.',
         '',
         'The kinds of record here (describe_space with `entity` for one’s fields):',
         ...kinds,
+        ...(people.length
+          ? [
+              '',
+              'The people here, for a field that holds a person:',
+              ...people.map((p) => `- ${JSON.stringify(p.name)}: ${p.id}`),
+            ]
+          : []),
       ].join('\n'),
     };
   };
@@ -416,7 +510,20 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
   };
 
   const fieldsProblem = (entry: EntityManifestEntry, fields: Record<string, unknown>) => {
-    const names = new Set(entry.properties.filter((p) => !isRelation(p)).map((p) => p.name));
+    for (const p of entry.properties) {
+      if (!(p.name in fields) || !isRelation(p)) continue;
+      if (p.reverse)
+        return (
+          `Error: \`${p.name}\` is read from the other end and is not set here: update the ` +
+          `${p.relatedEntity || 'record'} and put this record’s id in its ${p.reverseOf ? `\`${p.reverseOf}\`` : 'own link'}.`
+        );
+      if (!isSettable(p)) continue;
+      const value = fields[p.name];
+      const isId = (v: unknown) => typeof v === 'string' && !!v.trim();
+      if (p.isCollection ? !Array.isArray(value) || !value.every(isId) : value !== null && !isId(value))
+        return `Error: \`${p.name}\` links to ${p.isCollection ? 'several records: give a list of their ids' : 'one record: give its id'}${p.relatedEntity ? ` (${p.relatedEntity})` : ''}.`;
+    }
+    const names = new Set(entry.properties.filter((p) => !isRelation(p) || isSettable(p)).map((p) => p.name));
     const unknown = Object.keys(fields).filter((key) => !names.has(key));
     return unknown.length
       ? `Error: ${entry.name} has no field ${unknown.map((k) => `\`${k}\``).join(', ')}. Its fields: ${[...names].join(', ')}.`
@@ -450,6 +557,16 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     };
   };
 
+  /** What a new kind of involvement or reaction is named by in a template, which is worked out as it is made. */
+  const slugOf = async (name: string, id: string): Promise<string> => {
+    const [row] =
+      (await model(name)
+        ?.findAll(dataset, { where: { id } })
+        .catch(() => [])) ?? [];
+    const slug = (row as { slug?: unknown } | undefined)?.slug;
+    return typeof slug === 'string' && slug ? ` Its slug is \`${slug}\`, which is the \`kind\` a template names.` : '';
+  };
+
   /** A record whose creation has rules, made by the operation that holds them. */
   const createThrough = async (
     name: string,
@@ -464,7 +581,7 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
       // An operation answers with the id of what it made, or with the record.
       const id = typeof made === 'string' ? made : (made as { id?: unknown } | undefined)?.id;
       return typeof id === 'string'
-        ? { text: `Made a ${name}: ${id}.`, wrote: [{ entity: name, id, change: 'created' }] }
+        ? { text: `Made a ${name}: ${id}.${await slugOf(name, id)}`, wrote: [{ entity: name, id, change: 'created' }] }
         : { text: `Made a ${name}.` };
     } catch (error) {
       if (isOperationError(error)) return { text: `Error: The ${name} was not made: ${error.message}` };
@@ -492,7 +609,13 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
       if (isOperationError(error)) return { text: `Error: The ${name} was not changed: ${error.message}` };
       throw error;
     }
-    if (before) await recordAmendments(name, id, before, fields);
+    if (before)
+      await recordAmendments(
+        name,
+        id,
+        Object.fromEntries(Object.keys(fields).map((key) => [key, held(entry, key, before[key])])),
+        fields,
+      );
     return {
       text: `Changed ${name} ${id}: ${Object.keys(fields).join(', ')}.`,
       wrote: [
@@ -501,7 +624,7 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
           id,
           change: 'updated',
           ...(before
-            ? { before: Object.fromEntries(Object.keys(fields).map((key) => [key, before[key] ?? null])) }
+            ? { before: Object.fromEntries(Object.keys(fields).map((key) => [key, held(entry, key, before[key])])) }
             : {}),
         },
       ],
@@ -525,6 +648,12 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     const kind = str(args.kind) ?? (args.respondsTo ? 'reply' : 'post');
     const placed = placement(args);
     if (placed.error) return { text: placed.error };
+    // "poll" is a kind of record, not a kind of post: writing one here would say it was made and make something else.
+    const record = entries().find((e) => e.name.toLowerCase() === kind.toLowerCase());
+    if (record)
+      return {
+        text: `Error: A ${record.name} is a record of its own, not a post: make it with create_record and entity "${record.name}".`,
+      };
     const respondsTo = str(args.respondsTo);
     // With nowhere named, a post goes in the space's top-level collection, as the app's own does.
     const container = respondsTo ? undefined : (str(args.in) ?? ((await spaceRoot()).id || undefined));
@@ -537,18 +666,21 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
         ...(respondsTo ? { respondsTo } : {}),
         ...(options.run ? { generatedBy: options.run } : {}),
       });
-      return { text: `Wrote a ${kind}: ${id}.`, wrote: [{ entity: 'CollectionBlock', id, change: 'created' }] };
+      return {
+        text: `Wrote a ${kind}, a CollectionBlock: ${id}.`,
+        wrote: [{ entity: 'CollectionBlock', id, change: 'created' }],
+      };
     } catch (error) {
       if (isOperationError(error)) return { text: `Error: The post could not be written: ${error.message}` };
       throw error;
     }
   };
 
-  const defineModel = async (args: Record<string, unknown>): Promise<SessionAnswer> => {
-    const name = str(args.name);
-    if (!name || !/^[A-Z][A-Za-z0-9]*$/.test(name))
-      return { text: 'Error: `name` is the kind of record in PascalCase, e.g. "Sighting".' };
-    if (entryOf(name)) return { text: `Error: There is already a kind of record called ${name}.` };
+  /** The fields and links a definition names, or what is wrong with them. */
+  const membersOf = (
+    name: string,
+    args: Record<string, unknown>,
+  ): { definition: ModelDefinition; error?: undefined } | { error: string } => {
     const properties = Array.isArray(args.properties) ? args.properties : [];
     const fields = properties.flatMap((p) =>
       isObject(p) && str(p.name) && (MODEL_FIELD_TYPES as readonly string[]).includes(String(p.type))
@@ -564,31 +696,69 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     );
     if (fields.length !== properties.length)
       return {
-        text:
+        error:
           'Error: `properties` is a list of { name, type } with type one of ' +
           MODEL_FIELD_TYPES.slice(0, -1).join(', ') +
           '.',
       };
     const select = fields.find((f) => f.type === 'select' && !f.options?.length);
-    if (select) return { text: 'Error: ' + select.name + ' is a select: give its `options`.' };
+    if (select) return { error: 'Error: ' + select.name + ' is a select: give its `options`.' };
     const linkArgs = Array.isArray(args.links) ? args.links : [];
     const links = linkArgs.flatMap((l) =>
       isObject(l) && str(l.name) && str(l.to) ? [{ name: str(l.name)!, to: str(l.to)!, many: l.many === true }] : [],
     );
-    if (links.length !== linkArgs.length) return { text: 'Error: `links` is a list of { name, to, many? }.' };
+    if (links.length !== linkArgs.length) return { error: 'Error: `links` is a list of { name, to, many? }.' };
     const unknown = links.find((l) => l.to !== name && !entryOf(l.to));
-    if (unknown) return { text: unknownEntity(unknown.to) };
-    if (!fields.length && !links.length) return { text: 'Error: Give the kind at least one property or link.' };
-    const defined = await options.defineModel!({
-      name,
-      description: str(args.description),
-      properties: fields,
-      ...(links.length ? { links } : {}),
-    });
+    if (unknown) return { error: unknownEntity(unknown.to) };
+    if (!fields.length && !links.length) return { error: 'Error: Give the kind at least one property or link.' };
+    return {
+      definition: {
+        name,
+        description: str(args.description),
+        properties: fields,
+        ...(links.length ? { links } : {}),
+      },
+    };
+  };
+
+  const defineModel = async (args: Record<string, unknown>): Promise<SessionAnswer> => {
+    const name = str(args.name);
+    if (!name || !/^[A-Z][A-Za-z0-9]*$/.test(name))
+      return { text: 'Error: `name` is the kind of record in PascalCase, e.g. "Sighting".' };
+    if (entryOf(name))
+      return {
+        text:
+          `Error: There is already a kind of record called ${name}.` +
+          (options.extendModel && own().some((e) => e.name === name) ? ' Add to it with extend_model.' : ''),
+      };
+    const members = membersOf(name, args);
+    if (members.error !== undefined) return { text: members.error };
+    const defined = await options.defineModel!(members.definition);
     return {
       text: entryOf(defined)
         ? `Defined ${defined}. Records of it can be made now, and a template can query it.`
         : `Defined ${defined}. Records of it can be made once the space has taken it in.`,
+    };
+  };
+
+  const extendModel = async (args: Record<string, unknown>): Promise<SessionAnswer> => {
+    const name = str(args.name) ?? '';
+    if (!own().some((e) => e.name === name))
+      return {
+        text: entryOf(name)
+          ? `Error: ${name} is not one this space defined, so it cannot be added to. Define a kind of the space’s own that links to it.`
+          : unknownEntity(name),
+      };
+    const members = membersOf(name, args);
+    if (members.error !== undefined) return { text: members.error };
+    const { properties, links = [] } = members.definition;
+    try {
+      await options.extendModel!(members.definition);
+    } catch (error) {
+      return { text: `Error: ${name} was not changed: ${error instanceof Error ? error.message : String(error)}` };
+    }
+    return {
+      text: `Added to ${name}: ${[...properties, ...links].map((m) => m.name).join(', ')}. Records made before have nothing in them yet.`,
     };
   };
 
@@ -668,7 +838,7 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     {
       name: 'describe_space',
       description:
-        'What the space holds: its kinds of record and how WE links them. With `entity`, that kind’s fields. Call it first.',
+        'What the space holds: its kinds of record, how WE links them, and who is in it. With `entity`, that kind’s fields. Call it first.',
       parameters: { type: 'object', properties: { entity: { type: 'string', description: 'One kind of record.' } } },
       writes: false,
       run: describe,
@@ -706,7 +876,7 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     {
       name: 'create_record',
       description:
-        'Make a record. `fields` are its own fields (describe_space lists them). Put it in a collection with `in`, or make it a response with `respondsTo`. A reaction (Signal) or an involvement names the record it is on with `on`, and keeps the space’s rules: one reaction per person per type, replaced rather than added. For a post or a reply, use write_post.',
+        'Make a record. `fields` are its own fields and links (describe_space lists them; a link is the linked record’s id, or a list of ids). Put it in a collection with `in`, or make it a response with `respondsTo`. A reaction (Signal) or an involvement names the record it is on with `on`, and keeps the space’s rules: one reaction per person per type, replaced rather than added. For a post or a reply, use write_post.',
       parameters: {
         type: 'object',
         properties: {
@@ -722,7 +892,8 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     },
     {
       name: 'update_record',
-      description: 'Change some of a record’s fields. Fields left out stay as they are.',
+      description:
+        'Change some of a record’s fields or links. Fields left out stay as they are; a link to several is the whole list of ids, so add to what is there.',
       parameters: {
         type: 'object',
         properties: { entity: entityParam, id: { type: 'string' }, fields: { type: 'object' } },
@@ -824,37 +995,7 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
               properties: {
                 name: { type: 'string', description: 'PascalCase, e.g. "Sighting".' },
                 description: { type: 'string' },
-                properties: {
-                  type: 'array',
-                  items: {
-                    type: 'object',
-                    properties: {
-                      name: {
-                        type: 'string',
-                        description: `Not ${RECORD_BASE_FIELDS.join(', ')}: every record has those already (say "writer" or "creator" rather than "author").`,
-                      },
-                      type: {
-                        type: 'string',
-                        enum: MODEL_FIELD_TYPES.slice(0, -1),
-                        description: 'paragraph is long text; link is a web address; select is one of `options`.',
-                      },
-                      required: { type: 'boolean' },
-                      options: { type: 'array', items: { type: 'string' }, description: 'For a select.' },
-                    },
-                    required: ['name', 'type'],
-                  },
-                },
-                links: {
-                  type: 'array',
-                  description:
-                    'Links to other kinds: { name: "location", to: "LocationBlock" } for where a record is, ' +
-                    '{ name: "photo", to: "ImageBlock" } for a picture, or a kind of this space. many for a list.',
-                  items: {
-                    type: 'object',
-                    properties: { name: { type: 'string' }, to: { type: 'string' }, many: { type: 'boolean' } },
-                    required: ['name', 'to'],
-                  },
-                },
+                ...MODEL_MEMBERS,
               },
               required: ['name', 'properties'],
             },
@@ -862,6 +1003,28 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
             confirm: (args: Record<string, unknown>) =>
               `Add a new kind of record, ${typeof args.name === 'string' ? args.name : ''}, to this space for everyone in it?`,
             run: defineModel,
+          },
+        ]
+      : []),
+    ...(options.extendModel
+      ? [
+          {
+            name: 'extend_model',
+            description:
+              'Add fields or links to a kind of record this space defined, e.g. a photo, or a tick for staying ' +
+              'anonymous. Adding only: what is there cannot be renamed or removed. The person is asked first.',
+            parameters: {
+              type: 'object',
+              properties: {
+                name: { type: 'string', description: 'The kind, as describe_space lists it.' },
+                ...MODEL_MEMBERS,
+              },
+              required: ['name'],
+            },
+            writes: true,
+            confirm: (args: Record<string, unknown>) =>
+              `Add to what a ${typeof args.name === 'string' ? args.name : 'record'} holds, for everyone in this space?`,
+            run: extendModel,
           },
         ]
       : []),
