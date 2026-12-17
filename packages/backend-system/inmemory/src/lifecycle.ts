@@ -52,6 +52,7 @@ import { CORE_MANIFEST } from '@we/entities/manifest';
 import { type QueryOptions } from '@we/query';
 
 import { compileEntities, type EntityRuntime, runInMemoryTransaction } from './entities';
+import { createInMemoryLetterNetwork, type InMemoryLetterNetwork } from './letterbox';
 import { inMemoryQueryAdapter } from './queryAdapter';
 import { createInMemoryReferencePort } from './references';
 import { createInMemoryWorkflowPort } from './workflows';
@@ -433,6 +434,12 @@ export interface InMemoryBackendPortsOptions {
    * special-cased — see {@link startSeededPresence} for why they have to keep beating.
    */
   presence?: readonly SeededPeer[];
+  /**
+   * The letter network this backend's letterbox is on. Give several backends the same one and their
+   * people can message each other; absent, the backend has a network of its own, where only letters
+   * handed in with `deliver` arrive.
+   */
+  letters?: InMemoryLetterNetwork;
 }
 
 /**
@@ -652,6 +659,7 @@ export function createInMemoryBackendPorts(
     */
     signer: createInMemorySigner(),
     references: createInMemoryReferencePort(CORE_MANIFEST),
+    letterbox: (opts.letters ?? createInMemoryLetterNetwork()).port(ctx.selfId),
     ephemeral,
     dataBindings: (deps) => ({
       $currentDataset: deps.currentDataset,
