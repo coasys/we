@@ -11,9 +11,11 @@ import type { ExecutorConfig } from './runtimeAdmin';
  * machine. Anywhere else the member is absent and the shell hides the section, the same way as every
  * other optional member.
  *
- * Values arrive as the shell shows them. Amounts stay strings, because a ledger counts in units a
- * float cannot hold exactly. Ledger and history are open JSON on the backend side, so they come
- * as indented text (`readable`) next to the few fields this contract can name.
+ * Values arrive as the shell shows them. A balance stays a string, because a ledger counts in units
+ * a float cannot hold exactly. Ledger and history are open JSON on the backend side, so they come
+ * as indented text (`readable`) next to the few fields the backend could read out of them. What the
+ * ledger is called, its unit and what it bills for are the backend's to say: the shell names none
+ * of them itself.
  */
 
 /** One snapshot of the node's place in the ledger's network, read in a single call. */
@@ -44,6 +46,8 @@ export interface HostingSnapshot {
 export interface HostingBalance {
   /** The spendable amount when the ledger names one, as a decimal string; otherwise null. */
   amount: string | null;
+  /** The unit the reading names, when it names one; otherwise the ledger's own (`HostingLedgerPort.unit`). */
+  unit: string | null;
   /** The whole ledger, indented, for a person. Display only. */
   readable: string;
 }
@@ -77,10 +81,7 @@ export interface HostingUser {
   walletAddress: string | null;
 }
 
-/**
- * An AI model this node can bill. A rate for a model is keyed by its `name` (per token for language
- * and embedding models, per word for transcription); `kind` is its model type.
- */
+/** An AI model this node runs, as the rate editor lists it: `kind` is its model type. */
 export interface HostingModel {
   name: string;
   kind: string;
@@ -92,10 +93,43 @@ export interface HostingWallet {
   balance: HostingBalance | null;
 }
 
+/**
+ * Something this node bills for, and what it bills when no rate is saved for it. Rates are saved
+ * by `key` (`HostingRate.description`); a key nothing here names is billed by nothing.
+ */
+export interface HostingMeteredOperation {
+  /** The rate's key. */
+  key: string;
+  /** What a person calls it: "Link writes", or a model's name and kind. */
+  label: string;
+  /** What one price buys, after the amount: "per link", "per token". */
+  per: string;
+  /** What the node bills when no rate is saved for `key`. */
+  unsetPrice: number;
+  /** A starting price the operator can take, in the ledger's unit. */
+  suggested: number;
+}
+
+/** One entry of the node's wallet history, as far as the backend could read it. */
+export interface HostingLedgerEntry {
+  /** The amount, without its sign; null when the entry names none. */
+  amount: number | null;
+  /** Into or out of the node's wallet; null when the entry does not say. */
+  direction: 'incoming' | 'outgoing' | null;
+  /** The unit the entry names, when it names one; otherwise null for the ledger's own. */
+  unit: string | null;
+  /** When it happened, ISO 8601 where the backend could read a time; otherwise as the ledger wrote it. */
+  date: string | null;
+  /** The other side's address on the ledger, when the entry names one. */
+  counterparty: string | null;
+  /** The entry, indented. Display only. */
+  readable: string;
+}
+
 /** One page of the node's wallet history. */
 export interface HostingHistory {
-  /** Entries when the history is a list; each as indented text. Empty when it is not a list. */
-  entries: string[];
+  /** Entries when the history is a list. Empty when it is not a list. */
+  entries: HostingLedgerEntry[];
   /** The whole page, indented. Display only. */
   readable: string;
 }
@@ -139,6 +173,11 @@ export interface HostingAdminPort {
   /** The node's AI models, for the per-model rate editor. */
   models(): Promise<HostingModel[]>;
   /**
+   * What this node bills for, given its models (from `models()`): one entry per key it reads a
+   * rate from. The rate editor offers these and nothing else.
+   */
+  meteredOperations(models: HostingModel[]): HostingMeteredOperation[];
+  /**
    * The ledger paid hosting is settled on. Absent: this node hosts for free and cannot charge.
    * See {@link HostingLedgerPort}.
    */
@@ -162,6 +201,14 @@ export interface HostingAdminPort {
  * hosting index: the node's key and wallet there, its history, and transfers out of it.
  */
 export interface HostingLedgerPort {
+  /** What the ledger is called, as a person reads it: the name of its currency. */
+  readonly currency: string;
+  /** The unit amounts are in, as written after a number. */
+  readonly unit: string;
+  /** What an address on the ledger looks like, for a hint after "Enter a recipient:". */
+  readonly addressHint: string;
+  /** Whether `text` is an address the ledger can send to. */
+  isAddress(text: string): boolean;
   snapshot(): Promise<HostingSnapshot>;
   /** Creates the node key if needed, without requiring an installed ledger. */
   agentKey(): Promise<string>;

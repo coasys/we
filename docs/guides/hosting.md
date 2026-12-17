@@ -85,7 +85,9 @@ incoming HOT is counted; gifts/refunds may be included. Receipts group by user o
 matches a known user wallet. Unknown directions and non-HOT amounts are excluded. Authoritative
 lifetime revenue and a saved default payout address require follow-up executor support.
 
-The executor meters `link write` and individual AI model names: LLMs/embeddings per token,
+The rate editor offers what the backend says it bills (`HostingAdminPort.meteredOperations`), and
+names amounts in the ledger's unit (`HostingLedgerPort.unit`); the shell names neither itself. On
+AD4M, the executor meters `link write` and individual AI model names: LLMs/embeddings per token,
 transcription per word. Suggested rates are 0 HOT per link, 0.01 per transcription word, 0.001 per
 embedding token and 0.05 per LLM token. They save only on request. The editor separately shows actual
 unsaved executor defaults (0.25 per link, zero per model). No arbitrary/unmetered operation editor.

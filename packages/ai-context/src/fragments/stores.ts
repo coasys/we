@@ -87,6 +87,7 @@ export const storeEntries: StoreEntry[] = [
       hostingAccountEmail: { type: 'string' },
       hostingAccountStage: { type: 'string' },
       hostingFreeAccess: { type: 'boolean' },
+      hostingLedger: { type: 'object', properties: ['currency', 'unit', 'addressHint'] },
       hostingWallet: { type: 'string' },
       hostingHistory: { type: 'string' },
       hostingSnapshot: {
@@ -1345,7 +1346,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       isGuest:
         'boolean — this identity was minted for somebody who arrived on a guest invite link rather than chosen by them. NOT the same question as `host`: an ordinary member of a hosted deployment has a host and is not a guest. Read it where the app explains itself to the person using it — why it is asking for a name, what "log out" would mean for an identity with no other way back',
       hosted:
-        "boolean — this session runs on somebody's hosting (a password or a device key), so Settings can show the balance and a Change host button. False on a local executor, a desktop remote executor and an operator",
+        "boolean — this session runs on somebody's hosting (a password or a device key), so Settings can show the balance and a Change host button. False on this machine's own node, a desktop's remote node and an operator",
       billing:
         '{ free, balance } | null — the live balance of a hosted session, for Settings: `free` is a host that gives this person free access (show "Free on this host", no top-up), `balance` is the text to show. Null when not hosted or the host has not answered',
       creditGate:
@@ -1373,7 +1374,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       dismissCreditGate:
         "(): closes the 'Add credits' screen when it was opened from Settings; does nothing when the host asked for it. Host chrome only (weApp.chrome.dismissCreditGate)",
       topUp:
-        '(address: string, amount: string): saves the wallet address when it changed, then asks the host for a payment of that many HoloFuel. Never rejects: the outcome is in creditGate.status and creditGate.message. Host chrome only (weApp.chrome.topUp)',
+        '(address: string, amount: string): saves the wallet address when it changed, then asks the host for a payment of that many, in the unit creditGate.unit names. Never rejects: the outcome is in creditGate.status and creditGate.message. Host chrome only (weApp.chrome.topUp)',
       submitSignIn:
         "(action: string, values?: Record<string, unknown>): answers the current sign-in step (session.signIn) with one of its actions' ids and the values of its non-password fields by name. Ends done, or refused with why 'no-step', 'invalid' or 'failed' — handle it in onRefused with result.message. The password is read from the host's own field, never passed",
       unlock:
@@ -1417,7 +1418,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   runtimeStore: {
     state: {
       canManageHosting: 'boolean — desktop local operator only; gate the hosting route and nav on this',
-      hostingEnabled: 'boolean | null — executor multi-user setting; null until read; false means personal use only',
+      hostingEnabled:
+        'boolean | null — whether the node hosts other people; null until read; false means personal use only',
       hostingWizardStep:
         "'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard' — current expanded hosting decision",
       hostingStepErrors:
@@ -1429,20 +1431,23 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingProgress: 'string — the current join/account step or last result',
       hostingTerms: 'string — exact index beta terms; empty blocks signup',
       hostingAccountEmail: 'string — signed-in index email; empty after sign-out',
-      hostingAccountStage: "'signed-out' | 'verify' | 'ready' — the index-account step, not the executor login",
+      hostingAccountStage: "'signed-out' | 'verify' | 'ready' — the index-account step, not the node login",
       hostingFreeAccess: 'boolean — global free hosting; bypasses billing for every hosted user',
-      hostingWallet: 'string — readable operator balance (HOT to two decimals), with field-by-field fallback',
+      hostingLedger:
+        '{ currency, unit, addressHint } | null — what the node’s ledger is called, the unit amounts are in and how an address on it looks; name them from here, never by hand. Null on a node that cannot charge',
+      hostingWallet:
+        'string — readable operator balance (two decimals, in the ledger unit), with field-by-field fallback',
       hostingHistory: 'string — readable transaction rows with signed amounts, directions and UTC dates',
       hostingSnapshot:
         'HostingSnapshot | null — installed and bundled DNA, key, joined provision, network, install errors and ledger',
       hostingUsers:
         'HostingUser[] — hosted accounts and their credits, not the index account; an account is keyed by its DID (id) and its email may be null',
       hostingRateRows:
-        "HostingRateRow[] — one row per key the executor bills: 'link write' (per link; unsaved means the executor's 0.25 fallback) and each LLM/embedding (per token) or transcription (per word) model by name",
+        'HostingRateRow[] — one row per operation the node bills, as the backend lists them: key, label, unit (what one price buys: per link, per token…), saved (null when unsaved), effective (saved, else what the node bills unsaved), suggested, summary',
       hostingUnmeteredRates: 'HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models)',
       hostingRatesUnsaved: 'boolean — some metered key has no saved rate',
       hostingEarnings:
-        'HostingEarnings | null — incoming HOT on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note',
+        'HostingEarnings | null — incoming payments on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note',
       hostingTransferReview: 'string — the transfer awaiting typed SEND confirmation; empty when none',
       hostingPublicUrl:
         'string — current public HTTPS/WSS address, restored after a desktop restart for automatic verification',
@@ -1505,22 +1510,22 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)",
       consentSecret: 'string — a code an approval returned, to be relayed to the asking app',
       hostingServerFields:
-        '{ tlsEnabled, tlsCertPath, tlsKeyPath, tlsPort, smtpEnabled, smtpHost, smtpPort, smtpUser, smtpFrom, smtpPasswordFile } — the TLS/SMTP form, read from the executor config file when settings open. Ports are strings (defaults 12001 and 587). No password field: use the protected credential field',
+        '{ tlsEnabled, tlsCertPath, tlsKeyPath, tlsPort, smtpEnabled, smtpHost, smtpPort, smtpUser, smtpFrom, smtpPasswordFile } — the TLS/SMTP form, read from the node’s config file when settings open. Ports are strings (defaults 12001 and 587). No password field: use the protected credential field',
       hostingAgentInstructionsCopied: 'boolean — the current hosting setup prompt was copied to the clipboard',
       hostingServerBusy: 'boolean — a server-settings save, file choice, restart or re-check is running',
       hostingServerStatus: 'string — progress of the last server-settings action',
       hostingServerError:
         'string — why the last server-settings action failed (validation, a refused write, a failed re-check)',
-      hostingServerRestartPending: 'boolean — server settings were saved that apply at the next executor start',
+      hostingServerRestartPending: 'boolean — server settings were saved that apply at the next node start',
       canConfigureHostingServer:
-        'boolean — this desktop can write the executor TLS/SMTP settings; gate the section on it',
+        'boolean — this desktop can write the node’s TLS/SMTP settings; gate the section on it',
       hostingCanChooseServerFile: 'boolean — the host can pick certificate, key and password files',
       hostingCanSaveSmtpPassword:
         'boolean — the host can keep a typed SMTP password; when false, ask for a password file (hostingChooseServerFile smtp-password)',
       hostingCanRestartServer: 'boolean — hostingRestartServer can be offered',
     },
     actions: {
-      hostingSetEnabled: '(enabled: boolean): sets the executor multi-user switch; operator credential required',
+      hostingSetEnabled: '(enabled: boolean): turns hosting other people on or off; operator credential required',
       hostingWizardEdit: '(step: HostingWizardStep): reopens a completed decision; ignored when hosting is off',
       hostingWizardContinue: '(): confirms the current mode/prices decision and collapses the edit',
       hostingLoad: '(): reads status, terms, rates and users independently',
@@ -1536,14 +1541,14 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(replaceConfirmation?: string): requests proof for this node key and joins locally; REPLACE explicitly destroys a foreign network source chain',
       hostingSetFreeAccess: '(enabled: boolean): sets global free hosting',
       hostingSetRate:
-        '(key: string, price: string): sets the HOT rate of one metered key from hostingRateRows; other keys are refused',
+        '(key: string, price: string): sets the rate, in the ledger unit, of one metered key from hostingRateRows; other keys are refused',
       hostingLoadWallet: '(): reads operator wallet and history',
       hostingSaveSuggestedRates: '(): saves suggested defaults for every metered key without a saved rate',
       hostingReviewTransfer:
         '(recipient: string, amount: string): checks a transfer (agent key or hosted user email; positive decimal) and holds it for confirmation',
       hostingCancelTransfer: '(): drops the held transfer',
       hostingPublicUrlChanged: '(input: string): records an edited public URL and clears the previous verification',
-      hostingVerifyReachability: '(input: string): checks that the public URL answers this executor over HTTPS and WSS',
+      hostingVerifyReachability: '(input: string): checks that the public URL answers this node over HTTPS and WSS',
       hostingUpdateListingUrl:
         '(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory',
       hostingConfirmTransfer:
@@ -1557,7 +1562,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingSaveServerSettings:
         '(): writes TLS and SMTP into the node’s config file, keeping the hosting switch and every other setting. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServerError and nothing is applied',
       hostingRestartServer:
-        '(publicUrl: string): restarts the executor so saved server settings apply, then re-checks HTTPS and WSS at publicUrl (on desktop after the window reloads). Success shows only through hostingReachabilityVerified',
+        '(publicUrl: string): restarts the node so saved server settings apply, then re-checks HTTPS and WSS at publicUrl (on desktop after the window reloads). Success shows only through hostingReachabilityVerified',
 
       setMcpEnabled: '(enabled: boolean): turns MCP on or off for the backend next start',
       setMcpPort: '(port: number): sets the MCP port. The host refuses one outside 1024-65535',
@@ -2436,7 +2441,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       byAddressError: 'string — why the address was not taken, ready to show; empty otherwise',
       byAddressBusy: 'boolean — an address is being checked',
       directory:
-        "{ state: 'idle' | 'loading' | 'listed' | 'offline', hosts: { address, label, detail, imageUrl }[] } — the hosting index's list for 'Find a host'. `detail` is the place and price (HF), empty for a host that gave neither: show the address then. `offline` when the index does not answer: say so and offer findHosts as 'Try again'",
+        "{ state: 'idle' | 'loading' | 'listed' | 'offline', hosts: { address, label, detail, imageUrl }[] } — the hosting index's list for 'Find a host'. `detail` is the place and price (in the index’s unit), empty for a host that gave neither: show the address then. `offline` when the index does not answer: say so and offer findHosts as 'Try again'",
       hostedSignIn:
         "{ step, host, email, problem } | null — the sign-in to a host by email and password, on the base's 'sign-in' stage. `step` 'address' | 'checking' | 'email' | 'password' | 'create' | 'working' | 'signed-in'; `host` the host's name; `problem` words ready to show, or empty. Null where the device signs in with its key",
       signInEmail: 'string — the email typed in the sign-in',

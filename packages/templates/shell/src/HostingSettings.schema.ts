@@ -14,6 +14,19 @@ import {
 } from './HostingReachability.schema';
 
 const value = (name: string): ExpressionToken => ({ $: `weApp.runtime.${name}` });
+/**
+ * Text that names the node's ledger. `{currency}`, `{unit}` and `{address}` stand for what the
+ * backend calls them (`weApp.runtime.hostingLedger`), so no word here is one backend's.
+ */
+const ledgerText = (text: string): ExpressionToken => ({
+  $:
+    '`' +
+    text
+      .replace(/\{currency\}/g, "${weApp.runtime.hostingLedger.currency ?? 'the ledger'}")
+      .replace(/\{unit\}/g, "${weApp.runtime.hostingLedger.unit ?? ''}")
+      .replace(/\{address\}/g, "${weApp.runtime.hostingLedger.addressHint ?? 'an address on the ledger'}") +
+    '`',
+});
 /** Output that arrives as one string with line breaks (errors, wallet, history). */
 const pre = (content: string | ExpressionToken): SchemaNode => ({
   type: 'we-text',
@@ -26,7 +39,7 @@ const row = (children: SchemaNode[]): SchemaNode => ({
   children,
 });
 /** A page's heading: the same title and one muted line as Profile, Security and Devices. */
-const heading = (title: string, blurb: string): SchemaNode => ({
+const heading = (title: string, blurb: string | ExpressionToken): SchemaNode => ({
   type: 'Column',
   props: { gap: '100' },
   children: [
@@ -36,7 +49,7 @@ const heading = (title: string, blurb: string): SchemaNode => ({
 });
 /** One card: an optional "Step n of 5", a title and one muted line, then what it holds. */
 const card = (
-  title: string,
+  title: string | ExpressionToken,
   children: SchemaNode[],
   options: { step?: string; blurb?: string | ExpressionToken } = {},
 ): SchemaNode => ({
@@ -67,7 +80,7 @@ const listRow = (children: SchemaNode[]): SchemaNode => ({
   children,
 });
 function button(
-  label: string,
+  label: string | ExpressionToken,
   action: string,
   args: SchemaProp[] = [],
   extra: Record<string, SchemaProp> = {},
@@ -84,7 +97,7 @@ function button(
     children: [label],
   };
 }
-function field(label: string, name: string, type = 'text', placeholder = ''): SchemaNode {
+function field(label: string | ExpressionToken, name: string, type = 'text', placeholder = ''): SchemaNode {
   return {
     type: 'we-form-field',
     props: { label },
@@ -143,7 +156,7 @@ const inlineStatus = (step: string): SchemaNode =>
   );
 const step = (
   id: string,
-  title: string,
+  title: string | ExpressionToken,
   children: SchemaNode[],
   options: { step?: string; blurb?: string | ExpressionToken } = {},
 ): SchemaNode =>
@@ -231,7 +244,7 @@ const summary: SchemaNode = {
     ),
     when(
       "weApp.runtime.hostingWizardStep != 'mode' && !weApp.runtime.hostingFreeAccess",
-      button('✓ Paid with HoloFuel · edit', 'hostingWizardEdit', ['mode'], { variant: 'ghost' }),
+      button(ledgerText('✓ Paid with {currency} · edit'), 'hostingWizardEdit', ['mode'], { variant: 'ghost' }),
     ),
     when(
       "!weApp.runtime.hostingFreeAccess && (weApp.runtime.hostingAccountStage != 'signed-out' || weApp.runtime.hostingSnapshot.joined)",
@@ -243,7 +256,7 @@ const summary: SchemaNode = {
     ),
     when(
       '!weApp.runtime.hostingFreeAccess && weApp.runtime.hostingSnapshot.joined',
-      button('✓ HoloFuel · details', 'hostingWizardEdit', ['join'], { variant: 'ghost' }),
+      button(ledgerText('✓ {currency} · details'), 'hostingWizardEdit', ['join'], { variant: 'ghost' }),
     ),
     when(
       "!weApp.runtime.hostingFreeAccess && weApp.runtime.hostingWizardStep == 'dashboard'",
@@ -313,7 +326,7 @@ const listing: SchemaNode = stack([
     ),
   ]),
   // Free hosting needs no account, but listing does. Offer the sign-in here, optional, so a free
-  // operator never has to switch to paid mode (which changes the executor setting) to reach it.
+  // operator never has to switch to paid mode (which changes the node’s setting) to reach it.
   when(
     "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingAccountStage != 'ready'",
     disclosure('Sign in to the hosting index (only for listing)', 'hostingFreeListingSignIn', [
@@ -385,15 +398,16 @@ const modeStep = step(
       button('Free for everyone', 'hostingSetFreeAccess', [true], {
         variant: { $: "weApp.runtime.hostingFreeAccess ? 'solid' : 'soft'" },
       }),
-      button('Paid with HoloFuel', 'hostingSetFreeAccess', [false], {
+      button(ledgerText('Paid with {currency}'), 'hostingSetFreeAccess', [false], {
         variant: { $: "weApp.runtime.hostingFreeAccess ? 'soft' : 'solid'" },
       }),
     ]),
     row([button('Continue', 'hostingWizardContinue', [], { variant: 'solid' })]),
   ],
   {
-    blurb:
-      'Free hosting lets everyone use this computer without paying. Paid hosting meters their usage in HoloFuel (HOT).',
+    blurb: ledgerText(
+      'Free hosting lets everyone use this computer without paying. Paid hosting meters their usage in {currency} ({unit}).',
+    ),
   },
 );
 
@@ -402,7 +416,7 @@ const freeDashboard: SchemaNode = when(
   card(
     'Free hosting is ready',
     [users, row([button('Change hosting mode', 'hostingWizardEdit', ['mode'])]), inlineStatus('dashboard')],
-    { blurb: 'Everyone hosted here has free access. No HoloFuel account or wallet is needed.' },
+    { blurb: 'Everyone hosted here has free access. No ledger account or wallet is needed.' },
   ),
 );
 
@@ -440,26 +454,27 @@ const accountStep = step(
   ],
   {
     step: 'Step 1 of 5',
-    blurb:
-      'The hosting index checks your email and invites this computer to HoloFuel. Your password and session stay in memory only.',
+    blurb: ledgerText(
+      'The hosting index checks your email and invites this computer to {currency}. Your password and session stay in memory only.',
+    ),
   },
 );
 
 const verifyStep = step('verify', 'Verify your email', [...verifyForm], {
   step: 'Step 2 of 5',
   blurb: {
-    $: '`Enter the code sent to ${weApp.runtime.hostingAccountEmail}. The index needs it before it can invite this computer to HoloFuel.`',
+    $: "`Enter the code sent to ${weApp.runtime.hostingAccountEmail}. The index needs it before it can invite this computer to ${weApp.runtime.hostingLedger.currency ?? 'the ledger'}.`",
   },
 });
 
 const joinStep = step(
   'join',
-  'Join HoloFuel',
+  ledgerText('Join {currency}'),
   [
     when(
       '!weApp.runtime.hostingSnapshot.joined',
       row([
-        button('Join HoloFuel', 'hostingJoin', [], {
+        button(ledgerText('Join {currency}'), 'hostingJoin', [], {
           variant: 'solid',
           disabled: { $: "weApp.runtime.hostingBusy || weApp.runtime.hostingAccountStage != 'ready'" },
         }),
@@ -472,7 +487,11 @@ const joinStep = step(
           type: 'we-alert',
           props: { tone: 'success' },
           children: [
-            body('HoloFuel invitation saved. Installation continues in the executor. Refresh to check the network.'),
+            body(
+              ledgerText(
+                '{currency} invitation saved. Installation continues on the node. Refresh to check the network.',
+              ),
+            ),
           ],
         },
         row([button('Continue to prices', 'hostingWizardContinue', [], { variant: 'solid' })]),
@@ -500,8 +519,9 @@ const joinStep = step(
   ],
   {
     step: 'Step 3 of 5',
-    blurb:
-      'Coasys asks the index for an invitation and installs the HoloFuel network here. Keep this window open while it joins.',
+    blurb: ledgerText(
+      'This app asks the index for an invitation and installs the {currency} network here. Keep this window open while it joins.',
+    ),
   },
 );
 
@@ -513,7 +533,9 @@ const pricesStep = step(
       [
         { type: 'we-text', props: { variant: 'label' }, children: ['Rates'] },
         hint(
-          'What hosted users pay in HOT for each operation this host meters. Free access skips billing. AI models are priced one by one, by model name. Add models in the AI settings.',
+          ledgerText(
+            'What hosted users pay in {unit} for each operation this host meters. Free access skips billing. AI models are priced one by one, by model name. Add models in the AI settings.',
+          ),
         ),
         {
           type: '$each',
@@ -539,9 +561,7 @@ const pricesStep = step(
       props: { tone: 'warning' },
       children: [
         stack([
-          body(
-            'Some operations have no saved rate. Link writes then cost the executor’s default of 0.25 HOT, and unsaved AI models cost nothing.',
-          ),
+          body('Some operations have no saved rate. Each is billed at the node’s default, shown beside it.'),
           hint('Suggested: link writes 0, transcription 0.01 per word, embeddings 0.001 and LLMs 0.05 per token.'),
           row([button('Save suggested rates', 'hostingSaveSuggestedRates')]),
         ]),
@@ -551,7 +571,7 @@ const pricesStep = step(
       'local.hostingRateName',
       stack([
         { type: 'we-text', props: { variant: 'label' }, children: [{ $: '`Rate for ${local.hostingRateName}`' }] },
-        field('HOT per unit', 'hostingRatePrice', 'number'),
+        field(ledgerText('{unit} per unit'), 'hostingRatePrice', 'number'),
         row([
           button('Save rate', 'hostingSetRate', [{ $: 'local.hostingRateName' }, { $: 'local.hostingRatePrice' }], {
             variant: 'solid',
@@ -571,7 +591,7 @@ const pricesStep = step(
           {
             type: '$each',
             props: { items: value('hostingUnmeteredRates'), as: 'rate' },
-            children: [pre({ $: '`${rate.description}: ${rate.price} HOT`' })],
+            children: [pre({ $: "`${rate.description}: ${rate.price} ${weApp.runtime.hostingLedger.unit ?? ''}`" })],
           },
         ],
         '100',
@@ -586,7 +606,7 @@ const transferCard: SchemaNode = card(
   'Transfer out',
   [
     field('Recipient (agent key or hosted user email)', 'hostingTransferTo'),
-    field('Amount in HOT', 'hostingTransferAmount', 'number'),
+    field(ledgerText('Amount in {unit}'), 'hostingTransferAmount', 'number'),
     row([
       button(
         'Review transfer',
@@ -609,7 +629,7 @@ const transferCard: SchemaNode = card(
         { type: 'we-alert', props: { tone: 'warning' }, children: [body(value('hostingTransferReview'))] },
         field('Type SEND to confirm', 'hostingTransferConfirm'),
         row([
-          button('Send HOT', 'hostingConfirmTransfer', [{ $: 'local.hostingTransferConfirm' }], {
+          button(ledgerText('Send {unit}'), 'hostingConfirmTransfer', [{ $: 'local.hostingTransferConfirm' }], {
             variant: 'solid',
             disabled: { $: "weApp.runtime.hostingBusy || local.hostingTransferConfirm != 'SEND'" },
             onClick: [
@@ -623,8 +643,9 @@ const transferCard: SchemaNode = card(
     ),
   ],
   {
-    blurb:
-      'Send HOT from this host’s wallet to an agent key (uhCAk…) or a hosted user’s email. The executor needs its admin credential, and the recipient’s node accepts the transfer.',
+    blurb: ledgerText(
+      'Send from this host’s wallet to {address} or a hosted user’s email. The node may need its admin credential, and the recipient’s node accepts the transfer.',
+    ),
   },
 );
 
@@ -641,7 +662,7 @@ const walletCard: SchemaNode = card(
           $: "`Incoming total: ${weApp.runtime.hostingEarnings.total} (${weApp.runtime.hostingEarnings.count} ${weApp.runtime.hostingEarnings.count == 1 ? 'payment' : 'payments'})`",
         }),
         pre(value('hostingEarnings.scope')),
-        hint('Incoming HOT may include gifts or refunds. This is not a lifetime hosting-earnings statement.'),
+        hint('Incoming payments may include gifts or refunds. This is not a lifetime hosting-earnings statement.'),
         when('!weApp.runtime.hostingEarnings.count', hint('No incoming payments yet.')),
         {
           type: '$each',
@@ -668,8 +689,9 @@ const walletCard: SchemaNode = card(
     pre(value('hostingHistory')),
   ],
   {
-    blurb:
-      'This is the host operator’s Unyt wallet, not a hosted user’s payment wallet. Amounts show in HOT with two decimals. Entries the ledger doesn’t describe are listed field by field.',
+    blurb: ledgerText(
+      'This is the host operator’s own wallet on the ledger, not a hosted user’s payment wallet. Amounts show in {unit} with two decimals. Entries the ledger doesn’t describe are listed field by field.',
+    ),
   },
 );
 
@@ -688,21 +710,24 @@ const paidDashboard: SchemaNode = when(
         users,
         inlineStatus('dashboard'),
       ],
-      { step: 'Step 5 of 5', blurb: 'HoloFuel setup saved. Review payments, hosted users and your wallet here.' },
+      {
+        step: 'Step 5 of 5',
+        blurb: ledgerText('{currency} setup saved. Review payments, hosted users and your wallet here.'),
+      },
     ),
     walletCard,
     transferCard,
   ]),
 );
 
-/** Operator-only wizard: only the current decision is expanded. Settings are executor-owned. */
+/** Operator-only wizard: only the current decision is expanded. Settings are the node’s. */
 export const hostingSection: SchemaNode = when(
   'weApp.runtime.canManageHosting',
   stack(
     [
       heading(
         'Hosting',
-        'Share this computer with other people for free, or earn HoloFuel for the resources they use.',
+        ledgerText('Share this computer with other people for free, or earn {currency} for the resources they use.'),
       ),
       enableCard,
       when(
@@ -711,7 +736,7 @@ export const hostingSection: SchemaNode = when(
           [
             listRow([
               hint({
-                $: "weApp.runtime.hostingFreeAccess ? 'Current mode: Free for everyone' : 'Current mode: Paid with HoloFuel'",
+                $: "weApp.runtime.hostingFreeAccess ? 'Current mode: Free for everyone' : 'Current mode: Paid with ' + (weApp.runtime.hostingLedger.currency ?? 'the ledger')",
               }),
               button('Refresh settings', 'hostingLoad', [], {
                 variant: 'ghost',

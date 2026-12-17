@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // Plain ESM shared by every app's Vite config: the plugin that defines `__WE_NETWORK__`.
 import { buildNetwork } from '../../../scripts/seed-vite.mjs';
-import { hostingIndexOf, networkOf } from '../src/shared/hosting/network';
+import { hostingIndexOf, hostingIndexUnit, networkOf } from '../src/shared/hosting/network';
 import { provideSeed } from '../src/shared/seedRegistry';
 import type { WeSeedFile } from '../src/types/seed';
 
@@ -28,6 +28,12 @@ describe('the hosting index of each network', () => {
     expect(hostingIndexOf('staging', { hostingIndex: { production: PRODUCTION } })).toBeNull();
     expect(hostingIndexOf('development', { hostingIndex: { development: ' ' } })).toBeNull();
     expect(hostingIndexOf('production', null)).toBeNull();
+  });
+
+  it("takes the unit of the index's prices from the seed, and none where it names none", () => {
+    expect(hostingIndexUnit({ hostingIndexUnit: 'HF' })).toBe('HF');
+    expect(hostingIndexUnit({})).toBe('');
+    expect(hostingIndexUnit(null)).toBe('');
   });
 
   it('reads the network a build names, and takes anything else for development', () => {

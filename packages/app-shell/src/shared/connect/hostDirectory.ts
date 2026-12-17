@@ -12,9 +12,10 @@
  *
  * Neutral: the network and the clock are passed in (`fetch`, `timers`), like the stores'.
  */
+import { hostingIndexUnit } from '../hosting/network';
 import type { PlatformTimers } from '../platform/port';
 
-/** One rate a host charges, in HoloFuel (HF). */
+/** One rate a host charges, in the index's unit (the seed's `hostingIndexUnit`). */
 export interface DirectoryRate {
   description: string;
   price: number;
@@ -34,7 +35,7 @@ export interface DirectoryHost {
   address: string;
   /** An absolute `http(s)` image URL, when the host has one. */
   imageUrl?: string;
-  /** "Free", "From 0.5 HF", or empty when the host lists no rates. */
+  /** "Free", "From 0.5 HF" (in the index's unit), or empty when the host lists no rates. */
   price: string;
   /** Every listed rate is zero. */
   free: boolean;
@@ -148,18 +149,18 @@ export function isPrivateAddress(address: string): boolean {
   return host.includes(':') && /^(f[cd][0-9a-f]{2}|fe[89ab][0-9a-f]):/.test(host);
 }
 
-/** A price in HoloFuel, as a person reads it: "0.5 HF". */
-export function formatHF(amount: number): string {
+/** A price as a person reads it, in `unit`: "0.5 HF", or "0.5" with no unit. */
+export function formatIndexPrice(amount: number, unit: string): string {
   const rounded = Number(amount.toFixed(4));
-  return `${rounded} HF`;
+  return unit ? `${rounded} ${unit}` : String(rounded);
 }
 
 /** What the rates come to, in one line: "Free", "From 0.01 HF", or empty with none listed. */
-export function priceLine(rates: DirectoryRate[]): string {
+export function priceLine(rates: DirectoryRate[], unit: string): string {
   if (rates.length === 0) return '';
   const paid = rates.map((r) => r.price).filter((p) => p > 0);
   if (paid.length === 0) return 'Free';
-  return `From ${formatHF(Math.min(...paid))}`;
+  return `From ${formatIndexPrice(Math.min(...paid), unit)}`;
 }
 
 function absoluteImage(value: string, index: string): string | undefined {
@@ -193,7 +194,7 @@ export function readDirectoryHost(value: unknown, index: string): DirectoryHost 
     location: text(raw.location),
     address: parsed.address,
     ...(imageUrl ? { imageUrl } : {}),
-    price: priceLine(rates),
+    price: priceLine(rates, hostingIndexUnit()),
     free: rates.length > 0 && rates.every((r) => r.price <= 0),
     privateNetwork: isPrivateAddress(parsed.address),
     featured: raw.runByCoasys === true,

@@ -235,13 +235,13 @@ const checkHelp = disclosure('What the check proves', 'hostingHelpCheck', [
   hint('If you change the address, check it again.'),
 ]);
 
-/** Listing is a separate act from joining HoloFuel and from checking the address. */
+/** Listing is a separate act from joining the ledger and from checking the address. */
 export const listingHelp: SchemaNode = disclosure('How listing works', 'hostingHelpListing', [
   body(
-    'Joining HoloFuel does not publish this host. Listing is separate: set up the host profile on the hosting index and use the verified HTTPS address as its endpoint.',
+    'Joining the ledger does not publish this host. Listing is separate: set up the host profile on the hosting index and use the verified HTTPS address as its endpoint.',
   ),
   body(
-    'Listing does not prove the host is reachable, and the connectivity check does not create a listing. Your executor’s prices control billing. Price and model details already on the index stay as they are.',
+    'Listing does not prove the host is reachable, and the connectivity check does not create a listing. Your node’s prices control billing. Price and model details already on the index stay as they are.',
   ),
 ]);
 

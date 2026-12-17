@@ -127,6 +127,13 @@ function main() {
     }
   }
 
+  if (
+    seed.hostingIndexUnit !== undefined &&
+    (typeof seed.hostingIndexUnit !== 'string' || !seed.hostingIndexUnit.trim())
+  ) {
+    error('Invalid field: hostingIndexUnit (must be a non-empty string, such as "HF")');
+  }
+
   if (seed.desktop !== undefined) {
     const desktop = seed.desktop;
     if (typeof desktop !== 'object' || desktop === null || Array.isArray(desktop)) {

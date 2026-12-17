@@ -370,6 +370,9 @@ export interface WeSeedFile {
    */
   hostingIndex?: { development?: string; staging?: string; production?: string };
 
+  /** The unit the hosting index's prices are in, as written after a number ("HF"). Omitted, prices show bare. */
+  hostingIndexUnit?: string;
+
   /**
    * The neighbourhood URL of the module marketplace.
    * When set, users get a marketplace icon in the sidebar. First click prompts them to join.

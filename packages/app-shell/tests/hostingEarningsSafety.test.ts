@@ -1,18 +1,28 @@
+import type { HostingLedgerEntry } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
 import { summarizeEarnings } from '../src/shared/stores/runtime/hostingEarnings';
 
-const page = (...entries: unknown[]) => ({ entries: entries.map((entry) => JSON.stringify(entry)), readable: '' });
+const entry = (facts: Partial<HostingLedgerEntry>): HostingLedgerEntry => ({
+  amount: null,
+  direction: null,
+  unit: null,
+  date: null,
+  counterparty: null,
+  readable: '',
+  ...facts,
+});
+const page = (...entries: HostingLedgerEntry[]) => ({ entries, readable: '' });
 
 describe('hosting incoming totals never guess ledger semantics', () => {
   it('does not count positive amounts with no direction as incoming', () => {
-    expect(summarizeEarnings(page({ amount: 10 }), [])).toMatchObject({ total: '0.00 HOT', count: 0 });
+    expect(summarizeEarnings(page(entry({ amount: 10 })), [], 'CR')).toMatchObject({ total: '0.00 CR', count: 0 });
   });
-  it('does not relabel or add other currencies into a HOT total', () => {
+  it("does not relabel or add other units into the ledger's total", () => {
     const history = page(
-      { amount: 1, direction: 'incoming', currency: 'HOT' },
-      { amount: 100, direction: 'incoming', currency: 'USD' },
+      entry({ amount: 1, direction: 'incoming', unit: 'CR' }),
+      entry({ amount: 100, direction: 'incoming', unit: 'USD' }),
     );
-    expect(summarizeEarnings(history, [])).toMatchObject({ total: '1.00 HOT', count: 1 });
+    expect(summarizeEarnings(history, [], 'CR')).toMatchObject({ total: '1.00 CR', count: 1 });
   });
 });

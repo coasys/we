@@ -419,6 +419,11 @@ Each address is also allowed as an image source, for the hosts' pictures. Option
 no index, or none for the build's network, lists no hosts (a host can still be added by its address),
 and its operators can host for free but not list their computer.
 
+### `hostingIndexUnit`
+
+The unit the hosting index's prices are in, as written after a number: `"HF"` in the Coasys seeds. The
+host choice shows a host's price as "From 0.5 HF". Optional: without it, prices show as bare numbers.
+
 ### `desktop`
 
 What a desktop build is called and installed as. Fixed at build time, so it

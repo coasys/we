@@ -479,6 +479,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     hostingAccountEmail: state('runtime-admin'),
     hostingAccountStage: state('runtime-admin'),
     hostingFreeAccess: state('runtime-admin'),
+    hostingLedger: state('runtime-admin'),
     // Raw rates feed the derived metered editor; schemas consume hostingRateRows.
     hostingRates: WIRING,
     hostingUsers: state('runtime-admin'),
@@ -2752,6 +2753,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'hostingAccountEmail',
       'hostingAccountStage',
       'hostingFreeAccess',
+      'hostingLedger',
       'hostingUsers',
       'hostingWallet',
       'hostingHistory',

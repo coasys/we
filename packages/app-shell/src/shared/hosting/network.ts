@@ -6,7 +6,8 @@
  * is a development build, so it is never taken for a release.
  *
  * The hosting index is the app's, not WE's: the seed names one per network (`hostingIndex`), and an
- * app whose seed names none lists no hosts and offers no listing.
+ * app whose seed names none lists no hosts and offers no listing. The unit its prices are in is the
+ * seed's too (`hostingIndexUnit`).
  */
 import type { WeSeedFile } from '../../types/seed';
 import { getSeed } from '../seedRegistry';
@@ -26,7 +27,7 @@ export const BUILD_NETWORK: BuildNetwork = networkOf(
 );
 
 /** The seed, or nothing when the host has not supplied one yet (a unit test, a tool). */
-function seedOrNothing(): Pick<WeSeedFile, 'hostingIndex'> | null {
+function seedOrNothing(): Pick<WeSeedFile, 'hostingIndex' | 'hostingIndexUnit'> | null {
   try {
     return getSeed();
   } catch {
@@ -41,4 +42,10 @@ export function hostingIndexOf(
 ): string | null {
   const url = seed?.hostingIndex?.[network];
   return typeof url === 'string' && url.trim() ? url.trim() : null;
+}
+
+/** The unit the seed says the hosting index prices in, or empty when it names none. */
+export function hostingIndexUnit(seed: Pick<WeSeedFile, 'hostingIndexUnit'> | null = seedOrNothing()): string {
+  const unit = seed?.hostingIndexUnit;
+  return typeof unit === 'string' ? unit.trim() : '';
 }

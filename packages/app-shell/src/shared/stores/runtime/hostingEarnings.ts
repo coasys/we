@@ -1,17 +1,17 @@
 /**
  * Host earnings from the operator's wallet history page: incoming payments, their total, and a
- * per-user split where an entry names the payer's agent key and that key is a hosted user's
- * HOT wallet address. The Unyt history shape is not a contract; entries without an amount or a
- * direction are left out rather than guessed.
+ * per-user split where an entry names the payer's address and that address is a hosted user's
+ * wallet address. Entries the backend could not read an amount or a direction from are left out
+ * rather than guessed, and so are entries in another unit than the ledger's.
  */
 import type { HostingHistory, HostingUser } from '@we/backend-shared';
 
-import { formatHot, historyEntryFacts, parseLedgerEntry } from './hostingLedgerFormat';
+import { formatAmount } from './hostingLedgerFormat';
 
 export const RECENT_PAYMENTS = 5;
 
 export interface HostingEarnings {
-  /** `12.50 HOT`. */
+  /** `12.50 HOT`, in the ledger's unit. */
   total: string;
   /** Incoming entries counted. */
   count: number;
@@ -23,16 +23,16 @@ export interface HostingEarnings {
   scope: string;
 }
 
-export function summarizeEarnings(history: HostingHistory, users: HostingUser[]): HostingEarnings {
+export function summarizeEarnings(history: HostingHistory, users: HostingUser[], unit: string): HostingEarnings {
   const byWallet = new Map<string, HostingUser>();
   for (const u of users) if (u.walletAddress) byWallet.set(u.walletAddress, u);
   let sum = 0;
   let count = 0;
   const recent: HostingEarnings['recent'] = [];
   const perUser = new Map<string, { user: HostingUser; sum: number; count: number }>();
-  for (const text of history.entries) {
-    const facts = historyEntryFacts(parseLedgerEntry(text));
-    if (!facts || facts.direction !== 'incoming' || facts.unit.toUpperCase() !== 'HOT') continue;
+  for (const facts of history.entries) {
+    if (facts.amount === null || facts.direction !== 'incoming') continue;
+    if (facts.unit !== null && facts.unit.toUpperCase() !== unit.toUpperCase()) continue;
     sum += facts.amount;
     count++;
     const payer = facts.counterparty ? byWallet.get(facts.counterparty) : undefined;
@@ -44,19 +44,19 @@ export function summarizeEarnings(history: HostingHistory, users: HostingUser[])
     }
     if (recent.length < RECENT_PAYMENTS)
       recent.push({
-        amount: `+${formatHot(facts.amount, facts.unit)}`,
+        amount: `+${formatAmount(facts.amount, unit)}`,
         from: payer ? (payer.email ?? payer.id) : facts.counterparty ? shortKey(facts.counterparty) : 'Unknown payer',
         date: facts.date ?? '',
       });
   }
   return {
-    total: formatHot(sum),
+    total: formatAmount(sum, unit),
     count,
     recent,
     perUser: [...perUser.values()].map((r) => ({
       did: r.user.id,
       email: r.user.email,
-      total: formatHot(r.sum),
+      total: formatAmount(r.sum, unit),
       count: r.count,
     })),
     scope:

@@ -1,17 +1,9 @@
 /**
- * Turns the hosting port's ledger texts (indented JSON, display only) into rows a person reads.
- * The Unyt payload shape is not a contract, so every reader guesses by field names and falls back
- * to `key: value` lines; it never throws and never shows raw braces.
+ * Turns the hosting ledger's readings into lines a person reads. The backend reads its own
+ * payloads (`HostingLedgerEntry`, `HostingBalance`); what it could not read comes as indented text,
+ * shown as `key: value` lines. Nothing here throws and nothing shows raw braces.
  */
-import type { HostingHistory, HostingWallet } from '@we/backend-shared';
-
-const UNIT = 'HOT';
-const AMOUNT_KEYS = ['amount', 'value', 'quantity', 'balance', 'available', 'spendable'];
-const DIRECTION_KEYS = ['direction', 'type', 'kind'];
-const DATE_KEYS = ['timestamp', 'time', 'date', 'created_at', 'createdAt'];
-const UNIT_KEYS = ['unit', 'currency', 'symbol'];
-const INCOMING = new Set(['incoming', 'in', 'credit', 'received', 'receive']);
-const OUTGOING = new Set(['outgoing', 'out', 'debit', 'sent', 'send', 'spend']);
+import type { HostingHistory, HostingLedgerEntry, HostingWallet } from '@we/backend-shared';
 
 function parse(text: string): unknown {
   try {
@@ -25,33 +17,24 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-function pick(obj: Record<string, unknown>, keys: string[]): unknown {
-  for (const k of keys) if (obj[k] !== undefined && obj[k] !== null) return obj[k];
-  return undefined;
-}
-
 function toNumber(v: unknown): number | null {
   if (typeof v === 'number' && Number.isFinite(v)) return v;
   if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return Number(v);
   return null;
 }
 
-/** `12.5` → `12.50 HOT`. Non-numbers come back as given. */
-export function formatHot(amount: string | number, unit = UNIT): string {
+/** `12.5` in `HOT` → `12.50 HOT`. Non-numbers come back as given; no unit, no unit shown. */
+export function formatAmount(amount: string | number, unit: string): string {
   const n = toNumber(amount);
-  return n === null ? `${amount} ${unit}` : `${n.toFixed(2)} ${unit}`;
+  const text = n === null ? String(amount) : n.toFixed(2);
+  return unit ? `${text} ${unit}` : text;
 }
 
-/** ISO string, or epoch in s / ms / µs (Holochain timestamps are µs). UTC, minute precision. */
-export function formatLedgerDate(v: unknown): string | null {
-  let d: Date | null = null;
-  const n = toNumber(v);
-  if (n !== null) {
-    const ms = n > 1e14 ? n / 1000 : n > 1e11 ? n : n * 1000;
-    d = new Date(ms);
-  } else if (typeof v === 'string') d = new Date(v);
-  if (!d || Number.isNaN(d.getTime())) return typeof v === 'string' && v ? v : null;
-  return d.toISOString().slice(0, 16).replace('T', ' ');
+/** An ISO time as `2026-12-14 18:00` (UTC, minute precision); anything else as it came. */
+export function formatLedgerDate(v: string | null): string | null {
+  if (!v) return null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? v : d.toISOString().slice(0, 16).replace('T', ' ');
 }
 
 function scalar(v: unknown): string {
@@ -78,84 +61,28 @@ export function formatUnknown(v: unknown, indent = ''): string {
     .join('\n');
 }
 
-const COUNTERPARTY_KEYS = [
-  'counterparty',
-  'counterparty_agent',
-  'counterpartyAgent',
-  'from',
-  'sender',
-  'spender',
-  'to',
-  'recipient',
-  'receiver',
-];
-
-/** What a history entry says, when it names an amount; null when it does not. */
-export interface LedgerEntryFacts {
-  /** Absolute amount. */
-  amount: number;
-  direction: 'incoming' | 'outgoing' | string | null;
-  unit: string;
-  date: string | null;
-  /** The other agent's key when the entry names one under a known field. */
-  counterparty: string | null;
-}
-
-export function historyEntryFacts(entry: unknown): LedgerEntryFacts | null {
-  if (!isRecord(entry)) return null;
-  const amount = toNumber(pick(entry, AMOUNT_KEYS));
-  if (amount === null) return null;
-  const rawDir = pick(entry, DIRECTION_KEYS);
-  const dirText = typeof rawDir === 'string' ? rawDir.toLowerCase() : '';
-  const direction = INCOMING.has(dirText)
-    ? 'incoming'
-    : OUTGOING.has(dirText)
-      ? 'outgoing'
-      : amount < 0
-        ? 'outgoing'
-        : dirText || null;
-  const unit = pick(entry, UNIT_KEYS);
-  const other = pick(entry, COUNTERPARTY_KEYS);
-  return {
-    amount: Math.abs(amount),
-    direction,
-    unit: typeof unit === 'string' ? unit : UNIT,
-    date: formatLedgerDate(pick(entry, DATE_KEYS)),
-    counterparty: typeof other === 'string' && other ? other : null,
-  };
-}
-
-/** Parses one history entry as the port gives it (indented JSON text). */
-export function parseLedgerEntry(text: string): unknown {
-  return parse(text);
-}
-
-/** One history entry → `+1.00 HOT incoming · 2026-12-14 18:00`, or readable fallback lines. */
-export function formatHistoryEntry(entry: unknown): string {
-  const facts = historyEntryFacts(entry);
-  if (!facts) return formatUnknown(entry);
-  const { direction } = facts;
+/** One history entry → `+1.00 HOT incoming · 2026-12-14 18:00`, or its readable lines. */
+export function formatHistoryEntry(entry: HostingLedgerEntry, unit: string): string {
+  if (entry.amount === null) return formatUnknown(parse(entry.readable));
+  const { direction } = entry;
   const sign = direction === 'outgoing' ? '-' : direction === 'incoming' ? '+' : '';
-  const parts = [`${sign}${formatHot(facts.amount, facts.unit)}${direction ? ` ${direction}` : ''}`];
-  if (facts.date) parts.push(facts.date);
+  const parts = [`${sign}${formatAmount(entry.amount, entry.unit ?? unit)}${direction ? ` ${direction}` : ''}`];
+  const date = formatLedgerDate(entry.date);
+  if (date) parts.push(date);
   return parts.join(' · ');
 }
 
-/** Wallet balance line for the settings card. */
-export function formatHostingWallet(wallet: HostingWallet): string {
+/** Wallet balance line for the settings card, in `unit` unless the reading names its own. */
+export function formatHostingWallet(wallet: HostingWallet, unit: string): string {
   const balance = wallet.balance;
   if (!balance) return 'No balance yet.';
-  if (balance.amount !== null) {
-    const parsed = parse(balance.readable);
-    const unit = isRecord(parsed) ? pick(parsed, UNIT_KEYS) : undefined;
-    return `Balance: ${formatHot(balance.amount, typeof unit === 'string' ? unit : UNIT)}`;
-  }
+  if (balance.amount !== null) return `Balance: ${formatAmount(balance.amount, balance.unit ?? unit)}`;
   return formatUnknown(parse(balance.readable));
 }
 
 /** History page → one row per entry, newest as the ledger orders them. */
-export function formatHostingHistory(history: HostingHistory): string {
-  if (history.entries.length > 0) return history.entries.map((e) => formatHistoryEntry(parse(e))).join('\n');
+export function formatHostingHistory(history: HostingHistory, unit: string): string {
+  if (history.entries.length > 0) return history.entries.map((e) => formatHistoryEntry(e, unit)).join('\n');
   const page = parse(history.readable);
   if (page === null || (Array.isArray(page) && page.length === 0) || page === '') return 'No transactions yet.';
   return formatUnknown(page);

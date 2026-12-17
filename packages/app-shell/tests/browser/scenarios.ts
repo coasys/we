@@ -73,6 +73,14 @@ import fieldGuideBundle from '../../../../bundles/field-guide.bundle.json';
 import projectManagementBundle from '../../../../bundles/project-management.bundle.json';
 import toolLibraryBundle from '../../../../bundles/tool-library.bundle.json';
 // By path: the config translation alone, without the SDK the package index brings.
+import {
+  isAgentKey,
+  LEDGER_ADDRESS_HINT,
+  LEDGER_CURRENCY,
+  LEDGER_UNIT,
+  meteredOperations,
+  toLedgerEntry,
+} from '../../../backend-system/ad4m/src/hostingLedger';
 import { serverSettingsFrom, serverSettingsWrite } from '../../../backend-system/ad4m/src/hostingServerConfig';
 // By path: the app shell does not depend on `@we/messages`, and a scenario only needs its reader.
 import { lineContent } from '../../../module-system/messages/src/index.ts';
@@ -4897,7 +4905,7 @@ const HOSTING_FIXTURE_USERS = [
 ];
 const HOSTING_FIXTURE_HISTORY = {
   entries: [
-    JSON.stringify({
+    toLedgerEntry({
       amount: '1.00',
       direction: 'incoming',
       timestamp: '2026-12-14T18:05:00Z',
@@ -4906,6 +4914,8 @@ const HOSTING_FIXTURE_HISTORY = {
   ],
   readable: '',
 };
+/** The fixtures are an AD4M node's, so its ledger carries the AD4M adapter's names. */
+const HOSTING_FIXTURE_LEDGER = { currency: LEDGER_CURRENCY, unit: LEDGER_UNIT, addressHint: LEDGER_ADDRESS_HINT };
 
 type HostingStep = 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard';
 const HOSTING_STEP_ORDER: HostingStep[] = ['mode', 'account', 'verify', 'join', 'prices', 'reachability', 'dashboard'];
@@ -4935,7 +4945,8 @@ const hostingSettings = (
     return HOSTING_STEP_ORDER[Math.min(at + 1, HOSTING_STEP_ORDER.length - 1)];
   };
   // Exercise the real URL invalidation/probe state, not a second implementation of that gate.
-  const connectivityPort = {} as HostingAdminPort; // Probe does not invoke an operator RPC.
+  // The probe invokes no operator RPC; the rate editor's memo asks what is billed, which is nothing here.
+  const connectivityPort = { meteredOperations: () => [] } as unknown as HostingAdminPort;
   const connectivity = createHosting({
     reactivity: solidReactivity,
     desktop: true,
@@ -4989,19 +5000,25 @@ const hostingSettings = (
       networkHash: joined ? 'uhC0kExampleUnytNetworkHash' : null,
       networkSeed: 'unyt-mainnet',
       joined,
-      balance: joined ? { amount: '12.50', readable: '12.50 HOT' } : null,
+      balance: joined ? { amount: '12.50', unit: null, readable: '12.50 HOT' } : null,
       installError: null,
       balanceError: null,
     },
     hostingTerms:
       '# ADAM Executor Index — Beta Terms of Service\n\n**DRAFT — PENDING LEGAL REVIEW**\n\nThis software is provided as beta software for testing and evaluation purposes only.\n\n## No Warranty\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\n\n## Financial Risk\n\nHoloFuel held within this application is held in a beta environment and may be\nlost through software bugs, network issues, or other failures. You are strongly\nadvised to:\n\n- Keep balances small and limited to testing amounts\n- Move HoloFuel to a separate wallet regularly\n- Do not rely on balances shown in the application as an accurate record of\n  your holdings\n\nBy using this software you acknowledge and accept these risks.',
     hostingRates: joined ? HOSTING_FIXTURE_RATES : [],
-    hostingRateRows: meteredRateRows(joined ? HOSTING_FIXTURE_RATES : [], HOSTING_FIXTURE_MODELS),
+    hostingLedger: HOSTING_FIXTURE_LEDGER,
+    hostingRateRows: meteredRateRows(
+      joined ? HOSTING_FIXTURE_RATES : [],
+      meteredOperations(HOSTING_FIXTURE_MODELS),
+      LEDGER_UNIT,
+    ),
     hostingUnmeteredRates: [],
     hostingRatesUnsaved: !joined,
     hostingEarnings: summarizeEarnings(
       joined ? HOSTING_FIXTURE_HISTORY : { entries: [], readable: '' },
       HOSTING_FIXTURE_USERS,
+      LEDGER_UNIT,
     ),
     hostingTransferReview: '',
     hostingUsers: joined || free ? HOSTING_FIXTURE_USERS.map((u) => ({ ...u, freeAccess: free })) : [],
@@ -5090,7 +5107,10 @@ const hostingBlocked = (legacyRefusal = true): Scenario => {
     setUserCredits: unexpected,
     setUserFreeAccess: unexpected,
     models: unexpected,
+    meteredOperations,
     ledger: {
+      ...HOSTING_FIXTURE_LEDGER,
+      isAddress: isAgentKey,
       snapshot: unexpected,
       agentKey: unexpected,
       join: unexpected,

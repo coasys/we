@@ -493,6 +493,10 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.hostingLedger": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.hostingRates": {
       "wiring": true
     },

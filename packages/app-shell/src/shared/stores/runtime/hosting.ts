@@ -22,7 +22,14 @@ import type { PlatformTimers } from '../../platform/port';
 import type { RuntimeStore } from '../RuntimeStore';
 import { summarizeEarnings } from './hostingEarnings';
 import { formatHostingHistory, formatHostingWallet } from './hostingLedgerFormat';
-import { meteredRateRows, parseRatePrice, ratesWith, ratesWithDefaults, unmeteredRates } from './hostingRates';
+import {
+  meteredRateRows,
+  parseRatePrice,
+  ratesWith,
+  ratesWithDefaults,
+  unmeteredRates,
+  withUnit,
+} from './hostingRates';
 import { describeTransfer, reviewTransfer, TRANSFER_CONFIRMATION, type TransferReview } from './hostingTransfer';
 
 export type HostingMembers = Pick<
@@ -53,6 +60,7 @@ export type HostingMembers = Pick<
   | 'hostingErrorStep'
   | 'hostingStepErrors'
   | 'hostingFreeAccess'
+  | 'hostingLedger'
   | 'hostingRates'
   | 'hostingUsers'
   | 'hostingWallet'
@@ -138,6 +146,13 @@ function ledgerOf(port: HostingAdminPort): HostingLedgerPort {
   return port.ledger;
 }
 
+/** What the ledger is called, the unit it counts in and how an address on it looks, as the hosting screens name them. */
+export interface HostingLedgerNames {
+  currency: string;
+  unit: string;
+  addressHint: string;
+}
+
 export function createHosting(deps: HostingDeps): HostingMembers {
   const { reactivity: r, credential } = deps;
   const index = deps.index ?? new HostingIndexClient();
@@ -170,7 +185,14 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [models, setModels] = r.signal<HostingModel[]>([]);
   const [rawHistory, setRawHistory] = r.signal<HostingHistory | null>(null);
   const [transfer, setTransfer] = r.signal<TransferReview | null>(null);
-  const rateRows = r.memo(() => meteredRateRows(rates(), models()));
+  /** The ledger's names, or null on a node with none. */
+  const ledgerNames = r.memo((): HostingLedgerNames | null => {
+    const ledger = deps.port()?.ledger;
+    return ledger ? { currency: ledger.currency, unit: ledger.unit, addressHint: ledger.addressHint } : null;
+  });
+  const unit = () => ledgerNames()?.unit ?? '';
+  const currency = () => ledgerNames()?.currency ?? 'the ledger';
+  const rateRows = r.memo(() => meteredRateRows(rates(), deps.port()?.meteredOperations(models()) ?? [], unit()));
   const [enabled, setEnabled] = r.signal<boolean | null>(null);
   const [modeConfirmed, setModeConfirmed] = r.signal(false);
   const [pricesConfirmed, setPricesConfirmed] = r.signal(false);
@@ -506,6 +528,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       return step && error() ? { ...loadErrors(), [step]: error() } : loadErrors();
     }),
     hostingFreeAccess: free,
+    hostingLedger: ledgerNames,
     hostingRates: rates,
     hostingUsers: users,
     hostingWallet: wallet,
@@ -525,7 +548,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         if (current())
           setProgress(
             stage() === 'ready'
-              ? 'Email verified. You can now join HoloFuel.'
+              ? `Email verified. You can now join ${currency()}.`
               : 'The index has not confirmed verification yet. Check the code or send a new one.',
           );
       }),
@@ -544,7 +567,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         }
       }),
     hostingJoin: (confirmation = '') =>
-      run('Requesting HoloFuel proof…', async (port, current) => {
+      run('Asking the index for an invitation…', async (port, current) => {
         if (stage() !== 'ready') throw new Error('Verify your index email first.');
         if (confirmation && confirmation !== 'REPLACE')
           throw new Error('Type REPLACE to replace the installed network.');
@@ -555,13 +578,12 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         if (!key) throw new Error('This node did not return its key on the ledger.');
         const provision = await index.requestProof(s, key);
         if (!current()) return;
-        setProgress('Installing HoloFuel…');
+        setProgress(`Installing ${currency()}…`);
         await ledger.join(provision, confirmation === 'REPLACE');
         if (!current()) return;
         const next = await ledger.snapshot();
         if (current()) setSnapshot(next);
-        if (current())
-          setProgress('Join accepted. Installation continues in the executor. Refresh to check its status.');
+        if (current()) setProgress('Join accepted. Installation continues on the node. Refresh to check its status.');
       }),
     hostingSetFreeAccess: (enabled) =>
       run('Saving free access…', async (port, current) => {
@@ -611,10 +633,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         const ledger = ledgerOf(port);
         const results = await Promise.allSettled([ledger.wallet(), ledger.history()]);
         if (!current()) return;
-        if (results[0].status === 'fulfilled') setWallet(formatHostingWallet(results[0].value));
+        if (results[0].status === 'fulfilled') setWallet(formatHostingWallet(results[0].value, ledger.unit));
         if (results[1].status === 'fulfilled') {
           setRawHistory(results[1].value);
-          setHistory(formatHostingHistory(results[1].value));
+          setHistory(formatHostingHistory(results[1].value, ledger.unit));
         }
         const failure = results.find((result) => result.status === 'rejected');
         if (failure?.status === 'rejected') throw failure.reason;
@@ -622,18 +644,18 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       }),
     hostingEarnings: r.memo(() => {
       const page = rawHistory();
-      return page ? summarizeEarnings(page, users()) : null;
+      return page ? summarizeEarnings(page, users(), unit()) : null;
     }),
     hostingTransferReview: r.memo(() => {
       const t = transfer();
-      return t ? describeTransfer(t) : '';
+      return t ? describeTransfer(t, unit()) : '';
     }),
     hostingReviewTransfer: (recipient, amount) =>
-      run('Checking transfer…', (_, current) => {
+      run('Checking transfer…', (port, current) => {
         // A refused replacement must not leave the previous review confirmable.
         setTransfer(null);
         // Local check only; a throw here lands in run's catch like any other refusal.
-        const review = reviewTransfer(recipient, amount, users());
+        const review = reviewTransfer(recipient, amount, users(), ledgerOf(port));
         if (typeof review === 'string') throw new Error(review);
         if (current()) {
           setTransfer(review);
@@ -646,11 +668,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       setProgress('');
     },
     hostingConfirmTransfer: (confirmation) =>
-      run('Sending HOT…', async (port, current) => {
+      run('Sending…', async (port, current) => {
         const review = transfer();
         if (!review) throw new Error('Review the transfer first.');
         if (confirmation !== TRANSFER_CONFIRMATION)
-          throw new Error(`Type ${TRANSFER_CONFIRMATION} to send ${review.amount} HOT.`);
+          throw new Error(`Type ${TRANSFER_CONFIRMATION} to send ${withUnit(review.amount, unit())}.`);
         // One send per review: a second click cannot repeat it.
         setTransfer(null);
         const proposal = await ledgerOf(port).send(review.recipient, review.amount);

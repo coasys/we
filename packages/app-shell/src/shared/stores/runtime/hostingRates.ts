@@ -1,49 +1,23 @@
 /**
- * The host-rate editor's model of what the executor actually meters (ad4m `rust-executor/src/billing.rs`):
- *
- * - `link write`: every link a hosted agent writes, per link. When the key is absent the executor
- *   charges its built-in fallback of 0.25 HOT, not 0.
- * - one key per AI model, the model's `name`: LLM and embedding models per token, transcription
- *   models per word. An AI model without a key is free (rate 0).
- *
- * No other key is read by billing. `runtime.setHostRates` replaces the whole table, so a save
- * always sends every row.
+ * The host-rate editor's model: one row per operation the node bills (`HostingAdminPort.meteredOperations`),
+ * with the rate saved for it, or what the node bills when none is. Saving replaces the whole table,
+ * so a save always sends every row.
  */
-import type { HostingModel, HostingRate } from '@we/backend-shared';
-
-export const LINK_WRITE_KEY = 'link write';
-/** What the executor charges for `link write` when no rate is saved. */
-export const EXECUTOR_LINK_WRITE_FALLBACK = 0.25;
-
-/** Suggested defaults, in HOT per unit: data writes free, transcription small, LLM higher. */
-export const SUGGESTED_RATES = {
-  linkWrite: 0,
-  transcription: 0.01,
-  embedding: 0.001,
-  llm: 0.05,
-} as const;
+import type { HostingMeteredOperation, HostingRate } from '@we/backend-shared';
 
 export interface HostingRateRow {
-  /** The exact host_rates key. */
+  /** The rate's key. */
   key: string;
   label: string;
   /** `per link`, `per token`, `per word`. */
   unit: string;
   /** The saved rate, or null when nothing is saved for the key. */
   saved: number | null;
-  /** The rate in effect now: saved, else the executor's fallback. */
+  /** The rate in effect now: saved, else what the node bills unsaved. */
   effective: number;
   suggested: number;
-  /** Shown price text: `0.05 HOT per token`, with `(not saved)` when unsaved. */
+  /** Shown price text, in the ledger's unit: `0.05 HOT per token`, marked when unsaved. */
   summary: string;
-}
-
-function kindOf(kind: string): 'llm' | 'embedding' | 'transcription' | null {
-  const k = kind.toUpperCase();
-  if (k === 'LLM') return 'llm';
-  if (k === 'EMBEDDING') return 'embedding';
-  if (k === 'TRANSCRIPTION') return 'transcription';
-  return null;
 }
 
 /**
@@ -61,47 +35,33 @@ export function plainRate(n: number): string {
   return `${digits.slice(0, point)}.${digits.slice(point)}`;
 }
 
-function price(n: number): string {
-  return `${plainRate(n)} HOT`;
+/** One row per operation the node bills, in the order the backend gives them, priced in `unit`. */
+export function meteredRateRows(
+  saved: HostingRate[],
+  operations: HostingMeteredOperation[],
+  unit: string,
+): HostingRateRow[] {
+  return operations.map((op) => {
+    const rate = saved.find((r) => r.description === op.key)?.price ?? null;
+    const effective = rate ?? op.unsetPrice;
+    return {
+      key: op.key,
+      label: op.label,
+      unit: op.per,
+      saved: rate,
+      effective,
+      suggested: op.suggested,
+      summary: `${withUnit(plainRate(effective), unit)} ${op.per}${rate === null ? " (not saved, the node's default)" : ''}`,
+    };
+  });
 }
 
-/** One row per metered key: `link write` first, then each billable model once, in list order. */
-export function meteredRateRows(saved: HostingRate[], models: HostingModel[]): HostingRateRow[] {
-  const savedPrice = (key: string) => saved.find((r) => r.description === key)?.price ?? null;
-  const link = savedPrice(LINK_WRITE_KEY);
-  const rows: HostingRateRow[] = [
-    {
-      key: LINK_WRITE_KEY,
-      label: 'Link writes',
-      unit: 'per link',
-      saved: link,
-      effective: link ?? EXECUTOR_LINK_WRITE_FALLBACK,
-      suggested: SUGGESTED_RATES.linkWrite,
-      summary: '',
-    },
-  ];
-  const seen = new Set([LINK_WRITE_KEY]);
-  for (const model of models) {
-    const kind = kindOf(model.kind);
-    if (!kind || !model.name || seen.has(model.name)) continue;
-    seen.add(model.name);
-    const s = savedPrice(model.name);
-    rows.push({
-      key: model.name,
-      label: `${model.name} (${kind === 'llm' ? 'LLM' : kind === 'embedding' ? 'embedding' : 'transcription'})`,
-      unit: kind === 'transcription' ? 'per word' : 'per token',
-      saved: s,
-      effective: s ?? 0,
-      suggested: SUGGESTED_RATES[kind],
-      summary: '',
-    });
-  }
-  for (const row of rows)
-    row.summary = `${price(row.effective)} ${row.unit}${row.saved === null ? ' (not saved, executor default)' : ''}`;
-  return rows;
+/** An amount and its unit, or the amount alone when there is none. */
+export function withUnit(amount: string, unit: string): string {
+  return unit ? `${amount} ${unit}` : amount;
 }
 
-/** Saved keys no executor billing path reads (an old free-text entry, a deleted model). */
+/** Saved keys the node bills nothing by (an old free-text entry, a deleted model). */
 export function unmeteredRates(saved: HostingRate[], rows: HostingRateRow[]): HostingRate[] {
   const keys = new Set(rows.map((r) => r.key));
   return saved.filter((r) => !keys.has(r.description));
@@ -113,9 +73,10 @@ export function unmeteredRates(saved: HostingRate[], rows: HostingRateRow[]): Ho
  */
 export function parseRatePrice(text: string): number | string {
   const t = text.trim();
-  if (!/^(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?$/.test(t)) return 'Enter a non-negative HOT rate, like 0 or 0.05.';
+  const refusal = 'Enter a rate of zero or more, like 0 or 0.05.';
+  if (!/^(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?$/.test(t)) return refusal;
   const n = Number(t);
-  return Number.isFinite(n) ? n : 'Enter a non-negative HOT rate, like 0 or 0.05.';
+  return Number.isFinite(n) ? n : refusal;
 }
 
 /**

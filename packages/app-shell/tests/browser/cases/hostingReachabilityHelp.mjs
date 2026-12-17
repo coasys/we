@@ -37,10 +37,10 @@ const FACTS = {
     'separate from verifying your own hosting-index account',
   ],
   listing: [
-    'Joining HoloFuel does not publish this host.',
+    'Joining the ledger does not publish this host.',
     'Listing does not prove the host is reachable',
     'the connectivity check does not create a listing',
-    'Your executor’s prices control billing.',
+    'Your node’s prices control billing.',
     'stay as they are',
   ],
   custody: [

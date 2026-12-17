@@ -163,7 +163,7 @@ commit both together. `schemaContext.ts` and `context.json` are gitignored build
 ### Authoring templates and themes
 
 - [`packages/schema-system/AGENTS.md`](packages/schema-system/AGENTS.md) — Schema Structure · A route, $views, a view slot or a record's page · View slots: parts of a space another view can take · Shapes the template says once: $defs and $ref · Prop-level Dynamic Logic & Expressions · Block-level Dynamic Structures · Schema System — The Grammar Is Closed
-- [`packages/templates/AGENTS.md`](packages/templates/AGENTS.md) — Store Usage Patterns · Common Patterns · Routing Structure · Panels · Rules & Best Practices · Schema Validation · Running Schema Validation
+- [`packages/templates/AGENTS.md`](packages/templates/AGENTS.md) — Page Recipes · Store Usage Patterns · Common Patterns · Routing Structure · Panels · Rules & Best Practices · Schema Validation · Running Schema Validation
 - [`packages/design-system/AGENTS.md`](packages/design-system/AGENTS.md) — Component Registry · Component Plugin Registries
 - [`packages/design-system/utils/AGENTS.md`](packages/design-system/utils/AGENTS.md) — Design System Props
 - [`packages/design-system/1-tokens/AGENTS.md`](packages/design-system/1-tokens/AGENTS.md) — Design Tokens

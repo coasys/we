@@ -23,8 +23,6 @@
  */
 import type {
   HostingAdminPort,
-  HostingBalance,
-  HostingHistory,
   HostingLedgerPort,
   HostingModel,
   HostingRate,
@@ -32,9 +30,19 @@ import type {
   HostingUser,
 } from '@we/backend-shared';
 
+import {
+  isAgentKey,
+  LEDGER_ADDRESS_HINT,
+  LEDGER_CURRENCY,
+  LEDGER_UNIT,
+  meteredOperations,
+  toHostingBalance,
+  toHostingHistory,
+} from './hostingLedger';
 import { serverSettingsFrom, serverSettingsWrite } from './hostingServerConfig';
 import { recordMissingMethod } from './missingMethods';
-import { toReadableJson } from './readableJson';
+
+export { toHostingBalance, toHostingHistory } from './hostingLedger';
 
 /** The executor RPCs this adapter calls, as `@coasys/ad4m`'s `RuntimeClient` on ad4m dev names them. */
 export interface HostingRpc {
@@ -98,30 +106,6 @@ export interface HostingAiRpc {
   getModels(): Promise<{ name: string; modelType: string }[]>;
 }
 
-/** The amount a ledger names, when it names one at its top level under a known key. */
-function ledgerAmount(ledger: unknown): string | null {
-  if (typeof ledger !== 'object' || ledger === null) return null;
-  for (const key of ['balance', 'available', 'amount']) {
-    const value: unknown = (ledger as Record<string, unknown>)[key];
-    if (typeof value === 'string' || typeof value === 'number') return String(value);
-  }
-  return null;
-}
-
-export function toHostingBalance(ledger: unknown): HostingBalance | null {
-  if (ledger === null || ledger === undefined) return null;
-  return { amount: ledgerAmount(ledger), readable: toReadableJson(ledger) };
-}
-
-export function toHostingHistory(page: unknown): HostingHistory {
-  const list = Array.isArray(page)
-    ? page
-    : typeof page === 'object' && page !== null && Array.isArray((page as { items?: unknown }).items)
-      ? (page as { items: unknown[] }).items
-      : [];
-  return { entries: list.map((entry) => toReadableJson(entry)), readable: toReadableJson(page ?? null) };
-}
-
 type GenericCall = (method: string, params: Record<string, unknown>) => Promise<unknown>;
 
 export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort {
@@ -176,6 +160,10 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
   };
   // The Unyt cell: HoloFuel, which paid hosting is settled in.
   const ledger: HostingLedgerPort = {
+    currency: LEDGER_CURRENCY,
+    unit: LEDGER_UNIT,
+    addressHint: LEDGER_ADDRESS_HINT,
+    isAddress: isAgentKey,
     agentKey: () => rpc.unytAgentKey(),
     async snapshot(): Promise<HostingSnapshot> {
       const s = await rpc.unytStatus();
@@ -214,6 +202,7 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
       await rpc.setMultiUserEnabled(enabled);
     },
     ledger,
+    meteredOperations,
     serverSettingsFrom,
     serverSettingsWrite,
     freeAccess: () => rpc.freeHostingEnabled(),

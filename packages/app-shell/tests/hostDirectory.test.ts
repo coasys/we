@@ -62,15 +62,15 @@ describe('readHostDirectory', () => {
     expect(out.state === 'listed' && out.hosts[0]?.privateNetwork).toBe(true);
   });
 
-  it('prices in HF', () => {
-    expect(priceLine([])).toBe('');
-    expect(priceLine([{ description: 'a', price: 0 }])).toBe('Free');
-    expect(
-      priceLine([
-        { description: 'a', price: 2 },
-        { description: 'b', price: 0.5 },
-      ]),
-    ).toBe('From 0.5 HF');
+  it("prices in the index's unit, or bare when the seed names none", () => {
+    expect(priceLine([], 'HF')).toBe('');
+    expect(priceLine([{ description: 'a', price: 0 }], 'HF')).toBe('Free');
+    const rates = [
+      { description: 'a', price: 2 },
+      { description: 'b', price: 0.5 },
+    ];
+    expect(priceLine(rates, 'HF')).toBe('From 0.5 HF');
+    expect(priceLine(rates, '')).toBe('From 0.5');
   });
 
   it('is offline when the index fails, answers an error, or answers nonsense', async () => {

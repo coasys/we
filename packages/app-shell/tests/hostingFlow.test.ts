@@ -1,4 +1,12 @@
-import type { HostingAdminPort, HostingLedgerPort, HostingSnapshot } from '@we/backend-shared';
+import {
+  isAgentKey,
+  LEDGER_ADDRESS_HINT,
+  LEDGER_CURRENCY,
+  LEDGER_UNIT,
+  meteredOperations,
+  toLedgerEntry,
+} from '@we/backend-ad4m';
+import type { HostingAdminPort, HostingHistory, HostingLedgerPort, HostingSnapshot } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -36,14 +44,19 @@ function port(): HostingAdminPort &
     setHostingEnabled: (on: boolean) => Promise<void>;
   } {
   let on = false;
+  // The ledger's names and the billing rules are the AD4M adapter's own, so these cases read as on a real node.
   const ledger = {
+    currency: LEDGER_CURRENCY,
+    unit: LEDGER_UNIT,
+    addressHint: LEDGER_ADDRESS_HINT,
+    isAddress: isAgentKey,
     snapshot: vi.fn(async () => snapshot),
     agentKey: vi.fn(async () => 'node-key'),
     join: vi.fn(async () => ({ agentKey: 'node-key', networkHash: 'hash', networkSeed: 'test', reinstalling: false })),
     wallet: vi.fn(async (): Promise<Awaited<ReturnType<HostingLedgerPort['wallet']>>> => {
       throw new Error('Ledger not installed');
     }),
-    history: vi.fn(async () => ({ entries: [] as string[], readable: '[]' })),
+    history: vi.fn(async (): Promise<HostingHistory> => ({ entries: [], readable: '[]' })),
     send: vi.fn(async () => 'uhCkkProposal'),
   };
   return {
@@ -59,6 +72,7 @@ function port(): HostingAdminPort &
     setUserCredits: vi.fn(async () => {}),
     setUserFreeAccess: vi.fn(async () => {}),
     models: vi.fn(async () => [{ name: 'Qwen', kind: 'LLM' }]),
+    meteredOperations,
     ledger,
     ...ledger,
   };
@@ -387,9 +401,9 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     vi.mocked(node.wallet).mockResolvedValue({ agentKey: 'k', balance: null });
     vi.mocked(node.history).mockResolvedValue({
       entries: [
-        JSON.stringify({ amount: '2', direction: 'incoming', counterparty: wallet }),
-        JSON.stringify({ amount: -1 }),
-        JSON.stringify({ amount: '0.5', type: 'credit' }),
+        toLedgerEntry({ amount: '2', direction: 'incoming', counterparty: wallet }),
+        toLedgerEntry({ amount: -1 }),
+        toLedgerEntry({ amount: '0.5', type: 'credit' }),
       ],
       readable: '',
     });
@@ -409,7 +423,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     ]);
     vi.mocked(node.wallet).mockResolvedValue({ agentKey: 'k', balance: null });
     vi.mocked(node.history).mockResolvedValue({
-      entries: [JSON.stringify({ amount: '3', direction: 'incoming', counterparty: wallet })],
+      entries: [toLedgerEntry({ amount: '3', direction: 'incoming', counterparty: wallet })],
       readable: '',
     });
     await flow.hostingLoad();

@@ -44,7 +44,7 @@ import { createRuntimeAccess } from './runtime/access';
 import { createRuntimeCalls } from './runtime/calls';
 import { createRuntimeConsent } from './runtime/consent';
 import { createExecutorAdmin, type ExecutorConfigRow } from './runtime/executor';
-import type { HostingWizardStep } from './runtime/hosting';
+import type { HostingLedgerNames, HostingWizardStep } from './runtime/hosting';
 import { createHosting } from './runtime/hosting';
 import type { HostingEarnings } from './runtime/hostingEarnings';
 import type { HostingRateRow } from './runtime/hostingRates';
@@ -89,6 +89,8 @@ export interface RuntimeStore {
   hostingErrorStep: Accessor<HostingWizardStep | null>;
   hostingStepErrors: Accessor<Partial<Record<HostingWizardStep, string>>>;
   hostingFreeAccess: Accessor<boolean>;
+  /** What the node's ledger is called, its unit and how an address on it looks; null on a node with no ledger. */
+  hostingLedger: Accessor<HostingLedgerNames | null>;
   hostingRates: Accessor<HostingRate[]>;
   hostingUsers: Accessor<HostingUser[]>;
   hostingWallet: Accessor<string>;
@@ -104,7 +106,7 @@ export interface RuntimeStore {
   hostingSetFreeAccess: (enabled: boolean) => Promise<void>;
   hostingSetRate: (description: string, price: string) => Promise<void>;
   hostingLoadWallet: () => Promise<void>;
-  /** Every metered host-rate key: `link write` and each billable AI model. */
+  /** One row per operation the node bills, as the backend lists them (`HostingAdminPort.meteredOperations`). */
   hostingRateRows: Accessor<HostingRateRow[]>;
   /** Saved rates no billing path reads. */
   hostingUnmeteredRates: Accessor<HostingRate[]>;
