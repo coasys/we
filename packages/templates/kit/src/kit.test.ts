@@ -1564,7 +1564,7 @@ describe('the flows page', () => {
     expect(address).toContain('workflows.moves[navigation.params.flow][rec.record]');
     // Putting one away is the operation, judged by the space's policy.
     expect(address).toContain(
-      '"$invoke":"ops.core.setWorkflowArchived","args":[{"$":"{ space: spaceSettings.currentSpace.id, workflow: navigation.params.flow, archived: !workflows.details[navigation.params.flow].archived }"}]',
+      '"$invoke":"ops.core.setWorkflowArchived","args":[{"$":"{ space: spaceSettings.currentSpace.id, workflow: navigation.params.flow, archived: true }"}]',
     );
     expect(address).not.toContain('spaceStore.setWorkflowArchived');
     // The workflow being written is the page's own, opened from the definition of the one shown.
@@ -1578,6 +1578,65 @@ describe('the flows page', () => {
     expect(address).not.toMatch(
       /workflowStore\.(draft|newWorkflow|editWorkflow|cancelDraft|saveDraft|addStep|updateStep)/,
     );
+  });
+});
+
+/*
+  Archiving a flow takes it out of every list, so it is not a button beside the view controls where it
+  reads as "show archived". It is a menu entry, asks first, and every archived flow can be brought back.
+*/
+describe('archiving a flow', () => {
+  type Node = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const all = (root: unknown): Node[] => {
+    const out: Node[] = [];
+    walk(root as Node, (n) => out.push(n));
+    return out;
+  };
+  const page = workflowsPage({}, ADDRESS_FLOW);
+  const nodes = all(page);
+  const words = (n: unknown) => JSON.stringify(n);
+  const archiveCalls = (root: unknown) => all(root).filter((n) => n.$invoke === 'ops.core.setWorkflowArchived');
+
+  it('has no archive button among the header’s buttons', () => {
+    const buttons = nodes.filter((n) => n.type === 'we-button');
+    // Any button that archives is the archived list's "Unarchive" or the confirmation's "Archive flow",
+    // never a header control.
+    for (const b of buttons.filter((x) => words(x.props?.onClick).includes('setWorkflowArchived')))
+      expect(words(b.children)).toMatch(/Unarchive|Archive flow/);
+    expect(words(buttons.map((b) => b.children))).not.toMatch(/Bring back|"Archive"|\? 'Archive'/);
+    // The Edit button is still in the header; nothing else in it archives.
+    expect(buttons.some((b) => words(b.children).includes('"Edit"'))).toBe(true);
+  });
+
+  it('offers "Archive flow" in a menu, and asks before archiving', () => {
+    const menu = nodes.find((n) => n.type === 'DropdownMenu' && words(n.props.items).includes('Archive flow'));
+    expect(menu).toBeTruthy();
+    expect(words(menu!.props.items)).toContain('Unarchive');
+    const modal = nodes.find((n) => n.type === 'we-modal' && words(n).includes('Archive '));
+    expect(modal).toBeTruthy();
+    expect(words(modal)).toContain('Archive flow');
+    expect(words(modal)).toContain('undo');
+    const archives = archiveCalls(modal);
+    expect(archives).toHaveLength(1);
+    expect(words(archives[0].args)).toContain('archived: true');
+  });
+
+  it('lists archived flows on request, each with Unarchive', () => {
+    const full = words(page);
+    expect(full).toContain('Show archived');
+    expect(full).toContain('Hide archived');
+    expect(full).toContain('workflows.list.filter(f, f.archived)');
+    const unarchive = nodes.find(
+      (n) => n.type === 'we-button' && words(n.children) === '[{"type":"we-text","props":{},"children":["Unarchive"]}]',
+    );
+    expect(unarchive).toBeTruthy();
+    expect(words(unarchive!.props.onClick)).toContain('archived: false');
+    expect(words(unarchive!.props.onClick)).toContain('workflow.name');
+  });
+
+  it('does not list the records using the flow in its definition', () => {
+    expect(words(page)).not.toContain('In use');
+    expect(words(page)).not.toContain('Newest first');
   });
 });
 

@@ -2447,6 +2447,15 @@ describe('the Coasys cartridge', () => {
         expect(title({ workflowEdit: null, newWorkflowOpen: false })).toBe('');
       });
 
+      // Archiving a flow from its page lands here, where "Show archived" and "Unarchive" are.
+      it('shows the flows list, with archived flows, when no flow is chosen', () => {
+        const flows = spaceRoutes.find((route) => route.path === '/workflows')!;
+        const body = JSON.stringify(flows.children);
+        expect(body).toContain('Show archived');
+        expect(body).toContain('Unarchive');
+        expect(body).not.toContain('Choose a flow in the sidebar.');
+      });
+
       it('is what the flows route bar says first', () => {
         const flows = spaceRoutes.find((route) => route.path === '/workflows')!;
         expect(JSON.stringify(flows.children?.[0])).toContain(NEW_FLOW_TITLE);

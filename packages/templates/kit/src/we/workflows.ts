@@ -26,7 +26,7 @@
  * Listed, and shown read-only: the board's task states write it (`vocabulary.taskFlow` names it), and
  * tasks move on the board. "Edit in Task states" goes where it is edited.
  */
-import { foldingBody, foldingSectionLabel, formModal } from '@we/schema-kit';
+import { confirmModal, foldingBody, foldingSectionLabel, formModal } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { CARD_ON_PARAM } from './cardOnParam.ts';
@@ -120,6 +120,7 @@ export const FLOWS_LOCALS = {
   excTo: { type: 'string', initial: '' },
   historyOf: { type: 'string', initial: '' },
   showArchived: { type: 'boolean', initial: false },
+  confirmArchiveFlow: { type: 'boolean', initial: false },
   workflowAsGraph: { type: 'boolean', initial: false },
 } as const;
 
@@ -812,6 +813,51 @@ const recordRow = (f: FlowChoice, open = false): SchemaNode => ({
 
 // ─── The open workflow ─────────────────────────────────────────────────────────────
 
+/** Archiving or restoring the open flow, with the flow's own arguments. */
+const setArchived = (f: FlowChoice, archived: boolean) => ({
+  $invoke: 'ops.core.setWorkflowArchived',
+  args: [{ $: `{ space: spaceSettings.currentSpace.id, workflow: ${f.read}, archived: ${archived} }` }],
+});
+
+/**
+ * What is done to the whole flow, away from the controls that change how it is shown: a menu with
+ * "Archive flow" (which asks first) or, for an archived flow, "Unarchive".
+ */
+const flowMenu = (f: FlowChoice): SchemaNode => ({
+  type: 'Row',
+  children: [
+    {
+      type: 'DropdownMenu',
+      props: {
+        triggerIcon: 'dots-three',
+        triggerTitle: 'More actions',
+        triggerVariant: 'ghost',
+        size: 'sm',
+        itemSize: 'sm',
+        placement: 'bottom-end',
+        items: {
+          $: `${shown(f)}.archived ? [{ id: 'unarchive', label: 'Unarchive' }] : [{ id: 'archive', label: 'Archive flow', tone: 'danger' }]`,
+        },
+        onSelect: {
+          $if: {
+            condition: { $: "arg.id == 'archive'" },
+            then: { $setLocal: 'confirmArchiveFlow', value: true },
+            else: setArchived(f, false),
+          },
+        },
+      },
+    },
+    confirmModal({
+      open: { $: 'local.confirmArchiveFlow' },
+      close: { $setLocal: 'confirmArchiveFlow', value: false },
+      title: { $: `'Archive ' + ${shown(f)}.label + '?'` },
+      body: 'It leaves the flows list and can’t be started on anything new. Items already in it keep going. You can undo this with Unarchive.',
+      confirmLabel: 'Archive flow',
+      confirm: setArchived(f, true),
+    }),
+  ],
+});
+
 const openHeader = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
   props: { gap: '200' },
@@ -867,22 +913,6 @@ const openHeader = (f: FlowChoice): SchemaNode => ({
                   },
                 },
                 {
-                  type: 'we-button',
-                  props: {
-                    size: 'sm',
-                    variant: 'ghost',
-                    onClick: {
-                      $invoke: 'ops.core.setWorkflowArchived',
-                      args: [
-                        {
-                          $: `{ space: spaceSettings.currentSpace.id, workflow: ${f.read}, archived: !${shown(f)}.archived }`,
-                        },
-                      ],
-                    },
-                  },
-                  children: [text({ $: `${shown(f)}.archived ? 'Bring back' : 'Archive'` })],
-                },
-                {
                   type: '$if',
                   props: {
                     // Only once the records are read: before then the count is 0 for every workflow,
@@ -903,6 +933,7 @@ const openHeader = (f: FlowChoice): SchemaNode => ({
                     },
                   },
                 },
+                flowMenu(f),
               ],
             },
           },
@@ -1019,44 +1050,6 @@ const openWorkflow = (f: FlowChoice): SchemaNode => ({
           // The moves no lane covers are said on the steps they lead into; the list is the editor's.
           children: [lanes(shownLanes(f), false)],
         },
-      },
-    },
-    { type: 'we-divider' },
-    {
-      type: 'Row',
-      props: { gap: '200', ay: 'center', wrap: true },
-      children: [
-        text('In use', { variant: 'label' }),
-        chip({ $: `count(${shown(f)}.records)` }),
-        {
-          type: '$if',
-          props: {
-            condition: { $: `count(${shown(f)}.records) > 1` },
-            then: text('Newest first', { variant: 'footnote', color: 'text-faint' }),
-          },
-        },
-      ],
-    },
-    {
-      type: '$if',
-      props: {
-        condition: { $: `count(${shown(f)}.records)` },
-        then: {
-          type: 'Column',
-          props: { gap: '200' },
-          children: [
-            { type: '$each', props: { items: { $: `${shown(f)}.records` }, as: 'rec' }, children: [recordRow(f)] },
-          ],
-        },
-        else: text(
-          {
-            $: `${taskFlowShown(f)} ? 'Tasks join this flow the first time somebody moves them on the board.' : 'Nothing yet. Start this flow on a record from its inspector.'`,
-          },
-          {
-            variant: 'footnote',
-            color: 'text-faint',
-          },
-        ),
       },
     },
   ],
@@ -1560,7 +1553,7 @@ export const startFlowButton: SchemaNode = {
 };
 
 /** Every flow, to choose one: what the Flows page shows while none is chosen. */
-const workflowList = (f: FlowChoice): SchemaNode => ({
+export const workflowList = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
   props: { gap: '200', width: '100%', maxWidth: 'var(--we-layout-sm)' },
   children: [
@@ -1624,7 +1617,9 @@ const workflowList = (f: FlowChoice): SchemaNode => ({
             {
               type: 'we-button',
               props: { size: 'sm', variant: 'ghost', onClick: { $toggleLocal: 'showArchived' } },
-              children: [text({ $: "local.showArchived ? 'Hide archived' : 'Archived'" }, { variant: 'footnote' })],
+              children: [
+                text({ $: "local.showArchived ? 'Hide archived' : 'Show archived'" }, { variant: 'footnote' }),
+              ],
             },
             {
               type: '$if',
@@ -1637,7 +1632,37 @@ const workflowList = (f: FlowChoice): SchemaNode => ({
                     {
                       type: '$each',
                       props: { items: { $: 'workflows.list.filter(f, f.archived)' }, as: 'workflow' },
-                      children: [workflowButton(f)],
+                      children: [
+                        {
+                          type: 'Row',
+                          props: { gap: '100', ay: 'center', width: '100%' },
+                          children: [
+                            { type: 'Column', props: { flex: '1' }, children: [workflowButton(f)] },
+                            {
+                              type: '$if',
+                              props: {
+                                condition: { $: CAN_EDIT },
+                                then: {
+                                  type: 'we-button',
+                                  props: {
+                                    size: 'sm',
+                                    variant: 'ghost',
+                                    onClick: {
+                                      $invoke: 'ops.core.setWorkflowArchived',
+                                      args: [
+                                        {
+                                          $: '{ space: spaceSettings.currentSpace.id, workflow: workflow.name, archived: false }',
+                                        },
+                                      ],
+                                    },
+                                  },
+                                  children: [text('Unarchive')],
+                                },
+                              },
+                            },
+                          ],
+                        },
+                      ],
                     },
                   ],
                 },

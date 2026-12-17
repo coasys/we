@@ -1,12 +1,12 @@
 import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
 import {
   ADDRESS_FLOW,
-  emptyNote,
   FLOWS_LOCALS,
   lineComposer,
   NEW_FLOW_TITLE,
   panelHeader,
   WORKFLOW,
+  workflowList,
   workflowModals,
   workflowPane,
 } from '@we/template-kit';
@@ -362,7 +362,8 @@ const workflowsRoute: RouteSchema = {
         {
           type: 'Column',
           props: { width: '100%', maxWidth: 'var(--we-layout-lg)', gap: '400', pt: '500', pb: '600' },
-          children: [workflowPane(ADDRESS_FLOW, emptyNote('Choose a flow in the sidebar.'))],
+          // With no flow chosen, the list: it is also where archived flows are brought back from.
+          children: [workflowPane(ADDRESS_FLOW, workflowList(ADDRESS_FLOW))],
         },
         ...workflowModals,
       ],
