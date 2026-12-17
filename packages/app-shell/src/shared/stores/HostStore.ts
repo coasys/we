@@ -234,7 +234,11 @@ export function createHostStore({
       const outcome = await saveFile({
         name,
         type: 'application/gzip',
-        content: async () => new Blob([new Uint8Array(await t.exportFile())], { type: 'application/gzip' }),
+        content: async () => {
+          // The dialog may stay open past the store: a closed session must not log in again to fill it.
+          if (disposed) throw new Error('HostStore: disposed while the save dialog was open');
+          return new Blob([new Uint8Array(await t.exportFile())], { type: 'application/gzip' });
+        },
       });
       return outcome === 'saved' || outcome === 'downloaded' ? outcome : false;
     } catch (e) {
