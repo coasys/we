@@ -346,8 +346,11 @@ export function createAd4mBackendPorts(
     // The agent's own key, so what this person exports is signed and checks on any host.
     signer: createAd4mSignerPort(backendClient as Ad4mClient),
     // The tenant half signs in to a host with this computer's own executor, which only the desktop
-    // (the custody service's computer) may ask: a phone signs in with its own key, not through here.
-    ...(options.custody ? { hosts: createAd4mHostPort((options.identityClient ?? backendClient) as Ad4mClient) } : {}),
+    // (the custody service's computer) may ask. A phone's custody says `addsHost: false`: it has no such
+    // executor to sign with, so it gets no host port.
+    ...(options.custody && options.custody.addsHost !== false
+      ? { hosts: createAd4mHostPort((options.identityClient ?? backendClient) as Ad4mClient) }
+      : {}),
     // Per-dataset like interpretation: every operation names the space the call is in.
     call: createAd4mCallPort(),
     ephemeral,

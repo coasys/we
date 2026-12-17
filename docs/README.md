@@ -63,6 +63,7 @@
 - [Space Policy](architecture/space-policy.md): roles and rules in a space, and what is enforced today
 - [Transcripts](architecture/transcripts.md): how what is said in a call is stored and drawn
 - [Agents](architecture/agents.md): the assistant and other AI agents, and what they can reach
+- [Hosts](architecture/hosts.md): joining a host as a tenant, leaving it, and running one for other people
 
 ### Cost
 

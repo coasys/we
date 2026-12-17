@@ -407,8 +407,8 @@ weApp.host (WE's own we://app/host contract, 0.1.0; needs WE):
   - signupOptions: { value, label }[] — the three answers to who may join, in order; `value` goes to setSignup
   - invites: { id, note, status, expires, canRevoke }[] — the invites sent, `status` 'Open', 'Used', 'Revoked' or 'Expired'
   - people: { id, label, state, canRemove, since }[] — the people on this host; `state` 'Joining', 'Active', 'On hold', 'Left', 'Deleted'; `canRemove` for one who left and kept their data here
-  - newInvite: string — the code of the invite just made, shown once; empty before
-  - operatorError: string — why the last Sign-ups or People call failed, or empty
+  - newInvite: string — the code of the invite just made, shown until dismissInvite; empty before
+  - operatorError: string — why the last Sign-ups or People call failed, or that the lists could not be read, or empty. Show it with a button for refreshOperator
   - operatorBusy: boolean — a Sign-ups or People call is running
 - Actions:
   - openHost(address?): looks at the host at `address`, or at Coasys cloud when it is empty, and reads the usage. The session is opened on the first call, signed with the person's identity
@@ -419,6 +419,8 @@ weApp.host (WE's own we://app/host contract, 0.1.0; needs WE):
   - createInvite(note: string): makes an invite that lasts a week; its code is in newInvite
   - revokeInvite(id: string): cancels an open invite
   - removePerson(id: string): removes a person who left and kept their data here, and that data
+  - refreshOperator(): reads the policy, invites and people again, after a read failed. Changes nothing on the host
+  - dismissInvite(): forgets the code in newInvite, once the person has copied it
 
 weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
 - State:

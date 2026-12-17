@@ -69,7 +69,7 @@ export function usageLines(usage: TenantUsageView): UsageLines {
     aiRuns: `${plural(usage.aiRuns.count, 'AI run', 'AI runs')} today`,
     spaces: usage.spaces.map((space) => ({
       name: space.name ?? 'Untitled space',
-      shared: space.sharedWithOtherTenants ? 'Shared with other people on this host' : 'Only you',
+      shared: space.sharedWithOtherTenants ? 'Shared with other people on this host' : 'Not shared on this host',
     })),
     privateSpaces: plural(usage.privatePerspectives, 'private space', 'private spaces'),
   };

@@ -26,8 +26,9 @@ function fakeSigner() {
 }
 
 /** A host's executor: the clients `connect` hands out, by token. */
-function fakeHost(options: { refuseLogin?: boolean } = {}) {
+function fakeHost(options: { refuseLogin?: boolean; held?: boolean } = {}) {
   const connected: { url: string; token?: string }[] = [];
+  const authFailed: (() => void)[] = [];
   const closed: (string | undefined)[] = [];
   const calls: string[] = [];
   let tokens = 0;
@@ -53,7 +54,7 @@ function fakeHost(options: { refuseLogin?: boolean } = {}) {
       host: {
         usage: async () => {
           calls.push('usage');
-          return { state: 'held' };
+          return { state: options.held ? 'held' : 'active' };
         },
         leave: async (keep: boolean) => {
           calls.push(`leave:${keep}`);
@@ -63,20 +64,25 @@ function fakeHost(options: { refuseLogin?: boolean } = {}) {
       data: {
         exportFile: async () => {
           calls.push('export');
-          throw new Error('RPC error 403: not-admitted: this tenant is held');
+          return new Uint8Array([1, 2, 3]);
         },
         importFile: async (file: Uint8Array) => {
           calls.push(`import:${file.length}`);
+          if (options.held) throw new Error('RPC error 403: not-admitted: this tenant is held');
           return { linksWritten: 3, linksInvalid: 0, neighbourhoodUrls: [] };
         },
       },
       setToken: (t: string) => {
         current = t;
       },
+      onAuthFailed: (callback: () => void) => {
+        authFailed.push(callback);
+        return () => {};
+      },
       close: () => void closed.push(current),
     } as unknown as Ad4mClient;
   };
-  return { connect, connected, closed, calls };
+  return { connect, connected, closed, calls, authFailed };
 }
 
 const local = {} as Ad4mClient;
@@ -88,7 +94,7 @@ describe('the tenant half of the host port', () => {
     const tenant = createAd4mHostPort(local, { connect: host.connect, signer }).tenant(HOST);
 
     expect(host.connected).toEqual([]);
-    expect(await tenant.usage()).toEqual({ state: 'held' });
+    expect(await tenant.usage()).toEqual({ state: 'active' });
     expect(await tenant.leave(true)).toEqual({ kept: true });
 
     // One anonymous client for the challenge and the login, one with the token for the rest.
@@ -120,19 +126,51 @@ describe('the tenant half of the host port', () => {
     expect(host.closed).toHaveLength(2);
   });
 
-  it('tells a held tenant’s refusal apart, so the view shows the held words', async () => {
-    const host = fakeHost();
+  it('lets a held tenant export, and tells its refusal of an import apart, so the view shows the held words', async () => {
+    const host = fakeHost({ held: true });
     const tenant = createAd4mHostPort(local, { connect: host.connect, signer: fakeSigner().signer }).tenant(HOST);
-    const refused = await tenant.exportFile().catch((e: unknown) => e);
+    expect(await tenant.exportFile()).toEqual(new Uint8Array([1, 2, 3]));
+    const refused = await tenant.importFile(new Uint8Array(5)).catch((e: unknown) => e);
     expect(isNotAdmitted(refused)).toBe(true);
     expect(isNotAdmitted(new Error('RPC error 403: not-a-tenant'))).toBe(false);
   });
 
-  it('imports a file into the session', async () => {
+  it('imports a file into the session for an admitted tenant', async () => {
     const host = fakeHost();
     const tenant = createAd4mHostPort(local, { connect: host.connect, signer: fakeSigner().signer }).tenant(HOST);
     expect(await tenant.importFile(new Uint8Array(5))).toMatchObject({ linksWritten: 3 });
     expect(host.calls).toEqual(['import:5']);
+  });
+
+  it('sends nothing to a remote host over http://, and keeps the path of an https:// address', async () => {
+    const host = fakeHost();
+    const { signer, asked } = fakeSigner();
+    const hosts = createAd4mHostPort(local, { connect: host.connect, signer });
+    await expect(hosts.tenant('http://cloud.example.org').usage()).rejects.toThrow('http://');
+    expect(host.connected).toEqual([]);
+    expect(asked).toEqual([]);
+
+    await hosts.tenant('http://localhost:12000').usage();
+    await hosts.tenant(`${HOST}/executor`).usage();
+    expect(host.connected.map((c) => c.url)).toEqual([
+      'http://localhost:12000',
+      'http://localhost:12000',
+      `${HOST}/executor`,
+      `${HOST}/executor`,
+    ]);
+  });
+
+  it('drops a session whose grant the host revoked, so the next call logs in afresh', async () => {
+    const host = fakeHost();
+    const { signer, asked } = fakeSigner();
+    const tenant = createAd4mHostPort(local, { connect: host.connect, signer }).tenant(HOST);
+    await tenant.usage();
+    expect(host.authFailed).toHaveLength(1);
+
+    host.authFailed[0]();
+    await vi.waitFor(() => expect(host.closed).toContain('tenant-token'));
+    await tenant.usage();
+    expect(asked).toEqual(['login:c1', 'login:c2']);
   });
 
   it('ends the session on leave and on close, and a later call logs in afresh', async () => {

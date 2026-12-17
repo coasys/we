@@ -869,6 +869,8 @@ export const storeEntries: StoreEntry[] = [
       'createInvite',
       'revokeInvite',
       'removePerson',
+      'refreshOperator',
+      'dismissInvite',
     ],
   },
   {
@@ -2380,8 +2382,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ id, note, status, expires, canRevoke }[] — the invites sent, `status` 'Open', 'Used', 'Revoked' or 'Expired'",
       people:
         "{ id, label, state, canRemove, since }[] — the people on this host; `state` 'Joining', 'Active', 'On hold', 'Left', 'Deleted'; `canRemove` for one who left and kept their data here",
-      newInvite: 'string — the code of the invite just made, shown once; empty before',
-      operatorError: 'string — why the last Sign-ups or People call failed, or empty',
+      newInvite: 'string — the code of the invite just made, shown until dismissInvite; empty before',
+      operatorError:
+        'string — why the last Sign-ups or People call failed, or that the lists could not be read, or empty. Show it with a button for refreshOperator',
       operatorBusy: 'boolean — a Sign-ups or People call is running',
     },
     actions: {
@@ -2397,6 +2400,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       createInvite: '(note: string): makes an invite that lasts a week; its code is in newInvite',
       revokeInvite: '(id: string): cancels an open invite',
       removePerson: '(id: string): removes a person who left and kept their data here, and that data',
+      refreshOperator:
+        '(): reads the policy, invites and people again, after a read failed. Changes nothing on the host',
+      dismissInvite: '(): forgets the code in newInvite, once the person has copied it',
     },
   },
   workflowStore: {
