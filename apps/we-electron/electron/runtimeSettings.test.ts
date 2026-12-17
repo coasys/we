@@ -4,7 +4,8 @@ import { executorSettings } from '../../../packages/templates/shell/src/RuntimeS
 
 // Evaluate only the section gates; nested controls need no DOM to verify their visibility boundary.
 function sections(runtime: Record<string, unknown>) {
-  return executorSettings.children!.filter((node: any) => {
+  const children = executorSettings.children as Array<{ type: string; props: { condition: { $: string } } }>;
+  return children.filter((node) => {
     if (node.type !== '$if') return true;
     const condition = node.props.condition.$ as string;
     return condition.split(' && ').every((path) => Boolean(runtime[path.replace('weApp.runtime.', '')]));
