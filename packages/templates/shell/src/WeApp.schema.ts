@@ -33,6 +33,7 @@ export const weApp: TemplateSchema = {
     role: 'app',
     themeId: 'dark',
     frame: { left: 80, narrow: { top: 56 } },
+    offersInbox: true,
   },
   props: { styles: { display: 'contents' } },
   children: [{ type: '$part', props: { id: 'host.sidebar' } }],

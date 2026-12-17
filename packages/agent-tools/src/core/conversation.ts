@@ -27,6 +27,7 @@ import type {
   ConversationTurn,
   EntityManifestEntry,
 } from '@we/backend-shared';
+import type { NameSources } from '@we/schema-shared';
 
 import { showToolset } from '../session/show';
 import { type Place, readArguments, type RecordInput, type RecordToolset } from './toolset';
@@ -118,6 +119,8 @@ export function bindRecordToolset(
     author?: string;
     /** The dataset's own models, which the record may name — asked at each call, so a kind added since counts. */
     models?: () => EntityManifestEntry[];
+    /** What the space's own names mean, asked at each call too. See `ToolCall.names`. */
+    names?: () => Partial<NameSources>;
   } = {},
 ): SessionToolset {
   const [entity] = toolset.appliesTo;
@@ -168,6 +171,7 @@ export function bindRecordToolset(
         args: rest,
         author: options.author,
         ...(options.models ? { models: options.models() } : {}),
+        ...(options.names ? { names: options.names() } : {}),
       });
       if (!answer.properties || answer.text.startsWith('Error:')) return { text: answer.text };
       if (answer.create) {
@@ -343,6 +347,22 @@ export async function runAgentConversation(options: AgentConversationOptions): P
   return result;
 }
 
+/**
+ * The arguments a call gave that the tool does not take, said after its answer. Ignored in silence, a
+ * search for "polls" under the wrong name answered with everything, and read as if nothing matched.
+ */
+function unknownArguments(tool: SessionTool, args: Record<string, unknown>): string | undefined {
+  const taken = (tool.parameters as { properties?: Record<string, unknown> }).properties;
+  if (!taken) return undefined;
+  const unknown = Object.keys(args).filter((key) => !(key in taken));
+  if (!unknown.length) return undefined;
+  const names = Object.keys(taken);
+  return (
+    `Ignored ${unknown.map((key) => `\`${key}\``).join(', ')}: ${tool.name} takes ` +
+    `${names.length ? names.map((key) => `\`${key}\``).join(', ') : 'no arguments'}.`
+  );
+}
+
 /** What a call aimed at, where its arguments say: a record's id, else the entity it named. */
 function targetOf(args: Record<string, unknown>): string | undefined {
   for (const key of ['id', 'entity', 'name', 'target'])
@@ -395,7 +415,9 @@ async function answerCall(
       };
   }
   try {
-    return await toolset.call(name, args);
+    const answer = await toolset.call(name, args);
+    const note = unknownArguments(tool, args);
+    return note ? { ...answer, text: `${answer.text}\n\n${note}` } : answer;
   } catch (error) {
     return { text: `Error: ${error instanceof Error ? error.message : String(error)}` };
   }

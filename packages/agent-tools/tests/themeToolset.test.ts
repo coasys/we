@@ -67,6 +67,22 @@ describe('the theme tools', () => {
     expect(answer.properties?.overrides).toMatchObject({ name: 'overrides.json', file_type: 'application/json' });
   });
 
+  it('say a font is there rather than spelling it out, and keep it when it is handed back so', async () => {
+    const fontFaces = [{ family: 'Young Serif', src: `data:font/woff2;base64,${'A'.repeat(50_000)}`, weight: '400' }];
+    const held = record({ overrides: JSON.stringify({ ...stored, fontFaces }) });
+    const said = (await themeToolset.call(THEME_READ, { record: held, args: {} })).text;
+    expect(said.length).toBeLessThan(1000);
+    const { overrides } = JSON.parse(said);
+    expect(overrides.fontFaces[0]).toMatchObject({ family: 'Young Serif', weight: '400' });
+    const answer = await themeToolset.call(THEME_UPDATE, {
+      record: held,
+      args: { version: 4, overrides: { ...overrides, accentHue: 20 } },
+    });
+    const written = JSON.parse(decode(answer.properties?.overrides));
+    expect(written.accentHue).toBe(20);
+    expect(written.fontFaces).toEqual(fontFaces);
+  });
+
   it('remove a setting given as null', async () => {
     const answer = await update({ version: 4, overrides: { accentHue: null } });
     expect(JSON.parse(decode(answer.properties?.overrides))).not.toHaveProperty('accentHue');

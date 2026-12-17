@@ -430,10 +430,14 @@ const detail: SchemaNode = each(
   'event',
   col(
     { gap: '500', width: '100%' },
-    press(go('~/events'), { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } }, [
-      icon('caret-left', { size: 'sm', color: 'text-muted' }),
-      t({ fontSize: '200', fontWeight: 'medium', color: 'text-muted' }, 'Events'),
-    ]),
+    press(
+      go('~/events', '{}'),
+      { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } },
+      [
+        icon('caret-left', { size: 'sm', color: 'text-muted' }),
+        t({ fontSize: '200', fontWeight: 'medium', color: 'text-muted' }, 'Events'),
+      ],
+    ),
     when(
       `${coverOf('event')}.src`,
       col(

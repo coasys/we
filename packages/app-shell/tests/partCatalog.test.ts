@@ -67,4 +67,51 @@ describe('catalogParts', () => {
     withModules(() => expect(catalogParts().some((p) => p.module.id === 'charty')).toBe(true));
     expect(catalogParts().some((p) => p.module.id === 'charty')).toBe(false);
   });
+
+  it('leaves out an unlisted part, and says which are controls', () => {
+    const extra: ModuleDefinition = {
+      manifest: { id: 'extra', name: 'Extra' },
+      contributes: {
+        parts: {
+          old: { node: { type: 'Column' }, unlisted: true },
+          press: { node: { type: 'we-button' }, control: true },
+        },
+      },
+    };
+    moduleRegistry.register(extra, host);
+    try {
+      const parts = catalogParts().filter((p) => p.module.id === 'extra');
+      expect(parts.map((p) => [p.id, p.control])).toEqual([['extra.press', true]]);
+    } finally {
+      moduleRegistry.unregister('extra');
+    }
+  });
+
+  it('pictures a part with its own example: rows for its queries, and its inputs bound around it', () => {
+    const votes = [{ id: 'v1', option: 'Yes' }];
+    const asks: ModuleDefinition = {
+      manifest: { id: 'asks', name: 'Asks' },
+      contributes: {
+        parts: {
+          card: {
+            node: { type: 'Column', $queries: { votes: { entity: 'Vote' } }, children: [{ $: 'block.question' }] },
+            example: { inputs: { block: { question: 'Tea?' } }, rows: { votes } },
+          },
+        },
+      },
+    };
+    moduleRegistry.register(asks, host);
+    try {
+      const card = catalogParts().find((p) => p.id === 'asks.card');
+      expect(card?.schema).toHaveProperty('$queries.votes');
+      // A list of one: `$single` draws nothing for a record written out.
+      expect(card?.picture).toMatchObject({
+        type: '$each',
+        props: { items: [{ question: 'Tea?' }], as: 'block' },
+        children: [{ type: 'Column', $queries: {}, $localState: { votes: { type: 'array', initial: votes } } }],
+      });
+    } finally {
+      moduleRegistry.unregister('asks');
+    }
+  });
 });

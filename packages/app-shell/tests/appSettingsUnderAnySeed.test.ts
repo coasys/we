@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import weSeed from '../../../we-seed.json';
 import { deploymentSettings, resolveGroup } from '../src/shared/moduleSettings';
 import { assistantOffered } from '../src/shared/stores/AssistantStore';
+import { inboxOffered } from '../src/shared/stores/InboxStore';
 import type { WeSeedFile } from '../src/types/seed';
 
 provideSeed(weSeed as unknown as WeSeedFile);
@@ -45,15 +46,31 @@ describe('Coasys’s app, drawn in WE’s own deployment', () => {
     expect(assistantOffered(appTemplateRegistry[COASYS_APP].meta, getSeed().host?.ui?.assistant)).toBe(false);
   });
 
+  // `inboxStore.test.ts` says what that means: no space read, none watched.
+  it('has no inbox', () => {
+    expect(inboxOffered(appTemplateRegistry[COASYS_APP].meta)).toBe(false);
+  });
+
   it('keeps cursors off on arrival and draws them without trails', () => {
     expect(liveSettingsIn(COASYS_APP)).toMatchObject({ cursorsOnArrival: false, trails: false });
   });
 });
 
 describe('WE’s own app, in the same deployment', () => {
-  it('offers the assistant, starts cursors on arrival and draws their trails', () => {
+  it('offers the assistant, starts cursors on arrival, without trails', () => {
     expect(assistantOffered(appTemplateRegistry[DEFAULT_APP_ID].meta, getSeed().host?.ui?.assistant)).toBe(true);
-    expect(liveSettingsIn(DEFAULT_APP_ID)).toMatchObject({ cursorsOnArrival: true, trails: true });
+    expect(liveSettingsIn(DEFAULT_APP_ID)).toMatchObject({ cursorsOnArrival: true, trails: false });
+  });
+});
+
+describe('the inbox', () => {
+  it('is offered by WE’s own app', () => {
+    expect(inboxOffered(appTemplateRegistry[DEFAULT_APP_ID].meta)).toBe(true);
+  });
+
+  it('is offered by no other app WE ships', () => {
+    const offering = Object.entries(appTemplateRegistry).filter(([, app]) => inboxOffered(app.meta));
+    expect(offering.map(([id]) => id)).toEqual([DEFAULT_APP_ID]);
   });
 });
 

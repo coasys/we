@@ -157,7 +157,8 @@ const appSection: SchemaNode = {
 const setUpPicker: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'weApp.bundles.setUpPicker' },
+    // A community pack's is drawn in the library, where it was pressed.
+    condition: { $: 'weApp.bundles.setUpPicker && !weApp.bundles.setUpPicker.pack' },
     then: {
       type: 'we-modal',
       props: { size: 'sm', close: { $invoke: 'weApp.bundles.closeSetUp' } },

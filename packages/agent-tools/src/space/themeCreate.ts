@@ -26,7 +26,8 @@ export function createThemeCreateToolset(options: ThemeCreateOptions): SessionTo
         name: THEME_CREATE,
         description:
           'Make a new theme for this space and make it the space’s look, starting from the theme on screen or ' +
-          `from \`from\`, a theme’s id. Answers the new theme’s id: then read it with ${THEME_READ} and change ` +
+          `from \`from\`: a theme’s id here, or an example’s theme as find_building_blocks lists it ` +
+          `("field-notes/theme:paper"). Answers the new theme’s id: then read it with ${THEME_READ} and change ` +
           `its colours, type and shape with ${THEME_UPDATE}. Make one when the person wants a look of the space’s ` +
           'own; change the space’s existing theme when it already has one.',
         parameters: {
@@ -34,7 +35,11 @@ export function createThemeCreateToolset(options: ThemeCreateOptions): SessionTo
           properties: {
             name: { type: 'string', description: 'What the theme is called, as the person will see it.' },
             icon: { type: 'string', description: 'A Phosphor icon name, e.g. "leaf".' },
-            from: { type: 'string', description: 'The id of a theme to start from. Absent: the theme on screen.' },
+            from: {
+              type: 'string',
+              description:
+                'The id of a theme to start from. Absent: the theme on screen, dark where that is dark. Name one for a light look.',
+            },
           },
           required: ['name'],
         },

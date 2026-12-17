@@ -1,0 +1,74 @@
+[
+  {
+    "file": "front-desktop.webp",
+    "route": "/front",
+    "page": "Front",
+    "device": "desktop",
+    "theme": "high-water",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "front-mobile.webp",
+    "route": "/front",
+    "page": "Front",
+    "device": "mobile",
+    "theme": "high-water",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "programme-desktop.webp",
+    "route": "/programme",
+    "page": "Programme",
+    "device": "desktop",
+    "theme": "high-water",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "programme-mobile.webp",
+    "route": "/programme",
+    "page": "Programme",
+    "device": "mobile",
+    "theme": "high-water",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "crew-desktop.webp",
+    "route": "/crew",
+    "page": "Crew",
+    "device": "desktop",
+    "theme": "high-water",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "crew-mobile.webp",
+    "route": "/crew",
+    "page": "Crew",
+    "device": "mobile",
+    "theme": "high-water",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "getting-here-desktop.webp",
+    "route": "/getting-here",
+    "page": "Getting here",
+    "device": "desktop",
+    "theme": "high-water",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "getting-here-mobile.webp",
+    "route": "/getting-here",
+    "page": "Getting here",
+    "device": "mobile",
+    "theme": "high-water",
+    "width": 390,
+    "height": 844
+  }
+]

@@ -775,6 +775,11 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: edits a Relationship
 
+- ops.core.reviseRecord — Change one record of any type as `editRecord` does, and make the records filled in with it: a picture swapped for a new one, a lesson added to a course.
+  Params: entity: string (required) — Its entity.; id: string (required) — The record.; fields: object (required) — The fields to write, as `editRecord` takes them.; relations: list — The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }.
+  Returns: nothing
+  Writes: adds to any relation of any record type; creates any record type; edits any record type (may write many records in one call)
+
 - ops.core.setAgentMuted — Mute an account for the invoker everywhere, or unmute it: one record per account while muted, none after.
   Params: did: string (required) — The account.; muted: boolean (required) — The state wanted.; description: string — Why, for the invoker’s own list.
   Returns: nothing

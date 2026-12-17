@@ -12,7 +12,13 @@ import {
 
 type Options = Record<string, unknown> | undefined;
 
-export const recordForm = (options: Options) => form(options?.entity, options?.declared, { nested: options?.nested });
+export const recordForm = (options: Options) =>
+  form(options?.entity, options?.declared, {
+    nested: options?.nested,
+    only: options?.only,
+    values: options?.values,
+    record: options?.record,
+  });
 export const recordFormArgs = (options: Options) => args(options?.form, options?.values, options?.entries);
 export const recordFormChanged = (options: Options) => changed(options?.form, options?.values, options?.entries);
 export const placedValues = (options: Options) => placed(options?.form, options?.values, options?.detail);

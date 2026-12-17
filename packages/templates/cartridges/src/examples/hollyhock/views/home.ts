@@ -422,7 +422,7 @@ const thread: SchemaNode = col(
     gap: '400',
     mdUpProps: { px: '600' },
   },
-  press(go('~/home'), { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } }, [
+  press(go('~/home', '{}'), { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } }, [
     icon('arrow-left', { size: 'sm', color: 'text-muted' }),
     t({ fontSize: '200', fontWeight: 'medium', color: 'text-muted' }, 'Back to the feed'),
   ]),

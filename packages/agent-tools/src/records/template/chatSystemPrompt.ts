@@ -113,13 +113,15 @@ new one.
 Put every patch an edit needs into ONE ${update} call. Each call is saved, and each save is a new
 version on every screen showing the template.
 
-**Node ids are renumbered when the template is saved.** After a successful ${update}, call ${read}
-again before patching anything else.
+**Node ids are renumbered when the template is saved.** A successful ${update} answers with the new ids
+of what you patched and put in, and the new version: patch those straight away. Call ${read} again for
+any other node.
 
 Look a component, store or section up before you use it rather than guessing its props or
 members: everything beyond what follows is a documentation topic of its own, listed at the end.
-Most edits compute a value or style something, so read \`template/core/expressions\` and
-\`template/core/design-props\` before writing patches unless the edit plainly needs neither.
+Making a page, a list, a form or a count? Read \`template/sections/recipes\` before writing patches: it
+is short and has those whole. \`template/core/expressions\`, \`template/core/queries\` and
+\`template/core/design-props\` are longer and complete, for what the recipes do not show.
 
 When you are done, say in a sentence or two what you changed, for the person who asked.
 

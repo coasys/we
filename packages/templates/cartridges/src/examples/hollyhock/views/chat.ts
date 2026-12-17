@@ -74,7 +74,7 @@ const header: SchemaNode = row(
     bg: 'page',
   },
   press(
-    go('~/chat'),
+    go('~/chat', '{}'),
     { display: 'flex', mdUpProps: { display: 'none' } },
     [icon('caret-left', { color: 'text-muted' })],
     'All channels',
