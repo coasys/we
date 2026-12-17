@@ -840,7 +840,10 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   async function setViewEnabled(viewId: string, enabled: boolean, spaceUuid?: string) {
     const ds = targetDataset(spaceUuid);
     const space = ds ? heldSpace(ds) : undefined;
-    if (!ds || !space || !viewId) return;
+    if (!ds || !viewId) return;
+    // Said, not skipped: a space whose record the list has not read (its first read failed) has nowhere to
+    // keep the switch, and a caller that goes on as though it was written leaves a space without its sections.
+    if (!space) throw new Error('the space is not on the list yet, so its sections cannot be switched');
     try {
       await runCore('setViewEnabled', { space: space.id, view: viewId, on: enabled }, ds.handle);
     } catch (error) {

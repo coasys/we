@@ -57,7 +57,7 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - pictureStyle — A tile picture's 16:9 box styles.
   - problem — Why the call could not start or a device could not be reached, as a sentence to show, or null.
   - solo — Whether the spotlight has the stage to itself, with everyone else hidden.
-  - stageOnPage — Whether this call's own page is on screen. The page shows the stage, so the floating one is closed.
+  - stageOnPage — Whether a page is drawing the stage (the call page, in its media view). The page shows the stage, so the floating one is closed.
   - stageOverflow — The stage grid overflow styles: it scrolls only along the strip, and only when the strip overflows.
   - stageRows — The stage grid's row tracks while somebody has the spotlight; undefined otherwise.
   - stageTemplate — The stage grid's column tracks while somebody has the spotlight; undefined otherwise.
@@ -92,6 +92,8 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - setDevice — Use a different microphone or camera; an empty id means whatever the system offers.
   - setNewCallsUseSfu — Make this space's new calls start on the SFU (true) or as a mesh (false). Running calls are not touched.
   - setStageBox — Report the stage grid's measured { width, height }.
+  - stageDrawn — The stage is drawn on a page: close the floating one.
+  - stageUndrawn — One drawing of the stage on a page was taken down.
   - startCall — Start a new call in the space on screen, optionally about the record whose id is given; resolves once joined.
   - switchTopology — Switch this call to 'mesh' or 'sfu' for everyone in it, for this call only. Everyone reconnects at once.
   - toggleAudio — Mute or unmute this agent’s microphone.
@@ -200,6 +202,7 @@ Needs: kernels records, presence, media, transcription, interpretation; permissi
   - startReply — Starts a reply to one line of the transcript — pass { id, text, author } — which the transcript's composer then sends as a reply.
   - toggle — Starts or stops recording this agent’s microphone into the call, and opens the transcript when starting.
   - toggleAutoInterpret — Turns automatic interpretation on or off for one collection, for everyone in it; defaults to the live call.
+  - toggleInterpretationGroup — Includes or excludes several models at once from what a call interprets, for everyone in it; defaults to the live call.
   - toggleInterpretationTarget — Includes or excludes one model from what a call interprets, for everyone in it; defaults to the live call.
 - Parts: `transcribe.transcriptFeed` (subject: navigation.params.call ? navigation.params.call : modules.transcribe.collectionId), `transcribe.transcriptLines` (subject: modules.transcribe.collectionId), `transcribe.transcriptComposer`, `transcribe.captureMeter`, `transcribe.captureStatus`, `transcribe.coverage`, `transcribe.interpretationTargets`, `transcribe.interpretation`, `transcribe.pendingUtterance`
 - Panels (`meta.panels[].dock`): `transcript` "Transcript" (module-owned openness), `interpretation` "Interpretation" (module-owned openness)

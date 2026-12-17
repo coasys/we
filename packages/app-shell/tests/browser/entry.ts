@@ -216,6 +216,9 @@ function mount(name: string, width: number, scale?: number): void {
   releaseChromeBag = undefined;
   releasePageBag?.();
   releasePageBag = undefined;
+  // A toast is the app's, not the mount's: raised by one case's store, it outlives that case in its own
+  // container and its buttons would count as the next case's. Each case starts with none.
+  for (const toast of toastService.toasts()) toastService.remove(toast.id);
   const make = scenarios[name];
   if (!make) throw new Error(`unknown scenario "${name}" — have: ${Object.keys(scenarios).join(', ')}`);
   // A scenario that takes a scale seeds that many rows; one that does not ignores it, so every
@@ -1542,7 +1545,8 @@ function dockProbeBoxes(): Record<
  */
 let coverProbeShell: (ShellStore & LayoutStore) | undefined;
 function coverProbe(dock = false): void {
-  for (const key of Object.keys(localStorage)) if (key.startsWith('we-local:shell.')) localStorage.removeItem(key);
+  // `we-local:shell.<key>`, or `we-local:<did>:shell.<key>` once a field is kept for the signed-in agent.
+  for (const key of Object.keys(localStorage)) if (/^we-local:(.+:)?shell\./.test(key)) localStorage.removeItem(key);
   const address = window.location.pathname;
   window.history.replaceState({}, '', '/space/probe');
   const entry = {

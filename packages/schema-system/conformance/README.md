@@ -116,7 +116,9 @@ depth, 0-based position), `resolved` is only on `local_read` (the syncParam prec
 
 `sync_param` mirrors `$localState`'s write path: JSON-encode non-strings, and a value equal to the
 declared `initial` (JSON-compared) removes the param. `local_read` answers the mount-time
-precedence: URL param > `we-local:<persist>` > `initial`.
+precedence: URL param > `we-local:<persist>` > `initial`. In `render.json` a case that gives its host a `$me`
+keeps a persisted field under `we-local:<did>:<persist>` instead (`render.local.persist`); the
+navigation vectors have no agent and keep the bare key.
 
 ### render.json
 

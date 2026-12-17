@@ -5089,7 +5089,7 @@
     },
     {
       "id": "render.local.persist",
-      "note": "a persist field starts from device storage and writes back to it; $resetLocal clears it",
+      "note": "a persist field starts from the signed-in agent's device storage (we-local:<did>:<key>) and writes back to it; $resetLocal clears it; another agent's entry is not read",
       "template": {
         "type": "Column",
         "$localState": {
@@ -5131,8 +5131,15 @@
           }
         ]
       },
+      "data": {
+        "$me": {
+          "did": "did:alice"
+        }
+      },
       "storage": {
-        "we-local:cards.density": "\"roomy\""
+        "we-local:did:alice:cards.density": "\"roomy\"",
+        "we-local:did:bob:cards.density": "\"tight\"",
+        "we-local:cards.density": "\"unscoped\""
       },
       "steps": [
         {
@@ -5173,7 +5180,9 @@
           ],
           "actions": [],
           "storage": {
-            "we-local:cards.density": "\"roomy\""
+            "we-local:did:alice:cards.density": "\"roomy\"",
+            "we-local:did:bob:cards.density": "\"tight\"",
+            "we-local:cards.density": "\"unscoped\""
           }
         },
         {
@@ -5204,7 +5213,9 @@
           ],
           "actions": [],
           "storage": {
-            "we-local:cards.density": "\"compact\""
+            "we-local:did:alice:cards.density": "\"compact\"",
+            "we-local:did:bob:cards.density": "\"tight\"",
+            "we-local:cards.density": "\"unscoped\""
           }
         },
         {
@@ -5234,7 +5245,10 @@
             }
           ],
           "actions": [],
-          "storage": {}
+          "storage": {
+            "we-local:did:bob:cards.density": "\"tight\"",
+            "we-local:cards.density": "\"unscoped\""
+          }
         }
       ]
     },

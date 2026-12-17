@@ -174,6 +174,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(modules.members.enabledViewIds()).toEqual(all.filter((id) => id !== 'cards'));
   });
 
+  it('says so when a section is switched in a space the list has no record of, rather than going on as though it was', async () => {
+    const { modules } = await build();
+    // we-root is a dataset the harness knows, with no Space record on the list: nowhere to keep the switch.
+    await expect(modules.members.setViewEnabled('cards', true, 'ds-root')).rejects.toThrow(/not on the list yet/);
+    // Nothing named is still nothing to do.
+    await expect(modules.members.setViewEnabled('', true, 'ds-a')).resolves.toBeUndefined();
+  });
+
   it('offers the page a slot draws as a view, for any template, and lists it among no slot’s choices', async () => {
     const { modules } = await build({
       type: 'Column',

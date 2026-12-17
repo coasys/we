@@ -246,3 +246,72 @@ describe('pressing the trigger', () => {
     expect(el.open).toBe(false);
   });
 });
+
+/**
+ * Floating UI answers in viewport pixels and the bubble takes them as `left`/`top`; a CSS `zoom` on an
+ * ancestor scales both, so inside the Coasys sidebar (77%) every bubble landed short of its trigger.
+ * The bubble carries the reciprocal so its effective zoom is 1.
+ */
+describe('under a zoomed ancestor', () => {
+  const bubble = (el: HTMLElement) => el.shadowRoot!.querySelector<HTMLElement>("[part='tooltip']")!;
+  const inside = async (zoom: string[]) => {
+    // The first entry is the outermost ancestor.
+    let parent: HTMLElement = document.body;
+    for (const value of zoom) {
+      const wrap = document.createElement('div');
+      wrap.style.setProperty('zoom', value);
+      parent.appendChild(wrap);
+      parent = wrap;
+    }
+    const el = document.createElement('we-tooltip') as HTMLElement & {
+      updateComplete: Promise<unknown>;
+      open: boolean;
+    };
+    el.setAttribute('content', 'Edit Social DNA');
+    el.innerHTML = '<we-badge>x</we-badge>';
+    parent.appendChild(el);
+    await el.updateComplete;
+    el.open = true;
+    await el.updateComplete;
+    return el;
+  };
+
+  it('draws the bubble at the reciprocal, so its effective zoom is 1', async () => {
+    const el = await inside(['0.77']);
+    expect(parseFloat(bubble(el).style.zoom)).toBeCloseTo(1 / 0.77, 3);
+  });
+
+  it('multiplies nested zooms, and reads a percentage', async () => {
+    const el = await inside(['50%', '0.5']);
+    expect(parseFloat(bubble(el).style.zoom)).toBeCloseTo(4, 3);
+  });
+
+  it('sets nothing where nothing is zoomed', async () => {
+    const el = await inside([]);
+    expect(bubble(el).style.zoom).toBe('');
+  });
+
+  it('follows the slot a tooltip is assigned to, so a zoom inside the host counts too', async () => {
+    // Zoom 2 on the outer host and 0.5 on the container around its slot: the tooltip draws at 1, so
+    // its bubble needs no compensation. Walking light-tree parents alone counted only the 2.
+    const host = document.createElement('div');
+    host.style.setProperty('zoom', '2');
+    const root = host.attachShadow({ mode: 'open' });
+    const container = document.createElement('div');
+    container.style.setProperty('zoom', '0.5');
+    container.appendChild(document.createElement('slot'));
+    root.appendChild(container);
+    document.body.appendChild(host);
+    const el = document.createElement('we-tooltip') as HTMLElement & {
+      updateComplete: Promise<unknown>;
+      open: boolean;
+    };
+    el.setAttribute('content', 'Edit Social DNA');
+    el.innerHTML = '<we-badge>x</we-badge>';
+    host.appendChild(el);
+    await el.updateComplete;
+    el.open = true;
+    await el.updateComplete;
+    expect(bubble(el).style.zoom).toBe('');
+  });
+});

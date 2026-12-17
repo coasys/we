@@ -21,6 +21,14 @@ describe('a tree row', () => {
     expect(item.slot).toBeUndefined();
   });
 
+  it('passes a switch row its on state, and says nothing for a row that is not one', () => {
+    expect(row({ value: 'r', label: 'Row', pressed: true }).props?.pressed).toBe(true);
+    expect(row({ value: 'r', label: 'Row', pressed: false }).props?.pressed).toBe(false);
+    const expr = { $: "'canvas' in panes" };
+    expect(row({ value: 'r', label: 'Row', pressed: expr }).props?.pressed).toEqual(expr);
+    expect(row({ value: 'r', label: 'Row' }).props).not.toHaveProperty('pressed');
+  });
+
   it('marks a heading for the tree item, which then cannot be chosen', () => {
     expect(row({ value: 'h', label: 'Shapes', heading: true }).props?.heading).toBe(true);
     expect(row({ value: 'r', label: 'Row' }).props).not.toHaveProperty('heading');

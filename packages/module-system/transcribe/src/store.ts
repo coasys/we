@@ -3351,7 +3351,13 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
                  * join two lists to decide which are ticked. Empty in a space that has marked no models
                  * for extraction, which is a real state worth saying rather than an error.
                  */
-                targets: targetsFor(collection).map((target) => ({ ...target, label: humanise(target.entity) })),
+                // `id` is the model's name: a row carrying one is kept by it when the list changes, so a
+                // press updates its chip in place instead of drawing every chip again.
+                targets: targetsFor(collection).map((target) => ({
+                  ...target,
+                  id: target.entity,
+                  label: humanise(target.entity),
+                })),
                 /**
                  * Whether a press on one of those would actually record anything.
                  *
@@ -3407,6 +3413,20 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
         console.warn('[transcribe] could not change what this call interprets', error);
       }
     }, 'Includes or excludes one model from what a call interprets, for everyone in it; defaults to the live call.'),
+    /**
+     * Include or exclude several models at once — a bundle's switch — as one write, so the list is
+     * never left half changed and two presses cannot overwrite each other.
+     */
+    toggleInterpretationGroup: action(async (entities: string[], on: boolean, collection?: string) => {
+      const target = collection || targetCollection();
+      if (!target || typeof interpretation?.setTarget !== 'function' || !Array.isArray(entities) || !entities.length)
+        return;
+      try {
+        await interpretation.setTarget(target, entities, on === true);
+      } catch (error) {
+        console.warn('[transcribe] could not change what this call interprets', error);
+      }
+    }, 'Includes or excludes several models at once from what a call interprets, for everyone in it; defaults to the live call.'),
     /**
      * Whether the call this agent is in is interpreted as it happens — its own answer. For any other
      * collection, read `interpretationFor[id].auto`.

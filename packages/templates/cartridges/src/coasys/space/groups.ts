@@ -219,7 +219,7 @@ const callsPage = groupPage({
             },
           },
           onClick: { $invoke: 'navigation.navigate', args: [{ $: callPath('call.id') }] },
-          action: exportTranscriptButton('call.id', 'sm', "call.title ? call.title : 'Call'"),
+          action: exportTranscriptButton('call.id', "call.title ? call.title : 'Call'"),
         }),
       ],
     },
