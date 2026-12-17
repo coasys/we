@@ -1,4 +1,4 @@
-import { serverSettingsFrom, serverSettingsWrite } from '@we/backend-ad4m';
+import { createAd4mHostingAdmin, serverSettingsFrom, serverSettingsWrite } from '@we/backend-ad4m';
 import type { ExecutorConfig, RuntimeAdminPort } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,8 @@ import type { PlatformStorage } from '../src/shared/platform/port';
 import type { ExecutorHost } from '../src/shared/platform/types';
 import { createHostingServer, HOSTING_RESUME_KEY } from '../src/shared/stores/runtime/hostingServer';
 import { reactivityPorts } from './support/engines';
+
+const ad4m = createAd4mHostingAdmin({ runtime: {} });
 
 const FILE = '/data/ad4m/executor-config.json';
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -42,7 +44,13 @@ function runtimePort(multiUser: unknown, opts: { refuse?: boolean; file?: string
       return { restartPending: true, refused: [] };
     }),
     // The AD4M reading of the file, so the writes below are the ones a real node gets.
-    hosting: { serverSettingsFrom, serverSettingsWrite },
+    // An AD4M node's own config, address and guide translations.
+    hosting: {
+      serverSettingsFrom,
+      serverSettingsWrite,
+      publicEndpoint: ad4m.publicEndpoint,
+      setupGuide: ad4m.setupGuide,
+    },
   } as unknown as RuntimeAdminPort;
   return { port, writes, set: (v: unknown) => (value = v) };
 }

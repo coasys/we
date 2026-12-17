@@ -45,7 +45,7 @@ const FACTS = {
   ],
   custody: [
     'Managed users and tenants must never use custody on this host.',
-    'Older builds refuse this.',
+    'Older nodes refuse this.',
     'Don’t turn off your own identity protection',
   ],
 };

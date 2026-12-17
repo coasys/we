@@ -420,13 +420,14 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - hostingServerStatus: string — progress of the last server-settings action
   - hostingServerError: string — why the last server-settings action failed (validation, a refused write, a failed re-check)
   - hostingServerRestartPending: boolean — server settings were saved that apply at the next node start
-  - canConfigureHostingServer: boolean — this desktop can write the executor TLS/SMTP settings; gate the section on it
+  - canConfigureHostingServer: boolean — this desktop can write the node’s TLS/SMTP settings; gate the section on it
   - hostingCanChooseServerFile: boolean — the host can pick certificate, key and password files
   - hostingCanSaveSmtpPassword: boolean — the host can keep a typed SMTP password; when false, ask for a password file (hostingChooseServerFile smtp-password)
   - hostingCanRestartServer: boolean — hostingRestartServer can be offered
   - hostingEnabled: boolean | null — whether the node hosts other people; null until read; false means personal use only
-  - hostingBlockReason: string — older-executor custody-channel refusal with update guidance; disables hosting until the backend connection changes
+  - hostingBlockReason: string — why the node refused to turn hosting on, when the backend can explain it; disables hosting until the backend connection changes
   - hostingBlockDetails: string — raw refusal for a collapsed Details disclosure only
+  - hostingBlockRemedy: string — what the operator can do about hostingBlockReason, in the backend’s words; empty when there is no block
   - hostingWizardStep: 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard' — current expanded hosting decision
   - hostingStepErrors: Partial<Record<HostingWizardStep, string>> — step-local read or action errors; render only with their step
   - hostingPublicUrl: string — current public HTTPS/WSS address, restored after a desktop restart for automatic verification

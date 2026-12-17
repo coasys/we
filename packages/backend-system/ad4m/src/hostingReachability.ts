@@ -1,16 +1,14 @@
-import type { PlatformTimers } from '../platform/port';
+/**
+ * Whether this node is reachable from the internet, checked from here: an AD4M executor answers
+ * `runtime.info` over HTTPS at its origin and RPC over WebSocket at `/api/v1/ws`, as Ad4mClient
+ * reaches it. Sends no credential: no admin, index or user token goes to the address the operator
+ * typed. This browser's view, not an independent internet check.
+ */
+import type { HostingEndpoint, HostingProbeOptions } from '@we/backend-shared';
 
-/** Credential-free connectivity probe. This browser's view is not an independent internet check. */
-export interface HostingPublicEndpoint {
-  https: string;
+/** The executor's public address: its HTTPS origin and its WebSocket RPC route. */
+export interface HostingPublicEndpoint extends HostingEndpoint {
   wss: string;
-  /**
-   * `private` addresses (loopback, RFC1918, link-local, CGNAT, tailnet/local names, single-label
-   * hosts) can be probed so a host can be tested on a private network, but they must never be
-   * published to the public index. A browser cannot see that a public-looking name resolves to a
-   * private address, so `public` is a statement about the name, not about where it points.
-   */
-  reach: 'private' | 'public';
 }
 
 function isPrivateIpv4(host: string): boolean {
@@ -85,16 +83,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-export interface HostingProbeOptions {
-  /** The platform's timers: a store reads no runtime clock of its own. */
-  timers: PlatformTimers;
+/** The probe's network, replaceable in tests. */
+export interface ReachabilityProbeOptions extends HostingProbeOptions {
   fetch?: typeof globalThis.fetch;
   openSocket?: (url: string) => WebSocket;
-  timeoutMs?: number;
 }
 
 /** No admin/index/user token is ever sent to the operator-entered endpoint. */
-export async function verifyHostingReachability(input: string, options: HostingProbeOptions) {
+export async function verifyHostingReachability(input: string, options: ReachabilityProbeOptions) {
   const { timers } = options;
   const endpoint = hostingPublicEndpoint(input);
   const timeoutMs = options.timeoutMs ?? 10000;

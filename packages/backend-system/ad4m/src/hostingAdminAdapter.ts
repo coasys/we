@@ -3,13 +3,14 @@
  * host rates, free hosting and per-user credits, as the ADAM launcher's Hosting screen calls them.
  *
  * Each method wraps one executor RPC (`runtime.unyt*`, `runtime.*HostRates`,
- * `runtime.*FreeHostingEnabled`, `user.*`). Each is reached by its SDK method on `client.runtime`
- * when the installed `@coasys/ad4m` has it, and otherwise through the client's generic
- * `call(method, params)` with the wire name and params origin/dev's `RuntimeClient` sends. So an SDK
- * that predates a method can still reach
- * an executor that has it when it exposes generic `call`. A client with neither rejects with {@link HostingRpcUnavailableError}
- * naming the method. An executor without the method answers "Unknown type: <method>" and the
- * missing-methods registry records it, as for every other call.
+ * `runtime.*FreeHostingEnabled`, `user.*`), reached by its SDK method on `client.runtime`. A client
+ * whose `@coasys/ad4m` lacks one rejects with {@link HostingRpcUnavailableError} naming it. An
+ * executor without the method answers "Unknown type: <method>" and the missing-methods registry
+ * records it, as for every other call.
+ *
+ * What only an AD4M node knows lives beside the calls: its ledger and billing (`hostingLedger.ts`),
+ * its config file (`hostingServerConfig.ts`), how it is reached from the internet
+ * (`hostingReachability.ts`, `hostingSetupGuide.ts`), and the refusal below.
  *
  * `hostingEnabled`/`setHostingEnabled` are the executor's real multi-user switch
  * (`user.multiUserEnabled` / `user.setMultiUserEnabled`): hosting other people on this node means
@@ -26,6 +27,7 @@ import type {
   HostingLedgerPort,
   HostingModel,
   HostingRate,
+  HostingRefusal,
   HostingSnapshot,
   HostingUser,
 } from '@we/backend-shared';
@@ -39,7 +41,9 @@ import {
   toHostingBalance,
   toHostingHistory,
 } from './hostingLedger';
+import { hostingPublicEndpoint, verifyHostingReachability } from './hostingReachability';
 import { serverSettingsFrom, serverSettingsWrite } from './hostingServerConfig';
+import { hostingSetupGuide } from './hostingSetupGuide';
 import { recordMissingMethod } from './missingMethods';
 
 export { toHostingBalance, toHostingHistory } from './hostingLedger';
@@ -85,17 +89,36 @@ export interface HostingRpc {
   unytSendHot(recipient: string, amount: string): Promise<string>;
 }
 
+/**
+ * An executor that predates hosting beside the operator's custody refuses multi-user mode while the
+ * desktop custody channel is open. Recognised by the executor's error code or message.
+ */
+const CUSTODY_REFUSAL = /CUSTODY_CHANNEL_WITH_MULTI_USER_ERROR|refusing the custody channel with multi-user mode/i;
+
+/** What the operator reads for that refusal. */
+export const CUSTODY_BLOCK: HostingRefusal = {
+  reason:
+    'This older AD4M executor cannot enable hosting while the desktop custody channel is open. Update AD4M to host other people here. Only your own master key may stay in custody on this computer; hosted users never put theirs in its custody.',
+  remedy: 'Update the AD4M executor, then reconnect and enable hosting again.',
+};
+
+/** The refusal of `setHostingEnabled` this adapter can explain, or null. */
+export function explainHostingRefusal(error: unknown): HostingRefusal | null {
+  const message = error instanceof Error ? error.message : String(error);
+  return CUSTODY_REFUSAL.test(message) ? CUSTODY_BLOCK : null;
+}
+
 /** The multi-user switch, as `RuntimeClient` names it. */
 export interface HostingSwitchRpc {
   multiUserEnabled(): Promise<boolean>;
   setMultiUserEnabled(enabled: boolean): Promise<boolean>;
 }
 
-/** Thrown when neither the SDK method nor a generic `call` is there to reach an executor RPC. */
+/** Thrown when the SDK has no method for an executor RPC. */
 export class HostingRpcUnavailableError extends Error {
   constructor(readonly method: string) {
     super(
-      `Hosting: this AD4M client cannot call ${method} (its @coasys/ad4m has neither the method nor a generic call). Update @coasys/ad4m.`,
+      `Hosting: this AD4M client cannot call ${method} (its @coasys/ad4m has no such method). Update @coasys/ad4m.`,
     );
     this.name = 'HostingRpcUnavailableError';
   }
@@ -106,25 +129,19 @@ export interface HostingAiRpc {
   getModels(): Promise<{ name: string; modelType: string }[]>;
 }
 
-type GenericCall = (method: string, params: Record<string, unknown>) => Promise<unknown>;
-
 export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort {
   const client = backendClient as {
     runtime?: Partial<HostingRpc & HostingSwitchRpc>;
     ai?: HostingAiRpc;
-    call?: unknown;
   };
   const runtime = (client.runtime ?? {}) as Record<string, unknown>;
   const ai = client.ai;
-  const generic: GenericCall | null =
-    typeof client.call === 'function' ? (client.call as GenericCall).bind(client) : null;
 
-  /** Call `runtime[name](...args)` when the SDK has it; otherwise send `wire` with `params` raw. */
-  async function invoke<T>(name: string, wire: string, args: unknown[], params: Record<string, unknown>): Promise<T> {
+  /** Call `runtime[name](...args)`; `wire` names the RPC when the SDK has no such method. */
+  async function invoke<T>(name: string, wire: string, args: unknown[]): Promise<T> {
     try {
       const typed = runtime[name];
       if (typeof typed === 'function') return await (typed as (...a: unknown[]) => Promise<T>).apply(runtime, args);
-      if (generic) return await (generic(wire, params) as Promise<T>);
       throw new HostingRpcUnavailableError(wire);
     } catch (error) {
       recordMissingMethod(error);
@@ -132,31 +149,22 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     }
   }
   const rpc: HostingRpc & HostingSwitchRpc = {
-    unytStatus: () => invoke('unytStatus', 'runtime.unytStatus', [], {}),
+    unytStatus: () => invoke('unytStatus', 'runtime.unytStatus', []),
     unytJoin: (provision, replace) =>
-      invoke(
-        'unytJoin',
-        'runtime.unytJoin',
-        replace === undefined ? [provision] : [provision, replace],
-        replace === undefined ? { provision } : { provision, replace },
-      ),
-    unytAgentKey: () => invoke('unytAgentKey', 'runtime.unytAgentKey', [], {}),
-    unytWalletBalance: () => invoke('unytWalletBalance', 'runtime.unytWalletBalance', [], {}),
-    unytWalletHistory: (page, perPage) =>
-      invoke('unytWalletHistory', 'runtime.unytWalletHistory', [page, perPage], { page, perPage }),
-    freeHostingEnabled: () => invoke('freeHostingEnabled', 'runtime.freeHostingEnabled', [], {}),
-    setFreeHostingEnabled: (enabled) =>
-      invoke('setFreeHostingEnabled', 'runtime.setFreeHostingEnabled', [enabled], { enabled }),
-    hostRates: () => invoke('hostRates', 'runtime.hostRates', [], {}),
-    setHostRates: (rates) => invoke('setHostRates', 'runtime.setHostRates', [rates], { rates }),
-    listUsers: () => invoke('listUsers', 'user.list', [], {}),
-    setUserCredits: (did, amount) => invoke('setUserCredits', 'user.credits', [did, amount], { did, amount }),
-    setUserFreeAccess: (did, enabled) =>
-      invoke('setUserFreeAccess', 'user.freeAccess', [did, enabled], { did, enabled }),
-    unytSendHot: (recipient, amount) =>
-      invoke('unytSendHot', 'runtime.unytSendHot', [recipient, amount], { recipient, amount }),
-    multiUserEnabled: () => invoke('multiUserEnabled', 'user.multiUserEnabled', [], {}),
-    setMultiUserEnabled: (enabled) => invoke('setMultiUserEnabled', 'user.setMultiUserEnabled', [enabled], { enabled }),
+      invoke('unytJoin', 'runtime.unytJoin', replace === undefined ? [provision] : [provision, replace]),
+    unytAgentKey: () => invoke('unytAgentKey', 'runtime.unytAgentKey', []),
+    unytWalletBalance: () => invoke('unytWalletBalance', 'runtime.unytWalletBalance', []),
+    unytWalletHistory: (page, perPage) => invoke('unytWalletHistory', 'runtime.unytWalletHistory', [page, perPage]),
+    freeHostingEnabled: () => invoke('freeHostingEnabled', 'runtime.freeHostingEnabled', []),
+    setFreeHostingEnabled: (enabled) => invoke('setFreeHostingEnabled', 'runtime.setFreeHostingEnabled', [enabled]),
+    hostRates: () => invoke('hostRates', 'runtime.hostRates', []),
+    setHostRates: (rates) => invoke('setHostRates', 'runtime.setHostRates', [rates]),
+    listUsers: () => invoke('listUsers', 'user.list', []),
+    setUserCredits: (did, amount) => invoke('setUserCredits', 'user.credits', [did, amount]),
+    setUserFreeAccess: (did, enabled) => invoke('setUserFreeAccess', 'user.freeAccess', [did, enabled]),
+    unytSendHot: (recipient, amount) => invoke('unytSendHot', 'runtime.unytSendHot', [recipient, amount]),
+    multiUserEnabled: () => invoke('multiUserEnabled', 'user.multiUserEnabled', []),
+    setMultiUserEnabled: (enabled) => invoke('setMultiUserEnabled', 'user.setMultiUserEnabled', [enabled]),
   };
   // The Unyt cell: HoloFuel, which paid hosting is settled in.
   const ledger: HostingLedgerPort = {
@@ -201,8 +209,18 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     async setHostingEnabled(enabled) {
       await rpc.setMultiUserEnabled(enabled);
     },
+    explainRefusal: explainHostingRefusal,
     ledger,
     meteredOperations,
+    publicEndpoint: (input) => {
+      const { https, reach } = hostingPublicEndpoint(input);
+      return { https, reach };
+    },
+    checkReachable: async (input, options) => {
+      const { https, reach } = await verifyHostingReachability(input, options);
+      return { https, reach };
+    },
+    setupGuide: hostingSetupGuide,
     serverSettingsFrom,
     serverSettingsWrite,
     freeAccess: () => rpc.freeHostingEnabled(),
@@ -233,12 +251,7 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     },
     async models(): Promise<HostingModel[]> {
       try {
-        const models =
-          ai && typeof ai.getModels === 'function'
-            ? await ai.getModels()
-            : generic
-              ? ((await generic('ai.models', {})) as { name: string; modelType: string }[])
-              : [];
+        const models = ai && typeof ai.getModels === 'function' ? await ai.getModels() : [];
         return models.map((m) => ({ name: m.name, kind: m.modelType }));
       } catch (error) {
         recordMissingMethod(error);

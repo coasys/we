@@ -1,4 +1,5 @@
 import {
+  createAd4mHostingAdmin,
   isAgentKey,
   LEDGER_ADDRESS_HINT,
   LEDGER_CURRENCY,
@@ -6,13 +7,18 @@ import {
   meteredOperations,
   toLedgerEntry,
 } from '@we/backend-ad4m';
-import type { HostingAdminPort, HostingHistory, HostingLedgerPort, HostingSnapshot } from '@we/backend-shared';
+import type {
+  HostingAdminPort,
+  HostingEndpoint,
+  HostingHistory,
+  HostingLedgerPort,
+  HostingSnapshot,
+} from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createCredential } from '../src/shared/credential';
 import { HostingIndexClient, HostingIndexError } from '../src/shared/hosting/indexClient';
-import * as reachability from '../src/shared/hosting/reachability';
 import {
   createHosting,
   deriveWizardStep,
@@ -44,7 +50,9 @@ function port(): HostingAdminPort &
     setHostingEnabled: (on: boolean) => Promise<void>;
   } {
   let on = false;
-  // The ledger's names and the billing rules are the AD4M adapter's own, so these cases read as on a real node.
+  // The ledger's names, the billing rules and the address rules are the AD4M adapter's own, so these
+  // cases read as on a real node.
+  const ad4m = createAd4mHostingAdmin({ runtime: {} });
   const ledger = {
     currency: LEDGER_CURRENCY,
     unit: LEDGER_UNIT,
@@ -73,6 +81,10 @@ function port(): HostingAdminPort &
     setUserFreeAccess: vi.fn(async () => {}),
     models: vi.fn(async () => [{ name: 'Qwen', kind: 'LLM' }]),
     meteredOperations,
+    // How an AD4M node reads an address and explains a refusal; the probe itself is each case's.
+    publicEndpoint: ad4m.publicEndpoint,
+    explainRefusal: ad4m.explainRefusal,
+    checkReachable: vi.fn(async (input: string): Promise<HostingEndpoint> => ad4m.publicEndpoint!(input)),
     ledger,
     ...ledger,
   };
@@ -119,12 +131,10 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     return { flow, node, index, credential, setActive };
   }
   it('requires a real successful probe and invalidates on URL change', async () => {
-    const { flow } = mount();
-    const probe = vi.spyOn(reachability, 'verifyHostingReachability').mockResolvedValue({
+    const { flow, node } = mount();
+    const probe = vi.mocked(node.checkReachable!).mockResolvedValue({
       https: 'https://host.example',
-      wss: 'wss://host.example/api/v1/ws',
       reach: 'public',
-      scope: 'this-browser',
     });
     await flow.hostingSetEnabled(true);
     await flow.hostingSetFreeAccess(true);
@@ -145,9 +155,9 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(flow.hostingReachabilityStatus()).toContain('TLS failed');
   });
   it('does not accept an obsolete in-flight probe after the URL changes', async () => {
-    const { flow } = mount();
-    let complete!: (value: Awaited<ReturnType<typeof reachability.verifyHostingReachability>>) => void;
-    vi.spyOn(reachability, 'verifyHostingReachability').mockImplementation(
+    const { flow, node } = mount();
+    let complete!: (value: HostingEndpoint) => void;
+    vi.mocked(node.checkReachable!).mockImplementation(
       () =>
         new Promise((resolve) => {
           complete = resolve;
@@ -159,24 +169,20 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     flow.hostingPublicUrlChanged('https://new.example');
     complete({
       https: 'https://old.example',
-      wss: 'wss://old.example/api/v1/ws',
       reach: 'public',
-      scope: 'this-browser',
     });
     await pending;
     expect(flow.hostingReachabilityVerified()).toBe(false);
     expect(flow.hostingWizardStep()).toBe('reachability');
   });
   it('saves only a verified endpoint through the existing index session', async () => {
-    const { flow, index, credential } = mount();
+    const { flow, node, index, credential } = mount();
     const update = vi.spyOn(index, 'updateUrl').mockResolvedValue();
     await flow.hostingUpdateListingUrl();
     expect(update).not.toHaveBeenCalled();
-    vi.spyOn(reachability, 'verifyHostingReachability').mockResolvedValue({
+    vi.mocked(node.checkReachable!).mockResolvedValue({
       https: 'https://host.example',
-      wss: 'wss://host.example/api/v1/ws',
       reach: 'public',
-      scope: 'this-browser',
     });
     await flow.hostingVerifyReachability('https://host.example');
     await flow.hostingUpdateListingUrl();
@@ -185,11 +191,11 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     credential.set('password');
     await flow.hostingLogin('host@example.org');
     await flow.hostingUpdateListingUrl();
-    expect(update).toHaveBeenCalledWith(session, 'https://host.example', undefined);
+    expect(update).toHaveBeenCalledWith(session, { https: 'https://host.example', reach: 'public' }, undefined);
     await flow.hostingUpdateListingUrl('My host', 'Public compute', 'Germany');
     expect(update).toHaveBeenLastCalledWith(
       session,
-      'https://host.example',
+      { https: 'https://host.example', reach: 'public' },
       expect.objectContaining({
         name: 'My host',
         description: 'Public compute',
@@ -476,12 +482,10 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(flow.hostingProgress()).not.toContain('Free access');
   });
   it('verifies a private-network address but refuses to publish it to the index', async () => {
-    const { flow, index, credential } = mount();
-    vi.spyOn(reachability, 'verifyHostingReachability').mockResolvedValue({
+    const { flow, node, index, credential } = mount();
+    vi.mocked(node.checkReachable!).mockResolvedValue({
       https: 'https://host.lan:12001',
-      wss: 'wss://host.lan:12001/api/v1/ws',
       reach: 'private',
-      scope: 'this-browser',
     });
     await flow.hostingSetEnabled(true);
     await flow.hostingSetFreeAccess(true);
@@ -499,16 +503,14 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(update).not.toHaveBeenCalled();
   });
   it('reports the reachability outcome through idle, checking, success and failure', async () => {
-    const { flow } = mount();
+    const { flow, node } = mount();
     expect(flow.hostingReachabilityOutcome()).toBe('idle');
     let fail = true;
-    vi.spyOn(reachability, 'verifyHostingReachability').mockImplementation(async () => {
+    vi.mocked(node.checkReachable!).mockImplementation(async () => {
       if (fail) throw new Error('TLS failed');
       return {
         https: 'https://host.example',
-        wss: 'wss://host.example/api/v1/ws',
         reach: 'public',
-        scope: 'this-browser',
       };
     });
     await flow.hostingSetEnabled(true);

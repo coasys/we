@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { hostingReachabilityStep } from '../../templates/shell/src/HostingReachability.schema';
-import { hostingPublicEndpoint, verifyHostingReachability } from '../src/shared/hosting/reachability';
+import { hostingPublicEndpoint, verifyHostingReachability } from '../src/hostingReachability';
 
 function socket(answer: 'result' | 'error' | 'close' | 'silent' = 'result') {
   const ws = {
@@ -155,32 +154,6 @@ describe('actual HTTPS + WSS verification', () => {
     });
     expect(result.reach).toBe('private');
     expect(result.https).toBe('https://host.lan:12001');
-  });
-  it('wires the real probe and keeps the operator help behind disclosures', () => {
-    const schema = JSON.stringify(hostingReachabilityStep);
-    for (const phrase of [
-      'hostingVerifyReachability',
-      'hostingReachabilityOutcome',
-      'hostingReachabilityPrivate',
-      'Verify HTTPS and WSS',
-      'private address can’t be published',
-      'No certificate? Use a tunnel',
-      'What the check proves',
-      'Email for hosted users',
-      // Each help body sits in a `$if` on its toggle, so it renders only when opened.
-      'local.hostingHelpReach',
-      'local.hostingHelpCheck',
-      'local.hostingHelpEmail',
-      'hostingSaveServerSettings',
-      'hostingChooseServerFile',
-      'hostingRestartServer',
-      'TLS certificate file',
-      'SMTP',
-    ])
-      expect(schema).toContain(phrase);
-    expect(schema).not.toContain('hostingWizardContinue');
-    expect(schema).not.toContain('ad4m-executor');
-    expect(schema).not.toContain('--tls-cert');
   });
 });
 

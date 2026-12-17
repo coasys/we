@@ -152,6 +152,39 @@ export interface HostingServerSettings {
   smtpPasswordFile: string;
 }
 
+/** A refusal the backend can explain: why the node said no, and what the operator can do about it. */
+export interface HostingRefusal {
+  reason: string;
+  remedy: string;
+}
+
+/** A public address of this node, as the operator gave it, in the form the hosting index lists. */
+export interface HostingEndpoint {
+  /** The HTTPS origin. */
+  https: string;
+  /**
+   * `private` for loopback, private-network and local-only names: such an address can be checked,
+   * so a host can be tried on a private network, but is never published to the public index. A
+   * statement about the name, not about where it points.
+   */
+  reach: 'private' | 'public';
+}
+
+/** What a reachability check needs from the host. */
+export interface HostingProbeOptions {
+  timers: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
+  timeoutMs?: number;
+}
+
+/** Facts a setup guide may name. Never a credential, a key or a config object. */
+export interface HostingSetupFacts {
+  platform?: 'electron' | 'tauri' | 'web';
+  tlsPort?: string;
+  publicUrl?: string;
+  certificateSet: boolean;
+  privateKeySet: boolean;
+}
+
 export interface HostingAdminPort {
   /** Whether this node hosts other people. Off, nobody but the operator can sign up or log in. */
   hostingEnabled(): Promise<boolean>;
@@ -160,6 +193,12 @@ export interface HostingAdminPort {
    * an admin credential to host refuses without it.
    */
   setHostingEnabled(enabled: boolean): Promise<void>;
+  /**
+   * A refusal from `setHostingEnabled` this backend can explain, such as a node too old to host
+   * beside the operator's own custody; null for any other error. An explained refusal blocks the
+   * switch until the connection changes. Absent: every refusal is shown as it came.
+   */
+  explainRefusal?(error: unknown): HostingRefusal | null;
   /** Whether every user of this node is hosted for free. */
   freeAccess(): Promise<boolean>;
   setFreeAccess(enabled: boolean): Promise<void>;
@@ -194,6 +233,22 @@ export interface HostingAdminPort {
    * write, such as a port out of range or TLS without its files.
    */
   serverSettingsWrite?(config: ExecutorConfig, settings: HostingServerSettings): Record<string, unknown>;
+  /**
+   * The address a person typed, as this node is reached at it. Throws a reason a person can read for
+   * one it cannot be reached at, such as a non-HTTPS address or one with credentials in it. Absent
+   * with the next member: the node is not reached over the internet, and the shell offers no check.
+   */
+  publicEndpoint?(input: string): HostingEndpoint;
+  /**
+   * Checks from here, sending no credential, that this node answers at `input` the way its clients
+   * reach it. Rejects with what failed. This browser's view, not a check from the internet.
+   */
+  checkReachable?(input: string, options: HostingProbeOptions): Promise<HostingEndpoint>;
+  /**
+   * Instructions a person can paste to an AI agent to make this node reachable from the internet,
+   * from facts that are never secrets. Absent: the backend has none to offer.
+   */
+  setupGuide?(facts: HostingSetupFacts): string;
 }
 
 /**

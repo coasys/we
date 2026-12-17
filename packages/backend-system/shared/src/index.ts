@@ -277,6 +277,7 @@ export type {
 export type {
   HostingAdminPort,
   HostingBalance,
+  HostingEndpoint,
   HostingHistory,
   HostingJoinResult,
   HostingLedgerEntry,
@@ -287,6 +288,9 @@ export type {
   HostingSnapshot,
   HostingUser,
   HostingModel,
+  HostingProbeOptions,
+  HostingRefusal,
+  HostingSetupFacts,
   HostingWallet,
 } from './hosting';
 export type { CreditAccount, CreditAccountReading, CreditRequestResult, CreditsPort } from './credits';

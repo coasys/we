@@ -1,16 +1,14 @@
-/** A whitelist of non-secret setup facts; never pass a config object or credential to this module. */
-import { hostingPublicEndpoint } from './reachability';
+/**
+ * How to make an AD4M node reachable from the internet, as a request a person pastes to an AI
+ * agent: a ready-to-paste request, not permission to change the computer or router. Takes a
+ * whitelist of facts that are never secrets (`HostingSetupFacts`); never a config object or a
+ * credential.
+ */
+import type { HostingSetupFacts } from '@we/backend-shared';
 
-export interface HostingAgentFacts {
-  platform?: 'electron' | 'tauri' | 'web';
-  tlsPort?: string;
-  publicUrl?: string;
-  certificateSet: boolean;
-  privateKeySet: boolean;
-}
+import { hostingPublicEndpoint } from './hostingReachability';
 
-/** A ready-to-paste request, not permission to change the computer or router. */
-export function hostingAgentInstructions(facts: HostingAgentFacts): string {
+export function hostingSetupGuide(facts: HostingSetupFacts): string {
   const platform =
     facts.platform === 'electron'
       ? 'Electron desktop app'
@@ -32,12 +30,12 @@ export function hostingAgentInstructions(facts: HostingAgentFacts): string {
     }
   }
   return [
-    'Help me make this computer reachable from the internet as an AD4M/Coasys host over HTTPS and WSS.',
+    'Help me make this computer reachable from the internet as an AD4M host over HTTPS and WSS.',
     'Adapt the plan to my actual network and explain the choices before changing anything.',
     '',
     'What this is:',
-    'The Coasys desktop app runs a local AD4M node (also called an executor) in the background.',
-    'Hosting means other people’s Coasys apps sign in to this node over the internet.',
+    'The desktop app runs a local AD4M node (also called an executor) in the background.',
+    'Hosting means other people’s apps sign in to this node over the internet.',
     'They need HTTPS and secure WebSocket (WSS) at /api/v1/ws on the public secure port.',
     'In the direct-TLS setup, this node terminates TLS using the certificate and key files',
     'selected in the app. A DNS-only record or TCP passthrough keeps TLS termination here.',
@@ -46,7 +44,7 @@ export function hostingAgentInstructions(facts: HostingAgentFacts): string {
     'Explain where TLS terminates. Explain how HTTPS and WebSocket traffic reach this node.',
     'Save connection settings writes settings for the next start. Use Restart the node now',
     'to apply them; the app supervises the restart and checks HTTPS/WSS again automatically.',
-    'HoloFuel payments are separate and need no extra public ports for this hosting setup.',
+    'HoloFuel payments, if any, are separate and need no extra public ports for this hosting setup.',
     'Configure billing separately in the app; it does not configure DNS, certificates or forwarding.',
     '',
     'Current facts (not credentials):',
@@ -93,7 +91,7 @@ export function hostingAgentInstructions(facts: HostingAgentFacts): string {
     '   Keep any unencrypted local connection private. Never expose administrator services.',
     '',
     'Report the result:',
-    '8. Give the exact values for Coasys → Settings → Hosting → Connect your host to the internet:',
+    '8. Give the exact values for the app’s Settings → Hosting → Connect your host to the internet:',
     '   public HTTPS URL (including a non-default port), certificate file path, key file path,',
     '   and TLS port. For a tunnel, explicitly say which local TLS fields are not needed.',
     '   Tell me to press Save connection settings. If requested, tell me to press Restart the node now.',

@@ -81,6 +81,7 @@ export const storeEntries: StoreEntry[] = [
       canManageHosting: { type: 'boolean' },
       hostingBlockReason: { type: 'string' },
       hostingBlockDetails: { type: 'string' },
+      hostingBlockRemedy: { type: 'string' },
       hostingBusy: { type: 'boolean' },
       hostingProgress: { type: 'string' },
       hostingTerms: { type: 'string' },
@@ -1425,8 +1426,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingStepErrors:
         'Partial<Record<HostingWizardStep, string>> — step-local read or action errors; render only with their step',
       hostingBlockReason:
-        'string — older-executor custody-channel refusal with update guidance; disables hosting until the backend connection changes',
+        'string — why the node refused to turn hosting on, when the backend can explain it; disables hosting until the backend connection changes',
       hostingBlockDetails: 'string — raw refusal for a collapsed Details disclosure only',
+      hostingBlockRemedy:
+        'string — what the operator can do about hostingBlockReason, in the backend’s words; empty when there is no block',
       hostingBusy: 'boolean — one hosting action is in flight; disable forms until it settles',
       hostingProgress: 'string — the current join/account step or last result',
       hostingTerms: 'string — exact index beta terms; empty blocks signup',

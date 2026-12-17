@@ -4,8 +4,9 @@
  * passwords and auth tokens are passed per call and never persisted here.
  */
 
+import type { HostingEndpoint } from '@we/backend-shared';
+
 import { BUILD_NETWORK, hostingIndexOf } from './network';
-import { hostingPublicEndpoint } from './reachability';
 
 /** The hosting index the seed names for this build's network, or null when it names none (`hosting/network.ts`). */
 export function defaultHostingIndex(): string | null {
@@ -252,10 +253,10 @@ export class HostingIndexClient {
     return body as MembraneProofAnswer;
   }
 
-  /** Publish an endpoint and optional public profile; omitted fields stay unchanged. */
+  /** Publish an endpoint (as the node reads the address typed) and optional public profile; omitted fields stay unchanged. */
   async updateUrl(
     s: SessionAuth,
-    input: string,
+    endpoint: HostingEndpoint,
     profile?: {
       name: string;
       description: string;
@@ -263,7 +264,6 @@ export class HostingIndexClient {
     },
   ): Promise<void> {
     const path = `/hosts/${encodeURIComponent(s.hostId)}`;
-    const endpoint = hostingPublicEndpoint(input);
     // The index lists publicly reachable hosts only; a private-network address must not publish.
     if (endpoint.reach === 'private')
       throw new Error('This address is only reachable on a private network. The index lists public hosts only.');

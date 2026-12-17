@@ -207,10 +207,10 @@ const enableRow: SchemaNode = {
 /** The host owner's own identity and custody while hosting: a safety fact, kept out of the way. */
 const custodyHelp: SchemaNode = disclosure('Custody on a host', 'hostingHelpCustody', [
   body(
-    'Supported executor builds let you, the host owner, use your main identity’s custody while hosting. Managed users and tenants must never use custody on this host.',
+    'Supported nodes let you, the host owner, use your main identity’s custody while hosting. Managed users and tenants must never use custody on this host.',
   ),
   body(
-    'Older builds refuse this. Update the executor and reconnect, or use a separate test executor with its own data directory and a non-empty admin credential.',
+    'Older nodes refuse this. Update the node and reconnect, or use a separate test node with its own data directory and a non-empty admin credential.',
   ),
   hint('Don’t turn off your own identity protection to enable hosting, and never share custody credentials.'),
 ]);
@@ -225,7 +225,7 @@ const enableCard: SchemaNode = card('', [
       stack([
         body(value('hostingBlockReason')),
         { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['What you can do'] },
-        body('Update the AD4M executor, then reconnect and enable hosting again.'),
+        body(value('hostingBlockRemedy')),
         disclosure('Details', 'hostingBlockDetailsOpen', [pre(value('hostingBlockDetails'))]),
       ]),
     ],

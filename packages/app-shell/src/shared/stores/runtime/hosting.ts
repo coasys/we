@@ -17,7 +17,6 @@ import {
   type HostSession,
   isEmailUnverifiedError,
 } from '../../hosting/indexClient';
-import { verifyHostingReachability } from '../../hosting/reachability';
 import type { PlatformTimers } from '../../platform/port';
 import type { RuntimeStore } from '../RuntimeStore';
 import { summarizeEarnings } from './hostingEarnings';
@@ -53,6 +52,7 @@ export type HostingMembers = Pick<
   | 'hostingEnabled'
   | 'hostingBlockReason'
   | 'hostingBlockDetails'
+  | 'hostingBlockRemedy'
   | 'hostingSetEnabled'
   | 'hostingWizardStep'
   | 'hostingWizardEdit'
@@ -89,14 +89,6 @@ export type HostingMembers = Pick<
 
 export type HostingWizardStep =
   'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard';
-
-export const HOSTING_CUSTODY_BLOCK =
-  'This older AD4M executor cannot enable hosting while the desktop custody channel is open. Update AD4M to host other people here. Only your own master key may stay in custody on this computer; hosted users never put theirs in its custody.';
-
-function custodyRefusal(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  return /CUSTODY_CHANNEL_WITH_MULTI_USER_ERROR|refusing the custody channel with multi-user mode/i.test(message);
-}
 
 export const EMAIL_UNVERIFIED_MESSAGE =
   'The hosting index needs your email verified before this node can join. Enter the code from the email, or send a new one.';
@@ -140,6 +132,18 @@ export interface HostingDeps {
 /** What a step that needs the ledger says on a node that has none. */
 export const NO_LEDGER = 'This node cannot charge for hosting: it has no ledger to join. It can still host for free.';
 
+/** What a reachability step says on a node that is not reached over the internet. */
+export const NO_PUBLIC_ADDRESS = 'This node is not reached over the internet, so there is no public address to check.';
+
+/** The node's public-address members, or the reason a reachability step cannot run without them. */
+function reachOf(port: HostingAdminPort): Required<Pick<HostingAdminPort, 'publicEndpoint' | 'checkReachable'>> {
+  if (!port.publicEndpoint || !port.checkReachable) throw new Error(NO_PUBLIC_ADDRESS);
+  return {
+    publicEndpoint: (input) => port.publicEndpoint!(input),
+    checkReachable: (input, options) => port.checkReachable!(input, options),
+  };
+}
+
 /** The node's ledger, or the reason a paid step cannot run without one. */
 function ledgerOf(port: HostingAdminPort): HostingLedgerPort {
   if (!port.ledger) throw new Error(NO_LEDGER);
@@ -158,6 +162,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const index = deps.index ?? new HostingIndexClient();
   const [blockReason, setBlockReason] = r.signal('');
   const [blockDetails, setBlockDetails] = r.signal('');
+  const [blockRemedy, setBlockRemedy] = r.signal('');
   const [publicUrl, setPublicUrl] = r.signal('');
   const [verifiedUrl, setVerifiedUrl] = r.signal('');
   const [verifiedReach, setVerifiedReach] = r.signal<'' | 'private' | 'public'>('');
@@ -252,6 +257,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setEnabled(null);
     setBlockReason('');
     setBlockDetails('');
+    setBlockRemedy('');
     setModeConfirmed(false);
     setPricesConfirmed(false);
     setEditing(null);
@@ -290,10 +296,12 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       }
     } catch (e) {
       if (current()) {
-        if (custodyRefusal(e)) {
-          setBlockReason(HOSTING_CUSTODY_BLOCK);
+        const refusal = port.explainRefusal?.(e) ?? null;
+        if (refusal) {
+          setBlockReason(refusal.reason);
+          setBlockRemedy(refusal.remedy);
           setBlockDetails(e instanceof Error ? e.message : String(e));
-          setError(HOSTING_CUSTODY_BLOCK);
+          setError(refusal.reason);
           setErrorStep('off');
         } else if (isEmailUnverifiedError(e)) {
           // The index is the authority: drop back to the verify step with a friendly message.
@@ -412,7 +420,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       setProgress('');
     },
     hostingVerifyReachability: (input) =>
-      run('Checking public HTTPS and WSS…', async (_, current) => {
+      run('Checking public HTTPS and WSS…', async (port, current) => {
         setEditing('reachability');
         setPublicUrl(input);
         setVerifiedUrl('');
@@ -421,7 +429,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         setReachabilityOutcome('checking');
         const attempt = ++probeGeneration;
         try {
-          const result = await verifyHostingReachability(input, { timers: deps.timers });
+          const result = await reachOf(port).checkReachable(input, { timers: deps.timers });
           if (!current() || attempt !== probeGeneration || publicUrl() !== input) return;
           setVerifiedUrl(input);
           setVerifiedReach(result.reach);
@@ -443,7 +451,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         }
       }),
     hostingUpdateListingUrl: (name, description = '', location = '') =>
-      run('Updating index profile URL…', async (_, current) => {
+      run('Updating index profile URL…', async (port, current) => {
         if (!reachabilityVerified()) throw new Error('Verify the current public URL first.');
         if (reachabilityPrivate())
           throw new Error('This address is only reachable on a private network. The index lists public hosts only.');
@@ -456,7 +464,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
                 description,
                 location,
               };
-        await index.updateUrl(account(), publicUrl(), profile);
+        await index.updateUrl(account(), reachOf(port).publicEndpoint(publicUrl()), profile);
         if (current())
           setProgress(
             'Public index profile saved. Verify the directory entry before inviting users. This does not certify routing.',
@@ -472,6 +480,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingEnabled: enabled,
     hostingBlockReason: blockReason,
     hostingBlockDetails: blockDetails,
+    hostingBlockRemedy: blockRemedy,
     hostingSetEnabled: (on) =>
       run(on ? 'Turning hosting on…' : 'Turning hosting off…', async (port, current) => {
         if (on && blockReason()) throw new Error(blockDetails());

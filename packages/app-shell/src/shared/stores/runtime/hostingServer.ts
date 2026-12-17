@@ -16,8 +16,6 @@ import type { ExecutorConfig, HostingAdminPort, HostingServerSettings, RuntimeAd
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import type { Credential } from '../../credential';
-import { hostingAgentInstructions } from '../../hosting/agentInstructions';
-import { hostingPublicEndpoint } from '../../hosting/reachability';
 import type { PlatformStorage, PlatformTimers } from '../../platform/port';
 import type { ExecutorHost } from '../../platform/types';
 import type { RuntimeStore } from '../RuntimeStore';
@@ -259,7 +257,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
     const url = publicUrl.trim();
     await guarded(async (port, current) => {
       // Reject URL credentials before a resume intent can persist anything from this field.
-      if (url) hostingPublicEndpoint(url);
+      if (url) port.hosting?.publicEndpoint?.(url);
       const host = deps.executorHost();
       if (!host?.restart) throw new Error('This app cannot restart the node.');
       const file = r.untrack(configFile) || (await readConfig(port)).file || '';
@@ -359,7 +357,12 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       setCopied(false);
       setError('');
       const form = r.untrack(fields);
-      const text = hostingAgentInstructions({
+      const hosting = deps.runtime()?.hosting;
+      if (!hosting?.setupGuide) {
+        setError('This node offers no setup instructions.');
+        return;
+      }
+      const text = hosting.setupGuide({
         platform: deps.platformName,
         tlsPort: form.tlsPort,
         publicUrl,

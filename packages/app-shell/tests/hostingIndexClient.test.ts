@@ -36,9 +36,11 @@ describe('HostingIndexClient', () => {
     expect((error as Error).message).toContain('Invalid verification code');
   });
 
-  it('updates only the normalized profile URL using authenticated multipart', async () => {
+  const at = (https: string, reach: 'public' | 'private' = 'public') => ({ https, reach });
+
+  it("publishes only the endpoint's HTTPS origin, using authenticated multipart", async () => {
     const { c, fetch } = client(json(200, { url: 'https://host.example' }));
-    await c.updateUrl(s, 'wss://host.example/api/v1/ws');
+    await c.updateUrl(s, at('https://host.example'));
     const { url, init } = call(fetch);
     expect(url).toBe(`${INDEX}/hosts/h1`);
     expect(init.method).toBe('PUT');
@@ -49,7 +51,7 @@ describe('HostingIndexClient', () => {
 
   it('publishes public metadata without inventing directory rates or models', async () => {
     const { c, fetch } = client(json(200, {}));
-    await c.updateUrl(s, 'https://host.example', {
+    await c.updateUrl(s, at('https://host.example'), {
       name: ' My host ',
       description: ' Compute ',
       location: ' Germany ',
@@ -61,19 +63,17 @@ describe('HostingIndexClient', () => {
     expect(body.has('rates')).toBe(false);
     expect(body.has('aiModels')).toBe(false);
   });
-  it('refuses to publish a private-network address', async () => {
+  it('refuses to publish an address the node reads as private', async () => {
     const { c, fetch } = client(json(200, {}));
-    await expect(c.updateUrl(s, 'https://host.lan:12001')).rejects.toThrow('private network');
-    await expect(c.updateUrl(s, 'https://192.168.1.10')).rejects.toThrow('private network');
-    await expect(c.updateUrl(s, 'https://joshs-macbook-pro.tail300736.ts.net')).rejects.toThrow('private network');
+    await expect(c.updateUrl(s, at('https://host.lan:12001', 'private'))).rejects.toThrow('private network');
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it('rejects a blank profile name without publishing', async () => {
     const { c, fetch } = client();
-    await expect(c.updateUrl(s, 'https://host.example', { name: ' ', description: '', location: '' })).rejects.toThrow(
-      'public host name',
-    );
+    await expect(
+      c.updateUrl(s, at('https://host.example'), { name: ' ', description: '', location: '' }),
+    ).rejects.toThrow('public host name');
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -82,7 +82,7 @@ describe('HostingIndexClient', () => {
     const none = new HostingIndexClient({ fetch });
     expect(none.baseUrl).toBe('');
     await expect(none.terms()).rejects.toThrow(NO_HOSTING_INDEX);
-    await expect(none.updateUrl(s, 'https://host.example')).rejects.toThrow(NO_HOSTING_INDEX);
+    await expect(none.updateUrl(s, at('https://host.example'))).rejects.toThrow(NO_HOSTING_INDEX);
     expect(fetch).not.toHaveBeenCalled();
   });
 

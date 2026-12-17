@@ -72,6 +72,7 @@ import coasysBundle from '../../../../bundles/coasys.bundle.json';
 import fieldGuideBundle from '../../../../bundles/field-guide.bundle.json';
 import projectManagementBundle from '../../../../bundles/project-management.bundle.json';
 import toolLibraryBundle from '../../../../bundles/tool-library.bundle.json';
+import { createAd4mHostingAdmin } from '../../../backend-system/ad4m/src/hostingAdminAdapter';
 // By path: the config translation alone, without the SDK the package index brings.
 import {
   isAgentKey,
@@ -4914,6 +4915,8 @@ const HOSTING_FIXTURE_HISTORY = {
   ],
   readable: '',
 };
+/** An AD4M node's own translations: how it reads an address, explains a refusal, guides setup. */
+const AD4M_HOSTING = createAd4mHostingAdmin({ runtime: {} });
 /** The fixtures are an AD4M node's, so its ledger carries the AD4M adapter's names. */
 const HOSTING_FIXTURE_LEDGER = { currency: LEDGER_CURRENCY, unit: LEDGER_UNIT, addressHint: LEDGER_ADDRESS_HINT };
 
@@ -4945,8 +4948,13 @@ const hostingSettings = (
     return HOSTING_STEP_ORDER[Math.min(at + 1, HOSTING_STEP_ORDER.length - 1)];
   };
   // Exercise the real URL invalidation/probe state, not a second implementation of that gate.
-  // The probe invokes no operator RPC; the rate editor's memo asks what is billed, which is nothing here.
-  const connectivityPort = { meteredOperations: () => [] } as unknown as HostingAdminPort;
+  // The real AD4M probe, which invokes no operator RPC; the rate editor's memo asks what is billed,
+  // which is nothing here.
+  const connectivityPort = {
+    meteredOperations: () => [],
+    publicEndpoint: AD4M_HOSTING.publicEndpoint,
+    checkReachable: AD4M_HOSTING.checkReachable,
+  } as unknown as HostingAdminPort;
   const connectivity = createHosting({
     reactivity: solidReactivity,
     desktop: true,
@@ -5099,6 +5107,7 @@ const hostingBlocked = (legacyRefusal = true): Scenario => {
         'RPC 403: Refusing the custody channel with multi-user mode: the channel gives a master key to the process that started the executor.',
       );
     },
+    explainRefusal: AD4M_HOSTING.explainRefusal,
     freeAccess: unexpected,
     setFreeAccess: unexpected,
     rates: unexpected,
@@ -5249,7 +5258,12 @@ const hostingServerSettings = (): Scenario => {
   const port: RuntimeAdminPort = {
     onThisMachine: true,
     // The AD4M reading of the file, so the write the case checks is the one a real node gets.
-    hosting: { serverSettingsFrom, serverSettingsWrite } as unknown as HostingAdminPort,
+    hosting: {
+      serverSettingsFrom,
+      serverSettingsWrite,
+      publicEndpoint: AD4M_HOSTING.publicEndpoint,
+      setupGuide: AD4M_HOSTING.setupGuide,
+    } as unknown as HostingAdminPort,
     executorConfig: async () => config,
     setExecutorConfig: async (set) => {
       document.body.setAttribute('data-hosting-config-write', JSON.stringify(set));

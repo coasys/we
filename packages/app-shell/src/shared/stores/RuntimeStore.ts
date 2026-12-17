@@ -74,10 +74,14 @@ export interface RuntimeStore {
   hostingTerms: Accessor<string>;
   hostingAccountEmail: Accessor<string>;
   hostingAccountStage: Accessor<'signed-out' | 'verify' | 'ready'>;
-  /** Executor-side hosting switch; null until read (or when the executor cannot tell). */
+  /** Whether the node hosts other people; null until read (or when the node cannot tell). */
   hostingEnabled: Accessor<boolean | null>;
+  /** Why the node refused to turn hosting on, when the backend could explain it; blocks the switch. */
   hostingBlockReason: Accessor<string>;
+  /** The refusal as the node sent it. */
   hostingBlockDetails: Accessor<string>;
+  /** What the operator can do about the refusal, in the backend's words. */
+  hostingBlockRemedy: Accessor<string>;
   hostingSetEnabled: (enabled: boolean) => Promise<void>;
   /** Setup wizard position, derived from node + account state and the operator's confirmations. */
   hostingWizardStep: Accessor<HostingWizardStep>;

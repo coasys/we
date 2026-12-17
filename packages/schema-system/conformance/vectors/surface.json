@@ -347,6 +347,10 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.hostingBlockRemedy": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.hostingWizardStep": {
       "group": "runtime-admin",
       "kind": "state"

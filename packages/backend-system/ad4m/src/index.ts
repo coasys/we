@@ -62,7 +62,7 @@ export {
   createAd4mDatasetLifecycle,
 } from './lifecycleAdapter';
 export { createAd4mModelAdmin } from './modelAdminAdapter';
-export { createAd4mHostingAdmin } from './hostingAdminAdapter';
+export { createAd4mHostingAdmin, CUSTODY_BLOCK, explainHostingRefusal } from './hostingAdminAdapter';
 export { serverSettingsFrom, serverSettingsWrite } from './hostingServerConfig';
 export {
   isAgentKey,

@@ -59,11 +59,15 @@ GET/POST/PUT/DELETE (PUT publishes the directory listing) and `Content-Type`/`Au
 The repository pin is AD4M `33da2c095ad9aa4bb49b45c8e9426ce861e76124` (the pkg.pr.new build of
 [AD4M #2224](https://github.com/coasys/ad4m/pull/2224), set in `package.json`); its exported runtime
 bundle contains the Unyt methods. The adapter nevertheless checks **the actual client's methods**,
-not its declared type. If a method is missing it tries the client's public generic `call`, when
-available, with the executor's RPC name/parameters. If neither exists it returns a clear update-client
-message in the relevant step, never a JavaScript “is not a function” crash. The pinned `Ad4mClient`
-does not expose generic `call`; this fallback serves newer/other clients that do. An older desktop
-bundle therefore needs updating before its missing paid-hosting actions can work.
+not its declared type. If a method is missing it returns a clear update-client message in the
+relevant step, never a JavaScript “is not a function” crash. An older desktop bundle therefore needs
+updating before its missing paid-hosting actions can work.
+
+What only the node knows stays in the AD4M adapter, and the shell asks the hosting port for it: the
+ledger's currency, unit and address form, what the node bills, how its public address is read and
+checked (`publicEndpoint`, `checkReachable`), the setup guide for an AI agent (`setupGuide`), and the
+explanation of a refusal to turn hosting on (`explainRefusal`), such as an older executor's custody
+refusal.
 
 Payment-link testing additionally needs an executor with [AD4M #2224](https://github.com/coasys/ad4m/pull/2224),
 restoring `hosting.requestPayment`. Build the executor from that PR's head, `33da2c0`, the same

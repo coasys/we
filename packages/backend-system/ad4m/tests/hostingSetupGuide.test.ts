@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { hostingAgentInstructions } from '../src/shared/hosting/agentInstructions';
+import { hostingSetupGuide } from '../src/hostingSetupGuide';
 
 describe('hosting instructions for an AI agent', () => {
   it('fills only current non-secret facts into the setup steps', () => {
-    const text = hostingAgentInstructions({
+    const text = hostingSetupGuide({
       platform: 'electron',
       tlsPort: '14443',
       publicUrl: 'wss://host.example:14443/api/v1/ws',
@@ -21,7 +21,7 @@ describe('hosting instructions for an AI agent', () => {
       'in the background',
       '/api/v1/ws',
       'TCP passthrough',
-      'HoloFuel payments are separate',
+      'HoloFuel payments, if any, are separate',
       'existing reverse proxy',
       'several machines',
       'another validation machine',
@@ -55,7 +55,7 @@ describe('hosting instructions for an AI agent', () => {
       privateKey: 'secret-key',
       adminCredential: 'secret-admin',
     };
-    const text = hostingAgentInstructions(facts);
+    const text = hostingSetupGuide(facts);
     expect(text).toContain('TLS port: 12001');
     expect(text).toContain('App/platform: not known');
     expect(text).not.toContain('secret-');

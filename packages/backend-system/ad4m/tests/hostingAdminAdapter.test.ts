@@ -3,7 +3,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { createAd4mHostingAdmin, HostingRpcUnavailableError } from '../src/hostingAdminAdapter';
+import { createAd4mHostingAdmin, CUSTODY_BLOCK, HostingRpcUnavailableError } from '../src/hostingAdminAdapter';
 import { missingExecutorMethods, resetMissingExecutorMethods } from '../src/missingMethods';
 import { createAd4mRuntimeAdmin } from '../src/runtimeAdminAdapter';
 
@@ -196,67 +196,44 @@ describe('hosting on/off is the executor multi-user switch', () => {
 });
 
 describe('an SDK that predates a method', () => {
-  /** The pinned SDK: runtime has no unyt status/join/send, but the client has a generic call. */
-  function oldClient(answers: Record<string, unknown> = {}) {
-    const call = vi.fn(async (method: string, _params: Record<string, unknown>) => answers[method]);
-    return { client: { runtime: { unytAgentKey: vi.fn(async () => 'typed') }, call }, call };
-  }
-
-  it('sends runtime.unytStatus raw through client.call', async () => {
-    const status = await stubRuntime().unytStatus();
-    const { client, call } = oldClient({ 'runtime.unytStatus': status });
-    await expect(createAd4mHostingAdmin(client).ledger!.snapshot()).resolves.toMatchObject({ joined: true, peers: 3 });
-    expect(call).toHaveBeenCalledWith('runtime.unytStatus', {});
-  });
-
-  it('sends join and sendHot with the params RuntimeClient sends', async () => {
-    const { client, call } = oldClient({
-      'runtime.unytJoin': { agentKey: 'k', networkSeed: 's', dnaHash: 'd', reinstalling: false },
-      'runtime.unytSendHot': 'hash',
-    });
-    const port = createAd4mHostingAdmin(client);
-    await port.ledger!.join({ proof: 'p' });
-    expect(call).toHaveBeenCalledWith('runtime.unytJoin', { provision: { proof: 'p' } });
-    await port.ledger!.join({ proof: 'p' }, true);
-    expect(call).toHaveBeenCalledWith('runtime.unytJoin', { provision: { proof: 'p' }, replace: true });
-    await expect(port.ledger!.send('uhCAkR', '2')).resolves.toBe('hash');
-    expect(call).toHaveBeenCalledWith('runtime.unytSendHot', { recipient: 'uhCAkR', amount: '2' });
-  });
-
-  it('sends the multi-user switch, users and models raw', async () => {
-    const { client, call } = oldClient({ 'user.multiUserEnabled': true, 'user.list': [], 'ai.models': [] });
-    const port = createAd4mHostingAdmin(client);
-    await expect(port.hostingEnabled()).resolves.toBe(true);
-    await port.setHostingEnabled(false);
-    expect(call).toHaveBeenCalledWith('user.setMultiUserEnabled', { enabled: false });
-    await port.users();
-    expect(call).toHaveBeenCalledWith('user.list', {});
-    await port.models();
-    expect(call).toHaveBeenCalledWith('ai.models', {});
-  });
-
-  it('still prefers the SDK method where it exists', async () => {
-    const { client, call } = oldClient();
-    await expect(createAd4mHostingAdmin(client).ledger!.agentKey()).resolves.toBe('typed');
-    expect(call).not.toHaveBeenCalled();
-  });
-
-  it('rejects with a clear error naming the method when there is no generic call either', async () => {
+  it('rejects with a clear error naming the method, and sends nothing in its place', async () => {
     const port = createAd4mHostingAdmin({ runtime: {} });
     const error = await port.ledger!.snapshot().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(HostingRpcUnavailableError);
     expect((error as HostingRpcUnavailableError).method).toBe('runtime.unytStatus');
     expect((error as Error).message).toMatch(/runtime\.unytStatus/);
     await expect(port.setHostingEnabled(true)).rejects.toThrow(/user\.setMultiUserEnabled/);
+    await expect(port.models()).resolves.toEqual([]);
+  });
+});
+
+describe('what only an AD4M node knows', () => {
+  it('explains the custody refusal of an older executor, and no other error', () => {
+    const port = createAd4mHostingAdmin({ runtime: stubRuntime() });
+    const refusal = new Error(
+      'RPC 403: Refusing the custody channel with multi-user mode: the channel gives a master key to the process that started the executor.',
+    );
+    expect(port.explainRefusal!(refusal)).toEqual(CUSTODY_BLOCK);
+    expect(port.explainRefusal!(new Error('CUSTODY_CHANNEL_WITH_MULTI_USER_ERROR'))).toEqual(CUSTODY_BLOCK);
+    expect(port.explainRefusal!(new Error('RPC 403: admin credential required'))).toBeNull();
+  });
+  it('reads a public address as the executor is reached at it, and offers its setup guide', () => {
+    const port = createAd4mHostingAdmin({ runtime: stubRuntime() });
+    expect(port.publicEndpoint!('wss://host.example:12001/api/v1/ws')).toEqual({
+      https: 'https://host.example:12001',
+      reach: 'public',
+    });
+    expect(() => port.publicEndpoint!('https://host.example/proxy/')).toThrow(/api\/v1\/ws/);
+    expect(port.setupGuide!({ certificateSet: false, privateKeySet: false })).toMatch(/AD4M host over HTTPS and WSS/);
   });
 });
 
 describe('hosting missing-method diagnostics', () => {
-  it.each([false, true])('records and rethrows missing RPC errors (generic=%s)', async (generic) => {
+  it('records and rethrows missing RPC errors', async () => {
     resetMissingExecutorMethods();
     const error = new Error('Unknown type: runtime.unytStatus');
     const fail = vi.fn().mockRejectedValue(error);
-    const client = generic ? { call: fail } : { runtime: { unytStatus: fail } };
+    const client = { runtime: { unytStatus: fail } };
     await expect(createAd4mHostingAdmin(client).ledger!.snapshot()).rejects.toBe(error);
     expect(missingExecutorMethods().map((entry) => entry.method)).toContain('runtime.unytStatus');
   });
