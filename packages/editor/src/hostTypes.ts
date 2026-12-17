@@ -616,7 +616,7 @@ export interface EditorSessionHost {
    * The person's library and the marketplace, for keeping a part of the template and using one kept
    * (`keep_part`, `use_part`, `find_building_blocks`). Absent: the chat is not offered them.
    */
-  library?: () => Omit<LibraryHost, 'tree' | 'kinds'> | undefined;
+  library?: () => Omit<LibraryHost, 'tree' | 'recordTypes'> | undefined;
   /**
    * Copy a built-in page into the space: a section takes its place for every member, a slot's page
    * stays and its copy is a new view. Resolves to the copy's id; null when it cannot be copied, the

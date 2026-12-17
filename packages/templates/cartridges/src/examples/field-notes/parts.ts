@@ -21,7 +21,7 @@ const part = (
   ({
     schemaVersion: 2,
     id: `field-notes-${id}`,
-    meta: { name, description, icon: 'puzzle-piece', role: 'part', kinds, sample },
+    meta: { name, description, icon: 'puzzle-piece', role: 'part', recordTypes: kinds, sample },
     ...node,
   }) as TemplateSchema & { id: string };
 

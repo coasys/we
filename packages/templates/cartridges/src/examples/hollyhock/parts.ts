@@ -1364,7 +1364,7 @@ const part = (
   ({
     schemaVersion: 2,
     id: `hollyhock-${id}`,
-    meta: { name, description, icon: 'puzzle-piece', role: 'part', kinds, sample, ...extra },
+    meta: { name, description, icon: 'puzzle-piece', role: 'part', recordTypes: kinds, sample, ...extra },
     ...node,
   }) as TemplateSchema & { id: string };
 

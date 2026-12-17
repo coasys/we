@@ -23,7 +23,7 @@ const part = (
 ): TemplateSchema & { id: string } => ({
   schemaVersion: 2,
   id: `shared-ground-${id}`,
-  meta: { name, description, icon, role: 'part', kinds, sample },
+  meta: { name, description, icon, role: 'part', recordTypes: kinds, sample },
   ...node,
 });
 

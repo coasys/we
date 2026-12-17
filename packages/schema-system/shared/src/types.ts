@@ -315,8 +315,8 @@ export type TemplateMeta = {
    * reads, hoisted onto it. It is never worn as a space's template; it is put into one.
    */
   sample?: Record<string, Record<string, unknown>[]>;
-  /** For a `'part'`: the kinds of record its queries read, by name, which a space it goes into needs. */
-  kinds?: string[];
+  /** For a `'part'`: the record types its queries read, by name, which a space it goes into needs. */
+  recordTypes?: string[];
   /**
    * For a `'view'`: the URL segment it renders at, and the identity a space enables or disables it
    * by. Ignored on a space template.

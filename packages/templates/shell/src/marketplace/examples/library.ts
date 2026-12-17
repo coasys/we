@@ -73,7 +73,7 @@ export const LIBRARY = `{
   }))),
   parts: concat(flat(${DETAILS}.map(e, e.parts.map(p, {
     id: e.id + '/' + p.id, partId: p.id, name: p.meta.name, description: p.meta.description,
-    kinds: ${kindWords('p.meta.kinds')}, schema: p, theme: ${firstThemeOf('e')}.overrides, ${fromExample('e')}
+    kinds: ${kindWords('p.meta.recordTypes')}, schema: p, theme: ${firstThemeOf('e')}.overrides, ${fromExample('e')}
   }))), ${MODULE_PARTS}.filter(p, p.schema).map(p, ${moduleItem('p')})),
   kinds: flat(${DETAILS}.map(e, concat(e.bundle.recordTypes).map(k, {
     id: e.id + '/' + k.name, name: k.name, icon: k.icon ?? 'database', description: k.description ?? '',
@@ -149,4 +149,4 @@ export const FILTERED = `${FACETS.map((f) => `count(local.${f}) > 0`).join(' || 
  */
 export const EXAMPLES_TOTAL =
   `count(${MODULE_PARTS}.filter(p, p.schema)) + count(weApp.bundles.packs) + (count(${DETAILS}) > 0 ? count(${DETAILS}) + sum(${DETAILS}.map(e, count(${themesOf('e')}) + count(e.parts) + count(concat(e.bundle.recordTypes)))) : ` +
-  'count(weApp.bundles.examples) + sum(weApp.bundles.examples.map(e, count(e.contents.themes) + count(e.contents.parts) + count(e.contents.kinds))))';
+  'count(weApp.bundles.examples) + sum(weApp.bundles.examples.map(e, count(e.contents.themes) + count(e.contents.parts) + count(e.contents.recordTypes))))';
