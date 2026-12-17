@@ -5,6 +5,10 @@ builds it in with `seeds/coasys.seed.json`; anybody can install `bundles/coasys.
 file in Settings. That file is a build output, not checked in: `pnpm build` (or the command below)
 writes it.
 
+The bundle's id is `coasys`, but as a Social DNA it is named **Discussions**: that is the name the
+create dialog, Space settings › Vocabulary, the tree and the interpretation groups show. The app,
+its brand and its themes stay Coasys.
+
 | File                                    | What it is                                                                                                                   |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `index.ts`                              | The cartridge: what it brings, the modules it needs, how it shows spaces                                                     |

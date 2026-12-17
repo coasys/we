@@ -24,7 +24,7 @@ export async function check({ click, count, type, hover, evaluate, screenshot })
   if (
     JSON.stringify(first) !==
     JSON.stringify([
-      ['Coasys', true],
+      ['Discussions', true],
       ['Project management', false],
     ])
   )
@@ -45,7 +45,7 @@ export async function check({ click, count, type, hover, evaluate, screenshot })
   if (
     JSON.stringify(both) !==
     JSON.stringify([
-      ['Coasys', true],
+      ['Discussions', true],
       ['Project management', true],
     ])
   )
@@ -61,7 +61,7 @@ export async function check({ click, count, type, hover, evaluate, screenshot })
   if (
     JSON.stringify(none) !==
     JSON.stringify([
-      ['Coasys', false],
+      ['Discussions', false],
       ['Project management', false],
     ])
   )

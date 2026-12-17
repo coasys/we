@@ -404,7 +404,8 @@ The create dialog lists the **social DNAs** a space can install, from one regist
 
 Each row has a checkbox and says what it brings, counted from its records and shapes, so the line
 cannot drift from what it writes. The app in use is ticked until somebody ticks otherwise
-(`weApp.spaces.defaultSocialDna`): a space made inside Coasys is meant to be a Coasys space, but a
+(`weApp.spaces.defaultSocialDna`): a space made inside Coasys is meant to have the Coasys bundle's Social
+DNA, listed as "Discussions", but a
 space is the community's, so the dialog shows what is ticked rather than applying it silently. None
 ticked is an empty space: no task states, reactions, canvas or board, drawn with the agent's own
 default template and theme. The ticked ids are the one list `createSpace` takes; an id that is not in

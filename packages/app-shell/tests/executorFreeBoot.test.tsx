@@ -1724,7 +1724,7 @@ describe('dataset lifecycle through the real stores', () => {
       const list = stores.spaces.socialDna();
       expect(list.map((entry) => entry.id)).toEqual(['coasys', 'project-management']);
       const [kit, pm] = list;
-      expect(kit).toMatchObject({ name: 'Coasys', icon: 'tree-structure' });
+      expect(kit).toMatchObject({ name: 'Discussions', icon: 'tree-structure' });
       expect(kit.description).toContain('conversations');
       expect(kit.includes).toBe(
         '1 reaction · 3 task states · 5 ways to be involved · a canvas · a board · 5 record types · 2 workflows',
