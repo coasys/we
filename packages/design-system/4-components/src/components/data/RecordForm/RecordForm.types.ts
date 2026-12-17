@@ -22,7 +22,7 @@ export interface RecordFormProps {
   /**
    * What the form opens holding, by field: a value, or for a link the id of the record it points at.
    * Given for a field that is not drawn, it is saved all the same: `{ lesson: lesson.id }` on a page
-   * about one lesson, with `fields` leaving `lesson` out.
+   * about one lesson, with `fields` leaving `lesson` out. Not used with `record`, which opens as it stands.
    */
   values?: { [field: string]: unknown };
   /** The form's heading. Default: "New recipe", or "Edit recipe" for a record being changed. */

@@ -424,11 +424,13 @@ export function recordForm(
     return fits ? { ...row, initial: value } : row;
   });
   const shown = new Set(rows.map((row) => row.name));
-  const kept = Object.fromEntries(
-    Object.entries(given)
-      .filter(([name, value]) => !shown.has(name) && !isBlank(value) && (found.fields[name] || found.relations[name]))
-      .map(([name, value]) => [name, found.relations[name] ? idsFrom(value) : value]),
-  );
+  // For a record being changed, `values` is how it stands, and a field not drawn is left as it is.
+  const kept: Record<string, unknown> = {};
+  for (const [name, value] of options?.record ? [] : Object.entries(given)) {
+    const relation = found.relations[name];
+    if (shown.has(name) || isBlank(value) || !(relation || found.fields[name])) continue;
+    kept[name] = relation ? linkValue(idsFrom(value), relation.many) : value;
+  }
   // A built-in kind with nothing to fill in (a divider) has no form either; nothing would be asked.
   if (!found.authorable && rows.length === 0) return null;
   const initial: Record<string, string | number | boolean> = {};
@@ -456,6 +458,8 @@ const idOf = (value: unknown): string => {
   return typeof id === 'string' ? id : '';
 };
 const idsFrom = (value: unknown): string[] => listOf(value).map(idOf).filter(Boolean);
+/** What a link is written as: a to-many's list, or a to-one's one id, null for none. */
+const linkValue = (ids: string[], many: boolean): string[] | string | null => (many ? ids : (ids[0] ?? null));
 
 /** The same as the chips a relation row draws, each named by what its kind names a record by. */
 function entriesFrom(value: unknown, relation: NonNullable<RecordFormRow['relation']>, declared: unknown): FormEntry[] {
@@ -506,7 +510,7 @@ const asRecord = (value: unknown): Record<string, unknown> =>
  * - Blank optional fields are dropped rather than written as empty strings: absent and empty read the
  *   same on screen, and absent is the honest one. A number control's value is written as a number.
  * - A file-backed kind that also asks for a name is named after its file when nobody typed one.
- * - A relation holding only records that exist goes in with the fields, as a list of ids. One with a
+ * - A relation holding only records that exist goes in with the fields: a to-many as a list of ids, a to-one as its one id. One with a
  *   record still to be made goes as `relations` — `{ name, many, entries }`, each entry `{ id }` or
  *   `{ key, entity, fields }` — so the operation makes the inline ones and links each where it stands.
  *   A to-one keeps its first entry.
@@ -543,7 +547,10 @@ export function recordFormArgs(
       if (editing && sameIds(chosen, model.entries?.[row.name] ?? [])) continue;
       if (!chosen.length && !editing) continue;
       if (chosen.every((entry) => !entry.fields)) {
-        fields[row.name] = chosen.map((entry) => entry.id);
+        fields[row.name] = linkValue(
+          chosen.map((entry) => entry.id),
+          row.relation.many,
+        );
         continue;
       }
       // A record being changed keeps exactly the ones still chosen, and gains the new ones after them.

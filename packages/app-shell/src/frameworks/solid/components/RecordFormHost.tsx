@@ -133,9 +133,7 @@ export function drawRecordForm(props: RecordFormProps): JSX.Element {
             condition: { $: 'count(local.stands)' },
             then: form({
               type: 'object',
-              initial: {
-                $: 'merge(local.changing, { values: merge(first(local.stands), local.changing.values ?? {}) })',
-              },
+              initial: { $: 'merge(local.changing, { values: first(local.stands) })' },
             }),
           },
         },

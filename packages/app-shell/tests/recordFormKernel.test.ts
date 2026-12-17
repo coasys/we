@@ -181,7 +181,7 @@ describe('relations in a form', () => {
     );
     expect(args).toEqual({
       entity: 'Sighting',
-      fields: { species: 'Wren', place: ['a'] },
+      fields: { species: 'Wren', place: 'a' },
       relations: [
         { name: 'photos', many: true, entries: [{ key: 'new-1', entity: 'ImageBlock', fields: { src: 'token' } }] },
       ],
@@ -320,13 +320,13 @@ describe('a form opened holding something', () => {
     expect(form.rows.map((row) => row.name)).toEqual(['about', 'title']);
     expect(form.initial).toEqual({ about: '', title: 'Tote' });
     expect(recordFormChanged(form, {}, {})).toBe(false);
-    expect(recordFormArgs(form, { ...form.initial }, {})).toMatchObject({ fields: { title: 'Tote', lesson: ['l1'] } });
+    expect(recordFormArgs(form, { ...form.initial }, {})).toMatchObject({ fields: { title: 'Tote', lesson: 'l1' } });
   });
 
   it('opens a link on the record it was given, which can be taken off', () => {
     const form = recordForm('Creation', declared, { values: { title: 'Tote', lesson: { id: 'l1', title: 'Zips' } } })!;
     expect(form.entries).toEqual({ lesson: [{ id: 'l1', label: 'Zips', entity: 'Lesson' }] });
-    expect(recordFormArgs(form, form.initial, {})!.fields).toEqual({ title: 'Tote', lesson: ['l1'] });
+    expect(recordFormArgs(form, form.initial, {})!.fields).toEqual({ title: 'Tote', lesson: 'l1' });
     expect(recordFormArgs(form, form.initial, { lesson: [] })!.fields).toEqual({ title: 'Tote' });
     expect(recordFormChanged(form, {}, { lesson: [] })).toBe(true);
   });
@@ -366,7 +366,9 @@ describe('a form opened holding something', () => {
     expect(recordFormArgs(form, { ...form.initial, about: ' ', stars: '4' }, { lesson: [] })!.fields).toEqual({
       about: null,
       stars: 4,
-      lesson: [],
+      lesson: null,
     });
+    const words = recordForm('Creation', declared, { record: 'c1', only: ['about'], values: stands })!;
+    expect(recordFormArgs(words, { about: 'Oilcloth' }, {})!.fields).toEqual({ about: 'Oilcloth' });
   });
 });
