@@ -16,6 +16,24 @@ const WORKSPACE_ROOT = path.resolve(__dirname, '..');
 // The seed this run is for: `WE_SEED`, or WE's own `we-seed.json`. See `scripts/seed.cjs`.
 const SEED_FILE = require('./seed.cjs').seedPath();
 
+/** An https URL that is only an origin: a host, maybe a port; no credentials, path, query or fragment. */
+function isHttpsOrigin(value) {
+  if (typeof value !== 'string' || /\s/.test(value) || /[?#]/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' &&
+      !!url.hostname &&
+      !url.username &&
+      !url.password &&
+      (url.pathname === '/' || url.pathname === '') &&
+      !value.slice('https://'.length).includes('/')
+    );
+  } catch {
+    return false;
+  }
+}
+
 let errors = [];
 let warnings = [];
 
@@ -114,7 +132,7 @@ function main() {
 
   // The host list reads `<platformApiUrl>/v1/index/hosts`, so the value is an origin and nothing more.
   if (seed.platformApiUrl !== undefined) {
-    if (typeof seed.platformApiUrl !== 'string' || !/^https:\/\/[^\s/]+$/.test(seed.platformApiUrl)) {
+    if (!isHttpsOrigin(seed.platformApiUrl)) {
       error(`platformApiUrl must be an https origin with no path, got: ${seed.platformApiUrl}`);
     } else {
       success(`platformApiUrl is ${seed.platformApiUrl} (the host list reads the hosting index there)`);

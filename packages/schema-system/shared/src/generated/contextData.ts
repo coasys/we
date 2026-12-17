@@ -3645,7 +3645,7 @@ export const contextData: ContextData = {
         withdraw: 'hosting',
         withdrawing: 'hosting',
       },
-      ambient: ['setAddress', 'choose', 'chooseAddress', 'clearChoice', 'setDraftField'],
+      ambient: ['setAddress', 'clearChoice', 'setDraftField'],
     },
     {
       name: 'weApp.runtime',

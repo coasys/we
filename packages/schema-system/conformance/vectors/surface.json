@@ -3597,13 +3597,11 @@
     },
     "hostingStore.choose": {
       "group": "hosting",
-      "kind": "action",
-      "ambient": true
+      "kind": "action"
     },
     "hostingStore.chooseAddress": {
       "group": "hosting",
-      "kind": "action",
-      "ambient": true
+      "kind": "action"
     },
     "hostingStore.clearChoice": {
       "group": "hosting",

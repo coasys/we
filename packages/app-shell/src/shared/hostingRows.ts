@@ -30,7 +30,12 @@ export function listingLine(listing: Pick<OwnListingView, 'state' | 'reason' | '
     case 'unreachable':
       return `The hosting index can't reach ${listing.url}. It lists the device again when it can.`;
     case 'delisted':
-      return (listing.reason && DELIST_REASONS[listing.reason]) || 'The hosting index removed this listing.';
+      return (
+        (listing.reason &&
+          Object.prototype.hasOwnProperty.call(DELIST_REASONS, listing.reason) &&
+          DELIST_REASONS[listing.reason]) ||
+        'The hosting index removed this listing.'
+      );
     case 'withdrawn':
       return 'Not listed.';
   }

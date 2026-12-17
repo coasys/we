@@ -377,6 +377,65 @@ describe.each(reactivityPorts)('hostingStore under %s', (_engine, makeReactivity
       expect(store.isListed()).toBe(false);
     });
 
+    it('keeps a listing event over a status read that was already on its way', async () => {
+      const fake = fakePort({ listing: listed() });
+      setPorts({ hosting: fake.port });
+      const store = mount();
+      await settle();
+      const earlier = fake.port.status.bind(fake.port);
+      let release!: () => void;
+      fake.port.status = async () => {
+        const snapshot = await earlier();
+        await new Promise<void>((r) => (release = r));
+        return snapshot;
+      };
+      const pending = store.refresh();
+      await flush();
+      fake.emit(listed({ state: 'delisted', reason: 'charging' }));
+      release();
+      await pending;
+      await settle();
+      expect(store.listing()).toMatchObject({ label: 'Removed' });
+    });
+
+    it('publishes the draft that passed validation, not what the operator typed while the device was pointed at the index', async () => {
+      const fake = fakePort();
+      setPorts({ hosting: fake.port });
+      const store = mount();
+      await settle();
+      for (const [f, v] of Object.entries(text)) store.setDraftField(f as keyof ListingText, v);
+      fake.port.configure = async (config) => {
+        store.setDraftField('name', '');
+        return config;
+      };
+      await store.publish();
+      expect(fake.published).toEqual([text]);
+    });
+
+    it('ignores the result of a publish that was started on another backend', async () => {
+      const a = fakePort();
+      let finish!: () => void;
+      a.port.publish = async () => {
+        await new Promise<void>((r) => (finish = r));
+        throw new Error('Backend A refused the listing.');
+      };
+      const b = fakePort();
+      setPorts({ hosting: a.port });
+      const store = mount();
+      await settle();
+      for (const [f, v] of Object.entries(text)) store.setDraftField(f as keyof ListingText, v);
+      const publishing = store.publish();
+      await settle();
+      setPorts({ hosting: b.port });
+      await settle();
+      finish();
+      await publishing;
+      await settle();
+      expect(store.listing()).toBeNull();
+      expect(store.error()).toBe('');
+      expect(store.publishing()).toBe(false);
+    });
+
     it('shows what the device remembers while the index does not answer, and says so', async () => {
       setPorts({
         hosting: fakePort({ listing: null, remembered: listed(), indexError: 'the index did not answer' }).port,

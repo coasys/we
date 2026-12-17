@@ -161,6 +161,11 @@ describe('listing words', () => {
     expect(listingLine({ state: 'delisted', reason: 'key-refused', url: 'https://a.example' })).toMatch(
       /key was removed/,
     );
+    for (const reason of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+      expect(listingLine({ state: 'delisted', reason, url: 'https://a.example' })).toBe(
+        'The hosting index removed this listing.',
+      );
+    }
     expect(listingLine({ state: 'delisted', reason: 'a-reason-from-later', url: 'https://a.example' })).toBe(
       'The hosting index removed this listing.',
     );

@@ -1895,8 +1895,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 
   /*
     Reading the index is a request to the platform, so `loadHosts` is not ambient: it runs from a
-    press ("Add a cloud device", "Try again"), never because a screen mounted. Choosing a host only
-    records the choice for the flow that joins it.
+    press ("Add a cloud device", "Try again"), never because a screen mounted. Choosing a host records
+    the choice and starts "Add a cloud device" with it, so `choose` and `chooseAddress` are actions too:
+    only a person's request may open that flow. Editing the address and the draft stays ambient.
   */
   hostingStore: {
     hosts: state('hosting'),
@@ -1921,8 +1922,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     withdrawing: state('hosting'),
     loadHosts: action('hosting'),
     setAddress: ambient('hosting'),
-    choose: ambient('hosting'),
-    chooseAddress: ambient('hosting'),
+    choose: action('hosting'),
+    chooseAddress: action('hosting'),
     clearChoice: ambient('hosting'),
     setDraftField: ambient('hosting'),
     refresh: WIRING,

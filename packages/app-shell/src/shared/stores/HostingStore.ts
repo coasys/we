@@ -159,6 +159,8 @@ export function createHostingStore({
 
   // A reply belongs to the port it was asked of and to the latest read.
   let generation = 0;
+  // Bumped when the port changes: a publish or withdrawal started on another port reports nothing here.
+  let epoch = 0;
   const available = () => !!port() && !unsupported();
 
   /** Starts the draft from the listing the device already has, until the operator types. */
@@ -191,6 +193,9 @@ export function createHostingStore({
     const p = port();
     untrack(() => {
       generation++;
+      epoch++;
+      setPublishing(false);
+      setWithdrawing(false);
       setStatus(null);
       setLoaded(false);
       setUnsupported(false);
@@ -201,8 +206,12 @@ export function createHostingStore({
       void refresh();
       // The listing's state moves without anyone asking: the index answers another state.
       const stop = p.onListingChanged((listing) => {
+        // A status read already on its way predates this event: drop it, and ask again if there is
+        // nothing shown yet for the event to update.
+        generation++;
         const s = status();
         if (s) setStatus({ ...s, listing, indexError: null });
+        else void refresh();
         seedDraft(listing);
       });
       onCleanup(stop);
@@ -285,36 +294,44 @@ export function createHostingStore({
     refresh,
     publish: async () => {
       const p = port();
-      if (!p || publishing() || listingProblem(draft())) return false;
+      // What passed validation is what is sent: typing while the device is pointed at the index changes the next listing.
+      const snapshot = draft();
+      if (!p || publishing() || listingProblem(snapshot)) return false;
+      const mine = epoch;
       setPublishing(true);
       try {
-        const listing = await onIndex(p, () => p.publish(trimmedListing(draft())));
+        const listing = await onIndex(p, () => p.publish(trimmedListing(snapshot)));
+        if (mine !== epoch) return false;
         const s = status();
         if (s) setStatus({ ...s, listing, indexError: null, allowed: true });
         setError('');
         await refresh();
         return true;
       } catch (e) {
+        if (mine !== epoch) return false;
         setError(message(e));
         return false;
       } finally {
-        setPublishing(false);
+        if (mine === epoch) setPublishing(false);
       }
     },
     withdraw: async () => {
       const p = port();
       if (!p || withdrawing()) return false;
+      const mine = epoch;
       setWithdrawing(true);
       try {
         await p.withdraw();
+        if (mine !== epoch) return false;
         setError('');
         await refresh();
         return true;
       } catch (e) {
+        if (mine !== epoch) return false;
         setError(message(e));
         return false;
       } finally {
-        setWithdrawing(false);
+        if (mine === epoch) setWithdrawing(false);
       }
     },
   };
