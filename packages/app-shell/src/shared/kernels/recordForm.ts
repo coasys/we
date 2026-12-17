@@ -146,6 +146,12 @@ export interface RecordFormModel {
   rows: RecordFormRow[];
   /** Each property row's starting value, by name. */
   initial: Record<string, string | number | boolean>;
+  /** What each relation row starts pointing at, by name, where the form was opened with something there. */
+  entries: Record<string, FormEntry[]>;
+  /** Values the form was opened with for fields it does not draw, written as they are. */
+  kept: Record<string, unknown>;
+  /** The record being changed, or `''` for one being made. */
+  record: string;
 }
 
 /**
@@ -157,6 +163,8 @@ export interface FormEntry {
   label: string;
   entity: string;
   fields?: Record<string, unknown>;
+  /** A picture's address, where the record is one. */
+  preview?: string;
 }
 
 /** Names that read wrongly through plain title-casing. */
@@ -377,10 +385,19 @@ function abilitiesIn(declared: unknown): (target: string) => RelationTargetAbili
  * The form for one kind: its rows, what each starts as, and how the kind is made — or `null` for a
  * kind the declarations do not have, or one made only in the composer.
  *
+ * `only` draws those fields, in that order, and `values` is what the form opens holding: a field's
+ * value, or the record a relation points at (its id, or the record). One given for a field that is not
+ * drawn is written all the same, which is how a page says which record a new one is about. `record`
+ * makes it a form for changing that record.
+ *
  * With `nested`, relation rows are left out: a form opened inside another form for one of its
  * relations offers no relations of its own. One level is a form inside a form; two is a maze.
  */
-export function recordForm(entity: unknown, declared: unknown, options?: { nested?: unknown }): RecordFormModel | null {
+export function recordForm(
+  entity: unknown,
+  declared: unknown,
+  options?: { nested?: unknown; only?: unknown; values?: unknown; record?: unknown },
+): RecordFormModel | null {
   const found = formable(declared, typeof entity === 'string' ? entity : '');
   if (!found) return null;
   const path = creationPath({
@@ -390,7 +407,28 @@ export function recordForm(entity: unknown, declared: unknown, options?: { neste
   });
   // A composed kind has no form: a note is written in the composer. A community's model always has one.
   if (!found.authorable && path === 'composer') return null;
-  const rows = formRows(found, options?.nested === true ? undefined : abilitiesIn(declared));
+  const given = asRecord(options?.values);
+  const all = formRows(found, options?.nested === true ? undefined : abilitiesIn(declared));
+  const only = Array.isArray(options?.only) ? options.only : null;
+  const drawn = only ? only.flatMap((name) => all.filter((row) => row.name === name)) : all;
+  const entries: Record<string, FormEntry[]> = {};
+  const rows = drawn.map((row) => {
+    if (!(row.name in given)) return row;
+    if (row.relation) {
+      const held = entriesFrom(given[row.name], row.relation, declared);
+      if (held.length) entries[row.name] = held;
+      return row;
+    }
+    const value = given[row.name];
+    const fits = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
+    return fits ? { ...row, initial: value } : row;
+  });
+  const shown = new Set(rows.map((row) => row.name));
+  const kept = Object.fromEntries(
+    Object.entries(given)
+      .filter(([name, value]) => !shown.has(name) && !isBlank(value) && (found.fields[name] || found.relations[name]))
+      .map(([name, value]) => [name, found.relations[name] ? idsFrom(value) : value]),
+  );
   // A built-in kind with nothing to fill in (a divider) has no form either; nothing would be asked.
   if (!found.authorable && rows.length === 0) return null;
   const initial: Record<string, string | number | boolean> = {};
@@ -405,7 +443,38 @@ export function recordForm(entity: unknown, declared: unknown, options?: { neste
     place: names.has('latitude') && names.has('longitude'),
     rows,
     initial,
+    entries,
+    kept,
+    record: typeof options?.record === 'string' ? options.record : '',
   };
+}
+
+/** The records a relation was given: ids, records, or a list of either. */
+const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : [value]);
+const idOf = (value: unknown): string => {
+  const id = typeof value === 'string' ? value : asRecord(value).id;
+  return typeof id === 'string' ? id : '';
+};
+const idsFrom = (value: unknown): string[] => listOf(value).map(idOf).filter(Boolean);
+
+/** The same as the chips a relation row draws, each named by what its kind names a record by. */
+function entriesFrom(value: unknown, relation: NonNullable<RecordFormRow['relation']>, declared: unknown): FormEntry[] {
+  const named = formable(declared, relation.target)?.nameProperty ?? '';
+  return listOf(value).flatMap((one): FormEntry[] => {
+    const id = idOf(one);
+    if (!id) return [];
+    const record = asRecord(one);
+    const name = named ? record[named] : record.label;
+    const preview = relation.imageField ? record[relation.imageField] : undefined;
+    return [
+      {
+        id,
+        label: typeof name === 'string' && name.trim() ? name.trim() : relation.targetLabel,
+        entity: relation.target,
+        ...(typeof preview === 'string' && preview ? { preview } : {}),
+      },
+    ];
+  });
 }
 
 function isBlank(value: unknown): boolean {
@@ -441,6 +510,9 @@ const asRecord = (value: unknown): Record<string, unknown> =>
  *   record still to be made goes as `relations` — `{ name, many, entries }`, each entry `{ id }` or
  *   `{ key, entity, fields }` — so the operation makes the inline ones and links each where it stands.
  *   A to-one keeps its first entry.
+ * - Fields the form was opened with and does not draw (`kept`) go in as they were given.
+ * - For a record being changed, only what differs from how the form opened: a field emptied goes as
+ *   `null`, and a relation emptied as an empty list.
  * - `label` is what a chip for the record reads: its name, else its file's, else the kind's label.
  */
 export function recordFormArgs(
@@ -456,8 +528,10 @@ export function recordFormArgs(
   const model = asModel(form);
   if (!model) return null;
   const held = asRecord(values);
-  const linked = asRecord(entries);
-  const fields: Record<string, unknown> = {};
+  // A relation nobody has touched is as the form opened it.
+  const linked = { ...model.entries, ...asRecord(entries) };
+  const editing = !!model.record;
+  const fields: Record<string, unknown> = { ...model.kept };
   const relations: { name: string; many: boolean; entries: unknown[] }[] = [];
   let file = '';
   for (const row of model.rows) {
@@ -466,21 +540,30 @@ export function recordFormArgs(
         (entry) => entry && typeof entry === 'object' && typeof entry.id === 'string',
       );
       const chosen = row.relation.many ? listed : listed.slice(0, 1);
-      if (!chosen.length) continue;
+      if (editing && sameIds(chosen, model.entries?.[row.name] ?? [])) continue;
+      if (!chosen.length && !editing) continue;
       if (chosen.every((entry) => !entry.fields)) {
         fields[row.name] = chosen.map((entry) => entry.id);
         continue;
       }
+      // A record being changed keeps exactly the ones still chosen, and gains the new ones after them.
+      const kept = chosen.filter((entry) => !entry.fields);
+      if (editing && row.relation.many) fields[row.name] = kept.map((entry) => entry.id);
       relations.push({
         name: row.name,
         many: row.relation.many,
-        entries: chosen.map((entry) =>
+        entries: (editing ? chosen.filter((entry) => entry.fields) : chosen).map((entry) =>
           entry.fields ? { key: entry.id, entity: entry.entity, fields: entry.fields } : { id: entry.id },
         ),
       });
       continue;
     }
     const value = held[row.name];
+    if (editing) {
+      const same = row.name in held ? value === row.initial : true;
+      if (!same) fields[row.name] = isBlank(value) ? null : row.control === 'number' ? Number(value) : value;
+      continue;
+    }
     if (isFileToken(value) && !file) file = value.name;
     if (!row.required && isBlank(value)) continue;
     fields[row.name] = row.control === 'number' ? Number(value) : value;
@@ -492,6 +575,9 @@ export function recordFormArgs(
   return { entity: model.entity, fields, ...(relations.length ? { relations } : {}), label };
 }
 
+const sameIds = (a: readonly FormEntry[], b: readonly FormEntry[]): boolean =>
+  a.length === b.length && a.every((entry, i) => entry.id === b[i].id && !entry.fields);
+
 /**
  * Whether anything differs from how the form opened — a value changed, a file chosen, a relation given
  * something to point at. Text is compared trimmed, so typing a space and deleting it is not work.
@@ -502,7 +588,10 @@ export function recordFormChanged(form: unknown, values: unknown, entries: unkno
   const held = asRecord(values);
   const linked = asRecord(entries);
   return model.rows.some((row) => {
-    if (row.relation) return Array.isArray(linked[row.name]) && (linked[row.name] as unknown[]).length > 0;
+    if (row.relation)
+      return (
+        Array.isArray(linked[row.name]) && !sameIds(linked[row.name] as FormEntry[], model.entries?.[row.name] ?? [])
+      );
     const value = row.name in held ? held[row.name] : row.initial;
     if (typeof value === 'string' && typeof row.initial === 'string') return value.trim() !== row.initial.trim();
     return value !== row.initial;

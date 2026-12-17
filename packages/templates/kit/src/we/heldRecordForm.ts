@@ -78,6 +78,12 @@ export interface RecordFormTarget {
   link?: SchemaProp;
   /** The collection it is made in. Absent: the space's own, or the canvas's home. */
   home?: SchemaProp;
+  /** The fields to draw, in order. Absent: all the kind's. */
+  fields?: SchemaProp;
+  /** What it opens holding, by field: a value, or the record a relation points at. Written though not drawn. */
+  values?: SchemaProp;
+  /** Change this record, by id, rather than make one. `values` is how it stands. */
+  record?: SchemaProp;
 }
 
 /**
@@ -91,6 +97,9 @@ export function openRecordForm(target: RecordFormTarget = {}): SchemaProp[] {
     ...(target.at !== undefined && { at: target.at }),
     ...(target.link !== undefined && { link: target.link }),
     ...(target.home !== undefined && { home: target.home }),
+    ...(target.fields !== undefined && { fields: target.fields }),
+    ...(target.values !== undefined && { values: target.values }),
+    ...(target.record !== undefined && { record: target.record }),
   };
   return [
     ...cancelRecordForm(),
@@ -181,7 +190,7 @@ export function fieldRow(values: string): SchemaNode {
 }
 
 /** The records a relation row holds. */
-const ENTRIES = '(local.recordEntries[row.name] ?? [])';
+const ENTRIES = '(local.recordEntries[row.name] ?? local.recordModel.entries[row.name] ?? [])';
 
 /** Put `entry` (an expression) on the row's relation: added to a to-many, in place of a to-one's. */
 const withEntry = (entry: string) =>
@@ -600,7 +609,7 @@ const nestedForm: SchemaNode = {
                         {
                           $setLocal: LOCALS.entries,
                           value: {
-                            $: `put(local.recordEntries, local.recordNested.field, find(local.recordModel.rows, { name: local.recordNested.field }).relation.many ? concat(local.recordEntries[local.recordNested.field] ?? [], [{ id: ${NEXT_KEY}, label: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).label, entity: local.nestedModel.entity, fields: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).fields }]) : [{ id: ${NEXT_KEY}, label: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).label, entity: local.nestedModel.entity, fields: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).fields }])`,
+                            $: `put(local.recordEntries, local.recordNested.field, find(local.recordModel.rows, { name: local.recordNested.field }).relation.many ? concat(local.recordEntries[local.recordNested.field] ?? local.recordModel.entries[local.recordNested.field] ?? [], [{ id: ${NEXT_KEY}, label: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).label, entity: local.nestedModel.entity, fields: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).fields }]) : [{ id: ${NEXT_KEY}, label: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).label, entity: local.nestedModel.entity, fields: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).fields }])`,
                           },
                         },
                         bumpSeq,
@@ -767,9 +776,18 @@ const HOME = `local.recordForm.home ?? spaceSettings.currentSpace.root`;
 const CREATE_ARGS = `merge(${RECORD_ARGS}, local.recordForm.canvas ? { canvas: local.recordForm.canvas, at: local.recordForm.at } : {}, (${HOME}) ? { home: ${HOME} } : {})`;
 const CONNECT_ARGS = `merge({ source: local.recordForm.link.source, sourceType: local.recordForm.link.sourceType, target: local.recordForm.link.target, targetType: local.recordForm.link.targetType, sourceTitle: local.recordForm.link.sourceTitle, targetTitle: local.recordForm.link.targetTitle, fields: recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).fields }, local.recordForm.kind ? { kind: local.recordForm.kind } : {}, recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).relations ? { relations: recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).relations } : {}, (${HOME}) ? { home: ${HOME} } : {})`;
 
+/** The form for what is being made, or changed. */
+const MODEL =
+  'recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared, only: local.recordForm.fields, values: local.recordForm.values, record: local.recordForm.record })';
+
+/** What a change is sent with: the fields that differ, and any record made for a relation. */
+const EDIT_ARGS = `merge({ id: local.recordForm.record }, pick(recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }), ['entity', 'fields', 'relations']))`;
+
 export interface HeldRecordFormOptions {
   /** Run after the record is made, with `result` its id: a graph's revision bumped, a row selected. */
   onCreated?: SchemaProp[];
+  /** Run after a record is changed, while `local.recordForm.record` is still its id. */
+  onEdited?: SchemaProp[];
   /** Run when the form is closed without saving (after the discard question, if anything was typed). */
   onCancel?: SchemaProp[];
   /** Heading, as text or an expression. Defaults to naming the kind being made. */
@@ -802,9 +820,19 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
     dirty,
     close,
     ...(opts.back && { back: [...close, ...opts.back] }),
-    title: 'Discard this entry?',
+    title: 'Discard what you wrote?',
     body: 'What you have filled in will be lost. Nothing has been saved to the space yet.',
   });
+
+  const saved = (operation: string, args: string, onSuccess: SchemaProp[]): SchemaProp => ({
+    $invoke: operation,
+    args: [{ $: args }],
+    onSuccess,
+    onRefused: [{ $setLocal: LOCALS.error, value: { $: 'result.message' } }],
+    onFinally: [{ $setLocal: LOCALS.saving, value: false }],
+  });
+  const made = [...cancelRecordForm(), ...(opts.onCreated ?? [])];
+  const edited = [...(opts.onEdited ?? []), ...cancelRecordForm()];
 
   const save: SchemaProp[] = [
     { $setLocal: LOCALS.values, value: { $: 'merge(local.recordModel.initial, local.recordValues)' } },
@@ -818,19 +846,19 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
           {
             $if: {
               condition: { $: 'local.recordForm.link' },
-              then: {
-                $invoke: 'ops.core.connectRecords',
-                args: [{ $: CONNECT_ARGS }],
-                onSuccess: [...cancelRecordForm(), ...(opts.onCreated ?? [])],
-                onRefused: [{ $setLocal: LOCALS.error, value: { $: 'result.message' } }],
-                onFinally: [{ $setLocal: LOCALS.saving, value: false }],
-              },
+              then: saved('ops.core.connectRecords', CONNECT_ARGS, made),
               else: {
-                $invoke: 'ops.core.createRecord',
-                args: [{ $: CREATE_ARGS }],
-                onSuccess: [...cancelRecordForm(), ...(opts.onCreated ?? [])],
-                onRefused: [{ $setLocal: LOCALS.error, value: { $: 'result.message' } }],
-                onFinally: [{ $setLocal: LOCALS.saving, value: false }],
+                $if: {
+                  condition: { $: 'local.recordForm.record' },
+                  then: {
+                    $if: {
+                      condition: { $: `(${EDIT_ARGS}).relations` },
+                      then: saved('ops.core.reviseRecord', EDIT_ARGS, edited),
+                      else: saved('ops.core.editRecord', EDIT_ARGS, edited),
+                    },
+                  },
+                  else: saved('ops.core.createRecord', CREATE_ARGS, made),
+                },
               },
             },
           },
@@ -871,7 +899,11 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
       {
         type: 'we-text',
         props: { variant: 'heading-md' },
-        children: [opts.title ?? { $: '`New ${local.recordModel.label}`' }],
+        children: [
+          opts.title ?? {
+            $: "local.recordForm.title ?? (local.recordForm.record ? 'Edit ' : 'New ') + lower(local.recordModel.label)",
+          },
+        ],
       },
     ],
   };
@@ -892,7 +924,7 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
           disabled: { $: 'local.recordSaving' },
           onClick: save,
         },
-        children: ['Create'],
+        children: [{ $: "local.recordForm.saveLabel ?? (local.recordForm.record ? 'Save' : 'Create')" }],
       },
     ],
   };
@@ -901,7 +933,7 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
     // The form worked out from what is being made: follows the kind chosen and the space's declarations.
     recordModel: {
       type: 'object',
-      initial: { $: 'recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared })' },
+      initial: { $: MODEL },
     },
     // Whether a relation may make its record here: fixed for the form's life.
     recordMakesInline: { type: 'boolean', initial: opts.nested !== false },
@@ -955,7 +987,7 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
       then: {
         type: '$if',
         props: {
-          condition: { $: 'recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared })' },
+          condition: { $: MODEL },
           then: form,
         },
       },

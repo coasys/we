@@ -295,3 +295,78 @@ describe('placeEntry', () => {
     expect(placeEntry({ fields }, undefined, 'Oslo')).toBeNull();
   });
 });
+
+describe('a form opened holding something', () => {
+  const lesson = declare({
+    name: 'Lesson',
+    authorable: true,
+    nameProperty: 'title',
+    fields: { title: { type: 'string' } },
+  });
+  const creation = declare({
+    name: 'Creation',
+    authorable: true,
+    nameProperty: 'title',
+    fields: { title: { type: 'string', required: true }, about: { type: 'string' }, stars: { type: 'number' } },
+    relations: { lesson: { target: 'Lesson', many: false }, tags: { target: 'Lesson', many: true } },
+  });
+  const declared = [lesson, creation];
+
+  it('draws the fields asked for, and writes what it was given for the others', () => {
+    const form = recordForm('Creation', declared, {
+      only: ['about', 'title', 'nothing'],
+      values: { title: 'Tote', lesson: 'l1', unknown: 'x' },
+    })!;
+    expect(form.rows.map((row) => row.name)).toEqual(['about', 'title']);
+    expect(form.initial).toEqual({ about: '', title: 'Tote' });
+    expect(recordFormChanged(form, {}, {})).toBe(false);
+    expect(recordFormArgs(form, { ...form.initial }, {})).toMatchObject({ fields: { title: 'Tote', lesson: ['l1'] } });
+  });
+
+  it('opens a link on the record it was given, which can be taken off', () => {
+    const form = recordForm('Creation', declared, { values: { title: 'Tote', lesson: { id: 'l1', title: 'Zips' } } })!;
+    expect(form.entries).toEqual({ lesson: [{ id: 'l1', label: 'Zips', entity: 'Lesson' }] });
+    expect(recordFormArgs(form, form.initial, {})!.fields).toEqual({ title: 'Tote', lesson: ['l1'] });
+    expect(recordFormArgs(form, form.initial, { lesson: [] })!.fields).toEqual({ title: 'Tote' });
+    expect(recordFormChanged(form, {}, { lesson: [] })).toBe(true);
+  });
+
+  it('takes off a link and makes another in the same change', () => {
+    const stands = {
+      title: 'Tote',
+      tags: [
+        { id: 't1', title: 'Bags' },
+        { id: 't2', title: 'Canvas' },
+      ],
+    };
+    const form = recordForm('Creation', declared, { record: 'c1', values: stands })!;
+    const tags = [
+      { id: 't2', label: 'Canvas', entity: 'Lesson' },
+      { id: 'new-1', label: 'Zips', entity: 'Lesson', fields: { title: 'Zips' } },
+    ];
+    expect(recordFormArgs(form, form.initial, { tags })).toMatchObject({
+      fields: { tags: ['t2'] },
+      relations: [
+        { name: 'tags', many: true, entries: [{ key: 'new-1', entity: 'Lesson', fields: { title: 'Zips' } }] },
+      ],
+    });
+  });
+
+  it('changes a record by what differs from how it stood', () => {
+    const stands = {
+      id: 'c1',
+      title: 'Tote',
+      about: 'Canvas',
+      stars: 3,
+      lesson: { id: 'l1', title: 'Zips' },
+      tags: [],
+    };
+    const form = recordForm('Creation', declared, { record: 'c1', values: stands })!;
+    expect(recordFormArgs(form, form.initial, {})!.fields).toEqual({});
+    expect(recordFormArgs(form, { ...form.initial, about: ' ', stars: '4' }, { lesson: [] })!.fields).toEqual({
+      about: null,
+      stars: 4,
+      lesson: [],
+    });
+  });
+});
