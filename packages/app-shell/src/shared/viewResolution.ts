@@ -112,32 +112,45 @@ export function idListOf(stored: unknown): string[] {
  * from the first and filtering it with the second means a toggle costs a re-render of a nav strip
  * and nothing else.
  *
- * Segments are assigned over the whole available set in a stable order, so a view's address never
- * depends on what else happens to be enabled — the property that makes a shared link keep working
- * after the community reorganises.
+ * Segments are assigned over the whole available set in a stable order, so a view's address does
+ * not move when the community reorganises — the property that makes a shared link keep working.
+ *
+ * `claimFirst` is the space's own sections, in the space's order. They take their segments before
+ * anything else, because what else is available differs from member to member: it includes the
+ * designs each person has installed. Without it, a member who had installed Everyday found
+ * Slackwater's Programme at `slackwater--programme` while everybody else had it at `programme`, and
+ * a link one of them shared opened the wrong page for the other.
  */
-export function resolveRoutableViews(available: Map<string, TemplateSchema>, order: string[]): ResolvedView[] {
+export function resolveRoutableViews(
+  available: Map<string, TemplateSchema>,
+  order: string[],
+  claimFirst: readonly string[] = [],
+): ResolvedView[] {
   // Registry order first, then anything installed beyond it, so the dedup below is deterministic.
   const ids = [
     ...order.filter((id) => available.has(id)),
     ...[...available.keys()].filter((id) => !order.includes(id)),
   ];
   const taken = new Set<string>();
-
-  return ids.map((id) => {
-    const schema = available.get(id)!;
-    /*
-      Two views can want the same segment — one installed beside a built-in that already has it, or a
-      fork that kept its parent's. First keeps it; the later one falls back to its id, unique by
-      construction. Renaming silently beats the alternative: a duplicate path makes the router match
-      whichever route it reaches first, so one section would be unreachable with nothing on screen to
-      say which, or why.
-    */
-    let segment = schema.meta?.segment || id;
+  const segments = new Map<string, string>();
+  /*
+    Two views can want the same segment — one installed beside a built-in that already has it, or a
+    fork that kept its parent's. First keeps it; the later one falls back to its id, unique by
+    construction. Renaming silently beats the alternative: a duplicate path makes the router match
+    whichever route it reaches first, so one section would be unreachable with nothing on screen to
+    say which, or why.
+  */
+  const claim = (id: string) => {
+    if (segments.has(id) || !available.has(id)) return;
+    let segment = available.get(id)!.meta?.segment || id;
     if (taken.has(segment)) segment = id;
     taken.add(segment);
-    return { id, segment, schema };
-  });
+    segments.set(id, segment);
+  };
+  claimFirst.forEach(claim);
+  ids.forEach(claim);
+
+  return ids.map((id) => ({ id, segment: segments.get(id)!, schema: available.get(id)! }));
 }
 
 /**
