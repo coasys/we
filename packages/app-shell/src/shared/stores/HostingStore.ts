@@ -281,7 +281,7 @@ export function createHostingStore({
     listing: card,
     isListed: () => {
       const state = (status()?.listing ?? status()?.remembered)?.state;
-      return state === 'listed' || state === 'unreachable';
+      return state === 'listed' || state === 'unreachable' || state === 'withdrawing';
     },
     draft,
     setDraftField: (field, value) => {

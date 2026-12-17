@@ -36,6 +36,8 @@ export function listingLine(listing: Pick<OwnListingView, 'state' | 'reason' | '
           DELIST_REASONS[listing.reason]) ||
         'The hosting index removed this listing.'
       );
+    case 'withdrawing':
+      return "The hosting index didn't confirm the withdrawal. Withdraw again to finish it.";
     case 'withdrawn':
       return 'Not listed.';
   }
@@ -45,7 +47,7 @@ export function listingLine(listing: Pick<OwnListingView, 'state' | 'reason' | '
 export function listingTone(state: OwnListingView['state']): 'success' | 'warning' | 'danger' | 'neutral' {
   return state === 'listed'
     ? 'success'
-    : state === 'unreachable'
+    : state === 'unreachable' || state === 'withdrawing'
       ? 'warning'
       : state === 'delisted'
         ? 'danger'
@@ -56,6 +58,7 @@ const STATE_LABELS: Record<OwnListingView['state'], string> = {
   listed: 'Listed',
   unreachable: "Can't be reached",
   delisted: 'Removed',
+  withdrawing: 'Removing',
   withdrawn: 'Not listed',
 };
 export const listingLabel = (state: OwnListingView['state']): string => STATE_LABELS[state];

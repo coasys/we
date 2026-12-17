@@ -445,5 +445,16 @@ describe.each(reactivityPorts)('hostingStore under %s', (_engine, makeReactivity
       expect(store.indexError()).toBe('the index did not answer');
       expect(store.listing()).toMatchObject({ name: 'Riverbank', confirmed: false });
     });
+
+    it('keeps Withdraw on offer while a withdrawal waits for the index', async () => {
+      setPorts({
+        hosting: fakePort({ listing: null, remembered: listed({ state: 'withdrawing' }), indexError: 'timed out' })
+          .port,
+      });
+      const store = mount();
+      await settle();
+      expect(store.listing()).toMatchObject({ label: 'Removing', tone: 'warning' });
+      expect(store.isListed()).toBe(true);
+    });
   });
 });
