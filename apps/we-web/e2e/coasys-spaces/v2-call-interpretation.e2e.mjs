@@ -22,6 +22,7 @@ import {
   shoot,
   showCanvas,
   showFeed,
+  showMainView,
   showPane,
   showThisCall,
 } from './canvas.mjs';
@@ -119,10 +120,11 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
 
   v.step("the found records are drawn on the call's canvas, with the Interpretation pane beside it", async () => {
     const titles = STUB ? expectedRecords().map((r) => r.title) : [[...found.values()].flat()[0].title];
-    // Four columns (the stage and three panes) need about 1340px of the page, which beside the sidebar and the
-    // tree is a window of about 1700px: wider, they sit side by side; narrower, the page stacks them.
+    // One main view (the canvas here) and the two side panes need 900px of the page, which beside the sidebar
+    // and the tree is a window of about 1280px: at that width and wider they sit side by side.
     await alice.page.setViewportSize({ width: 1760, height: 860 });
     await showThisCall(alice.page);
+    await showPane(alice.page, 'Transcript');
     await showPane(alice.page, 'Interpretation');
     // In the canvas's own element: the Interpretation pane lists the same titles.
     const canvas = alice.page.locator('.we-graph').first();
@@ -137,19 +139,26 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
     const edge = await canvas.boundingBox();
     const accept = await alice.page.getByRole('button', { name: 'Accept', exact: true }).last().boundingBox();
     assert.ok(accept.x >= edge.x + edge.width - 1, 'the Interpretation pane is beside the canvas');
-    // Never squeezed: the canvas keeps room to work in, and no pane heading is wrapped one letter to a line.
-    // (The graph is inside the pane's 1px left border, so a 400px pane draws a graph of 399.)
+    // Never squeezed: the canvas is the main view and fills the page between the side panes, and no pane
+    // heading is wrapped one letter to a line.
     assert.ok(edge.width >= 395, `the canvas is at least 400px wide (${Math.round(edge.width)}px)`);
     await shoot(alice.page, 'call-panes', 1760);
-    // The same page in a 1280px window: the columns do not fit in a row there, so the panes stack, each as
-    // wide as the page rather than a sliver.
+    // The same page in a 1280px window: the three columns still sit in a row, the canvas at least 340px.
     await alice.page.setViewportSize({ width: 1280, height: 860 });
     await alice.page.waitForTimeout(800);
     await shoot(alice.page, 'call-panes-1280');
     const narrow = await alice.page.locator('.we-graph').first().boundingBox();
-    assert.ok(narrow.width >= 600, `the stacked canvas is as wide as the page (${Math.round(narrow.width)}px)`);
+    assert.ok(narrow.width >= 340, `the canvas keeps room beside the side panes (${Math.round(narrow.width)}px)`);
     const heading = await alice.page.getByText('Canvas', { exact: true }).first().boundingBox();
     assert.ok(heading.height < 40, `the Canvas heading is on one line (${Math.round(heading.height)}px high)`);
+    // The media is the main view in the canvas's place, never beside it: one press of the bar's switch.
+    await showMainView(alice.page, 'media');
+    assert.equal(await alice.page.locator('.we-graph').count(), 0, 'the canvas is not drawn beside the media');
+    for (const w of [1280, 1760]) await shoot(alice.page, `call-media-${w}`, w);
+    // And back: the canvas in a live call, with mute and leave kept in the bar.
+    await showMainView(alice.page, 'canvas');
+    assert.ok(await canvasButton(alice.page, 'Leave the call').isVisible(), 'leave is in the bar over the canvas');
+    for (const w of [1280, 1760]) await shoot(alice.page, `call-canvas-${w}`, w);
     // The steps after this one work on the canvas in the side-by-side window.
     await alice.page.setViewportSize({ width: 1760, height: 860 });
     await alice.page.waitForTimeout(800);
@@ -229,8 +238,7 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
     await openCallPage(alice.page);
     await showThisCall(alice.page);
     await showPane(alice.page, 'Interpretation');
-    // The window is narrow, so the panes are stacked and the canvas is below the stage: frame the cards
-    // (which also scrolls the canvas into view) before asking whether one is visible.
+    // Frame the cards before asking whether one is visible.
     await fitView(alice.page);
     await alice.page.waitForTimeout(800);
     await card.waitFor({ timeout: SLOW });
@@ -316,8 +324,9 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
       await treeRow(alice.page, part).first().waitFor({ timeout: 30_000 });
     }
     await shoot(alice.page, 'call-rows');
-    // On the call's page with its canvas showing, the Canvas row says it is on. Pressing it turns the pane
-    // off, which the address keeps, and pressing it again turns it back on with its cards.
+    // On the call's page with its canvas showing, the Canvas row says it is on. Pressing it swaps the main view
+    // for the media, which the address keeps (`?view=media`), and pressing it again brings the canvas back with
+    // its cards. The panes beside are not touched.
     const canvasRow = treeRow(alice.page, 'Canvas').first();
     await until(
       () => canvasRow.getAttribute('aria-checked'),
@@ -328,11 +337,11 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
       },
     );
     await canvasRow.click();
-    await alice.page.waitForURL(/[?&]panes=[^&]*/, { timeout: 30_000 });
-    assert.ok(!/panes=[^&]*canvas/.test(alice.page.url()), 'the address no longer names the canvas');
+    await alice.page.waitForURL(/[?&]view=media/, { timeout: 30_000 });
     await alice.page.locator('.we-graph').first().waitFor({ state: 'detached', timeout: 30_000 });
+    assert.equal(await canvasRow.getAttribute('aria-checked'), 'false', 'the Canvas row is off over the media');
     await canvasRow.click();
-    await alice.page.waitForURL(/panes=[^&]*canvas/, { timeout: 30_000 });
+    await alice.page.waitForURL(/[?&]view=canvas/, { timeout: 30_000 });
     await showThisCall(alice.page);
     await shoot(alice.page, 'call-rows-toggled');
   });
@@ -482,6 +491,15 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
         what: 'the call to stop showing as live',
       },
     );
+    // An ended call has no media: its page is the canvas, with no switch to media, and the side panes beside.
+    await openCallPage(alice.page, /^Call\b/);
+    await alice.page.locator('.we-graph').first().waitFor({ timeout: 60_000 });
+    assert.equal(
+      await alice.page.getByRole('button', { name: /^Show (canvas|call)$/ }).count(),
+      0,
+      'an ended call offers no switch between media and canvas',
+    );
+    for (const w of [1280, 1760]) await shoot(alice.page, `call-ended-${w}`, w);
   });
 
   v.todo('the "Big picture" graph: what the call found, with its tags');

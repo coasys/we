@@ -2,7 +2,8 @@
  * The Coasys tree with a finished call, and the records its interpretation filed.
  *
  * - The tree starts closed; opening the call row (and the root) shows Transcript, Canvas and Interpretation:
- *   switches for the panes of the call's page, none lit while that page is not open.
+ *   switches for the call's page (the two side panes, and the main view's canvas), none lit while that page
+ *   is not open.
  * - The tree under the root lists the filed records (none is placed on the space's canvas) and the
  *   connections between them.
  * - The root row says "Space canvas".

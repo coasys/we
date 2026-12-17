@@ -1,18 +1,19 @@
 /**
- * The call page's panes: Transcript, Canvas and Interpretation, side by side in that order, each a switch
- * in the bar (pressed while on), and the fresh finds drawn on the canvas rather than in a tray.
+ * The call page of a live call nobody here is in: no media, so its canvas fills the main view, with the
+ * Transcript on its left and the Interpretation on its right, each a switch in the bar (pressed while on),
+ * and the fresh finds drawn on the canvas rather than in a tray.
  *
- * Measured here because each is geometry or state a browser decides: the order the panes sit in, that a
- * switch flips its pane and nothing else, that the last pane on stays on, that a side pane's edge resizes
- * it within its limits, that the stacked layout of a narrow screen keeps the same order top to bottom, and
- * that the cards nobody has placed sit below the placed ones, inside the canvas, with no "Not placed yet"
- * box.
+ * Measured here because each is geometry or state a browser decides: the order the columns sit in, that
+ * there is no switch between media and canvas (there is no media), that a switch flips its pane and nothing
+ * else, that both side panes can be put away and the canvas stays, that a side pane's edge resizes it within
+ * its limits, that the stacked layout of a narrow screen keeps the same order top to bottom, and that the
+ * cards nobody has placed sit below the placed ones, inside the canvas, with no "Not placed yet" box.
  */
 export const name = "the call page's panes: switches, order, resizing, and finds on the canvas";
 export const scenario = 'coasys:call-panes-all';
 export const widths = [1280, 420];
 
-const SWITCHES = ['Transcript', 'Canvas', 'Interpretation'];
+const SWITCHES = ['Transcript', 'Interpretation'];
 
 export async function check({ evaluate, dragBy, screenshot }) {
   const problems = [];
@@ -48,7 +49,11 @@ export async function check({ evaluate, dragBy, screenshot }) {
   if (now.map((s) => s.name.split(',')[0]).join('|') !== SWITCHES.join('|'))
     problems.push(`the bar's switches are ${JSON.stringify(now.map((s) => s.name))}, not ${SWITCHES.join(', ')}`);
   if (!now.every((s) => s.pressed === true && s.aria === 'true'))
-    problems.push(`not all three switches are pressed: ${JSON.stringify(now)}`);
+    problems.push(`not all the switches are pressed: ${JSON.stringify(now)}`);
+  // A call nobody here is in has no media, so nothing to switch to.
+  const labels = await evaluate(() => [...document.querySelectorAll('we-button')].map((b) => b.label ?? ''));
+  if (labels.some((l) => /^Show (canvas|call)$/.test(l))) problems.push('a switch between media and canvas is offered');
+  if (await evaluate(() => /The stage/.test(document.body.innerText))) problems.push('the stage is drawn');
 
   /** Where each pane is drawn: the transcript's heading, the canvas's cards and the interpretation's panel. */
   const where = () =>
@@ -80,7 +85,7 @@ export async function check({ evaluate, dragBy, screenshot }) {
   if (!at.transcript || !at.canvas || !at.interpretation) {
     problems.push(`a pane is not drawn: ${JSON.stringify(at)}`);
   } else if (!(at.transcript[axis] < at.canvas[axis] && at.canvas[axis] < at.interpretation[axis])) {
-    problems.push(`the panes are not transcript, canvas, interpretation along ${axis}: ${JSON.stringify(at)}`);
+    problems.push(`the columns are not transcript, canvas, interpretation along ${axis}: ${JSON.stringify(at)}`);
   }
 
   // Finds are drawn on the canvas: the two cards nobody has placed sit below the placed ones, in the canvas.
@@ -115,30 +120,32 @@ export async function check({ evaluate, dragBy, screenshot }) {
   if (/Not placed yet/i.test(text)) problems.push('the finds are in a "Not placed yet" tray');
 
   // A switch flips its pane and nothing else.
-  await press('Canvas');
-  now = await switches();
-  const canvasSwitch = now.find((s) => s.name === 'Canvas');
-  if (canvasSwitch?.pressed !== false || canvasSwitch?.aria !== 'false')
-    problems.push('Canvas stays pressed after a press');
-  at = await where();
-  if (at.canvas) problems.push('the canvas is still drawn after its switch was turned off');
-  if (!at.transcript || !at.interpretation) problems.push('turning the canvas off took another pane with it');
-  await screenshot(narrow ? 'call-panes-no-canvas-narrow' : 'call-panes-no-canvas');
-  await press('Canvas');
-  at = await where();
-  if (!at.canvas) problems.push('the canvas does not come back');
-
-  // At least one stays on.
   await press('Transcript');
-  await press('Canvas');
+  now = await switches();
+  const transcriptSwitch = now.find((s) => s.name === 'Transcript');
+  if (transcriptSwitch?.pressed !== false || transcriptSwitch?.aria !== 'false')
+    problems.push('Transcript stays pressed after a press');
+  at = await where();
+  if (at.transcript) problems.push('the transcript is still drawn after its switch was turned off');
+  if (!at.canvas || !at.interpretation) problems.push('turning the transcript off took another column with it');
+  await screenshot(narrow ? 'call-panes-no-transcript-narrow' : 'call-panes-no-transcript');
+  await press('Transcript');
+  at = await where();
+  if (!at.transcript) problems.push('the transcript does not come back');
+
+  // Both side panes can go: the main view is not a pane, and stays.
+  await press('Transcript');
   await press('Interpretation');
   now = await switches();
-  if (now.filter((s) => s.pressed).length !== 1) problems.push(`not exactly one pane left on: ${JSON.stringify(now)}`);
-  await screenshot(narrow ? 'call-panes-one-narrow' : 'call-panes-one');
+  if (now.some((s) => s.pressed)) problems.push(`a side pane is left on: ${JSON.stringify(now)}`);
+  at = await where();
+  if (!at.canvas) problems.push('the canvas went with the side panes');
+  if (at.transcript || at.interpretation) problems.push('a side pane is drawn after its switch was turned off');
+  await screenshot(narrow ? 'call-panes-canvas-alone-narrow' : 'call-panes-canvas-alone');
   await press('Transcript');
-  await press('Canvas');
+  await press('Interpretation');
   now = await switches();
-  if (now.filter((s) => s.pressed).length !== 3) problems.push('the panes do not all come back on');
+  if (now.filter((s) => s.pressed).length !== 2) problems.push('the side panes do not come back on');
 
   // A side pane's edge resizes it within its limits (the stacked layout has none).
   const handles = await evaluate(() => document.querySelectorAll('we-resize-handle').length);
@@ -156,9 +163,9 @@ export async function check({ evaluate, dragBy, screenshot }) {
   const widest = Number(await width());
   if (widest > 720 || widest < 460) problems.push(`dragged far left it is ${widest}px, past its widest`);
   await dragBy(HANDLE, 900, 0);
-  if ((await width()) !== '320') problems.push(`dragged far right it is ${await width()}, not its narrowest 320`);
+  if ((await width()) !== '280') problems.push(`dragged far right it is ${await width()}, not its narrowest 280`);
   const kept = await evaluate(() => localStorage.getItem('we-local:did:me:coasys.call.paneWidth') ?? 'nothing kept');
-  if (kept !== '320') problems.push(`the kept width is ${kept}, not 320`);
+  if (kept !== '280') problems.push(`the kept width is ${kept}, not 280`);
   await screenshot('call-panes-resized');
   return problems;
 }

@@ -69,17 +69,17 @@ None of the readers can import the constant from the module that writes it: `tem
 `modules → modules` are both sideways edges (see `package-conventions.md`), so each spells `'call'`
 itself.
 
-| Reader                                         | What it does                                                        |
-| ---------------------------------------------- | ------------------------------------------------------------------- |
-| `@we/module-transcribe`'s panel                | the live transcript, drilled down from the collection               |
-| `CardsView/CallsList`                          | a finished meeting, with its findings                               |
-| `CardsView/Header`                             | starts a call, which creates the collection                         |
-| `@we/module-feed`                              | calls in the feed, with their lines                                 |
-| the host's `interpretation/transcriptTurns.ts` | the lines and their threads, as turns for an interpretation pass    |
-| `views/RecordPage`                             | one call's own page, at `/record/CollectionBlock?kind=call&id=<id>` |
-| Coasys call page's Transcript pane             | the Feed on the call, with Export in its own header                 |
-| `@we/module-graph`'s fragments                 | styles a call node on a graph                                       |
-| `modules.transcribe.exportTranscript`          | writes a `.txt` with real speaker names                             |
+| Reader                                         | What it does                                                                                                                  |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `@we/module-transcribe`'s panel                | the live transcript, drilled down from the collection                                                                         |
+| `CardsView/CallsList`                          | a finished meeting, with its findings                                                                                         |
+| `CardsView/Header`                             | starts a call, which creates the collection                                                                                   |
+| `@we/module-feed`                              | calls in the feed, with their lines                                                                                           |
+| the host's `interpretation/transcriptTurns.ts` | the lines and their threads, as turns for an interpretation pass                                                              |
+| `views/RecordPage`                             | one call's own page, at `/record/CollectionBlock?kind=call&id=<id>`                                                           |
+| Coasys call page's Transcript pane             | the Feed on the call, with Export in its own header; a side pane beside the page's main view (the call's media or its canvas) |
+| `@we/module-graph`'s fragments                 | styles a call node on a graph                                                                                                 |
+| `modules.transcribe.exportTranscript`          | writes a `.txt` with real speaker names                                                                                       |
 
 Other code only recognises a call, by its `kind`: the graph view and its canvas, the canvas expander, the
 workshop template, the Coasys cartridge, and the host's evidence subjects and record links. A change to
