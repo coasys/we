@@ -236,6 +236,7 @@ function suggest(name: string, knownNames: Iterable<string>): string | undefined
 // in @we/design-types). Every other layer key is a token/CSS string.
 export const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
   wrap: 'boolean',
+  containerUnits: 'boolean',
   opacity: 'number',
   bgImageOpacity: 'number',
   zIndex: 'string|number',
