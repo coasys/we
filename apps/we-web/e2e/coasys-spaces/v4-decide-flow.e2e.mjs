@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 
 import { createSpace } from '../steps/space.mjs';
-import { showCanvas } from './canvas.mjs';
+import { showCallCanvas } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical } from './context.mjs';
 import { DNA, installDnaThroughUi, expectWorkflows, spacePerspective } from './dna.mjs';
 import { untilItem } from './flows.mjs';
@@ -81,7 +81,9 @@ vertical('V4 decide flow: two approvals', (v) => {
   );
 
   v.step(`Alice starts ${FLOW.name} on the ${CLASS} from its inspector`, async () => {
-    await openOnCanvas(alice.page, question.title, { type: CLASS });
+    // The question came from the call, so it is on the call's canvas, which is where its inspector opens from.
+    // The space canvas draws it only once somebody links it there.
+    await openOnCanvas(alice.page, question.title, { type: CLASS, open: showCallCanvas });
     await alice.page.getByRole('button', { name: 'Start a flow' }).first().click({ timeout: 60_000 });
     await alice.page.getByRole('menuitem', { name: FLOW.name }).click();
     const item = await untilItem(
@@ -174,9 +176,9 @@ vertical('V4 decide flow: two approvals', (v) => {
       .waitFor({ state: 'detached', timeout: 120_000 });
     // The record's card on the canvas names its workflow and the state it is in: "Decide · Decided".
     await openSpacePath(alice.page, shared);
-    await showCanvas(alice.page);
-    // The space's canvas holds what the call found, in its tray until somebody places it. A call is
-    // not a card there.
+    await showCallCanvas(alice.page);
+    // The call's canvas holds what the call found; the space's holds it only once somebody links it there.
+    // A call is not a card on either.
     await alice.page.getByText(question.title).first().waitFor({ timeout: 60_000 });
     await alice.page.getByText(`${FLOW.name} · ${GATED}`).first().waitFor({ timeout: 60_000 });
   });

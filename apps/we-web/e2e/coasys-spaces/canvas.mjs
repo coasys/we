@@ -107,6 +107,37 @@ export async function acceptInPane(page, title) {
   return { canvas, accept: box };
 }
 
+/**
+ * The call's own canvas: the call's row in the tree, then its canvas as the main view. What a call's
+ * interpretation finds lives here and only here until a person links it to the space canvas (the space
+ * canvas hides a call's finds nobody placed). `name` is the call's row: "Call Live" while it runs, and
+ * `/^Call\b/` once it is over (the Calls group itself is "Calls", which that pattern does not match).
+ */
+export async function showCallCanvas(page, name = /^Call\b/) {
+  await openCallPage(page, name);
+  await showThisCall(page);
+}
+
+/**
+ * Links one card of the call's canvas to the space canvas, as a person does: a press on the card selects
+ * it, then the card's "Link to space canvas". Waits for the toast that says it is done. Only on a call's
+ * canvas, which is where the card is drawn until it is linked.
+ */
+export async function linkToSpaceCanvas(page, title, { type } = {}) {
+  const typed = type ? `[data-type="${cssAttr(type)}"]` : '';
+  const card = page
+    .locator(`.we-graph__node--card${typed}`)
+    .filter({ has: page.getByText(title, { exact: true }) })
+    .locator('.we-graph__card')
+    .first();
+  await card.waitFor({ timeout: SLOW });
+  await fitView(page);
+  const { x, y } = await pointOnCard(page, card, title);
+  await page.mouse.click(x, y);
+  await canvasButton(page, 'Link to space canvas').click();
+  await page.getByText('Linked 1 card to the space canvas.', { exact: true }).first().waitFor({ timeout: 30_000 });
+}
+
 /** The canvas's "Fit to view" button: a card can lie under the sidebar until the view is framed on them all. */
 export const fitView = (page) => page.locator('[title="Fit to view"], [aria-label="Fit to view"]').first().click();
 

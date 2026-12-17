@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { getEntityForDataset } from '@we/backend-ad4m';
 
 import { createSpace } from '../steps/space.mjs';
-import { feedPositions, showCanvas, showFeed } from './canvas.mjs';
+import { acceptInPane, feedPositions, linkToSpaceCanvas, showCallCanvas, showCanvas, showFeed } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical } from './context.mjs';
 import { DNA, installDnaThroughUi, spacePerspective } from './dna.mjs';
 import { callThatFinds, enableTargets, expectedRecords, FEED_BUG, openSpacePath, openSpaceSettings } from './steps.mjs';
@@ -70,10 +70,23 @@ vertical('V6 interfaces: the Feed, page and canvas, a theme', (v) => {
     await showCanvas(page);
     const canvas = page.locator('.we-graph').first();
     await canvas.waitFor({ timeout: SLOW });
-    // A call is a place, never a card: the space's canvas has no node for it.
+    // A call is a place, never a card: the space's canvas has no node for it, linked finds or not.
     assert.equal(await canvas.locator('.we-graph__node[data-type="origin"]').count(), 0, 'no node for the call');
-    // What the call found is on the space's canvas, in its "Not placed yet" tray: every kind the call
-    // can find, as on "This call".
+    // What the call found is not on the space's canvas: it lives on the call's own canvas until a person
+    // links it. Given the cards a moment to be drawn if they were going to be, none is there.
+    await page.waitForTimeout(3_000);
+    for (const title of titles) {
+      assert.equal(await canvas.getByText(title, { exact: true }).count(), 0, `"${title}" is not on the space canvas`);
+    }
+    // Kept and linked from the call's canvas, each find is drawn here, as a person's own card is. A find
+    // nobody has kept is a suggestion, and a suggestion is never linked, so each is accepted first.
+    await showCallCanvas(page);
+    for (const title of titles) {
+      await acceptInPane(page, title);
+      await linkToSpaceCanvas(page, title);
+    }
+    await showCanvas(page);
+    await canvas.waitFor({ timeout: SLOW });
     for (const title of titles) await canvas.getByText(title, { exact: true }).first().waitFor({ timeout: SLOW });
     const loose = await feedPositions(page);
 

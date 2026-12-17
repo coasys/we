@@ -20,6 +20,7 @@ import {
   pathStripReads,
   pointOnCard,
   shoot,
+  showCallCanvas,
   showCanvas,
   showFeed,
   showMainView,
@@ -240,7 +241,14 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
     const pick = STUB ? expectedRecords()[0] : null;
     const record = STUB ? found.get(pick.cls).find((r) => r.title === pick.title) : [...found.values()].flat()[0];
     const type = [...found.entries()].find(([, list]) => list.some((r) => r.id === record.id))?.[0];
-    await acceptInInspector(alice, perspective, { ...record, type });
+    // A find lives on the call's canvas (the space canvas leaves a call's unplaced finds off), so the card is
+    // opened there, from the call's own page.
+    await acceptInInspector(
+      alice,
+      perspective,
+      { ...record, type },
+      { open: (page) => showCallCanvas(page, 'Call Live') },
+    );
   });
 
   v.step('Alice accepts a find from the pane beside the canvas, and its card stays where it is', async () => {
@@ -252,7 +260,7 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
       .filter({ hasText: record.title })
       .locator('.we-graph__card')
       .first();
-    // The step before ended on the space canvas, where the inspector is: back to the call's page.
+    // The step before ended on the call's canvas with the inspector open: the Feed closes it, and the call's page is opened again.
     await showFeed(alice.page);
     await alice.page.locator('.we-graph').first().waitFor({ state: 'detached', timeout: 30_000 });
     await openCallPage(alice.page);
