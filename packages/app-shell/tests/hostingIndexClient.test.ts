@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  DEFAULT_HOSTING_INDEX,
   HostingIndexClient,
   HostingIndexError,
   isEmailUnverifiedError,
+  NO_HOSTING_INDEX,
   validateIndexUrl,
 } from '../src/shared/hosting/indexClient';
+
+/** The index these tests talk to. */
+const INDEX = 'https://index.example';
 
 const json = (status: number, body: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), {
@@ -16,7 +19,7 @@ const json = (status: number, body: unknown) =>
 
 function client(...answers: Response[]) {
   const fetch = vi.fn(async (_u: string, _i?: RequestInit) => answers.shift()!);
-  return { c: new HostingIndexClient({ fetch }), fetch };
+  return { c: new HostingIndexClient({ baseUrl: INDEX, fetch }), fetch };
 }
 const s = { hostId: 'h1', authToken: 'tok' };
 const call = (f: ReturnType<typeof client>['fetch'], n = 0) => ({
@@ -37,7 +40,7 @@ describe('HostingIndexClient', () => {
     const { c, fetch } = client(json(200, { url: 'https://host.example' }));
     await c.updateUrl(s, 'wss://host.example/api/v1/ws');
     const { url, init } = call(fetch);
-    expect(url).toBe('https://hosting-dev.coasys.app/hosts/h1');
+    expect(url).toBe(`${INDEX}/hosts/h1`);
     expect(init.method).toBe('PUT');
     expect(init.headers).toEqual({ Accept: 'application/json', Authorization: 'Bearer tok' });
     expect(Array.from((init.body as FormData).entries())).toEqual([['url', 'https://host.example']]);
@@ -74,8 +77,16 @@ describe('HostingIndexClient', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('defaults to the development index, as an unlabelled build does, and validates URLs', () => {
-    expect(new HostingIndexClient({ fetch: vi.fn() }).baseUrl).toBe(DEFAULT_HOSTING_INDEX);
+  it('starts without an index when the app names none, and says so only when it is used', async () => {
+    const fetch = vi.fn();
+    const none = new HostingIndexClient({ fetch });
+    expect(none.baseUrl).toBe('');
+    await expect(none.terms()).rejects.toThrow(NO_HOSTING_INDEX);
+    await expect(none.updateUrl(s, 'https://host.example')).rejects.toThrow(NO_HOSTING_INDEX);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('validates URLs', () => {
     expect(validateIndexUrl('http://localhost:8080/')).toBe('http://localhost:8080');
     expect(() => validateIndexUrl('http://example.com')).toThrow();
     expect(() => validateIndexUrl('https://u:p@example.com')).toThrow();
@@ -85,16 +96,16 @@ describe('HostingIndexClient', () => {
   it('terms: returns version/text and fails closed on empty', async () => {
     const { c, fetch } = client(json(200, { version: 'v1', text: 'T' }), json(200, { version: '', text: 'x' }));
     expect(await c.terms()).toEqual({ version: 'v1', text: 'T' });
-    expect(call(fetch).url).toBe('https://hosting-dev.coasys.app/terms');
+    expect(call(fetch).url).toBe(`${INDEX}/terms`);
     await expect(c.terms()).rejects.toThrow('empty beta terms');
   });
 
   it('signup posts accepted terms version and returns session', async () => {
     const { c, fetch } = client(json(201, { hostId: 'h1', authToken: 'tok' }));
     const r = await c.signup('a@b.c', 'pw', { version: 'v1', text: 'T' });
-    expect(r).toEqual({ index: DEFAULT_HOSTING_INDEX, hostId: 'h1', authToken: 'tok', email: 'a@b.c' });
+    expect(r).toEqual({ index: INDEX, hostId: 'h1', authToken: 'tok', email: 'a@b.c' });
     const { url, init } = call(fetch);
-    expect(url).toBe('https://hosting-dev.coasys.app/hosts/register');
+    expect(url).toBe(`${INDEX}/hosts/register`);
     expect(JSON.parse(init.body as string)).toEqual({
       email: 'a@b.c',
       password: 'pw',
@@ -123,8 +134,8 @@ describe('HostingIndexClient', () => {
     await c.resend(s);
     expect(await c.status(s)).toEqual({ emailVerified: true });
     expect(JSON.parse(call(fetch, 0).init.body as string)).toEqual({ token: '123' });
-    expect(call(fetch, 1).url).toBe('https://hosting-dev.coasys.app/hosts/resend-verification');
-    expect(call(fetch, 2).url).toBe('https://hosting-dev.coasys.app/hosts/me');
+    expect(call(fetch, 1).url).toBe(`${INDEX}/hosts/resend-verification`);
+    expect(call(fetch, 2).url).toBe(`${INDEX}/hosts/me`);
     for (const n of [0, 1, 2])
       expect((call(fetch, n).init.headers as Record<string, string>).Authorization).toBe('Bearer tok');
   });
@@ -133,7 +144,7 @@ describe('HostingIndexClient', () => {
     const ok = { roles: { alliance: { membrane_proof: 'p' } } };
     const { c, fetch } = client(json(200, ok), json(200, { membrane_proofs: {} }));
     expect(await c.requestProof(s, 'uhCAk')).toEqual(ok);
-    expect(call(fetch).url).toBe('https://hosting-dev.coasys.app/hosts/h1/request-membrane-proof');
+    expect(call(fetch).url).toBe(`${INDEX}/hosts/h1/request-membrane-proof`);
     expect(JSON.parse(call(fetch).init.body as string)).toEqual({ agent_key: 'uhCAk' });
     await expect(c.requestProof(s, 'k')).rejects.toThrow('roles-shape');
   });

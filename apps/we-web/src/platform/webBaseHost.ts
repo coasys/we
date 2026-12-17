@@ -13,7 +13,7 @@ import {
   type BaseConnection,
   type BaseHost,
   createHostedSignIn,
-  DEFAULT_HOSTING_INDEX,
+  defaultHostingIndex,
   type HostedPort,
   type HostedSession,
   type HostSessions,
@@ -64,7 +64,7 @@ export function webBaseHost(deps: WebBaseHostDeps): BaseHost {
   return {
     kind: 'browser',
     hosted: {
-      directory: () => readHostDirectory(deps.index ?? DEFAULT_HOSTING_INDEX, deps.directory),
+      directory: () => readHostDirectory(deps.index ?? defaultHostingIndex(), deps.directory),
       addByAddress(typed) {
         const parsed = parseHostAddress(typed);
         if (parsed.problem) return Promise.reject(new Error(problemWords(parsed.problem, typed)));

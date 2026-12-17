@@ -900,7 +900,7 @@ describe('baseStore, a host reached by its address', () => {
                   price: '2 HF per hour',
                   free: false,
                   privateNetwork: false,
-                  runByCoasys: false,
+                  featured: false,
                   aiModels: [],
                   rates: [],
                 },

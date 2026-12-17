@@ -1,12 +1,13 @@
 /**
  * The hosts a person can pick from, and the address of one they type.
  *
- * The list is the hosting index's (`GET {index}/hosts`; the build network's index, `DEFAULT_HOSTING_INDEX`). It is a public read: it
+ * The list is the hosting index's (`GET {index}/hosts`; the index the seed names for the build's network,
+ * `defaultHostingIndex()`). It is a public read: it
  * needs no backend and no identity, so a person with nothing connected yet can read it. When the index
  * does not answer, the list says so ({@link HostDirectory} `offline`) and the address a person types
  * still works: this module never decides whether a host can be reached, only what to show of it.
  *
- * The ordering and the address reader follow WE #455's `hostIndex.ts` (Coasys hosts first, then by
+ * The ordering and the address reader follow WE #455's `hostIndex.ts` (the index's own hosts first, then by
  * name; one normalised form of an address), over the beta's index instead of the platform API.
  *
  * Neutral: the network and the clock are passed in (`fetch`, `timers`), like the stores'.
@@ -39,7 +40,8 @@ export interface DirectoryHost {
   free: boolean;
   /** The address is on a private network: it can be reached from there only. */
   privateNetwork: boolean;
-  runByCoasys: boolean;
+  /** Run by whoever runs the index (its `runByCoasys`): listed first. */
+  featured: boolean;
   computeSpecs?: string;
   aiModels: string[];
   rates: DirectoryRate[];
@@ -194,18 +196,18 @@ export function readDirectoryHost(value: unknown, index: string): DirectoryHost 
     price: priceLine(rates),
     free: rates.length > 0 && rates.every((r) => r.price <= 0),
     privateNetwork: isPrivateAddress(parsed.address),
-    runByCoasys: raw.runByCoasys === true,
+    featured: raw.runByCoasys === true,
     ...(specs ? { computeSpecs: specs } : {}),
     aiModels: (Array.isArray(raw.aiModels) ? raw.aiModels : []).flatMap((m) => (typeof m === 'string' && m ? [m] : [])),
     rates,
   };
 }
 
-/** Coasys hosts first, then named hosts by name, then the ones with no name by address. */
+/** The index's own hosts first, then named hosts by name, then the ones with no name by address. */
 export function orderHosts(hosts: DirectoryHost[]): DirectoryHost[] {
   return [...hosts].sort(
     (a, b) =>
-      Number(b.runByCoasys) - Number(a.runByCoasys) ||
+      Number(b.featured) - Number(a.featured) ||
       Number(b.named) - Number(a.named) ||
       a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }),
   );
@@ -216,7 +218,9 @@ export function orderHosts(hosts: DirectoryHost[]): DirectoryHost[] {
  * error, or answers something that is not a list is `offline`, and the address a person types is still
  * the way in.
  */
-export async function readHostDirectory(index: string, deps: DirectoryDeps): Promise<HostDirectory> {
+export async function readHostDirectory(index: string | null, deps: DirectoryDeps): Promise<HostDirectory> {
+  // An app that names no index lists nobody; a host typed by its address still works.
+  if (!index) return { state: 'listed', hosts: [] };
   const base = index.replace(/\/+$/, '');
   const controller = new AbortController();
   const timer = deps.timers.setTimeout(() => controller.abort(), deps.timeoutMs ?? DIRECTORY_TIMEOUT_MS);

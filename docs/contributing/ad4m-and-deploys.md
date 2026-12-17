@@ -129,8 +129,9 @@ networks share no data folder, custody folder or secret-store item; they run the
 services (ports, the OS keychain itself) side by side. There is no switch in the app: a build uses the identity store of its network and
 refuses the other's (ad4m `runtime_service::Network`).
 
-Each network also has its own hosting index: `https://hosting.coasys.app` (production),
-`https://hosting-staging.coasys.app` (staging) and `https://hosting-dev.coasys.app` (development).
+Each network also has its own hosting index, which the seed names (`hostingIndex`). The Coasys app's are
+`https://hosting.coasys.app` (production), `https://hosting-staging.coasys.app` (staging) and
+`https://hosting-dev.coasys.app` (development).
 `scripts/seed.cjs` (`networkOf`) is the one reader of `WE_NETWORK`, and `__WE_NETWORK__` (`buildNetwork` in
 `scripts/seed-vite.mjs`) hands its value to the client, which picks the index
 (`packages/app-shell/src/shared/hosting/network.ts`).

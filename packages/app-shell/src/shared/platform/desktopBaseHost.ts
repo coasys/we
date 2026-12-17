@@ -28,7 +28,7 @@ import type {
 import type { BackendConnector } from '../backend';
 import { addressHost, type DirectoryDeps, parseHostAddress, readHostDirectory } from '../connect/hostDirectory';
 import { problemWords } from '../connect/hostedSignIn';
-import { DEFAULT_HOSTING_INDEX } from '../hosting/indexClient';
+import { defaultHostingIndex } from '../hosting/indexClient';
 import type { BaseConnection, BaseExecutor, BaseExecutorState, BaseHost, BaseIdentitySource } from './baseHost';
 
 /** A desktop shell's custody service: `State` is its public state as it answers it. */
@@ -248,7 +248,7 @@ export function desktopBaseHost<State>(options: DesktopHostOptions<State>): Base
       ? {
           hosted: {
             directory: () =>
-              readHostDirectory(options.index ?? DEFAULT_HOSTING_INDEX, options.directory ?? globalDirectoryDeps()),
+              readHostDirectory(options.index ?? defaultHostingIndex(), options.directory ?? globalDirectoryDeps()),
             async addByAddress(typed: string) {
               const parsed = parseHostAddress(typed);
               if (parsed.problem) throw new Error(problemWords(parsed.problem, typed));

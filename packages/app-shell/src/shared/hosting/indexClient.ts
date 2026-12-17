@@ -7,8 +7,13 @@
 import { BUILD_NETWORK, hostingIndexOf } from './network';
 import { hostingPublicEndpoint } from './reachability';
 
-/** The hosting index of this build's network: one per network (`hosting/network.ts`). */
-export const DEFAULT_HOSTING_INDEX = hostingIndexOf(BUILD_NETWORK);
+/** The hosting index the seed names for this build's network, or null when it names none (`hosting/network.ts`). */
+export function defaultHostingIndex(): string | null {
+  return hostingIndexOf(BUILD_NETWORK);
+}
+
+/** What a call says when the app names no hosting index. */
+export const NO_HOSTING_INDEX = 'This app names no hosting index, so this computer cannot be listed.';
 
 /** Beta terms as served by `GET /terms`. The exact text is index-owned; show it verbatim. */
 export interface BetaTerms {
@@ -131,10 +136,19 @@ export class HostingIndexClient {
   private readonly fetchImpl: FetchLike;
 
   constructor(opts: HostingIndexClientOptions = {}) {
-    this.baseUrl = validateIndexUrl(opts.baseUrl ?? DEFAULT_HOSTING_INDEX);
+    // Read when the client is made, checked when it is used: an app with no index still starts, and
+    // only a call to the index says there is none.
+    const base = opts.baseUrl ?? defaultHostingIndex();
+    this.baseUrl = base ? validateIndexUrl(base) : '';
     const f = opts.fetch ?? globalThis.fetch;
     if (!f) throw new Error('no fetch implementation available');
     this.fetchImpl = (input, init) => f(input, init);
+  }
+
+  /** The address of `path` on the index; throws when the app names none. */
+  private at(path: string): string {
+    if (!this.baseUrl) throw new Error(NO_HOSTING_INDEX);
+    return this.baseUrl + path;
   }
 
   private async call(
@@ -146,7 +160,7 @@ export class HostingIndexClient {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
     if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
-    return this.fetchImpl(this.baseUrl + path, {
+    return this.fetchImpl(this.at(path), {
       method,
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
@@ -263,7 +277,7 @@ export class HostingIndexClient {
       // Do not send rates/aiModels: the live index rejects zero-price rates and empty models.
       // Preserve existing directory-only metadata rather than inventing supported services.
     }
-    const res = await this.fetchImpl(this.baseUrl + path, {
+    const res = await this.fetchImpl(this.at(path), {
       method: 'PUT',
       headers: { Accept: 'application/json', Authorization: `Bearer ${s.authToken}` },
       body,

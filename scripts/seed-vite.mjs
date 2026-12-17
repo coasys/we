@@ -270,8 +270,8 @@ function rebuildBundlesOnChange(server, startUp) {
 
 /**
  * The network this build belongs to, `WE_NETWORK`: `development`, `staging` or `production`. Unset is development, so a build
- * nobody labelled (a developer's, a preview's) is never taken for a release. It picks the hosting index
- * (`hosting.coasys.app`, `hosting-staging.coasys.app` or `hosting-dev.coasys.app` for development); see `hosting/network.ts` in `@we/app-shell`.
+ * nobody labelled (a developer's, a preview's) is never taken for a release. It picks which of the seed's
+ * hosting indexes (`hostingIndex`) the app reads; see `hosting/network.ts` in `@we/app-shell`.
  */
 export function buildNetwork(env = process.env) {
   return seedFile.networkOf(env);

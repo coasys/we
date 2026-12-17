@@ -112,6 +112,21 @@ function main() {
     }
   }
 
+  if (seed.hostingIndex !== undefined) {
+    const index = seed.hostingIndex;
+    if (typeof index !== 'object' || index === null || Array.isArray(index)) {
+      error('Invalid field: hostingIndex (must be an object of development, staging and production addresses)');
+    } else {
+      for (const [network, url] of Object.entries(index)) {
+        if (!['development', 'staging', 'production'].includes(network)) {
+          error(`hostingIndex.${network}: the networks are development, staging and production`);
+        } else if (typeof url !== 'string' || !/^https:\/\/[^/\s]+\/?$/.test(url)) {
+          error(`hostingIndex.${network} must be an https:// address with no path, got: ${JSON.stringify(url)}`);
+        }
+      }
+    }
+  }
+
   if (seed.desktop !== undefined) {
     const desktop = seed.desktop;
     if (typeof desktop !== 'object' || desktop === null || Array.isArray(desktop)) {

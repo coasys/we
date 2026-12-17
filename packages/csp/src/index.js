@@ -56,10 +56,8 @@ export const DEFAULT_SOURCES = Object.freeze({
     // The location picker's map tiles.
     'https://*.tile.openstreetmap.org',
     // Hosts' pictures in the directory, and the app's icon, on the connection screen.
+    // (The seed's hosting indexes are added by `seedSources`.)
     'https://hosting.ad4m.dev',
-    'https://hosting.coasys.app',
-    'https://hosting-staging.coasys.app',
-    'https://hosting-dev.coasys.app',
     'https://avatars.githubusercontent.com',
     // The globe's surface: NASA Blue Marble, Landsat, and the land mask Landsat is cut to.
     'https://gibs.earthdata.nasa.gov',
@@ -104,8 +102,8 @@ const SOURCE = /^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/i;
  * setting ships an app whose images are broken for no reason anybody can find, and one that accepts
  * `https:` ships one with the protection switched off.
  *
- * The seed's embedded apps are added to `frames` from their `paths.webUrl`, so a deployment that
- * embeds an app does not have to list it twice.
+ * The seed's embedded apps are added to `frames` from their `paths.webUrl`, and its hosting indexes
+ * to `images`, so a deployment does not have to list either twice.
  */
 export function seedSources(seed = {}) {
   const declared = seed.contentSecurity ?? {};
@@ -134,6 +132,17 @@ export function seedSources(seed = {}) {
       sources.frames.push(new URL(url).origin);
     } catch {
       problems.push(`apps: "${url}" is not a URL`);
+    }
+  }
+
+  // The hosts' pictures in the host choice come from the index that lists them, for every network
+  // the seed names one for.
+  for (const url of Object.values(seed.hostingIndex ?? {})) {
+    if (typeof url !== 'string' || !url.startsWith('https://')) continue;
+    try {
+      sources.images.push(new URL(url).origin);
+    } catch {
+      problems.push(`hostingIndex: "${url}" is not a URL`);
     }
   }
 

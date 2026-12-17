@@ -1,5 +1,5 @@
 /** The hosts a person can pick from: the index's list, its order, its words, and the addresses typed. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { isPrivateAddress, parseHostAddress, priceLine, readHostDirectory } from '../src/shared/connect/hostDirectory';
 
@@ -80,6 +80,12 @@ describe('readHostDirectory', () => {
     expect(await readHostDirectory(INDEX, { timers, fetch: down })).toEqual({ state: 'offline' });
     expect(await readHostDirectory(INDEX, { timers, fetch: answer([], false) })).toEqual({ state: 'offline' });
     expect(await readHostDirectory(INDEX, { timers, fetch: answer({ hosts: [] }) })).toEqual({ state: 'offline' });
+  });
+
+  it('lists nobody, without asking anything, for an app that names no index', async () => {
+    const fetch = vi.fn() as unknown as typeof globalThis.fetch;
+    expect(await readHostDirectory(null, { timers, fetch })).toEqual({ state: 'listed', hosts: [] });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('is offline when the index does not answer in time', async () => {

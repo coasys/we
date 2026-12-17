@@ -18,7 +18,7 @@ import {
   type BaseHostEntry,
   type BaseHostList,
   type BaseIdentitySource,
-  DEFAULT_HOSTING_INDEX,
+  defaultHostingIndex,
   type DirectoryDeps,
   parseHostAddress,
   problemWords,
@@ -132,7 +132,7 @@ export function phoneBaseHost(deps: PhoneHostDeps): BaseHost {
     hosted: {
       directory: () =>
         readHostDirectory(
-          deps.index ?? DEFAULT_HOSTING_INDEX,
+          deps.index ?? defaultHostingIndex(),
           deps.directory ?? {
             fetch: (input, init) => fetch(input, init),
             timers: { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (id) => clearTimeout(id as never) },
