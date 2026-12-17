@@ -33,7 +33,7 @@ export const lending: Block = {
   id: 'lending',
   name: 'Things to borrow',
   description:
-    'A shelf of what members lend each other: its picture, or its icon on a colour of its own, whose it is, who has it and when it is due back. Borrow and return in one press.',
+    'A lending library of tools and things neighbours share: what members lend each other, its picture, or its icon on a colour of its own, whose it is, who has it and when it is due back. Borrow and return in one press.',
   icon: 'handshake',
   queries: { things: { entity: 'Lendable', include: { photo: true }, order: { createdAt: 'asc' } } },
   state: { adding: { type: 'boolean', initial: false } },

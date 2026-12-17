@@ -1,5 +1,5 @@
 /**
- * What a space made from Everyday starts with: the two ways of being on something, a few chores and a
+ * What a space made from Everyday starts with: the three ways of being on something, a few chores and a
  * room to change, and the words for somebody new. Nothing that claims to have happened.
  */
 import type { SpaceStarter } from '@we/schema-shared';
@@ -23,6 +23,7 @@ export const everydayStarter: SpaceStarter = {
   policy: 'community',
   records: [
     involvement('going', 'Going', 'committed', true, 'check-circle', ['EventBlock']),
+    involvement('can-come', 'Can make it', 'interested', true, 'calendar-check', ['DateOption']),
     involvement('on-it', 'On it', 'responsible', false, 'user-check', ['Project', 'Shift', 'TaskBlock']),
     words('step', 'Come to something', 'Anything on the calendar is open to everybody here.'),
     words('step', 'Take a small job', 'Pick one yourself from the rota or the job board.'),

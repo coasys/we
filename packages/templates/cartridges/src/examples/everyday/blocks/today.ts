@@ -202,7 +202,7 @@ export const stats: Block = {
   id: 'stats',
   name: 'Numbers that matter',
   description:
-    'Four counts in a ruled row, each worked out from the space’s own records, with the one thing worth knowing under it.',
+    'The figures at the top of a front page or dashboard: four counts in a ruled row, each worked out from the space’s own records, with the one thing worth knowing under it.',
   icon: 'number-square-nine',
   queries: {
     jobs: { entity: 'TaskBlock' },

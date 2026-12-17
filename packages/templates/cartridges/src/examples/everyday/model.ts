@@ -5,8 +5,10 @@
  * | --- | --- |
  * | A job | a `TaskBlock`: what, by when, who has it, how far it has got |
  * | Something happening | an `EventBlock`, with an `Involvement` of kind `going` per person coming |
+ * | A day something could be | a `DateOption`, with an `Involvement` of kind `can-come` per person who can |
+ * | Something a member made | `Creation`, with a photo |
  * | Who is on a project, or a shift | an `Involvement` of kind `on-it` |
- * | A thank-you, a question, a step, something made | a `CollectionBlock` of that kind |
+ * | A thank-you, a question, a step | a `CollectionBlock` of that kind |
  * | A project | `Project`, its jobs its `tasks`, so how far along it is is counted and never typed |
  * | A turn on the rota | `Turn`, of one `Chore`, on one day |
  * | A shift | `Shift`, saying how many people it needs |
@@ -59,8 +61,10 @@ export const shapes = [
     properties: {
       title,
       icon: { type: 'string', control: 'icon', default: 'broom' },
-      // The weekdays it falls on, 0 Sunday to 6 Saturday.
-      weekdays: { type: 'json' },
+      weekdays: {
+        type: 'json',
+        interpretationHint: 'The weekdays it falls on as a list of numbers, 0 Sunday to 6 Saturday: [1, 4].',
+      },
     },
   }),
   shape('Turn', {
@@ -121,6 +125,22 @@ export const shapes = [
       borrower: text,
       dueBack: day,
     },
+    relations: { photo: one('ImageBlock') },
+  }),
+  shape('DateOption', {
+    label: 'Possible day',
+    icon: 'calendar-plus',
+    description: 'A day something could happen, for people to say whether they can make it.',
+    title: 'what',
+    properties: { what: title, date: { ...day, required: true }, time: text },
+  }),
+  shape('Creation', {
+    label: 'Something made',
+    icon: 'images-square',
+    description: 'Something a member made, to show the others.',
+    title: 'title',
+    summary: 'about',
+    properties: { title, about: long },
     relations: { photo: one('ImageBlock') },
   }),
   shape('Room', {
@@ -236,6 +256,14 @@ add('InvolvementType', {
   appliesTo: ['EventBlock'],
 });
 add('InvolvementType', {
+  name: 'Can make it',
+  slug: 'can-come',
+  semantic: 'interested',
+  reflexive: true,
+  icon: 'calendar-check',
+  appliesTo: ['DateOption'],
+});
+add('InvolvementType', {
   name: 'On it',
   slug: 'on-it',
   semantic: 'responsible',
@@ -296,6 +324,12 @@ event('Repair café', 'In the workshop', '@today+3T10:00', '@today+3T13:00', ['t
 event('Carols in the yard', 'Outside, wrap up', '@today+6T17:30', '@today+6T19:00', ['lena', 'sam', 'iris']);
 event('Yoga', 'In the long hall', '@monday+1T19:00', '@monday+1T20:00', ['maya']);
 event('Choir', 'In the long hall', '@monday+3T18:30', '@monday+3T20:00', ['sam', 'rosa']);
+
+const possible = (what: string, date: string, time: string, can: Person[]) =>
+  involve(add('DateOption', { what, date, time }), can, 'can-come');
+possible('Planning the open day', '@today+8', '19:00', ['iris', 'rosa', 'tom']);
+possible('Planning the open day', '@today+10', '19:00', ['iris', 'rosa', 'tom', 'maya', 'lena', 'sam']);
+possible('Planning the open day', '@today+13', '10:30', ['dev', 'joe', 'maya', 'lena']);
 
 // ---- the rota: `.` nobody needed, `?` nobody yet
 
@@ -462,10 +496,11 @@ words('step', 'Have your say', 'After your first job you can put things forward 
 words('question', 'Does it cost anything?', 'Pay what you can, from £3 a month. Nobody is turned away.');
 words('question', 'Can I bring children?', 'Yes, everywhere but the workshop while the machines are on.');
 words('question', 'Who has the keys?', 'Whoever is on the rota to open up that day.');
-words('made', 'Oak stool', '', 'sam');
-words('made', 'Quilt for the snug', '', 'maya');
-words('made', 'Lamp, resurrected', '', 'joe');
-words('made', 'Forty jars of chutney', '', 'rosa');
+const showed = (name: string, by: Person) => add('Creation', { title: name }, { by });
+showed('Oak stool', 'sam');
+showed('Quilt for the snug', 'maya');
+showed('Lamp, resurrected', 'joe');
+showed('Forty jars of chutney', 'rosa');
 
 words('notice', '', 'The side door sticks in the wet. Lift, then push.', 'tom', '@today-9T18:40');
 words('notice', '', 'Somebody left a very good umbrella. It is on the hook by the stairs.', 'lena', '@today-4T21:15');

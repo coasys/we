@@ -2,6 +2,7 @@
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
 import { decided, decision } from './blocks/decide.ts';
+import { findADate, whatsOn } from './blocks/events.ts';
 import { lessons, progress, timetable } from './blocks/programme.ts';
 import { rota, shifts, turns } from './blocks/rota.ts';
 import { lending, rooms } from './blocks/share.ts';
@@ -76,6 +77,10 @@ export const views = [
       [comingUp, thanks],
     ],
     target,
+  ]),
+  view('events', 'What’s on', 'ticket', 'Everything ahead with who is coming, and days to choose between.', [
+    whatsOn,
+    findADate,
   ]),
   view('work', 'Work', 'kanban', 'Projects and the week’s jobs.', [projects, board]),
   view('rota', 'Rota', 'calendar-check', 'Who is doing what this week, and the shifts that need people.', [

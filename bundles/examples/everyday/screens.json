@@ -54,6 +54,60 @@
     "height": 844
   },
   {
+    "file": "events-desktop-noticeboard.webp",
+    "route": "/events",
+    "page": "What’s on",
+    "device": "desktop",
+    "theme": "noticeboard",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "events-mobile-noticeboard.webp",
+    "route": "/events",
+    "page": "What’s on",
+    "device": "mobile",
+    "theme": "noticeboard",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "events-desktop-ledger.webp",
+    "route": "/events",
+    "page": "What’s on",
+    "device": "desktop",
+    "theme": "ledger",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "events-mobile-ledger.webp",
+    "route": "/events",
+    "page": "What’s on",
+    "device": "mobile",
+    "theme": "ledger",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "events-desktop-lantern.webp",
+    "route": "/events",
+    "page": "What’s on",
+    "device": "desktop",
+    "theme": "lantern",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "events-mobile-lantern.webp",
+    "route": "/events",
+    "page": "What’s on",
+    "device": "mobile",
+    "theme": "lantern",
+    "width": 390,
+    "height": 844
+  },
+  {
     "file": "work-desktop-noticeboard.webp",
     "route": "/work",
     "page": "Work",

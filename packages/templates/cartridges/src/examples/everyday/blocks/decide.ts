@@ -91,7 +91,7 @@ export const decision: Block = {
   id: 'decision',
   name: 'Decision card',
   description:
-    'Something put to everybody: what it is, how many have answered, and three answers to press, agree, stand aside or object, with the reasons of anybody who objects. It passes when nobody does.',
+    'Deciding by consent, a vote where an objection counts. Something put to everybody: what it is, how many have answered, and three answers to press, agree, stand aside or object, with the reasons of anybody who objects. It passes when nobody does.',
   icon: 'scales',
   queries: {
     open: { entity: 'Proposal', where: { status: 'open' }, order: { createdAt: 'desc' } },
@@ -187,7 +187,7 @@ const tally = (stance: string, words: string) =>
 export const decided: Block = {
   id: 'decided',
   name: 'What we decided',
-  description: 'A register of past decisions, newest first: how each ended, when, and how people stood.',
+  description: 'A register or archive of past decisions, newest first: how each ended, when, and how people stood.',
   icon: 'book-bookmark',
   queries: {
     proposals: { entity: 'Proposal', order: { decidedOn: 'desc' } },

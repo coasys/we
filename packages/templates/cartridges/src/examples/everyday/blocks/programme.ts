@@ -40,7 +40,7 @@ export const timetable: Block = {
   id: 'timetable',
   name: 'Programme by stage',
   description:
-    'A day’s programme drawn to time, a column for each stage or room, so clashes and gaps are plain to see. Pick a day when there are several.',
+    'A line-up, schedule or timetable for a festival or conference day, drawn to time: a column for each stage or room, so clashes and gaps are plain to see. Pick a day when there are several.',
   icon: 'microphone-stage',
   queries: { items: { entity: 'ProgrammeItem', order: { start: 'asc' } } },
   state: { day: { type: 'string', initial: '' }, adding: { type: 'boolean', initial: false } },
