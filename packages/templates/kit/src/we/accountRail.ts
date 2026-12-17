@@ -13,6 +13,8 @@
 import { confirmModal, railItem } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { guestGetAppNote } from './guestGetApp.ts';
+
 /**
  * The flag the guest's question opens on. Declare it in the rail's `localState`: the menu sets it and
  * the dialog reads it, and a flag declared only above the dialog would leave the menu clicking into
@@ -139,6 +141,7 @@ export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
     title: 'Sign out of this guest account?',
     body: 'This identity was created by the invite link you followed. It has no password and no other way back in, so signing out ends it for good — along with anything you have posted from it.',
     detail: 'To keep it, stay signed in on this browser.',
+    children: [guestGetAppNote],
     confirmLabel: 'Sign out anyway',
     cancelLabel: 'Stay signed in',
     confirm: { $invoke: 'weApp.session.logout' },

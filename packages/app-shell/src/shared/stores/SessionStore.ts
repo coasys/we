@@ -35,6 +35,7 @@ import type { Credential } from '../credential';
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
 import type { PlatformAdapter } from '../platform/types';
+import { getSeed } from '../seedRegistry';
 import { selfAcrossDevices } from '../selfAcrossDevices';
 import { describeSignIn, type SignInStepView } from '../signInFlow';
 import { type SignInStep, signInStep as stepOf } from '../signInStep';
@@ -144,6 +145,12 @@ export interface SessionStore {
    * name, since the usual explanation ("your account was set up outside WE") is untrue here.
    */
   isGuest: Accessor<boolean>;
+  /**
+   * Where this deployment's desktop or phone app is downloaded (the seed's `appDownloadUrl`), or ''
+   * when it names none. A guest identity cannot move into the app, so this is only a pointer for
+   * somebody who wants an identity of their own; with '' say to get the app and draw no link.
+   */
+  appDownloadUrl: Accessor<string>;
   /**
    * What the backend can do with this person's identity beyond the session — change a password, list
    * devices, run bots. Every flag off until the backend answers, and for good on a backend with no
@@ -812,6 +819,8 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     host,
     hostAccount,
     isGuest,
+    // Read when asked, so a seed provided after the store is made is still the one answered from.
+    appDownloadUrl: () => getSeed().appDownloadUrl?.trim() ?? '',
     identityCapabilities,
     devFeatures: () => DEV_FEATURES,
     devTools,

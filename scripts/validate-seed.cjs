@@ -334,6 +334,7 @@ function main() {
     }
   });
 
+  validateAppDownloadUrl(seed);
   validateSpaceStarter(seed);
   validateBundles(seed);
   validateExamples(seed);
@@ -356,6 +357,26 @@ function main() {
       }
     })
     .then(summarise);
+}
+
+/*
+  The app download address: where a guest on the web is sent to get the desktop or phone app. It is
+  opened in a new tab, so only a web address will do; absent is fine, the pointer then has no link.
+*/
+function validateAppDownloadUrl(seed) {
+  if (seed.appDownloadUrl === undefined) return;
+  let url;
+  try {
+    url = new URL(seed.appDownloadUrl);
+  } catch {
+    error(`appDownloadUrl is not an address: ${JSON.stringify(seed.appDownloadUrl)}`);
+    return;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    error(`appDownloadUrl must be an http(s) address, got ${url.protocol}`);
+    return;
+  }
+  success('appDownloadUrl is a web address');
 }
 
 /*

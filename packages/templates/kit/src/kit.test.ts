@@ -9,6 +9,7 @@ import {
 } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
+import { GUEST_LOGOUT_FLAG, guestGetAppNote, railAccount } from './index.ts';
 import {
   ADDRESS_FLOW,
   adminSection,
@@ -1630,5 +1631,48 @@ describe('railShell on a touch screen', () => {
     });
     // Leaving still closes it, so the next tap outside an opened rail puts it away.
     expect(shell.onMouseLeave).toEqual(props(railShell({ children: rows })).onMouseLeave);
+  });
+});
+
+describe('the guest pointer to the app', () => {
+  const SENTENCE =
+    "weApp.session.appDownloadUrl ? 'An identity of your own, on all your devices, comes with the app.' : `To have an identity of your own on all your devices, get the ${appearance.brand.name} app.`";
+  const find = (root: unknown, is: (n: Record<string, unknown>) => boolean) => {
+    const found: Record<string, unknown>[] = [];
+    walk(root, (n) => is(n) && found.push(n));
+    return found;
+  };
+
+  it('says what the app gives, in one sentence, and promises no move', () => {
+    const sentence = find(guestGetAppNote, (n) => n.type === 'we-text')[0];
+    expect(sentence.children).toEqual([{ $: SENTENCE }]);
+    expect(JSON.stringify(guestGetAppNote)).not.toMatch(/\b(move|transfer|import)\b/i);
+  });
+
+  it('links to the seed address in a new tab, and only when there is one', () => {
+    const gate = find(guestGetAppNote, (n) => n.type === '$if')[0] as {
+      props: { condition: unknown; then: { type: string; props: unknown; children: unknown } };
+    };
+    expect(gate.props.condition).toEqual({ $: 'weApp.session.appDownloadUrl' });
+    expect(gate.props.then.type).toBe('we-link');
+    expect(gate.props.then.props).toMatchObject({
+      href: { $: 'weApp.session.appDownloadUrl' },
+      target: '_blank',
+      rel: 'noopener noreferrer',
+    });
+    expect(gate.props.then.children).toEqual([{ $: '`Get the ${appearance.brand.name} app`' }]);
+  });
+
+  it('is in the rail’s guest sign-out question, before its buttons', () => {
+    const [, question] = railAccount();
+    const text = JSON.stringify(question);
+    expect(text).toContain(`local.${GUEST_LOGOUT_FLAG}`);
+    expect(text).toContain(SENTENCE.slice(1, -1));
+    expect(text.indexOf('weApp.session.appDownloadUrl')).toBeLessThan(text.indexOf('Sign out anyway'));
+  });
+
+  it('expands to valid schema nodes', () => {
+    const result = validateSemantic(guestGetAppNote, context);
+    expect(result.errors.filter((e) => e.severity === 'error')).toEqual([]);
   });
 });
