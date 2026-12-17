@@ -1,6 +1,6 @@
 /**
  * What in a space somebody should hear about: an answer to something they wrote, a message naming
- * them, somebody coming to an event they started.
+ * them, somebody coming to an event they started, people reacting to something they wrote.
  *
  * Nothing here is a record, and nobody writes one to anybody else. Each is worked out from what the
  * space already holds, so it costs the space nothing and goes when what it was about goes. What counts
@@ -11,7 +11,7 @@
 import { isoOf } from './interpretation/callExport';
 import { relationId } from './spaceSync';
 
-export type ActivityKind = 'reply' | 'mention' | 'going' | 'maybe';
+export type ActivityKind = 'reply' | 'mention' | 'going' | 'maybe' | 'reaction';
 
 /** One thing to hear about, in one space. */
 export interface ActivityMatch {
@@ -30,13 +30,18 @@ export interface ActivityMatch {
   opens: string;
   /** What kind of record that is, where the rows read say so. */
   opensKind?: string;
+  /**
+   * For reactions, which are one find per thing reacted to however many people did: how many people
+   * besides `author`, the latest, reacted to it.
+   */
+  others?: number;
 }
 
 /** What a space's rows are judged on: the newest of it, the person's own, and who said they would come. */
 export interface ActivityRows {
   /** The newest posts, messages and replies, whoever wrote them. */
   recent: readonly Record<string, unknown>[];
-  /** The newest things the person wrote. */
+  /** The newest things the person wrote, each with the reactions on it (`signals`) where they were asked for. */
   mine: readonly Record<string, unknown>[];
   /** The newest answers to events. */
   rsvps: readonly Record<string, unknown>[];
@@ -94,6 +99,33 @@ export function activityMatches({ recent, mine, rsvps }: ActivityRows, ownDids: 
       about: named(event),
       opens: String(event.id),
       opensKind: 'event',
+    });
+  }
+  /*
+    Reactions, one find per thing reacted to rather than one per reaction: ten people liking a post is
+    one thing that happened to it. Its id is the thing's, so a later reaction moves the same find
+    rather than adding one; when it happened is the latest reaction, so it is news again then.
+  */
+  for (const row of mine) {
+    const latest = new Map<string, string>();
+    for (const signal of Array.isArray(row.signals) ? (row.signals as Record<string, unknown>[]) : []) {
+      const author = said(signal.author);
+      if (!author || me.has(author)) continue;
+      const at = isoOf(signal.createdAt);
+      if (at > (latest.get(author) ?? '')) latest.set(author, at);
+    }
+    if (!latest.size) continue;
+    const [author, at] = [...latest].sort((a, b) => (a[1] < b[1] ? 1 : -1))[0];
+    found.push({
+      id: `reactions:${String(row.id)}`,
+      kind: 'reaction',
+      author,
+      at,
+      text: '',
+      about: named(row),
+      opens: String(row.id),
+      opensKind: said(row.kind) || undefined,
+      others: latest.size - 1,
     });
   }
   const kinds = new Map([...recent, ...mine].map((row) => [String(row.id), said(row.kind)]));

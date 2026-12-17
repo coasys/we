@@ -2142,7 +2142,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       available:
         'boolean — the app in use has Activity (its meta.offersActivity). Show the way into one only where it is true',
       items:
-        "{ id, kind: 'reply' | 'mention' | 'going' | 'maybe', author, at, text, about, opens, spaceId, spaceName, spaceAvatar, isNew }[] — what happened to this person across every space they are in, newest first: an answer to something they wrote, a message naming them, somebody coming to their event. `author` is who did it, `text` what they said, `about` what it was about in a few words, `isNew` whether it had not been seen when Activity was last opened. Empty where the app has no Activity",
+        "{ id, kind: 'reply' | 'mention' | 'going' | 'maybe' | 'reaction', author, at, text, about, opens, others?, spaceId, spaceName, spaceAvatar, isNew }[] — what happened to this person across every space they are in, newest first: an answer to something they wrote, a message naming them, somebody coming to their event, people reacting to something they wrote (one row per thing reacted to: `author` the latest to react, `others` how many more). `author` is who did it, `text` what they said, `about` what it was about in a few words, `isNew` whether it had not been seen when Activity was last opened. Empty where the app has no Activity",
       unread: 'number — how many have come since Activity was last opened, for a dot or a count on the way into it',
     },
     actions: {

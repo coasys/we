@@ -1,6 +1,6 @@
 /**
  * ActivityStore — what happened to somebody across every space they are in, for the app around them: the
- * answers, mentions and event answers `activityMatches.ts` finds in each, as one list.
+ * answers, mentions, event answers and reactions `activityMatches.ts` finds in each, as one list.
  *
  * ## Only where the app asks for it
  *
@@ -10,8 +10,8 @@
  *
  * ## What it costs where it is offered
  *
- * No space is ever polled. Each one is watched by two small live reads — the ids of its newest records
- * and of its newest involvements — and looked through once when the watch opens. A change in either is
+ * No space is ever polled. Each one is watched by three small live reads — the ids of its newest
+ * records, reactions and involvements — and looked through once when the watch opens. A change in any is
  * waited out until the space has been quiet for {@link LULL_MS}, or has been busy for
  * {@link LONGEST_WAIT_MS}, and then that space alone is looked through again: three or four bounded reads
  * naming the fields they use. Spaces are opened and looked through one at a time, so an arrival with
@@ -24,7 +24,7 @@
  * One read marker per space, in the person's own dataset, under `activityMarkerNode`. Opening Activity
  * moves them all, so the count goes; which rows were new stays marked until it is opened again.
  */
-import { CollectionBlock, Involvement, ReadMarker } from '@we/entities';
+import { CollectionBlock, Involvement, ReadMarker, Signal } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import { activityMarkerNode, type ActivityMatch, activityMatches } from '../activityMatches';
@@ -125,6 +125,8 @@ async function lookThrough(handle: unknown, ownDids: readonly string[]): Promise
       // By author alone, which a backend answers from the newest few; a kind beside it reads them all.
       where: { author: [...ownDids] },
       properties: ['author', 'kind', 'title', 'textContent'],
+      // The reactions on each, which is all a reaction is found by: there is nothing to read them by alone.
+      include: { signals: true },
       order: RECENT_FIRST,
       limit: MINE_READ,
     }),
@@ -220,6 +222,11 @@ export function createActivityStore(deps: ActivityStoreDeps): ActivityStore {
         follow(
           'the newest records',
           CollectionBlock.query(space.handle, { properties: ['createdAt'], order: RECENT_FIRST, limit: RECENT_READ }),
+        );
+        // A reaction is a record of its own, and changes none of those it is on.
+        follow(
+          'the newest reactions',
+          Signal.query(space.handle, { properties: ['createdAt'], order: RECENT_FIRST, limit: RSVPS_READ }),
         );
         follow(
           'the newest involvements',

@@ -4,7 +4,7 @@
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
-import { CollectionBlock, getEntity, Involvement, ReadMarker } from '@we/entities';
+import { CollectionBlock, getEntity, Involvement, ReadMarker, Signal } from '@we/entities';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { activityMarkerNode } from '../src/shared/activityMatches';
@@ -82,7 +82,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     ];
     const reads = {
       find: ['CollectionBlock', 'Involvement'].map((name) => vi.spyOn(statics(name), 'findAll')),
-      watch: ['CollectionBlock', 'Involvement', 'ReadMarker'].map((name) => vi.spyOn(statics(name), 'query')),
+      watch: ['CollectionBlock', 'Involvement', 'Signal', 'ReadMarker'].map((name) => vi.spyOn(statics(name), 'query')),
     };
     const count = (spies: { mock: { calls: unknown[] } }[]) => spies.reduce((n, spy) => n + spy.mock.calls.length, 0);
     const timers = handTimers();
@@ -197,6 +197,27 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(activity.items().map((i) => i.id)).toEqual([coming.id, answer.id]);
     await activity.openItem(answer.id);
     expect(t.opened).toEqual([`ds-a post ${post.id}`]);
+  });
+
+  it('hears reactions to what the person wrote as one thing per record, from the latest reactor', async () => {
+    const t = await build();
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 3));
+    const post = await CollectionBlock.create(t.a, { kind: 'post', textContent: 'Seedlings are up' });
+    const theirs = await t.h.as(GUS, () => CollectionBlock.create(t.a, { kind: 'post', textContent: 'Not mine' }));
+    const react = (who: string, node: string, signalTypeId = 'like') =>
+      t.h.as(who, () => Signal.create(t.a, { signalTypeId, value: 1 }, { parent: { id: node, relation: 'signals' } }));
+    await react(GUS, post.id);
+    await tick();
+    await react(ROSA, post.id);
+    await tick();
+    // Somebody's second reaction is still one person; their own, and one on another's post, are no news.
+    await react(GUS, post.id, 'heart');
+    await react(ME, post.id);
+    await react(ROSA, theirs.id);
+    const activity = await t.start();
+    expect(activity.items().map((i) => [i.id, i.kind, i.author, i.about, i.opens, i.others])).toEqual([
+      [`reactions:${post.id}`, 'reaction', GUS, 'Seedlings are up', post.id, 1],
+    ]);
   });
 
   it('opens the conversation an answer is in, whoever began it', async () => {

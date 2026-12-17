@@ -11,6 +11,7 @@ const DID = {
   mention: "'mentioned you'",
   going: "'is going to'",
   maybe: "'might come to'",
+  reaction: "'reacted to'",
 };
 
 /** One thing that happened: who, what they did, what they said, and in which space and when. */
@@ -51,11 +52,22 @@ const row: SchemaNode = {
                 text(
                   [
                     text([{ $: 'person.name' }], { inline: true, fontWeight: 'semibold' }),
+                    // Reactions are one row per thing however many reacted: the latest is named, and the rest counted.
+                    {
+                      type: '$if',
+                      props: {
+                        condition: { $: 'item.others > 0' },
+                        then: text([{ $: "' and ' + item.others + ' ' + plural(item.others, 'other', 'others')" }], {
+                          inline: true,
+                          fontWeight: 'semibold',
+                        }),
+                      },
+                    },
                     ' ',
                     text(
                       [
                         {
-                          $: `{ reply: ${DID.reply}, mention: ${DID.mention}, going: ${DID.going}, maybe: ${DID.maybe} }[item.kind]`,
+                          $: `{ reply: ${DID.reply}, mention: ${DID.mention}, going: ${DID.going}, maybe: ${DID.maybe}, reaction: ${DID.reaction} }[item.kind]`,
                         },
                       ],
                       {
@@ -117,11 +129,14 @@ const nothing: SchemaNode = {
   children: [
     { type: 'we-icon', props: { name: 'bell', size: 'xl', color: 'text-faint' } },
     text(['Nothing yet'], { fontSize: '400', fontWeight: 'medium' }),
-    text(['Replies, mentions and who is coming to your events, from every space you are in, show up here.'], {
-      fontSize: '200',
-      color: 'text-muted',
-      textAlign: 'center',
-    }),
+    text(
+      ['Replies, mentions, reactions and who is coming to your events, from every space you are in, show up here.'],
+      {
+        fontSize: '200',
+        color: 'text-muted',
+        textAlign: 'center',
+      },
+    ),
   ],
 };
 
