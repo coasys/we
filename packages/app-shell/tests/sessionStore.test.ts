@@ -63,7 +63,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   function mount(
     session: AgentSessionPort,
     options: {
-      onUnlock?: (store: SessionStore) => Promise<void>;
+      /** What the boot does after unlock; false stops it, as `startBoot` does for a session that ended. */
+      onUnlock?: (store: SessionStore) => Promise<boolean | void>;
       identity?: Record<string, unknown>;
       /** What the backend answers its start with, beside the ports: the client, `hosted`. */
       init?: Record<string, unknown>;
@@ -99,7 +100,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         // As the boot controller does: the load after unlocking, which reports back with markReady.
         store.onSessionUnlocked(async () => {
           await store.refreshMe();
-          await options.onUnlock?.(store);
+          if ((await options.onUnlock?.(store)) === false) return;
           store.markReady();
         });
       }),
@@ -453,6 +454,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.billing()).toBeNull();
       store.addCredits();
       expect(store.creditGate()).toBeNull();
+    });
+
+    it('does not turn ready when Sign out on the credit screen ends the session the boot waits on', async () => {
+      const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
+        credits: hostedClient('0'),
+        init: { hosted: true },
+        onUnlock: (s) => s.whenCreditsAllow(),
+      });
+      await flush();
+      expect(store.creditGate()).not.toBeNull();
+
+      await store.logout();
+      await flush();
+
+      expect(store.bootState()).toBe('login');
     });
 
     it('is down again once the session is signed out', async () => {

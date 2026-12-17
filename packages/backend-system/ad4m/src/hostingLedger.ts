@@ -18,7 +18,8 @@ import { toReadableJson } from './readableJson';
 
 /** The Unyt cell's currency, and the unit its amounts are in. */
 export const LEDGER_CURRENCY = 'HoloFuel';
-export const LEDGER_UNIT = 'HOT';
+// The executor pays in the HF unit and forwards the amount unchanged, so amounts need no conversion.
+export const LEDGER_UNIT = 'HF';
 export const LEDGER_ADDRESS_HINT = 'an agent key (uhCAk…)';
 
 /** A Holochain agent public key in its `uhCAk…` text form (53 characters). */
@@ -31,7 +32,7 @@ export const LINK_WRITE_KEY = 'link write';
 /** What the executor charges for `link write` when no rate is saved. */
 export const LINK_WRITE_UNSET_PRICE = 0.25;
 
-/** Starting prices, in HOT per unit: data writes free, transcription small, language models higher. */
+/** Starting prices, in HF per unit: data writes free, transcription small, language models higher. */
 export const SUGGESTED_RATES = {
   linkWrite: 0,
   transcription: 0.01,

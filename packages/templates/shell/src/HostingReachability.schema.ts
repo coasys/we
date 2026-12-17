@@ -320,12 +320,16 @@ export const hostingReachabilityStep: SchemaNode = stack([
         props: {
           variant: 'soft',
           size: 'sm',
-          onClick: {
-            $invoke: 'weApp.runtime.hostingCopyAgentInstructions',
-            args: [{ $: 'weApp.runtime.hostingReachability.publicUrl' }],
-            // The action answers whether the instructions made it onto the clipboard.
-            onSuccess: [{ $if: { condition: { $: 'result' }, then: { $setLocal: 'hostingCopied', value: true } } }],
-          },
+          onClick: [
+            // A new attempt clears the tick, so a refused one does not leave the last "Copied" on.
+            { $setLocal: 'hostingCopied', value: false },
+            {
+              $invoke: 'weApp.runtime.hostingCopyAgentInstructions',
+              args: [{ $: 'weApp.runtime.hostingReachability.publicUrl' }],
+              // The action answers whether the instructions made it onto the clipboard.
+              onSuccess: [{ $setLocal: 'hostingCopied', value: { $: 'result' } }],
+            },
+          ],
         },
         children: [
           {

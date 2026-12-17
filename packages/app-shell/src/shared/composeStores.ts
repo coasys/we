@@ -959,7 +959,8 @@ export function startBoot({
       loaded until the credit arrives — every read below would be refused, and each store would then
       have its own error to show. A session that is not hosted, or is free, goes straight on.
     */
-    await session.whenCreditsAllow();
+    // Signed out from the credit screen while it waited: nothing is loaded, and the boot is not ready.
+    if (!(await session.whenCreditsAllow())) return;
 
     /*
       One list read, then everything that only needs the list, side by side.

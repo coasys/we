@@ -552,6 +552,28 @@ describe('BaseBoot', () => {
     expect(made).toHaveLength(2);
   });
 
+  it("reads the host list from the seed's hosting index on a cold launch, before a session has registered the seed", async () => {
+    const read: Array<string | null> = [];
+    const { defaultHostingIndex } = await import('../src/shared/hosting/indexClient');
+    const seed = { host: { ui: {} }, hostingIndex: { development: 'https://hosting.example.org' } } as WeSeedFile;
+    const hosted = {
+      directory: async () => {
+        read.push(defaultHostingIndex());
+        return { state: 'listed' as const, hosts: [] };
+      },
+      addByAddress: async () => HERE,
+    };
+    const host: BaseHost = {
+      kind: 'browser',
+      connections: async () => [],
+      connector: async () => connector(async () => ({}) as never),
+      hosted,
+    };
+    render(() => <BaseBoot host={host} platform={PLATFORM} seed={seed} base={null} />);
+    await until(() => read.length > 0);
+    expect(read).toEqual(['https://hosting.example.org']);
+  });
+
   it('says why the list of places could not be read, and reads it again on "Try again"', async () => {
     let fail = true;
     const { store } = boot({

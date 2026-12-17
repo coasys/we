@@ -182,7 +182,7 @@ const pricing: SchemaNode = {
                 {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-muted' },
-                  children: [{ $: '`${rate.priceInHOT} HOT`' }],
+                  children: [{ $: '`${rate.priceInHOT} HF`' }],
                 },
               ],
             },

@@ -176,9 +176,10 @@ export interface SessionStore {
   /**
    * Resolves once the app may use this account: the host has said what it is owed and the credit
    * gate is down. The load after unlock waits on it, so a zero balance never starts a load that
-   * every call of would be refused.
+   * every call of would be refused. False when the session was ended while it waited (Sign out on
+   * the credit screen): the load stops there, and the boot stays where sign-out leaves it.
    */
-  whenCreditsAllow: () => Promise<void>;
+  whenCreditsAllow: () => Promise<boolean>;
   /**
    * A store's catch for an error it would show: true when the error is the host refusing for lack of
    * credits, which the credit gate says already. The store then stays quiet, and `retry` runs once
@@ -381,6 +382,8 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
 
   // Set for the duration of a first run, so markReady() lands on 'finishing' instead of 'ready'.
   let settingUp = false;
+  // Counts the sessions that were ended by a sign-out, so a wait that began before one can tell.
+  let endedSessions = 0;
   const [agentSession, setAgentSession] = flag<AgentSessionPort | null>(null);
   const [lifecycle, setLifecycle] = flag<DatasetLifecyclePort | null>(null);
   const [me, setMe] = flag<SessionIdentity | undefined>(undefined);
@@ -803,6 +806,8 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       joins one of this session's reads, or is answered with what it last said.
     */
     backendPorts()?.livePool.dispose();
+    // Before `detach` wakes a boot waiting on the credit gate, so that boot sees the session ended.
+    endedSessions++;
     hostedAccount.detach();
     try {
       if (await session.signOut()) {
@@ -881,7 +886,11 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     addCredits: hostedAccount.open,
     dismissCreditGate: hostedAccount.dismiss,
     changeHost,
-    whenCreditsAllow: hostedAccount.whenAllowed,
+    whenCreditsAllow: async () => {
+      const began = endedSessions;
+      await hostedAccount.whenAllowed();
+      return endedSessions === began;
+    },
     creditRefusal: hostedAccount.refused,
     identityCapabilities,
     devFeatures: () => DEV_FEATURES,

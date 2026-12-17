@@ -666,6 +666,9 @@ importers:
       '@we/components':
         specifier: workspace:*
         version: link:../design-system/4-components
+      '@we/csp':
+        specifier: workspace:*
+        version: link:../csp
       '@we/design-utils':
         specifier: workspace:*
         version: link:../design-system/utils
@@ -832,9 +835,6 @@ importers:
       '@we/cli':
         specifier: workspace:*
         version: link:../cli
-      '@we/csp':
-        specifier: workspace:*
-        version: link:../csp
       '@we/e2e':
         specifier: workspace:*
         version: link:../e2e

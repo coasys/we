@@ -389,6 +389,10 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     datasets: deps.datasets,
   });
 
+  // A boolean, so the loading effect below follows whether the server can be configured and not the
+  // whole view, which changes with every edit and every load (`busy`, `fields`).
+  const canConfigureHostingServer = memo(() => hostingServer.hostingServer().can.configure);
+
   // ── On-demand loading ────────────────────────────────────────────────────────
   // The schema language has no mount hook, and the alternatives are both worse than this: loading
   // at boot spends round trips on data most sessions never look at, while a "Load" button in each
@@ -401,7 +405,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     void session.backendPorts();
     const wanted = {
       hosting: hosting.canManageHosting(),
-      hostingServer: hostingServer.hostingServer().can.configure,
+      hostingServer: canConfigureHostingServer(),
       trust: access.canManageTrust(),
       apps: access.canManageApps(),
       languages: access.canManageLanguages(),

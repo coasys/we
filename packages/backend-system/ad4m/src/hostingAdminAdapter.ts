@@ -200,7 +200,7 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     async history(page, perPage) {
       return toHostingHistory(await rpc.unytWalletHistory(page, perPage));
     },
-    // HOT to a Holochain agent key (`uhCAk…`).
+    // HF to a Holochain agent key (`uhCAk…`).
     send: (recipient, amount) => rpc.unytSendHot(recipient, amount),
   };
 

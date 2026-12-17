@@ -117,11 +117,11 @@ function main() {
     if (typeof index !== 'object' || index === null || Array.isArray(index)) {
       error('Invalid field: hostingIndex (must be an object of development, staging and production addresses)');
     } else {
-      for (const [network, url] of Object.entries(index)) {
+      // The addresses themselves are checked below, by `seedSources` (`@we/csp`): the same rule
+      // the app's index client applies.
+      for (const network of Object.keys(index)) {
         if (!['development', 'staging', 'production'].includes(network)) {
           error(`hostingIndex.${network}: the networks are development, staging and production`);
-        } else if (typeof url !== 'string' || !/^https:\/\/[^/\s]+\/?$/.test(url)) {
-          error(`hostingIndex.${network} must be an https:// address with no path, got: ${JSON.stringify(url)}`);
         }
       }
     }
@@ -373,6 +373,7 @@ function main() {
       try {
         seedSources(seed);
         if (seed.contentSecurity) success('contentSecurity sources are valid origins');
+        if (seed.hostingIndex) success('hostingIndex addresses are valid');
       } catch (e) {
         error(e.message);
       }

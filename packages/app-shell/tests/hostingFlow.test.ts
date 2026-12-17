@@ -351,7 +351,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       { description: 'Qwen', price: 0.05 },
     ]);
   });
-  it('sends HOT only after a review and a typed SEND, once per review', async () => {
+  it('sends HF only after a review and a typed SEND, once per review', async () => {
     const { flow, node } = mount();
     const key = `uhCAk${'a'.repeat(48)}`;
     await flow.hostingConfirmTransfer('SEND');
@@ -362,11 +362,14 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingReviewTransfer('not-a-key', '1');
     expect(flow.hostingError()).toMatch('agent key');
     await flow.hostingReviewTransfer(key, '1.5');
-    expect(flow.hostingTransferReview()).toContain('Send 1.5 HOT');
+    expect(flow.hostingTransferReview()).toContain('Send 1.5 HF');
     await flow.hostingConfirmTransfer('send');
     expect(node.send).not.toHaveBeenCalled();
     await flow.hostingConfirmTransfer('SEND');
     expect(node.send).toHaveBeenCalledWith(key, '1.5');
+    // Nothing refreshes the wallet when the recipient accepts, so the message must not promise it.
+    expect(flow.hostingWizard().progress).toContain('Reopen Settings');
+    expect(flow.hostingWizard().progress).not.toMatch(/wallet updates/);
     expect(flow.hostingTransferReview()).toBe('');
     await flow.hostingConfirmTransfer('SEND');
     expect(node.send).toHaveBeenCalledTimes(1);
@@ -418,10 +421,10 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingLoad();
     await flow.hostingLoadWallet();
     const earnings = flow.hostingEarnings()!;
-    expect(earnings.total).toBe('2.50 HOT');
+    expect(earnings.total).toBe('2.50 HF');
     expect(earnings.count).toBe(2);
-    expect(earnings.perUser).toEqual([{ did: 'did:t', email: 't@example.org', total: '2.00 HOT', count: 1 }]);
-    expect(earnings.recent[0]).toMatchObject({ amount: '+2.00 HOT', from: 't@example.org' });
+    expect(earnings.perUser).toEqual([{ did: 'did:t', email: 't@example.org', total: '2.00 HF', count: 1 }]);
+    expect(earnings.recent[0]).toMatchObject({ amount: '+2.00 HF', from: 't@example.org' });
   });
   it('labels a payer without an email by its DID, and resolves only users with an email', async () => {
     const { flow, node } = mount();
@@ -437,7 +440,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingLoad();
     await flow.hostingLoadWallet();
     const earnings = flow.hostingEarnings()!;
-    expect(earnings.perUser).toEqual([{ did: 'did:key:z', email: null, total: '3.00 HOT', count: 1 }]);
+    expect(earnings.perUser).toEqual([{ did: 'did:key:z', email: null, total: '3.00 HF', count: 1 }]);
     expect(earnings.recent[0]).toMatchObject({ from: 'did:key:z' });
     await flow.hostingReviewTransfer('nobody@example.org', '2');
     expect(flow.hostingTransferReview()).toBe('');

@@ -160,13 +160,13 @@ describe('which RPC each member calls', () => {
 
   it('names the ledger, its unit and its addresses, and what the executor bills, for the shell to show', () => {
     const port = createAd4mHostingAdmin({ runtime: stubRuntime() });
-    expect(port.ledger).toMatchObject({ currency: 'HoloFuel', unit: 'HOT', addressHint: 'an agent key (uhCAk…)' });
+    expect(port.ledger).toMatchObject({ currency: 'HoloFuel', unit: 'HF', addressHint: 'an agent key (uhCAk…)' });
     expect(port.ledger!.isAddress(`uhCAk${'x'.repeat(48)}`)).toBe(true);
     expect(port.ledger!.isAddress('someone@example.com')).toBe(false);
     expect(port.meteredOperations([{ name: 'Qwen', kind: 'LLM' }]).map((o) => o.key)).toEqual(['link write', 'Qwen']);
   });
 
-  it('sends HOT through runtime.unytSendHot with the amount as given', async () => {
+  it('sends HF through runtime.unytSendHot with the amount as given', async () => {
     const runtime = stubRuntime();
     await expect(createAd4mHostingAdmin({ runtime }).ledger!.send('uhCAkR', '1.5')).resolves.toBe('uhCkkProposalHash');
     expect(runtime.unytSendHot).toHaveBeenCalledWith('uhCAkR', '1.5');
@@ -219,11 +219,13 @@ describe('what only an AD4M node knows', () => {
   });
   it('reads a public address as the executor is reached at it, and offers its setup guide', () => {
     const port = createAd4mHostingAdmin({ runtime: stubRuntime() });
-    expect(port.publicEndpoint!('wss://host.example:12001/api/v1/ws')).toEqual({
+    // Both are required members of the port: the shell has no branch for a node without them.
+    expect(typeof port.checkReachable).toBe('function');
+    expect(port.publicEndpoint('wss://host.example:12001/api/v1/ws')).toEqual({
       https: 'https://host.example:12001',
       reach: 'public',
     });
-    expect(() => port.publicEndpoint!('https://host.example/proxy/')).toThrow(/api\/v1\/ws/);
+    expect(() => port.publicEndpoint('https://host.example/proxy/')).toThrow(/api\/v1\/ws/);
     expect(port.setupGuide!({ certificateSet: false, privateKeySet: false })).toMatch(/AD4M host over HTTPS and WSS/);
   });
 });

@@ -809,7 +809,9 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       return {
         step: view.step,
         host: hostName,
-        email: signInEmail() || view.email,
+        // The field is the truth while the email is being typed, even when cleared; the flow's
+        // after that.
+        email: view.step === 'email' ? signInEmail() : signInEmail() || view.email,
         problem: view.problem ? problemWords(view.problem, hostName, view.detail) : '',
         passwordReady: credential ? (view.step === 'create' ? credential.confirmed() : credential.entered()) : false,
       };

@@ -235,15 +235,14 @@ export interface HostingAdminPort {
   serverSettingsWrite?(config: ExecutorConfig, settings: HostingServerSettings): Record<string, unknown>;
   /**
    * The address a person typed, as this node is reached at it. Throws a reason a person can read for
-   * one it cannot be reached at, such as a non-HTTPS address or one with credentials in it. Absent
-   * with the next member: the node is not reached over the internet, and the shell offers no check.
+   * one it cannot be reached at, such as a non-HTTPS address or one with credentials in it.
    */
-  publicEndpoint?(input: string): HostingEndpoint;
+  publicEndpoint(input: string): HostingEndpoint;
   /**
    * Checks from here, sending no credential, that this node answers at `input` the way its clients
    * reach it. Rejects with what failed. This browser's view, not a check from the internet.
    */
-  checkReachable?(input: string, options: HostingProbeOptions): Promise<HostingEndpoint>;
+  checkReachable(input: string, options: HostingProbeOptions): Promise<HostingEndpoint>;
   /**
    * Instructions a person can paste to an AI agent to make this node reachable from the internet,
    * from facts that are never secrets. Absent: the backend has none to offer.

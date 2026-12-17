@@ -87,8 +87,12 @@ describe('HostingIndexClient', () => {
   });
 
   it('validates URLs', () => {
-    expect(validateIndexUrl('http://localhost:8080/')).toBe('http://localhost:8080');
+    expect(validateIndexUrl('https://example.com/')).toBe('https://example.com');
+    expect(validateIndexUrl('https://example.com')).toBe('https://example.com');
+    expect(() => validateIndexUrl('http://localhost:8080/')).toThrow();
     expect(() => validateIndexUrl('http://example.com')).toThrow();
+    expect(() => validateIndexUrl('https://example.com/api')).toThrow();
+    expect(() => validateIndexUrl('https://example.com/#x')).toThrow();
     expect(() => validateIndexUrl('https://u:p@example.com')).toThrow();
     expect(() => validateIndexUrl('https://example.com/?a=1')).toThrow();
   });

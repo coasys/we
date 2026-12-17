@@ -5,6 +5,7 @@
  */
 
 import type { HostingEndpoint } from '@we/backend-shared';
+import { hostingIndexProblem } from '@we/csp/hosting-index';
 
 import { BUILD_NETWORK, hostingIndexOf } from './network';
 
@@ -68,28 +69,11 @@ export class HostingIndexError extends Error {
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
-function isLoopback(host: string): boolean {
-  const h = host.replace(/^\[|\]$/g, '').toLowerCase();
-  return h === 'localhost' || h === '::1' || /^127\./.test(h);
-}
-
-/** Same rules as the CLI: https, or http only on loopback; no credentials/query/fragment. */
+/** The shared rule for a hosting index address (`@we/csp/hosting-index`), without the trailing slash. */
 export function validateIndexUrl(base: string): string {
-  let url: URL;
-  try {
-    url = new URL(base);
-  } catch {
-    throw new Error('invalid hosting index URL');
-  }
-  const ok =
-    (url.protocol === 'https:' || (url.protocol === 'http:' && isLoopback(url.hostname))) &&
-    url.hostname !== '' &&
-    url.username === '' &&
-    url.password === '' &&
-    url.search === '' &&
-    url.hash === '';
-  if (!ok) throw new Error(`hosting index URL must be https (http only on loopback): ${base}`);
-  return url.toString().replace(/\/+$/, '');
+  const problem = hostingIndexProblem(base);
+  if (problem) throw new Error(`invalid hosting index URL (${problem}): ${base}`);
+  return new URL(base.trim()).origin;
 }
 
 function record(value: unknown): Record<string, unknown> {

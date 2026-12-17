@@ -939,6 +939,22 @@ describe('baseStore, a host reached by its address', () => {
     expect(credential.read()).toBe('');
   });
 
+  it('shows an email cleared after Back as empty, the address it will submit', async () => {
+    const { h } = hostedHost();
+    const { store } = makeWithCredential(h);
+    await until(() => store.stage() === 'connect');
+    await store.pickListed(ADDRESS);
+    await until(() => store.hostedSignIn()?.step === 'email');
+    store.setSignInEmail('a@b.co');
+    store.submitEmail();
+    expect(store.hostedSignIn()?.step).toBe('password');
+    expect(store.hostedSignIn()?.email).toBe('a@b.co');
+    store.signInBack();
+    expect(store.hostedSignIn()?.step).toBe('email');
+    store.setSignInEmail('');
+    expect(store.hostedSignIn()?.email).toBe('');
+  });
+
   it('keeps the person on the password step after a wrong one, with words for it', async () => {
     const { h } = hostedHost();
     const { store, handedOff, credential } = makeWithCredential(h);

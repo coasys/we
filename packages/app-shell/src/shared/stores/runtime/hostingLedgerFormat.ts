@@ -23,7 +23,7 @@ function toNumber(v: unknown): number | null {
   return null;
 }
 
-/** `12.5` in `HOT` → `12.50 HOT`. Non-numbers come back as given; no unit, no unit shown. */
+/** `12.5` in `HF` → `12.50 HF`. Non-numbers come back as given; no unit, no unit shown. */
 export function formatAmount(amount: string | number, unit: string): string {
   const n = toNumber(amount);
   const text = n === null ? String(amount) : n.toFixed(2);
@@ -61,7 +61,7 @@ export function formatUnknown(v: unknown, indent = ''): string {
     .join('\n');
 }
 
-/** One history entry → `+1.00 HOT incoming · 2026-12-14 18:00`, or its readable lines. */
+/** One history entry → `+1.00 HF incoming · 2026-12-14 18:00`, or its readable lines. */
 export function formatHistoryEntry(entry: HostingLedgerEntry, unit: string): string {
   if (entry.amount === null) return formatUnknown(parse(entry.readable));
   const { direction } = entry;

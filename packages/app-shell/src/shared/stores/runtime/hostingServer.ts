@@ -274,7 +274,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
     const url = publicUrl.trim();
     await guarded(async (port, current) => {
       // Reject URL credentials before a resume intent can persist anything from this field.
-      if (url) port.hosting?.publicEndpoint?.(url);
+      if (url) port.hosting?.publicEndpoint(url);
       const host = deps.executorHost();
       if (!host?.restart) throw new Error('This app cannot restart the node.');
       const file = r.untrack(configFile) || (await readConfig(port)).file || '';

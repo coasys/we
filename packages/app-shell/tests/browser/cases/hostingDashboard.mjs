@@ -37,13 +37,13 @@ export async function check({ evaluate, measureText, screenshot, click, type }) 
   for (const t of [
     'tenant@example.org',
     '25.00 credits · Metered',
-    'Incoming total: 1.00 HOT (1 payment)',
+    'Incoming total: 1.00 HF (1 payment)',
     'Wallet & earnings',
     'Transfer out',
   ])
     if (!(await measureText(t))) problems.push(`${t} missing`);
   const unreviewed = await evaluate(() =>
-    [...document.querySelectorAll('we-button')].some((b) => b.textContent.trim() === 'Send HOT'),
+    [...document.querySelectorAll('we-button')].some((b) => b.textContent.trim() === 'Send HF'),
   );
   if (unreviewed) problems.push('send action is available without reviewing a transfer');
   await screenshot('harness-fixture-hosting-dashboard');

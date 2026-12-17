@@ -159,6 +159,9 @@ describe('what a deployment adds', () => {
     expect(sources(buildContentSecurityPolicy({ host: 'web' }), 'img-src')).not.toContain(
       'https://hosting.example.org',
     );
+    // The address rule is the app's: an index the client would refuse is refused here too.
+    for (const bad of ['https://hosting.example.org?region=eu', 'https://hosting.example.org/#x', 'https://u:p@h.org'])
+      expect(() => seedSources({ hostingIndex: { production: bad } })).toThrow(/hostingIndex/);
   });
 
   it('refuses a source that would allow everywhere, and says which', () => {

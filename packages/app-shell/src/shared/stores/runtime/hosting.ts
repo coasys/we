@@ -168,18 +168,6 @@ export interface HostingDeps {
 /** What a step that needs the ledger says on a node that has none. */
 export const NO_LEDGER = 'This node cannot charge for hosting: it has no ledger to join. It can still host for free.';
 
-/** What a reachability step says on a node that is not reached over the internet. */
-export const NO_PUBLIC_ADDRESS = 'This node is not reached over the internet, so there is no public address to check.';
-
-/** The node's public-address members, or the reason a reachability step cannot run without them. */
-function reachOf(port: HostingAdminPort): Required<Pick<HostingAdminPort, 'publicEndpoint' | 'checkReachable'>> {
-  if (!port.publicEndpoint || !port.checkReachable) throw new Error(NO_PUBLIC_ADDRESS);
-  return {
-    publicEndpoint: (input) => port.publicEndpoint!(input),
-    checkReachable: (input, options) => port.checkReachable!(input, options),
-  };
-}
-
 /** The node's ledger, or the reason a paid step cannot run without one. */
 function ledgerOf(port: HostingAdminPort): HostingLedgerPort {
   if (!port.ledger) throw new Error(NO_LEDGER);
@@ -500,7 +488,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         setReachabilityOutcome('checking');
         const attempt = ++probeGeneration;
         try {
-          const result = await reachOf(port).checkReachable(input, { timers: deps.timers });
+          const result = await port.checkReachable(input, { timers: deps.timers });
           if (!current() || attempt !== probeGeneration || publicUrl() !== input) return;
           setVerifiedUrl(input);
           setVerifiedReach(result.reach);
@@ -535,7 +523,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
                 description,
                 location,
               };
-        await index.updateUrl(account(), reachOf(port).publicEndpoint(publicUrl()), profile);
+        await index.updateUrl(account(), port.publicEndpoint(publicUrl()), profile);
         if (current())
           setProgress(
             'Public index profile saved. Verify the directory entry before inviting users. This does not certify routing.',
@@ -758,7 +746,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         setTransfer(null);
         const proposal = await ledgerOf(port).send(review.recipient, review.amount);
         if (current()) {
-          // The card shows what the wallet answers now; the proposal lands on it when it completes.
+          // The card shows what the wallet answers now. Nothing refreshes it when the proposal
+          // completes, so the message below says to reopen Settings.
           try {
             await readWallet(ledgerOf(port), current);
           } catch {
@@ -767,7 +756,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         }
         if (current())
           setProgress(
-            `Transfer proposed (${proposal}). It completes when the recipient's node accepts it; the wallet updates as it does.`,
+            `Transfer proposed (${proposal}). It completes when the recipient's node accepts it. Reopen Settings after that to see your new balance.`,
           );
       }),
   };

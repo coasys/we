@@ -5007,7 +5007,7 @@ const hostingSettings = (
       networkHash: joined ? 'uhC0kExampleUnytNetworkHash' : null,
       networkSeed: 'unyt-mainnet',
       joined,
-      balance: joined ? { amount: '12.50', unit: null, readable: '12.50 HOT' } : null,
+      balance: joined ? { amount: '12.50', unit: null, readable: '12.50 HF' } : null,
       installError: null,
       balanceError: null,
     },
@@ -5031,8 +5031,8 @@ const hostingSettings = (
     ),
     hostingTransferReview: '',
     hostingUsers: joined || free ? HOSTING_FIXTURE_USERS.map((u) => ({ ...u, freeAccess: free })) : [],
-    hostingWallet: joined ? 'Balance: 12.50 HOT' : 'No balance yet.',
-    hostingHistory: joined ? '+1.00 HOT incoming · 2026-12-14 18:05' : 'No transactions yet.',
+    hostingWallet: joined ? 'Balance: 12.50 HF' : 'No balance yet.',
+    hostingHistory: joined ? '+1.00 HF incoming · 2026-12-14 18:05' : 'No transactions yet.',
     hostingSetEnabled: (on: boolean) => {
       record('enabled')(on);
       setStep(on ? 'mode' : 'off');
@@ -5109,6 +5109,8 @@ const hostingBlocked = (legacyRefusal = true): Scenario => {
       );
     },
     explainRefusal: AD4M_HOSTING.explainRefusal,
+    publicEndpoint: AD4M_HOSTING.publicEndpoint,
+    checkReachable: AD4M_HOSTING.checkReachable,
     freeAccess: unexpected,
     setFreeAccess: unexpected,
     rates: unexpected,

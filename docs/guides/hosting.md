@@ -26,7 +26,7 @@ remote servers, and hosted users do not get this operator area.
      **Advanced** and requires typing **REPLACE**: it destroys the other network's local source
      chain and wallet history.
    - **Prices:** review the metered operation/model rates, save suggested defaults or edit them.
-   - **Dashboard:** hosted users, incoming HOT, wallet/history and confirmed transfer out.
+   - **Dashboard:** hosted users, incoming HF, wallet/history and confirmed transfer out.
 
 Completed decisions are collapsed with edit links. Existing joined nodes skip account/join setup;
 mode/prices confirmations are held in memory and reset on reconnect. Status errors stay inside their
@@ -80,19 +80,20 @@ join key uses `runtime.unytAgentKey` separately. An uninstalled ledger must not 
 Users come from `user.list`, not the authenticated tenant's `hosting.info`. Transfer out uses the
 admin-only `runtime.unytSendHot` after a review and typed **SEND**. A successful send only creates a
 proposal: the transfer stays pending until the recipient node accepts it, and the dashboard shows it
-as complete only after that acceptance.
+as complete only after that acceptance. Nothing refreshes the wallet when the recipient accepts, so the
+message after a send tells the operator to reopen Settings to see the new balance.
 
 ## Earnings and rates
 
 Incoming totals cover only the loaded history page, not lifetime hosting revenue. Only explicit
-incoming HOT is counted; gifts/refunds may be included. Receipts group by user only when the sender
-matches a known user wallet. Unknown directions and non-HOT amounts are excluded. Authoritative
+incoming HF is counted; gifts/refunds may be included. Receipts group by user only when the sender
+matches a known user wallet. Unknown directions and non-HF amounts are excluded. Authoritative
 lifetime revenue and a saved default payout address require follow-up executor support.
 
 The rate editor offers what the backend says it bills (`HostingAdminPort.meteredOperations`), and
 names amounts in the ledger's unit (`HostingLedgerPort.unit`); the shell names neither itself. On
 AD4M, the executor meters `link write` and individual AI model names: LLMs/embeddings per token,
-transcription per word. Suggested rates are 0 HOT per link, 0.01 per transcription word, 0.001 per
+transcription per word. Suggested rates are 0 HF per link, 0.01 per transcription word, 0.001 per
 embedding token and 0.05 per LLM token. They save only on request. The editor separately shows actual
 unsaved executor defaults (0.25 per link, zero per model). No arbitrary/unmetered operation editor.
 

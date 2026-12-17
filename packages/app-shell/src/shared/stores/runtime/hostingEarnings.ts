@@ -11,7 +11,7 @@ import { formatAmount } from './hostingLedgerFormat';
 export const RECENT_PAYMENTS = 5;
 
 export interface HostingEarnings {
-  /** `12.50 HOT`, in the ledger's unit. */
+  /** `12.50 HF`, in the ledger's unit. */
   total: string;
   /** Incoming entries counted. */
   count: number;

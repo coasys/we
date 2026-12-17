@@ -1,3 +1,5 @@
+import { hostingIndexProblem } from './hostingIndex.js';
+
 /**
  * The Content-Security-Policy WE serves, for every host, from one place.
  *
@@ -138,12 +140,9 @@ export function seedSources(seed = {}) {
   // The hosts' pictures in the host choice come from the index that lists them, for every network
   // the seed names one for.
   for (const url of Object.values(seed.hostingIndex ?? {})) {
-    if (typeof url !== 'string' || !url.startsWith('https://')) continue;
-    try {
-      sources.images.push(new URL(url).origin);
-    } catch {
-      problems.push(`hostingIndex: "${url}" is not a URL`);
-    }
+    const problem = hostingIndexProblem(url);
+    if (problem) problems.push(`hostingIndex: "${url}" is not a hosting index address: ${problem}`);
+    else sources.images.push(new URL(url.trim()).origin);
   }
 
   if (problems.length) throw new Error(`[we] the seed's content sources are invalid:\n  ${problems.join('\n  ')}`);

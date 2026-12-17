@@ -29,4 +29,23 @@ describe('the reachability step', () => {
     expect(schema).not.toContain('ad4m-executor');
     expect(schema).not.toContain('--tls-cert');
   });
+
+  it('clears the Copied tick when a copy starts, and sets it to what the copy answered', () => {
+    const find = (node: unknown): Record<string, unknown> | undefined => {
+      if (Array.isArray(node)) return node.map(find).find(Boolean);
+      if (node === null || typeof node !== 'object') return undefined;
+      const record = node as Record<string, unknown>;
+      const click = record.onClick;
+      if (Array.isArray(click) && JSON.stringify(click).includes('hostingCopyAgentInstructions')) return record;
+      return Object.values(record).map(find).find(Boolean);
+    };
+    const button = find(hostingReachabilityStep);
+    expect(button?.onClick).toEqual([
+      { $setLocal: 'hostingCopied', value: false },
+      expect.objectContaining({
+        $invoke: 'weApp.runtime.hostingCopyAgentInstructions',
+        onSuccess: [{ $setLocal: 'hostingCopied', value: { $: 'result' } }],
+      }),
+    ]);
+  });
 });

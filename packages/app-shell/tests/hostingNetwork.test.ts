@@ -30,6 +30,25 @@ describe('the hosting index of each network', () => {
     expect(hostingIndexOf('production', null)).toBeNull();
   });
 
+  it('is none for an address the shared rule rejects, so the shell still starts', async () => {
+    for (const bad of [
+      'https://hosting.example.org?region=eu',
+      'https://hosting.example.org/#x',
+      'https://u:p@hosting.example.org',
+      'https://hosting.example.org/api',
+      'http://hosting.example.org',
+    ]) {
+      expect(hostingIndexOf('production', { hostingIndex: { production: bad } })).toBeNull();
+    }
+    expect(hostingIndexOf('production', { hostingIndex: { production: `${PRODUCTION}/` } })).toBe(`${PRODUCTION}/`);
+    vi.resetModules();
+    vi.stubGlobal('__WE_NETWORK__', 'production');
+    const { provideSeed: provide } = await import('../src/shared/seedRegistry');
+    provide({ hostingIndex: { production: 'https://hosting.example.org?region=eu' } } as WeSeedFile);
+    const { HostingIndexClient } = await import('../src/shared/hosting/indexClient');
+    expect(new HostingIndexClient({ fetch: vi.fn() }).baseUrl).toBe('');
+  });
+
   it("takes the unit of the index's prices from the seed, and none where it names none", () => {
     expect(hostingIndexUnit({ hostingIndexUnit: 'HF' })).toBe('HF');
     expect(hostingIndexUnit({})).toBe('');

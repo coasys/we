@@ -16,7 +16,7 @@ export interface HostingRateRow {
   /** The rate in effect now: saved, else what the node bills unsaved. */
   effective: number;
   suggested: number;
-  /** Shown price text, in the ledger's unit: `0.05 HOT per token`, marked when unsaved. */
+  /** Shown price text, in the ledger's unit: `0.05 HF per token`, marked when unsaved. */
   summary: string;
 }
 

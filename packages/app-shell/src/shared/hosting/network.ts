@@ -9,6 +9,8 @@
  * app whose seed names none lists no hosts and offers no listing. The unit its prices are in is the
  * seed's too (`hostingIndexUnit`).
  */
+import { hostingIndexProblem } from '@we/csp/hosting-index';
+
 import type { WeSeedFile } from '../../types/seed';
 import { getSeed } from '../seedRegistry';
 
@@ -35,13 +37,17 @@ function seedOrNothing(): Pick<WeSeedFile, 'hostingIndex' | 'hostingIndexUnit'> 
   }
 }
 
-/** The hosting index the seed names for a network, or null when it names none. */
+/**
+ * The hosting index the seed names for a network, or null when it names none, or when what it names
+ * is not a valid address (`hostingIndexProblem`, the rule the seed check applies too). A rejected
+ * setting then reads as no index: the host choice lists no hosts and the shell still opens.
+ */
 export function hostingIndexOf(
   network: BuildNetwork,
   seed: Pick<WeSeedFile, 'hostingIndex'> | null = seedOrNothing(),
 ): string | null {
   const url = seed?.hostingIndex?.[network];
-  return typeof url === 'string' && url.trim() ? url.trim() : null;
+  return typeof url === 'string' && url.trim() && hostingIndexProblem(url) === null ? url.trim() : null;
 }
 
 /** The unit the seed says the hosting index prices in, or empty when it names none. */
