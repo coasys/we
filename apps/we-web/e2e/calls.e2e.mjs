@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 import * as h from '@we/e2e';
 
-import { createSpace, dismissNamePrompt, inTheCall, openSpace } from './steps/space.mjs';
+import { createSpace, dismissNamePrompt, inTheCall, openCalls, openSpace } from './steps/space.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -42,6 +42,8 @@ const liveCallRow = (page) =>
  */
 async function untilLiveCallRow(page, timeout = 60_000) {
   try {
+    // The tree starts with every row closed: the call's row is under Calls.
+    await openCalls(page);
     await liveCallRow(page).waitFor({ timeout });
   } catch (error) {
     const tree = await page
@@ -57,6 +59,7 @@ async function untilLiveCallRow(page, timeout = 60_000) {
 
 /** Join the call running in the open space: its Live row opens the call's page, which has the way in. */
 async function joinFromTree(page) {
+  await openCalls(page);
   await liveCallRow(page).click({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Join', exact: true }).first().click({ timeout: 30_000 });
 }
