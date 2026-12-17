@@ -274,8 +274,14 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // and for a macOS build without the keychain entitlement.
     // The same folder keeps the incept of an identity made here until its publish is confirmed.
     // This build's network: its own custody folder and its own names in the secret store.
-    let network = ad4m_custody::host::Network::parse(seed_runtime::NETWORK)
-        .expect("the generated seed_runtime::NETWORK names a network");
+    // `development`, `staging` or `production`; a value the pinned crate does not know stops here,
+    // naming it.
+    let network = ad4m_custody::host::Network::parse(seed_runtime::NETWORK).unwrap_or_else(|error| {
+        panic!(
+            "the generated seed_runtime::NETWORK ({:?}) is not a network the pinned ad4m-custody knows: {error:?}",
+            seed_runtime::NETWORK
+        )
+    });
     let custody_dir = ad4m_custody::host::custody_dir(&home, network);
     let custody = ad4m_custody::spawn(
         ad4m_custody::DesktopVault::new(

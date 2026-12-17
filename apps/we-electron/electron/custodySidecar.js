@@ -29,9 +29,9 @@ const EXIT_GRACE_MS = 3_000;
 export function custodySpawn({ binary, executorPort, network, credential, baseEnv }) {
   // The network picks the custody folder and the names in the secret store: no default, a sidecar
   // of the wrong one would keep a staging app's keys beside production's.
-  if (network !== 'staging' && network !== 'production') {
+  if (network !== 'development' && network !== 'staging' && network !== 'production') {
     throw new Error(
-      `[we] the custody sidecar needs the network, staging or production, not ${JSON.stringify(network)}`,
+      `[we] the custody sidecar needs the network, development, staging or production, not ${JSON.stringify(network)}`,
     );
   }
   if (typeof credential !== 'string' || !credential.trim() || /[\r\n]/.test(credential)) {

@@ -17,7 +17,7 @@ The Electron target (`@we/app-electron`) runs WE in a desktop window. Its main p
 main.js (main process)
  ├─ accounts registry ─► data path ─► executor child (executorProcess.js)
  │                                     └─ GET /health ─► ad4m-custody sidecar (custodySidecar.js)
- ├─ express on :9080 (renderer) + seed servers (embedded apps)
+ ├─ express on :9080/:9081/:9082 by network (renderer) + seed servers (embedded apps)
  ├─ BrowserWindow ─ preload.js ─ window.electron ─► IPC handlers (ipcSender.js)
  └─ identity window (we-identity:// scheme, own partition) ─► custody sidecar
 renderer: src/index.tsx ─ BaseBoot(desktopBaseHost) ─ electronPlatform + createLocalAd4mConnector(getPort, getToken)
