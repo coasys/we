@@ -8,7 +8,7 @@
  * The document is built from the design system's own declarations (the context the validator
  * reads), so it cannot drift from what a template is checked against. Its version is never written
  * by hand: {@link nextCoreCatalog} compares the new build with the committed document and steps the
- * version by what changed — an addition is minor, a removal or a changed type major — and refuses a
+ * version by what changed — an addition or a widened type is minor, a removal or any other changed type major — and refuses a
  * removal that was not deprecated in the committed document first. The generator writes the result
  * and the build-drift gate fails a design-system change committed without it.
  *
@@ -187,9 +187,17 @@ export interface CatalogChange {
   added: string[];
   removed: string[];
   changed: string[];
+  /** A type that now takes more than it did: an addition, since what was written before still fits. */
+  widened: string[];
   deprecated: string[];
   /** Removed without having been deprecated first: the build refuses these. */
   undeprecatedRemovals: string[];
+}
+
+/** Whether a prop's type takes everything it took before: `string` to `string|boolean` does. */
+function widens(was: string, now: string): boolean {
+  const takes = new Set(now.split('|'));
+  return was !== now && was.split('|').every((kind) => takes.has(kind));
 }
 
 export function catalogChange(before: CoreCatalog, after: CoreCatalog): CatalogChange {
@@ -197,7 +205,9 @@ export function catalogChange(before: CoreCatalog, after: CoreCatalog): CatalogC
   const now = promises(after);
   const added = [...now.keys()].filter((path) => !was.has(path));
   const removed = [...was.keys()].filter((path) => !now.has(path));
-  const changed = [...now.keys()].filter((path) => was.has(path) && was.get(path)?.sig !== now.get(path)?.sig);
+  const differs = [...now.keys()].filter((path) => was.has(path) && was.get(path)!.sig !== now.get(path)!.sig);
+  const widened = differs.filter((path) => widens(was.get(path)!.sig, now.get(path)!.sig));
+  const changed = differs.filter((path) => !widened.includes(path));
   const wasDeprecated = deprecatedIn(before);
   const isDeprecated = deprecatedIn(after);
   const subjectOf = (map: typeof now, path: string) => map.get(path)?.subject ?? path;
@@ -205,8 +215,9 @@ export function catalogChange(before: CoreCatalog, after: CoreCatalog): CatalogC
     (path) => isDeprecated(subjectOf(now, path)) && !wasDeprecated(subjectOf(now, path)),
   );
   const undeprecatedRemovals = removed.filter((path) => !wasDeprecated(subjectOf(was, path)));
-  const step = removed.length || changed.length ? 'major' : added.length || deprecated.length ? 'minor' : 'none';
-  return { step, added, removed, changed, deprecated, undeprecatedRemovals };
+  const step =
+    removed.length || changed.length ? 'major' : added.length || widened.length || deprecated.length ? 'minor' : 'none';
+  return { step, added, removed, changed, widened, deprecated, undeprecatedRemovals };
 }
 
 function stepVersion(version: string, step: CatalogChange['step']): string {

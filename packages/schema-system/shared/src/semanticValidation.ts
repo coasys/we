@@ -236,7 +236,8 @@ function suggest(name: string, knownNames: Iterable<string>): string | undefined
 // in @we/design-types). Every other layer key is a token/CSS string.
 export const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
   wrap: 'boolean',
-  containerUnits: 'boolean',
+  // On or off. Listed as a string before it was listed at all, so a string is still taken.
+  containerUnits: 'string|boolean',
   opacity: 'number',
   bgImageOpacity: 'number',
   zIndex: 'string|number',
@@ -2353,11 +2354,7 @@ function checkProps(
       if (expectedCategory && expectedCategory !== 'unknown') {
         const actualType = typeof propValue;
         if (actualType === 'string' || actualType === 'boolean' || actualType === 'number') {
-          const allowed =
-            expectedCategory === 'string|number'
-              ? actualType === 'string' || actualType === 'number'
-              : actualType === expectedCategory;
-          if (!allowed) {
+          if (!expectedCategory.split('|').includes(actualType)) {
             errors.push({
               path: propPath,
               message: `Prop "${propName}" on "${componentType}" expects ${expectedCategory}, got ${actualType}`,

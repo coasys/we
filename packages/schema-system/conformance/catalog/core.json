@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "2.0.0",
+  "version": "1.8.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -380,7 +380,7 @@
         "record": { "type": "string" },
         "saveLabel": { "type": "string" },
         "title": { "type": "string" },
-        "values": { "type": "string" }
+        "values": { "type": "unknown" }
       }
     },
     "Row": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
@@ -1216,7 +1216,7 @@
       "alignSelf": "string",
       "aspectRatio": "string",
       "bottom": "string",
-      "containerUnits": "boolean",
+      "containerUnits": "string|boolean",
       "display": "string",
       "flex": "string",
       "flexShrink": "string",
