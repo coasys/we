@@ -15,6 +15,7 @@ import { projectManagementShapes } from '@we/template-cartridges';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  addAgents,
   type AgentRelationDeps,
   agentRelationsOf,
   type Person,
@@ -86,9 +87,31 @@ describe('which relations hold agents', () => {
   });
 });
 
-function fixture(proposal: InterpretationProposal, people: Person[] = PEOPLE) {
+describe('a plain link is not a relation of agents', () => {
+  const link = (isCollection: boolean): EntityManifestEntry[] => [
+    {
+      name: 'Bookmark',
+      targetClass: 'x://Bookmark',
+      properties: [{ name: 'url', predicate: 'x://url', type: 'uri', isCollection, required: false, writable: true }],
+    },
+  ];
+
+  it('a single-valued URI property of a foreign shape keeps its staged URL on Keep', () => {
+    expect(agentRelationsOf(link(false), 'Bookmark')).toEqual([]);
+  });
+
+  it('a many-valued one with no class is still a bag of agents', () => {
+    expect(agentRelationsOf(link(true), 'Bookmark')).toEqual(['url']);
+  });
+});
+
+function fixture(
+  proposal: InterpretationProposal,
+  people: Person[] | null = PEOPLE,
+  rejects: (relation?: string) => boolean = () => true,
+) {
   const added: string[][] = [];
-  const reject = vi.fn(() => Promise.resolve(true));
+  const reject = vi.fn((_dataset: unknown, _id: string, relation?: string) => Promise.resolve(rejects(relation)));
   const port = { proposals: () => Promise.resolve([proposal]), reject };
   const deps: AgentRelationDeps = {
     people: () => people,
@@ -141,6 +164,37 @@ describe('keeping a suggestion that names people', () => {
     expect(named.reject).not.toHaveBeenCalled();
   });
 
+  it('writes nothing, and drops nothing, for a space whose members it cannot read', async () => {
+    const { port, deps, added, reject } = fixture(
+      { id: 'w1', kind: 'update', entity: 'WorkItem', values: { owners: 'Alice' } },
+      null,
+    );
+    await expect(settleNamedPeople(dataset, 'w1', undefined, port as never, deps)).rejects.toThrow(/members/);
+    expect(reject).not.toHaveBeenCalled();
+    expect(added).toEqual([]);
+  });
+
+  it('writes no owner for a suggestion somebody else already settled', async () => {
+    const { port, deps, added } = fixture(
+      { id: 'w1', kind: 'update', entity: 'WorkItem', values: { owners: 'Alice' } },
+      PEOPLE,
+      () => false,
+    );
+    expect(await settleNamedPeople(dataset, 'w1', 'owners', port as never, deps)).toBeUndefined();
+    expect(added).toEqual([]);
+  });
+
+  it('writes only the relations it settled itself when another was settled by somebody else', async () => {
+    const { port, deps, added } = fixture(
+      { id: 'w1', kind: 'update', entity: 'WorkItem', values: { owners: 'Alice', participants: 'Bob' } },
+      PEOPLE,
+      (relation) => relation === 'participants',
+    );
+    const settled = await settleNamedPeople(dataset, 'w1', undefined, port as never, deps);
+    await settled!.after();
+    expect(added).toEqual([['WorkItem', 'w1', 'participants', BOB.did]]);
+  });
+
   it('does not write onto a record that does not exist until it is kept, when one relation alone is kept', async () => {
     const { port, deps, added } = fixture({
       id: 'w1',
@@ -183,5 +237,43 @@ describe('the picker’s write', () => {
     expect(await owners()).toEqual([BOB.did]);
     await edit([]);
     expect(await owners()).toEqual([]);
+  });
+});
+
+describe('adding the members a name stands for', () => {
+  it('keeps a member another write put there between the read and the add', async () => {
+    const ME = 'did:test:me';
+    const ports = createInMemoryBackendPorts(
+      { selfId: () => ME },
+      { agent: { id: ME, unlocked: true }, datasets: [{ id: 'ds-pm', name: 'PM' }] },
+    );
+    for (const shape of projectManagementShapes)
+      ports.schemas.declare(shape.manifest as EntityManifest, { moduleId: 'project-management' });
+    const dataset = (await ports.lifecycle.get('ds-pm'))!.handle;
+    type Item = { owners?: string[] };
+    const WorkItem = getEntityForDataset('WorkItem', dataset) as unknown as {
+      create(d: unknown, data: Record<string, unknown>): Promise<{ id: string }>;
+      findOne(d: unknown, q: { where: { id: string } }): Promise<Item | null>;
+      addRelation(d: unknown, id: string, relation: string, target: string): Promise<unknown>;
+    };
+    const made = await WorkItem.create(dataset, { title: 'Ship it' });
+    // The read finds nobody; the picker then puts Bob on before the add lands.
+    const stale = {
+      findOne: async (d: never, q: { where: { id: string } }) => {
+        const before = await WorkItem.findOne(d, q);
+        await WorkItem.addRelation(d, made.id, 'owners', BOB.did);
+        return before as Record<string, unknown> | null;
+      },
+      addRelation: (...args: Parameters<typeof WorkItem.addRelation>) => WorkItem.addRelation(...args),
+    };
+    await addAgents(stale, dataset as never, made.id, 'owners', [ALICE.did, ALICE.did]);
+    const owners = (await WorkItem.findOne(dataset, { where: { id: made.id } }))?.owners ?? [];
+    expect([...owners].sort()).toEqual([ALICE.did, BOB.did].sort());
+  });
+
+  it('throws where the record is gone', async () => {
+    const holder = { findOne: () => Promise.resolve(null), addRelation: vi.fn() };
+    await expect(addAgents(holder, {} as never, 'w9', 'owners', [ALICE.did])).rejects.toThrow(/gone/);
+    expect(holder.addRelation).not.toHaveBeenCalled();
   });
 });

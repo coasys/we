@@ -59,23 +59,49 @@ export function resolveAgents(value: unknown, people: readonly Person[]): string
 }
 
 /**
- * The relations of an entity that hold agents: a relation naming no class and not read as whatever
- * it points at, which is how `target: ''` with `polymorphic: false` is declared.
+ * The relations of an entity that hold agents: a many-valued relation naming no class and not read as
+ * whatever it points at, which is how `target: ''` with `polymorphic: false` is declared. A
+ * single-valued URI property (a foreign shape's `url`) holds one value, not a bag of members, so it
+ * keeps what was staged.
  */
 export function agentRelationsOf(entries: readonly EntityManifestEntry[], entity: string): string[] {
   const entry = entries.find((e) => e.name === entity);
   return (entry?.properties ?? [])
-    .filter((p) => p.type === 'uri' && !p.relatedEntity && !p.polymorphic && !p.reverse)
+    .filter((p) => p.type === 'uri' && p.isCollection && !p.relatedEntity && !p.polymorphic && !p.reverse)
     .map((p) => p.name);
 }
 
 export interface AgentRelationDeps {
-  /** The members of the space on screen. */
-  people: () => Person[];
-  /** The declared entities of the space on screen. */
-  entities: () => readonly EntityManifestEntry[];
+  /** The members of this dataset, or `null` where the host cannot read them (it is not the space on screen). */
+  people: (dataset: DatasetHandle) => Person[] | null;
+  /** The declared entities of this dataset. */
+  entities: (dataset: DatasetHandle) => readonly EntityManifestEntry[];
   /** Put these DIDs on a record's relation, leaving what it holds. Throws where the record is gone. */
   add: (dataset: DatasetHandle, entity: string, id: string, relation: string, dids: string[]) => Promise<void>;
+}
+
+/** What the record's entity class does for an addition: read the record, and link one more member. */
+interface RelationHolder {
+  findOne(dataset: DatasetHandle, query: { where: { id: string } }): Promise<Record<string, unknown> | null>;
+  addRelation(dataset: DatasetHandle, id: string, relation: string, target: string): Promise<unknown>;
+}
+
+/**
+ * Link these DIDs onto a record's relation, each one as its own link and only those it does not hold.
+ * A link is added, never the whole list written back, so a member another write put there between the
+ * read and this write stays. Throws where the record is gone.
+ */
+export async function addAgents(
+  holder: RelationHolder,
+  dataset: DatasetHandle,
+  id: string,
+  relation: string,
+  dids: readonly string[],
+): Promise<void> {
+  const record = await holder.findOne(dataset, { where: { id } });
+  if (!record) throw new Error(`${id} is gone: its people were not written.`);
+  const held = Array.isArray(record[relation]) ? (record[relation] as string[]) : [];
+  for (const did of new Set(dids)) if (!held.includes(did)) await holder.addRelation(dataset, id, relation, did);
 }
 
 export interface SettledPeople {
@@ -103,14 +129,20 @@ export async function settleNamedPeople(
   const proposal = (await port.proposals(dataset)).find((p) => p.id === id);
   if (!proposal?.entity) return undefined;
   const entity = proposal.entity;
-  const relations = agentRelationsOf(deps.entities(), entity).filter(
+  const relations = agentRelationsOf(deps.entities(dataset), entity).filter(
     (name) => name in proposal.values && (property === undefined || property === name),
   );
   if (!relations.length) return undefined;
 
-  const people = deps.people();
-  const resolved = relations.map((name) => [name, resolveAgents(proposal.values[name], people)] as const);
-  for (const name of relations) await port.reject(dataset, id, name);
+  // The roster is the suggestion's own space's. Where the host cannot read it, nothing is dropped: a
+  // name settled against another space's members could put the wrong person on this record.
+  const people = deps.people(dataset);
+  if (!people) throw new Error('The members of this suggestion’s space are not on screen: open that space to keep it.');
+  // Only a relation this call took off the suggestion is written: a `false` is somebody else's settlement.
+  const resolved: (readonly [string, string[]])[] = [];
+  for (const name of relations)
+    if (await port.reject(dataset, id, name)) resolved.push([name, resolveAgents(proposal.values[name], people)]);
+  if (!resolved.length) return undefined;
 
   return {
     only: property !== undefined || Object.keys(proposal.values).every((name) => relations.includes(name)),

@@ -50,13 +50,15 @@ are (`target: ''`, not polymorphic), and a value is the DID `identity.memberDids
   (`agentRelationPicker` in `@we/template-kit`): the space's human members once each, "(you)" on the viewer,
   no bot, a tick on whoever has it, and a search box. Pressing a member adds or removes their DID with
   `record.update`, which writes the whole list. A person who has left the space and still holds the item stays
-  in the menu, ticked, so they can be taken off.
+  in the menu, ticked, so they can be taken off, as does a member whose profile has not arrived yet ("Someone").
 - **Interpretation.** The AI is asked for the name as the transcript gives it ("Alice"; a first name is
   enough), never a group or a bot, and nothing when nobody was named. It is not handed the members' DIDs (the
   executor takes `{ speaker, text }` turns and nothing else), so the host resolves the names when a person
   keeps the suggestion (`@we/app-shell`, `interpretation/agentRelations.ts`): a name is the whole name or the
   first name of exactly one human member, ignoring case. A bot, a name nobody has and a name two members share
-  are dropped, and the DIDs of the rest are written in place of the staged names.
+  are dropped, and the DIDs of the rest are added, one link each, in place of the staged names. The members
+  are those of the suggestion's own space: a suggestion kept after the person has moved to another space is
+  refused, and nothing is dropped. A single-valued URI property keeps its staged value.
 - Why not the `Involvement` records: a bundle cannot ship `InvolvementType` kinds (only a starter's records
   do), interpretation writes the fields and relations of a record and cannot propose an `Involvement`, and the
   board and backlog filters would need a second query and a join per card.

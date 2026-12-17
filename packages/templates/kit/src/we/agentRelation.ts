@@ -18,7 +18,8 @@ export interface AgentRelationPickerOptions {
  * the viewer marked "(you)", the ticked ones those the relation holds.
  *
  * A bot (a profile with `kind: 'bot'`) is never offered. Somebody the relation holds who is no longer
- * a member is still listed, ticked, so the pick can take them off again; a DID with no profile is
+ * a member, or a member whose profile has not arrived, is still listed, ticked, so the pick can take
+ * them off again; a DID with no profile is
  * "Someone", never the DID. Members are listed once because `identity.memberDids` is one DID per
  * person.
  */
@@ -26,7 +27,7 @@ const agentRelationItems = (held: string): string => {
   const entry = (person: string, checked: string): string =>
     `{ type: 'toggle', id: ${person}.did, label: (${person}.name ? ${person}.name : 'Someone') + (${person}.did in identity.ownDids ? ' (you)' : ''), checked: ${checked}, avatar: { image: ${person}.avatar, hash: ${person}.did, tone: '' } }`;
   const members = `${MEMBERS}.filter(m, m.kind != 'bot').map(m, ${entry('m', `m.did in ${held}`)})`;
-  const gone = `${held}.filter(d, !(d in identity.memberDids) && find(identity.profiles, { did: d }).kind != 'bot').map(d, ${entry('(find(identity.profiles, { did: d }) ?? { did: d })', 'true')})`;
+  const gone = `${held}.filter(d, !(d in ${MEMBERS}.map(m, m.did)) && find(identity.profiles, { did: d }).kind != 'bot').map(d, ${entry('(find(identity.profiles, { did: d }) ?? { did: d })', 'true')})`;
   return `sortBy(concat(${members}, ${gone}), 'label')`;
 };
 

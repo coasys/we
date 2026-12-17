@@ -48,6 +48,20 @@ describe('agentRelationPicker', () => {
     expect(rows.some((row) => row.id === HEX)).toBe(false);
   });
 
+  it('keeps a held member whose profile has not arrived, as "Someone", so the pick can take them off', () => {
+    const NEW = 'did:new';
+    const early = { ...identity, memberDids: [ME, ANN, NEW] };
+    const rows = run((props.items as { $: string }).$, { identity: early, item: { id: 'w1', owners: [NEW] } }) as {
+      id: string;
+      label: string;
+      checked: boolean;
+    }[];
+    expect(rows.filter((row) => row.id === NEW)).toEqual([
+      expect.objectContaining({ label: 'Someone', checked: true }),
+    ]);
+    expect(rows.filter((row) => row.id === ANN)).toHaveLength(1);
+  });
+
   it('writes the whole list through record.update: a ticked entry comes off, an unticked one goes on', () => {
     expect(props.onSelect.$invoke).toBe('record.update');
     const [entity, id, fields] = props.onSelect.args as [string, { $: string }, { owners: { $: string } }];

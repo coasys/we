@@ -208,7 +208,7 @@ staged as a suggestion, and context described as a query. They are not workaroun
 
 ## When a relation holds people
 
-A relation declared `target: ''` with `polymorphic: false` holds **agents**: member DIDs, the bag
+A many-valued relation declared `target: ''` with `polymorphic: false` holds **agents**: member DIDs, the bag
 `WeNode.participants` and `mentions` are, and what a bundle's `owners` and `assignees` use. The runner and
 `record.update` write it as a list of ids, like any relation.
 
@@ -220,7 +220,10 @@ A relation declared `target: ''` with `polymorphic: false` holds **agents**: mem
   the model can only stage the name it heard, and a name stored where a DID belongs reads back as nobody. The host
   resolves it when a person keeps the suggestion (`@we/app-shell`, `interpretation/agentRelations.ts`): the whole
   name or the first name of exactly one human member, ignoring case. A bot, no match and an ambiguous match are
-  dropped, never guessed, and the staged names are rejected before the DIDs are written. Keeping one relation of
+  dropped, never guessed. The roster is that of the suggestion's own space (a call kept from another space is
+  refused and nothing is dropped). Each relation is rejected first, and its DIDs are added, one link each, only if
+  that rejection succeeded, so a suggestion somebody else settled writes nothing. A single-valued URI property is
+  not a bag of agents and keeps its staged value. Keeping one relation of
   a _new_ record on its own writes nobody (the record does not exist yet), and the adapter shows one value of a
   many-valued relation in a suggestion.
 - **What handing the model the roster would need.** A field on the executor's one-shot request for the members
