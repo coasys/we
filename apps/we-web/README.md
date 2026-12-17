@@ -71,12 +71,13 @@ balance is zero, or when the host refused a call for credits.
 `src/platform/` holds the `BaseHost` for each device this page runs on; the desktop shells render the
 same `BaseBoot` from their own entries with the shell's `desktopBaseHost`:
 
-| File                                                        | Host                    | Identity                | Places                                              |
-| ----------------------------------------------------------- | ----------------------- | ----------------------- | --------------------------------------------------- |
-| `webBaseHost.ts`                                            | A browser               | none                    | the hosts signed in to, by address (email sign-in)  |
-| `phoneBaseHost.ts`                                          | The phone app's WebView | the `DeviceKey` plugin  | the hosts the person added (key login)              |
-| `chooseBaseHost.ts`                                         | Picks one of the two    | by the plugin answering |                                                     |
-| `packages/app-shell/src/shared/platform/desktopBaseHost.ts` | Electron and Tauri      | the custody service     | this computer, and the account's servers (Electron) |
+| File                                                        | Host                    | Identity                                       | Places                                              |
+| ----------------------------------------------------------- | ----------------------- | ---------------------------------------------- | --------------------------------------------------- |
+| `webBaseHost.ts`                                            | A browser, not linked   | none (`browserBaseHost.ts` says how to link)   | the hosts signed in to, by address (email sign-in)  |
+| `browserBaseHost.ts`                                        | A browser, linked       | its device key (`@coasys/browser-custody`)     | the hosts the person added (key login)              |
+| `phoneBaseHost.ts`                                          | The phone app's WebView | the `DeviceKey` plugin                         | the hosts the person added (key login)              |
+| `chooseBaseHost.ts`                                         | Picks one of the three  | by the key answering, and whether it is linked |                                                     |
+| `packages/app-shell/src/shared/platform/desktopBaseHost.ts` | Electron and Tauri      | the custody service                            | this computer, and the account's servers (Electron) |
 
 **The desktop's remote servers** are listed where the shell keeps them (Electron; Tauri keeps none).
 Picking a row records it with the shell (a server's address, or none for this computer), and resuming
@@ -84,6 +85,31 @@ records nothing, so a server chosen in Settings survives the reload. A row picke
 recorded when it is handed off later. Every row has the one connector: it brings this computer's
 executor up, then signs in to the recorded server with this computer's device key. A server that will
 not let this computer in leaves the session on this computer, and Settings → Devices says why.
+
+### Linking a browser
+
+A browser is always a **linked device** of an identity made in the Coasys app on a phone or a
+computer: it makes none, restores none and keeps no master key. Its device key is
+`@coasys/browser-custody` (a wasm module, its seeds sealed in this origin's IndexedDB, so it needs https
+or `localhost`), loaded lazily by `src/platform/browserDeviceKey.ts` only where the phone's native
+plugin is absent. The first run of an unlinked browser says to make the identity in the app and link
+this browser from there; its "Link this browser" door opens `/link/`.
+
+`/link/` (`link/`, built apart from the app by `scripts/build-link.mjs` under its own policy: the
+identity window's, plus `'wasm-unsafe-eval'` and the identity store's origin) is the shared identity
+window (`@we/identity-window`) over a browser transport (`link/transport.ts`) for the join only: paste
+the offer link or scan its code with the camera (where the browser has `BarcodeDetector`), name this
+browser, check the match code, wait to be let in. The join itself is `@we/identity-window/join`,
+shared with the phone's transport. Once linked, `chooseHost` picks `linkedBrowserHost`, and the host
+directory and "Add a host by address" log in with the key (`deviceKeyConnector.ts`). A host that does
+not know the identity yet answers `not-known`, which the page says in plain words. Email sign-in
+stays for a browser that is not linked.
+
+The identity store comes from the build's network (`scripts/seed-vite.mjs`, `identityStore`): staging
+and dev use `https://store.ad4m.dev` with the key from the ad4m repository's `cli/mainnet_seed.json`;
+production uses `https://store.coasys.id`, whose keys are not in this repository, so a production
+build needs `AD4M_IDENTITY_STORE_KEYS` (comma-separated) or it links no browser and says so.
+`AD4M_IDENTITY_STORE_URL` names another store, and then its keys must be named too.
 
 ## How it Works
 

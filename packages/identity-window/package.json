@@ -10,6 +10,8 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./back": "./src/back.ts",
+    "./join": "./src/join.ts",
     "./vite": {
       "types": "./vite.d.ts",
       "import": "./vite.js"

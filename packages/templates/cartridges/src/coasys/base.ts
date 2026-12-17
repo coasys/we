@@ -13,7 +13,10 @@ import { COLLAPSED } from './lockup.ts';
  *   again". It used to be an error box and a quit.
  * - **first-run** — this device speaks for nobody yet: "Create new identity", "Link to another device",
  *   "Restore with recovery phrase", and, on a computer, "Skip for now" (a phone has no skip: it cannot sign in to a host without an identity): a phone makes an
- *   identity and keeps its master key, links to one, or restores one from the 12 words. A door a host
+ *   identity and keeps its master key, links to one, or restores one from the 12 words. A browser makes
+ *   and restores nothing: those doors are drawn closed and say to make the identity in the Coasys app on a
+ *   phone or computer, and its one open door, "Link this browser", opens the link page; "Skip for now"
+ *   keeps the email sign-in for a browser that is not linked. A door a host
  *   cannot open is drawn closed with its reason. Every door opens the host's own identity window — the
  *   only place the 12 words are ever shown or typed. A desktop whose account is not made yet, or is
  *   locked, draws "Create account" or "Sign in" in place of the three doors.
@@ -230,13 +233,15 @@ function door(
   name: 'make' | 'link' | 'words',
   icon: string,
   title: Words,
-  detail: string | { computer: string; phone: string },
+  detail: string | { computer: string; phone: string; browser?: string },
   action: string,
 ): SchemaNode {
   const open =
     typeof detail === 'string'
       ? `'${detail}'`
-      : `(weApp.start.hostKind == 'phone' ? '${detail.phone}' : '${detail.computer}')`;
+      : `(weApp.start.hostKind == 'phone' ? '${detail.phone}' : ${
+          detail.browser ? `weApp.start.hostKind == 'browser' ? '${detail.browser}' : ` : ''
+        }'${detail.computer}')`;
   return row({
     icon,
     title,
@@ -271,7 +276,7 @@ const firstRun = screen('base__first-run', [
         props: { color: 'text-muted' },
         children: [
           {
-            $: "weApp.start.signInFirst == 'create-account' ? 'First, create an account on this computer.' : weApp.start.signInFirst == 'sign-in' ? 'First, sign in to your account on this computer.' : weApp.start.hostKind == 'phone' ? 'No email or password needed.' : 'Choose how to start.'",
+            $: "weApp.start.signInFirst == 'create-account' ? 'First, create an account on this computer.' : weApp.start.signInFirst == 'sign-in' ? 'First, sign in to your account on this computer.' : weApp.start.hostKind == 'phone' ? 'No email or password needed.' : weApp.start.hostKind == 'browser' ? 'Make your identity in the Coasys app on your phone or computer, then link this browser from there.' : 'Choose how to start.'",
           },
         ],
       },
@@ -300,10 +305,11 @@ const firstRun = screen('base__first-run', [
             door(
               'link',
               'qr-code',
-              'Link to another device',
+              { $: "weApp.start.hostKind == 'browser' ? 'Link this browser' : 'Link to another device'" },
               {
                 computer: 'Show a code to scan on a device that has your master key.',
                 phone: 'Enter the code from a computer that has your master key.',
+                browser: 'Paste the link from the Coasys app on your phone or computer.',
               },
               'linkIdentity',
             ),
@@ -321,7 +327,9 @@ const firstRun = screen('base__first-run', [
         then: row({
           icon: 'arrow-right',
           title: 'Skip for now',
-          detail: 'Set up your identity later in Settings.',
+          detail: {
+            $: "weApp.start.hostKind == 'browser' ? 'Sign in with an email and password instead.' : 'Set up your identity later in Settings.'",
+          },
           onClick: { $invoke: 'weApp.start.startNow' },
         }),
       },

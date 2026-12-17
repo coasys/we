@@ -5,8 +5,8 @@
  *   node scripts/ad4m-pin.mjs [--commit] [--from <package.json | ->]
  *   node scripts/ad4m-pin.mjs --check-lockfile [<pnpm-lock.yaml>]
  *
- * The pin is the root `pnpm.overrides` entry for @coasys/ad4m, and it is
- * one of two kinds:
+ * The pin is the root `pnpm.overrides` entry for @coasys/ad4m (and @coasys/browser-custody, which
+ * moves with it), and it is one of two kinds:
  *
  * - **A snapshot**: `https://pkg.pr.new/coasys/ad4m/<package>@<commit>`, which ad4m publishes for
  *   every commit on `dev` and every pull request head. `dev` and feature branches pin these.
@@ -34,7 +34,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const PACKAGES = ['@coasys/ad4m'];
+/**
+ * The ad4m packages WE pins, all from the one commit: the SDK first (it is the one the pin is read
+ * from), then the browser's custody (`@coasys/browser-custody`, which ad4m publishes with the SDK at
+ * every commit and at the same version). `@coasys/ad4m-connect` is not a dependency of WE, so it has no pin.
+ */
+export const PACKAGES = ['@coasys/ad4m', '@coasys/browser-custody'];
 export const AD4M_REPO = 'coasys/ad4m';
 export const SNAPSHOT_BASE = `https://pkg.pr.new/${AD4M_REPO}/`;
 const REGISTRY = 'https://registry.npmjs.org';

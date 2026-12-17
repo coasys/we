@@ -369,6 +369,27 @@ export interface DeviceKeyPlugin {
   setSecure(options: { on: boolean }): Promise<Record<string, never>>;
 }
 
+/**
+ * What a device that only *links* to an identity has: the part of the plugin a browser's has too
+ * (`@coasys/browser-custody`). It keeps a device key and an enc key and no master key, so it joins
+ * an identity by an offer, signs a key login, and reads the identity and its devices. It never
+ * makes, restores or rotates an identity, and never takes, asks for or sends the master key: those
+ * calls are the {@link DeviceKeyPlugin}'s alone (the phone's), so TypeScript refuses a browser that
+ * reaches for one. Every {@link DeviceKeyPlugin} is a `LinkedDeviceKey`.
+ */
+export type LinkedDeviceKey = Pick<
+  DeviceKeyPlugin,
+  | 'pageReady'
+  | 'status'
+  | 'create'
+  | 'join'
+  | 'waitJoined'
+  | 'cancelJoin'
+  | 'signSession'
+  | 'identityStatus'
+  | 'devices'
+>;
+
 /** The part of Capacitor's native bridge this uses: present only inside the phone app. */
 interface NativeBridge {
   isPluginAvailable?(name: string): boolean;

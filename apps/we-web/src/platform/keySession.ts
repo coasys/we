@@ -16,13 +16,13 @@
  * Written over the few client calls it makes, rather than over `Ad4mClient`, so it can be tested
  * without an executor.
  */
-import type { DeviceKeyPlugin } from './deviceKey';
+import type { LinkedDeviceKey } from './deviceKey';
 
 /** The calls a key session makes on an executor: `client.agent`'s, by the same names. */
 export interface KeySessionAgent {
   sessionChallenge(): Promise<{ challenge: string; executor: string; expiresAt: number }>;
-  loginWithKey(proof: Awaited<ReturnType<DeviceKeyPlugin['signSession']>>, app: KeySessionApp): Promise<KeySession>;
-  renewSession(proof: Awaited<ReturnType<DeviceKeyPlugin['signSession']>>): Promise<{
+  loginWithKey(proof: Awaited<ReturnType<LinkedDeviceKey['signSession']>>, app: KeySessionApp): Promise<KeySession>;
+  renewSession(proof: Awaited<ReturnType<LinkedDeviceKey['signSession']>>): Promise<{
     token: string;
     expiresAt: number;
   }>;
@@ -61,7 +61,7 @@ export interface KeySession {
  * unauthenticated client's: a challenge and a login need no token.
  */
 export async function loginWithDeviceKey(
-  plugin: DeviceKeyPlugin,
+  plugin: LinkedDeviceKey,
   agent: KeySessionAgent,
   url: string,
   app: KeySessionApp,
@@ -107,7 +107,7 @@ export interface Renewal {
  * that it stops, and `onExpired` is told.
  */
 export function keepRenewed(options: {
-  plugin: DeviceKeyPlugin;
+  plugin: LinkedDeviceKey;
   agent: KeySessionAgent;
   url: string;
   session: KeySession;

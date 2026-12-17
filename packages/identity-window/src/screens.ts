@@ -240,7 +240,7 @@ export function spreadWords(pasted: string, at: number): Array<[number, string]>
 }
 
 /** What the device the window runs on is called on its screens. */
-export type DeviceNoun = 'computer' | 'phone';
+export type DeviceNoun = 'computer' | 'phone' | 'browser';
 
 /**
  * Whether the device's custody can revoke a key from a time the person picks. A phone's cannot: it
@@ -339,7 +339,10 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
     case 'enter-offer':
       return {
         title: `Link this ${noun}`,
-        lead: 'On your computer, go to Settings > Devices, choose Link a host or phone and scan the code it shows.',
+        lead:
+          noun === 'browser'
+            ? 'On the app on your phone or computer, go to Settings > Devices, choose Link a host or phone and copy the link it shows. Paste it here, or scan its code.'
+            : 'On your computer, go to Settings > Devices, choose Link a host or phone and scan the code it shows.',
       };
     case 'code-sent':
       return {

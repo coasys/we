@@ -3,7 +3,8 @@
  * pnpm bump:ad4m [dev | <commit> | #<ad4m PR> | <ad4m PR URL> | <version> | <npm tag> | staging]
  *                [--no-install | --lockfile-only] [--allow-older] [--if-newer] [--pr-body <file>]
  *
- * Moves WE's pin of @coasys/ad4m: the root `pnpm.overrides`, which decide
+ * Moves WE's pin of @coasys/ad4m and @coasys/browser-custody (the browser's device key, which ad4m
+ * publishes from the same commit): the root `pnpm.overrides`, which decide
  * what every workspace package installs. Nothing else declares a version (the packages say `*`), so
  * a bump is that and the lockfile — and the ad4m revs of the Rust manifests (the Tauri app's, and
  * the phone app's library, whose Cargo.lock moves too), which build ad4m's custody crates, the

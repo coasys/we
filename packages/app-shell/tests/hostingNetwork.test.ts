@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // Plain ESM shared by every app's Vite config: the plugin that defines `__WE_NETWORK__`.
-import { buildNetwork } from '../../../scripts/seed-vite.mjs';
+import { buildNetwork, identityStore } from '../../../scripts/seed-vite.mjs';
 import { HOSTING_INDEXES, hostingIndexOf, networkOf } from '../src/shared/hosting/network';
 
 afterEach(() => {
@@ -56,5 +56,44 @@ describe('WE_NETWORK, as the build reads it', () => {
 
   it('refuses any other value rather than guess', () => {
     expect(() => buildNetwork({ WE_NETWORK: 'mainnet' })).toThrow(/dev, staging or production/);
+  });
+});
+
+describe('the identity store of a build, which a browser links against', () => {
+  const STAGING = { url: 'https://store.ad4m.dev', keys: ['z6MkhPbF9K34GSKpCo9n7XVdAoCctP2Kw7SNJeRWLx7bu9Fj'] };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is the staging store for staging and dev builds', () => {
+    expect(identityStore({}, 'staging')).toEqual(STAGING);
+    expect(identityStore({}, 'dev')).toEqual(STAGING);
+  });
+
+  it('is none for a production build with no keys given, and says so', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(identityStore({}, 'production')).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('AD4M_IDENTITY_STORE_KEYS'));
+  });
+
+  it('takes production’s keys from the environment, for production’s own store', () => {
+    expect(identityStore({ AD4M_IDENTITY_STORE_KEYS: 'z6MkA, z6MkB' }, 'production')).toEqual({
+      url: 'https://store.coasys.id',
+      keys: ['z6MkA', 'z6MkB'],
+    });
+  });
+
+  it('never carries one store’s keys to another store named by the environment', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(identityStore({ AD4M_IDENTITY_STORE_URL: 'https://other.example/' }, 'staging')).toBeNull();
+    expect(warn).toHaveBeenCalled();
+    expect(
+      identityStore(
+        { AD4M_IDENTITY_STORE_URL: 'https://other.example/', AD4M_IDENTITY_STORE_KEYS: 'z6MkC' },
+        'staging',
+      ),
+    ).toEqual({
+      url: 'https://other.example',
+      keys: ['z6MkC'],
+    });
   });
 });

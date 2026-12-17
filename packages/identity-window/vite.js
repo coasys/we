@@ -17,6 +17,20 @@ import {
  */
 export const IDENTITY_CSP = readFileSync(resolve(import.meta.dirname, 'csp.txt'), 'utf8').trim();
 
+/**
+ * The policy of a window that runs WebAssembly and reaches one network origin: a browser's link page
+ * (`@coasys/browser-custody` is a wasm module and talks to the identity store). It is the default
+ * policy with `'wasm-unsafe-eval'` for scripts (WebAssembly only, never `eval`) and `origin` for
+ * `connect-src`, in place of the Tauri bridge a browser has none of.
+ */
+export function identityCspFor({ origin }) {
+  return IDENTITY_CSP.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'").replace(
+    /connect-src [^;]*/,
+    // 'self' is for the module's own `.wasm`: a fetch, which `connect-src` governs.
+    `connect-src 'self' ${origin}`,
+  );
+}
+
 /** The stylesheet the window imports for the app's theme; see {@link identityThemeCss}. */
 export const IDENTITY_THEME_MODULE = 'virtual:we-identity-theme.css';
 
@@ -152,7 +166,7 @@ export function identityBrand(brand) {
  * are drawn with, so the window is the same app. A dev server serves the page without the policy,
  * because Vite's dev client injects inline styles and a websocket the policy forbids.
  */
-export function identityWindowConfig({ root, outDir, theme, brand }) {
+export function identityWindowConfig({ root, outDir, theme, brand, csp = IDENTITY_CSP }) {
   let building = false;
   return {
     root,
@@ -187,7 +201,7 @@ export function identityWindowConfig({ root, outDir, theme, brand }) {
         transformIndexHtml: () => [
           {
             tag: 'meta',
-            attrs: { 'http-equiv': 'Content-Security-Policy', content: IDENTITY_CSP },
+            attrs: { 'http-equiv': 'Content-Security-Policy', content: csp },
             injectTo: 'head-prepend',
           },
         ],

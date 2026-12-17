@@ -13,6 +13,15 @@ export function seedBase(
 export function devFeatures(command: 'serve' | 'build', env?: Record<string, string | undefined>): boolean;
 /** The network a build is for: `WE_NETWORK`, `staging` when unset. Throws on any other value. */
 export function buildNetwork(env?: Record<string, string | undefined>): 'dev' | 'staging' | 'production';
+/** The identity store of each network: its URL and the keys that sign its heads (none for production here). */
+export const IDENTITY_STORES: Readonly<
+  Record<'dev' | 'staging' | 'production', Readonly<{ url: string; keys: readonly string[] }>>
+>;
+/** The identity store a browser of this build links through: its network's, or `AD4M_IDENTITY_STORE_URL`/`_KEYS`; `null` with no key. */
+export function identityStore(
+  env?: Record<string, string | undefined>,
+  network?: 'dev' | 'staging' | 'production',
+): { url: string; keys: string[] } | null;
 /** The same registry redirect, for esbuild (tsup). */
 export function weSeedEsbuild(): { name: string; setup(build: unknown): void };
 export function generatedRegistry(source: string, importer: string): string | null;

@@ -26,7 +26,7 @@ import {
 } from '@we/app-shell/shared';
 import { readCustody } from '@we/backend-ad4m';
 
-import type { DeviceKeyPlugin } from './deviceKey';
+import type { DeviceKeyPlugin, LinkedDeviceKey } from './deviceKey';
 import {
   createDeviceKeyConnector,
   type DeviceKeyConnectorDeps,
@@ -119,15 +119,26 @@ export function keyHostConnection(entry: BaseHostEntry): BaseConnection {
   };
 }
 
-export function phoneBaseHost(deps: PhoneHostDeps): BaseHost {
+/** What a host that signs in with a device key is built from: a phone's or a linked browser's. */
+export interface KeyHostDeps extends Omit<PhoneHostDeps, 'plugin'> {
+  plugin: LinkedDeviceKey;
+  kind: 'phone' | 'browser';
+  identity: BaseIdentitySource;
+}
+
+/**
+ * A base host whose one way in is the device key: the hosts the person added, the hosting index, and a
+ * key login to the one picked. The phone and a linked browser differ in their identity source and
+ * their `kind`, and in nothing else here.
+ */
+export function keyBaseHost(deps: KeyHostDeps): BaseHost {
   const hosts = deps.hosts ?? storedHosts;
-  const declined = deps.joinDeclined ?? joinDeclined;
   const nav = deps.nav ?? browserNav;
   const online = deps.online ?? (() => globalThis.navigator?.onLine ?? true);
   const makeKeyConnector = deps.keyConnector ?? createDeviceKeyConnector;
   return {
-    kind: 'phone',
-    identity: phoneIdentitySource(deps.plugin, nav, declined),
+    kind: deps.kind,
+    identity: deps.identity,
     hosts,
     hosted: {
       directory: () =>
@@ -155,4 +166,10 @@ export function phoneBaseHost(deps: PhoneHostDeps): BaseHost {
     isRefused: (error) => error instanceof KeyLoginRefused,
     online,
   };
+}
+
+export function phoneBaseHost(deps: PhoneHostDeps): BaseHost {
+  const nav = deps.nav ?? browserNav;
+  const declined = deps.joinDeclined ?? joinDeclined;
+  return keyBaseHost({ ...deps, kind: 'phone', identity: phoneIdentitySource(deps.plugin, nav, declined) });
 }

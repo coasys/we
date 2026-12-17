@@ -24,7 +24,9 @@ import type { BackendConnector, BackendInitResult } from '@we/app-shell/shared';
 import { capabilitiesFromToken, createAd4mBackendPorts } from '@we/backend-ad4m';
 import weSeed from '@we/seed-file';
 
-import { type DeviceKeyError, type DeviceKeyPlugin, deviceKeyPlugin } from './deviceKey';
+import { browserCustodyHost } from './browserCustody';
+import { isPhonePlugin } from './browserDeviceKey';
+import { type DeviceKeyError, deviceKeyPlugin, type LinkedDeviceKey } from './deviceKey';
 import { readKeyHost } from './keyHost';
 import { keepRenewed, type KeySessionApp, loginWithDeviceKey } from './keySession';
 import { browserNav, type PageNav, phoneCustodyHost } from './phoneCustody';
@@ -59,9 +61,16 @@ export interface KeySessionEnd {
   error?: unknown;
 }
 
-/** What the connector needs from the phone and the page; the tests pass their own. */
+/** What a device is called in the sentences about its key: the phone app's, or a browser's. */
+export type KeyDevice = 'phone' | 'browser';
+
+/** Which device a key is on: the phone's plugin has the master-key calls, a browser's has none. */
+export const deviceOf = (key: LinkedDeviceKey): KeyDevice => (isPhonePlugin(key) ? 'phone' : 'browser');
+
+/** What the connector needs from the phone (or the browser) and the page; the tests pass their own. */
 export interface DeviceKeyConnectorDeps {
-  plugin: () => DeviceKeyPlugin | null;
+  /** The device key: the phone's plugin, or the browser's once it is linked. */
+  plugin: () => LinkedDeviceKey | null;
   keyHost: () => string | null;
   /** What happens when the session ends by itself. By default, {@link startAgain}. */
   onSessionEnded?: (end: KeySessionEnd) => void;
@@ -186,8 +195,9 @@ export class KeyLoginUnreachable extends Error {
   constructor(
     readonly url: string,
     readonly cause: unknown,
+    device: KeyDevice = 'phone',
   ) {
-    super(`Can’t reach ${hostOf(url)}. Check that this phone is online, then try again. It stays signed in.`);
+    super(`Can’t reach ${hostOf(url)}. Check that this ${device} is online, then try again. It stays signed in.`);
     this.name = 'KeyLoginUnreachable';
   }
 }
@@ -223,7 +233,7 @@ function waitForOnline(ms: number): Promise<void> {
 export async function loginUntilReached<T>(
   login: () => Promise<T>,
   url: string,
-  options: { waitToRetry?: (ms: number) => Promise<void>; now?: () => number } = {},
+  options: { waitToRetry?: (ms: number) => Promise<void>; now?: () => number; device?: KeyDevice } = {},
 ): Promise<T> {
   const wait = options.waitToRetry ?? waitForOnline;
   const now = options.now ?? Date.now;
@@ -235,7 +245,7 @@ export async function loginUntilReached<T>(
     } catch (error) {
       if (!isUnreachable(error)) throw error;
       const left = UNREACHABLE_MS - (now() - started);
-      if (left <= 0) throw new KeyLoginUnreachable(url, error);
+      if (left <= 0) throw new KeyLoginUnreachable(url, error, options.device);
       console.warn(`[WE] The executor could not be reached for the key login; trying again in ${delay} ms:`, error);
       await wait(Math.min(delay, left));
       delay = Math.min(delay * 2, RETRY_MAX_MS);
@@ -249,7 +259,7 @@ export async function loginUntilReached<T>(
  */
 export async function keyLoginTarget(
   deps: DeviceKeyConnectorDeps,
-): Promise<{ plugin: DeviceKeyPlugin; url: string } | null> {
+): Promise<{ plugin: LinkedDeviceKey; url: string } | null> {
   const plugin = deps.plugin();
   const url = deps.keyHost();
   if (!plugin || !url) return null;
@@ -259,7 +269,10 @@ export async function keyLoginTarget(
     // What the Keystore actually gives the key that seals the device key: StrongBox is asked for,
     // and anything is accepted (an emulator has no secure hardware). The person is told on the join
     // screen (`NO_HARDWARE_PROTECTION`, apps/we-mobile); this line is for a reviewer reading the log.
-    if (status.protection === 'strongbox' || status.protection === 'tee') {
+    if (deviceOf(plugin) === 'browser') {
+      // A browser's sealing key is a non-extractable WebCrypto key: software by nature, so no warning.
+      console.info('[WE] Logging in with this browser’s device key.');
+    } else if (status.protection === 'strongbox' || status.protection === 'tee') {
       console.info(`[WE] Logging in with the device key; its seeds are sealed at ${status.protection} protection.`);
     } else {
       console.warn(
@@ -304,26 +317,30 @@ function errorText(error: unknown): string {
  * takes it as the host out of reach. Any other reason gets the general sentence, and the raw text
  * goes to the log for whoever runs the host.
  */
-function refusalSentence(error: unknown, host: string): string {
+function refusalSentence(error: unknown, host: string, device: KeyDevice = 'phone'): string {
   const text = errorText(error);
   const reason = /^(?:RPC error \d+: )?([a-z][a-z-]*)(?::|$)/.exec(text)?.[1];
   console.warn(`[WE] ${host} refused the device-key sign-in: ${text}`, error);
   switch (reason) {
     case 'no-public-origin':
     case 'no-audience':
-      return `${host} doesn’t take sign-ins from other devices yet. On that computer, set its public address to the address this phone uses.`;
+      return `${host} doesn’t take sign-ins from other devices yet. On that computer, set its public address to the address this ${device} uses.`;
     case 'not-known':
-      return `${host} doesn’t know this phone. Link this phone to your identity first, or check that the host belongs to you.`;
+      // A host that has never seen this identity. Making an account there with the key is a step the
+      // host's side adds (`user.createWithKey`); until it does, the person is told where they stand.
+      return device === 'browser'
+        ? `${host} doesn’t know your identity yet. Choose another host, or ask whoever runs ${host} to add you.`
+        : `${host} doesn’t know this phone. Link this phone to your identity first, or check that the host belongs to you.`;
     case 'key':
-      return 'This phone was removed from your identity, or was never linked to it. Link it again.';
+      return `This ${device} was removed from your identity, or was never linked to it. Link it again.`;
     case 'audience':
-      return 'This phone’s clock may be off, or it is signing in to another host. Check the date and time, then try again.';
+      return `This ${device}’s clock may be off, or it is signing in to another host. Check the date and time, then try again.`;
     case 'challenge':
       return 'The sign-in took too long. Try again.';
     case 'too-many-challenges':
       return `${host} is busy with sign-ins. Try again in a moment.`;
     default:
-      return `${host} didn’t accept this phone’s sign-in. Try again, or choose another host.`;
+      return `${host} didn’t accept this ${device}’s sign-in. Try again, or choose another host.`;
   }
 }
 
@@ -335,9 +352,12 @@ export function createDeviceKeyConnector(deps: DeviceKeyConnectorDeps = defaultD
       }
       const target = await keyLoginTarget(deps);
       if (!target) {
-        throw new KeyLoginRefused('This phone isn’t linked to a host yet.');
+        throw new KeyLoginRefused(
+          `This ${deps.plugin() ? deviceOf(deps.plugin()!) : 'phone'} isn’t linked to a host yet.`,
+        );
       }
       const { plugin, url } = target;
+      const device = deviceOf(plugin);
 
       // A challenge and a login need no token: a client of each try's own, closed once it has
       // answered (a socket that failed is not dialled again).
@@ -353,7 +373,7 @@ export function createDeviceKeyConnector(deps: DeviceKeyConnectorDeps = defaultD
             }
           },
           url,
-          { waitToRetry: deps.waitToRetry, now: deps.now },
+          { waitToRetry: deps.waitToRetry, now: deps.now, device },
         );
       } catch (error) {
         // Offline, or the executor out of reach: said on the boot screen, with a way to try again.
@@ -363,7 +383,7 @@ export function createDeviceKeyConnector(deps: DeviceKeyConnectorDeps = defaultD
           throw new KeyLoginRefused('Sign-in cancelled.', { cause: error });
         }
         // Not known there, or refused: handed back to the connection choice, with the reason.
-        throw new KeyLoginRefused(refusalSentence(error, hostOf(url)), { cause: error });
+        throw new KeyLoginRefused(refusalSentence(error, hostOf(url), device), { cause: error });
       }
 
       // The client WE keeps, opened with the key session's token. Nothing is written to
@@ -375,7 +395,7 @@ export function createDeviceKeyConnector(deps: DeviceKeyConnectorDeps = defaultD
         status = await client.agent.status();
       } catch (error) {
         client.close();
-        throw new Error(refusalSentence(error, hostOf(url)));
+        throw new Error(refusalSentence(error, hostOf(url), device));
       }
       if (!status.isInitialized || !status.isUnlocked) {
         client.close();
@@ -424,7 +444,9 @@ export function createDeviceKeyConnector(deps: DeviceKeyConnectorDeps = defaultD
           connection: () => ({ url, token }),
           // The master key, the devices and their requests: the phone keeps the key behind its
           // biometric, and runs each change on its identity page.
-          custody: phoneCustodyHost(plugin, deps.nav ?? browserNav),
+          custody: isPhonePlugin(plugin)
+            ? phoneCustodyHost(plugin, deps.nav ?? browserNav)
+            : browserCustodyHost(plugin),
         }),
         // Ends the session here. The executor stays remembered, since only joining writes it and a
         // joined phone cannot join again. The next boot does not sign in unasked: the phone prompts
