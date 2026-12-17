@@ -215,11 +215,16 @@ export interface ThemeStore {
   /** Clear the scoped space theme without restoring the personal theme (used when entering a space with no default theme). */
   clearSpaceTheme: () => void;
   /**
-   * Make a theme — a copy of `sourceId` when given — in the agent's library or the space on screen,
+   * Make a theme — a copy of `source` when given, a theme here by its id or a look by its settings — in the agent's library or the space on screen,
    * and put it on screen. Resolves to its id, or empty when it could not be made. Editing it is the
    * editor's: what the host's naming dialog calls next.
    */
-  createTheme: (name: string, icon: string, sourceId?: string, destination?: 'personal' | 'space') => Promise<string>;
+  createTheme: (
+    name: string,
+    icon: string,
+    source?: string | { overrides: ThemeOverrides },
+    destination?: 'personal' | 'space',
+  ) => Promise<string>;
   /**
    * The naming dialog for a new theme or a fork of one, while it is open: the theme forked (empty for
    * a new one) and what the copy starts as. The host draws the dialog, as it draws the template one,
@@ -1120,9 +1125,10 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
   async function createTheme(
     name: string,
     icon: string,
-    sourceId?: string,
+    from?: string | { overrides: ThemeOverrides },
     destination: 'personal' | 'space' = 'personal',
   ): Promise<string> {
+    const sourceId = typeof from === 'string' ? from : undefined;
     const source = sourceId ? allThemes().find((t) => t.id === sourceId) : null;
     const handle = destination === 'space' ? datasetStore.currentDataset()?.handle : datasetStore.rootDataset()?.handle;
     if (!handle) {
@@ -1139,6 +1145,9 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
         const base: ThemeOverrides = parseOverrides(source.overrides);
         if (source.origin === 'built-in' && sourceId) base.themeName = sourceId;
         initialOverrides = populateMissingOverrides(page, base);
+      } else if (from && typeof from === 'object') {
+        // A look from elsewhere says everything it means; what it leaves out is not this page's to fill.
+        initialOverrides = from.overrides;
       }
       const overridesJson = initialOverrides ? JSON.stringify(initialOverrides) : null;
 

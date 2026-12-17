@@ -297,6 +297,32 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.spaceDefined().map((s) => s.name)).toContain('Recipe');
   });
 
+  it('defines a kind a person reads as words, and adds to it without touching what it holds', async () => {
+    const store = mount();
+    await flush();
+    const stored = () => models.get('garden')!.find((shape) => shape.name === 'BookReview')!;
+    await store.defineModel({ name: 'BookReview', properties: [{ name: 'title', type: 'text' }] });
+    const first = stored();
+    expect(first.manifest!.entities.BookReview.display?.label).toBe('Book review');
+    await store.extendModel({ name: 'BookReview', properties: [{ name: 'rating', type: 'number' }] });
+    const entity = stored().manifest!.entities.BookReview;
+    expect(Object.keys(entity.properties)).toEqual(['title', 'rating']);
+    // The same record, and the same predicate: what was written under it is still found.
+    expect(stored()).toMatchObject({ id: first.id, shapeId: first.shapeId, version: 2 });
+    expect(entity.properties.title.predicate).toBe(first.manifest!.entities.BookReview.properties.title.predicate);
+    expect(entity.display?.label).toBe('Book review');
+  });
+
+  it('refuses to add a field a kind has, or to add to a kind the space did not define', async () => {
+    const store = mount();
+    await flush();
+    await store.defineModel({ name: 'Recipe', properties: [{ name: 'title', type: 'text' }] });
+    const again = store.extendModel({ name: 'Recipe', properties: [{ name: 'title', type: 'number' }] });
+    await expect(again).rejects.toThrow('Recipe already has title.');
+    const other = store.extendModel({ name: 'TaskBlock', properties: [{ name: 'x', type: 'text' }] });
+    await expect(other).rejects.toThrow(/did not define TaskBlock/);
+  });
+
   it('refuses a name the space already uses, and says so', async () => {
     const store = mount();
     await flush();

@@ -220,7 +220,13 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
 
   it('offers kinds of record, flows and the rules only to someone who administers the space', async () => {
     const hosts: Partial<AssistantStoreDeps> = {
-      flows: { list: () => [], read: () => null, save: () => Promise.resolve(), remove: () => Promise.resolve() },
+      flows: {
+        list: () => [],
+        read: () => null,
+        needs: () => [],
+        save: () => Promise.resolve(),
+        remove: () => Promise.resolve(),
+      },
       policy: {
         current: () => ({ policy: { format: 1, permissions: [] }, sentences: [], roles: [] }),
         set: () => Promise.resolve(),

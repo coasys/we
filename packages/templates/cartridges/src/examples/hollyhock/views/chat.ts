@@ -28,9 +28,14 @@ import {
   when,
 } from '../ui.ts';
 
-/** The channel on screen: the one asked for, or the first. */
-const ROOM = `navigation.params.id ? find(local.rooms, { id: navigation.params.id }) : first(local.rooms)`;
-const ROOM_ID = `navigation.params.id ? navigation.params.id : first(local.rooms).id`;
+/**
+ * The channel on screen, by id: the one in the address, the one the message in the address was said in
+ * (this view is also a message's own page), or the first.
+ */
+const ROOM_ID = `(!navigation.params.id ? first(local.rooms).id : find(local.rooms, { id: navigation.params.id }) ? navigation.params.id : first(local.opened).partOf)`;
+const ROOM = `find(local.rooms, { id: ${ROOM_ID} })`;
+/** The message whose thread is open: the one asked for, or the one this is the page of. */
+const THREAD = '(navigation.params.thread ?? (count(local.opened) > 0 ? navigation.params.id : null))';
 
 /** How many messages are read at first, and again each time somebody asks for earlier ones. */
 const PAGE = 100;
@@ -69,7 +74,7 @@ const header: SchemaNode = row(
     bg: 'page',
   },
   press(
-    go('~/chat'),
+    go('~/chat', '{}'),
     { display: 'flex', mdUpProps: { display: 'none' } },
     [icon('caret-left', { color: 'text-muted' })],
     'All channels',
@@ -159,9 +164,58 @@ const SEND = [
 ];
 const CAN_SEND = "trim(local.draft ?? '') != '' || count(local.images ?? []) > 0";
 
+const firstName = (who: string) => `first(split(${profile(who)}.name, ' '))`;
+
+/** The word being typed, and, while it starts with an @, the people whose name begins that way. */
+const TYPED = "(endsWith(local.draft ?? '', ' ') ? '' : last(split(local.draft ?? '', ' ')) ?? '')";
+const NAMED = `(startsWith(${TYPED}, '@') ? slice(identity.memberDids.filter(d, !(d in identity.ownDids) && startsWith(lower('@' + ${profile('d')}.name), lower(${TYPED}))), 0, 6) : [])`;
+
+/** Finish the @ being typed with somebody's name, and say it is them. */
+const nameThem = (who: string) => [
+  // Before the draft changes, which is what says who the list offers.
+  { $setLocal: 'mentions', value: $(`concat(local.mentions ?? [], [${who}])`) },
+  {
+    $setLocal: 'draft',
+    value: $(
+      `join(concat(slice(split(local.draft, ' '), 0, count(split(local.draft, ' ')) - 1), ['@' + ${firstName(who)}]), ' ') + ' '`,
+    ),
+  },
+];
+
 const composer = (placeholder: string): SchemaNode =>
   col(
     { flex: '0 0 auto', px: '500', pb: '400', pt: '100', gap: '200' },
+    when(
+      `count(${NAMED}) > 0`,
+      col(
+        {
+          width: '280px',
+          maxWidth: '100%',
+          p: '100',
+          bg: 'surface-raised',
+          r: 'surface',
+          shadow: 'lg',
+          border: '1px solid border',
+        },
+        each(
+          NAMED,
+          'who',
+          press(
+            nameThem('who'),
+            {
+              width: '100%',
+              gap: '200',
+              ay: 'center',
+              px: '200',
+              py: '200',
+              r: '300',
+              hoverProps: { bg: 'item-hover' },
+            },
+            [avatar('who', 'xs'), t({ fontSize: '200', fontWeight: 'medium' }, $(`${profile('who')}.name`))],
+          ),
+        ),
+      ),
+    ),
     when(
       'count(local.images ?? []) > 0',
       row(
@@ -245,7 +299,17 @@ const composer = (placeholder: string): SchemaNode =>
             value: $('local.draft'),
             onInput: { $setLocal: 'draft', value: $('arg.detail') },
             onKeyDown: {
-              $if: { condition: $(`arg.detail.key == 'Enter' && !arg.detail.shiftKey && (${CAN_SEND})`), then: SEND },
+              // Enter takes the first name offered while there is one, and sends otherwise.
+              $if: {
+                condition: $(`(arg.detail.key == 'Enter' || arg.detail.key == 'Tab') && count(${NAMED}) > 0`),
+                then: nameThem(`first(${NAMED})`),
+                else: {
+                  $if: {
+                    condition: $(`arg.detail.key == 'Enter' && !arg.detail.shiftKey && (${CAN_SEND})`),
+                    then: SEND,
+                  },
+                },
+              },
             },
             bg: 'transparent',
             border: 'none',
@@ -269,7 +333,7 @@ const composer = (placeholder: string): SchemaNode =>
                 onSelect: [
                   {
                     $setLocal: 'draft',
-                    value: $(`trim((local.draft ?? '') + ' @' + first(split(${profile('who')}.name, ' '))) + ' '`),
+                    value: $(`trim((local.draft ?? '') + ' @' + ${firstName('who')}) + ' '`),
                   },
                   { $setLocal: 'mentions', value: $('concat(local.mentions ?? [], [who])') },
                 ],
@@ -394,7 +458,7 @@ const threadPanel: SchemaNode = col(
   col(
     { flex: '1', minHeight: '0', overflowY: 'auto', py: '300' },
     each(
-      'local.messages.filter(m, m.id == navigation.params.thread)',
+      `local.messages.filter(m, m.id == ${THREAD})`,
       'root',
       col(
         { gap: '200', pb: '300', borderBottom: '1px solid border' },
@@ -472,7 +536,7 @@ const threadPanel: SchemaNode = col(
               $invoke: 'ops.core.createPost',
               args: [
                 $(
-                  "{ root: { kind: 'reply', mode: 'document', textContent: trim(local.threadDraft) }, blocks: [], respondsTo: navigation.params.thread, thread: navigation.params.thread, threadEntity: 'CollectionBlock' }",
+                  `{ root: { kind: 'reply', mode: 'document', textContent: trim(local.threadDraft) }, blocks: [], respondsTo: ${THREAD}, thread: ${THREAD}, threadEntity: 'CollectionBlock' }`,
                 ),
               ],
               onSuccess: [{ $setLocal: 'threadDraft', value: '' }],
@@ -557,7 +621,7 @@ const room: SchemaNode = each(
   row(
     { width: '100%', height: '100%', minHeight: '0' },
     col({ flex: '1', minWidth: '0', height: '100%' }, header, timeline, composer("'Message #' + room.title")),
-    when('navigation.params.thread', threadPanel),
+    when(THREAD, threadPanel),
   ),
 );
 
@@ -591,6 +655,14 @@ export const chatView: TemplateSchema & { id: string } = {
     // A message can share an event, drawn as the feed draws one.
     events: { entity: 'CollectionBlock', where: { kind: 'event' }, include: EVENT_INCLUDE },
     rooms: CHANNELS,
+    // The record in the address, where it is a message rather than a channel.
+    opened: {
+      entity: 'CollectionBlock',
+      where: { id: $('navigation.params.id'), kind: 'message' },
+      select: ['kind', 'partOf'],
+      when: $('navigation.params.id'),
+      limit: 1,
+    },
     messages: {
       entity: 'CollectionBlock',
       where: { kind: 'message' },
@@ -609,10 +681,10 @@ export const chatView: TemplateSchema & { id: string } = {
     answers: {
       entity: 'CollectionBlock',
       where: { kind: 'reply' },
-      scope: { anchor: 'CollectionBlock', via: 'thread', anchorId: $('navigation.params.thread') },
+      scope: { anchor: 'CollectionBlock', via: 'thread', anchorId: $(THREAD) },
       include: { signals: true },
       order: { createdAt: 'asc' },
-      when: $('navigation.params.thread'),
+      when: $(THREAD),
     },
   },
   children: [

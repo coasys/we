@@ -181,9 +181,9 @@ const comingUp: SchemaNode = card(
         dateTile(`${whenOf('event')}.startDate`),
         col(
           { flex: '1', minWidth: '0', gap: '2px', ax: 'start' },
-          t({ fontSize: '200', fontWeight: 'semibold', truncate: true }, $('event.title')),
+          t({ fontSize: '200', fontWeight: 'semibold', truncate: true, maxWidth: '100%' }, $('event.title')),
           row(
-            { gap: '100' },
+            { gap: '100', maxWidth: '100%' },
             {
               type: 'we-timestamp',
               props: {
@@ -196,7 +196,7 @@ const comingUp: SchemaNode = card(
               },
             },
             t(
-              { fontSize: '100', color: 'text-muted', truncate: true },
+              { fontSize: '100', color: 'text-muted', truncate: true, flex: '1', minWidth: '0' },
               $(
                 `find(local.places, { id: ${whenOf('event')}.location }) ? ' · ' + find(local.places, { id: ${whenOf('event')}.location }).name : ''`,
               ),
@@ -291,6 +291,9 @@ const feed: SchemaNode = row(
 
 // ------------------------------------------------------------------------------------ a thread
 
+/** The post open on its own: the one the feed was asked for, or the record this view is the page of. */
+const OPEN = '(navigation.params.post ?? navigation.params.id)';
+
 /**
  * Where an answer is written: the reader's face, room to write, and Reply. `target` is what it
  * answers (the post, or a reply in its thread); the thread it joins is always the post's, so the
@@ -336,7 +339,7 @@ function replyBox(target: string, author: string, nested: boolean): SchemaNode {
                 $invoke: 'ops.core.createPost',
                 args: [
                   $(
-                    `{ root: { kind: 'reply', mode: 'document', textContent: trim(local.reply) }, blocks: [], respondsTo: ${target}, thread: navigation.params.post, threadEntity: 'CollectionBlock' }`,
+                    `{ root: { kind: 'reply', mode: 'document', textContent: trim(local.reply) }, blocks: [], respondsTo: ${target}, thread: ${OPEN}, threadEntity: 'CollectionBlock' }`,
                   ),
                 ],
               },
@@ -419,13 +422,13 @@ const thread: SchemaNode = col(
     gap: '400',
     mdUpProps: { px: '600' },
   },
-  press(go('~/home'), { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } }, [
+  press(go('~/home', '{}'), { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } }, [
     icon('arrow-left', { size: 'sm', color: 'text-muted' }),
     t({ fontSize: '200', fontWeight: 'medium', color: 'text-muted' }, 'Back to the feed'),
   ]),
-  each('local.posts.filter(p, p.id == navigation.params.post)', 'post', postCard('post', { open: true })),
+  each(`local.posts.filter(p, p.id == ${OPEN})`, 'post', postCard('post', { open: true })),
   each(
-    'local.posts.filter(p, p.id == navigation.params.post)',
+    `local.posts.filter(p, p.id == ${OPEN})`,
     'post',
     card(
       { p: '500', gap: '500' },
@@ -470,13 +473,13 @@ export const homeView: TemplateSchema & { id: string } = {
       entity: 'CollectionBlock',
       where: { kind: 'reply' },
       // Only the open thread's, which is all the page draws: the feed counts replies in its own query.
-      scope: { anchor: 'CollectionBlock', via: 'thread', anchorId: $('navigation.params.post') },
+      scope: { anchor: 'CollectionBlock', via: 'thread', anchorId: $(OPEN) },
       include: { signals: true, responses: true },
       order: { createdAt: 'asc' },
-      when: $('navigation.params.post'),
+      when: $(OPEN),
     },
     involvements: { entity: 'Involvement' },
     places: { entity: 'LocationBlock' },
   },
-  children: [when('navigation.params.post', thread, feed)],
+  children: [when(OPEN, thread, feed)],
 };

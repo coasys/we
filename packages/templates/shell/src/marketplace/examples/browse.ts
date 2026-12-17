@@ -1,7 +1,7 @@
 /**
  * The Examples source: WE's own designs, browsed by what they are, who they suit and how they feel.
  *
- * One page, five shelves (all, compositions, themes, parts, kinds). Chips narrow every shelf at
+ * One page, six shelves (all, compositions, themes, parts, packs, kinds). Chips narrow every shelf at
  * once, because everything in an example carries the example's labels; within a facet any chip
  * matches, across facets all of them must. The shelf, the chips and the search are in the address,
  * so a filtered view can be linked to and Back undoes a chip.
@@ -9,8 +9,10 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { gatePrompt } from '@we/template-kit';
 
-import { compositionCard, compositionStage, kindCard, openExample, partCard, themeCard } from './cards';
+import { spaceChecklist } from '../../BundlePrompt.schema.ts';
+import { compositionCard, compositionStage, kindCard, openExample, packCard, partCard, themeCard } from './cards';
 import {
+  CONTROLS,
   FACET_LABEL,
   FACETS,
   facetValues,
@@ -18,6 +20,7 @@ import {
   IN_VIEW,
   LIBRARY,
   type Shelf,
+  SHELVES,
   shown,
   SHOWN_COUNT,
   themesOf,
@@ -35,6 +38,7 @@ const SHELF_TABS: Array<[string, string, string]> = [
   ['compositions', 'Compositions', 'count(lib.compositions)'],
   ['themes', 'Themes', 'count(lib.themes)'],
   ['parts', 'Parts', 'count(lib.parts)'],
+  ['packs', 'Packs', 'count(lib.packs)'],
   ['kinds', 'Kinds', 'count(lib.kinds)'],
 ];
 
@@ -578,6 +582,15 @@ const SECTIONS: Record<
     columns: "surface.tier == 'lg' ? 4 : surface.tier == 'md' ? 3 : 2",
     preview: 4,
   },
+  packs: {
+    icon: 'users-three',
+    title: 'Community packs',
+    subtitle: 'Reactions, roles and ways to decide, to add to a space you run.',
+    card: packCard('pack'),
+    as: 'pack',
+    columns: "surface.tier == 'lg' ? 3 : surface.tier == 'base' ? 1 : 2",
+    preview: 3,
+  },
   kinds: {
     icon: 'database',
     title: 'Kinds of record',
@@ -599,16 +612,17 @@ function grid(s: (typeof SECTIONS)[Shelf], items: string): SchemaNode {
 }
 
 /**
- * The Parts shelf: its first few under "All", and on its own tab grouped by where each part is from —
- * the modules that publish parts first, by name, then each example. A module's parts are the pieces a
- * space with that module on can place; an example's are pieces of its design to copy.
+ * The Parts shelf: its first few under "All", and on its own tab grouped by where each part is from:
+ * each example, whose parts are pieces of its design to copy, then the modules that publish parts,
+ * whose parts a space with that module on can place, and last the controls, which are for a layout
+ * of somebody's own and show little in a picture.
  */
 function partsBody(items: string): SchemaNode {
   const s = SECTIONS.parts;
   const groups =
-    `concat(distinct(${items}.filter(x, x.module).map(x, x.from)), ` +
-    `distinct(${items}.filter(x, !x.module).map(x, x.from)))`;
-  const inGroup = `${items}.filter(x, x.from == group)`;
+    `concat(distinct(${items}.filter(x, x.group != '${CONTROLS}').map(x, x.group)), ` +
+    `distinct(${items}.filter(x, x.group == '${CONTROLS}').map(x, x.group)))`;
+  const inGroup = `${items}.filter(x, x.group == group)`;
   return {
     type: '$if',
     props: {
@@ -630,12 +644,25 @@ function partsBody(items: string): SchemaNode {
                     type: 'Row',
                     props: { gap: '200', ay: 'center' },
                     children: [
-                      { type: 'we-icon', props: { name: { $: `first(${inGroup}).fromIcon` }, color: 'text-faint' } },
+                      {
+                        type: 'we-icon',
+                        props: {
+                          name: { $: `group == '${CONTROLS}' ? 'faders' : first(${inGroup}).fromIcon` },
+                          color: 'text-faint',
+                        },
+                      },
                       text([{ $: 'group' }], { tag: 'h3', fontSize: '300', fontWeight: 'medium', color: 'text' }),
-                      text([{ $: `first(${inGroup}).module ? 'Module' : 'Example'` }], {
-                        variant: 'footnote',
-                        color: 'text-faint',
-                      }),
+                      text(
+                        [
+                          {
+                            $: `group == '${CONTROLS}' ? 'Buttons, meters and statuses for a layout of your own' : first(${inGroup}).module ? 'Module' : 'Example'`,
+                          },
+                        ],
+                        {
+                          variant: 'footnote',
+                          color: 'text-faint',
+                        },
+                      ),
                       text([{ $: `count(${inGroup})` }], { variant: 'footnote', color: 'text-faint', ml: 'auto' }),
                     ],
                   },
@@ -649,6 +676,91 @@ function partsBody(items: string): SchemaNode {
     },
   };
 }
+
+/** The packs on their own tab, under what each pack is about. */
+function packsBody(items: string): SchemaNode {
+  const s = SECTIONS.packs;
+  return {
+    type: '$if',
+    props: {
+      condition: { $: "local.show == 'all'" },
+      then: grid(s, `slice(${items}, 0, ${s.preview})`),
+      else: {
+        type: 'Column',
+        props: { gap: '700', width: '100%' },
+        children: [
+          // Said here because a way to decide reads like a rule, and a role like a permission.
+          text(
+            [
+              'A pack adds words and steps, and changes nothing a space has. Roles start with nobody in them and allow nothing yet: a space’s rules about who may do what are shown, but not enforced.',
+            ],
+            { fontSize: '200', color: 'text-muted', maxWidth: '68ch' },
+          ),
+          {
+            type: '$each',
+            props: { items: { $: `distinct(${items}.map(x, x.group))` }, as: 'group' },
+            children: [
+              {
+                type: 'Column',
+                props: { gap: '400', width: '100%' },
+                children: [
+                  text([{ $: 'group' }], { tag: 'h3', fontSize: '300', fontWeight: 'medium', color: 'text' }),
+                  grid(s, `${items}.filter(x, x.group == group)`),
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  };
+}
+
+/** Which spaces the pack pressed goes into. An app's own set-up picker is drawn in Settings. */
+const packPicker: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'weApp.bundles.setUpPicker.pack' },
+    then: {
+      type: 'we-modal',
+      props: { size: 'sm', close: { $invoke: 'weApp.bundles.closeSetUp' } },
+      children: [
+        {
+          type: 'we-text',
+          slot: 'header',
+          props: { variant: 'heading-sm', tag: 'h2' },
+          children: [{ $: '`Add “${weApp.bundles.setUpPicker.name}”`' }],
+        },
+        spaceChecklist(
+          ['Each space you tick gets what it does not have yet, for everyone in it. Nothing there changes.'],
+          { pack: true },
+        ),
+        {
+          type: 'Row',
+          slot: 'footer',
+          props: { ax: 'end', gap: '200' },
+          children: [
+            {
+              type: 'we-button',
+              props: { variant: 'ghost', onClick: { $invoke: 'weApp.bundles.closeSetUp' } },
+              children: ['Cancel'],
+            },
+            {
+              type: 'we-button',
+              props: {
+                variant: 'solid',
+                disabled: { $: '!weApp.bundles.spaceChoices.exists(c, c.chosen)' },
+                loading: { $: 'weApp.bundles.busy' },
+                onClick: { $invoke: 'weApp.bundles.confirmSetUp' },
+              },
+              children: ['Add'],
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
 
 /** One shelf as a section: all of it on its own tab, its first few under "All". */
 function section(shelf: Shelf): SchemaNode {
@@ -670,7 +782,9 @@ function section(shelf: Shelf): SchemaNode {
           }),
           shelf === 'parts'
             ? partsBody(items)
-            : grid(s, `local.show == 'all' ? slice(${items}, 0, ${s.preview}) : ${items}`),
+            : shelf === 'packs'
+              ? packsBody(items)
+              : grid(s, `local.show == 'all' ? slice(${items}, 0, ${s.preview}) : ${items}`),
         ],
       },
     },
@@ -715,7 +829,14 @@ const content: SchemaNode = {
       type: 'Column',
       props: { ...MEASURE, gap: '0' },
       children: [
-        { type: 'Column', props: { mb: '600' }, children: [filterBar] },
+        // Packs carry no labels: every chip would leave none of them.
+        {
+          type: '$if',
+          props: {
+            condition: { $: "local.show != 'packs'" },
+            then: { type: 'Column', props: { mb: '600' }, children: [filterBar] },
+          },
+        },
         {
           type: '$if',
           props: {
@@ -723,7 +844,7 @@ const content: SchemaNode = {
             then: hero,
           },
         },
-        ...(['compositions', 'themes', 'parts', 'kinds'] as const).map(section),
+        ...SHELVES.map(section),
         {
           type: '$if',
           props: { condition: { $: `count(lib.compositions) > 0 && ${SHOWN_COUNT} == 0` }, then: nothingMatches },
@@ -757,6 +878,7 @@ export const examplesBrowseRoute: SchemaNode = {
             else: content,
           },
         },
+        packPicker,
       ],
     },
   ],

@@ -84,9 +84,9 @@ const head: SchemaNode = row(
     t({ variant: 'heading-lg', fontSize: '600', tag: 'h1', mdUpProps: { fontSize: '700' } }, 'Events'),
   ),
   row(
-    { gap: '300', ay: 'center' },
+    { gap: '300', ay: 'center', wrap: true },
     row(
-      { p: '2px', gap: '2px', r: 'pill', bg: 'surface-sunken', border: '1px solid border' },
+      { p: '2px', gap: '2px', r: 'pill', flex: '0 0 auto', bg: 'surface-sunken', border: '1px solid border' },
       segmented('List', 'list-bullets', 'list'),
       segmented('Month', 'squares-four', 'month'),
     ),
@@ -274,32 +274,38 @@ const fact = (iconName: string | null, lead: SchemaNode | null, title: SchemaNod
     col({ flex: '1', minWidth: '0', gap: '2px' }, title, sub),
   );
 
+/** Whether the reader is one of its hosts, who is coming without being asked. */
+const HOSTING = `${hostsOf('event')}.exists(h, h in identity.ownDids)`;
+
 const rsvpCard: SchemaNode = card(
   { p: '500', gap: '400', shadow: 'md' },
-  t({ fontSize: '300', fontWeight: 'semibold' }, 'Are you going?'),
-  row(
-    { gap: '200', wrap: true },
-    each(ANSWERS, 'answer', {
-      type: 'we-button',
-      props: {
-        variant: $(`${myAnswer('event')} == answer.slug ? 'solid' : 'outline'`),
-        size: 'sm',
-        // In a handler `event` is what was emitted, so the event on screen is read by the id in the address.
-        onClick: {
-          $invoke: 'ops.core.respond',
-          args: [$(`{ node: navigation.params.id, kind: ${myAnswer(HERE)} == answer.slug ? '' : answer.slug }`)],
+  t({ fontSize: '300', fontWeight: 'semibold' }, $(`${HOSTING} ? 'You’re hosting this' : 'Are you going?'`)),
+  when(
+    `!${HOSTING}`,
+    row(
+      { gap: '200', wrap: true },
+      each(ANSWERS, 'answer', {
+        type: 'we-button',
+        props: {
+          variant: $(`${myAnswer('event')} == answer.slug ? 'solid' : 'outline'`),
+          size: 'sm',
+          // In a handler `event` is what was emitted, so the event on screen is read by the id in the address.
+          onClick: {
+            $invoke: 'ops.core.respond',
+            args: [$(`{ node: navigation.params.id, kind: ${myAnswer(HERE)} == answer.slug ? '' : answer.slug }`)],
+          },
         },
-      },
-      children: [
-        when(`${myAnswer('event')} == answer.slug && answer.slug == 'going'`, icon('check', { size: 'sm' })),
-        $('answer.label'),
-      ],
-    }),
+        children: [
+          when(`${myAnswer('event')} == answer.slug && answer.slug == 'going'`, icon('check', { size: 'sm' })),
+          $('answer.label'),
+        ],
+      }),
+    ),
   ),
   t(
     { fontSize: '200', color: 'text-muted' },
     $(
-      `${myAnswer('event')} == 'going' ? 'You’re going. ' + first(split(${profile(`first(${hostsOf('event')})`)}.name, ' ')) + ' will say here if plans change.' : ${myAnswer('event')} == 'maybe' ? 'You might come. Say when you know.' : 'Let the hosts know if you can make it.'`,
+      `${HOSTING} ? 'Everyone coming is listed below.' : ${myAnswer('event')} == 'going' ? 'You’re going. ' + first(split(${profile(`first(${hostsOf('event')})`)}.name, ' ')) + ' will say here if plans change.' : ${myAnswer('event')} == 'maybe' ? 'You might come. Say when you know.' : 'Let the hosts know if you can make it.'`,
     ),
   ),
   row(
@@ -424,10 +430,14 @@ const detail: SchemaNode = each(
   'event',
   col(
     { gap: '500', width: '100%' },
-    press(go('~/events'), { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } }, [
-      icon('caret-left', { size: 'sm', color: 'text-muted' }),
-      t({ fontSize: '200', fontWeight: 'medium', color: 'text-muted' }, 'Events'),
-    ]),
+    press(
+      go('~/events', '{}'),
+      { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } },
+      [
+        icon('caret-left', { size: 'sm', color: 'text-muted' }),
+        t({ fontSize: '200', fontWeight: 'medium', color: 'text-muted' }, 'Events'),
+      ],
+    ),
     when(
       `${coverOf('event')}.src`,
       col(
@@ -510,7 +520,7 @@ const detail: SchemaNode = each(
               type: 'we-timestamp',
               props: {
                 value: $(`${whenOf('event')}.startDate`),
-                weekday: 'long',
+                weekday: 'short',
                 day: 'numeric',
                 month: 'long',
                 fontSize: '200',

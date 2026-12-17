@@ -147,9 +147,38 @@ describe('the template tools', () => {
     expect(edited?.children).toEqual(['Farewell']);
   });
 
+  it('say what each found node is inside', async () => {
+    expect(await read({ find: 'Goodbye' })).toMatch(/we-text — Goodbye {2}\(in n\d+ \w+/);
+  });
+
+  it('answer a save with the new ids of what it patched and put in, as the next read has them', async () => {
+    const id = (await read({ find: 'Goodbye' })).match(/(n\d+) we-text — Goodbye/)![1];
+    const hello = (await read({ find: 'Hello' })).match(/(n\d+) we-text — Hello/)![1];
+    const { text, properties } = await update({
+      version: 3,
+      patches: [
+        { targetId: id, node: { children: ['Farewell'] } },
+        {
+          targetId: 'n1',
+          insert: { children: { node: { type: 'we-text', children: ['First'] }, before: hello } },
+        },
+      ],
+    });
+    const next = JSON.stringify(
+      JSON.parse(
+        (await templateToolset.call(TEMPLATE_READ, { record: record({ version: 4 }, written(properties)), args: {} }))
+          .text,
+      ).currentSchema,
+    );
+    const moved = text.match(new RegExp(`${id} is now (n\\d+)`))![1];
+    const added = text.match(/(n\d+) we-text — First/)![1];
+    expect(next).toMatch(new RegExp(`"Farewell"[^}]*"id":"${moved}"`));
+    expect(next).toMatch(new RegExp(`"First"[^}]*"id":"${added}"`));
+  });
+
   it('write the schema as the app does, with the version the app watches moved on', async () => {
     const { text, properties } = await update(world, { author: 'did:me' });
-    expect(text).toContain(`call ${TEMPLATE_READ} again`);
+    expect(text).toContain(`call ${TEMPLATE_READ} for any other node`);
     expect(Object.keys(properties!).sort()).toEqual(['schema', 'version']);
     expect(properties!.version).toBe(4);
     expect(properties!.schema).toMatchObject({ name: 'template-schema.json', file_type: 'application/json' });
@@ -281,6 +310,20 @@ describe('the template documentation', () => {
     expect(start).not.toContain('## Prop-level Dynamic Logic & Expressions');
     expect(start).not.toContain('## Component Registry');
     expect(await templateToolset.docs.read('template/core/expressions')).toContain('## Prop-level Dynamic Logic');
+  });
+
+  it('cuts expressions into queries, state and each catalog of functions, losing none of it', async () => {
+    const read = async (path: string) => (await templateToolset.docs.read(`template/${path}`))!;
+    const expressions = await read('core/expressions');
+    expect(expressions.length).toBeLessThan(40_000);
+    // A function of a catalog is named there, and described in the catalog's own topic.
+    expect(expressions).toContain('template/functions/calendar');
+    expect(expressions).toContain('calendarMonth');
+    expect(expressions).not.toContain('calendarMonth(options)');
+    expect(await read('functions/calendar')).toContain('calendarMonth(options)');
+    expect(await read('core/queries')).toMatch(/^Query \(data retrieval\):/);
+    expect(await read('core/state')).toContain('$localState');
+    expect(await read('core/state')).toContain('Form validation');
   });
 
   /*

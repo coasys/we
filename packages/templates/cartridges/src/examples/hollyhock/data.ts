@@ -75,18 +75,6 @@ export interface Message {
   mention?: string;
   unreadFrom?: boolean;
 }
-export interface Notification {
-  id: string;
-  kind: string;
-  actorIds: string[];
-  emoji?: string;
-  at: string;
-  read: boolean;
-  text: string;
-  target: string;
-  snippet?: string;
-  href: string;
-}
 export interface GardenEvent {
   id: string;
   title: string;
@@ -511,6 +499,15 @@ export const posts: Post[] = [
 // replies form a tree through parentId (null = top level)
 export const replies: Reply[] = [
   {
+    id: 'r-tea',
+    postId: 'p6',
+    // Iris's own answer on Sam's post, one of the short ones `model.ts` adds.
+    parentId: 'p6-r4',
+    authorId: 'gus',
+    at: '2026-12-11T09:20',
+    body: 'Save me a cup. The first winter you mostly learn where the wind goes.',
+  },
+  {
     id: 'r1',
     postId: 'p1',
     parentId: null,
@@ -765,120 +762,6 @@ export const messages: Message[] = [
   },
   // DM with Rosa
 ];
-// notification kinds: reaction | reply | mention | event | join | poll | role
-export const notifications: Notification[] = [
-  {
-    id: 'n1',
-    kind: 'mention',
-    actorIds: ['rosa'],
-    at: '2026-12-11T10:02',
-    read: false,
-    text: 'mentioned you in',
-    target: '#plot-swaps',
-    snippet: '@Iris the cold frame lid would be perfect for the seedling bench…',
-    href: '#/chat/plot-swaps',
-  },
-  {
-    id: 'n2',
-    kind: 'reply',
-    actorIds: ['gus', 'noor', 'rosa'],
-    at: '2026-12-11T09:20',
-    read: false,
-    text: 'replied to your answer on',
-    target: 'Sam’s welcome post',
-    snippet: 'Gus: “The first winter you mostly learn where the wind goes.”',
-    href: '#/post/p6',
-  },
-  {
-    id: 'n3',
-    kind: 'reaction',
-    actorIds: ['lena', 'ada', 'kofi', 'bea', 'jun', 'hana', 'theo', 'priya'],
-    emoji: '💚',
-    at: '2026-12-11T08:15',
-    read: false,
-    text: 'reacted to your reply on',
-    target: 'Sam’s welcome post',
-    href: '#/post/p6',
-  },
-  {
-    id: 'n4',
-    kind: 'event',
-    actorIds: ['lena'],
-    at: '2026-12-11T07:30',
-    read: false,
-    text: 'Reminder:',
-    target: 'Wreath-making workshop is this Sunday',
-    snippet: 'You’re going · Sun 13 Dec, 10:30 · Polytunnel',
-    href: '#/event/e1',
-  },
-  {
-    id: 'n5',
-    kind: 'poll',
-    actorIds: ['hana'],
-    at: '2026-12-10T21:00',
-    read: true,
-    text: 'Your vote is leading in',
-    target: 'Seed library order for spring',
-    snippet: 'Cherokee Purple tomato · 36%',
-    href: '#/post/p3',
-  },
-  {
-    id: 'n6',
-    kind: 'join',
-    actorIds: ['bea', 'sam'],
-    at: '2026-12-09T12:00',
-    read: true,
-    text: 'joined Hollyhock Commons',
-    target: '',
-    snippet: 'Say hello — both are new to growing here.',
-    href: '#/members',
-  },
-  {
-    id: 'n7',
-    kind: 'reaction',
-    actorIds: ['rosa', 'priya'],
-    emoji: '🙏',
-    at: '2026-12-08T18:40',
-    read: true,
-    text: 'reacted to your post in',
-    target: '#harvest-share',
-    href: '#/chat/harvest-share',
-  },
-  {
-    id: 'n8',
-    kind: 'reply',
-    actorIds: ['tomas'],
-    at: '2026-12-08T09:11',
-    read: true,
-    text: 'replied in',
-    target: '#plot-swaps',
-    snippet: '“I’ll leave a fig cutting on the swap shelf for you.”',
-    href: '#/chat/plot-swaps',
-  },
-  {
-    id: 'n9',
-    kind: 'event',
-    actorIds: ['rosa'],
-    at: '2026-12-03T16:00',
-    read: true,
-    text: 'invited you to co-host',
-    target: 'Winter Solstice Potluck',
-    snippet: '',
-    href: '#/event/e4',
-  },
-  {
-    id: 'n10',
-    kind: 'role',
-    actorIds: ['priya'],
-    at: '2026-11-28T10:00',
-    read: true,
-    text: 'thanked you for',
-    target: 'running the tea urn at the harvest fair',
-    snippet: '“Raised £86 on tea alone.”',
-    href: '#/profile/priya',
-  },
-];
-
 // events: rsvp is MY answer; attendees by answer
 export const events: GardenEvent[] = [
   {

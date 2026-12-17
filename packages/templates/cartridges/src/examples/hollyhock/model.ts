@@ -1,5 +1,5 @@
 /**
- * What Hollyhock is made of: WE's own kinds wherever WE has one, and two small shapes of the space's
+ * What Hollyhock is made of: WE's own kinds wherever WE has one, and one small shape of the space's
  * own where it has none. The sample is a community garden; none of the kinds know that.
  *
  * | The mock's record | As WE holds it |
@@ -14,7 +14,7 @@
  * | Message | a `CollectionBlock` of kind `message`; an attachment a `FileBlock` or `ImageBlock` child; a mention a `mentions` link; a quoted reply a response to the message it quotes; a thread reply a `reply` in its root's thread |
  * | Event | a `CollectionBlock` of kind `event` composed of an `EventBlock` (when, where — a `LocationBlock`), an `ImageBlock` cover and a `TaskBlock` per thing to bring; hosts and RSVPs are `Involvement`s of the space's `InvolvementType`s |
  * | Event comment | a `reply` in the event's thread |
- * | Notification | a `Notice` — WE has no inbox of its own (see GAPS.md) |
+ * | Notification | nothing: it is worked out from the replies, mentions and RSVPs above (`notices.ts`) |
  */
 import type { FixtureAgent, FixturePresence, FixtureRecord, FixtureSignalType } from '@we/template-fixtures';
 
@@ -27,7 +27,6 @@ import {
   type Member,
   members,
   messages,
-  notifications,
   posts,
   type Reaction,
   replies,
@@ -53,30 +52,6 @@ export const introductionShape = shape('Introduction', {
     pronouns: { type: 'string' },
     interests: { type: 'string' },
     status: { type: 'string' },
-  },
-});
-
-export const noticeShape = shape('Notice', {
-  icon: 'bell',
-  description: 'Something that happened that a member should hear about.',
-  hint: 'A notification for one member: who did what to which thing, and whether it has been read.',
-  title: 'text',
-  summary: 'snippet',
-  properties: {
-    kind: {
-      type: 'string',
-      options: ['mention', 'reply', 'reaction', 'event', 'join', 'poll', 'role'],
-      default: 'mention',
-    },
-    recipient: { type: 'string' },
-    actors: { type: 'string' },
-    emoji: { type: 'string' },
-    text: { type: 'string', required: true },
-    target: { type: 'string' },
-    snippet: { type: 'string' },
-    page: { type: 'string' },
-    record: { type: 'string' },
-    read: { type: 'boolean', default: false },
   },
 });
 
@@ -598,38 +573,6 @@ for (const c of channels) {
     }),
   );
 }
-// ---- notices
-
-const NOTICE_PAGE: Record<string, [page: string, record?: (rest: string) => string]> = {
-  chat: ['chat', (rest) => rid(`channel-${rest}`)],
-  post: ['home', (rest) => rid(rest)],
-  event: ['events', (rest) => rid(rest)],
-  members: ['members'],
-  profile: ['profile', did],
-};
-for (const notice of notifications) {
-  const [route, rest = ''] = notice.href.slice(2).split('/');
-  const [page, record] = NOTICE_PAGE[route];
-  add({
-    entity: 'Notice',
-    id: rid(notice.id),
-    fields: {
-      kind: notice.kind,
-      recipient: ME_DID,
-      actors: notice.actorIds.map(did).join(','),
-      ...(notice.emoji ? { emoji: notice.emoji } : {}),
-      text: notice.text,
-      ...(notice.target ? { target: notice.target } : {}),
-      ...(notice.snippet ? { snippet: notice.snippet } : {}),
-      page,
-      ...(record && rest ? { record: record(rest) } : {}),
-      read: notice.read,
-    },
-    author: did(notice.actorIds[0]),
-    createdAt: at(notice.at),
-  });
-}
-
 // ---- the space's own collection, which everything top-level hangs off
 
 add({
