@@ -17,11 +17,12 @@
     "test:feed-scale": "node --test --test-concurrency=1 --test-timeout=21600000 e2e/feed-scale/feed-scale.e2e.mjs"
   },
   "dependencies": {
-    "@we/app-shell": "workspace:*",
     "@coasys/ad4m": "*",
     "@coasys/ad4m-connect": "*",
-    "solid-js": "^1.9.18",
-    "@we/backend-ad4m": "workspace:*"
+    "@we/app-shell": "workspace:*",
+    "@we/backend-ad4m": "workspace:*",
+    "@we/backend-scope": "workspace:*",
+    "solid-js": "^1.9.18"
   },
   "devDependencies": {
     "@we/brand": "workspace:*",

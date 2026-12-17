@@ -1,6 +1,7 @@
 import { getAd4mConnect } from '@coasys/ad4m-connect';
 import type { BackendConnector, BackendInitResult } from '@we/app-shell/shared';
 import { capabilitiesFromToken, createAd4mBackendPorts, holdsOperatorCredential } from '@we/backend-ad4m';
+import { createScopeBackendPortsForAd4mClient } from '@we/backend-scope';
 import weSeed from '@we/seed-file';
 
 import { storedGuestHost } from './storedSession';
@@ -69,20 +70,25 @@ export const ad4mConnector: BackendConnector = {
       client,
       // A guest never operates the node, whatever the executor says about itself. This is the app
       // declining to offer node-wide controls, which is a decision it can make locally and should.
-      ports: createAd4mBackendPorts(client, ctx, {
-        administersNode: administersNode && !isGuest,
-        // Whether the token is the executor's operator credential or a grant. The app token this
-        // connector asks for is a grant, so it is not the operator however much it holds — and the
-        // executor keeps some calls (installing local AI, for one) to the operator alone.
-        operator: holdsOperatorCredential(core.token),
-        capabilities,
-        // ad4m-connect reaches 'authenticated' only after `agent.status` answered initialised and
-        // unlocked, and hands the client over only then — so the session's first status is known.
-        unlockedAtConnect: core.authState === 'authenticated',
-        linkServerUrl: (weSeed.ad4m as { linkServerUrl?: string }).linkServerUrl,
-        // Read on each use: ad4m-connect replaces the token when a session is re-authorised.
-        connection: () => (core.baseUrl ? { url: core.baseUrl, token: core.token } : null),
-      }),
+      ports: useScopeBackend()
+        ? // The experimental backend: the same client, spoken to only through ad4m-spec scopes.
+          createScopeBackendPortsForAd4mClient(client, ctx, {
+            linkServerUrl: (weSeed.ad4m as { linkServerUrl?: string }).linkServerUrl,
+          })
+        : createAd4mBackendPorts(client, ctx, {
+            administersNode: administersNode && !isGuest,
+            // Whether the token is the executor's operator credential or a grant. The app token this
+            // connector asks for is a grant, so it is not the operator however much it holds — and the
+            // executor keeps some calls (installing local AI, for one) to the operator alone.
+            operator: holdsOperatorCredential(core.token),
+            capabilities,
+            // ad4m-connect reaches 'authenticated' only after `agent.status` answered initialised and
+            // unlocked, and hands the client over only then — so the session's first status is known.
+            unlockedAtConnect: core.authState === 'authenticated',
+            linkServerUrl: (weSeed.ad4m as { linkServerUrl?: string }).linkServerUrl,
+            // Read on each use: ad4m-connect replaces the token when a session is re-authorised.
+            connection: () => (core.baseUrl ? { url: core.baseUrl, token: core.token } : null),
+          }),
       ...(isGuest ? { guest: true as const } : {}),
       // Only for a host chosen from the directory. A local executor is not somewhere the user needs
       // telling about, and pointing at "your own machine" would be noise in the settings page.
@@ -136,4 +142,21 @@ export function hideWhileSignedIn(core: ReturnType<typeof getAd4mConnect>['core'
   };
   core.addEventListener('authstatechange', apply);
   apply();
+}
+
+/**
+ * Which backend the ports are built on. `?backend=scope` (or `?backend=ad4m`) chooses and remembers
+ * it in this browser; `VITE_WE_BACKEND=scope` sets the build's default. The connection is the same
+ * either way — only how the ports speak to it differs.
+ */
+export function useScopeBackend(): boolean {
+  const KEY = 'we.backend';
+  try {
+    const asked = new URLSearchParams(window.location.search).get('backend');
+    if (asked === 'scope' || asked === 'ad4m') window.localStorage.setItem(KEY, asked);
+    const chosen = window.localStorage.getItem(KEY) ?? (import.meta.env.VITE_WE_BACKEND as string | undefined);
+    return chosen === 'scope';
+  } catch {
+    return false;
+  }
 }
