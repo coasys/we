@@ -89,8 +89,11 @@ export function createAd4mHostPort(client: Ad4mClient, deps: HostPortDeps = {}):
   function tenant(url: string): TenantHostPort {
     let open: Promise<OpenSession> | null = null;
 
-    /** The session, opened on first use; one that failed or ended is opened afresh by the next call. */
-    const session = (): Promise<Ad4mClient> => {
+    /**
+     * Runs `call` on the session, opened on first use; one that failed or ended is opened afresh by the
+     * next call.
+     */
+    const onSession = <T>(call: (client: Ad4mClient) => Promise<T>): Promise<T> => {
       if (!open) {
         const attempt = login(url, () => {
           if (open === attempt) open = null;
@@ -104,21 +107,22 @@ export function createAd4mHostPort(client: Ad4mClient, deps: HostPortDeps = {}):
       return mine.then((s) => {
         // `close()` (or the end of the session) ran while this call waited for the login: the client is
         // closed or closing, and calling it would open a connection nobody owns.
+        // The check and the call run in one continuation, so no `close()` falls between them.
         if (open !== mine) throw new Error('The host session was closed.');
-        return s.client;
+        return call(s.client);
       });
     };
 
     return {
-      usage: async () => (await session()).host.usage(),
+      usage: () => onSession((c) => c.host.usage()),
       leave: async (keepData) => {
-        const left = await (await session()).host.leave(keepData);
+        const left = await onSession((c) => c.host.leave(keepData));
         // The session belongs to a tenant that is no longer there.
         close();
         return left;
       },
-      exportFile: async () => (await session()).data.exportFile(),
-      importFile: async (file) => (await session()).data.importFile(file),
+      exportFile: () => onSession((c) => c.data.exportFile()),
+      importFile: (file) => onSession((c) => c.data.importFile(file)),
       close,
     };
 
