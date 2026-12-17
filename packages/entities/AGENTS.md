@@ -125,6 +125,27 @@ CollectionBlock extends WeNode:
   - recognised: HasMany [we://recognised]
   - amendments: HasMany → Amendment [we://amendment]
 
+Conversation extends WeNode:
+  Fields:
+  - key: string [we://conversation_key]
+  - members: json [we://members]
+  - title: string [we://title]
+  - state: string = 'joined' [we://conversation_state]
+  - lastAt: string [we://last_at]
+  - lastFrom: string [we://last_from]
+  - lastText: string [we://last_text]
+
+DirectMessage extends WeNode:
+  Fields:
+  - conversation: string [we://conversation_key]
+  - key: string [we://message_key]
+  - from: string [we://from]
+  - text: string [we://text]
+  - reactsTo: string [we://reacts_to]
+  - sentAt: string [we://sent_at]
+  - editedAt: string [we://edited_at]
+  - deleted: boolean = false [we://deleted]
+
 DividerBlock extends WeNode:
   Fields:
   - style: string = 'solid' [we://style]
