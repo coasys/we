@@ -960,9 +960,11 @@ export function canvasSeed(): SeedSource {
           // a value a rule could accidentally match on.
           ...(typeof row.id === 'string' && pending.has(row.id) ? { pending: true } : {}),
           ...(typeof row.id === 'string' && changed.has(row.id) ? { changed: true } : {}),
-          ...(originOf(row) ? { origin: originOf(row)! } : {}),
+          ...(originOf(row) ? { origin: originOf(row)!, canvasExtracted: true } : {}),
           ...(idAt(row, options.madeBy) ? { madeBy: idAt(row, options.madeBy)! } : {}),
-          ...(at ? { ...at.style, x: at.x, y: at.y } : {}),
+          // `canvasPlaced` is what says a person placed the card: a record may own an `x` field, and
+          // `x` alone cannot tell the two apart. Only when true, as `pending` is.
+          ...(at ? { ...at.style, x: at.x, y: at.y, canvasPlaced: true } : {}),
         };
       };
 

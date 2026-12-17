@@ -114,12 +114,13 @@ const PLACES = ['call', 'channel', 'board', 'canvas'].map((kind) => ({ type: 'Co
 
 /**
  * What a call's interpretation made and nobody has placed on this canvas: a card that says which call it came
- * from (`origin`) and has no position of its own (`x`, written by its placement). A pass files its finds under
+ * from (`canvasExtracted`, set from the `extractedFrom` relation) and has no placement (`canvasPlaced`, set
+ * by a placement). Not `origin` and `x`: a record's own fields can have those names. A pass files its finds under
  * the space, which is where the space's canvas reads its cards, so without this every find of every call is
  * on the space's canvas the moment it is made. They live on the call's canvas; the space's holds what a person
  * put there, by hand or with Link to space canvas (a placement, so a position, and the card stays).
  */
-const UNPLACED_FROM_A_CALL = { 'data.origin': { exists: true }, 'data.x': { exists: false } };
+const UNPLACED_FROM_A_CALL = { 'data.canvasExtracted': { exists: true }, 'data.canvasPlaced': { exists: false } };
 
 /** A card as both canvases draw it before anything about the record says otherwise. */
 const CARD_STYLE = { style: { shape: 'card', width: 200, height: 140, content: 'record', contentMinZoom: 0.4 } };

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { getEntityForDataset } from '@we/backend-ad4m';
 
 import { createSpace } from '../steps/space.mjs';
+import { spaceRoot } from './call.mjs';
 import { acceptInPane, feedPositions, linkAllToSpaceCanvas, showCallCanvas, showCanvas, showFeed } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical } from './context.mjs';
 import { DNA, installDnaThroughUi, spacePerspective } from './dna.mjs';
@@ -66,15 +67,23 @@ vertical('V6 interfaces: the Feed, page and canvas, a theme', (v) => {
 
   v.step('the space reads as a canvas, and as the Feed again', async () => {
     const { page } = alice;
+    // A card made by hand in the space, with no call: the canvas draws it from the same read that would
+    // draw a find, so once it is there the read is done and a find that is not there is absent.
+    const note = 'Pinned by hand';
+    await getEntityForDataset('TaskBlock', perspective).create(
+      perspective,
+      { title: note },
+      { parent: { id: await spaceRoot(perspective), relation: 'children', entity: 'CollectionBlock' } },
+    );
     await openSpacePath(page, shared);
     await showCanvas(page);
     const canvas = page.locator('.we-graph').first();
     await canvas.waitFor({ timeout: SLOW });
+    await canvas.getByText(note, { exact: true }).first().waitFor({ timeout: SLOW });
     // A call is a place, never a card: the space's canvas has no node for it, linked finds or not.
     assert.equal(await canvas.locator('.we-graph__node[data-type="origin"]').count(), 0, 'no node for the call');
     // What the call found is not on the space's canvas: it lives on the call's own canvas until a person
-    // links it. Given the cards a moment to be drawn if they were going to be, none is there.
-    await page.waitForTimeout(3_000);
+    // links it. The hand-made card above is drawn, so the canvas has read what the space holds: none is there.
     for (const title of titles) {
       assert.equal(await canvas.getByText(title, { exact: true }).count(), 0, `"${title}" is not on the space canvas`);
     }

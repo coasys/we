@@ -2349,6 +2349,29 @@ describe('a canvas that groups what each call found', () => {
     expect(ids(all.nodes)).not.toContain(CALL_NODE);
   });
 
+  it('marks what a call made and nobody placed by the canvas’s own facts, not by a field a record may own', async () => {
+    /*
+      The space's canvas leaves off a call's unplaced finds with a clause. Written on `data.origin` and
+      `data.x` it read the record's own fields too: a model with an `origin` field was left off, and a
+      record with an `x` field passed as placed. The canvas marks the two facts itself, so a clause on
+      the marks reads only what the relation and a placement said.
+    */
+    const unplacedFromACall = {
+      'data.canvasExtracted': { exists: true },
+      'data.canvasPlaced': { exists: false },
+    };
+    const rows: Record<string, Record<string, unknown>[]> = tables([place('p1', 'b1', 'atZero', 0, 0)]);
+    rows.TaskBlock.push(
+      found('atZero', 'Linked at zero'),
+      { ...found('withX', 'Made by a call, has an x field'), x: 7 },
+      { id: 'withOrigin', title: 'Made by hand, has an origin field', origin: 'another' },
+    );
+
+    const { nodes } = await feed(rows, { group: undefined, hideWhere: unplacedFromACall });
+
+    expect(ids(nodes)).toEqual(['atZero', 'byHand', 'withOrigin'].map(task));
+  });
+
   it('groups only the records both the clause and its own ids name', async () => {
     const grouped = async (id: string[]) =>
       ids((await feed(tables(), { group: { entity: 'CollectionBlock', where: { kind: 'call', id } } })).nodes);

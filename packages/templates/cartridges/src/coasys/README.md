@@ -137,8 +137,8 @@ cards (the graph's `manual` layout with `unplacedBelow`, a view-level layout tha
 person sees the same spots), as suggestions in the pending styling, with the Interpretation pane beside the
 canvas to accept or reject them: an accepted card turns from a suggestion to an agreed one where it is, and a
 rejected one goes. The space's canvas does not draw them: an interpretation files its finds under the space,
-where that canvas reads its cards, so it leaves off every card that names a call it came from (`origin`) and has
-no placement of its own (`data.x`), by `hideWhere` (`UNPLACED_FROM_A_CALL` in `space/canvas.ts`). It holds what
+where that canvas reads its cards, so it leaves off every card that names a call it came from (`data.canvasExtracted`, set
+from the `extractedFrom` relation) and has no placement (`data.canvasPlaced`, set by a placement), by `hideWhere` (`UNPLACED_FROM_A_CALL` in `space/canvas.ts`). It holds what
 a person put there by hand or linked. On the
 call's canvas the people in the call show as pointers (`we-live-cursor` with a `badge`), and the floating
 call window stays over it until you hide it.

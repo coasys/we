@@ -1309,8 +1309,8 @@ describe('the Coasys cartridge', () => {
         // The space's canvas also leaves off a call's finds nobody has placed there (no `data.kind` on that clause).
         expect(hidden(feed)).toEqual(['call', 'channel', 'board', undefined]);
         expect(at(['canvas'], {})(feed.seeds.options.hideWhere)).toContainEqual({
-          'data.origin': { exists: true },
-          'data.x': { exists: false },
+          'data.canvasExtracted': { exists: true },
+          'data.canvasPlaced': { exists: false },
         });
         // A canvas card on the space's canvas opens that canvas, on a fresh address.
         expect(JSON.stringify(feed.onNodeDoubleClick)).toContain("event.data.kind == 'canvas'");

@@ -70,12 +70,12 @@ describe.each(reactivityPorts)('the space canvas, under %s', (_name, makePort) =
   const disposers: (() => void)[] = [];
 
   /** What the space canvas draws, as the seed reads it. */
-  async function drawn(): Promise<string[]> {
+  async function drawn(contains = ['TaskBlock', 'CollectionBlock']): Promise<string[]> {
     const { nodes } = await canvasSeed().seed(
       {
         canvas: CANVAS,
         members: { id: ROOT, via: 'children' },
-        contains: ['TaskBlock', 'CollectionBlock'],
+        contains,
         origin: 'extractedFrom',
         hidden: [CANVAS],
         hideWhere: spaceCanvasHideWhere(),
@@ -138,6 +138,16 @@ describe.each(reactivityPorts)('the space canvas, under %s', (_name, makePort) =
 
   it('draws what a person filed, and none of what the call made', async () => {
     expect(await drawn()).toEqual(['Note by hand']);
+  });
+
+  it('draws a record made by hand whose model has a field named origin', async () => {
+    // `Template.origin` is the record's own field; no call made it and no relation says where it came from.
+    await model('Template').create(
+      handle,
+      { name: 'Made by hand', origin: 'custom' },
+      { id: 'own-origin', parent: FILED },
+    );
+    expect(await drawn(['TaskBlock', 'CollectionBlock', 'Template'])).toEqual(['Made by hand', 'Note by hand']);
   });
 
   it('draws a find once it is linked to the space canvas, and only that one', async () => {
