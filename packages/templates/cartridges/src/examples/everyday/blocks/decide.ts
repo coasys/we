@@ -6,6 +6,7 @@ import {
   $,
   adding,
   avatar,
+  button,
   card,
   col,
   date,
@@ -34,7 +35,18 @@ const said = (proposal: string, stance?: string) =>
 const mine = `local.stances.find(s, s.proposal == proposal.id && s.author in identity.ownDids)`;
 const STANCES = `[{ id: 'agree', name: 'Agree', tone: 'success' }, { id: 'stand aside', name: 'Stand aside', tone: 'warning' }, { id: 'object', name: 'Object', tone: 'danger' }]`;
 
-/** How many took one answer, which is also how the reader gives theirs: press again to take it back. */
+const take = (fields: string) => ({
+  $if: {
+    condition: $(mine),
+    then: invoke('record.update', 'Stance', $(`${mine}.id`), $(`{ ${fields} }`)),
+    else: invoke('record.create', 'Stance', $(`{ proposal: proposal.id, ${fields} }`)),
+  },
+});
+
+/**
+ * How many took one answer, which is also how the reader gives theirs: press again to take it back.
+ * An objection is asked for its reason before it is given, since the others have to answer it.
+ */
 const answer: SchemaNode = press(
   $('`${stance.name}: ${count(local.stances.filter(s, s.proposal == proposal.id && s.stance == stance.id))}`'),
   {
@@ -43,9 +55,9 @@ const answer: SchemaNode = press(
       then: invoke('record.delete', 'Stance', $(`${mine}.id`)),
       else: {
         $if: {
-          condition: $(mine),
-          then: invoke('record.update', 'Stance', $(`${mine}.id`), $('{ stance: stance.id }')),
-          else: invoke('record.create', 'Stance', $('{ proposal: proposal.id, stance: stance.id }')),
+          condition: $("stance.id == 'object'"),
+          then: [set('why', ''), set('objecting', $('proposal.id'))],
+          else: [set('objecting', ''), take("stance: stance.id, reason: ''")],
         },
       },
     },
@@ -71,6 +83,33 @@ const answer: SchemaNode = press(
   ),
 );
 
+/** What an objection says, opened under the answers. */
+const objection: SchemaNode = when(
+  'local.objecting == proposal.id',
+  col(
+    { gap: '10px', width: '100%' },
+    {
+      type: 'we-textarea',
+      props: {
+        label: 'What would need to change for you?',
+        autoGrow: true,
+        rows: 2,
+        value: $('local.why'),
+        onInput: set('why', $('arg.detail')),
+      },
+    } as SchemaNode,
+    row(
+      { gap: '8px', ax: 'end' },
+      button('Cancel', set('objecting', ''), { variant: 'ghost', size: 'sm' }),
+      button('Object', [take("stance: 'object', reason: trim(local.why)"), set('objecting', '')], {
+        variant: 'solid',
+        size: 'sm',
+        props: { disabled: $("trim(local.why ?? '') == ''") },
+      }),
+    ),
+  ),
+);
+
 /** Where everybody stands, as one bar: each answer's share of the whole membership. */
 const share: SchemaNode = row(
   { width: '100%', height: '10px', r: 'pill', bg: 'surface-sunken', overflow: 'hidden', gap: '2px' },
@@ -91,13 +130,17 @@ export const decision: Block = {
   id: 'decision',
   name: 'Decision card',
   description:
-    'Deciding by consent, a vote where an objection counts. Something put to everybody: what it is, how many have answered, and three answers to press, agree, stand aside or object, with the reasons of anybody who objects. It passes when nobody does.',
+    'Deciding by consent, a vote where an objection counts. Something put to everybody: what it is, how many have answered, and three answers to press, agree, stand aside or object, with the reasons of anybody who objects. Objecting asks for the reason. It passes when somebody agrees and nobody objects.',
   icon: 'scales',
   queries: {
     open: { entity: 'Proposal', where: { status: 'open' }, order: { createdAt: 'desc' } },
     stances: { entity: 'Stance' },
   },
-  state: { adding: { type: 'boolean', initial: false } },
+  state: {
+    adding: { type: 'boolean', initial: false },
+    objecting: { type: 'string', initial: '' },
+    why: { type: 'string', initial: '' },
+  },
   body: [
     heading('Open now', 'It passes when nobody objects', primary('Put something forward', set('adding', true), 'plus')),
     col(
@@ -135,6 +178,7 @@ export const decision: Block = {
             ),
           ),
           row({ gap: '8px', width: '100%', ay: 'stretch' }, each(STANCES, 'stance', answer)),
+          objection,
           each(
             `${said('proposal')}.filter(s, s.reason)`,
             'voice',
@@ -157,7 +201,10 @@ export const decision: Block = {
             row(
               { gap: '8px', ax: 'end' },
               closeAs('set aside', 'Set it aside', 'ghost'),
-              when(`count(${said('proposal', "'object'")}) == 0`, closeAs('agreed', 'Call it agreed', 'soft')),
+              when(
+                `count(${said('proposal', "'agree'")}) > 0 && count(${said('proposal', "'object'")}) == 0`,
+                closeAs('agreed', 'Call it agreed', 'soft'),
+              ),
             ),
           ),
         ),

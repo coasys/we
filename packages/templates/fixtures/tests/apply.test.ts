@@ -127,3 +127,31 @@ describe('editor state', () => {
     expect(JSON.parse(utf8)[0].text).toBe('Sørensen');
   });
 });
+
+describe('where a record stands in a workflow', () => {
+  it('casts the votes a run carries, the last of those for it after any against', async () => {
+    const cast: string[] = [];
+    const { getEntity } = recorder();
+    const fixture: Fixture = {
+      ...discordFixture,
+      workflows: [{ name: 'Consent' }],
+      runs: [
+        { workflow: 'Consent', record: 'r', at: 'open', votes: { to: 'agreed', for: ['a', 'b'], against: ['c'] } },
+      ],
+    };
+    await applyFixture(
+      {
+        getEntity,
+        dataset: {},
+        datasetId: datasetIdFor(fixture),
+        workflows: {
+          install: async () => {},
+          start: async () => {},
+          vote: async (did, _workflow, _record, to, value) => cast.push(`${did} ${value} ${to}`),
+        },
+      },
+      fixture,
+    );
+    expect(cast).toEqual(['a accept agreed', 'c reject agreed', 'b accept agreed']);
+  });
+});

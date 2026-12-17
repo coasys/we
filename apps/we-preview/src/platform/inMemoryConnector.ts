@@ -1,6 +1,6 @@
 import type { BackendConnector, BackendInitResult } from '@we/app-shell/shared';
 import { moduleRegistry } from '@we/app-shell/solid';
-import { createInMemoryBackendPorts, type SeededPeer } from '@we/backend-inmemory';
+import { createInMemoryBackendPorts, type InMemoryWorkflowPort, type SeededPeer } from '@we/backend-inmemory';
 import type { ConversationReply, ConversationRequest, LanguageModelPort } from '@we/backend-shared';
 import { getEntity } from '@we/entities';
 import { applyFixture, datasetIdFor, type Fixture, type FixtureId, FIXTURES, pathFor } from '@we/template-fixtures';
@@ -154,6 +154,12 @@ export const inMemoryConnector: BackendConnector = {
               workflows: {
                 install: (definition) => ports.workflows!.install(dataset.handle, definition as never),
                 start: (workflow, record, opts) => ports.workflows!.start(dataset.handle, workflow, record, opts),
+                vote: (did, workflow, record, to, value) =>
+                  (ports.workflows as InMemoryWorkflowPort).as(did, (port) =>
+                    value === 'accept'
+                      ? port.move(dataset.handle, workflow, record, to)
+                      : port.vote(dataset.handle, workflow, record, to, value),
+                  ),
               },
             }
           : {}),
