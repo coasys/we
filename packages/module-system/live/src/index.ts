@@ -234,7 +234,8 @@ export const liveModule: ModuleDefinition = defineModule({
         label: 'Cursor trails',
         description: 'Draw a fading trail behind each cursor.',
         type: 'boolean',
-        default: true,
+        // Off: its blurred glow drops a large screen well under 60 frames a second as the pointer moves.
+        default: false,
         levels: ['deployment'],
       },
     ],
