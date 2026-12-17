@@ -38,7 +38,7 @@ import type { RecordContext } from './context';
 
 export interface RecordCatalogDeps extends Pick<RecordContext, 'reactivity' | 'datasetStore'> {
   /** The space's own models, and whether they have answered. */
-  shapeStore: Pick<ShapeStore, 'spaceShapes' | 'shapesLoaded'>;
+  shapeStore: Pick<ShapeStore, 'spaceDefined' | 'shapesLoaded'>;
   /** The space's layer of each type's presentation, by type — its key, read by the kinds part. */
   typeStyles: Accessor<Record<string, TypePresentation>>;
   /** The community's own list for a vocabulary, where it has one — lent by the space store. */
@@ -59,7 +59,7 @@ export interface SpaceModel {
 
 export type RecordCatalogPart = Pick<
   RecordStore,
-  'displays' | 'kinds' | 'creatable' | 'declared' | 'spaceModels' | 'hintable' | 'interpretable' | 'entitiesLoaded'
+  'displays' | 'kinds' | 'creatable' | 'declared' | 'spaceDefined' | 'hintable' | 'interpretable' | 'entitiesLoaded'
 >;
 
 export function createRecordCatalog(deps: RecordCatalogDeps): RecordCatalogPart {
@@ -70,7 +70,7 @@ export function createRecordCatalog(deps: RecordCatalogDeps): RecordCatalogPart 
     const lend = vocabulary();
     const out: Record<string, string[]> = {};
     if (!lend) return out;
-    for (const name of vocabulariesNamed(CORE_CATALOG, shapeStore.spaceShapes())) {
+    for (const name of vocabulariesNamed(CORE_CATALOG, shapeStore.spaceDefined())) {
       const list = lend(name);
       if (list) out[name] = list;
     }
@@ -89,7 +89,7 @@ export function createRecordCatalog(deps: RecordCatalogDeps): RecordCatalogPart 
     recordCatalog({
       core: CORE_CATALOG,
       modules: moduleEntities(),
-      shapes: shapeStore.spaceShapes(),
+      shapes: shapeStore.spaceDefined(),
       typeStyles: typeStyles(),
       declared: datasetStore.currentDatasetEntities(),
       vocabularies: vocabularyLists(),
@@ -105,7 +105,7 @@ export function createRecordCatalog(deps: RecordCatalogDeps): RecordCatalogPart 
   reactivity.effect(() => {
     const { shadowed } = interpretationCandidatesOf(
       CORE_CATALOG,
-      shapeStore.spaceShapes(),
+      shapeStore.spaceDefined(),
       datasetStore.currentDatasetEntities(),
       getRegisteredEntityNames(),
     );
@@ -146,10 +146,10 @@ export function createRecordCatalog(deps: RecordCatalogDeps): RecordCatalogPart 
     Beside `declared`, which lists only what a name resolves to: a model that cannot be adopted is not
     a kind of record, and is still something the community has and may need to open and mend.
   */
-  const spaceModels = stableList<SpaceModel>(
+  const spaceDefined = stableList<SpaceModel>(
     reactivity,
     () =>
-      shapeStore.spaceShapes().map(({ id, name, icon, description, version, problems }) => ({
+      shapeStore.spaceDefined().map(({ id, name, icon, description, version, problems }) => ({
         id,
         name,
         icon,
@@ -182,5 +182,5 @@ export function createRecordCatalog(deps: RecordCatalogDeps): RecordCatalogPart 
     () => shapeStore.shapesLoaded() && datasetStore.currentDatasetEntitiesLoaded(),
   );
 
-  return { displays, kinds, creatable, declared, spaceModels, hintable, interpretable, entitiesLoaded };
+  return { displays, kinds, creatable, declared, spaceDefined, hintable, interpretable, entitiesLoaded };
 }

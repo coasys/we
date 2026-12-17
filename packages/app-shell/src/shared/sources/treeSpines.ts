@@ -30,7 +30,7 @@ import { followedRelations } from '@we/graph-expanders';
 
 import { toEntityShape } from '../graphEntityShape';
 
-/** A shape record as `shapeStore.spaceShapes` hands one over — only the fields this reads. */
+/** A shape record as `shapeStore.spaceDefined` hands one over — only the fields this reads. */
 interface ShapeInput {
   name: string;
   manifest?: { entities: Record<string, unknown> } | null;

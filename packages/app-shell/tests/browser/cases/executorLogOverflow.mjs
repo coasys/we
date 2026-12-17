@@ -2,7 +2,7 @@
 export const name = 'Runtime log preserves a scrolled reader and resumes following';
 export const scenario = 'settings:executor-log-overflow';
 export const widths = [420, 1100];
-export async function check({ click, count, evaluate, profile, scrollTo, screenshot }) {
+export async function check({ click, count, evaluate, profile, scrollTo, screenshot, setViewport }, width) {
   const problems = [];
   await click('we-button:has-text("Show log")');
   const position = () =>
@@ -45,6 +45,7 @@ export async function check({ click, count, evaluate, profile, scrollTo, screens
   if ((await position())?.top >= -24) problems.push('automatic poll stole the scrolled-up position');
   await click('we-button:has-text("Follow tail")');
   if (Math.abs((await position())?.top ?? -100) > 24) problems.push('Follow tail did not resume at the newest end');
+  await setViewport(width, 720);
   await screenshot?.('executor-log-overflow');
   await click('we-button:has-text("Hide log")');
   return problems;

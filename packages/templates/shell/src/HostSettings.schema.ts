@@ -43,8 +43,8 @@ const identity: SchemaNode = {
     {
       type: 'we-avatar',
       props: {
-        image: { $: 'sessionStore.host.imageUrl' },
-        initials: { $: 'sessionStore.host.name' },
+        image: { $: 'weApp.session.host.imageUrl' },
+        initials: { $: 'weApp.session.host.name' },
         size: 'md',
       },
     },
@@ -55,18 +55,18 @@ const identity: SchemaNode = {
         {
           type: 'we-text',
           props: { variant: 'body', fontWeight: 'medium' },
-          children: [{ $: 'sessionStore.host.name' }],
+          children: [{ $: 'weApp.session.host.name' }],
         },
         {
           // Tested on the container, not the field: `host` present with no description is a host
           // that did not write one, and `host` absent is a section that should not be rendering.
           type: '$if',
           props: {
-            condition: { $: 'sessionStore.host.description' },
+            condition: { $: 'weApp.session.host.description' },
             then: {
               type: 'we-text',
               props: { variant: 'footnote', color: 'text-muted' },
-              children: [{ $: 'sessionStore.host.description' }],
+              children: [{ $: 'weApp.session.host.description' }],
             },
           },
         },
@@ -87,7 +87,7 @@ const identity: SchemaNode = {
 export const hostCredits: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'sessionStore.hostAccount && !sessionStore.hostAccount.freeAccess' },
+    condition: { $: 'weApp.session.hostAccount && !weApp.session.hostAccount.freeAccess' },
     then: {
       type: 'Row',
       props: { gap: '300', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: '300', py: '200' },
@@ -102,7 +102,7 @@ export const hostCredits: SchemaNode = {
         },
         {
           type: 'we-number',
-          props: { value: { $: 'sessionStore.hostAccount.remainingCredits' }, shorten: true },
+          props: { value: { $: 'weApp.session.hostAccount.remainingCredits' }, shorten: true },
         },
       ],
     },
@@ -118,7 +118,7 @@ export const hostCredits: SchemaNode = {
 const advertisedModels: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'count(sessionStore.host.aiModels)' },
+    condition: { $: 'count(weApp.session.host.aiModels)' },
     then: {
       type: 'Column',
       props: { gap: '200' },
@@ -130,7 +130,7 @@ const advertisedModels: SchemaNode = {
           children: [
             {
               type: '$each',
-              props: { items: { $: 'sessionStore.host.aiModels' }, as: 'model' },
+              props: { items: { $: 'weApp.session.host.aiModels' }, as: 'model' },
               children: [{ type: 'we-tag', props: {}, children: [{ $: 'model' }] }],
             },
           ],
@@ -143,7 +143,7 @@ const advertisedModels: SchemaNode = {
 const pricing: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'count(sessionStore.host.rates)' },
+    condition: { $: 'count(weApp.session.host.rates)' },
     then: {
       type: 'Column',
       props: { gap: '200' },
@@ -151,7 +151,7 @@ const pricing: SchemaNode = {
         { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['Rates'] },
         {
           type: '$each',
-          props: { items: { $: 'sessionStore.host.rates' }, as: 'rate' },
+          props: { items: { $: 'weApp.session.host.rates' }, as: 'rate' },
           children: [
             {
               type: 'Row',
@@ -175,7 +175,7 @@ const pricing: SchemaNode = {
 export const hostSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'sessionStore.host' },
+    condition: { $: 'weApp.session.host' },
     then: {
       type: 'Column',
       props: { gap: '300' },
@@ -201,10 +201,10 @@ export const hostSection: SchemaNode = {
                   type: 'Column',
                   props: { gap: '100' },
                   children: [
-                    detail('Address', { $: 'sessionStore.host.url' }),
-                    detail('Location', { $: 'sessionStore.host.location' }),
-                    detail('Hardware', { $: 'sessionStore.host.computeSpecs' }),
-                    detail('Signed in as', { $: 'sessionStore.hostAccount.email' }),
+                    detail('Address', { $: 'weApp.session.host.url' }),
+                    detail('Location', { $: 'weApp.session.host.location' }),
+                    detail('Hardware', { $: 'weApp.session.host.computeSpecs' }),
+                    detail('Signed in as', { $: 'weApp.session.hostAccount.email' }),
                   ],
                 },
                 advertisedModels,

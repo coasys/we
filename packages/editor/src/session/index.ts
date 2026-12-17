@@ -21,5 +21,6 @@ export type {
   EditTarget,
   EditTargetPort,
   TemplatePort,
+  TemplateVersionEntry,
   ThemeLibraryPort,
 } from '../hostTypes';

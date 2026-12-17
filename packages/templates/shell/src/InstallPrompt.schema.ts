@@ -31,17 +31,17 @@ import { confirmModal } from '@we/template-kit';
  * cannot restyle it and a template cannot reach it.
  */
 export const installPrompt: SchemaNode = confirmModal({
-  open: { $: 'templateStore.pendingInstall' },
+  open: { $: 'weApp.templates.pendingInstall' },
   // Dismissing is declining, which is the safe direction: nothing has been written yet, and the
   // button is still there.
-  close: { $invoke: 'templateStore.cancelInstall' },
-  title: { $: '`Install ${templateStore.pendingInstall.name}?`' },
+  close: { $invoke: 'weApp.templates.cancelInstall' },
+  title: { $: '`Install ${weApp.templates.pendingInstall.name}?`' },
   // Not `danger`: installing a template is an ordinary thing to want to do, and a red dialog on
   // every install teaches people to click through the one that mattered.
   tone: 'accent',
   icon: 'shield-check',
   body: {
-    $: "templateStore.pendingInstall.destination == 'space' ? 'Every member of this space will get this template.' : 'This will be added to your own library.'",
+    $: "weApp.templates.pendingInstall.destination == 'space' ? 'Every member of this space will get this template.' : 'This will be added to your own library.'",
   },
   children: [
     // What it asks for. A template that reads nothing has an empty list, and saying so plainly is
@@ -58,10 +58,10 @@ export const installPrompt: SchemaNode = confirmModal({
         {
           type: '$if',
           props: {
-            condition: { $: 'count(templateStore.pendingInstall.capabilities)' },
+            condition: { $: 'count(weApp.templates.pendingInstall.capabilities)' },
             then: {
               type: '$each',
-              props: { items: { $: 'templateStore.pendingInstall.capabilities' }, as: 'capability' },
+              props: { items: { $: 'weApp.templates.pendingInstall.capabilities' }, as: 'capability' },
               children: [
                 {
                   type: 'Row',
@@ -93,7 +93,7 @@ export const installPrompt: SchemaNode = confirmModal({
     {
       type: '$if',
       props: {
-        condition: { $: 'count(templateStore.pendingInstall.blocked)' },
+        condition: { $: 'count(weApp.templates.pendingInstall.blocked)' },
         then: {
           type: 'we-alert',
           props: { tone: 'warning' },
@@ -102,7 +102,7 @@ export const installPrompt: SchemaNode = confirmModal({
               type: 'we-text',
               children: [
                 {
-                  $: "`Parts of this template ask for things it is not allowed to do here, and will not work: ${join(templateStore.pendingInstall.blocked, ', ')}`",
+                  $: "`Parts of this template ask for things it is not allowed to do here, and will not work: ${join(weApp.templates.pendingInstall.blocked, ', ')}`",
                 },
               ],
             },
@@ -112,6 +112,6 @@ export const installPrompt: SchemaNode = confirmModal({
     },
   ],
   confirmLabel: 'Install',
-  confirm: { $invoke: 'templateStore.confirmInstall' },
+  confirm: { $invoke: 'weApp.templates.confirmInstall' },
   cancelLabel: 'Cancel',
 });

@@ -99,8 +99,9 @@ export function deploymentBase(
 }
 
 /**
- * What a base template can name: `baseStore` and nothing else — before a session there is nothing else
- * to be about — cut to `BASE_TIER`, with gestures enforced.
+ * What a base template can name: `weApp.start`, WE's start contract held by `baseStore`, and nothing
+ * else — before a session there is nothing else to be about — cut to `BASE_TIER`, with gestures
+ * enforced.
  */
 export function baseBag(store: BaseStore) {
   return buildTemplateBag({ baseStore: store }, { grants: BASE_TIER, gesture: 'enforce' });

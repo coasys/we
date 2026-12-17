@@ -106,6 +106,9 @@ export {
 } from './workflowPort';
 export {
   createAd4mInterpretationPort,
+  type EmbeddingModelResolver,
+  SEMANTIC_DEDUP_THRESHOLD,
+  semanticDedupStrategy,
   runtimeSupportsAutoProcessing,
   runtimeSupportsInterpretation,
   transcriptScopeQuery,

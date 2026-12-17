@@ -97,21 +97,21 @@ the seed's list is correct code that never appears.
 | Backend adapter | `backend-system/<name>/` | `backend-system/shared/README.md` | entity proxy registry | `describeBackendConformance` from `@we/backend-conformance` |
 | Platform host | `apps/<name>/` | — | — | `--filter <app> build` |
 
-Widgets (`design-system/5-widgets`) are the twentieth and are **currently empty by design**: the one
+Widgets (`design-system/5-widgets`) are a surface too, and are **currently empty by design**: the one
 widget there was retired once template-kit's rail fragments replaced it, and feature widgets live
 with their module family. Treat that as a strong prior that what you have is a fragment or a module.
 
 **A store member is public API, and classifying it is a security decision.** Every member is
 reachable from any template through an expression or `$invoke`, so name it for template authors and treat removal
 as breaking. Before `templateSurface.ts` existed, all 388 members were in the bag a template rendered
-against — including `runtimeStore.trustAgent` and the settings holding the API key — so a template
+against — including `weApp.runtime.trustAgent` and the settings holding the API key — so a template
 that merely *painted* could trust an attacker's DID. Put a new member in the narrowest group that
 works. Then decide whether another host should provide it: if so it joins a host contract
 (`contracts/contracts.ts` in `@we/schema-shared`, with the same group, and the build regenerates
 `docs/spec/host-contracts/`) and `CONTRACT_HOMES` in `templateSurface.ts` names the store holding it —
 templates then write it under the contract's namespace (`navigation.params`), and it leaves its
-store's name in the bag; if not it is WE-host-only, which the validator reports wherever a template
-uses it, under its store's name. A member whose job a `$query`, `record.*` or a declared operation already does is not
+store's name in the bag; if not it joins one of WE's own app contracts (`WE_APP_HOMES`), and templates
+write it as `weApp.<area>.<member>`, which ties them to WE. A member whose job a `$query`, `record.*` or a declared operation already does is not
 added at all.
 
 **The graph catalog entry is not bookkeeping.** Props tell an author that `layout.type` is a string;

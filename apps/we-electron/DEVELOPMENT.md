@@ -10,13 +10,12 @@ pnpm electron:dev
 
 This will:
 
-1. Start the Vite dev server on an available port (typically 3002)
-2. Wait for the dev server to be ready
-3. Launch Electron which will:
+1. Download the executor WE pins, if it is not cached yet, and build the custody service (needs Rust)
+2. Start the Vite dev server on port 3002. The port must be free: Electron loads 3002 whatever is on it
+3. Launch Electron, which will:
    - Start the AD4M executor on a free port (12000-13000)
    - Generate a unique credential token
    - Load the Vite dev server in the Electron window
-   - Open DevTools automatically
 
 ## Building for Production
 
@@ -37,7 +36,8 @@ The production build creates:
 
 - AppImage for Linux
 - DMG and ZIP for macOS
-- Can be configured for Windows (NSIS)
+
+There is no Windows target.
 
 ### Builds from CI
 
@@ -61,6 +61,29 @@ damaged. Clear the quarantine flag after moving the app to Applications:
 ```bash
 xattr -cr /Applications/WE.app
 ```
+
+ad4m builds its own Coasys app from this package too: it pins one WE commit in `we.ref` and builds
+it with `seeds/coasys.seed.json` (see [ad4m and Deploys](../../docs/contributing/ad4m-and-deploys.md)).
+`electron-builder.config.js` sets `publish: null`, so a packaging run in any CI uploads nothing; the
+workflow that owns the release publishes.
+
+### Inputs a build can be handed
+
+Two binaries go into the package, and a build can be handed both:
+
+| Variable        | The binary                           | Without it                                                                          |
+| --------------- | ------------------------------------ | ----------------------------------------------------------------------------------- |
+| `AD4M_EXECUTOR` | the executor                         | the seed's, or the pinned commit's download                                         |
+| `AD4M_CUSTODY`  | the custody service (`ad4m-custody`) | built from `AD4M_CHECKOUT`, or from the pinned commit (`scripts/build-custody.mjs`) |
+
+A relative `AD4M_EXECUTOR` or `AD4M_CUSTODY` is taken from the repository root. `AD4M_CHECKOUT` is
+resolved from the working directory, which is `apps/we-electron` during `electron:build`, so give it an
+absolute path.
+
+### Another data folder
+
+`WE_AD4M_DATA_PATH=<folder>` starts the app on that data folder instead of the active account's, and
+does not register it as an account. Use it to test a first run without touching your own data.
 
 ## The executor: how the app runs it
 
@@ -99,15 +122,15 @@ What the app does when the executor exits (`afterExecutorExit`):
 
 | Code               | Meaning                                | The app                                                                                                                                  |
 | ------------------ | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| 0                  | stopped on request                     | nothing more                                                                                                                             |
+| 0                  | stopped on request                     | nothing more when the app asked for it; otherwise the window says it stopped and offers to start it again                                |
 | 75                 | `runtime.restart`                      | starts it again at once with the same arguments (port and credential), and reloads the window                                            |
 | 78                 | config or a flag refused               | does not restart; shows the executor's last lines and the config file to fix                                                             |
 | 79                 | another executor holds the data folder | does not restart; says so                                                                                                                |
 | 80                 | port taken                             | starts it again on a new port                                                                                                            |
 | other, or a signal | crash                                  | starts it again after 1 s, 2 s, 4 s … up to 30 s; the count starts over after a minute up; after 6 crashes in a row it stops and says so |
 
-On the first start, before the window exists, 78 and 79 end in the "could not start" box with the
-reason, and 80 tries another port up to three times.
+A first start that fails with 78 or 79 shows a screen in the window with the reason and "Try again";
+80 tries another port, up to three starts.
 
 ### An executor already running (external mode)
 
@@ -146,8 +169,9 @@ the MCP and log-level controls above it write the same file.
 
 ### The tray icon and closing the window
 
-Closing the main window hides it; the app and its executor keep running. The tray icon's menu has
-"Open <product>" and "Quit <product>"; Quit stops the executor (stdin closes) and quits. On macOS
+Closing the main window hides it; the app and its executor keep running. The tray icon's menu
+shows the executor's state and has "Open <product>", items to restart or start and to stop the
+executor, "Startup settings…" and "Quit <product>"; Quit stops the executor (stdin closes) and quits. On macOS
 the app leaves the Dock while the window is hidden, and a click on the Dock icon opens it again. On
 Linux the icon is a StatusNotifierItem and shows only while a tray host owns
 `org.kde.StatusNotifierWatcher` on the session bus; without one (GNOME without an AppIndicator
@@ -191,14 +215,25 @@ ad4m-custody --locked`) and cached by commit in `~/.cache/we/ad4m-custody/<commi
 - **The steps** it may open are the custody service's (ad4m's `ad4m-custody/README.md`, "Devices and the
   master key"): make the identity, add a server by link, scan or paste a new device's code, show
   this computer's code, take, ask for or send again the master key, answer another device's request,
-  name a device, revoke one (and replace the master key with it), replace the master key with the 12
+  name a device, revoke one (and rotate the master key with it), rotate the master key with the 12
   words, restore the identity from them, remove the master key from this computer on log out.
   `identityWindow.js` refuses any other step, and a step that names a device or a request without
   one.
 
 The network names the identity store, not WE: the executor's bootstrap seed carries it, and the
-mainnet seed's store serves the app with no configuration. To use another store, set it in the
-environment, which this app passes on to the executor it starts:
+seed's store serves the app with no configuration. A build belongs to one network, fixed when it is
+built (`WE_NETWORK`): staging builds are "WE Staging" (`appId` `.staging`, its own `userData`, and the
+executor's `~/.ad4m-staging`: `main.js` passes the network of `seed-runtime.json` to the sidecar as
+`--network`), a production release has the plain names, and a development build (`WE_NETWORK` unset:
+`electron:dev`, a package built locally) is "WE Dev" with `.dev` and `~/.ad4m-dev`. The packaged app serves
+its UI on `launcherPort` of `seed-runtime.json`: 9080 production, 9081 staging, 9082 development (the
+address is also the renderer's localStorage origin; a taken port is logged by name). On Linux
+`electron-builder.config.js` sets `desktopName` per network too (`extraMetadata`), so the launcher entry
+and WM_CLASS differ. Custody goes the other way: staging keeps the
+custody folder `coasys/custody` and the plain keychain names of the builds made before the split (they
+were staging builds), and production has `coasys-production/custody` and `production:`-named items. A production build refuses
+another store; a staging build can use one, set in the environment, which this app passes on to the
+executor it starts:
 
 ```bash
 AD4M_IDENTITY_STORE_URL=<store url> AD4M_IDENTITY_STORE_KEYS=<store key> pnpm electron:dev
@@ -213,110 +248,35 @@ Linux and macOS only. On Windows the app starts without identity: the preload ex
 shell treats it as an app that keeps no master key, as it does the web. On macOS the sidecar is a separate executable, so a signed build
 needs the keychain entitlement on it too; an unsigned one keeps keys in the sealed file.
 
-## Optional: Embedding External Apps (e.g., Flux)
+## Embedding external apps
 
-The Electron launcher can embed external apps via iframe. Here's how to set up Flux as an example:
+The apps embedded in WE are the ones listed under `apps` in the seed
+([the seed system](../../docs/getting-started/seed-system.md#apps-required-may-be-empty) describes the
+fields). How an embedded app receives its AD4M credentials is in
+[`embedding-external-apps.md`](../../docs/guides/embedding-external-apps.md).
 
-### 1. Repository Structure
+- **In development** an app loads from the dev server its `paths.devServer` names. Start that server
+  yourself. Without `paths.devServer` the app does not load, because the servers for built apps run
+  only in a packaged build.
+- **In a packaged build** each app's `paths.dist` is bundled and served at `http://localhost:<port>`.
+  Ports count up from the seed's `electron.basePort` (8080 by default). WE itself is served at
+  `http://localhost:<launcherPort>` (9080 production, 9081 staging, 9082 development).
 
-```
-/path/to/projects/
-├── we/           (this repo)
-├── ad4m/         (AD4M monorepo - required)
-└── flux/         (Flux monorepo - optional)
-```
+### Screen sharing
 
-### 2. Build Flux
+`main.js` answers `getDisplayMedia()` through Electron's display-media handler: the operating system
+draws its own picker where it has one, and otherwise WE asks the person which screen or window to
+share. When there is only one to choose from, it is shared without asking.
 
-```bash
-cd ../../../flux/app
-pnpm install
-pnpm build
-```
+`webSecurity` stays `true` in every window; turning it off lets any page embedded in a post read the
+app and call the executor. An app listed in the seed's `apps` may share the screen: WE sets its
+iframe's `allow`, and `main.js` grants the permission to the seed apps' own ports. Other embedded
+pages are refused.
 
-This creates `flux/app/dist/` which the Electron app will serve.
-
-### 3. Development with Flux
-
-The Electron app automatically serves Flux in production builds from the bundled resources. In development, you can:
-
-**Option A: Use Flux dev server**
-
-```bash
-# Terminal 1: Start Flux dev server
-cd ../../../flux/app
-pnpm dev  # Runs on port 3030
-
-# Terminal 2: Start Electron
-cd we/apps/we-electron
-pnpm electron:dev
-```
-
-**Option B: Use Flux production build**
-Just build Flux once and the Electron app will serve it from `dist/`.
-
-### 4. How It Works
-
-**Development:**
-
-- Launcher: Uses Vite dev server on available port (set via `VITE_DEV_SERVER_URL`)
-- Flux iframe: `http://localhost:3030` (Flux dev server, if running)
-
-**Production:**
-
-- Launcher: `http://localhost:9080` (Express server)
-- Flux iframe: `http://localhost:8080` (Express server)
-
-Both are served via HTTP (not `file://`) to avoid cross-origin issues.
-
-### 5. Development vs Production Mode
-
-The app automatically detects whether it's running in development or production:
-
-- **Development:** Uses `import.meta.env.DEV` from Vite (true in dev server, false in build)
-- **Platform adapter** exposes `isDevelopment` flag to the app
-- **Flux URL** switches automatically based on this flag:
-  - Dev: `http://localhost:3030` (expects Flux dev server)
-  - Prod: `http://localhost:8080` (serves bundled Flux)
-
-This is configured in `LauncherTemplate.schema.ts` using conditional rendering based on `adamStore.isDevelopment`.
-
-### 6. Screen Sharing in Embedded Apps
-
-Electron requires special handling for `getDisplayMedia()` in iframes:
-
-- A polyfill is automatically injected into embedded apps
-- The polyfill uses Electron's `desktopCapturer` API
-- Works by accessing parent window's `window.electron` API
-- Requires `webSecurity: false` in BrowserWindow config
-
-## Troubleshooting
-
-### Electron Binary Not Downloading
-
-If Electron fails to download its binary after `pnpm install`, this is due to pnpm workspace behavior with lifecycle scripts.
-
-The `postinstall` script in `package.json` handles this automatically:
-
-```json
-"postinstall": "cd ../../node_modules/.pnpm/electron@*/node_modules/electron 2>/dev/null && node install.js || true"
-```
-
-This workaround ensures Electron's install script runs even in pnpm workspaces. The `.npmrc` file in the workspace root also enables lifecycle scripts with `enable-pre-post-scripts=true`.
-
-### Login Hangs After HMR Update (Dev Mode)
-
-If login hangs with a timeout after Hot Module Reload updates in dev mode:
-
-**Cause:** HMR can break the WebSocket connection to the AD4M executor while keeping stale connection references.
-
-**Solution:** Refresh the browser (Ctrl+R / Cmd+R) instead of relying on HMR after code changes that affect the Apollo client or WebSocket connections.
-
-See `electron/main.js` for implementation details.
-
-### 6. Integration Protocol
-
-Embedded apps receive AD4M credentials via postMessage. See [`embedding-external-apps.md`](../../docs/guides/embedding-external-apps.md) for the complete protocol.
+The permission covers the ports a packaged build gives the apps. In development it also covers each
+`paths.devServer` the seed names, and only on `localhost`: an app served from any other address,
+`127.0.0.1` included, loads without the camera, the microphone and the screen, and the terminal logs
+`[we] refused …`.
 
 ## Troubleshooting
 
@@ -342,54 +302,52 @@ The Tauri host writes the same files by the same rules. See `electron/executorLo
 
 ### Executor Binary Not Found
 
-Make sure you've built the AD4M executor:
+`pnpm electron:dev` downloads the executor WE pins; if it is missing, run `pnpm ad4m:executor`. On
+macOS, where none is published, or to run your own build, see
+[The executor you run locally](../../docs/contributing/ad4m-and-deploys.md#the-executor-you-run-locally).
 
-```bash
-cd ../../ad4m/cli
-cargo build --release
-```
+The custody service is built with cargo on the first run. Without Rust the app starts with identity
+off.
 
 ### Embedded App Not Loading
 
-Check the console for errors. Common issues:
+Check the console for errors. Common causes:
 
-- Flux not built (run `pnpm build` in flux/app)
-- Wrong port configuration
-- Missing postMessage request (see embedding-external-apps.md (docs/guides))
+- In development, the app's own dev server is not running, or the seed has no `paths.devServer` for it
+- In a packaged build, the app's `paths.dist` was not built before packaging
+- The app never asks for its credentials (see
+  [`embedding-external-apps.md`](../../docs/guides/embedding-external-apps.md))
 
 ### Login Hangs After HMR Update (Dev Mode)
 
-If login hangs with a timeout after Hot Module Reload updates in dev mode:
-
-**Cause:** HMR can break the WebSocket connection to the AD4M executor while keeping stale connection references.
-
-**Solution:** Refresh the browser (Ctrl+R / Cmd+R) instead of relying on HMR after code changes that affect the Apollo client or WebSocket connections.
+A hot reload can break the WebSocket connection to the executor and leave stale references to it.
+Reload the window (Ctrl+R / Cmd+R) after changing code the connection depends on.
 
 ### Electron Binary Not Downloading
 
-If Electron fails to download its binary after `pnpm install`, this is due to pnpm workspace behavior with lifecycle scripts.
+`scripts/ensure-electron.cjs` runs on `postinstall` and again at the start of `pnpm electron:dev`. It
+unpacks Electron from the download cache when Electron's own install script fails silently. To run it
+by hand, from this folder:
 
-The `postinstall` script in `package.json` handles this automatically:
-
-```json
-"postinstall": "cd ../../node_modules/.pnpm/electron@*/node_modules/electron 2>/dev/null && node install.js || true"
+```bash
+node scripts/ensure-electron.cjs
 ```
-
-This workaround ensures Electron's install script runs even in pnpm workspaces. The `.npmrc` file in the workspace root also enables lifecycle scripts with `enable-pre-post-scripts=true`.
 
 ### Screen Sharing Not Working
 
-- Check that the polyfill is being injected (look for logs in console)
-- Verify `webSecurity: false` in main.js
-- Check that `window.electron.getDesktopSources` exists
+- Look for `[we] refused …` in the terminal: the page asking is not WE or one of the seed's apps, or
+  it is an app on a dev server that is not on `localhost` (see [Screen sharing](#screen-sharing))
+- Closing the picker without choosing counts as a cancelled share
 
 ### Build Fails
 
 If the build fails, check:
 
-- `package.json` extraResources paths are correct
-- AD4M executor binary exists
-- Flux dist folder exists (if bundling Flux)
+- The resources to bundle: `electron-builder.config.js`, and `electron/seed-extra-resources.json`, which
+  is generated from the seed
+- The executor is there: `node scripts/ad4m-executor.mjs --path`, from the repository root, prints it
+- Rust is installed, or `AD4M_CUSTODY` names a built custody service
+- Every app in the seed has its `paths.dist` folder
 
 ### Executor log diagnostics
 

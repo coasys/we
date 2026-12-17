@@ -60,7 +60,7 @@ turn rather than rise, and the spinner keeps turning, since a still spinner look
   Props: variant: 'soft' | 'solid' = 'soft', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-blockquote (DesignSystemElement)
 - we-button (DesignSystemElement)
-  Props: variant: 'solid' | 'soft' | 'outline' | 'ghost' | 'bare' = 'solid', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', text?: string | undefined, label: string = '', expanded?: boolean | undefined, href?: string | undefined, disabled: boolean = false, loading: boolean = false, gradient: boolean = false, square: boolean = false, autofocus: boolean = false
+  Props: variant: 'solid' | 'soft' | 'outline' | 'ghost' | 'bare' = 'solid', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', text?: string | undefined, label: string = '', expanded?: boolean | undefined, pressed?: boolean | undefined, href?: string | undefined, disabled: boolean = false, loading: boolean = false, gradient: boolean = false, square: boolean = false, autofocus: boolean = false
 - we-checkbox (DesignSystemElement)
   Props: checked: boolean = false, disabled: boolean = false, name: string = '', label: string = '', value: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-code (DesignSystemElement)
@@ -148,6 +148,50 @@ DOM. See `_zone` for what happened when they did.
 Give every nested zone `noArm`, so picking something up speaks once about the container rather
 than once about every row inside it.
   Props: accepts: string = '', disabled: boolean = false, noArm: boolean = false, noSelf: boolean = false, hint: string = ''
+- we-field (DesignSystemElement) — A generative drawing behind content: hairlines in the field's ink and the theme's accent, moving
+slowly and answering the pointer.
+
+#### Patterns
+
+- `network`: clusters of small nodes joined by curved links. Activity spreads from node to node,
+  links between active nodes darken to the accent, and new nodes bud toward the pointer.
+- `mend`: a maze of short wiggly lines with holes. Parts wear away and small accent diamonds fly in
+  from spare material to rebuild them; the pointer speeds the repair and bridges holes it rests on.
+- `play`: soft outlined shapes that drift, swirl round the pointer, merge when they touch gently and
+  split when they collide hard. Interactive, they can be grabbed and thrown; a click spawns or kicks.
+- `filings`: short dashes following a smooth flow, like iron filings. The one nearest the pointer
+  turns to it; hold still and the new angle spreads outward as a wave.
+- `cycles`: nine dandelion heads on a nineteen-second life — rise, release seeds that drift to the
+  next plant, sink. The pointer's position is wind; a click drops seeds that sprout.
+
+`seed` changes the layout; the same pattern, size and seed always give the same drawing.
+
+#### Colour
+
+Every stroke is a share of the field's `color` (the ink) or of the theme's accent, faded toward
+transparent — so the DS `color` prop, a `tone` and the theme all reach it, and it reads on any
+background. The ink defaults to `text-muted`. Shapes that must hide what is behind them (the
+network's nodes) are filled with the page colour, or `--we-field-paper` when set.
+
+#### Behind content
+
+It is meant to sit behind something: typically `position: absolute; inset: 0` inside a
+`position: relative` parent, with the content after it. It takes no pointer events, so the content
+keeps them. It reads the pointer from its nearest `section`, or else its parent, so the drawing
+answers a hand that is over the text in front of it.
+
+#### Interactive
+
+With `interactive` set the field takes the pointer itself and becomes a button: a click acts where
+it lands (`play` also lets a shape be grabbed and thrown), Enter or Space acts near the middle, and
+it is labelled with what a press does. Use it where the field is the thing, not a backdrop to it.
+
+#### Cost and motion
+
+SVG, a few paths per colour, stepped at most about thirty times a second, and not at all while it
+is off-screen or the page is hidden. For somebody who asked for less motion — their system's
+setting or the app's own — nothing loops: it draws one still frame, and one more per input.
+  Props: pattern: 'network' | 'mend' | 'play' | 'filings' | 'cycles' = 'network', seed?: number | undefined, interactive: boolean = false
 - we-file-upload (DesignSystemElement) — A place to drop or browse for files.
 
 A picked file is handed to the host to hold (`requestFileHold`, `@we/design-utils`), and `change`
@@ -159,9 +203,11 @@ here, under the control it was picked in.
 Where no host answers — a page with the design system alone — and where `raw` is set, `change`
 reports the picked `File`s themselves: `raw` is for code on this page that reads the bytes itself,
 such as an editor inserting an image it draws at once.
-  Props: accept: string = '', multiple: boolean = false, disabled: boolean = false, name: string = '', raw: boolean = false, files: File[]
+
+With `forget`, `change` reports each pick alone and the control keeps nothing.
+  Props: accept: string = '', multiple: boolean = false, disabled: boolean = false, name: string = '', raw: boolean = false, forget: boolean = false, files: File[]
 - we-form-field (DesignSystemElement)
-  Props: label: string = '', description: string = '', error: string = '', required: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
+  Props: label: string = '', description: string = '', error: string = '', required: boolean = false, reserveError: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-html (DesignSystemElement) — Renders a raw HTML string safely via DOMPurify sanitization.
 
 Use this instead of `we-text` when content is stored as HTML (e.g. rich-text
@@ -194,11 +240,11 @@ development only.
 - we-image (LayoutVisualElement)
   Props: src: string | File = '', alt: string = '', fit: '' | 'cover' | 'contain' | 'fill' | 'none' | 'scale-down' = '', loading: 'eager' | 'lazy' = 'eager', gradient: string = '', objectPosition: string = ''
 - we-input (DesignSystemElement)
-  Props: value: string = '', max: string = '', min: string = '', maxlength: unknown = Infinity, minlength: number = 0, pattern: string = '', name: string = '', label: string = '', step: string = '', placeholder: string = '', autocomplete: string = '', autofocus: boolean = false, disabled: boolean = false, required: boolean = false, readonly: boolean = false, type: string = 'text', revealable: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
+  Props: value: string = '', max: string = '', min: string = '', maxlength: unknown = Infinity, minlength: number = 0, pattern: string = '', name: string = '', label: string = '', invalid: boolean = false, hint: string = '', step: string = '', placeholder: string = '', autocomplete: string = '', autofocus: boolean = false, disabled: boolean = false, required: boolean = false, readonly: boolean = false, type: string = 'text', revealable: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-link (DesignSystemElement)
   Props: href: string = '', target: string = '', rel: string = '', download: string = '', label: string = '', disabled: boolean = false
 - we-live-cursor (DesignSystemElement)
-  Props: name: string = '', hash: string = '', image: string = '', color: string = ''
+  Props: name: string = '', hash: string = '', image: string = '', color: string = '', badge: boolean = false, speaking: boolean = false
 - we-location-picker (DesignSystemElement)
   Props: latitude?: number | undefined, longitude?: number | undefined, placeholder: string = 'Set location…', disabled: boolean = false, reverseGeocode: boolean = true
 - we-markdown (DesignSystemElement)
@@ -214,6 +260,8 @@ Supports selected and active states; `tone: 'danger'` marks a destructive item.
   Props: size: 'sm' | 'md' | 'lg' | 'fullscreen' = 'md', hideclosebutton: boolean = false, close: () => void
 - we-move-handle (LayoutElement)
   Props: step: number = 24, dragging: boolean = false, label: string = 'Move'
+- we-network-field (DesignSystemElement)
+  Props: pulse: boolean = false
 - we-number (DesignSystemElement) — Displays a number, optionally abbreviated (1 200 → 1.2K, 1 500 000 → 1.5M).
   Props: value: number = 0, shorten: boolean = false, precision: number = 1, locale: string = 'en', formattedValue: string
 - we-number-input (DesignSystemElement)
@@ -255,6 +303,35 @@ div — not focusable, so there is no way to resize a panel from the keyboard. P
 - we-select (DesignSystemElement) — Pick a single value from a list of options. Custom-rendered dropdown.
 Use for form fields, settings, filters. Set searchable=true for type-to-filter.
   Props: options: SelectOption[] = [], value: string = '', placeholder: string = '', disabled: boolean = false, searchable: boolean = false, fit: boolean = false, name: string = '', label: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
+- we-shape (DesignSystemElement) — A drawing made of paths, circles and rectangles: a mark, a wordmark, a badge, a divider's
+ornament — drawn rather than imported as a picture, so it takes the theme's colours and scales
+with its box.
+
+#### Coordinates
+
+`viewBox` sets the drawing's own coordinates (default `0 0 100 100`), and the drawing scales to
+whatever box the element is given — `width`, `height` or `aspectRatio` as on any element. `fit`
+says what happens when the box is a different shape: `contain` (default) keeps the drawing whole
+and centred, `cover` fills the box and crops, `stretch` distorts it to fit.
+
+#### Colour
+
+Each mark's `fill` and `stroke` take a role, a scale position or CSS. A mark with neither is
+filled with the element's `color` (default `text`), so `color` and `tone` recolour a one-colour
+mark the way they recolour text.
+
+#### Marks from data
+
+`marks` is a list a template may build with an expression — a seal chosen by a hash, a gauge's
+arc picked from a table — but nothing in it computes geometry: the paths are written out, and
+this draws them. A mark that is not a path, circle or rectangle is left out, and path data
+carrying anything but commands and numbers is refused.
+
+#### Meaning
+
+With a `label` the drawing is an image with that name; without one it is decoration and hidden
+from assistive technology.
+  Props: viewBox: string = '0 0 100 100', marks: ShapeMark[] = [], fit: 'contain' | 'cover' | 'stretch' = 'contain', label: string = ''
 - we-skeleton (DesignSystemElement)
   Props: width: string = '100%', height: string = '20px', animation: 'pulse' | 'wave' = 'pulse'
 - we-slider (DesignSystemElement)
@@ -349,7 +426,7 @@ item is considered.
 - we-tag (DesignSystemElement)
   Props: variant: 'soft' | 'solid' = 'soft', dismissible: boolean = false
 - we-text (DesignSystemElement)
-  Props: text?: string | undefined, variant: '' | 'body' | 'label' | 'footnote' | 'subheading' | 'ingress' | 'heading-sm' | 'heading-md' | 'heading-lg' | 'heading-xl' | 'overline' = '', tag: 'p' | 'span' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'small' | 'b' | 'i' | 'label' | 'div' = 'span', inline: boolean = false, uppercase: boolean = false, italic: boolean = false, truncate: boolean = false, lines?: number | undefined, gradient: string = '', loading: boolean = false, loadingWidth: string = '100%'
+  Props: text?: string | undefined, variant: '' | 'body' | 'label' | 'footnote' | 'subheading' | 'ingress' | 'heading-sm' | 'heading-md' | 'heading-lg' | 'heading-xl' | 'overline' = '', tag: 'p' | 'span' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'small' | 'b' | 'i' | 'label' | 'div' = 'span', inline: boolean = false, uppercase: boolean = false, italic: boolean = false, truncate: boolean = false, lines?: number | undefined, gradient: string = '', shine: boolean = false, loading: boolean = false, loadingWidth: string = '100%'
 - we-textarea (DesignSystemElement)
   Props: value: string = '', name: string = '', label: string = '', placeholder: string = '', rows: number = 3, maxlength: unknown = Infinity, minlength: number = 0, disabled: boolean = false, required: boolean = false, readonly: boolean = false, resize: 'none' | 'vertical' | 'horizontal' | 'both' = 'vertical', autoGrow: boolean = false, maxRows: number = 6, submitOnEnter: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-timestamp (DesignSystemElement) — Displays a formatted or relative timestamp that self-updates each minute
@@ -357,31 +434,8 @@ when `relative` is enabled.
   Props: value: string = '', relative: boolean = false, relativeStyle: 'long' | 'short' | 'narrow' = 'long', locale: string = 'en', dateStyle: 'full' | 'long' | 'medium' | 'short' | null = null, timeStyle: 'full' | 'long' | 'medium' | 'short' | null = null, weekday: 'long' | 'short' | 'narrow' | null = null, year: 'numeric' | '2-digit' | null = null, month: 'numeric' | '2-digit' | 'long' | 'short' | 'narrow' | null = null, day: 'numeric' | '2-digit' | null = null, hour: 'numeric' | '2-digit' | null = null, minute: 'numeric' | '2-digit' | null = null, second: 'numeric' | '2-digit' | null = null, timeZone: string | null = null, hourCycle: 'h11' | 'h12' | 'h23' | 'h24' | null = null, formattedTime: string
 - we-tooltip (LayoutElement)
   Props: open: boolean = false, content: string = '', placement: 'top' | 'bottom' | 'left' | 'right' | 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end' | 'left-start' | 'left-end' | 'right-start' | 'right-end' = 'top', tooltipEl: HTMLElement, arrowEl: HTMLElement
-- we-tree (DesignSystemElement) — A tree — the space as a file browser, a folder list, an outline. The root of one, holding its items.
-
-#### One root, items to any depth
-
-The data a tree shows is usually fractal (a channel holds channels), and so is `we-tree-item`: an
-item's children are more items, nested inside it. The widget is not: there is exactly one
-`we-tree`, because ARIA allows one `tree` per widget and the keyboard treats every visible row as a
-single list. Arrow-down from the last row of a sub-channel lands on its parent's next sibling, and
-Tab enters and leaves the tree once. A `we-tree` per level would make every subtree its own tab stop
-and its own island of focus, and a screen reader would announce a dozen trees.
-
-#### The keyboard
-
-Roving focus: one row is the tab stop, the arrows move it. Down and Up walk the visible rows in
-order; Right opens a closed row, or steps into an open one; Left closes an open row, or steps out to
-its parent; Home and End go to the ends; Enter and Space select. Typing a letter moves to the next
-row whose label starts with it. This is the WAI-ARIA tree pattern, and it lives here, once, so no
-template has to write it.
-
-#### What it emits, and what it does not decide
-
-`select` — `{ value }` — when a row is chosen, by click or key. What choosing means (navigating,
-filtering) is the template's business. Which row is selected is the template's too: pass
-`selected` and the matching item marks itself, so a selection driven by the address stays in step.
-  Props: selected: string = '', label: string = '', caret: 'start' | 'end' = 'start', lead: string = ''
+- we-tree (DesignSystemElement)
+  Props: selected: string = '', label: string = '', caret: 'start' | 'end' = 'start', lead: string = '', presence: TreePerson[] = []
 - we-tree-item (DesignSystemElement) — One row of a `we-tree`, and the rows under it.
 
 The row's own content goes in the default slot — an icon, a label, a badge, a count, whatever the
@@ -392,7 +446,7 @@ inside an `$if` on the same open state, so nothing is read for a row nobody has 
 `open` is the template's to hold, as `selected` is the tree's: the row asks (`openchange`, `{ open }`,
 bound as `onOpenChange`) and the template answers by setting it, so a row's open state can live in the address, in local
 state or anywhere else.
-  Props: value: string = '', open: boolean = false, expandable: boolean = false, selected: boolean = false, tabStop: boolean = false, level: number = 0, scope: boolean = false, caretAt: 'start' | 'end' = 'start'
+  Props: value: string = '', label: string = '', open: boolean = false, expandable: boolean = false, heading: boolean = false, selected: boolean = false, pressed?: boolean | undefined, tabStop: boolean = false, level: number = 0, scope: boolean = false, faces: TreePerson[] = [], facesUnder: TreePerson[] = [], caretAt: 'start' | 'end' = 'start'
 - we-typewriter (DesignSystemElement) — A line whose last part types itself, holds, deletes and types the next phrase — "We are building
 a global brain", then "We are building intelligence no one owns".
 
@@ -411,13 +465,23 @@ The first phrase is drawn in full before anything types, so the line reads right
 - we-video (LayoutVisualElement)
   Props: src: string = '', poster?: string | undefined, controls: boolean = false, preload: 'none' | 'metadata' | 'auto' = 'metadata', fit: '' | 'cover' | 'contain' | 'fill' | 'none' | 'scale-down' = '', autoplay: boolean = false, loop: boolean = false, muted: boolean = false, playsinline: boolean = false, tracks: VideoTrack[] = [], crossorigin?: 'anonymous' | 'use-credentials' | undefined, stream?: MediaStream | null | undefined
 
-@we/components:
+@we/block-solid:
 - AudioDisplay
   Props: title: string | undefined, artist: string | undefined, audioUrl: string | undefined, duration: number | undefined, albumArt: string | undefined
 - BlockComposer (DesignSystemElement)
-  Props: editorState?: EditorStateInput, dataset?: unknown, onSave?: ((document: ContentDocument) => void), kind?: string, container?: string, respondsTo?: string, post?: string, onSaved?: ((post: string) => void), onSaveFailed?: ((message: string) => void), onReady?: ((api: { save: () => void; submit: () => void; focus: () => void; }) => void), onDirtyChange?: ((dirty: boolean) => void), mentions?: MentionCandidate[], collaborate?: string, autoFocus?: boolean, handles?: boolean, compact?: boolean, onSubmit?: ((line: { text: string; marks: StandoffMark[]; }) => void), placeholder?: string
+  Props: editorState?: EditorStateInput, dataset?: unknown, onSave?: ((document: ContentDocument) => void), kind?: string, container?: string, respondsTo?: string, post?: string, onSaved?: ((post: string) => void), onSaveFailed?: ((message: string) => void), onReady?: ((api: { save: () => void; submit: () => void; focus: () => void; }) => void), onDirtyChange?: ((dirty: boolean) => void), mentions?: MentionCandidate[], collaborate?: string, autoFocus?: boolean, focusToken?: unknown, handles?: boolean, compact?: boolean, onSubmit?: ((line: { text: string; marks: StandoffMark[]; }) => void), placeholder?: string
+  ContentBlock: TextContentBlock | CustomContentBlock
+  TextContentBlock: { _type: "block", _key?: string, style?: BlockStyle, listItem?: ListItemKind, level?: number, checked?: boolean, align?: string, direction?: string, text: string, marks?: StandoffMark[], children?: PortableTextSpan[], markDefs?: PortableTextMarkDef[] }
+  CustomContentBlock: { _type: string, _key?: string }
+  ContentDocument: { _type: "document", blocks: ContentBlock[], base?: string[] }
+  MentionCandidate: { did: string, name: string, avatar?: string }
 - BlockRenderer (DesignSystemElement)
   Props: editorState?: EditorStateInput, dataset?: unknown, blockDrag?: BlockDragSource, rootClass?: string
+  ContentBlock: TextContentBlock | CustomContentBlock
+  TextContentBlock: { _type: "block", _key?: string, style?: BlockStyle, listItem?: ListItemKind, level?: number, checked?: boolean, align?: string, direction?: string, text: string, marks?: StandoffMark[], children?: PortableTextSpan[], markDefs?: PortableTextMarkDef[] }
+  CustomContentBlock: { _type: string, _key?: string }
+  ContentDocument: { _type: "document", blocks: ContentBlock[], base?: string[] }
+  BlockDragSource: { within: string, author?: string, datasetKey?: string, source?: string }
 - CalloutDisplay
   Props: text: string | undefined, variant: string | undefined, icon: string | undefined
 - CodeDisplay
@@ -440,12 +504,20 @@ The first phrase is drawn in full before anything types, so the line reads right
   Props: title: string | undefined, description: string | undefined, status: string | undefined, priority: string | undefined, dueDate: string | undefined, assignee: string | undefined
 - VideoDisplay
   Props: url: string | undefined, title: string | undefined, thumbnail: string | undefined, provider: string | undefined, width: number | undefined
+
+@we/components:
 - AvatarStack
   Props: avatars: AvatarInfo[], max?: number, size?: "xs" | "sm" | "md" | "lg" | "xl" | "xxs" | "xxl", overlap?: number, edge?: string, ringWidth?: string, styles?: Record<string, string | number>
+  AvatarInfo: { image?: string, hash?: string, initials?: string, icon?: string, tone?: "" | AvatarTone }
 - Calendar
   Props: value?: string, events?: CalendarEvent[], onSelect?: ((date: string) => void), styles?: Record<string, string | number>
+  CalendarEvent: { id?: string, date: string, label: string, color?: string }
 - Canvas (DesignSystemElement)
   Props: artboard: { width: number; height: number; }, fit?: "contain" | "none" | "stretch" | "scale", onMeasure?: ((box: { width: number; height: number; scale: number; }) => void)
+- CaptureBar
+  Props: children?: JSX.Element, kinds?: CaptureBarKind[], placeholder?: string, label?: string, recording?: boolean, locked?: boolean, elapsedMs?: number, levels?: number[], maxMs?: number, momentMs?: number, notice?: string, followKeyboard?: boolean, holdMs?: number, disabled?: boolean, onWords?: ((words: CaptureBarWords) => void), onVoiceStart?: (() => void), onVoiceLock?: (() => void), onVoiceSend?: (() => void), onVoiceCancel?: (() => void), onFiles?: ((files: CaptureBarFiles) => void), class?: string, styles?: Record<string, string | number>
+- CapturePad
+  Props: children?: JSX.Element, kinds?: CapturePadKind[], label?: string, recording?: boolean, holdMs?: number, disabled?: boolean, onVoiceStart?: (() => void), onVoiceLock?: (() => void), onVoiceSend?: (() => void), onVoiceCancel?: (() => void), onFiles?: ((files: CapturePadFiles) => void), class?: string, styles?: Record<string, string | number>
 - Card (DesignSystemElement)
 - CodeEditor
   Props: code: string, language?: CodeEditorLanguage, readOnly?: boolean, onChange?: ((code: string) => void), onSave?: ((code: string) => void), maxHeight?: string, onReady?: ((api: { find: () => void; goTo: (offset: number) => void; }) => void), onSearchMatches?: ((result: { query: string; matches: number; capped: boolean; }) => void), styles?: Record<string, string | number>
@@ -454,10 +526,16 @@ The first phrase is drawn in full before anything types, so the line reads right
 - Column (DesignSystemElement)
 - Combobox (DesignSystemElement)
   Props: options: string[] | ComboboxOption[], value?: string, placeholder?: string, size?: "xs" | "sm" | "md" | "lg" | "xl", onChange?: ((value: string) => void)
+  ComboboxOption: { label: string, value: string }
 - CountMark
   Props: icon: string, count?: number, mine?: boolean, size?: "xs" | "sm" | "md", countTone?: "text" | "glyph", countFirst?: boolean, emphasis?: "quiet" | "present", onPress?: (() => void), label?: string, disabled?: boolean, class?: string, styles?: Record<string, string | number>
+- Deck
+  Props: children?: JSX.Element, view?: DeckView, onViewChange?: ((view: DeckView) => void), showViewToggle?: boolean, spreadLabel?: string, stackLabel?: string, index?: number, onMove?: ((move: DeckMove) => void), onEnd?: ((move: DeckMove) => void), endText?: string, label?: string, minItemWidth?: string, stackWidth?: string, gap?: string, class?: string, styles?: Record<string, string | number>
 - DropdownMenu — Flexible dropdown menu for actions, toggles, and grouped items. Use for context menus, settings panels, layer controls, and command palettes.
   Props: styles?: Record<string, string | number>, class?: string, onSelect?: ((item: DropdownMenuAction | DropdownMenuToggle) => void), searchable?: boolean, searchPlaceholder?: string, placement?: Placement, triggerLabel?: string, triggerIcon?: string, triggerVariant?: "solid" | "soft" | "outline" | "ghost" | "bare", triggerTone?: ToneName, triggerTitle?: string, size?: "xs" | "sm" | "md" | "lg" | "xl", itemSize?: "xs" | "sm" | "md" | "lg" | "xl", items: SolidDropdownMenuEntry[], children?: JSX.Element
+  SolidDropdownMenuEntry: DropdownMenuAction | SolidDropdownMenuToggle | Omit<DropdownMenuGroup, "items"> & { items: SolidDropdownMenuEntry[]; } | { type: "divider"; }
+  DropdownMenuAction: { type?: "action", tone?: ToneName, selected?: boolean, id: string, label: string, icon?: string, avatar?: { image?: string; hash?: string; tone?: AvatarTone | ""; }, disabled?: boolean, hidden?: boolean }
+  SolidDropdownMenuToggle: { hidden?: boolean, id: string, avatar?: { image?: string; hash?: string; tone?: AvatarTone | ""; }, type: "toggle", label: string, icon?: string, disabled?: boolean, checked: boolean | Accessor<boolean> }
 - EditableImage (DesignSystemElement)
   Props: src?: string, alt?: string, fit?: "cover" | "contain" | "none" | "fill" | "scale-down", placeholderIcon?: string, onImageChange?: ((file: File) => void), onImageHeld?: ((token: FileToken) => void), onImageRemove?: (() => void), uploadLabel?: string, editLabel?: string, class?: string, aspect?: number, maxSize?: number
 - FlipCard
@@ -468,17 +546,21 @@ The first phrase is drawn in full before anything types, so the line reads right
   Props: srcs: string[], initialIndex: number, onClose: () => void
 - RecordForm
   Props: entity?: string, canvas?: string, at?: { x: number; y: number; }, link?: RecordFormLink, home?: string, nested?: boolean, modal?: boolean, onSaved?: ((id: string) => void), onCancel?: (() => void)
+  RecordFormLink: { source: string, sourceType: string, target: string, targetType: string, sourceTitle: string, targetTitle: string }
 - Row (DesignSystemElement)
 - Search (DesignSystemElement)
   Props: placeholder?: string, value?: string, onSearch?: ((value: string) => void), debounce?: number
 - Select (DesignSystemElement)
   Props: options: SelectOption[], value?: string, placeholder?: string, searchable?: boolean, label?: string, size?: "xs" | "sm" | "md" | "lg" | "xl", onChange?: ((value: string) => void)
+  SelectOption: { label: string, value: string, icon?: string, group?: string }
 - SignalControl
   Props: signalType: SignalTypeData, size?: "xs" | "sm" | "md", signals?: SignalData[], myDids?: readonly string[], onSignal?: ((value: number | null) => void), disabled?: boolean, preview?: boolean, class?: string, styles?: Record<string, string | number>
+  SignalTypeData: { icon: string, iconSecondary?: string, rangeMin: number, rangeMax: number, step?: number, mode: SignalMode, aggregate?: SignalAggregate }
+  SignalData: { signalTypeId: string, value: number, author: string, id?: string, createdAt?: string | number }
 - ToastContainer
   Props: position?: "top-right" | "top-left" | "bottom-right" | "bottom-left" | "top-center" | "bottom-center", styles?: Record<string, string | number>
 
-@we/widgets:
+@we/graph-solid:
 - GraphView — A general-purpose graph view: knowledge maps, schema maps, hierarchies, cluster maps and
 free-positioned canvases, all from the same engine.
 
@@ -494,7 +576,20 @@ the relations between them. Picks up model types added later with no template ch
 - **Static diagram** — `seeds: { literal: true, nodes: [...], edges: [...] }` and no expansion at all.
 - **A canvas with a grid** — `backdrop: { pattern: 'dots', gap: 24 }`, or `'lines'`; it pans and
 zooms with the canvas and is coloured from a role (`border` unless `color` says otherwise).
-  Props: seeds?: SeedSpec | SeedSpec[], expansion?: ExpansionSpec, revision?: string | number | boolean, live?: boolean, layout?: LayoutSpec, nodeStyle?: NodeStyleRules, edgeStyle?: EdgeStyleRules, behaviours?: BehaviourSpec[], reified?: Record<string, { source: string; target: string; type?: string; sourceType?: string; targetType?: string; }>, width?: string, height?: string, bg?: string, backdrop?: GraphBackdrop, showStatus?: boolean, empty?: string, emptyIcon?: string, emptyGradient?: string, emptyAction?: JSX.Element, pressableCards?: boolean, showControls?: boolean, controls?: string[], onNodeClick?: ((node: GraphNode & { recordId?: string; recordType?: string; fields: { name: string; value: string; }[]; }) => void), expandRequest?: { id: string; expanders?: string[]; direction?: "in" | "out" | "both"; } | null, onNodeDoubleClick?: ((node: GraphNode & { recordId?: string; recordType?: string; }) => void), onEdgeClick?: ((edge: GraphEdge & { recordId?: string; recordType?: string; }) => void), onEdgeRetarget?: ((payload: { id: string; end: "source" | "target"; nodeId: string; nodeType: string; recordId?: string; recordType?: string; }) => void), onEdgeReroute?: ((payload: { id: string; points: EdgeWaypoint[]; recordId?: string; recordType?: string; }) => void), onEdgeAnchor?: ((payload: { id: string; end: "source" | "target"; side: "" | "n" | "e" | "s" | "w"; recordId?: string; recordType?: string; }) => void), onEdgeCreate?: ((payload: { source: GraphNode; target: GraphNode; sourceId: string; sourceType: string; targetId: string; targetType: string; sourceLabel: string; targetLabel: string; }) => void), onCanvasDoubleClick?: ((payload: { x: number; y: number; }) => void), onCanvasClick?: ((payload: { x: number; y: number; }) => void), onSelectionChange?: ((ids: string[]) => void), onNodeDragEnd?: ((payload: { id: string; x: number; y: number; recordId?: string; recordType?: string; opened?: boolean; carried?: { recordId: string; recordType: string; x: number; y: number; }[]; cards: { recordId: string; recordType: string; x: number; y: number; }[]; }) => void), onSeedSummary?: ((payload: { source: string; } & Record<string, unknown>) => void), onNodeArrange?: ((payload: { id: string; into: "child" | "sibling" | "loose"; recordId: string; recordType: string; pending?: boolean; changed?: boolean; edge?: { id: string; type: string; data?: Record<string, GraphValue>; }; targetId?: string; targetType?: string; before?: boolean; order?: string[]; x: number; y: number; }) => void), resizable?: boolean, onNodeResize?: ((payload: { id: string; x: number; y: number; width: number; height: number; recordId?: string; recordType?: string; }) => void), onDrop?: ((payload: { entity: string; id: string; dataset?: string; label: string; x: number; y: number; within?: { entity: string; id: string; }; preview?: { thumbnail?: string; author?: string; source?: string; }; }) => void), nodeActions?: NodeAction[], onNodeAction?: ((payload: { action: string; id: string; recordId?: string; recordType?: string; value?: unknown; preview?: boolean; x: number; y: number; }) => void), focus?: string, focusCentre?: boolean, folded?: string[], onNodeFold?: ((payload: { id: string; recordId?: string; recordType?: string; folded: boolean; count: number; }) => void), open?: string[], onNodeOpen?: ((payload: { id: string; recordId?: string; recordType?: string; open: boolean; }) => void), onDeleteSelection?: ((payload: { recordId?: string; recordType?: string; kind?: "node" | "edge"; count: number; records?: { recordId: string; recordType: string; }[]; }) => void), carry?: boolean, selectionActions?: NodeAction[], onSelectionAction?: ((payload: { action: string; records: { recordId: string; recordType: string; }[]; count: number; value?: unknown; preview?: boolean; }) => void), onUndo?: (() => void), onRedo?: (() => void), onPointerAt?: ((at: { x: number; y: number; } | null) => void), onViewport?: ((region: GraphRegion) => void), region?: GraphRegion | null, reframeOn?: string | number | boolean | null, host?: GraphHostBindings
+  Props: seeds?: SeedSpec | SeedSpec[], expansion?: ExpansionSpec, revision?: string | number | boolean, live?: boolean, layout?: LayoutSpec, nodeStyle?: NodeStyleRules, edgeStyle?: EdgeStyleRules, behaviours?: BehaviourSpec[], reified?: Record<string, { source: string; target: string; type?: string; sourceType?: string; targetType?: string; }>, width?: string, height?: string, bg?: string, backdrop?: GraphBackdrop, showStatus?: boolean, fitMargin?: number, emphasis?: { on?: "hover" | "select"; depth?: number; }, empty?: string, emptyIcon?: string, emptyGradient?: string, emptyAction?: JSX.Element, pressableCards?: boolean, showControls?: boolean, controls?: string[], onNodeClick?: ((node: GraphNode & { recordId?: string; recordType?: string; fields: { name: string; value: string; }[]; }) => void), expandRequest?: { id: string; expanders?: string[]; direction?: "in" | "out" | "both"; } | null, onNodeDoubleClick?: ((node: GraphNode & { recordId?: string; recordType?: string; }) => void), onEdgeClick?: ((edge: GraphEdge & { recordId?: string; recordType?: string; }) => void), onEdgeRetarget?: ((payload: { id: string; end: "source" | "target"; nodeId: string; nodeType: string; recordId?: string; recordType?: string; }) => void), onEdgeReroute?: ((payload: { id: string; points: EdgeWaypoint[]; recordId?: string; recordType?: string; }) => void), onEdgeAnchor?: ((payload: { id: string; end: "source" | "target"; side: "" | "n" | "e" | "s" | "w"; recordId?: string; recordType?: string; }) => void), onEdgeCreate?: ((payload: { source: GraphNode; target: GraphNode; sourceId: string; sourceType: string; targetId: string; targetType: string; sourceLabel: string; targetLabel: string; }) => void), onEdgeDrop?: ((payload: { x: number; y: number; sourceId: string; sourceType: string; sourceLabel: string; }) => void), onCanvasDoubleClick?: ((payload: { x: number; y: number; }) => void), onCanvasClick?: ((payload: { x: number; y: number; }) => void), onSelectionChange?: ((ids: string[]) => void), onNodeDragEnd?: ((payload: { id: string; x: number; y: number; recordId?: string; recordType?: string; opened?: boolean; carried?: { recordId: string; recordType: string; x: number; y: number; }[]; cards: { recordId: string; recordType: string; x: number; y: number; }[]; }) => void), onSeedSummary?: ((payload: { source: string; } & Record<string, unknown>) => void), onNodeArrange?: ((payload: { id: string; into: "child" | "sibling" | "loose"; recordId: string; recordType: string; pending?: boolean; changed?: boolean; edge?: { id: string; type: string; data?: Record<string, GraphValue>; }; targetId?: string; targetType?: string; before?: boolean; order?: string[]; x: number; y: number; }) => void), resizable?: boolean, onNodeResize?: ((payload: { id: string; x: number; y: number; width: number; height: number; recordId?: string; recordType?: string; }) => void), onDrop?: ((payload: { entity: string; id: string; dataset?: string; label: string; x: number; y: number; within?: { entity: string; id: string; }; preview?: { thumbnail?: string; author?: string; source?: string; }; }) => void), nodeActions?: NodeAction[], onNodeAction?: ((payload: { action: string; id: string; recordId?: string; recordType?: string; value?: unknown; preview?: boolean; x: number; y: number; }) => void), focus?: string, focusCentre?: boolean, presence?: Record<string, GraphPresence[]>, folded?: string[], onNodeFold?: ((payload: { id: string; recordId?: string; recordType?: string; folded: boolean; count: number; }) => void), open?: string[], onNodeOpen?: ((payload: { id: string; recordId?: string; recordType?: string; open: boolean; }) => void), onDeleteSelection?: ((payload: { recordId?: string; recordType?: string; kind?: "node" | "edge"; count: number; records?: { recordId: string; recordType: string; }[]; }) => void), carry?: boolean, selectionActions?: NodeAction[], onSelectionAction?: ((payload: { action: string; records: { recordId: string; recordType: string; }[]; count: number; value?: unknown; preview?: boolean; }) => void), onUndo?: (() => void), onRedo?: (() => void), onEscape?: (() => void), onPointerAt?: ((at: { x: number; y: number; } | null) => void), onViewport?: ((region: GraphRegion) => void), region?: GraphRegion | null, reframeOn?: string | number | boolean | null, host?: GraphHostBindings
+  SeedSpec: { literal: true; } & GraphFragment | { source: string; options?: Record<string, unknown>; }
+  ExpansionSpec: { defaultDepth?: number, direction?: "in" | "out" | "both", limit?: number, expanders?: string[], edgeTypes?: string[], auto?: AutoExpandRule[], maxNodes?: number }
+  LayoutSpec: { type: string, options?: Record<string, unknown> }
+  StyleRule: { when?: MatchClause, style: NodeStyle }
+  GraphBackdrop: { pattern?: "dots" | "lines" | "none", gap?: number, size?: number, color?: string }
+  NodeAction: { id: string, icon?: string, control?: string, value?: { from: string; }, title?: string, when?: MatchClause, tone?: "positive" | "danger", corner?: boolean }
+  GraphRegion: { x: number, y: number, width: number, height: number }
+  GraphHostBindings: { nodeContent?: Record<string, NodeContent>, nodeBadges?: Record<string, NodeBadge>, nodeControls?: Record<string, NodeControl> }
+
+@we/vis-solid:
+- VisChart
+  Props: spec?: VisSpec, data?: Datum[], clock?: string, clocks?: VisClocks, selection?: "point" | "interval" | "none", onSelect?: ((datum: Datum | null) => void), onHover?: ((datum: Datum | null) => void), onBrush?: ((brush: VisBrush | null) => void), canvasAbove?: number, showTable?: boolean, children?: JSX.Element
+  VisSpec: { width?: number, height?: number, padding?: number | Padding, description?: string, title?: string, slots?: SlotDef[], time?: TimeDef, name?: string, data?: DataDef, mark?: MarkType | MarkDef, encoding?: Partial<Record<Channel, ChannelDef>>, transform?: Transform[], layer?: UnitSpec[] }
 
 ---
 
@@ -505,3 +600,168 @@ a name not listed here does not exist, and the component will warn rather than r
 
 - CesiumGlobe: [`packages/module-system/globe/AGENTS.md`](../module-system/globe/AGENTS.md)
 - GraphView: [`packages/graph-system/AGENTS.md`](../graph-system/AGENTS.md)
+
+### VisChart
+
+VisChart draws a spec: a subset of Vega-Lite’s grammar (mark, encoding, layer, transform) plus slots (template children placed at positions in the chart) and time (an x axis bound to a clock). Data comes from the data prop or data.values in the spec or a layer, or is generated by data.sequence { start, stop, step?, as? } (one row per number, as rows of { [as]: n }: ticks round a dial, grains in a disc); layers inherit data and encoding. Expressions in filter, calculate and condition.test are WE expressions over datum. Not drawn: facet/concat/repeat, selections declared in the spec (use onSelect, onHover, onBrush), maps (use the globe), 3D, pow scales and time units (use calculate; timeFormat for labels). description is the text alternative’s lead; **…** marks emphasis, which it keeps. visProblems({ spec }) lists what a spec uses that is not drawn.
+
+**mark**
+
+- `bar` — Bars: from zero to the value along the quantitative axis, across a band of the other. With x and x2 on a time axis and y on lanes, a span (a roadmap task, a project). Stacks when a color field splits a band.
+  - cornerRadius: number — Rounded corners, px.
+  - cornerRadiusEnd: number — Round only the data end (the top of a stack), leaving the baseline end square.
+  - gap: number — px cut between touching fills: stacked segments, histogram bins.
+  - thickness: number — Across the axis, px: on a time axis, or narrower than a lane band (centred in it).
+  - edge: { side?: 'left' | 'right' | 'top' | 'bottom', width?, color? } — A solid strip along one side at full opacity: the accent edge of a soft span.
+  - color: string — A theme role (accent, text-muted, green, blue), a palette position (green-500) or CSS.
+  - Example: `{ "mark": "bar", "encoding": { "x": { "field": "day", "type": "nominal" }, "y": { "field": "posts", "type": "quantitative", "aggregate": "sum" } } }`
+- `rect` — A box from x to x2 and y to y2; a channel left out fills the plot that way (a background band).
+  - cornerRadius: number
+  - decorative: boolean — Not hit-tested and left out of the text alternative.
+  - Example: `{ "mark": { "type": "rect", "color": "accent-soft", "decorative": true }, "encoding": { "x": { "field": "from", "type": "temporal" }, "x2": { "field": "to" } } }`
+- `point` — A dot at x, y (or at theta, radius in a polar chart).
+  - size: number — Area in square px; default 48.
+  - shape: 'circle' | 'square' | 'diamond' — Default circle.
+  - dodge: true | { padding?, side?: 'both' | 'up' | 'down' } — A beeswarm: each point moved off its row’s line the least it can until none overlap.
+  - shape: 'circle' | 'square'
+  - Example: `{ "mark": "point", "encoding": { "x": { "field": "at", "type": "temporal" }, "y": { "field": "lane", "type": "nominal" } } }`
+- `line` — A line through the data sorted along x, one per color value. Cartesian only.
+  - interpolate: 'linear' | 'step' | 'monotone' | 'basis'
+  - strokeWidth: number
+  - strokeDash: number[]
+  - Example: `{ "mark": "line", "encoding": { "x": { "field": "day", "type": "temporal" }, "y": { "field": "count", "type": "quantitative" } } }`
+- `area` — A filled band under a line, or between y and y2; stacks by color. Cartesian only.
+  - interpolate: 'linear' | 'step' | 'monotone' | 'basis'
+  - label: true | { minSize?, inset?, color?, fontSize?, fontWeight? } — Name each series inside itself at its thickest point, where at least minSize px (16) thick. color: an ink, or a map from series value to ink (on-warning on yellow).
+  - Example: `{ "mark": "area", "encoding": { "x": { "field": "day", "type": "temporal" }, "y": { "field": "count", "type": "quantitative" }, "color": { "field": "kind" } } }`
+- `rule` — A line: across the whole plot at an x (or a y) — a now line, a target — or from y to y2 at x, or x to x2 at y. With a bend, the line from x to x2 arcs: an arc diagram joining an answer to what it answers. In a polar chart, a hand from innerRadius to outerRadius at theta.
+  - strokeDash: number[]
+  - bend: number — Arc the line: its middle lifted by this share of its length (positive bows up).
+  - innerRadius: number | "N%" — Polar: where the hand starts.
+  - Example: `{ "data": [{}], "transform": [{ "calculate": "now", "as": "at" }], "mark": { "type": "rule", "color": "danger" }, "encoding": { "x": { "field": "at", "type": "temporal" } } }`
+- `arc` — A ring segment or pie slice. theta nominal: equal segments, one per value. theta quantitative alone: a pie, each datum its share. theta with theta2 (or a scale domain): a span of the circle. radius nominal: one ring per value. Rings of one chart share its centre; layers with different innerRadius/outerRadius nest.
+  - innerRadius: number | "N%" — px, or a share of the chart radius.
+  - outerRadius: number | "N%"
+  - padAngle: number — Gap between neighbours, radians.
+  - cornerRadius: number — Rounded corners, px.
+  - Example: `{ "mark": { "type": "arc", "innerRadius": "60%", "padAngle": 0.01 }, "encoding": { "theta": { "field": "season", "type": "nominal" }, "color": { "field": "season" } } }`
+- `text` — A label at x, y, or in a polar chart at the middle of theta and at mark.radius.
+  - text: string — The text when no text channel gives it.
+  - radius: number | "N%" — Polar: how far out the label sits.
+  - avoid: { axis?: 'x' | 'y', gap?, leader?, tiers? } — Push this layer’s labels apart, keeping their order; leader draws a line back from a moved one. tiers (px from the anchor, [30, 58, 86]): each label, left to right, takes the first tier where it clears the labels there, on a stem (leader).
+  - contain: boolean — Keep the label in the plot: past an edge it flips to the other side of its anchor, then shifts in.
+  - background: string | { color, padding?, radius? } — A pill behind the label: a badge ("Today" at a now line). Give the label a colour that reads on it.
+  - halo: boolean | string — A band of the surface behind the glyphs, for labels over ink.
+  - fit: boolean — Hide a label that does not fit its x–x2, y–y2 box (a tile).
+  - sub: 'below' | 'after' — Where the text2 channel goes: below the label (default), or after it on its line — a count after a name.
+  - clip: boolean — false draws in the margin: an end label beside the last point.
+  - fontSize: number
+  - fontWeight: number | string
+  - align: 'left' | 'center' | 'right'
+  - baseline: 'top' | 'middle' | 'bottom'
+  - dx: number
+  - dy: number
+  - Example: `{ "mark": { "type": "text", "radius": "85%" }, "encoding": { "theta": { "field": "season", "type": "nominal" }, "text": { "field": "season" } } }`
+
+**channel**
+
+- `x` — Horizontal position. temporal makes a time axis (bound to spec.time when given); nominal/ordinal a band axis; quantitative a linear one. axis: { title, tickCount, format, labelOverrides, orient: top, offset, grid }; on time, format is a pattern (%b %e reads Sep 28) and ticks take the calendar step nearest tickCount (months over a year, with the year marked where it turns).
+- `y` — Vertical position. A nominal y lists lanes from the top down; group: { field, header?, gap? } puts them under a header row per group (a roadmap’s workstreams). stack: zero, normalize (100%), center or wiggle (a streamgraph); stackOrder: insideOut.
+- `x2` — Where a bar, rect or rule ends along x: a span from x to x2.
+- `y2` — Where a bar, rect, rule or area ends along y.
+- `theta` — Angle, clockwise from twelve o’clock. Makes the chart polar.
+- `theta2` — Where an arc ends: a span of the circle from theta to theta2.
+- `radius` — Distance from the centre: quantitative scales from innerRadius to outerRadius; nominal gives each value its own ring.
+- `radius2` — Where an arc starts radially, with radius its outer edge.
+- `color` — Fill (and stroke of lines). A field: a palette by value, or a blend for quantitative; scale.range names the colours. value: one colour.
+- `fill` — Fill only.
+- `stroke` — Outline only.
+- `opacity` — Opacity, 0–1; a quantitative field scales from 0.15 to 1.
+- `size` — Point area; a quantitative field scales from 12 to 320 square px.
+- `text` — A text mark’s text; format applies to numbers.
+- `text2` — A second line under a text mark’s text, smaller and muted: a date under a name.
+- `key` — A datum’s identity, so selection survives the data changing.
+- `detail` — Splits lines and areas into one per value without colouring them: a slope per topic.
+- `tooltip` — What hovering a mark (and its row in the text alternative) shows; by default every encoded field.
+
+**transform**
+
+- `filter` — Keep the rows a WE expression over datum holds for (WE expressions, not Vega’s).
+  - Example: `{ "transform": [{ "filter": "datum.kind == 'voice' && datum.count > 0" }] }`
+- `calculate` — Add a field computed by a WE expression over datum, index, count (the rows given; index == count - 1 is the last) and now (the current time, ms). In a chart’s transforms, timeFormat(t, pattern) names an instant: timeFormat(datum.date, '%b %e') is "Sep 28".
+  - as: string — The new field.
+  - Example: `{ "transform": [{ "calculate": "datum.minutes / 60", "as": "hours" }] }`
+- `aggregate` — Group by fields and summarise: count, sum, mean, min, max, median, q1, q3, distinct. A channel may also aggregate itself (y: { field, aggregate: "sum" }).
+  - aggregate: { op, field?, as }[]
+  - groupby: string[]
+  - Example: `{ "transform": [{ "aggregate": [{ "op": "count", "as": "n" }], "groupby": ["author"] }] }`
+- `bin` — Bin a quantity into equal steps: each row gains its bin’s start and end. Count per bin with an aggregate after it. clamp folds values past the extent into the end bins (a "40+" bin).
+  - bin: true | { step?, maxbins?, extent?, clamp? }
+  - field: string
+  - as: string | [start, end]
+  - Example: `{ "transform": [{ "bin": { "step": 2, "extent": [0, 40], "clamp": true }, "field": "days", "as": ["from", "to"] }, { "aggregate": [{ "op": "count", "as": "n" }], "groupby": ["from", "to"] }], "mark": "bar", "encoding": { "x": { "field": "from", "type": "quantitative" }, "x2": { "field": "to" }, "y": { "field": "n", "type": "quantitative" } } }`
+- `quantile` — Quantiles of a field, one row per probability ({ prob, value }): a median or 90th percentile line.
+  - quantile: string
+  - probs: number[]
+  - as: [string, string]
+  - Example: `{ "transform": [{ "quantile": "days", "probs": [0.5] }], "mark": "rule", "encoding": { "x": { "field": "value", "type": "quantitative" } } }`
+- `fold` — Turn several fields into rows: each row becomes one per field, with its name and value (key, value by default).
+  - fold: string[]
+  - as: [string, string]
+  - Example: `{ "transform": [{ "fold": ["before", "after"], "as": ["period", "share"] }] }`
+- `waffle` — Share cells (100 by default) out by a field, by largest remainder so they sum exactly, laid in columns: one row per cell with col and row. Draw with a rect on two ordinal axes.
+  - waffle: string
+  - cells: number
+  - columns: number
+  - order: 'column' | 'row'
+  - Example: `{ "transform": [{ "waffle": "members", "cells": 100, "columns": 10 }] }`
+- `treemap` — A squarified treemap: rows are leaves sized by the field, grouped by groupby (outermost first). Emits leaves and groups with x0 y0 x1 y1 in pixels across the plot, depth, rank and leaf; encode with scale type identity.
+  - treemap: string
+  - groupby: string[]
+  - paddingInner: number | number[]
+  - paddingTop: number | number[]
+  - ratio: number
+  - round: boolean
+  - Example: `{ "transform": [{ "treemap": "posts", "groupby": ["area"], "paddingTop": [0, 20] }] }`
+- `tree` — A hierarchy given as id and parent fields, as an indented list: one row per node, each before its children. Emits x (indent) and y (row centre) in pixels, parentX and parentY for a rail, depth, row, odd, children, total (own field plus descendants), share and ownShare (of the largest top-level total) and branch (the top-level ancestor id). Encode with scale type identity.
+  - tree: string
+  - id: string
+  - parent: string
+  - rowHeight: number
+  - indent: number
+  - Example: `{ "transform": [{ "tree": "own", "id": "id", "parent": "parent", "rowHeight": 20, "indent": 20 }] }`
+
+**scale**
+
+- `linear` — Numbers. Options on a channel’s scale: domain, range, zero, nice, clamp, reverse.
+- `log` — Numbers spanning orders of magnitude; ticks at 1, 2 and 5 a decade.
+- `sqrt` — Read by area: for sizes, and for radial bars (radius) so a wedge’s area tracks its value.
+- `band` — Categories as bands (bars); padding sets the gap.
+- `point` — Categories as points (lines, dots).
+- `ordinal` — Categories to colours, by scale.range.
+- `time` — Instants on a time axis; ticks come from spec.time.calendar’s units when one is named, else from the gregorian calendar.
+- `threshold` — Numbers to colours in steps: domain lists the breaks, range one more colour than breaks.
+- `identity` — The value is pixels from the plot’s origin, for a layout transform (treemap) that placed the mark.
+
+**slot**
+
+- `center` — The chart’s middle; in a polar chart sized to the free disc inside its innermost ring, so a node (or another chart) placed there nests.
+  - Example: `{ "slots": [{ "at": "center" }] }`
+- `each` — One child node per datum of a named layer, each centred on its mark: the remaining children are consumed in order.
+  - Example: `{ "slots": [{ "at": { "each": "months" }, "width": 40, "height": 40 }] }`
+- `mark` — The middle of one mark, by layer name and datum index.
+  - Example: `{ "slots": [{ "at": { "mark": "seasons", "index": 2 } }] }`
+- `point` — A point in data terms, read through the chart’s scales: { x, y }, or { theta, radius } in a polar chart.
+  - Example: `{ "slots": [{ "at": { "x": "2026-05-01", "y": "Moments" } }] }`
+
+**time**
+
+- `time` — spec.time ties the x axis to one of the app’s clocks: the clock’s range in view is the axis, and dragging pans it, the wheel and +/- zoom it, so a globe or list on the same clock moves with the chart. calendar (a shipped id such as mementer, or a Space calendar) names the ticks by its units, the finest of units that fits.
+  - clock: string — The clock’s name; the VisChart clock prop overrides it.
+  - calendar: string | Calendar — A shipped calendar id or a calendar document.
+  - units: string[] — The calendar units to tick by, largest first.
+  - interactive: boolean — Pan and zoom; default true.
+  - minSpan: number — The narrowest view a zoom reaches, ms.
+  - maxSpan: number — The widest, ms.
+  - view: { from, to } — The range to open at, ms or ISO: put into the clock’s view when the chart opens and whenever it changes, never on an unrelated redraw.
+  - Example: `{ "time": { "clock": "main", "calendar": "mementer", "units": ["game", "spin", "play"] } }`

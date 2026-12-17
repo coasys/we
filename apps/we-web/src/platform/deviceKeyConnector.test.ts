@@ -177,14 +177,16 @@ describe('createDeviceKeyConnector', () => {
     agent.status.mockResolvedValueOnce({ isInitialized: true, isUnlocked: false });
     const connector = createDeviceKeyConnector({ plugin, keyHost: () => 'https://b.example' });
     await expect(connector.initialize(ctx)).rejects.toThrow(
-      'b.example didn’t accept this phone’s sign-in (its agent is locked).',
+      'b.example is locked. Unlock it on that computer, then try again.',
     );
     expect(clients.at(-1)?.closed).toBe(true);
 
     agent.status.mockRejectedValueOnce(new Error('RPC error 401: unauthorized'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await expect(connector.initialize(ctx)).rejects.toThrow(
-      'b.example didn’t accept this phone’s sign-in (RPC error 401: unauthorized).',
+      'b.example didn’t accept this phone’s sign-in. Try again, or choose another host.',
     );
+    expect(warn).toHaveBeenCalled();
     expect(clients.at(-1)?.closed).toBe(true);
   });
 
@@ -258,10 +260,57 @@ describe('createDeviceKeyConnector', () => {
       const failed = await connector.initialize(ctx).catch((e: unknown) => e);
       expect(failed).toBeInstanceOf(KeyLoginRefused);
       expect((failed as Error).message).toBe(
-        'b.example didn’t accept this phone’s sign-in (RPC error 403: not-known).',
+        'b.example doesn’t know this phone. Link this phone to your identity first, or check that the host belongs to you.',
       );
       expect((failed as Error).cause).toBe(refusal);
       expect(time.waits).toEqual([]);
+    });
+
+    it('says each refusal the executor can give in a plain sentence, with none of its words', async () => {
+      const { createDeviceKeyConnector, KeyLoginRefused } = await import('./deviceKeyConnector');
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const cases: [string, string][] = [
+        [
+          "RPC error 403: no-public-origin: the statement's audience is no origin this executor takes key statements for (without public_origins, only its own loopback origins). Set public_origins (--public-origin) to the origin clients reach it at",
+          'b.example doesn’t take sign-ins from other devices yet. On that computer, set its public address to the address this phone uses.',
+        ],
+        [
+          'RPC error 403: no-audience: key login on a network listener needs public_origins (--public-origin): the origins clients reach this executor at',
+          'b.example doesn’t take sign-ins from other devices yet. On that computer, set its public address to the address this phone uses.',
+        ],
+        [
+          'RPC error 403: not-known',
+          'b.example doesn’t know this phone. Link this phone to your identity first, or check that the host belongs to you.',
+        ],
+        ['RPC error 403: key', 'This phone was removed from your identity, or was never linked to it. Link it again.'],
+        [
+          'RPC error 403: audience',
+          'This phone’s clock may be off, or it is signing in to another host. Check the date and time, then try again.',
+        ],
+        ['RPC error 403: challenge', 'The sign-in took too long. Try again.'],
+        ['RPC error 429: too-many-challenges', 'b.example is busy with sign-ins. Try again in a moment.'],
+        [
+          'RPC error 403: signature',
+          'b.example didn’t accept this phone’s sign-in. Try again, or choose another host.',
+        ],
+        [
+          'something nobody wrote down',
+          'b.example didn’t accept this phone’s sign-in. Try again, or choose another host.',
+        ],
+      ];
+      for (const [raw, sentence] of cases) {
+        agent.loginWithKey.mockRejectedValueOnce(new Error(raw));
+        const connector = createDeviceKeyConnector({
+          plugin,
+          keyHost: () => 'https://b.example',
+          waitToRetry: async () => {},
+        });
+        const failed = await connector.initialize(ctx).catch((e: unknown) => e);
+        expect(failed).toBeInstanceOf(KeyLoginRefused);
+        expect((failed as Error).message).toBe(sentence);
+      }
+      // An unknown refusal keeps its detail out of the sentence, and in the log.
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('something nobody wrote down'), expect.anything());
     });
 
     it('tells a failure of the network from a refusal', async () => {
@@ -361,7 +410,7 @@ describe('a phone in no identity yet', () => {
       result.ports as unknown as { options: { custody?: { takesWords?: boolean; publicState?: unknown } } }
     ).options;
     expect(typeof options.custody?.publicState).toBe('function');
-    // The phone takes the 12 words as a computer does: Settings offers replacing the master key.
+    // The phone takes the 12 words as a computer does: Settings offers rotating the master key.
     expect(options.custody?.takesWords).toBeUndefined();
     await result.disconnect!();
   });

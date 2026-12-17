@@ -36,7 +36,7 @@ export function predictedOnce<T = unknown>(
   const live = createLiveQuery<LivePage<T>>({
     // Looked up at each read, as a stand-in's are: the backend registered now is the one asked.
     read: async () => {
-      const cls = getEntity(entity) as unknown as BackendEntityClass<T>;
+      const cls = getEntity(entity, dataset) as unknown as BackendEntityClass<T>;
       return { results: await cls.findAll(dataset, options) };
     },
     watch: trigger,

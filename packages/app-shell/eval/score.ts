@@ -4,14 +4,7 @@
  */
 import type { EditSessionResult } from '@we/agent-tools';
 import type { SchemaNode, TemplateSchema, ValidationContext } from '@we/schema-shared';
-import {
-  expandDefinitions,
-  hostOnlyUses,
-  stripNodeIds,
-  validateSemantic,
-  validateStructure,
-  withHostOnlyBaseline,
-} from '@we/schema-shared';
+import { expandDefinitions, stripNodeIds, validateSemantic, validateStructure } from '@we/schema-shared';
 
 import type { EvalCase } from './cases';
 
@@ -36,18 +29,12 @@ export interface CaseScore {
   asked: boolean;
 }
 
-/**
- * Error-severity issues only; warnings are advice, and a template ships with them.
- *
- * A template that declares itself portable is held to the WE-host-only uses `start` had — WE's own
- * Workshop is still converting, and those are not the edit's — and to no more.
- */
-export function validationErrors(schema: SchemaNode, context: ValidationContext, start: SchemaNode = schema): string[] {
+/** Error-severity issues only; warnings are advice, and a template ships with them. */
+export function validationErrors(schema: SchemaNode, context: ValidationContext): string[] {
   const template = schema as TemplateSchema;
   const structural = validateStructure(template);
   if (!structural.valid) return structural.errors.map((e) => `${e.path}: ${e.message}`);
-  const started = Object.fromEntries(hostOnlyUses(start, context.storeMembers).map((use) => [use.member, use.count]));
-  return validateSemantic(template, withHostOnlyBaseline(context, started, { recorded: false }))
+  return validateSemantic(template, context)
     .errors.filter((e) => e.severity === 'error')
     .map((e) => `${e.path}: ${e.message}`);
 }
@@ -69,7 +56,7 @@ export function scoreCase(
     thing kept.
   */
   const final = stripNodeIds(expandDefinitions(structuredClone(result.schema)));
-  const errors = validationErrors(final, context, start);
+  const errors = validationErrors(final, context);
   const changed = JSON.stringify(final) !== JSON.stringify(stripNodeIds(structuredClone(start)));
   const check = evalCase.check(final);
 

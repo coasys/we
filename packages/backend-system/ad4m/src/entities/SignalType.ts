@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/SignalType.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Flag, Model, Property } from '@coasys/ad4m';
 
@@ -12,9 +12,9 @@ export type SignalMode = 'toggle' | 'vote' | 'rating' | 'slider';
 export type SignalAggregate = 'count' | 'mean' | 'sum' | 'median';
 export type SignalSemantic = 'approval' | 'quality' | 'relevance' | 'agreement' | 'custom';
 
-@Model({ name: 'SignalType' })
+@Model({ name: 'SignalType', namespace: 'we://' })
 export class SignalType extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://signal_type' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://SignalType' })
   flag: string = '';
 
   @Property({ through: 'we://name' })
@@ -32,13 +32,13 @@ export class SignalType extends WeNode {
   @Property({ through: 'we://icon_secondary' })
   iconSecondary: string = '';
 
-  @Property({ through: 'we://step', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://step', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   step: number = 1;
 
-  @Property({ through: 'we://range_min', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://range_min', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   rangeMin: number = 0;
 
-  @Property({ through: 'we://range_max', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://range_max', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   rangeMax: number = 1;
 
   @Property({ through: 'we://mode' })
@@ -50,7 +50,7 @@ export class SignalType extends WeNode {
   @Property({ through: 'we://semantic' })
   semantic: SignalSemantic = 'custom';
 
-  @Property({ through: 'we://allow_change', datatype: 'xsd://boolean' })
+  @Property({ through: 'we://allow_change', datatype: 'http://www.w3.org/2001/XMLSchema#boolean' })
   allowChange: boolean = true;
 
   /**
@@ -62,17 +62,17 @@ export class SignalType extends WeNode {
    * 'like' }).id`), and a re-created type is a new record with a new id, so "delete it and add
    * it back" does not restore the history either. The rows are simply stranded.
    *
-   * Retiring is the reversible version of that decision, and it matches what `deleteModel`
+   * Retiring is the reversible version of that decision, and it matches what `deleteRecordType`
    * already does one layer up: the definition stops being offered, the instances keep their
    * data, and putting the type back brings every reaction with it.
    */
-  @Property({ through: 'we://retired', datatype: 'xsd://boolean' })
+  @Property({ through: 'we://retired', datatype: 'http://www.w3.org/2001/XMLSchema#boolean' })
   retired: boolean = false;
 
   /** Reserved for future categorical signal support */
   @Property({ through: 'we://signal_value_type' })
   valueType: string = 'numeric';
 
-  @Property({ through: 'we://schema_version', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://schema_version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   schemaVersion: number = 1;
 }

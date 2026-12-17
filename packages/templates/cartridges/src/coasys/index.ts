@@ -22,8 +22,10 @@ import { coasysTheme, glowTheme } from './themes.ts';
 
 export const coasys: Cartridge = {
   id: 'coasys',
-  name: 'Coasys',
-  description: 'Your community’s conversations, calls and the work that comes out of them, on devices you run.',
+  // The bundle's name, which the Social DNA list, the tree and the interpretation groups show. The
+  // app calls itself Coasys through `brand`.
+  name: 'Discussions',
+  description: 'Your community’s conversations, calls and the work that comes out of them.',
   app: coasysApp,
   spaceTemplate: coasysSpace,
   views: [],
@@ -211,6 +213,6 @@ export const coasys: Cartridge = {
         relations: { source: 'card-pilot', target: 'card-venue' },
       },
     ],
-    route: '/space/preview-coasys?view=canvas',
+    route: '/space/preview-coasys/canvas',
   },
 };

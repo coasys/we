@@ -124,8 +124,8 @@ export function extractDestructiveMembers(surfaceFile: string): Map<string, Set<
 /**
  * The capability group `templateSurface.ts` grants each member under, per store — the first string
  * its classification names (`state('session')`, `hereOnly('space-settings', 2)`). Wiring has none.
- * What the validator sorts a template's WE-host-only uses by, so the report says which kind of host
- * state a template leans on rather than only how much.
+ * What the schema CLI sorts a template's uses of WE's app contracts by, so the report says which kind
+ * of host state a template leans on rather than only how much.
  */
 export function extractMemberGroups(surfaceFile: string): Map<string, Map<string, string>> {
   const project = new Project({ skipAddingFilesFromTsConfig: true });
@@ -160,10 +160,21 @@ export function extractMemberGroups(surfaceFile: string): Map<string, Map<string
 export function extractProfileHomes(surfaceFile: string): Map<string, Map<string, string>> {
   const project = new Project({ skipAddingFilesFromTsConfig: true });
   const file = project.addSourceFileAtPath(surfaceFile);
-  const table = file.getVariableDeclaration('CONTRACT_HOMES')?.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression);
-  if (!table) throw new Error(`could not read CONTRACT_HOMES from ${surfaceFile}`);
-
   const homes = new Map<string, Map<string, string>>();
+  // The neutral contracts' homes, then WE's own app contracts' (`weApp.<area>`), the same shape.
+  for (const name of ['CONTRACT_HOMES', 'WE_APP_HOMES']) readHomes(file, name, surfaceFile, homes);
+  return homes;
+}
+
+function readHomes(
+  file: ReturnType<Project['addSourceFileAtPath']>,
+  name: string,
+  surfaceFile: string,
+  homes: Map<string, Map<string, string>>,
+): void {
+  const table = file.getVariableDeclaration(name)?.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression);
+  if (!table) throw new Error(`could not read ${name} from ${surfaceFile}`);
+
   for (const namespace of table.getProperties()) {
     if (!namespace.isKind(SyntaxKind.PropertyAssignment)) continue;
     const byMember = new Map<string, string>();
@@ -174,9 +185,8 @@ export function extractProfileHomes(surfaceFile: string): Map<string, Map<string
       for (const member of members)
         if (member.isKind(SyntaxKind.StringLiteral)) byMember.set(member.getLiteralText(), store.getName());
     }
-    homes.set(namespace.getName(), byMember);
+    homes.set(namespace.getName().replace(/^['"]|['"]$/g, ''), byMember);
   }
-  return homes;
 }
 
 /** Members of `TEMPLATE_SURFACE` whose classification's source text passes `test`, per store. */

@@ -118,6 +118,12 @@ function upsertOne(
 const toggled = (list: string, entry: string, on: string) =>
   `${on} ? (${entry} in ${list} ? ${list} : concat(${list}, [${entry}])) : without(${list}, ${entry})`;
 
+/** A list with several entries turned on or off at once: the missing ones appended in order, or every copy of them removed. */
+const GROUP_TARGETS =
+  'on == true ' +
+  '? concat((record.extractionTargets ?? fallback ?? []), entities.filter(e, !(e in (record.extractionTargets ?? fallback ?? [])))) ' +
+  ': (record.extractionTargets ?? fallback ?? []).filter(e, !(e in entities))';
+
 /**
  * An object of settings with one value written or, absent, withdrawn — and a group left empty gone.
  * The group is taken out by picking every other one: `put` with null would keep it, holding null.
@@ -156,16 +162,23 @@ const ADMIN_ONLY_INTERPRETING = {
   notAdmin: 'Only whoever administers this space can change how its own conversation is interpreted.',
 };
 
+/** An `admin` grant no revocation names: one that stands. */
+const STANDS = '!revocations.exists(r, r.grant == g.id)';
+
 /** Whether the invoker administers the space, from its standing `admin` grants and its own record. */
 const ADMINISTERS =
-  'adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || ' +
-  '(!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)';
+  `adminGrants.exists(g, ${STANDS} && g.agent == last(invokerDids)) || ` +
+  `(!adminGrants.exists(g, ${STANDS}) && count(administered) > 0 && first(administered).author in invokerDids)`;
 
-/** The space's `admin` grants and its own record, and the check refusing an invoker who does not administer it. */
+/**
+ * The space's `admin` grants, the revocations taking any back, and its own record, and the check
+ * refusing an invoker who does not administer it.
+ */
 const adminOnly = (when?: string): OperationStep[] => {
   const only = when ? { when: { $: when } } : {};
   return [
     { find: { as: 'adminGrants', entity: 'RoleGrant', where: { role: 'admin' } }, ...only },
+    { find: { as: 'revocations', entity: 'RoleRevocation' }, ...only },
     { find: { as: 'administered', entity: 'Space' }, ...only },
     { check: { condition: { $: ADMINISTERS }, error: 'notAdmin' }, ...only },
   ];
@@ -205,6 +218,9 @@ function spaceList(field: string, next: string): Pick<OperationDefinition, 'step
     returns: { $: next },
   };
 }
+
+/** The Space list with one view put at a position among the others, once. */
+const PLACED = 'insertAt(without(record.placedViews ?? [], view), index ?? count(record.placedViews ?? []), view)';
 
 const stateFields = {
   icon: { type: 'string', description: 'A glyph; empty clears it.' },
@@ -689,6 +705,51 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
       'view ? put(record.slotViews ?? {}, slot, view) : pick(record.slotViews ?? {}, without(keys(record.slotViews ?? {}), slot))',
     ),
   },
+  setSpaceCalendar: {
+    description:
+      'Keep a calendar in this space under its id, replacing the one kept there; no calendar removes it. Templates read the space’s calendars as spaceSettings.currentSpace.calendars.',
+    params: {
+      space: spaceParam,
+      id: { type: 'string', required: true, description: 'The calendar’s id: what a template names it by.' },
+      calendar: {
+        type: 'object',
+        description:
+          'The calendar document (format, id, name, epoch, units, …). Absent: remove the calendar kept under id.',
+      },
+    },
+    // Two edits before the first has landed: the second is what the space keeps.
+    serial: { $: "'calendar ' + space + ' ' + id" },
+    ...spaceList(
+      'calendars',
+      'calendar ? put(record.calendars ?? {}, id, calendar) : pick(record.calendars ?? {}, without(keys(record.calendars ?? {}), id))',
+    ),
+  },
+  placeView: {
+    description:
+      'Put a view in the space’s Space list at a position, or move it there if it is already listed — for every member. Without a position it goes last.',
+    params: {
+      space: spaceParam,
+      view: { type: 'string', required: true, description: 'The view’s row: `<slot id>|<view id>`.' },
+      index: { type: 'number', description: 'Its position among the other listed views, from 0.' },
+    },
+    errors: { notAView: 'That is not a view of a slot.' },
+    // Two drops before the first has landed: the second is what the space keeps.
+    serial: { $: "'placed views ' + space" },
+    steps: [
+      { check: { condition: { $: "count(split(view, '|')) == 2" }, error: 'notAView' } },
+      ...spaceList('placedViews', PLACED).steps,
+    ],
+    returns: { $: PLACED },
+  },
+  removePlacedView: {
+    description: 'Take a view out of the space’s Space list, for every member. The view itself stays.',
+    params: {
+      space: spaceParam,
+      view: { type: 'string', required: true, description: 'The view’s row: `<slot id>|<view id>`.' },
+    },
+    serial: { $: "'placed views ' + space" },
+    ...spaceList('placedViews', 'without(record.placedViews ?? [], view)'),
+  },
   setWorkflowArchived: {
     description: 'Put a workflow away, or bring it back: the records in it still show and can still finish.',
     params: {
@@ -763,15 +824,21 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
   },
   setCollectionInterpretation: {
     description:
-      'Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.',
+      'Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model, or several at once, in or out of what it looks for. The space’s own collection only whoever administers the space may change.',
     params: {
       collection: { type: 'string', required: true, description: 'The collection.' },
       autoExtract: { type: 'boolean', description: 'Interpreted as it grows, or not; absent leaves it.' },
       entity: { type: 'string', description: 'A model to add or remove; absent leaves the list.' },
-      on: { type: 'boolean', description: 'Whether the model is wanted.' },
+      entities: {
+        type: 'list',
+        description: 'Several models to add or remove in one write, as `on` says; absent leaves the list.',
+      },
+      on: { type: 'boolean', description: 'Whether the model, or each of the models, is wanted.' },
       fallback: { type: 'list', description: 'What the collection looks for while it holds no list of its own.' },
     },
     errors: ADMIN_ONLY_INTERPRETING,
+    // Each press writes the whole list, worked out from the record: two chips pressed before the first write landed would both start from the same list, and the second would put the first back.
+    serial: { $: "'collection interpretation ' + collection" },
     steps: [
       { find: { as: 'record', entity: 'CollectionBlock', where: { id: { $: 'collection' } }, one: true } },
       // The space's own collection is the whole community's: only whoever administers the space may change it.
@@ -790,6 +857,14 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
           },
         },
         when: { $: 'entity' },
+      },
+      {
+        update: {
+          entity: 'CollectionBlock',
+          id: { $: 'collection' },
+          fields: { extractionTargets: { $: GROUP_TARGETS } },
+        },
+        when: { $: 'entities' },
       },
     ],
   },

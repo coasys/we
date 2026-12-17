@@ -19,6 +19,14 @@ const canvasChild = (id: string) => ({ id: { $: id }, relation: 'children', enti
 /** A canvas's own children: where its placements, routes and styles are. */
 const ON_CANVAS = { anchor: 'CollectionBlock', via: 'children', anchorId: { $: 'canvas' } };
 
+/*
+  What a canvas's style for a kind holds for "no colour of its own". An empty string cannot be
+  stored, so a colour once given could never be taken away; the canvas drops this value as it drops
+  an empty one (`PLACEMENT_UNSET` in the graph expanders, which must say the same).
+*/
+const PLACEMENT_UNSET_VALUE = 'we:unset';
+const UNSET_IF_EMPTY = `color != '' ? color : '${PLACEMENT_UNSET_VALUE}'`;
+
 /** Every field a placement says about its card, which taking it off keeps for an undo. */
 const PLACEMENT_FIELDS = [
   'node',
@@ -179,16 +187,24 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
   /*
     Several cards moved in one gesture: one read of the canvas, then each card as `placeCard` places
     one. One invocation, so one undo puts them all back, or none.
+
+    `onlyNew` makes it add-only: a card the canvas already draws is left where it is, decided here against
+    the canvas as this run reads it, so a placement somebody wrote since the caller last looked stays.
+    What it answers is how many cards it put there.
   */
   placeCards: {
     description:
-      'Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed.',
+      'Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed. With onlyNew a card already placed is left alone. Answers { added }: how many cards had no placement and were given one.',
     params: {
       canvas: { type: 'string', required: true, description: 'The canvas.' },
       cards: {
         type: 'list',
         required: true,
         description: 'Each { node, nodeType, x, y }: the record, its entity, and where it now sits.',
+      },
+      onlyNew: {
+        type: 'boolean',
+        description: 'Leave a card the canvas already draws where it is, rather than moving it: add the missing ones.',
       },
     },
     steps: [
@@ -199,14 +215,14 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
           as: 'card',
           key: { $: 'card.node' },
           steps: [
-            healDuplicates('all.filter(p, p.node == card.node)'),
+            { ...healDuplicates('all.filter(p, p.node == card.node)'), when: { $: '!onlyNew' } },
             {
               update: {
                 entity: 'Placement',
                 id: { $: `${drawnPlacement('all.filter(p, p.node == card.node)')}.id` },
                 fields: { x: { $: 'card.x' }, y: { $: 'card.y' } },
               },
-              when: { $: drawnPlacement('all.filter(p, p.node == card.node)') },
+              when: { $: `!onlyNew && ${drawnPlacement('all.filter(p, p.node == card.node)')}` },
             },
             {
               create: {
@@ -226,6 +242,9 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
         },
       },
     ],
+    returns: {
+      added: { $: `count(cards.filter(c, !${drawnPlacement('all.filter(p, p.node == c.node)')}))` },
+    },
   },
 
   /* How cards look on a canvas — a colour, a shape, a size — for one card or a selection. */
@@ -461,11 +480,11 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
 
   colorCanvasType: {
     description:
-      'Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none.',
+      'Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none. An empty colour takes the colour away, and makes no style where there is none.',
     params: {
       canvas: { type: 'string', required: true, description: 'The canvas.' },
       nodeType: { type: 'string', required: true, description: 'The kind of record.' },
-      color: { type: 'string', required: true, description: 'The colour, or the host’s value for none of its own.' },
+      color: { type: 'string', required: true, description: 'The colour; empty for none.' },
       create: { type: 'boolean', description: 'Whether to make a style where there is none. False when clearing.' },
     },
     steps: [
@@ -478,16 +497,16 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
         },
       },
       {
-        update: { entity: 'TypeStyle', id: { $: 'first(styles)' }, fields: { color: { $: 'color' } } },
+        update: { entity: 'TypeStyle', id: { $: 'first(styles)' }, fields: { color: { $: UNSET_IF_EMPTY } } },
         when: { $: 'count(styles) > 0' },
       },
       {
         create: {
           entity: 'TypeStyle',
-          fields: { nodeType: { $: 'nodeType' }, color: { $: 'color' } },
+          fields: { nodeType: { $: 'nodeType' }, color: { $: UNSET_IF_EMPTY } },
           parent: canvasChild('canvas'),
         },
-        when: { $: 'count(styles) == 0 && create != false' },
+        when: { $: `count(styles) == 0 && create != false && color != '' && color != '${PLACEMENT_UNSET_VALUE}'` },
       },
     ],
   },

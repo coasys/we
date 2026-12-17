@@ -4,7 +4,7 @@ Rules and patterns for building and maintaining `@we/primitives` components.
 
 ## Event Naming
 
-Components use **standard DOM event names** and put the new value in the event's `detail` property.
+Components use **standard DOM event names** where one fits, and put the new value in the event's `detail` property.
 
 | Event Name | Use For                                   | `detail` Payload |
 | ---------- | ----------------------------------------- | ---------------- |
@@ -20,9 +20,11 @@ Components use **standard DOM event names** and put the new value in the event's
 
 1. **Use standard DOM event names** when the semantics match a native event (`change`, `input`, `focus`, `blur`, `click`, `close`, `keydown`, `toggle`).
 2. **Internal coordination events** (parent ↔ child within the same component family) use kebab-case descriptive names (e.g. `tab-select` for tab → tabs). These are not part of the public API and never reach the schema system.
-3. **Always set `bubbles: true, composed: true`** so events cross shadow DOM boundaries.
-4. **Put the new value in `detail`**, not just on `event.target`. This ensures framework wrappers (Solid, React, Vue, etc.) can read values via `event.detail` without direct DOM access.
-5. **Prevent internal element events from leaking.** If a component contains a native `<input>` or `<select>`, either stop propagation on its native events or ensure they don't conflict with the component's own dispatched events.
+3. **A DOM-named value event sets `bubbles: true, composed: true`**, so it crosses shadow DOM boundaries.
+4. **An element's own event does not bubble where nesting would confuse it.** A list inside a list, or a row inside a row, would otherwise hear the inner one's event as its own. These set `bubbles: false`: `we-sortable`'s `moved` and `reorder`, `we-drop-zone`'s `dropped`, `dropenter` and `dropleave`, and `we-tree-item`'s `openchange`.
+5. **A custom event name is one lower-case word** (`openchange`, `rowdrag`). A template's `onOpenChange` listens for the prop's name in lower case, so a name with a hyphen or a capital can never be heard.
+6. **Put the new value in `detail`**, not just on `event.target`. This ensures framework wrappers (Solid, React, Vue, etc.) can read values via `event.detail` without direct DOM access. The value is `detail` itself, except where an element sends more than one fact or names a chosen child: `we-tabs`' `change`, `we-menu-item`'s `select` and `we-tree`'s `select` and `selectedchange` send an object with a `value`.
+7. **Prevent internal element events from leaking.** If a component contains a native `<input>` or `<select>`, either stop propagation on its native events or ensure they don't conflict with the component's own dispatched events.
 
 ### Framework Interop
 
@@ -45,13 +47,14 @@ this.dispatchEvent(new CustomEvent('change', { detail: this.value, bubbles: true
 
 ## Base Class Selection
 
-| Base Class                      | Layers                                  | Use When                                                                                  |
-| ------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `DesignSystemElement`           | layout, visual, flex, typography, state | Component needs padding, gap, alignment, hover/focus/disabled states — **default choice** |
-| `OverlayElement`                | (extends DSE)                           | Full-viewport backdrop with sized content (modals, drawers)                               |
-| `LayoutElement`                 | layout only                             | Truly structural — no visual/interactive styling needed                                   |
-| `LayoutTypographyElement`       | layout, typography                      | Text-only, no background/border/padding                                                   |
-| `LayoutVisualTypographyElement` | layout, visual, typography              | **Avoid** — prefer `DesignSystemElement` so padding/gap/alignment are available           |
+| Base Class            | Layers                                  | Use When                                                                                  |
+| --------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `DesignSystemElement` | layout, visual, flex, typography, state | Component needs padding, gap, alignment, hover/focus/disabled states — **default choice** |
+| `OverlayElement`      | (extends DSE)                           | Full-viewport backdrop with sized content (modals, drawers)                               |
+| `LayoutElement`       | layout only                             | Truly structural: a divider, an icon, a popover, a handle                                 |
+| `LayoutVisualElement` | layout, visual                          | A box of media with no text or children to arrange: an image, a video, an avatar          |
+
+State and breakpoint props (`hoverProps`, `mdUpProps`, …) work on every element, whichever base it has. `LayoutTypographyElement` and `LayoutVisualTypographyElement` also exist, but nothing uses them: prefer `DesignSystemElement`, so padding, gap and alignment are available.
 
 **Rule:** When in doubt, use `DesignSystemElement`. Unused layer keys are harmless (they only apply when set). Choosing a narrow base class to "save" keys leads to CSS escape hatches when requirements grow.
 
@@ -81,7 +84,7 @@ Using `mergeProps()` from `@we/design-utils`, which handles shorthand precedence
 
 ### Density-cascade properties: keep out of SIZE_DEFAULTS
 
-Properties that participate in the theme density cascade (`px`/`gap` for controls) must **not** live in `SIZE_DEFAULTS` or `DEFAULT_PROPS`. If they did, `updateAllCustomVars` would set the concrete instance var (e.g. `--we-button-padding`) unconditionally, short-circuiting the cascade before `--we-theme-control-padding-x` is ever reached.
+Properties that participate in the theme density cascade (`px`/`gap` for controls) do not belong in `SIZE_DEFAULTS` or `DEFAULT_PROPS`: a value there does nothing. `updateAllCustomVars` writes the instance var (e.g. `--we-button-padding`) only for a padding or gap somebody passed explicitly, so that a default never hides the theme's `--we-theme-control-padding-x`.
 
 Instead, those properties live in **CSS host rules** that set the size-specific CSS custom variable:
 
@@ -125,21 +128,16 @@ renders (`overflow: auto` → `visible`, `position: relative` → `static`, `min
 → `auto`, etc.) — regardless of which property it is. This isn't limited to obviously
 "DS-ish" properties like `bg`/`padding`; it includes `position`, `top`/`right`/`bottom`/`left`,
 `z-index`, `flex`, `align-self`, `overflow`/`overflowX`/`overflowY`, `scrollbarWidth`,
-`scrollbarGutter`, and the full visual/flex/typography layers (see `HOST_LAYOUT` /
+`scrollbarGutter`, `zoom`, and the full visual/flex/typography layers (see `HOST_LAYOUT` /
 `BASE_LAYOUT` / `BASE_VISUAL` / `BASE_FLEX` / `BASE_TYPOGRAPHY` in `helpers.ts` for
 the exact lists).
 
 So: **hardcoding a DS-covered property on `:host` or `[part='base']` in a component's
 own CSS does not work** — set it via `DEFAULT_PROPS` instead (see below), which routes
 through `updateAllCustomVars()` and writes an inline custom property on the host,
-outranking any stylesheet. Confirmed broken this way: `we-tooltip`'s
-`:host { position: relative }` (not yet fixed — `tooltip.ts` has no `DEFAULT_PROPS`
-at all, so its host `position: relative` is currently a no-op; harmless today only
-because the tooltip's own positioning uses `position: fixed` promoted to the top
-layer, not because the host's `position: relative` is doing anything).
-`select.ts` independently worked around the same issue for `[part='base']`'s
-`position: relative` by setting it as an inline style directly in `render()`
-(`styleMap({ position: 'relative', ... })`) rather than in `static styles` — that
+outranking any stylesheet. `select.ts` takes the other way that works for `[part='base']`'s
+`position: relative`: it sets it as an inline style directly in `render()`
+(`styleMap({ position: 'relative', ... })`) rather than in `static styles`. That
 works for the same reason `DEFAULT_PROPS` does (inline style beats any stylesheet).
 
 **`:host`'s own `overflow` is the one property that goes the _other_ way — it is
@@ -215,7 +213,7 @@ refuses the retired spellings.
 
 **States from the shared contract.** Hover is `itemHover` for a row in a list and `surface-hover` /
 `surface-active` for something on a surface; what is chosen is `selected` with `on-selected`; focus is
-`FOCUS_RING` (or `FOCUS_RING_INSET` / `FOCUS_RING_BEYOND_BORDER`, `src/../1-tokens/src/states.ts`);
+`FOCUS_RING` (or `FOCUS_RING_INSET` / `FOCUS_RING_BEYOND_BORDER`, from `@we/tokens`);
 disabled is the shared host rule in `shared/styles.ts` and `DISABLED_OPACITY`. A component with its
 own idea of hover is one a theme's `stateDuration` and state roles do not reach.
 
@@ -325,8 +323,6 @@ When adding or referencing types in `DesignSystemProps`:
 - **CSS keyword enums** (standard CSS value sets with no design-specific scale) stay in `@we/design-types` — e.g. `Display`, `Cursor`, `FlexDirection`, `Position`.
 
 **Rule of thumb:** If there's a value map that generates CSS custom properties, it's a token. If it's just a union of CSS keywords, it's a type.
-
-(The token-type-consolidation plan this referenced has shipped and its plan file was removed; git history has it.)
 
 ## Migration Checklist
 

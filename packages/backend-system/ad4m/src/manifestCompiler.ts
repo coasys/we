@@ -9,12 +9,13 @@
  * golden test (tests/manifestCompiler.test.ts) round-trips every hand-written WE model through the
  * manifest projection to hold that fidelity.
  *
- * Scope: scalars, typed relations, defaults, interpretation hints and identity. Flags are minted
- * automatically (one type flag per entity). `options` compiles to `sh:in` — the closed value set
+ * Scope: scalars, typed relations, defaults, interpretation hints and identity. Every concrete
+ * entity says what its records are with `rdf:type` and its class IRI, as the Records spec's RDF
+ * reading has it. `options` compiles to `sh:in` — the closed value set
  * the executor enforces from AD4M task A1 on — except on a `vocabulary` property, whose real value
  * set is the space's own (see options.ts). `abstract` compiles to `@Model({ abstract })`, and
  * `extends` to the parent's *shape*. A concrete parent is extended in TypeScript, which writes
- * `sh://node`. An abstract parent is declared through `implements` (the structural check) and the
+ * `sh:node`. An abstract parent is declared through `implements` (the structural check) and the
  * compiled shape also names that parent's shape URI, because `implements` itself writes no link.
  */
 import {
@@ -29,9 +30,15 @@ import {
   Property,
 } from '@coasys/ad4m';
 import {
+  classIri,
   CONTAINMENT_PREDICATE,
+  CORE_RECORD_NAMESPACE,
   type EntityManifest,
   type EntitySchema,
+  fieldIri,
+  type IriOptions,
+  moduleNamespace,
+  namespaceOf,
   type RelationSchema,
   resolvesPolymorphically,
 } from '@we/backend-shared';
@@ -39,14 +46,15 @@ import { FILE_STORAGE_LANGUAGE } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 
 import { toAd4mPredicate } from './containment';
+import { RDF_TYPE, XSD_BOOLEAN, XSD_DECIMAL } from './iris';
 import { registerJsonFields } from './jsonValues';
 import type { EntityManifestEntry } from './manifestTypes';
 import { toAd4mOptions } from './options';
 
 /** A manifest entry plus the declared extras the neutral projection has no place for. */
 export type CompilableEntry = EntityManifestEntry & {
-  /** `false`: no type marker at all — a record is one when it has the required fields. */
-  flag?: { predicate: string; value: string } | false;
+  /** `false`: no type statement at all — a record is one when it has the required fields. */
+  typed?: false;
   /** The class's IRI prefix, where the declaration names one. See `EntitySchema.namespace`. */
   namespace?: string;
   /** Name of the parent entity — resolved to its *class* at build time, where the link lives. */
@@ -76,17 +84,23 @@ export const CORE_VOCABULARY: Record<string, string> = {
   role: 'we://role',
 };
 
-/** camelCase / PascalCase → snake_case, matching WE's predicate style. */
-function snakeCase(name: string): string {
-  return name
-    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
-    .toLowerCase();
+/** The author's namespace and where inherited core types are found, for `recordIris.ts`. */
+function iriOptions(opts: CompileManifestOptions): IriOptions {
+  return {
+    fallback: opts.namespace ?? moduleNamespace(opts.moduleId),
+    external: (name) =>
+      CORE_MANIFEST.entities[name] ? { manifest: CORE_MANIFEST, fallback: CORE_RECORD_NAMESPACE } : undefined,
+  };
 }
 
 export interface CompileManifestOptions {
-  /** Predicates and flag values mint under `we://module/<moduleId>/…` (the enforced module subtree). */
+  /**
+   * Who declared the manifest. Unless the manifest or a type names its own namespace, classes and
+   * undeclared predicates form under `we://module/<moduleId>/` (the enforced module subtree).
+   */
   moduleId: string;
+  /** The author's namespace, where it is not the module subtree (a bundle's). See `recordIris.ts`. */
+  namespace?: string;
   /** Explicit predicate overrides, keyed `"Entity.property"`. Wins over minting and core vocabulary. */
   predicates?: Record<string, string>;
   /**
@@ -105,7 +119,8 @@ export function buildEntityFromEntry(
   entry: CompilableEntry,
   opts?: {
     classResolver?: (name: string) => typeof Ad4mModel | undefined;
-    flag?: { through: string; value: string };
+    /** The class IRI a record of this entity is typed with (`rdf:type`). */
+    classIri?: string;
   },
 ): typeof Ad4mModel {
   // Field defaults are assigned per instance rather than left on the prototype: a hand-written
@@ -115,7 +130,7 @@ export function buildEntityFromEntry(
   /*
     `extends` names the parent's *class*, and how the child binds depends on what that class is.
     A concrete parent is extended in the TypeScript sense: the SDK reads the class's prototype
-    chain and writes a `sh://node` link to the parent's shape — the same link every generated
+    chain and writes a `sh:node` link to the parent's shape — the same link every generated
     class's `extends WeNode` already writes. An abstract parent cannot be instantiated and AD4M's
     is-a is structural anyway, so the child declares it through `implements` — `checkImplements`
     holds the child's names against the parent's at declaration, and the flattening in
@@ -134,23 +149,17 @@ export function buildEntityFromEntry(
   Object.defineProperty(cls, 'name', { value: entry.name });
   const proto = cls.prototype as unknown as Record<string, unknown>;
 
-  // A declaration's own flag wins over one the caller mints: the value is vocabulary, and a
-  // compiler inventing `we://module/x/space` for an entity whose data says `we://space` would
-  // orphan every existing instance.
-  // An abstract entity is never instantiated, so it carries no type marker — minting one anyway
-  // would tag every subtype's instances as the base type too.
-  // A declaration that says it has no marker gets none minted either: its records are known by
+  // A record says what it is with `rdf:type` and its class IRI. The SDK's `@Flag` writes any
+  // predicate and value on every record of the class, and finds the class's records by them.
+  // An abstract entity is never instantiated, so it carries no type statement — one would type
+  // every subtype's records as the base type too.
+  // A declaration that says it has none (`typed: false`) gets none either: its records are known by
   // their required fields, as the vocabulary it comes from wrote them.
-  const flag =
-    entry.abstract || entry.flag === false
-      ? undefined
-      : entry.flag
-        ? { through: entry.flag.predicate, value: entry.flag.value }
-        : opts?.flag;
-  if (flag) {
+  const typeStatement = entry.abstract || entry.typed === false ? undefined : opts?.classIri;
+  if (typeStatement) {
     proto.flag = '';
     fieldDefaults.flag = '';
-    Flag({ through: flag.through, value: flag.value })(proto as never, 'flag');
+    Flag({ through: RDF_TYPE, value: typeStatement })(proto as never, 'flag');
   }
 
   for (const p of entry.properties) {
@@ -194,8 +203,8 @@ export function buildEntityFromEntry(
         through: p.predicate,
         // AD4M infers a property's datatype from the value a constructed instance holds, and a
         // declaration with no default leaves that value unset — so number and boolean say so.
-        ...(p.type === 'number' ? { datatype: 'xsd://decimal' } : {}),
-        ...(p.type === 'boolean' ? { datatype: 'xsd://boolean' } : {}),
+        ...(p.type === 'number' ? { datatype: XSD_DECIMAL } : {}),
+        ...(p.type === 'boolean' ? { datatype: XSD_BOOLEAN } : {}),
         ...(p.required ? { required: true } : {}),
         ...(p.writable === false ? { readOnly: true } : {}),
         ...(p.resolveLanguage !== undefined ? { resolveLanguage: p.resolveLanguage } : {}),
@@ -214,11 +223,13 @@ export function buildEntityFromEntry(
     }
   }
 
+  const iri = opts?.classIri;
+  const namespace = entry.namespace ?? (iri?.endsWith(entry.name) ? iri.slice(0, -entry.name.length) : undefined);
   Model({
     name: entry.name,
-    // Pinned where the declaration names it. Otherwise the SDK takes the scheme of the first field,
-    // which is the minted flag's `we://`.
-    ...(entry.namespace !== undefined ? { namespace: entry.namespace } : {}),
+    // Pinned where the declaration names it, else by the class IRI its records are typed with. Left to
+    // the SDK it is the scheme of the first field, which is the type statement's `http://www.w3.org/…`.
+    ...(namespace !== undefined ? { namespace } : {}),
     // An abstract entity compiles to AD4M's own abstract: it can never be created, and the
     // executor's model query matches its members by structure.
     ...(entry.abstract ? { abstract: true } : {}),
@@ -233,7 +244,7 @@ export function buildEntityFromEntry(
   // here, while this child is still being built, would generate the parent early: a typed relation
   // on that parent whose target is this child, or a class compiled later, resolves to nothing, and
   // the SDK memoises that shape. `addParentShape` ignores a repeat, so a second `generateSHACL()`
-  // does not write a second `sh://node`. The SDK's own memo stays in place.
+  // does not write a second `sh:node`. The SDK's own memo stays in place.
   if (parentClass !== undefined && abstractParent) {
     const parent = parentClass as unknown as {
       generateSHACL?: () => { shape?: { nodeShapeUri?: string } };
@@ -269,12 +280,17 @@ function schemaOf(manifest: EntityManifest, name: string): EntitySchema {
 
 /**
  * Project a neutral manifest onto AD4M-side entries: resolve each property/relation to a concrete
- * predicate (override → core vocabulary → mint under the module subtree).
+ * predicate (override → declared predicate → the declaring type's namespace and the field's name).
  */
 export function manifestToEntries(manifest: EntityManifest, opts: CompileManifestOptions): CompilableEntry[] {
-  const prefix = `we://module/${opts.moduleId}/`;
+  const iriOpts = iriOptions(opts);
+  // The Records spec's rule, shared with every other binding: a declared predicate, else the
+  // declaring type's namespace and the field's name. An explicit override still wins.
   const resolvePredicate = (entity: string, prop: string): string =>
-    opts.predicates?.[`${entity}.${prop}`] ?? `${prefix}${snakeCase(prop)}`;
+    opts.predicates?.[`${entity}.${prop}`] ??
+    // `false`: the field's own IRI. `relationPredicate` below decides which end a reverse reads.
+    fieldIri(manifest, entity, prop, iriOpts, false) ??
+    `${namespaceOf(manifest, entity, iriOpts.fallback)}${prop}`;
 
   /** Everything an entity declares, including whatever it inherits. */
   const resolved = (name: string): EntitySchema => {
@@ -285,7 +301,7 @@ export function manifestToEntries(manifest: EntityManifest, opts: CompileManifes
       ...entity,
       properties: { ...parent.properties, ...entity.properties },
       relations: { ...parent.relations, ...entity.relations },
-      flag: entity.flag ?? parent.flag,
+      typed: entity.typed ?? parent.typed,
     };
   };
 
@@ -315,8 +331,10 @@ export function manifestToEntries(manifest: EntityManifest, opts: CompileManifes
     return {
       name,
       targetClass: '',
-      flag: entity.flag,
-      ...(entity.namespace !== undefined ? { namespace: entity.namespace } : {}),
+      ...(entity.typed === false ? { typed: false as const } : {}),
+      // Always set, so the class is `<namespace><Name>` by the spec's rule and never the SDK's guess
+      // from the first field's scheme — which put every module's `Task` in one class, `we://Task`.
+      namespace: namespaceOf(manifest, name, iriOpts.fallback),
       // The *declared* parent, even after flattening merged its members in: the class binding in
       // buildEntityFromEntry is what a stored shape can name, the members alone cannot.
       ...(entity.extends ? { extends: entity.extends } : {}),
@@ -387,8 +405,9 @@ export function moduleOfModel(model: typeof Ad4mModel): string | undefined {
 /**
  * Compile a neutral manifest into ready-to-install AD4M model classes.
  *
- * Every entity gets a type flag (`we://flag` → `we://module/<id>/<entity>`) so instances are
- * queryable by type — the same discrimination hand-written WE models declare with `@Flag`.
+ * Every concrete entity's records say what they are with `rdf:type` and the class IRI
+ * (`we://module/<id>/<Entity>` unless a namespace is named), so they are found by type — the same
+ * statement the generated WE models declare.
  * The returned record can be passed to `installModuleSdna` / `ensureEntitiesRegistered` directly.
  */
 export function compileManifest(
@@ -397,7 +416,7 @@ export function compileManifest(
 ): Record<string, typeof Ad4mModel> {
   const classes: Record<string, typeof Ad4mModel> = {};
   const resolver = (name: string) => classes[name] ?? opts.resolveExternal?.(name);
-  const prefix = `we://module/${opts.moduleId}/`;
+  const iriOpts = iriOptions(opts);
 
   /*
     Parents before children: an entry's `extends` binds the parent's *class*, so one this manifest
@@ -426,9 +445,14 @@ export function compileManifest(
   for (const entry of ordered) {
     classes[entry.name] = buildEntityFromEntry(entry, {
       classResolver: resolver,
-      flag: { through: 'we://flag', value: `${prefix}${snakeCase(entry.name)}` },
+      // The type statement names the class's own IRI, formed by the same rule as the class.
+      classIri: classIri(manifest, entry.name, iriOpts),
     });
     declaringModule.set(classes[entry.name], opts.moduleId);
+    // What `checkEntityWrite` reads to refuse a change to a record of an append-only type.
+    if (schemaOf(manifest, entry.name).appendOnly) {
+      (classes[entry.name] as unknown as { appendOnly: boolean }).appendOnly = true;
+    }
   }
 
   return classes;

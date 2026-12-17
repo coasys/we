@@ -81,9 +81,9 @@ const files = {
     "@we/module-testing": "workspace:*",
     "@we/schema-kit": "workspace:*",
     "@we/schema-shared": "workspace:*",
-    "tsup": "^8.5.1",
-    "typescript": "^5.7.2",
-    "vitest": "^4.1.11"
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.5"
   },
   "we": { "module": true }
 }
@@ -124,8 +124,10 @@ export default defineConfig({
 /**
  * What this module stores, declared rather than written against a backend.
  *
- * Predicates are minted under \`we://module/${id}/<property>\` for you. Reuse core vocabulary freely by
- * name (\`name\`, \`title\`, \`description\` bind to \`we://name\` and friends) — shared words are the point.
+ * Every property is stored under \`we://module/${id}/<property>\`, whatever its name: \`title\` here is not
+ * the core \`we://title\`. To share a core word, bind it where this manifest is contributed, beside
+ * \`manifest\`: \`predicates: { '${Entity}.title': 'we://title' }\`. Decide before anybody stores a record,
+ * because a predicate is where the data lives and changing it later leaves the old records behind.
  */
 export const ${id.toUpperCase().replace(/-/g, '_')}_MANIFEST: EntityManifest = {
   version: '1',
@@ -199,7 +201,14 @@ export const ${storeVar}: ModuleDefinition = defineModule({
   },
   contributes: {
     entities: { manifest: ${id.toUpperCase().replace(/-/g, '_')}_MANIFEST },
-    parts: { card },
+    parts: {
+      card: {
+        node: card,
+        label: '${name} card',
+        description: 'One ${Entity} record, by its title.',
+        inputs: { row: { description: 'the ${Entity} record to show' } },
+      },
+    },
     panels: [{ name: 'main', title: '${name}', icon: '${icon}', node: panel, bid: { edge: 'right', size: 'md' } }],
   },
   // createStore: (deps) => ({ ... }) — only for what a declaration cannot say. Mark what templates may

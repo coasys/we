@@ -11,11 +11,13 @@
  * reads the parts here and this surface fronts it, so it is built here and returned in `parts` for the
  * composition to hand on.
  */
+import type { SocialDnaEntry } from '@shared/bundles/socialDna';
 import type { AgentProfileSummary } from '@we/backend-shared';
 import type { EntityWriteCheck, FileData, IdentityDomain, MutedAgent, Space } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { ResolvedView, SlotView, SpaceGate } from '@we/schema-shared';
 
+import type { CanAgreement } from '../canAt';
 import type { FirstScreen } from '../firstScreen';
 import type { HostSteps } from '../invokeOperation';
 import type { InvolvementTypeView } from '../involvements';
@@ -23,6 +25,7 @@ import type { SettingRow, SettingValue } from '../moduleSettings';
 import type { ModuleHostServices } from '../registries/moduleHostServices';
 import type { ModuleSurface } from '../registries/moduleRegistry';
 import { SPACE_SETTINGS_DOCK_ID } from '../registries/shellDocks';
+import type { RunStateSource } from '../runStates';
 import type { SharingPickerOption } from '../sharingOptions';
 import type { SignalOrder } from '../signalOrder';
 import type { SpaceAppearance } from '../spaceAppearance';
@@ -48,15 +51,7 @@ import { createSpaceList, type SpaceListDeps } from './space/spaces';
 import { createSpaceStatus, type SpaceLogView, type SpaceSettingsSurface, type SpaceStatusView } from './space/status';
 import type { SpaceSync } from './space/statusFormat';
 import { createSpaceTaskStates } from './space/taskStates';
-import type {
-  LauncherRow,
-  SpaceFeatures,
-  SpaceInvite,
-  SpaceRow,
-  StarterOption,
-  TaskStateView,
-  ViewSlotRow,
-} from './space/types';
+import type { LauncherRow, SpaceFeatures, SpaceInvite, SpaceRow, TaskStateView, ViewSlotRow } from './space/types';
 import { createSpaceUnread } from './space/unread';
 import { createSpaceVocabulary } from './space/vocabulary';
 import { createSpaceWrites } from './space/writes';
@@ -266,12 +261,17 @@ export interface SpaceStore {
   defaultSharing: Accessor<string>;
 
   /**
-   * What a space made now can start with, the default first: the app's kit when the app in use
-   * brings one, the deployment's own, and nothing. Each says what it writes (`includes`), counted
-   * from its records. Pass a choice's `id` to `createSpace`; a space is the community's, so the
-   * create dialog shows what it starts with rather than letting the app decide silently.
+   * The social DNAs a space can install, from the registry (`bundles/socialDna.ts`): each entry is
+   * what its bundle says about itself, with what it brings counted (`includes`). Nothing filters the
+   * list by what an entry holds. Pass the ticked `id`s to `createSpace`.
    */
-  starterChoices: Accessor<StarterOption[]>;
+  socialDna: Accessor<SocialDnaEntry[]>;
+  /**
+   * The ids of `socialDna` ticked until somebody ticks otherwise: the app in use, a space made in
+   * Coasys being meant to be a Coasys space. A space is the community's, so the create dialog shows
+   * them rather than applying them silently.
+   */
+  defaultSocialDna: Accessor<string[]>;
 
   // Actions
   /**
@@ -292,7 +292,7 @@ export interface SpaceStore {
     location?: LocationData | null,
     sharing?: string,
     server?: string,
-    starter?: string,
+    socialDna?: string[],
   ) => Promise<string | undefined>;
   /**
    * Share a space that is still local — what retries a share that failed. Uses the sharing option
@@ -437,6 +437,19 @@ export interface SpaceStore {
    * records, which still show and can still finish, but is not offered for starting on anything new.
    */
   archivedWorkflows: Accessor<string[]>;
+  /**
+   * For a record in the space on screen, the agreement its kind's state field is held to: the field,
+   * what the host knows of which states ask for agreement, and where the workflow is known to have the
+   * record. Undefined for a kind with no state field. What the write check judges a write of the state
+   * by, lent to `canAt()` so it says which states an edit may not set.
+   */
+  taskAgreement: (entity: string, record: string) => CanAgreement | undefined;
+  /**
+   * Where every read of the space on screen fills a governed record's state from: its run in the
+   * space's task workflow, which a task's moves go through once any state asks for agreement. The host
+   * lays it over the reads a template makes (`runStates.ts`); never a template's to read.
+   */
+  runStates: RunStateSource;
   navigateToSpace: (spaceId: string, view?: string) => Promise<void>;
   openRecordRef: (ref: string) => Promise<void>;
   /** By record id, the order its reaction types were held in on a press, until the address changes. */
@@ -486,7 +499,7 @@ export interface SpaceStoreDeps {
   routeStore: SpaceListDeps['routeStore'] & SpaceNavigationDeps['routeStore'];
   shapeStore: SpaceListDeps['shapeStore'] &
     SpaceExtractionDeps['shapeStore'] &
-    Partial<Pick<ShapeStore, 'spaceShapes'>>;
+    Partial<Pick<ShapeStore, 'spaceDefined'>>;
   /** The kinds an interpretation pass may write here, which extraction offers. */
   recordStore: SpaceExtractionDeps['recordStore'];
   shellStore: SpaceNavigationDeps['shellStore'] & Pick<ShellStore, 'spaceSettingsOpen' | 'viewPath'>;
@@ -624,6 +637,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   */
   const canAdministerSpace = (datasetId: string) => deps.administration()?.canAdministerSpace(datasetId) ?? null;
   const canAdministerCurrentSpace = () => deps.administration()?.canAdministerCurrentSpace() ?? false;
+  const administersCurrentSpace = () => deps.administration()?.administersCurrentSpace() ?? false;
 
   /*
     The person's list of spaces: a row per joined dataset in their order, its columns answered by each
@@ -692,8 +706,8 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     currentSpace: onScreen.currentSpace,
     taskStates: vocabulary.taskStates,
     taskStatesRead: vocabulary.taskStatesRead,
-    shapes: shapeStore.spaceShapes,
-    canAdministerCurrentSpace,
+    shapes: shapeStore.spaceDefined,
+    administersCurrentSpace,
     watches: deps.workflowWatches,
   });
 

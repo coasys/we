@@ -46,6 +46,20 @@ export interface ContractMember {
    * actions have none. See `docs/spec/host-contracts/README.md`, "Freshness".
    */
   freshness?: ContractFreshness;
+  /**
+   * State: the host answers it later than a template first draws, so its status (`<name>Status`)
+   * reads `loading` until it has, and again while the space on screen changes. Absent, the host
+   * answers it at once and its status is always `ready`. Every state member has a status either way.
+   * See `docs/spec/host-contracts/README.md`, "Read status".
+   */
+  loads?: true;
+  /**
+   * The section of the family's specs that defines what this member holds or does, as a path under
+   * `docs/spec` with its anchor (`workflows/moves.md#asking-for-a-move`). Set on every member of a
+   * contract over data another spec defines; a host provides the member by implementing that section.
+   * See `docs/spec/host-contracts/README.md`, "Members".
+   */
+  definedBy?: string;
 }
 
 /** How soon a change reaches a state member: the person's own change, and somebody else's. */
@@ -72,6 +86,22 @@ export interface ContractEvent {
   description: string;
 }
 
+/**
+ * An element a contract brings: one a template places by its type, drawn by the host, for what the
+ * contract asks of a template that only the host can hold (sign-in's credential field, whose value
+ * must never reach the template). Placing it names the contract, as writing one of its members does,
+ * so a host without the contract refuses the template before drawing instead of drawing a gap.
+ */
+export interface ContractElement {
+  /** The node `type` a template writes: `CredentialField`. */
+  type: string;
+  /** The props it reads, handlers included. */
+  props: { name: string; description: string }[];
+  description: string;
+  /** The section of the contract's spec defining it, as a path under `docs/spec`. */
+  definedBy?: string;
+}
+
 export interface HostContract {
   /** `navigation`, `view-state`, … — stable, and what `meta.requires` will name. */
   id: string;
@@ -90,6 +120,14 @@ export interface HostContract {
   version: string;
   title: string;
   description: string;
+  /**
+   * The spec this contract reads data of, as a path under `docs/spec` (`workflows/README.md`): set on a
+   * contract over data another spec defines, whose members each name their section. Absent, the
+   * contract is its own definition.
+   */
+  definedBy?: string;
   members: ContractMember[];
   events: ContractEvent[];
+  /** The elements it brings, if any. Adding one is a minor version, as adding a member is. */
+  elements?: ContractElement[];
 }

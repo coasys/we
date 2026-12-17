@@ -4,12 +4,15 @@ Rules and patterns for building and maintaining the schema-driven rendering syst
 
 ## Package Structure
 
-| Directory | Package             | Purpose                                                         |
-| --------- | ------------------- | --------------------------------------------------------------- |
-| `shared/` | `@we/schema-shared` | Framework-agnostic types, prop resolvers, validators, mutations |
-| `solid/`  | `@we/schema-solid`  | SolidJS renderer implementation                                 |
+| Directory           | Package                    | Purpose                                                         |
+| ------------------- | -------------------------- | --------------------------------------------------------------- |
+| `expressions/`      | `@we/expressions`          | The expression language and its core functions                  |
+| `shared/`           | `@we/schema-shared`        | Framework-agnostic types, prop resolvers, validators, mutations |
+| `kit/`              | `@we/schema-kit`           | Portable fragments                                              |
+| `frameworks/solid/` | `@we/schema-solid`         | SolidJS renderer implementation                                 |
+| `conformance/`      | `@we/template-conformance` | Vectors recorded from this implementation                       |
 
-All operator resolution logic lives in `shared/` — the renderer layer (`solid/`) only handles DOM construction and framework-specific reactivity.
+All operator resolution logic lives in `shared/` — the renderer layer (`frameworks/solid/`) only handles DOM construction and framework-specific reactivity.
 
 ## Four Layers, One Grammar
 
@@ -29,7 +32,7 @@ engine: `ast.ts` (the grammar and why it is closed), `lexer.ts`/`parser.ts`, `pr
 round trip for the editor), `evaluate.ts` (total, inert, reactive), `check.ts` (column-precise
 static checking), `functions.ts` (the core library). `shared/src/propResolvers/expression.ts` is
 the dispatcher branch that evaluates it, and `shared/src/rendererFunctions.ts` registers the
-form-state readers and `formatJson`, which are the renderer's and so not core.
+form-state readers, `formatJson` and `spanningForest`, which are the renderer's and so not core.
 
 **Rules:**
 
@@ -61,9 +64,12 @@ params, doc, example, impl })`. `params` in the library notation (`limit?`, `...
 
 Nothing else changes: not the parser, not the validator, not the renderer, not the zod union.
 
-A function only one deployment needs is a **host source** — an entry in
-`packages/app-shell/src/shared/sources/index.ts`, catalogued into the context and known to the
-validator the same way.
+A function the host provides, rather than the language, is a **catalog function**:
+
+1. **Describe it** in `shared/src/catalogs/functions.ts`: what it reads, what it answers, an example.
+2. **Implement it** under `packages/app-shell/src/shared/sources/`, and map its name to the code in
+   `index.ts` there. `catalogFunctions.test.ts` fails when a function has only one of the two.
+3. **Regenerate the context**, which also prints the description into `docs/spec/host-functions/`.
 
 ## Adding a Handler Token
 
@@ -128,10 +134,13 @@ The renderer resolves `node.type` to a component using these rules (in order):
 
 1. **Operator** — `$each`, `$if`, `$routes`, `$animate`, `$single` are handled as special cases.
 2. **Registry lookup** — check the component registry by exact name.
-3. **Native element** — lowercase single-word (`div`, `span`) → HTML element; hyphenated (`we-button`) → web component.
-4. **Error** — unknown type throws.
+3. **Native element** — a lowercase single word (`div`, `span`) on the allowlist in `shared/src/templateElements.ts`. One that is not on it draws nothing, with one warning.
+4. **Web component** — any hyphenated name (`we-button`), registered or not.
+5. **Anything else** — an unknown PascalCase or `$` type draws a missing-component marker and logs an error. It never throws, so one bad node costs that node and not the page.
 
-**Naming convention:** PascalCase names (e.g. `AppShell`) are expected to be registered components. Lowercase/hyphenated names are native elements.
+**Naming convention:** PascalCase names (e.g. `AppShell`) are expected to be registered components.
+
+The node types the host resolves before rendering (`$part` and others) are in [OPERATORS.md](./OPERATORS.md).
 
 ## Schema Structure
 

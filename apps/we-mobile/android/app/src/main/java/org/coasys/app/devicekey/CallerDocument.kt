@@ -110,3 +110,22 @@ class CallerDocument(private val replaced: () -> Unit = {}) {
   fun <T> holdsOrReleases(ticket: Ticket, answer: T, release: (T) -> Unit): Boolean =
     holds(ticket).also { if (!it) release(answer) }
 }
+
+/**
+ * An answer as a script that runs only in the document that asked for it.
+ *
+ * [CallerDocument.holds] is asked first, but the WebView can load another page between that and the
+ * answer arriving, and Capacitor sends an answer to whichever page spoke to it last. So the page
+ * gives itself a random mark, kept on its `window` and sent with every call (`deviceKey.ts`), and the
+ * answer is delivered by a script that checks the mark in the window it runs in.
+ */
+object CallerDelivery {
+  const val PROPERTY = "__weDeviceKeyDocument"
+
+  /** Whether [mark] is one the page makes: 32 lower-case hex digits. */
+  fun isMark(mark: String): Boolean = mark.length == 32 && mark.all { it in '0'..'9' || it in 'a'..'f' }
+
+  /** Hands [message], a JSON object, to the page holding [mark]; null if [mark] is not a mark. */
+  fun script(mark: String, message: String): String? =
+    if (isMark(mark)) "if (window.$PROPERTY === \"$mark\") window.Capacitor.fromNative($message);" else null
+}

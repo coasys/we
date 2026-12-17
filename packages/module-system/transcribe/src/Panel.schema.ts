@@ -116,7 +116,7 @@ export const timelineOrderButton: SchemaNode = {
         variant: 'ghost',
         label: 'Newest at the top or the bottom',
         onClick: {
-          $invoke: 'spaceStore.setAgentModuleSetting',
+          $invoke: 'weApp.spaces.setAgentModuleSetting',
           args: [
             'transcribe',
             'timelineOrder',
@@ -197,6 +197,29 @@ const NEW_PROPOSALS = `${PROPOSALS}.filter(p, p.kind != 'update')`;
 const CHANGE_PROPOSALS = `${PROPOSALS}.filter(p, p.kind == 'update')`;
 
 /**
+ * Which shapes the new suggestions are of, and how many of each.
+ *
+ * A long call stages a few hundred, and nobody means to accept them all: a person looks at the goals
+ * first, then the questions. The shapes are read off the suggestions themselves rather than off the
+ * extraction targets, so a shape a pass proposed and that has since been switched off for the next
+ * pass still has its chip while its suggestions are waiting.
+ */
+export const PROPOSAL_SHAPES = `distinct(${NEW_PROPOSALS}.map(p, p.entity))`;
+
+/** How many new suggestions are of the shape a chip stands for (`shape` in the chip's `$each`). */
+export const PROPOSALS_OF_SHAPE = `count(${NEW_PROPOSALS}.filter(p, p.entity == shape))`;
+
+/**
+ * The new suggestions left once the shapes switched off are put away. `local.hiddenShapes` holds the
+ * switched-off shapes and starts empty, so nothing is hidden until somebody narrows the list. Accepted
+ * records are not in this list at all: the filter only ever narrows what is waiting.
+ */
+export const SHOWN_NEW_PROPOSALS = `${NEW_PROPOSALS}.filter(p, !(p.entity in local.hiddenShapes))`;
+
+/** A shape as the chip says it: the model's own name for it, or a plain word for one the backend could not classify. */
+const SHAPE_LABEL = "(shape ? (recordTypes.displays[shape].label ?? shape) : 'Other')";
+
+/**
  * Everything the passes wrote here, newest first — one subscription, whatever the types.
  *
  * Read through `CollectionBlock.extracted` rather than through `children`, which is the difference
@@ -250,6 +273,15 @@ const forSubject = (field: 'targets' | 'canChoose' | 'canInterpret' | 'auto') =>
  * administers the space may change those.
  */
 const CAN_DECIDE = `${forSubject('canChoose').$} && !((${SUBJECT_IS_SPACE}) && !spaceSettings.canAdministerCurrentSpace)`;
+
+/** The models this call may look for, as the store lists them. */
+const INTERPRETATION_TARGETS = forSubject('targets').$;
+
+/** The installed bundles that brought at least one model this call may look for, in install order. */
+const INTERPRETATION_BUNDLES_WITH_TARGETS = `(weApp.bundles.installed ?? []).filter(b, count(${INTERPRETATION_TARGETS}.filter(t, t.entity in b.shapes)) > 0)`;
+
+/** The models no installed bundle brought: the space's own. */
+const INTERPRETATION_OWN_TARGETS = `${INTERPRETATION_TARGETS}.filter(t, !(weApp.bundles.installed ?? []).exists(b, t.entity in b.shapes))`;
 
 /**
  * A message shown for exactly one status.
@@ -571,8 +603,8 @@ export const coverage: SchemaNode = {
   },
 };
 
-/** What the card knows about the model it is a suggestion of — see `entities.displays`. */
-const DISPLAY = 'entities.displays[proposal.entity]';
+/** What the card knows about the model it is a suggestion of — see `recordTypes.displays`. */
+const DISPLAY = 'recordTypes.displays[proposal.entity]';
 
 /**
  * The glyph that stands in for a field's caption, or empty when nothing sensible does.
@@ -587,7 +619,7 @@ const DISPLAY = 'entities.displays[proposal.entity]';
  * for everything a community defines.
  */
 const FIELD_ICON =
-  `field.kind == 'relation' ? entities.displays[field.target].icon ` +
+  `field.kind == 'relation' ? recordTypes.displays[field.target].icon ` +
   `: field.kind == 'datetime' ? 'clock' ` +
   `: field.kind == 'date' ? 'calendar' ` +
   `: field.kind == 'url' ? 'link' ` +
@@ -622,7 +654,7 @@ const timestamp = (withTime: boolean, value: string): SchemaNode => ({
  *
  * So the card is written against this pair rather than against either, which is what lets one
  * definition draw both. Everything else on a card — the kind, the title, which fields count as
- * detail — comes from `entities.displays`, and that is the same lookup for both.
+ * detail — comes from `recordTypes.displays`, and that is the same lookup for both.
  */
 interface CardShape {
   /** The display descriptor for this row's model. */
@@ -676,7 +708,7 @@ const RECORD_SHAPE: CardShape = {
     Not `item.type`: `CollectionBlock` has a real `type` property of its own, so that spelling means
     something else on half the rows a call can hold.
   */
-  display: 'entities.displays[item.__subjectClass]',
+  display: 'recordTypes.displays[item.__subjectClass]',
   value: (name) => `item[${name}]`,
   present: (field) => `(${field}.many ? count(item[${field}.name]) : item[${field}.name])`,
 };
@@ -782,7 +814,7 @@ const detailRows = (shape: CardShape): SchemaNode => ({
                     {
                       type: 'we-text',
                       props: { variant: 'footnote', truncate: true },
-                      children: [{ $: 'related[entities.displays[field.target].title]' }],
+                      children: [{ $: 'related[recordTypes.displays[field.target].title]' }],
                     },
                   ],
                 },
@@ -1037,7 +1069,7 @@ const CURRENT = 'first(local.current)';
  * including ones equal to what the record holds, so they are compared once the record has answered;
  * until then every proposed value is listed, which is at worst one frame of "Fri → Fri".
  */
-const CHANGES = `(local.currentLoaded ? proposal.fields.filter(f, ('' + ${CURRENT}[f.name]) != f.value) : proposal.fields)`;
+const CHANGES = `(answered(local.currentStatus) ? proposal.fields.filter(f, ('' + ${CURRENT}[f.name]) != f.value) : proposal.fields)`;
 
 /** A value as a reader knows it: a state by its community's name rather than its slug. */
 const readableValue = (field: string, value: string) =>
@@ -1220,6 +1252,84 @@ const suggestedChangesGroup: SchemaNode = {
   },
 };
 
+/**
+ * Narrow the list of suggestions to some shapes, and read the call again.
+ *
+ * One chip per shape with how many are waiting. Filled is shown, outlined is put away — the state is in
+ * the weight of the chip, as on the extraction chips below. Putting a shape away hides its suggestions
+ * here and nothing else: they stay staged, and neither Keep nor Discard is applied to them.
+ *
+ * A single shape needs no filter, so the chips wait for a second one. "Interpret again" is there
+ * always, since it is the other half of the same decision: change what is looked for (the chips under
+ * "Things to interpret", or the space's models), then read the call once more. It reads the whole
+ * conversation against the models as they are now, and the engine updates what it already found rather
+ * than making second copies.
+ */
+const shapeFilter: SchemaNode = {
+  type: 'Row',
+  props: { gap: '100', wrap: true, ay: 'center', width: '100%' },
+  children: [
+    {
+      type: '$if',
+      props: {
+        condition: { $: `count(${PROPOSAL_SHAPES}) > 1 || count(local.hiddenShapes) > 0` },
+        then: {
+          type: 'Row',
+          // `flex` so the reading sits at the far end of the row, away from the chips.
+          props: { gap: '100', wrap: true, ay: 'center', flex: '1' },
+          children: [
+            {
+              type: '$each',
+              props: { items: { $: PROPOSAL_SHAPES }, as: 'shape' },
+              children: [
+                {
+                  type: 'we-button',
+                  props: {
+                    size: 'sm',
+                    r: 'pill',
+                    gap: '100',
+                    variant: { $: "shape in local.hiddenShapes ? 'outline' : 'soft'" },
+                    onClick: { $toggleLocalIn: 'hiddenShapes', value: { $: 'shape' } },
+                  },
+                  children: [{ $: `\`\${${SHAPE_LABEL}} · \${${PROPOSALS_OF_SHAPE}}\`` }],
+                },
+              ],
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: 'count(local.hiddenShapes) > 0' },
+                then: {
+                  type: 'we-button',
+                  props: { size: 'sm', variant: 'ghost', onClick: { $setLocal: 'hiddenShapes', value: [] } },
+                  children: ['Show all'],
+                },
+              },
+            },
+          ],
+        },
+      },
+    },
+    {
+      type: 'we-button',
+      props: {
+        size: 'sm',
+        variant: 'ghost',
+        gap: '100',
+        // `canInterpret` already says whether anything has been said and whether anything is ticked.
+        disabled: {
+          $: `!${forSubject('canInterpret').$} || modules.transcribe.interpretStatus == 'running'`,
+        },
+        onClick: { $invoke: 'modules.transcribe.interpretCollection', args: [INTERPRETATION_SUBJECT] },
+      },
+      children: [
+        { type: 'we-icon', props: { name: 'arrows-clockwise' } },
+        { $: "modules.transcribe.interpretStatus == 'running' ? 'Reading…' : 'Interpret again'" },
+      ],
+    },
+  ],
+};
+
 const proposals: SchemaNode = {
   /*
     Nothing at all outside a call, and the gate is a node rather than a clause.
@@ -1277,13 +1387,25 @@ const proposals: SchemaNode = {
                     foldingBody({
                       open: { field: 'proposalsOpen' },
                       children: [
+                        shapeFilter,
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: `!count(${SHOWN_NEW_PROPOSALS})` },
+                            then: {
+                              type: 'we-text',
+                              props: { variant: 'footnote', color: 'text-muted' },
+                              children: ['Every suggestion is hidden by the shapes switched off above.'],
+                            },
+                          },
+                        },
                         {
                           type: 'Grid',
                           props: { minChildWidth: '240px', gap: '200', width: '100%' },
                           children: [
                             {
                               type: '$each',
-                              props: { items: { $: NEW_PROPOSALS }, as: 'proposal' },
+                              props: { items: { $: SHOWN_NEW_PROPOSALS }, as: 'proposal' },
                               children: [
                                 {
                                   /*
@@ -1639,7 +1761,7 @@ const proposals: SchemaNode = {
  */
 export const interpretationTargets: SchemaNode = {
   type: 'Column',
-  props: { gap: '200' },
+  props: { gap: '300' },
   children: [
     /*
       Not a failure, and phrased as the one thing a person can act on.
@@ -1679,110 +1801,145 @@ export const interpretationTargets: SchemaNode = {
       },
     },
     /*
-      One chip per model, ticked when this call is looking for it.
+      The chips, a group for each bundle that brought a model, then the space's own.
 
-      A group decision rather than a private one, and it has to be: the same list drives
-      the standing watch, whose registration is one row every peer shares. Two members
-      holding different lists would each remove-then-add over the other's in a loop.
-
-      Changing it applies from here on, because a watch keeps a processed-turn cursor —
-      the panel's help says so, since the answer for the rest of the conversation is the
-      button itself.
+      A group is read from the bundles the space has installed (`weApp.bundles.installed`, each naming
+      the shapes it brought) rather than listed here, so a bundle installed tomorrow gets its group
+      with no change to this panel. A model no bundle brought is the space's own.
     */
     {
-      type: 'Row',
-      props: { gap: '100', wrap: true },
+      type: '$each',
+      props: { items: { $: INTERPRETATION_BUNDLES_WITH_TARGETS }, as: 'bundle' },
       children: [
-        {
-          type: '$each',
-          props: { items: forSubject('targets'), as: 'target' },
-          children: [
-            {
-              type: 'we-button',
-              props: {
-                size: 'sm',
-                gap: '100',
-                /*
-                  On is filled, off is an outline — the state is in the *weight* of the chip.
-
-                  Deliberately not opacity. A faded control is what a disabled one looks like, and an
-                  unselected chip is the opposite of disabled: it is the thing on this row somebody
-                  is most likely to want to press. The same confusion had a card's action buttons
-                  fading along with the card they were anchored to.
-                */
-                variant: { $: "target.selected ? 'soft' : 'outline'" },
-                /*
-                  A pill, because a chip is a chip.
-
-                  They carried the radius every other control in the panel does, which made a row of
-                  them read as a row of small buttons — and what they are is a set of things that
-                  are either in or out. Fully rounded is the shape that says "one of a set" rather
-                  than "press me and something happens".
-                */
-                r: 'pill',
-                // Only where the list is not this agent's to change. Refused visibly rather than in
-                // the store, where it was refused in silence.
-                disabled: { $: `!(${CAN_DECIDE})` },
-                /*
-                  One meaning: this collection's list, and only this collection's.
-
-                  Never the space's default, which is what every *future* collection starts from and
-                  lives in space settings. One control with two blast radii — narrowing this
-                  afternoon's meeting, and changing every meeting to come — told apart by a heading
-                  is the shape this replaced.
-                */
-                onClick: {
-                  $invoke: 'modules.transcribe.toggleInterpretationTarget',
-                  args: [{ $: 'target.entity' }, INTERPRETATION_SUBJECT],
+        targetGroup(
+          {
+            type: 'Row',
+            props: { gap: '100', ay: 'center' },
+            children: [
+              {
+                type: '$if',
+                props: {
+                  condition: { $: 'bundle.icon' },
+                  then: { type: 'we-icon', props: { name: { $: 'bundle.icon' } } },
                 },
               },
-              children: [
-                /*
-                  The model's own icon, joined from its declaration.
-
-                  Not carried on the target itself, and it should not be: the port answers with an
-                  entity name and whether it is on, which is what extraction knows. How a model is
-                  *shown* is the record layer's, and `entities.displays` is where every other
-                  surface reads it — so a space that gives its own model an icon gets it here for
-                  nothing, and a model with none renders no glyph rather than a placeholder.
-                */
-                {
-                  type: '$if',
-                  props: {
-                    condition: { $: 'entities.displays[target.entity].icon' },
-                    then: {
-                      type: 'we-icon',
-                      props: { name: { $: 'entities.displays[target.entity].icon' } },
-                    },
-                  },
-                },
-                { type: 'we-text', props: { variant: 'footnote' }, children: [{ $: 'target.label' }] },
-                /*
-                  And a tick when it is on, after the name.
-
-                  The weight of the chip carries the state too — filled is on, outlined is off — but
-                  weight is a COMPARISON: it means something only once the row holds both kinds, and
-                  a space with one model, or with all of them ticked, gives it nothing to be read
-                  against. A tick says it about each chip on its own.
-
-                  After the name, so the names start at the same place down a wrapped row and the
-                  ticks sit at the ends of the ones that have them.
-                */
-                {
-                  type: '$if',
-                  props: {
-                    condition: { $: 'target.selected' },
-                    then: { type: 'we-icon', props: { name: 'check' } },
-                  },
-                },
-              ],
-            },
-          ],
-        },
+              { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'bundle.name' }] },
+            ],
+          },
+          `${forSubject('targets').$}.filter(t, t.entity in bundle.shapes)`,
+        ),
       ],
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: `count(${INTERPRETATION_OWN_TARGETS}) > 0` },
+        then: targetGroup(
+          { type: 'we-text', props: { variant: 'label' }, children: ['This space'] },
+          INTERPRETATION_OWN_TARGETS,
+        ),
+      },
     },
   ],
 };
+
+/**
+ * One group of chips under a heading with a switch that turns all of them on or off in one write.
+ *
+ * ## Each chip keeps its place
+ *
+ * The rows carry an `id` (the model's name), so `$each` keeps a chip by it and a press changes the
+ * chip in place rather than drawing the row again. The tick has its slot whether or not the chip is
+ * on, and is only hidden when it is off: a tick that came and went widened the chip, and the chips
+ * after it moved on every press.
+ *
+ * ## The state is said in weight
+ *
+ * On is filled, off is an outline — not opacity, which is how a disabled control looks, and an
+ * unselected chip is the one you are most likely to want to press. The tick says it for a chip with
+ * nothing beside it to be compared with.
+ */
+function targetGroup(heading: SchemaNode, items: string): SchemaNode {
+  const entities = `${items}.map(t, t.entity)`;
+  return {
+    type: 'Column',
+    props: { gap: '100' },
+    children: [
+      {
+        type: 'Row',
+        props: { ax: 'between', ay: 'center', gap: '200' },
+        children: [
+          heading,
+          {
+            type: 'we-switch',
+            props: {
+              size: 'sm',
+              label: 'Interpret all',
+              checked: { $: `count(${items}.filter(t, !t.selected)) == 0` },
+              disabled: { $: `!(${CAN_DECIDE})` },
+              // All of the group in one write, for the collection the panel shows.
+              onChange: {
+                $invoke: 'modules.transcribe.toggleInterpretationGroup',
+                args: [{ $: entities }, { $: 'event.detail' }, INTERPRETATION_SUBJECT],
+              },
+            },
+          },
+        ],
+      },
+      {
+        type: 'Row',
+        props: { gap: '100', wrap: true },
+        children: [
+          {
+            type: '$each',
+            props: { items: { $: items }, as: 'target' },
+            children: [
+              {
+                type: 'we-button',
+                props: {
+                  size: 'sm',
+                  gap: '100',
+                  // Always the outline, filled when on: a soft chip has no border, so switching to it
+                  // made the chip two pixels narrower and moved the ones after it.
+                  variant: 'outline',
+                  bg: { $: "target.selected ? 'control-surface' : 'transparent'" },
+                  r: 'pill',
+                  // Refused visibly rather than in the store, where it was refused in silence.
+                  disabled: { $: `!(${CAN_DECIDE})` },
+                  // This collection's list and only this one's, never the space's default.
+                  onClick: {
+                    $invoke: 'modules.transcribe.toggleInterpretationTarget',
+                    args: [{ $: 'target.entity' }, INTERPRETATION_SUBJECT],
+                  },
+                },
+                children: [
+                  // The model's own icon, from `recordTypes.displays` where every surface reads it.
+                  {
+                    type: '$if',
+                    props: {
+                      condition: { $: 'recordTypes.displays[target.entity].icon' },
+                      then: {
+                        type: 'we-icon',
+                        props: { name: { $: 'recordTypes.displays[target.entity].icon' } },
+                      },
+                    },
+                  },
+                  { type: 'we-text', props: { variant: 'footnote' }, children: [{ $: 'target.label' }] },
+                  // After the name, in a slot that is always there so a press moves nothing.
+                  {
+                    type: 'Row',
+                    props: { opacity: { $: 'target.selected ? 1 : 0' } },
+                    children: [{ type: 'we-icon', props: { name: 'check' } }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
 
 /**
  * Whether this stored pass has an exchange worth opening.
@@ -2012,7 +2169,7 @@ const interpretationHistory: SchemaNode = {
       The same test the readout itself carries, so the two cannot disagree about whether there is
       anything to show: this decides the heading exists, and its own `$if` decides it draws.
     */
-    condition: { $: `count(local.passes) || (interpretationStore.runningCount && (${VIEWING_LIVE_EXPR}))` },
+    condition: { $: `count(local.passes) || (weApp.content.runningCount && (${VIEWING_LIVE_EXPR}))` },
     then: {
       type: 'Column',
       props: { gap: '200', width: '100%' },
@@ -2075,14 +2232,14 @@ const interpretationHistory: SchemaNode = {
                 */
                 type: '$if',
                 props: {
-                  condition: { $: `interpretationStore.runningCount && (${VIEWING_LIVE_EXPR})` },
+                  condition: { $: `weApp.content.runningCount && (${VIEWING_LIVE_EXPR})` },
                   then: {
                     type: 'we-tooltip',
                     props: {
                       content: {
                         $:
-                          'interpretationStore.runningCount > 1 ' +
-                          '? `${interpretationStore.runningCount} readings running` ' +
+                          'weApp.content.runningCount > 1 ' +
+                          '? `${weApp.content.runningCount} readings running` ' +
                           ': `Reading this call`',
                       },
                     },
@@ -2111,7 +2268,7 @@ const interpretationHistory: SchemaNode = {
                       square: true,
                       label: 'Export the interpretation log',
                       onClick: {
-                        $invoke: 'interpretationStore.exportInterpretationLog',
+                        $invoke: 'weApp.content.exportInterpretationLog',
                         args: [INTERPRETATION_SUBJECT],
                       },
                     },
@@ -2339,7 +2496,7 @@ const extractedRows: SchemaNode = {
  * is a fact about a pair, so neither end alone can draw the card.
  */
 const AMENDMENT_SHAPE: CardShape = {
-  display: 'entities.displays[amendment.nodeType]',
+  display: 'recordTypes.displays[amendment.nodeType]',
   value: (name) => `first(local.amended)[${name}]`,
   present: (field) => `first(local.amended)[${field}.name]`,
 };
@@ -3121,7 +3278,7 @@ export const transcriptLines: SchemaNode = {
       */
       subscribe: {
         $:
-          `${CALL_ON_SCREEN_LIVE} || (local.subjectKindLoaded && ` +
+          `${CALL_ON_SCREEN_LIVE} || (answered(local.subjectKindStatus) && ` +
           `(first(local.subjectKind).kind != 'call' || first(local.subjectKind).id in ${LIVE_CALL_RECORDS}))`,
       },
     },
@@ -3272,7 +3429,7 @@ export const transcriptLines: SchemaNode = {
                 then: {
                   type: '$if',
                   props: {
-                    condition: { $: 'local.utterancesLoaded' },
+                    condition: { $: 'answered(local.utterancesStatus)' },
                     then: noUtterances,
                     else: {
                       type: 'Column',
@@ -3415,7 +3572,7 @@ export const captureStatus: SchemaNode = {
                 else: {
                   type: '$if',
                   props: {
-                    condition: { $: 'modelAdminStore.canConfigureAi' },
+                    condition: { $: 'weApp.ai.canConfigureAi' },
                     then: {
                       type: 'Row',
                       props: { gap: '200', ay: 'center', wrap: true },
@@ -3490,7 +3647,7 @@ export const captureStatus: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'modelAdminStore.canConfigureAi' },
+                condition: { $: 'weApp.ai.canConfigureAi' },
                 then: {
                   type: 'we-button',
                   props: {
@@ -3879,7 +4036,7 @@ export const transcriptFeed: SchemaNode = timeline({
 
           Two branches holding the same node is what a key would be if the schema had one: `$if`
           unmounts the outgoing branch, so the part is rebuilt, its `$queries` start again, and
-          `local.utterancesLoaded` is false until the new answer lands — which is what draws the
+          `answered(local.utterancesStatus)` is false until the new answer lands — which is what draws the
           spinner above instead of somebody else's rows.
         */
         {
@@ -4015,6 +4172,9 @@ export const interpretationPanel: SchemaNode = {
             */
                 $localState: {
                   proposalsOpen: { type: 'boolean', initial: true, persist: 'transcribe.proposalsOpen' },
+                  // The shapes whose suggestions are put away in the list. Not persisted: a filter that
+                  // outlived the call it was made on would hide the next call's suggestions without a trace.
+                  hiddenShapes: { type: 'array', initial: [] },
                   changesListOpen: { type: 'boolean', initial: true, persist: 'transcribe.changesListOpen' },
                   extractedOpen: { type: 'boolean', initial: true, persist: 'transcribe.extractedOpen' },
                   amendmentsOpen: { type: 'boolean', initial: true, persist: 'transcribe.amendmentsOpen' },

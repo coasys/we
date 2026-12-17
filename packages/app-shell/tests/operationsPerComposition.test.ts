@@ -8,8 +8,8 @@
  * stand-ins.
  */
 import { createInMemoryBackendPorts, runInMemoryTransaction } from '@we/backend-inmemory';
-import { boundPredictions, CollectionBlock, registerTransactionRunner, Signal } from '@we/entities';
-import { afterEach, describe, expect, it } from 'vitest';
+import { boundPredictions, CollectionBlock, registerTransactionRunner, Signal, TaskState } from '@we/entities';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { composeStores } from '../src/shared/composeStores';
 import type { StoreRegistry } from '../src/shared/stores/storeRegistry';
@@ -81,6 +81,31 @@ describe('operations per composition', () => {
 
     land();
     await pressed;
+  });
+
+  it('holds an operation to who administers the space only where the backend enforces that', async () => {
+    for (const enforced of [true, undefined] as const) {
+      const ports = createInMemoryBackendPorts(
+        { selfId: () => ME },
+        { agent: { id: ME, unlocked: true }, datasets: [{ id: 'ds-rules', name: 'Rules' }] },
+      );
+      ports.enforcesSpaceRules = enforced;
+      const dataset = (await ports.lifecycle.get('ds-rules'))!.handle;
+      await (TaskState as unknown as { create: (d: unknown, f: object) => Promise<Row> }).create(dataset, {
+        name: 'Doing',
+        slug: 'doing',
+        semantic: 'active',
+      });
+      const { operations, sessionStore } = compose(ports);
+      await vi.waitFor(() => expect(sessionStore.backendPorts()).toBe(ports));
+      const asked = operations.invoke(
+        'core.updateTaskState',
+        { slug: 'doing', approvals: 2 },
+        { dataset, invoker: ME },
+      );
+      if (enforced) await expect(asked).rejects.toMatchObject({ code: 'notAdmin' });
+      else await asked;
+    }
   });
 
   it('gives the stand-ins back to the composition before once the later one is gone', () => {

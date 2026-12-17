@@ -29,7 +29,7 @@ async function rail(measureAll) {
   return (await measureAll('#we-sidebar *')).find((b) => b.w > 0 && b.x === 0);
 }
 
-/** A Settings nav entry by its words — outside the rail, which has a Profile row of its own. */
+/** A Settings nav entry by its words — outside the rail, which has rows of its own. */
 const entry = async (measureText, text) => {
   const found = await measureText(text, '#settings-frame we-button');
   // A hidden entry still answers, with no box.
@@ -195,13 +195,14 @@ export async function check(
   if (!full || full.w < width || full.h < 600) problems.push(`the menu button opens the rail to ${full?.w}×${full?.h}`);
   await screenshot('settings-phone-menu');
 
-  // …and pressing a row in it shuts it again, so the page it led to is not left covered.
-  const profileRow = await measureText('Profile', '#we-sidebar we-button');
-  if (profileRow) {
-    await press(pressAt, profileRow);
+  // …and pressing a row in it shuts it again, so the page it led to is not left covered. Settings is a
+  // row of its own; the person's profile is behind the menu on their face.
+  const settingsRow = await measureText('Settings', '#we-sidebar we-button');
+  if (settingsRow) {
+    await press(pressAt, settingsRow);
     await sleep(200);
     const after = await rail(measureAll);
     if (after?.h !== 56) problems.push(`pressing a row leaves the rail ${after?.h}px tall`);
-  } else problems.push('no Profile row in the opened rail');
+  } else problems.push('no Settings row in the opened rail');
   return problems;
 }

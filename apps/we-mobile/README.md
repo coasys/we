@@ -1,27 +1,36 @@
 # Coasys phone app (`apps/we-mobile`)
 
-WE on a phone: `org.coasys.app`, shown as "Coasys" (a debug build: `org.coasys.app.debug`, "Coasys
-Dev"). A Capacitor 8 shell around WE's web build for the
+To build and run the app, go to [Build](#build) and [Run it on an emulator, or a phone over USB](#run-it-on-an-emulator-or-a-phone-over-usb).
+The sections before them describe how the phone connects and how it keeps its keys and identity.
+
+WE on a phone: `org.coasys.app`, shown as "Coasys" (a staging build: `org.coasys.app.staging`,
+"Coasys Staging"; a development build: `org.coasys.app.dev`, "Coasys Dev"; a debug build adds `.debug` and " Debug"). A Capacitor 8 shell around WE's web build for the
 Coasys seed (`apps/we-web/dist`), copied unchanged. It runs in the platform WebView and reaches its
 executor with the WebView's own `WebSocket` and `fetch`, the same way it does in a browser. Nothing
 is replaced or patched in.
 
 The Coasys app boots before any session (`apps/we-web/README.md`). On the phone it finds the
 `DeviceKey` plugin and uses the phone's host: the first run asks how the phone comes in (make an
-identity here, link to one, or use the 12 words), and the connection choice offers the key host the
-phone was given (`we-phone/key-host`) and AD4M Connect. With no network it shows the offline screen
+identity here, link to one, or use the 12 words), and the connection choice lists the hosts the person added
+in Settings → Devices (and a `we-phone/key-host` an older install kept; both are kept as `https://` origin and
+path, so one host is listed once). The join page asks for no host. The first run has no "Skip for now" on the phone: with no identity it
+could sign in to no host. A host address is `https://` only, as the release build allows no cleartext.
+AD4M Connect is not on the phone. With no network it shows the offline screen
 rather than a connect screen that cannot answer. WE's app mounts in the same page once a connection
 is chosen.
 
-The phone can make an identity of its own, restore one from its 12 words and replace its master key
-with them, with no computer and no executor (below, "Make, restore and replace"). The first run's
-three doors open them (`apps/we-web/src/platform/phoneBaseHost.ts`), and Settings opens replacing the
-master key ("Replace master key").
+The phone can make an identity of its own, restore one from its 12 words and rotate its master key
+with them, with no computer and no executor (below, "Make, restore and rotate"). The first run's
+three doors open them (`apps/we-web/src/platform/phoneBaseHost.ts`), and Settings opens rotating the
+master key ("Rotate master key").
 
 ## The app's id and name
 
 Both come from the seed: `mobile.appId` and `mobile.productName` in `we-seed.json`, or in the seed
-`WE_SEED` names (see `docs/getting-started/seed-system.md`). Build WE for the web, `pnpm build:web`
+`WE_SEED` names (see `docs/getting-started/seed-system.md`). A development build (`WE_NETWORK` unset or
+`development`) is another app: `productName` + " Dev" and `appId` + `.dev`; a staging build (`WE_NETWORK=staging`)
+has " Staging" and `.staging`. The id is the Android `applicationId`, so all three networks' apps install
+side by side; `WE_NETWORK=production` gives the plain names. Build WE for the web, `pnpm build:web`
 here and `cap sync` with the same `WE_SEED`.
 
 - `capacitor.config.ts` reads them, and `cap sync` writes them into the Android project.
@@ -36,15 +45,16 @@ project, which nothing builds, still states the id and name itself.
 The app adds one page of its own: the page Capacitor opens when the phone's Android System WebView
 is too old to run WE, or when WE's page fails to load (`src/error/`).
 
-Android is built and checked in CI (`.github/workflows/phone-app.yaml`). The iOS project is in the
-tree, and `cap sync ios` works, but nothing builds it.
+This repository's CI (`phone-app.yaml`) builds the Android debug APK and runs the package's tests. ad4m
+also builds the Coasys app's Android release from the WE commit its `we.ref` pins, with
+`seeds/coasys.seed.json` (see [ad4m and Deploys](../../docs/contributing/ad4m-and-deploys.md)). Build it
+here (below) to check a native change. The iOS project is in the tree, and `cap sync ios` works, but
+nothing builds it.
 
 ## How the phone connects
 
-Through ad4m-connect, as the web app does (`apps/we-web/src/platform/ad4mConnector.ts`), once
-"A host" is chosen on the connection choice. On a
-phone-sized screen it offers only **Remote Node**: pick a listed host or type a URL, then sign in or
-register with email and password on that executor (a multi-user executor: a host or Coasys cloud).
+Through a host the person adds in **Settings → Devices** (an address; the person's own executor too),
+signed in to with the device key. There is no AD4M Connect on the phone.
 The executor must be reachable over `https`/`wss` with a certificate the phone trusts. The release
 build allows no cleartext (`android/app/src/main/res/xml/network_security_config.xml`).
 
@@ -71,7 +81,7 @@ built for Android with uniffi bindings:
   `strongbox` or `tee`. The join screen also says so to the person when it is `software` or
   `unknown` ("This phone keeps your sign-in key without hardware protection"). The sealed seeds are
   in `no_backup/device-keys/device-keys.json`, which no backup or transfer includes. Only public
-  keys and signatures cross into JS. The bridge is `status`, `create`, `join`, `waitJoined` and
+  keys and signatures cross into JS. The bridge is `status`, `create`, `join`, `waitJoined`, `cancelJoin` and
   `signSession`. `signSession` signs a login or renewal statement, and each call raises a prompt
   that shows the whole canonical address it signs for ("Sign in to https://host.example"; never
   cut, and a destination that cannot be shown in full is refused), which the person
@@ -80,14 +90,22 @@ built for Android with uniffi bindings:
   cannot get one the person does not see and allow. See "Who may call the plugin" below.
 - **Joining an identity.** `join({link})` claims an offer a computer holding the identity's master
   key opened (`https://coasys.id/o#coasys:offer:1:…`); both sides show the same match code, the
-  computer signs an `add` listing the phone's keys, and `waitJoined()` sees it land.
+  computer signs an `add` listing the phone's keys, and `waitJoined()` sees it land. The claim stays
+  pending in the key file until the store ends it, so the match screen's Cancel calls `cancelJoin()`,
+  which drops it (no pending claim is no error; a joined identity is never touched), and the next
+  join asks for an offer again. The plugin hands the crate each store answer with the offer id it
+  is for (`claimAnswer(offerId, status, body)`); an answer for a claim since cancelled or
+  replaced gets `NoClaim` and changes nothing, so a late `waitJoined` GET cannot record another
+  claim's identity. When the store is not answering (`join` or `waitJoined` answer `waiting` with
+  the detail `unreachable`, or `http <status>` for a 5xx or an unreadable failure) the match screen says so, with the same notice field the
+  no-hardware warning uses.
 - **Key login.** Once the phone has joined and has an executor to log in to, the connection choice
   offers it, and WE logs in there with the device key (`user.sessionChallenge` → a signed statement →
-  `user.loginWithKey`), with no AD4M Connect involved, and renews the session five minutes before
+  `user.loginWithKey`), and renews the session five minutes before
   each expiry (`apps/we-web/src/platform/deviceKeyConnector.ts`, `keySession.ts`). The token is
-  never stored, and AD4M Connect's stored session is left as it was: every boot logs in afresh. A key
+  never stored, every boot logs in afresh. A key
   login the executor refuses (the key not known there, or revoked) goes back to the connection
-  choice with the reason, where AD4M Connect is still offered; it never opens by itself. A session
+  choice with the reason; it never opens by itself. A session
   that ends by itself (no renewal succeeded before it expired, or the executor refused the token)
   starts WE again: the boot logs in afresh, or comes back to the connection choice when it cannot; a
   session that ended within a minute of opening skips the key login on the next boot, so it cannot
@@ -108,13 +126,17 @@ built for Android with uniffi bindings:
   Follow-up: a zeroizing transfer path for secret bytes across the FFI.
 
 The device key once had no screens of its own (the identity page, below, is how a person does it
-now). The executor to log in to is the localStorage key `we-phone/key-host` (an http(s) URL); the
-plugin's calls can still be driven from DevTools:
+now). The hosts are the localStorage list `we-phone/hosts` (Settings → Devices writes it); `we-phone/key-host` (an http(s) URL; Settings adds `https://` only, an `http://` loopback one is for a debug build) still counts as a host; the
+plugin's calls can still be driven from DevTools. Each call names the document that is to get the
+answer (`CallerDelivery`, below), and `create`, `join` and `waitJoined` are the identity page's
+alone. Open the app's Join flow (the identity page on `?join`; without `?join` or `?change=` the
+page goes straight back to WE) and leave it on the offer screen: it has made the keys if there were
+none. Run every command against that page with `--page` (without it the first page is used, which
+may be the main one and answers `NotAllowed`), and pass the page's own mark:
 
 ```sh
-node scripts/cdp-eval.mjs "JSON.stringify(await Capacitor.Plugins.DeviceKey.create())"
-node scripts/cdp-eval.mjs "JSON.stringify(await Capacitor.Plugins.DeviceKey.join({link: '<offer link>', hint: 'My phone'}))"
-node scripts/cdp-eval.mjs "JSON.stringify(await Capacitor.Plugins.DeviceKey.waitJoined({seconds: 120}))"
+node scripts/cdp-eval.mjs --page identity.html "JSON.stringify(await Capacitor.Plugins.DeviceKey.join({link: '<offer link>', hint: 'My phone', document: window.__weDeviceKeyDocument}))"
+node scripts/cdp-eval.mjs --page identity.html "JSON.stringify(await Capacitor.Plugins.DeviceKey.waitJoined({seconds: 120, document: window.__weDeviceKeyDocument}))"
 node scripts/cdp-eval.mjs "(localStorage.setItem('we-phone/key-host', 'http://127.0.0.1:<port>'), location.reload())"
 ```
 
@@ -124,7 +146,7 @@ run, against a throwaway store and executor.
 ## The identity on the phone
 
 The phone runs its identity itself, through the identity store, with no computer in the loop: it
-makes, restores or joins an identity, keeps the master key, replaces it with the words, adds
+makes, restores or joins an identity, keeps the master key, rotates it with the words, adds
 devices and answers their requests.
 
 Why through the store and not through the executor the phone signs in to: that executor has its own
@@ -193,14 +215,15 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   - for each change Settings asks for (`?change=<json>`), through the phone's custody host
     (`apps/we-web/src/platform/phoneCustody.ts`).
 
-  It goes back (`?back=`) when the change ends. The join screen asks for the offer link and for the
-  executor the phone signs in to (`we-phone/key-host`). The page is held to WE's WebView floor, not
+  It goes back (`?back=`) when the change ends. The join screen asks for the offer link only; a
+  failed join shows its reason with the link still in the field. The person adds a host afterwards in
+  Settings → Devices. The page is held to WE's WebView floor, not
   the error page's: only WE opens it. Its script runs before its load has finished, so it asks
   `pageReady` until the plugin will take its calls (see below), for ten seconds at most.
 
-  Logging out keeps `we-phone/key-host`: only a join writes it, and a joined phone cannot join
-  again. The next boot asks for the key sign-in's confirmation, and Cancel there leads to the
-  connection choice, which offers that executor again beside AD4M Connect.
+  Logging out keeps the hosts the person added (`we-phone/hosts`, and an older install's
+  `we-phone/key-host`). The next boot asks for the key sign-in's confirmation, and Cancel there leads
+  to the connection choice, which offers those hosts again.
 
 - **What the phone can do.**
   - Join by an offer link, scanned or pasted.
@@ -236,7 +259,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   cannot be read, or is gone while `custody-metadata.json` survives, is an error rather than
   "none".
 
-- **Make, restore and replace.** ad4m's `ad4m-phone-custody/src/steps.rs` runs the three 12-word flows
+- **Make, restore and rotate.** ad4m's `ad4m-phone-custody/src/steps.rs` runs the three 12-word flows
   over the store with no executor. The steps are `ad4m-identity-steps`, the crate the desktop's
   custody service runs too, so both decide and say the same things. Each flow is a step machine on
   a thread of its own. The page drives it through the plugin (`startMake`, `startRestore`,
@@ -267,7 +290,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   the last check of what the phone has joined under it, and lets it go while a screen waits. From
   that check in a restore until its flow ends, the phone starts no make, restore, link or pending
   publish ("A restore on this phone isn't finished. Finish or cancel it first.").
-  - **Replace:** the 12 words are typed and the next master key is kept here. The other devices
+  - **Rotate:** the 12 words are typed and the next master key is kept here. The other devices
     that keep the master key are sent it.
 
   The master key is kept under the same rule as a taken one. A weak keystore gets the same
@@ -278,6 +301,14 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   way (cancelled, an error, idle for 30 minutes). Typed words are wiped when the step that read
   them is done. The page shows words with the window marked secure (`setSecure({on})`: no
   screenshots, no recent-apps thumbnail), and nothing touches the clipboard.
+
+  **An answer goes to the document that asked.** Capacitor sends an answer to whatever document is
+  there when it arrives (on Android, to whichever page spoke last), and one can load after the
+  plugin's last ticket check. So `deviceKey.ts` gives each document a random mark
+  (`window.__weDeviceKeyDocument`) and sends it with every call as `document`, and the plugin hands
+  back a result as a script that runs only in a window holding that mark (`CallerDelivery`). A call
+  with no mark gets no result. Refusals, and the empty answer of `setSecure`, carry no data and go
+  Capacitor's way.
 
   A make that kept its identity and could not publish it leaves it pending. The make's stop screen
   says so, and its Try again publishes it. Only the identity page may publish it. The phone's
@@ -295,7 +326,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   | ------- | ---------------------------------------------------------------------------------------------------------------- |
   | Make    | `show-words` → `confirm-words` (again, with the error, while wrong) → `name-device` → `identity-ready`           |
   | Restore | `enter-words` (again, naming the wrong word's place) → `restore-devices` (tick devices to lock out) → `restored` |
-  | Replace | `enter-words` → `master-replaced`                                                                                |
+  | Rotate  | `enter-words` → `master-rotated`                                                                                 |
 
   A make while an identity is pending is `make-stopped` → `identity-ready`.
 
@@ -319,8 +350,8 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   When it gets a brake, the proof goes into ad4m's `ViaStore` and the executor together.
 
 - **What it cannot.** A revoke that rotates in the same step (revoking a device that keeps the
-  master key, and replacing the master key with it): the phone revokes the device and the person
-  then chooses "Replace master key". A revoke request that asks for a rotation is answered on
+  master key, and rotating the master key with it): the phone revokes the device and the person
+  then chooses "Rotate master key". A revoke request that asks for a rotation is answered on
   a computer. Removing the master key from the phone and adding a bot are a computer's too.
 
 - **Who may call the plugin.** WE runs installed modules and cartridges in the same origin as its
@@ -363,7 +394,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   person confirmed or unlocked it; nothing a different page asked for is ever started.
   What a script cannot fake is the rule:
   - Everything that links a device, sends the master key, renames, revokes, answers a request,
-    joins, takes or asks for the master key, makes or restores an identity, replaces the master key
+    joins, takes or asks for the master key, makes or restores an identity, rotates the master key
     (or touches the 12 words in any way), finishes a pending publish, or opens the camera is accepted **only from the
     identity page** (`/mobile/identity.html`, `IDENTITY_PAGE` in `phoneCustody.ts`); any other page
     is refused with `NotAllowed`. That page runs no template, module or store code.
@@ -443,10 +474,11 @@ scripts/build-android-rust.sh  # ad4m-phone-custody (via rust/) for the phone, a
 cd android && ./gradlew :app:testDebugUnitTest assembleDebug
 ```
 
-The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Every debug build, CI's included, is
+The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Every debug build is
 signed with the checked-in `android/app/debug.keystore`, so a new APK installs over an older one and
-keeps its data. A debug build is its own app, the seed's id with `.debug` (`org.coasys.app.debug`),
-named "Coasys Dev": it installs beside the release app and never over it.
+keeps its data. A debug build is its own app, the network's id with `.debug` (`org.coasys.app.dev.debug`
+by default, `org.coasys.app.staging.debug` with `WE_NETWORK=staging`, `org.coasys.app.debug` with `WE_NETWORK=production`): it installs beside the release
+app and never over it.
 
 **A debug APK must never reach a real person.** Its key is in the repository, so anyone can sign an
 update with it, and Android hands an update the app's data and user ID: that update could unseal the
@@ -466,6 +498,10 @@ properties (`~/.gradle/gradle.properties` or `-P`):
 A release build with any of them missing fails before it builds, and never falls back to the debug
 key. Keep the release keystore and its passwords out of the repo and out of CI logs.
 
+`WE_VERSION_CODE` and `WE_VERSION_NAME` in the environment set the APK's `versionCode` and
+`versionName` (`1` and `1.0` without them). `CARGO_TARGET_DIR` moves where `build-android-rust.sh`
+compiles, and `AD4M_CHECKOUT` makes it build the custody crate from that ad4m checkout.
+
 Gradle needs JDK 21 and an Android
 SDK (`JAVA_HOME`, `ANDROID_HOME`). The Rust half needs rustup (the crate's `rust-toolchain.toml`
 picks the channel), `cargo install cargo-ndk`, and an NDK (`ANDROID_NDK_HOME`, 27 is what was used).
@@ -484,7 +520,7 @@ fails.)
 
 ```sh
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n org.coasys.app.debug/org.coasys.app.MainActivity
+adb shell am start -n org.coasys.app.dev.debug/org.coasys.app.MainActivity
 ```
 
 The emulator needs a system image whose WebView is at least the floor (below). An Android 11 image
@@ -499,9 +535,13 @@ how; `node scripts/ad4m-executor.mjs --path` names the pinned binary. Run it mul
 adb reverse tcp:12600 tcp:12600
 ```
 
-and in the app choose **Connect to Remote Node**, type `http://127.0.0.1:12600` in the URL field,
-**Connect**, then register with a test email and password. This works the same on an emulator and
-on a phone plugged in over USB.
+The phone signs in with its device key, so the app needs an identity before it can connect, and the
+executor has to know that identity. Build with WebView debugging on (`WE_MOBILE_INSPECTABLE=1`,
+below), join the identity, and set `we-phone/key-host` to `http://127.0.0.1:12600` with
+`scripts/cdp-eval.mjs`: the commands are at the end of
+[The device key and key login](#the-device-key-and-key-login). Use that setting rather than Settings →
+Devices, which accepts only `https` hosts. This works the same on an emulator and on a phone plugged in
+over USB.
 
 Two things make that work, and both are debug-only or loopback-only:
 
@@ -511,7 +551,7 @@ Two things make that work, and both are debug-only or loopback-only:
 - `android/app/src/debug/res/xml/network_security_config.xml` allows cleartext to `127.0.0.1` and
   `localhost` in debug builds. A release build uses `src/main`'s, which allows none.
 
-For a key login, forward the executor's own port to the same port (`adb reverse tcp:P tcp:P`): the
+Forward the executor's own port to the same port (`adb reverse tcp:P tcp:P`): the
 signed statement names the origin the phone dials, and an executor with no `--public-origin`
 accepts only its own loopback origins on its own API port. The offer link names the identity store
 by its URL, so forward the store's port the same way.
@@ -526,8 +566,9 @@ node scripts/cdp-eval.mjs "location.href"
 node scripts/cdp-eval.mjs --page error.html "document.body.innerText"
 ```
 
-The script drives the debug build, `org.coasys.app.debug`; `--app org.coasys.app` drives a release
-build.
+The script drives the debug build of the network's app (`org.coasys.app.dev.debug` by default,
+`org.coasys.app.staging.debug` with `WE_NETWORK=staging`, `org.coasys.app.debug` with `WE_NETWORK=production`); `--app org.coasys.app.staging` drives a
+staging release build.
 
 ## The WebView floor
 
@@ -570,7 +611,7 @@ WebView version, not an Android version. `minSdk` stays 30.
 
 - A revoke that rotates in one step, on the phone. It runs on a computer; the phone does the
   two one after the other.
-- Retrying the pushes of a replaced master key to the other holders (`retryMasterPushes`) from
+- Retrying the pushes of a rotated master key to the other holders (`retryMasterPushes`) from
   the page: the plugin method and its TS binding exist, and no screen calls it yet. A listed push
   also goes again after a later take, answer or revoke.
 - Pause, and choosing the host from a list.
@@ -593,7 +634,7 @@ WebView version, not an Android version. `minSdk` stays 30.
 | `…/devicekey/CallerPage.kt`, `MatchCode.kt`, `ActionPrompt.kt`, `PromptText.kt` | Which page may call, the native match-code compare, and the prompts that name each action                                 |
 | `…/devicekey/StoreHttp.kt`                                                      | The identity store's HTTP, to the client's `HttpClient` contract                                                          |
 | `…/devicekey/ScanActivity.kt`                                                   | The camera: CameraX and ML Kit's bundled barcode scanner                                                                  |
-| `…/devicekey/IdentityStepsJson.kt`                                              | The make, restore and replace flows' screens and inputs, as the page's JSON                                               |
+| `…/devicekey/IdentityStepsJson.kt`                                              | The make, restore and rotate flows' screens and inputs, as the page's JSON                                                |
 | `src/identity/`                                                                 | The phone's identity page: the shared identity window over the plugin                                                     |
 | `tests/identityTransport.test.ts`                                               | The identity page's transport over a fake plugin                                                                          |
 | `android/app/src/test/…/DeviceKeysJvmTest.kt`                                   | The plugin's Kotlin over the real Rust library, on the JVM                                                                |
@@ -602,9 +643,9 @@ WebView version, not an Android version. `minSdk` stays 30.
 | `android/app/src/test/…/IdentityStepsJvmTest.kt`                                | The make flow through the plugin's handle, and the steps' JSON, on the JVM                                                |
 | `android/app/src/test/…/UnreadEndJvmTest.kt`                                    | How long an ended device link keeps its unread result, on the JVM                                                         |
 | `android/app/src/androidTest/…/KeystoreSealerTest.kt`                           | The Keystore half, on a device or emulator                                                                                |
-| `rust/`                                                                         | The cdylib wrapper over ad4m's `ad4m-phone-custody` (keys, claim and session statements, in Rust)                         |
+| `rust/`                                                                         | The wrapper over ad4m's `ad4m-phone-custody` (keys, claim and session statements, in Rust)                                |
 | ad4m `ad4m-phone-custody/src/{ports,identity,vault,holder,checkpoint}.rs`       | The store over the phone's ports, the identity flows, the master key's vault, adding a device, checkpoints                |
-| ad4m `ad4m-phone-custody/src/steps.rs`                                          | Make, restore and replace with the words                                                                                  |
-| ad4m `ad4m-identity-steps/`                                                     | The steps of make, restore and replace, and the publish driver, shared with the desktop's `ad4m-custody`                  |
+| ad4m `ad4m-phone-custody/src/steps.rs`                                          | Make, restore and rotate with the words                                                                                   |
+| ad4m `ad4m-identity-steps/`                                                     | The steps of make, restore and rotate, and the publish driver, shared with the desktop's `ad4m-custody`                   |
 | `../we-web/src/platform/deviceKey*.ts`, `keySession.ts`, `keyHost.ts`           | The plugin's TS surface, key login and renewal, the key host                                                              |
 | `../we-web/src/platform/phoneCustody.ts`                                        | Settings' custody host on the phone: the plugin's reads, changes sent to the identity page                                |

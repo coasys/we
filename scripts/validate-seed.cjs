@@ -6,7 +6,7 @@
  * Validates the we-seed.json configuration file for correctness.
  * Checks JSON syntax, required fields, and path existence.
  *
- * Usage: pnpm validate
+ * Usage: pnpm validate:seed
  */
 
 const fs = require('fs');
@@ -257,13 +257,25 @@ function main() {
       info(`  ID: ${app.id}`);
     }
 
-    if (!app.name) {
-      warn(`  App ${index + 1}: Missing 'name' field`);
+    // What the app itself requires of an entry. It stops at the first seed it cannot use, before any
+    // feature module registers, so one incomplete app here would leave the deployment without calls,
+    // notes or the globe. See `validateSeedForLauncher` in packages/app-shell/src/shared/integrationComposer.ts.
+    for (const field of ['name', 'icon']) {
+      if (typeof app[field] !== 'string' || !app[field].trim()) {
+        error(`  App ${index + 1}: Missing required field '${field}'`);
+      }
+    }
+    if (!Array.isArray(app.capabilities)) {
+      error(`  App ${index + 1}: Missing required field 'capabilities' (a list, which may be empty)`);
     }
 
     if (!app.paths) {
       error(`  App ${index + 1}: Missing required field 'paths'`);
     } else {
+      if (!app.paths.projectRoot) {
+        error(`  App ${index + 1}: Missing required field 'paths.projectRoot'`);
+      }
+
       if (!app.paths.dist) {
         error(`  App ${index + 1}: Missing required field 'paths.dist'`);
       } else {
@@ -303,7 +315,7 @@ function main() {
     if (fs.existsSync(repoPath)) {
       success(`AD4M repo found at ${seed.ad4m.repoPath}`);
     } else {
-      error(`AD4M repo not found at ${seed.ad4m.repoPath}`);
+      warn(`AD4M repo not found at ${seed.ad4m.repoPath} - only the Tauri build needs it`);
     }
   }
 
@@ -324,6 +336,7 @@ function main() {
 
   validateSpaceStarter(seed);
   validateBundles(seed);
+  validateExamples(seed);
 
   /*
     Content sources: the same check the build makes, so a bad entry fails here first.
@@ -414,6 +427,7 @@ function validateSpaceStarter(seed) {
     'landmarks',
     'policy',
     'input',
+    'template',
   ]);
 
   starters.forEach((starter, n) => {
@@ -434,6 +448,9 @@ function validateSpaceStarter(seed) {
     const template = (starter.settings || {}).defaultTemplateId;
     if (typeof template === 'string' && !templates.has(template)) {
       error(`${p}.settings.defaultTemplateId names a template the seed does not bundle: ${template}`);
+    }
+    if (starter.template !== undefined && !templates.has(starter.template)) {
+      error(`${p}.template names a template the seed does not bundle: ${starter.template}`);
     }
     for (const id of (starter.settings || {}).enabledModules || []) {
       if (!modules.has(id)) error(`${p}.settings.enabledModules names a module the seed does not ship: ${id}`);
@@ -540,6 +557,7 @@ function validateBundles(seed) {
     const file = path.join(WORKSPACE_ROOT, 'bundles', `${id}.bundle.json`);
     if (!fs.existsSync(file)) {
       error(`bundles: "${id}" names no file — expected bundles/${id}.bundle.json`);
+      info('  WE\'s own are build output: run pnpm --filter "@we/template-cartridges..." build, or pnpm build, first');
       continue;
     }
     let bundle;
@@ -549,10 +567,41 @@ function validateBundles(seed) {
       error(`bundles/${id}.bundle.json is not valid JSON: ${err.message}`);
       continue;
     }
-    if (bundle.format !== 'we-bundle' || ![1, 2].includes(bundle.formatVersion))
-      error(`bundles/${id}.bundle.json is not a we-bundle 1 or 2`);
+    if (bundle.format !== 'we-bundle' || ![1, 2, 3, 4].includes(bundle.formatVersion))
+      error(`bundles/${id}.bundle.json is not a we-bundle 1, 2 or 3`);
     else if (bundle.id !== id) error(`bundles/${id}.bundle.json says its id is "${bundle.id}"`);
     else success(`bundle ${id} ${bundle.version}`);
+  }
+}
+
+/*
+  The examples a deployment offers in its library: each id names `bundles/examples/<id>.example.json`,
+  written from a cartridge by the cartridges' bundle script.
+*/
+function validateExamples(seed) {
+  if (seed.examples === undefined) return;
+  console.log('\n🖼️  Checking examples...');
+  if (!Array.isArray(seed.examples)) {
+    error('examples: must be a list of example ids');
+    return;
+  }
+  for (const id of seed.examples) {
+    const file = path.join(WORKSPACE_ROOT, 'bundles', 'examples', `${id}.example.json`);
+    if (!fs.existsSync(file)) {
+      error(`examples: "${id}" names no file — expected bundles/examples/${id}.example.json`);
+      info('  WE\'s own are build output: run pnpm --filter "@we/template-cartridges..." build, or pnpm build, first');
+      continue;
+    }
+    let example;
+    try {
+      example = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (err) {
+      error(`bundles/examples/${id}.example.json is not valid JSON: ${err.message}`);
+      continue;
+    }
+    if (example.format !== 'we-example') error(`bundles/examples/${id}.example.json is not a we-example`);
+    else if (example.id !== id) error(`bundles/examples/${id}.example.json says its id is "${example.id}"`);
+    else success(`example ${id}`);
   }
 }
 

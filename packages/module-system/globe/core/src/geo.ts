@@ -63,3 +63,28 @@ export function arcPositions(a: LonLat, b: LonLat, share: number, segments = 48)
   }
   return out;
 }
+
+const wrap = (longitude: number) => ((((longitude + 180) % 360) + 360) % 360) - 180;
+const clampLatitude = (latitude: number) => Math.max(-90, Math.min(90, latitude));
+
+/**
+ * An area as an engine measured it, put in the range `GeoBounds` promises: longitudes in -180..180,
+ * with `east < west` across the antimeridian, and the whole way round when the view spans it all.
+ * A web map counts on past 180 as it is panned east, and reports an area bigger than the earth when
+ * zoomed out.
+ */
+export function normaliseArea(
+  west: number,
+  south: number,
+  east: number,
+  north: number,
+): { west: number; south: number; east: number; north: number } {
+  const s = clampLatitude(Math.min(south, north));
+  const n = clampLatitude(Math.max(south, north));
+  if (!(east - west < 360)) return { west: -180, south: s, east: 180, north: n };
+  const w = wrap(west);
+  let e = wrap(east);
+  // 180 wraps to -180; an area that ends exactly there ends at its eastern edge.
+  if (e === -180 && east > west) e = 180;
+  return { west: w, south: s, east: e, north: n };
+}

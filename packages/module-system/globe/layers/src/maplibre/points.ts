@@ -10,6 +10,7 @@ import {
   clusterCellDegrees,
   ClusterLevels,
   clusterRadiusOf,
+  followFrame,
   followTime,
   type Mark,
   marksOf,
@@ -311,11 +312,14 @@ export function renderPoints(
     },
   );
 
+  // Where the rows are, for a globe that frames its data.
+  const place = followFrame(context);
   const time = followTime(context, () => rebuild(options));
 
   const rebuild = (next: PointsOptions) => {
     options = next;
     features = pointFeatures(next, time.slice(next.data, next));
+    place(next);
     byId = new Map(features.map((f) => [f.id, f]));
     levels = clusterRadiusOf(next.cluster) ? new ClusterLevels(features) : null;
     grouped = currentClusters();

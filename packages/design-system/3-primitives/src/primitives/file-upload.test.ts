@@ -70,4 +70,16 @@ describe('we-file-upload', () => {
     await pick(raw.el, photo);
     expect(raw.changes).toEqual([photo]);
   });
+
+  it('with forget, reports each pick alone and lists nothing', async () => {
+    removals.push(answerFileHolds(document, () => Promise.reject(new Error('never asked'))));
+    const { el, changes } = await upload(true);
+    (el as UploadEl & { forget: boolean; multiple: boolean }).forget = true;
+    (el as UploadEl & { multiple: boolean }).multiple = true;
+    const fern = new File(['y'], 'fern.jpg', { type: 'image/jpeg' });
+    await pick(el, photo);
+    await pick(el, fern);
+    expect(changes).toEqual([[photo], [fern]]);
+    expect(el.shadowRoot!.querySelector('[part="file-list"]')).toBeNull();
+  });
 });

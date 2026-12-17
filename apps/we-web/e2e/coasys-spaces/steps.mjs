@@ -8,7 +8,7 @@ import { LinkQuery } from '@coasys/ad4m';
 import { getEntityForDataset } from '@we/backend-ad4m';
 import { until } from '@we/e2e/waits';
 
-import { dismissNamePrompt } from '../steps/space.mjs';
+import { dismissNamePrompt, expandRow, openCalls, spaceTree, treeRow } from '../steps/space.mjs';
 import { leaveCall, startCall, stopTranscribing, typeIntoCall, unmute, untilHeard, watchCall } from './call.mjs';
 import { openOnCanvas } from './canvas.mjs';
 import { SLOW, STUB, world } from './context.mjs';
@@ -40,26 +40,37 @@ export async function openSpacePath(page, sharedUrl, path = '') {
   await dismissNamePrompt(page);
 }
 
+export { expandRow, openCalls, spaceTree, treeRow };
+
 /**
- * The space's tree, as its `we-tree` host. The `role=tree` element is in the host's shadow root and
- * its rows are slotted children, so they are not DOM descendants of it: rows are found from the host.
+ * The Knowledge tree, open all the way down: the space's own row, then every card with something under it
+ * (a record's children and its connections are rows of that record). A person opens the rows one by one;
+ * this presses each closed one's caret until none is left.
  */
-export const spaceTree = (page) =>
-  page.locator('we-tree').filter({ has: page.getByRole('tree', { name: 'This space' }) });
-
-/** A row of the space's tree. */
-export const treeRow = (page, name) => spaceTree(page).getByRole('treeitem', { name });
+export async function openKnowledge(page) {
+  const tree = spaceTree(page, 'Knowledge');
+  await expandRow(tree.getByRole('treeitem'));
+  for (let pressed = 0; pressed < 30; pressed++) {
+    await page.waitForTimeout(500);
+    const closed = tree.getByRole('treeitem', { expanded: false });
+    if ((await closed.count()) === 0) return;
+    await closed.first().locator('[part="caret"]').click();
+  }
+}
 
 /**
- * The count a tree row shows beside its label ("Social DNA 35"), or null. Read from the row's
- * accessible name: the digits are a `we-number`'s shadow content, which `textContent` does not reach.
+ * The count a row of the Social DNA tree shows at its end ("This space 35", "Software team v1.0 4"):
+ * how many shapes, flows and views it holds. A row with nothing to count shows no pill, which is 0.
+ * Read from the row's accessible name: the digits are a `we-badge`'s shadow content, which
+ * `textContent` does not reach. Waits for the row itself.
  */
 export async function rowCount(page, label) {
-  const aria = await treeRow(page, new RegExp(`^${label} \\d+`))
+  const aria = await treeRow(page, new RegExp(`^${label}\\b`), 'Social DNA')
     .first()
     .ariaSnapshot({ timeout: 30_000 });
-  const n = aria.match(new RegExp(`"${label} (\\d+)`))?.[1];
-  return n === undefined ? null : Number(n);
+  const name = aria.match(/treeitem "([^"]*)"/)?.[1] ?? '';
+  const n = name.match(/\s(\d+)$/)?.[1];
+  return n === undefined ? 0 : Number(n);
 }
 
 /**
@@ -144,13 +155,16 @@ function uncoveredRoles() {
  * Opens a pending record from the canvas into the inspector, presses its "Accept", and checks the
  * suggestion is no longer staged — on the screen and in the data.
  */
-export async function acceptInInspector(who, perspective, record) {
+export async function acceptInInspector(who, perspective, record, { open } = {}) {
   const { page, ports } = who;
   const staged = async () => (await ports.interpretation.proposals(perspective)).map((p) => p.id);
   assert.ok((await staged()).includes(record.id), `"${record.title}" is pending before it is accepted`);
   // The class, when the caller knows it. Two cards can share a title — the stub writes a Task and an
   // ActionItem from the same line — and `.first()` would open whichever the canvas listed first.
-  await openOnCanvas(page, record.title, record.type ? { type: record.type } : {});
+  await openOnCanvas(page, record.title, {
+    ...(record.type ? { type: record.type } : {}),
+    ...(open === undefined ? {} : { open }),
+  });
   const pending = page.getByText('Interpretation proposed this — pending acceptance.');
   await pending.waitFor({ timeout: 60_000 });
   // The inspector's own "Accept": the Interpretation panel, earlier in the page, has one per suggestion.
@@ -171,11 +185,11 @@ export async function acceptInInspector(who, perspective, record) {
 }
 
 /**
- * Opens the inspector's Workflows section, where a record's moves are offered. It starts folded, and
+ * Opens the inspector's Flows section, where a record's flows are offered. It starts folded, and
  * its fold button says whether it is open (`expanded`, schema-kit foldingSection.ts).
  */
 export async function openInspectorWorkflows(page) {
-  const name = 'Show or hide workflows';
+  const name = 'Show or hide flows';
   // Wait for the inspector to draw the button first: a count before it is drawn finds nothing to open.
   const fold = page.getByRole('button', { name }).first();
   await fold.waitFor({ timeout: 30_000 });

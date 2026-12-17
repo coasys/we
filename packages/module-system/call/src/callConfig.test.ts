@@ -277,15 +277,11 @@ describe('call config — store integration', () => {
     expect(info.configMode).toBe('mesh');
   });
 
-  it('quality can be set directly instead of cycling', async () => {
-    const store = createCallStore({ ...baseDeps, signal });
+  it('has no manual quality control: quality follows the participant count on its own', () => {
+    const store = createCallStore({ ...baseDeps, signal }) as unknown as Record<string, unknown>;
 
-    expect(store.qualityPreference()).toBe('high');
-
-    await store.setQualityPreference('low');
-    expect(store.qualityPreference()).toBe('low');
-
-    await store.setQualityPreference('medium');
-    expect(store.qualityPreference()).toBe('medium');
+    for (const gone of ['setQualityPreference', 'cycleQuality', 'qualityPreference']) {
+      expect(store[gone], gone).toBeUndefined();
+    }
   });
 });

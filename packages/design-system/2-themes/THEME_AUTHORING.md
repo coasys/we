@@ -28,8 +28,8 @@ one before, and each step you skip is one fewer thing that can go wrong in a tem
 
 ## 1. Start from a preset
 
-`themeName` names the built-in a theme builds on: `light`, `dark`, `black`, `retro`, `cyberpunk`,
-`channels`, `timeline`. It brings that preset's settings and its CSS; everything the theme sets is
+`themeName` names the built-in a theme builds on: `light`, `dark`, `black`, `retro` or `cyberpunk`.
+It brings that preset's settings and its CSS; everything the theme sets is
 laid over them. A preset is the cheapest way to get a polarity, a lightness range and a set of
 considered role pins at once.
 
@@ -66,8 +66,8 @@ numbers, and held within 20° of the colour the hue is named for. Text on a pale
 ## 4. Type roles
 
 `typeStyles` sets how each kind of text looks — `heading`, `body`, `label`, `control`, `badge`,
-`overline` — with `family`, `size`, `weight`, `letterSpacing`, `lineHeight`, `textTransform` and
-`color` (a role name). `size` is a font-size token (`'200'`) or a length, and is not taken by
+`overline` — with `family`, `size`, `weight`, `letterSpacing`, `lineHeight`, `textTransform`, `stretch`
+(the width of a face that has a width axis, such as `'118%'`) and `color` (a role name). `size` is a font-size token (`'200'`) or a length, and is not taken by
 `heading`: headings are a scale of sizes, not one. A role has no defaults: each component keeps what it had for any key left unset, so
 setting `heading.weight` changes heading weights and nothing else.
 
@@ -93,6 +93,10 @@ pin.
 `surfaceRaised`, `surfaceSunken`. Gradients only. `page` and `chrome` stay put as content scrolls;
 `surfaceOpacity` and `surfaceBlur` make surfaces glass.
 
+`texture` lays a grain over everything the theme reaches, photographs and type included:
+`{ "grain": 0.4 }`, or an `image` tile carried as a `data:` URL. It is dropped when somebody asks for
+more contrast.
+
 ## 6. Pin roles, sparingly
 
 Everything else is a _role_ — `surface`, `textMuted`, `accent`, `dangerText`. Each has a parametric
@@ -115,8 +119,7 @@ Prefer the highest rung that expresses the intent. A literal is the only form th
 the theme entirely, and a theme made of literals is a stylesheet with extra steps.
 
 **A role stated as another role** is right when two things are meant to be the same thing rather than
-the same colour. `channels` says `surface: var(--we-role-page)` because its channel list and its page
-are one sheet. Written as a number that happens to match, they come apart the moment the page moves.
+the same colour. A theme whose list and page are one sheet says `surface: var(--we-role-page)`. Written as a number that happens to match, they come apart the moment the page moves.
 
 **A scale position is the rung most often used wrongly.** It moves with the hue, saturation, range
 and polarity, but not with what the theme _decides_ — a `surface` stated as `neutral-100` cannot hear
@@ -172,7 +175,9 @@ is **the person's choice and wins over the theme**. Design for every mode; do no
 
 When one component should differ from its family, set it under `components`, by the name it
 registers (`button`, `menu-item`, `card`), with the family's own keys: `radius`, `padding`, `gap`,
-`borderWidth`, `shadow`, `type`, `fill`, `text`, `border`. A variant goes one level down:
+`borderWidth`, `shadow`, `type`, `fill`, `text`, `border`. `hover` and `active` each take a `fill`, a
+`text` and a `border`, for how it looks under the pointer and while pressed. A variant goes one level
+down:
 
 ```json
 {
@@ -215,7 +220,7 @@ so a role declared only in CSS is overwritten by its own default. `builtInThemes
 holds the two in agreement where a preset states a role in both.
 
 `roles` is the one setting that **merges** with a preset's rather than replacing it, so a theme can
-pin one role on top of `channels` without discarding the dozen that make it `channels`.
+pin one role on top of `dark` without losing the two it pins.
 
 ## Worked examples
 

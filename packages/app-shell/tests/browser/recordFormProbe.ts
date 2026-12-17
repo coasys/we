@@ -6,7 +6,7 @@
  * - `component`: a `RecordForm` node, drawn by the host as the held form in a pass of its own.
  *
  * Both are drawn over one real composition: the record store built over the in-memory backend with
- * the kind declared as a space's own model, so `entities.declared` is what the record catalog kernel
+ * the kind declared as a space's own model, so `recordTypes.declared` is what the record catalog kernel
  * works out from that declaration, and both forms draw the same rows from it. They share the one bag,
  * built at the chrome tier; only the bag's grants decide what a form may call. Saves run for real,
  * through the declared operation, and land at once.
@@ -136,7 +136,7 @@ export async function recordFormProbe(way: FormWay, kind: FormKind): Promise<Mou
         currentDatasetEntitiesLoaded: () => true,
         datasets: () => [],
       } as never,
-      shapeStore: { spaceShapes: () => views as never, shapesLoaded: () => true },
+      shapeStore: { spaceDefined: () => views as never, shapesLoaded: () => true },
     });
   });
 

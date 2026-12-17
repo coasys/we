@@ -68,7 +68,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           name: 'contains',
           type: 'string[]',
           description:
-            'Types the canvas may hold beyond whatever its placements name — read together, in one query. Defaults to the block vocabulary; anything *placed* is loaded whether or not it is listed.',
+            'Types the canvas may hold beyond whatever its placements name — read together, in one query. Defaults to ["CollectionBlock"]; anything *placed* is loaded whether or not it is listed.',
         },
         { name: 'via', type: 'string', description: 'Relation holding the contents. Defaults to "children".' },
         {
@@ -87,7 +87,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           name: 'routes',
           type: 'string',
           description:
-            'Entity holding how this canvas draws its connections — WE passes "EdgeRoute". Read onto each edge as `sourceAnchor` / `targetAnchor`, which pin which SIDE of a card a line leaves and arrives on (`n`, `e`, `s`, `w`) instead of letting the geometry decide. Per canvas, like a placement: the same connection shown on two canvases is tidied on each separately. Also carries the points a line is bent through, read onto the edge as `waypoints`. Pair with onEdgeAnchor/recordStore.anchorOnCanvas and onEdgeReroute/recordStore.rerouteOnCanvas to let people set them.',
+            'Entity holding how this canvas draws its connections — WE passes "EdgeRoute". Read onto each edge as `sourceAnchor` / `targetAnchor`, which pin which SIDE of a card a line leaves and arrives on (`n`, `e`, `s`, `w`) instead of letting the geometry decide. Per canvas, like a placement: the same connection shown on two canvases is tidied on each separately. Also carries the points a line is bent through, read onto the edge as `waypoints`. Pair with onEdgeAnchor/weApp.content.anchorOnCanvas and onEdgeReroute/weApp.content.rerouteOnCanvas to let people set them.',
         },
         {
           name: 'pending',
@@ -108,6 +108,34 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
             'Record ids to leave off the canvas entirely — no card, and no connection to or from one. For narrowing what is shown (hiding suggestions nobody has agreed to), where an opacity rule would still leave the card pressable and its lines drawn.',
         },
         {
+          name: 'hiddenTypes',
+          type: 'string[]',
+          description: 'Whole types to leave off the canvas, with the lines that reach them.',
+        },
+        {
+          name: 'hideWhere',
+          type: 'object | object[]',
+          description:
+            "Leave off every card a clause matches, with its lines. Written as a style rule's `when` is; a list hides what any of them matches, and an empty clause hides nothing.",
+        },
+        {
+          name: 'madeBy',
+          type: 'string',
+          description:
+            'The relation naming what made each record — WE passes "generatedBy". Read onto its card as `data.madeBy`, the id of that record.',
+        },
+        {
+          name: 'relations',
+          type: 'boolean | { children?: boolean; max?: number }',
+          description:
+            'Draw the canvas as a tree along the typed relations its records declare, parent above child. `children` (default true) also brings in unplaced records that point at a drawn card, and theirs in turn, up to `max` (default 500). For a tree layout; untyped relations are left alone.',
+        },
+        {
+          name: 'dataset',
+          type: 'string',
+          description: 'The dataset to read from, when it is not the one on screen.',
+        },
+        {
           name: 'counts',
           type: 'string[]',
           description:
@@ -115,7 +143,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         },
         {
           name: 'weigh',
-          type: '{ signalTypeId: string; aggregate?: string; mode?: string; rangeMin?: number; rangeMax?: number; step?: number; excludeAuthors?: string[]; me?: string }',
+          type: '{ signalTypeId: string; aggregate?: string; mode?: string; rangeMin?: number; rangeMax?: number; step?: number; excludeAuthors?: string[]; me?: string | string[] }',
           description:
             "Weigh each card by one reaction type, read onto its data as `weight` (with `weightCount`, `weightMine` — what `me` gave — and `weightType`). Pass `me` as `identity.ownDids`, so the reader's devices count as one voice. Read the way every reaction surface reads the type: a toggle counts, a vote nets out, a rating or slider averages, and the community's own `aggregate` where the mode can express it. Absent for a vote or rating nobody has given; zero for a count. What a forest's `sortBy: 'weight'` and a heat rule read. Pass the type's `rangeMin`, `rangeMax` and `step` too, so the pretend people a development build can add answer within its range.",
         },
@@ -131,6 +159,12 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           type: '{ id: string; via: string }',
           description:
             'Where the cards come from, when they are not the canvas\'s own contents: any record and a relation on it. Placements stay the canvas\'s. `{ "id": <space collection>, "via": "children" }` draws a space; `{ "id": <call>, "via": "extracted" }` draws what was interpreted from a call.',
+        },
+        {
+          name: 'neighbours',
+          type: 'boolean',
+          description:
+            "Also draw what the cards relate to, one hop out, both directions, through every relation their class declares. Needed on a canvas over one record's finds (`members`), where a line to a record outside would otherwise end nowhere. The extra cards are unplaced and carry `data.neighbour: true`, for a style rule to mark them as belonging elsewhere. Not walked from.",
         },
         {
           name: 'origin',
@@ -225,7 +259,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'dataset',
       category: 'seed',
       description: 'Seeds a single node for the current space — the starting point for exploring outward.',
-      options: [{ name: 'label', type: 'string', description: 'What the node is called. Defaults to the space name.' }],
+      options: [{ name: 'label', type: 'string', description: 'What the node is called. Defaults to "This space".' }],
       example: `{ "source": "dataset", "options": { "label": "This space" } }`,
     },
 
@@ -234,11 +268,8 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'entity',
       category: 'expander',
       description:
-        "Follows an entity's typed relations, forwards and backwards, from the dataset's schema. The default for knowledge maps.",
-      options: [
-        { name: 'relations', type: 'string[]', description: 'Only follow these.' },
-        { name: 'exclude', type: 'string[]', description: 'Never follow these.' },
-      ],
+        "Follows an entity's typed relations, forwards and backwards, from the dataset's schema. The default for knowledge maps. Expanders are listed by name and take no options: narrow what is followed with `expansion.edgeTypes`, and how much is loaded with `expansion.limit` (default 50).",
+      options: [],
       example: `"expansion": { "expanders": ["entity"], "direction": "both", "defaultDepth": 1 }`,
     },
     {
@@ -246,11 +277,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       category: 'expander',
       description:
         'Opens a container into its children through an untyped to-many relation — the drill-down the schema cannot describe. Recurses naturally into nested collections.',
-      options: [
-        { name: 'parents', type: 'string[]', description: 'Container types. Defaults to CollectionBlock.' },
-        { name: 'via', type: 'string', description: 'Relation holding the children. Defaults to "children".' },
-        { name: 'children', type: 'string[]', description: 'Child entity types to look for.' },
-      ],
+      options: [],
       example: `"expansion": { "expanders": ["collection"], "defaultDepth": 2, "direction": "out" }`,
     },
     {
@@ -258,7 +285,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       category: 'expander',
       description:
         'Opens an entity-type node from the schema seed into instances of that type — the step from "what kinds of thing are here" to "here they are". Paired with the schema seed it makes one map out of two.',
-      options: [{ name: 'limit', type: 'number', description: 'Instances loaded per type. Default 25.' }],
+      options: [],
       example: `"seeds": { "source": "schema" }, "expansion": { "expanders": ["schema", "entity"] }`,
     },
     {
@@ -266,7 +293,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       category: 'expander',
       description:
         "Opens the Records node a model was opened into (by `schema-properties`) into that model's instances. The `schema` expander's question asked one click later, so opening a model shows what it is before it shows everything there is of it.",
-      options: [{ name: 'limit', type: 'number', description: 'Instances loaded. Default 25.' }],
+      options: [],
       example: `"expansion": { "expanders": ["schema-properties", "schema-instances"] }`,
     },
     {
@@ -297,16 +324,8 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'property',
       category: 'expander',
       description:
-        'Opens an instance out into its own scalar fields, and optionally into shared value nodes so instances converge on common values. The resolution level below an entity.',
-      options: [
-        { name: 'properties', type: 'string[]', description: 'Only show these fields.' },
-        {
-          name: 'valueNodes',
-          type: 'boolean',
-          description:
-            'Promote values to shared nodes. Defaults to false; name `property-values` instead for a map where instances converging on a value is the point.',
-        },
-      ],
+        'Opens an instance out into its own scalar fields, each a leaf of its own. The resolution level below an entity. Name `property-values` instead for a map where instances meeting at a shared value is the point.',
+      options: [],
       example: `"expansion": { "expanders": ["property"] }`,
     },
     {
@@ -314,7 +333,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       category: 'expander',
       description:
         'The `property` expander with every value promoted to a shared node, so three tasks marked "blocked" meet at one "blocked" node. For a map where convergence is the point; a canvas of work wants `property`, whose fields are leaves.',
-      options: [{ name: 'properties', type: 'string[]', description: 'Only show these fields.' }],
+      options: [],
       example: `"expansion": { "expanders": ["property-values"] }`,
     },
 
@@ -328,8 +347,57 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         { name: 'distance', type: 'number', description: 'Preferred edge length. Default 90.' },
         { name: 'charge', type: 'number', description: 'Repulsion; more negative spreads further. Default -220.' },
         { name: 'collide', type: 'number', description: 'Minimum spacing. Default 28.' },
+        {
+          name: 'seed',
+          type: 'number',
+          description: 'Seed the layout, so the same graph lays out the same way on every load.',
+        },
+        {
+          name: 'settle',
+          type: 'boolean',
+          description: 'Run the simulation to the end before the first paint: a still drawing.',
+        },
+        {
+          name: 'boxes',
+          type: '{ gapX?: number, gapY?: number }',
+          description:
+            'Keep chips and cards apart by their real drawn sizes, with this much clear space. Use with `shape: chip`.',
+        },
+        { name: 'distanceBy', type: 'Record<string, number>', description: 'Preferred edge length by edge type.' },
+        {
+          name: 'groupBy',
+          type: 'string',
+          description:
+            "Dotted field path (`data.topic`) whose value names each node's group; groups gather round their homes.",
+        },
+        {
+          name: 'groupStrength',
+          type: 'number',
+          description: 'How hard a group pulls its members home, 0–1. Default 0.12.',
+        },
+        {
+          name: 'groups',
+          type: 'Record<string, { at?: [x, y], label?: string, color?: string }>',
+          description: "Each group's home, name and colour, by the value `groupBy` reads. Homes default to a ring.",
+        },
+        {
+          name: 'hulls',
+          type: 'boolean',
+          description: 'Draw each group as a hull round its members, in its colour, named on its top edge.',
+        },
+        {
+          name: 'groupCounts',
+          type: 'boolean',
+          description: 'Follow each hull\'s name with how many nodes it holds: "Garden 6".',
+        },
+        {
+          name: 'hullGap',
+          type: 'number',
+          description:
+            'Clear space kept between two groups once settled; whole groups move apart until no hulls overlap. Default 28.',
+        },
       ],
-      example: `{ "type": "force", "options": { "distance": 140 } }`,
+      example: `{ "type": "force", "options": { "seed": 5, "settle": true, "boxes": { "gapX": 10, "gapY": 12 }, "groupBy": "data.topic", "hulls": true } }`,
     },
     {
       id: 'tree',
@@ -343,6 +411,28 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         },
         { name: 'levelGap', type: 'number', description: 'Distance between one rank and the next.' },
         { name: 'siblingGap', type: 'number', description: 'Distance between neighbours on the same rank.' },
+        {
+          name: 'rank',
+          type: "'shortest' | 'longest'",
+          description:
+            '`longest` puts a node one rank after its slowest predecessor — the order a dependency chain needs.',
+        },
+        {
+          name: 'levelLabel',
+          type: 'string',
+          description: 'Name each rank and draw it as a region: `"Step {n}"` numbers from 1.',
+        },
+        {
+          name: 'align',
+          type: "'centre' | 'start'",
+          description: '`start` lines boxes up by their leading edge on the rank.',
+        },
+        {
+          name: 'ports',
+          type: "'spread'",
+          description:
+            "Every line leaves its source's far face and enters its target's near face, and lines sharing a face spread along it rather than meeting at one point. Pair with `curve: 'smooth'`.",
+        },
       ],
       example: `{ "type": "tree", "options": { "direction": "right", "levelGap": 200 } }`,
     },
@@ -413,8 +503,56 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           description:
             'What the zone is called; the count is appended. Default "Unconnected", and an empty string leaves it unlabelled.',
         },
+        {
+          name: 'direction',
+          type: "'down' | 'right' | 'left' | 'sides'",
+          description:
+            "Which way the trees grow. `sides` puts the root in the middle and its branches out to both sides (a mind map); a branch's `data.side` chooses.",
+        },
+        {
+          name: 'align',
+          type: "'centre' | 'start'",
+          description:
+            'Sideways trees: `start` lines boxes up by the edge nearest their parent and packs each rank to its widest box.',
+        },
+        {
+          name: 'stack',
+          type: "'leaves'",
+          description:
+            "Hang each parent's leaves in a short column beneath it rather than spreading them across — a compact org chart.",
+        },
       ],
       example: `{ "type": "forest", "options": { "spine": { "field": "data.relationshipTypeId", "value": { "$": "local.spine" } }, "sortBy": "weight", "sortDirection": "desc", "card": { "width": 180, "height": 120 } } }`,
+    },
+    {
+      id: 'matrix',
+      category: 'layout',
+      description:
+        'Each node in the row and column two of its fields name — a week and a weekday, a stage and a team — with the rows drawn as named bands and the column names above. For a graph whose places are decided by the data, where the lines between them are the point.',
+      options: [
+        {
+          name: 'rows',
+          type: '{ field: string, labels?: string[], size?: number }',
+          description: 'The field whose value is the row, and what each row is called.',
+        },
+        {
+          name: 'columns',
+          type: '{ field: string, labels?: string[], size?: number }',
+          description: 'The field whose value is the column, and what each column is called.',
+        },
+        { name: 'gap', type: 'number', description: 'Clear space between nodes stacked in one cell. Default 10.' },
+        {
+          name: 'gutter',
+          type: 'number',
+          description: 'Room left of the first column for the row names. Default 100.',
+        },
+        {
+          name: 'align',
+          type: "'centre' | 'start'",
+          description: "`start` lines each node's left edge up with its column.",
+        },
+      ],
+      example: `{ "type": "matrix", "options": { "rows": { "field": "data.week", "labels": ["Nov 16", "Nov 23"] }, "columns": { "field": "data.day", "labels": ["M", "T", "W", "T", "F", "S", "S"] } } }`,
     },
     {
       id: 'radial',
@@ -429,6 +567,11 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       description: 'Uniform grid, optionally ordered by a node data field. Honest default when edges say little.',
       options: [
         { name: 'columns', type: 'number', description: 'How many columns. Derived from the node count when omitted.' },
+        {
+          name: 'gap',
+          type: 'number',
+          description: 'Distance from one cell to the next, centre to centre. Default 140.',
+        },
         { name: 'sortBy', type: 'string', description: 'Node data field to order by.' },
       ],
       example: `{ "type": "grid", "options": { "columns": 6, "sortBy": "name" } }`,
@@ -487,7 +630,17 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           description:
             'Gather every card with no stored position in a box to the right of the placed cards, captioned with this and a count ("Not placed yet · 12"). The box is worked out from the placed cards, so it is in the same place on every visit; without it, unplaced cards are parked in the view and move with the camera. A card dragged out of the box is placed where it is dropped.',
         },
-        { name: 'unplacedColumns', type: 'number', description: 'How many cards wide that box is. Default 4.' },
+        {
+          name: 'unplacedBelow',
+          type: 'boolean',
+          description:
+            'Lay every card with no stored position out on the canvas in rows below the placed cards, level with their left edge, with no box or caption. The spot is worked out from the placed cards alone, so every reader sees the same one and nothing is written; a card moved by hand is placed where it is dropped. Ignored while `unplacedLabel` is set.',
+        },
+        {
+          name: 'unplacedColumns',
+          type: 'number',
+          description: 'How many cards wide that box, or each row of `unplacedBelow`, is. Default 4.',
+        },
       ],
       example: `{ "type": "manual", "options": { "size": { "width": 180, "height": 135 }, "unplacedLabel": "Not placed yet" } }`,
     },
@@ -725,7 +878,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'connect-nodes',
       category: 'behaviour',
       description:
-        "Drag from one node to another to connect them, emitting onEdgeCreate with both ends. Writes nothing — what a connection means is the template's decision, so it answers by creating whatever record it thinks the connection is. List it BEFORE drag-node: both claim a press on a node and the first wins. Arm it from a control the user can see rather than a modifier key, which is undiscoverable and absent on a touchscreen.",
+        "Drag from one node to another to connect them, emitting onEdgeCreate with both ends; let go on empty canvas instead to emit onEdgeDrop with the source and the world point. Writes nothing — what a connection means is the template's decision, so it answers by creating whatever record it thinks the connection is. List it BEFORE drag-node: both claim a press on a node and the first wins. Arm it from a control the user can see rather than a modifier key, which is undiscoverable and absent on a touchscreen.",
       options: [
         {
           name: 'armed',
@@ -746,14 +899,14 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       category: 'behaviour',
       description:
         "Double-click a node to emit onNodeDoubleClick, with the record it stands for resolved onto the payload. Writes nothing — what opening a node means is the template's decision. Pairs with canvas-double-click, which handles the same gesture on empty canvas; list both and exactly one fires. Do NOT list it alongside expand-on-double-click, which claims the same gesture to do something else.",
-      example: `"behaviours": ["node-double-click", "canvas-double-click", "pan-zoom", "select"]`,
+      example: `"behaviours": ["node-double-click", "canvas-double-click", "select", "pan-zoom"]`,
     },
     {
       id: 'canvas-double-click',
       category: 'behaviour',
       description:
         "Double-click empty canvas to emit onCanvasDoubleClick with the world point. Writes nothing — what gets made there is the template's decision. List it BEFORE pan-zoom, which is the background fallback. Claims only the background, so it composes with expand-on-double-click: a double-click on a node opens it, one beside a node creates.",
-      example: `"behaviours": ["canvas-double-click", "pan-zoom", "select", { "type": "drag-node", "options": { "pin": true } }]`,
+      example: `"behaviours": ["canvas-double-click", "select", { "type": "drag-node", "options": { "pin": true } }, "pan-zoom"]`,
     },
     {
       id: 'expand-on-double-click',

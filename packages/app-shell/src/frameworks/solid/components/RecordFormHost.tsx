@@ -4,7 +4,7 @@
  *
  * The same form a template can hold itself, so the component and the advanced path write the same
  * rows and call the operation with the same arguments by construction: both are the `records`
- * catalog over `entities.declared`. The draft is the pass's local state, so no store holds it, and it
+ * catalog over `recordTypes.declared`. The draft is the pass's local state, so no store holds it, and it
  * goes when the node does.
  *
  * Drawn with the enclosing template's bag rather than a host one, so the save runs under that
@@ -25,7 +25,7 @@ const RELATIONSHIP = 'Relationship';
 type Bag = {
   ops?: { core?: { createRecord?: unknown; connectRecords?: unknown } };
   /** A contract member reaches a bag as its store's accessor; a test's bag may hold the list itself. */
-  entities?: { creatable?: Kind[] | (() => Kind[] | undefined) };
+  recordTypes?: { creatable?: Kind[] | (() => Kind[] | undefined) };
 };
 
 /** One kind the space makes, and how. */
@@ -33,7 +33,7 @@ type Kind = { value: string; via: string };
 
 /** The kinds the space makes, read through the accessor the bag holds. */
 const kindsIn = (held: Bag): Kind[] => {
-  const creatable = held.entities?.creatable;
+  const creatable = held.recordTypes?.creatable;
   const kinds = typeof creatable === 'function' ? creatable() : creatable;
   return Array.isArray(kinds) ? kinds : [];
 };

@@ -26,8 +26,8 @@ export const SOCIAL_DNA_LABELS = {
   states: 'Task states',
   kinds: 'Involvement',
   topics: 'Topics',
-  models: 'Models',
-  workflows: 'Workflows',
+  models: 'Shapes',
+  workflows: 'Flows',
   policy: 'Policy',
 } as const;
 
@@ -44,7 +44,7 @@ const USES = 12;
  * name: a class another app brought has none, and the map shows it without uses.
  */
 export const VOCABULARY_OPENS: Record<string, string> = {
-  SignalType: `{ entity: entities.creatable.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: ${USES} }`,
+  SignalType: `{ entity: recordTypes.creatable.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: ${USES} }`,
   RelationshipType: `{ entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: ${USES} }`,
   TaskState: `{ entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: ${USES} }`,
   InvolvementType: `{ entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: ${USES} }`,
@@ -61,7 +61,7 @@ const classBucket = (key: keyof typeof L, entity: keyof typeof VOCABULARY_OPENS)
  * older version wrote under another IRI is still WE's). Each name once. One expression, read by this
  * map's "From other apps" bucket and by a space's tree alike, so the two cannot list different classes.
  */
-export const OTHER_APP_CLASS_NAMES = `entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name)`;
+export const OTHER_APP_CLASS_NAMES = `recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name)`;
 
 /**
  * The buckets, as an expression the vocabulary seed takes. Each definition opens into its uses (see
@@ -73,7 +73,7 @@ export const VOCABULARY_BUCKETS = `[
   ${classBucket('states', 'TaskState')},
   ${classBucket('kinds', 'InvolvementType')},
   ${classBucket('topics', 'Topic')},
-  { key: 'models', label: '${L.models}', models: entities.creatable.map(k, { name: k.value, label: k.label }) },
+  { key: 'models', label: '${L.models}', models: recordTypes.creatable.map(k, { name: k.value, label: k.label }) },
   { key: 'other', label: 'From other apps', models: ${OTHER_APP_CLASS_NAMES}.map(n, { name: n }) },
   { key: 'workflows', label: '${L.workflows}', workflows: workflows.list.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },
   { key: 'policy', label: '${L.policy}', items: spaceSettings.policy.sentences.map(s, { id: s, label: s }) }
@@ -88,8 +88,14 @@ export interface VocabularyMapOptions {
   focus?: SchemaProp;
   /** Centre `focus` and keep it centred while the map opens around it — see GraphView's `focusCentre`. */
   focusCentre?: boolean;
-  /** What pressing a node does. */
+  /** What pressing a node does. Select, light, move the focus: not open — that is the double-click. */
   onNodeClick?: SchemaProp;
+  /**
+   * What double-clicking a node does — open it. Given, the double-click is this and not the graph's
+   * default of opening or closing the node (a node's caret still does that), since one gesture
+   * cannot be both.
+   */
+  onNodeDoubleClick?: SchemaProp;
   /** Rules dimming what is not in focus — see `focusDimWhere` in `canvas.ts`. Last, so they win. */
   focusRules?: SchemaProp[];
 }
@@ -183,6 +189,9 @@ export function vocabularyMap(opts: VocabularyMapOptions = {}): SchemaNode {
           ...(opts.focus !== undefined ? { focus: opts.focus } : {}),
           ...(opts.focusCentre ? { focusCentre: true } : {}),
           ...(opts.onNodeClick !== undefined ? { onNodeClick: opts.onNodeClick } : {}),
+          ...(opts.onNodeDoubleClick !== undefined
+            ? { onNodeDoubleClick: opts.onNodeDoubleClick, behaviours: ['select', 'pan-zoom', 'node-double-click'] }
+            : {}),
           showStatus: true,
         },
       },

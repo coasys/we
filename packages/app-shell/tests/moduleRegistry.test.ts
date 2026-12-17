@@ -87,7 +87,10 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'core:joinPrompt',
       'core:leavePrompt',
       'core:safeModeBanner',
+      'core:assistantSpotlight',
       'core:sidebar',
+      // The assistant holds the right edge: before every other dock (`ASSISTANT_DOCK_ORDER`).
+      'dock:shell:assistant',
       'core:templateEditor',
       'core:chromeRail',
       'dock:editor:inspector',
@@ -534,13 +537,13 @@ describe('a module that is holding something live', () => {
 
   it('is gated on the space alone when it holds nothing', () => {
     moduleRegistry.register(mod('plain', { contributes: { slots: [chrome] } }), host);
-    expect(gateOf('plain:0')).toEqual({ $: "'plain' in spaceStore.activeModules" });
+    expect(gateOf('plain:0')).toEqual({ $: "'plain' in weApp.spaces.activeModules" });
   });
 
   it('also renders wherever its own key says it is holding something', () => {
     // A bare key now: the registry builds the `modules.<id>.<key>` path rather than the module.
     moduleRegistry.register(mod('held', { contributes: { slots: [chrome], holds: 'active' } }), host);
-    expect(gateOf('held:0')).toEqual({ $: "'held' in spaceStore.activeModules || modules.held.active" });
+    expect(gateOf('held:0')).toEqual({ $: "'held' in weApp.spaces.activeModules || modules.held.active" });
   });
 
   it('gates a panel the same way as a slot', () => {
@@ -572,7 +575,7 @@ describe('panels — the host’s half', () => {
     controls.toggle();
     expect(read(entry.edge)).toBeNull();
     // The titlebar's close goes through the host's action, since the module has no such member.
-    expect(JSON.stringify(entry.closeAction)).toContain('layoutStore.closeModulePanel');
+    expect(JSON.stringify(entry.closeAction)).toContain('weApp.layout.closeModulePanel');
   });
 
   it('honours a static bid', () => {
@@ -671,7 +674,7 @@ describe('panels — the host’s half', () => {
     // What each frame shows is registered with the panel host, beside the gated frame — see `PanelHost`.
     const json = frames.map((entry) => JSON.stringify([entry.node, panelContent(entry.id.replace(/^dock:/, ''))]));
     expect(frames.map((f) => f.id)).toEqual(['dock:twin:transcript', 'dock:twin:interpretation']);
-    expect(json[0]).toContain("layoutStore.panelSupplied['twin:transcript']");
+    expect(json[0]).toContain("weApp.layout.panelSupplied['twin:transcript']");
     expect(json[1]).toContain('"dock":"interpretation"');
     for (const entry of json) expect(entry).not.toContain("panelSupplied['twin']");
     // The module's own contents remain on the other side of the gate.

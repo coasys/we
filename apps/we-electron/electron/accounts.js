@@ -46,7 +46,7 @@
  * The container account is refused outright while it holds nested ones, because deleting it means
  * `rm -rf` on the directory they live inside — including, potentially, the account being used.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
 import { basename, join } from 'path';
 
@@ -158,13 +158,10 @@ export function holdsLauncherState(path) {
 /** The launcher's default, so an agent used by both is reachable on the same port. */
 const DEFAULT_MCP_PORT = 3001;
 
-export function createAccountRegistry({ configDir, defaultPath, defaultName = 'Main' }) {
+export function createAccountRegistry({ defaultPath, defaultName = 'Main' }) {
   /** Accounts WE creates, and the registry, both inside the container. */
   const managedRoot = join(defaultPath, CONTAINER_DIR);
   const registryPath = join(managedRoot, REGISTRY_FILE);
-  /** Where accounts used to live, before they moved into the container. Migrated on first read. */
-  const legacyRoot = join(configDir, 'agents');
-  const legacyRegistry = join(configDir, 'we-accounts.json');
 
   function read() {
     try {
@@ -214,62 +211,6 @@ export function createAccountRegistry({ configDir, defaultPath, defaultName = 'M
     return paths;
   }
 
-  /**
-   * Move accounts out of the pre-container layout, once.
-   *
-   * Their directories move rather than being re-registered in place: the point of the container is
-   * that one `mv` takes everything, which a path left behind in the app's config directory would
-   * quietly break. Registry paths are rewritten to match.
-   */
-  function migrateLegacyLayout() {
-    if (existsSync(registryPath) || !existsSync(legacyRegistry)) return;
-
-    let legacy;
-    try {
-      legacy = JSON.parse(readFileSync(legacyRegistry, 'utf8'));
-    } catch {
-      return;
-    }
-    if (!Array.isArray(legacy.accounts)) return;
-
-    mkdirSync(managedRoot, { recursive: true });
-    const moved = new Map();
-    for (const account of legacy.accounts) {
-      if (!account.path?.startsWith(legacyRoot + '/')) continue;
-      const target = join(managedRoot, account.path.slice(legacyRoot.length + 1));
-      if (!existsSync(account.path) || existsSync(target)) continue;
-      try {
-        renameSync(account.path, target);
-        moved.set(account.path, target);
-      } catch (e) {
-        // Across filesystems rename fails; leave it registered where it is rather than copying
-        // gigabytes of Holochain state. The scan still finds it via its registry path.
-        console.warn('[accounts] Could not move an account into the container:', e.message);
-      }
-    }
-
-    const rewrite = (p) => moved.get(p) ?? p;
-    write({
-      accounts: legacy.accounts.map((a) => ({ ...a, path: rewrite(a.path) })),
-      selectedPath: legacy.selectedPath ? rewrite(legacy.selectedPath) : null,
-    });
-
-    // Retire the old file, or this runs again every time the container goes away — and the
-    // container going away is the supported way to start fresh. Keying "already migrated" on the
-    // new registry existing was wrong for exactly the case the container exists to serve: wiping
-    // it deletes that registry while leaving this one, so the next boot repopulated the fresh
-    // container with the accounts that had just been deleted.
-    //
-    // Renamed rather than deleted: it is the only record of a layout we no longer write, and it
-    // costs a few KB to keep.
-    try {
-      renameSync(legacyRegistry, `${legacyRegistry}.migrated`);
-    } catch (e) {
-      console.warn('[accounts] Migrated, but could not retire the old registry:', e.message);
-    }
-    console.log(`[accounts] Migrated ${legacy.accounts.length} account(s) into ${managedRoot}`);
-  }
-
   /** The accounts stored inside the container, which the default account's directory holds. */
   function nestedAccounts() {
     try {
@@ -295,8 +236,6 @@ export function createAccountRegistry({ configDir, defaultPath, defaultName = 'M
     const accounts = listed ? state.accounts.map((a) => (a.path === path ? next : a)) : [...state.accounts, next];
     write({ ...state, accounts });
   }
-
-  migrateLegacyLayout();
 
   return {
     /**

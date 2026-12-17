@@ -6,6 +6,7 @@ import {
   BASE_TYPOGRAPHY_SPECS as BASE_TYPOGRAPHY,
   BASE_VISUAL_SPECS as BASE_VISUAL,
   bgImageLayer,
+  BLEND_MODES,
   borderParts,
   composeTransform,
   computeBgImageComposite,
@@ -25,6 +26,8 @@ import {
   resolveFontFamily,
   resolveFontWeight,
   resolveLineHeight,
+  safeClip,
+  safeFilter,
   TIER_PROP_KEYS,
   tierBagOf,
   tierQuery,
@@ -694,6 +697,7 @@ function updateCustomVars(
   setProperty(el, `${prefix}max-width`, props.maxWidth);
   setProperty(el, `${prefix}max-height`, props.maxHeight);
   setProperty(el, `${prefix}aspect-ratio`, props.aspectRatio);
+  setProperty(el, `${prefix}container-type`, props.containerUnits ? 'inline-size' : undefined);
   setProperty(el, `${prefix}position`, props.position);
   /*
     Offsets resolve space tokens, exactly as margin, padding and gap do.
@@ -801,6 +805,14 @@ function updateCustomVars(
   // `BASE_VISUAL_SPECS`, so every prefix this function writes under already declares it.
   setProperty(el, `${prefix}transform`, composeTransform(props));
   setProperty(el, `${prefix}transition`, parseTransition(props.transition));
+  // Checked as the Solid path checks them (`computeStyles`): a value that could fetch is dropped.
+  setProperty(el, `${prefix}filter`, safeFilter(props.filter));
+  setProperty(
+    el,
+    `${prefix}blend`,
+    props.blend && (BLEND_MODES as readonly string[]).includes(props.blend) ? props.blend : undefined,
+  );
+  setProperty(el, `${prefix}clip`, safeClip(props.clip));
   setProperty(el, `${prefix}cursor`, props.cursor);
   setProperty(el, `${prefix}pointer-events`, props.pointerEvents);
   setProperty(el, `${prefix}visibility`, props.visibility);
@@ -823,6 +835,7 @@ function updateCustomVars(
   setProperty(el, `${prefix}overflow-y`, props.overflowY);
   setProperty(el, `${prefix}scrollbar-width`, props.scrollbarWidth);
   setProperty(el, `${prefix}scrollbar-gutter`, props.scrollbarGutter);
+  setProperty(el, `${prefix}zoom`, props.zoom === undefined ? undefined : String(props.zoom));
 
   // Flex
   const { main, cross } = mapFlexAxes(props, props.direction ?? 'row');
@@ -856,6 +869,7 @@ function updateCustomVars(
   );
   setProperty(el, `${prefix}text-decoration`, props.textDecoration);
   setProperty(el, `${prefix}text-transform`, props.textTransform);
+  setProperty(el, `${prefix}font-stretch`, props.fontStretch);
   // Declared by the static sheet from the same spec table and, until these two lines, never written:
   // `whiteSpace` and `overflowWrap` typechecked, validated and did nothing on every primitive, while
   // the same props worked on a Column. (`font-style` is in the table too, and is not a prop — a
@@ -992,6 +1006,14 @@ const THEMED_KEYS: ThemedKey[] = [
     roleKey: 'textTransform',
     value: (p) => p.textTransform,
     explicit: (raw) => raw.textTransform !== undefined,
+  },
+  {
+    prop: 'fontStretch',
+    suffix: 'font-stretch',
+    key: 'fontStretch',
+    roleKey: 'stretch',
+    value: (p) => p.fontStretch,
+    explicit: (raw) => raw.fontStretch !== undefined,
   },
 ];
 

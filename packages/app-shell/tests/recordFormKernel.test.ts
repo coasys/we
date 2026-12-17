@@ -20,7 +20,7 @@ import {
 } from '@shared/kernels/recordForm';
 import { describe, expect, it } from 'vitest';
 
-/** A declaration as `entities.declared` lists one, with only what each case needs said. */
+/** A declaration as `recordTypes.declared` lists one, with only what each case needs said. */
 const declare = (row: Partial<FormDeclaration> & Pick<FormDeclaration, 'name' | 'fields'>): FormDeclaration => ({
   source: 'core',
   label: row.name,

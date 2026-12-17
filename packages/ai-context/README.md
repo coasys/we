@@ -13,8 +13,9 @@ Generates WE's AI/schema reference from the code itself — the package behind t
 | `packages/ai-context/context.json`                                        | Structured form of the same reference                  |
 | `packages/schema-system/shared/src/generated/` and `conformance/catalog/` | The schema validator's and renderer's component facts  |
 
-All of them are tracked; CI regenerates them in `pnpm build` and fails on a dirty tree, so changing
-an input without committing the regenerated output fails the build.
+`schemaContext.ts` and `context.json` are gitignored build outputs:
+`pnpm build` writes them and nothing is committed. The rest are tracked; CI regenerates them in `pnpm build` and
+fails on a dirty tree, so changing an input without committing the regenerated output fails the build.
 
 ```bash
 pnpm --filter @we/ai-context generate-context   # regenerate everything
@@ -47,13 +48,17 @@ no `CLAUDE.md` is in the working folder or above it.
 reference cannot silently drift from the code:
 
 - `cem.ts` — primitives + props from the Custom Elements Manifest
-- `typescript.ts` — Solid component props via ts-morph (function declarations
-  with a `@superclass` JSDoc tag)
+- `typescript.ts` — Solid component props via ts-morph (exported
+  functions whose first parameter is a `*Props` type; a `@superclass` JSDoc tag
+  leaves out the props inherited from it)
 - `appShell.ts` — the store surface (every expression- or `$invoke`-reachable
   member) parsed from the store interfaces; its header records why this is
   derived rather than hand-listed
 - `entities.ts` / `tokens.ts` / `plugins.ts` — entity models, design tokens,
   and component plugin registries (GraphView's seeds/expanders/layouts)
+- `modules.ts` — what a schema may name of each module the seed ships
+- `foreignElements.ts` — the custom elements the seed allows from other
+  libraries, read from each library's manifest
 
 **Fragments** (`src/fragments/`) are the hand-written halves: the
 architecture orientation, schema structure and operator prose, store member
@@ -98,7 +103,7 @@ the evidence out with the archaeology.
   then regenerate here.
 - Schema semantics, rules, patterns → the matching fragment, then regenerate.
 
-The runtime side: `@we/agent-tools` dynamically imports this package for the
-AI editor's context (`src/templates/aiInfra.ts`), and the validator
-consumes `contextData.ts` — so this package is a runtime dependency, not just
-tooling.
+The runtime side: `@we/agent-tools` dynamically imports this package for the AI
+editor's context (`packages/agent-tools/src/records/template/aiInfra.ts`), so it
+is a runtime dependency there, not just tooling. The validator does not depend
+on it: the component facts it reads are written into `@we/schema-shared`.

@@ -1,0 +1,110 @@
+[
+  {
+    "file": "tale-desktop.webp",
+    "route": "/tale",
+    "page": "The tale",
+    "device": "desktop",
+    "theme": "arkhive-paper",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "today-desktop.webp",
+    "route": "/today",
+    "page": "Today",
+    "device": "desktop",
+    "theme": "arkhive-paper",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "zome-desktop.webp",
+    "route": "/zome?id=ark-z-canal-hour",
+    "page": "A zome",
+    "device": "desktop",
+    "theme": "arkhive-paper",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "mementer-desktop.webp",
+    "route": "/mementer",
+    "page": "Mementer",
+    "device": "desktop",
+    "theme": "arkhive-paper",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "mine-desktop.webp",
+    "route": "/mine",
+    "page": "Mine",
+    "device": "desktop",
+    "theme": "arkhive-paper",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "card-desktop.webp",
+    "route": "/card?id=ark-card-RG-01",
+    "page": "A card",
+    "device": "desktop",
+    "theme": "arkhive-paper",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "tale-mobile.webp",
+    "route": "/tale",
+    "page": "The tale",
+    "device": "mobile",
+    "theme": "arkhive-paper",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "today-mobile.webp",
+    "route": "/today",
+    "page": "Today",
+    "device": "mobile",
+    "theme": "arkhive-paper",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "zome-mobile.webp",
+    "route": "/zome?id=ark-z-canal-hour",
+    "page": "A zome",
+    "device": "mobile",
+    "theme": "arkhive-paper",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "mementer-mobile.webp",
+    "route": "/mementer",
+    "page": "Mementer",
+    "device": "mobile",
+    "theme": "arkhive-paper",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "mine-mobile.webp",
+    "route": "/mine",
+    "page": "Mine",
+    "device": "mobile",
+    "theme": "arkhive-paper",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "card-mobile.webp",
+    "route": "/card?id=ark-card-RG-01",
+    "page": "A card",
+    "device": "mobile",
+    "theme": "arkhive-paper",
+    "width": 390,
+    "height": 844
+  }
+]

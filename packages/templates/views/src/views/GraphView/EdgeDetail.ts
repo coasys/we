@@ -212,20 +212,21 @@ const editing: SchemaNode = {
                     // Nothing about a label is locally judgeable beyond its presence.
                     disabled: { $: '!local.draftLabel' },
                     onClick: {
-                      $invoke: 'record.update',
+                      // The host brings the connection's key in line with the new label.
+                      $invoke: 'ops.core.editRecord',
                       args: [
-                        'Relationship',
-                        { $: 'link.id' },
                         {
-                          label: { $: 'local.draftLabel' },
-                          description: { $: 'local.draftDescription' },
-                          relationshipTypeId: { $: 'local.draftKind' },
+                          entity: 'Relationship',
+                          id: { $: 'link.id' },
+                          fields: {
+                            label: { $: 'local.draftLabel' },
+                            description: { $: 'local.draftDescription' },
+                            relationshipTypeId: { $: 'local.draftKind' },
+                          },
                         },
                       ],
                       // The graph re-reads, so the line's label and its colour change with it.
                       onSuccess: [
-                        // The key quotes the label, and the next interpretation pass reads the claim from it.
-                        { $invoke: 'recordStore.rekeyConnection', args: [{ $: 'link.id' }] },
                         { $setLocal: 'editOpen', value: false },
                         { $setLocal: 'revision', value: { $: 'local.revision + 1' } },
                       ],

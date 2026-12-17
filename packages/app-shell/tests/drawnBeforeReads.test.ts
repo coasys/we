@@ -249,9 +249,9 @@ describe('drawn before any read answers', () => {
       operations: testOperations,
       runOp: operationRunner(testOperations),
     };
-    const kinds = createRecordKinds({ ...context, shapeStore: { spaceShapes: () => [], shapesLoaded: () => true } });
+    const kinds = createRecordKinds({ ...context, shapeStore: { spaceDefined: () => [], shapesLoaded: () => true } });
     const connections = createRecordConnections({ ...context, kinds });
-    const canvas = createRecordCanvas({ ...context, connections, contentHome: (c) => c });
+    const canvas = createRecordCanvas({ ...context, connections, kinds, contentHome: (c) => c });
     await canvas.writePlacement(CANVAS, one.id, 'TaskBlock', 10, 10);
 
     // The canvas's reads: its placements with their cards, and the lines from the cards it draws.

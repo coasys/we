@@ -5,21 +5,31 @@
  * than restated — plus the rows a seeded backend should answer with. Nothing here describes layout;
  * the assertions live beside the cases, so one scenario can be measured several ways.
  */
+import { bundlePieces } from '@shared/bundles/bundlePieces';
+import { defaultSocialDna, socialDnaEntry, socialDnaList } from '@shared/bundles/socialDna';
 import { resolveParts } from '@shared/registries/moduleParts';
+import { provenanceOf } from '@shared/stores/BundleStore';
+import { ToastContainer, toastService } from '@we/components/solid';
+import { type CaptureItem, createCaptureStore, indexedDbStorage } from '@we/module-capture';
 import { feedView } from '@we/module-feed';
-import { transcriptLines } from '@we/module-transcribe';
+import { GRAPH_LIBRARY_PARTS } from '@we/module-graph';
+import { markAction, markState, memberKind } from '@we/module-shared';
+import { createTranscribeStore, interpretationTargets, transcriptLines } from '@we/module-transcribe';
+import { LIBRARY_PARTS, ringChart, sampleActivity, sampleRoadmap, sampleTimeline, seasonsWheel } from '@we/module-vis';
 import {
+  cardFace,
   cardShell,
   lineComposer,
   panelScroll,
   railGroup,
   railItem,
   railShell,
+  stampFrame,
   timeline,
   timelineMoreAt,
   timelineOrder,
 } from '@we/schema-kit';
-import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import type { SchemaNode, SchemaProp, TemplateSchema } from '@we/schema-shared';
 import { expandViewSlots } from '@we/schema-shared';
 import {
   discussionSection,
@@ -31,6 +41,7 @@ import {
   treeRow,
 } from '@we/template-kit';
 import {
+  assistantHeader,
   bootScreen,
   bundlePrompt,
   createSpaceModal,
@@ -50,16 +61,31 @@ import {
   themeSides,
   withThemeSide,
 } from '@we/themes/presets';
-import { createSignal } from 'solid-js';
+import { createComponent, createSignal } from 'solid-js';
+import { render } from 'solid-js/web';
 
 import coasysBundle from '../../../../bundles/coasys.bundle.json';
 import fieldGuideBundle from '../../../../bundles/field-guide.bundle.json';
+import projectManagementBundle from '../../../../bundles/project-management.bundle.json';
 import toolLibraryBundle from '../../../../bundles/tool-library.bundle.json';
 // By path: the app shell does not depend on `@we/messages`, and a scenario only needs its reader.
 import { lineContent } from '../../../module-system/messages/src/index.ts';
 import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
+import { callCanvasPane, callEditing, canvasPane } from '../../../templates/cartridges/src/coasys/space/canvas.ts';
 import { treeSection } from '../../../templates/cartridges/src/coasys/space/tree.ts';
-import { callBarAside, spaceRoutes } from '../../../templates/cartridges/src/coasys/space/views.ts';
+import {
+  callBarAside,
+  callPage,
+  PANES_STATE,
+  spaceRoutes,
+} from '../../../templates/cartridges/src/coasys/space/views.ts';
+import {
+  circumpunct,
+  holdingGlyph,
+  keyGlyph,
+  makerSeal,
+  standingGlyph,
+} from '../../../templates/cartridges/src/examples/arkhive/marks.ts';
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
 import { executorSettings, executorSettingsLocalState } from '../../../templates/shell/src/RuntimeSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
@@ -86,6 +112,8 @@ export interface Scenario {
    * the app does, for a tree that places one of WE's own parts (`HostPartBody`).
    */
   registry?: 'chrome';
+  /** Lends the page's bag over the scenario's stores, for a tree that draws a template small (`TemplatePreview`). */
+  pageBag?: boolean;
   /**
    * The app's own stores, for a component that reads them through `useStore` rather than the template
    * bag: the graph view, which reaches for datasets, layout and records as the app composes them.
@@ -349,6 +377,44 @@ const richTooltip = (): Scenario => ({
                 ],
               },
             ],
+          },
+        ],
+      },
+    ],
+  },
+  tables: {},
+});
+
+/**
+ * Hints inside a lane drawn with CSS `zoom`, as the Coasys sidebar is (77%). The triggers sit well
+ * away from the page's origin (and clear of its edge, which would shift a bubble), because the
+ * fault grew with the distance: a bubble was placed at
+ * `zoom` times where it was asked to go.
+ */
+const zoomedTooltip = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { width: '100%', height: '400px', zoom: '0.77', px: '40cqw', py: '300', gap: '1200' },
+    children: [
+      {
+        type: 'Row',
+        props: { height: '200px', align: 'center' },
+        children: [
+          {
+            type: 'we-tooltip',
+            props: { content: 'Space settings', placement: 'bottom', open: true },
+            children: [{ type: 'we-button', props: { variant: 'ghost', label: 'settings' }, children: ['Settings'] }],
+          },
+        ],
+      },
+      {
+        type: 'Row',
+        props: { height: '200px', align: 'center' },
+        children: [
+          {
+            type: 'we-tooltip',
+            props: { content: 'Edit Social DNA', placement: 'top', open: true },
+            children: [{ type: 'we-button', props: { variant: 'ghost', label: 'dna' }, children: ['DNA'] }],
           },
         ],
       },
@@ -822,6 +888,600 @@ const squareLoading = (): Scenario => ({
  * a shadow root, and it is what showed the document's rule never reached one. Two live dots, so the
  * case can see two copies move in step; two badges, the size a bar draws and the size the tree does.
  */
+/** Gradient buttons, an icon alone and with a label, the label over the gradient (`gradientButtonsLook`). */
+const gradientButtons = (): Scenario => ({
+  node: {
+    type: 'Row',
+    props: { gap: '400', p: '400', ay: 'center' },
+    children: [
+      {
+        type: 'we-button',
+        props: { id: 'mic', gradient: true, square: true, size: 'sm', r: 'full' },
+        children: [{ type: 'we-icon', props: { name: 'microphone', size: 'sm' } }],
+      },
+      {
+        type: 'we-button',
+        props: { id: 'labelled', gradient: true },
+        children: [{ type: 'we-icon', props: { name: 'sparkle', size: 'sm' } }, 'Create'],
+      },
+      { type: 'we-button', props: { id: 'plain' }, children: ['Plain'] },
+    ],
+  },
+  tables: {},
+});
+
+/**
+ * Arkhive's cards on the kit's card face, with its marks: a spread and a stack of the same deck, for
+ * the side-by-side against the design. A provisional paper-and-ink theme until the example's own.
+ */
+const ARKHIVE_PAPER: ThemeOverrides = {
+  polarity: 'light',
+  roles: {
+    page: '#eef0ea',
+    chrome: '#eef0ea',
+    surface: '#eef0ea',
+    surfaceSunken: '#e1ddc8',
+    text: '#000000',
+    textMuted: '#5f615a',
+    border: '#000000',
+    accent: '#0078bf',
+    onAccent: '#ffffff',
+  },
+};
+
+const PHOTO =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 85"><rect width="60" height="85" fill="#4fc214"/><circle cx="30" cy="42" r="18" fill="none" stroke="#000" stroke-width="2.5"/><circle cx="30" cy="42" r="1.6"/></svg>',
+  );
+
+interface ArkhiveCardRow {
+  id: string;
+  title: string;
+  kind: string;
+  words?: string;
+  face?: string;
+  maker: string;
+  standing: string;
+  unread?: boolean;
+  locked?: boolean;
+  answers?: { kind: string; words: string; maker: string; answers?: { kind: string; words: string; maker: string } };
+}
+
+const ARKHIVE_CARDS: ArkhiveCardRow[] = [
+  {
+    id: 'z1',
+    title: 'Something to keep, number 6.',
+    kind: 'text',
+    words: 'Something to keep, number 6.',
+    maker: 'Mira',
+    standing: 'intale',
+  },
+  {
+    id: 'z2',
+    title: 'Kiez meeting at the Hearth, first evening of the year',
+    kind: 'voice',
+    maker: 'Jonas',
+    standing: 'draft',
+  },
+  {
+    id: 'z3',
+    title: 'And we answered from the roof.',
+    kind: 'text',
+    words: 'And we answered from the roof.',
+    maker: 'Ana',
+    standing: 'intale',
+    unread: true,
+    answers: {
+      kind: 'text',
+      words: 'We heard it from the other side of the street.',
+      maker: 'Jonas',
+      answers: { kind: 'text', words: 'The lamps went out.', maker: 'Mira' },
+    },
+  },
+  { id: 'z4', title: 'Voices in the stairwell, nobody asked yet', kind: 'voice', maker: 'Ana', standing: 'offered' },
+  {
+    id: 'z5',
+    title: 'The garden on Kastanienallee, first frost',
+    kind: 'image',
+    face: PHOTO,
+    maker: 'Teodor',
+    standing: 'intale',
+  },
+  {
+    id: 'z6',
+    title: 'Under the TV tower, a busker with a cello',
+    kind: 'video',
+    maker: 'Mira',
+    standing: 'locked',
+    locked: true,
+  },
+];
+
+/** A card drawn from the row bound as `zome`, with its stamp nested to `depth`. */
+const arkhiveCard = (record: string, depth: number, mini = false): SchemaNode =>
+  cardFace({
+    mini,
+    faceDown: mini ? undefined : { $: `${record}.locked == true` },
+    back: circumpunct({ width: '30%', opacity: 0.4 }),
+    face: {
+      type: '$if',
+      props: {
+        condition: { $: `${record}.face` },
+        then: {
+          type: 'we-image',
+          props: { src: { $: `${record}.face` }, width: '100%', height: '100%', fit: 'cover' },
+        },
+        else: {
+          type: '$if',
+          props: {
+            condition: { $: `${record}.kind == 'text'` },
+            then: {
+              type: 'Column',
+              props: {
+                position: 'absolute',
+                top: '0',
+                right: '0',
+                bottom: '0',
+                left: '0',
+                pt: '12cqw',
+                px: '10cqw',
+                pb: '26cqw',
+              },
+              children: [
+                {
+                  type: 'we-text',
+                  props: { fontSize: '8.4cqw', fontWeight: '500', lineHeight: '1.34' },
+                  children: [{ $: `${record}.words` }],
+                },
+              ],
+            },
+            else: {
+              type: 'Column',
+              props: { position: 'absolute', top: '0', right: '0', bottom: '0', left: '0', ax: 'center', ay: 'center' },
+              children: [circumpunct({ width: '44%', opacity: 0.85 })],
+            },
+          },
+        },
+      },
+    },
+    topLeft: standingGlyph(`${record}.standing`),
+    topLeftWhen: { $: `${record}.standing != 'intale'` },
+    topRight: holdingGlyph(`${record}.kind`),
+    unread: mini ? undefined : { $: `${record}.unread == true` },
+    bottomLeft: makerSeal(`${record}.maker`),
+    bottomRight:
+      depth > 0
+        ? {
+            type: '$if',
+            props: {
+              condition: { $: `${record}.answers` },
+              then: stampFrame(arkhiveCard(`${record}.answers`, depth - 1, true)),
+              else: {
+                type: '$if',
+                props: {
+                  condition: { $: `${record}.locked == true` },
+                  then: {
+                    type: 'Column',
+                    props: {
+                      aspectRatio: '1 / 1.4142',
+                      border: 'max(1px, 0.65cqw) solid',
+                      borderColor: 'text',
+                      bg: 'surface',
+                      ax: 'center',
+                      ay: 'center',
+                    },
+                    children: [keyGlyph()],
+                  },
+                },
+              },
+            },
+          }
+        : undefined,
+  });
+
+const arkhiveCaption: SchemaNode = {
+  type: 'Column',
+  props: { gap: '50', pt: '200' },
+  children: [
+    {
+      type: 'we-text',
+      props: { fontSize: '15px', fontWeight: '700', lineHeight: '1.25' },
+      children: [{ $: 'zome.title' }],
+    },
+    {
+      type: 'we-text',
+      props: { fontSize: '13px', color: 'text-muted' },
+      children: ['13 December 2026 · ', { $: "zome.kind == 'text' ? 'words' : '0:02'" }],
+    },
+  ],
+};
+
+const arkhiveDeck = (view: 'spread' | 'stack', id: string): SchemaNode => ({
+  type: 'Deck',
+  props: {
+    id,
+    view,
+    showViewToggle: false,
+    minItemWidth: '150px',
+    gap: '500',
+    endText: "That's everything of yours, so far.",
+    label: 'Your zomes',
+  },
+  children: [
+    {
+      type: '$each',
+      props: { items: ARKHIVE_CARDS as unknown as SchemaProp, as: 'zome' },
+      children: [
+        { type: 'Column', props: { class: 'arkhive-card' }, children: [arkhiveCard('zome', 3), arkhiveCaption] },
+      ],
+    },
+  ],
+});
+
+/**
+ * The chart engine's check cases and parts, side by side: a seasons wheel with a node in its centre,
+ * a year dial (spans of the circle, a hand at now, another chart nested in the middle), activity,
+ * an events timeline on a clock and a roadmap. `WE_BROWSER_SHOTS` photographs them.
+ */
+const visBox = (id: string, height: string, child: SchemaNode, width = '100%'): SchemaNode => ({
+  type: 'Column',
+  props: { id, width, height, bg: 'surface', p: '300', radius: 'md' },
+  children: [child],
+});
+const visCharts = (): Scenario => {
+  const dial = ringChart({
+    rings: [
+      {
+        name: 'terms',
+        data: [
+          { term: 'Winter', from: '2026-01-05', to: '2026-03-27' },
+          { term: 'Spring', from: '2026-04-13', to: '2026-07-10' },
+          { term: 'Autumn', from: '2026-09-01', to: '2026-12-18' },
+        ],
+        field: 'from',
+        to: 'to',
+        domain: ['2026-01-01', '2027-01-01'],
+        inner: '74%',
+        outer: '100%',
+        color: { field: 'term', range: ['blue', 'green', 'orange'] },
+        label: 'term',
+      },
+    ],
+    centre: activityRing,
+  });
+  const dialSpec = (dial.props as { spec: { layer?: unknown[] } }).spec;
+  dialSpec.layer = [
+    ...(dialSpec.layer ?? []),
+    {
+      name: 'hand',
+      data: [{}],
+      transform: [{ calculate: 'now', as: 'at' }],
+      mark: {
+        type: 'rule',
+        color: 'danger',
+        strokeWidth: 2,
+        innerRadius: '70%',
+        outerRadius: '104%',
+        decorative: true,
+      },
+      encoding: { theta: { field: 'at', type: 'temporal', scale: { domain: ['2026-01-01', '2027-01-01'] } } },
+    },
+  ];
+  return {
+    node: {
+      type: 'Column',
+      props: { gap: '400', p: '400', bg: 'page', maxWidth: '900px' },
+      children: [
+        {
+          type: 'Row',
+          props: { gap: '400' },
+          children: [visBox('vis-wheel', '380px', seasonsWheel, '380px'), visBox('vis-dial', '380px', dial, '380px')],
+        },
+        visBox('vis-activity', '260px', sampleActivity),
+        visBox('vis-timeline', '220px', sampleTimeline),
+        visBox('vis-roadmap', '280px', sampleRoadmap),
+      ],
+    },
+    tables: {},
+  };
+};
+/**
+ * The chart library's sixteen parts, each in its card, under the light theme (`scale` 0) or the dark
+ * one (1) — the side-by-side against the hand-built targets. Each card carries `vis-<part>` as its id.
+ */
+const visLibrary = (index = 0): Scenario => ({
+  node: {
+    type: 'Column',
+    theme: THEME_PRESETS[index === 1 ? 'dark' : 'light'].parameters,
+    props: { bg: 'page', p: '500', gap: '500', ax: 'start' },
+    children: Object.entries(LIBRARY_PARTS).map(([id, part]) => ({
+      type: 'Column',
+      props: { id: `vis-${id}`, ax: 'start' },
+      children: [part.node],
+    })),
+  },
+  tables: {},
+});
+
+/**
+ * The graph library's parts, each in its card, under the light theme (`scale` 0) or the dark one (1) —
+ * the side-by-side against the hand-built targets. Each card carries `graph-<part>` as its id.
+ */
+/** A part's tree with its graphs drawn by the host-free view — see `PlainGraphView` in the entry. */
+const plainGraphs = (node: SchemaNode): SchemaNode => ({
+  ...node,
+  ...(node.type === 'GraphView' ? { type: 'PlainGraphView' } : {}),
+  ...(Array.isArray(node.children)
+    ? {
+        children: (node.children as SchemaNode[]).map((child) =>
+          typeof child === 'object' && child !== null ? plainGraphs(child) : child,
+        ),
+      }
+    : {}),
+});
+
+const graphLibrary = (index = 0): Scenario => ({
+  node: {
+    type: 'Column',
+    theme: THEME_PRESETS[index === 1 ? 'dark' : 'light'].parameters,
+    props: { bg: 'page', p: '500', gap: '500', ax: 'start' },
+    children: Object.entries(GRAPH_LIBRARY_PARTS).map(([id, part]) => ({
+      type: 'Column',
+      props: { id: `graph-${id}`, ax: 'start' },
+      children: [plainGraphs(part.node)],
+    })),
+  },
+  tables: {},
+});
+
+/** The dial's centre: a pie of where the week went, itself a chart. */
+const activityRing: SchemaNode = ringChart({
+  rings: [
+    {
+      name: 'week',
+      data: [
+        { what: 'Making', hours: 18 },
+        { what: 'Meeting', hours: 9 },
+        { what: 'Reading', hours: 6 },
+      ],
+      field: 'what',
+      value: 'hours',
+      inner: '45%',
+      outer: '100%',
+      color: { field: 'what', range: ['accent', 'purple', 'teal'] },
+    },
+  ],
+});
+
+const arkhiveCards = (): Scenario => ({
+  node: {
+    type: 'Column',
+    theme: ARKHIVE_PAPER,
+    props: { gap: '800', p: '600', bg: 'page', maxWidth: '760px' },
+    children: [arkhiveDeck('spread', 'spread'), arkhiveDeck('stack', 'stack')],
+  },
+  tables: {},
+});
+
+/*
+  The capture bar over the capture module's real store, in a real browser: MediaRecorder on Chrome's
+  fake microphone, the outbox in IndexedDB, the template's events through the space bag's gesture gate.
+  Only the backend is stubbed — a file store that hands back a data URI and a record writer that
+  writes down what it was asked — each into a page global the case reads.
+*/
+function captureStore() {
+  // A database of its own per mount, so no run reads back another's drafts.
+  const CAPTURE_DB = `we-capture-harness-${Date.now()}`;
+  const g = globalThis as unknown as { __captureRecords: unknown[]; __captureFiles: unknown[] };
+  g.__captureRecords = [];
+  g.__captureFiles = [];
+  const deps = (kernels: Record<string, unknown>) => ({
+    signal: <T>(value: T) => {
+      const [read, write] = createSignal<T>(value, { equals: false });
+      return [read, (next: T) => write(() => next)] as const;
+    },
+    state: markState,
+    action: markAction,
+    onDispose: () => {},
+    settings: () => ({}),
+    selfIds: () => [],
+    datasetUri: () => 'harness-space',
+    kernels,
+  });
+  const kernels = {
+    media: navigator.mediaDevices,
+    files: {
+      store: async (file: { dataBase64: string; mimeType: string; name?: string }) => {
+        g.__captureFiles.push({ mimeType: file.mimeType, name: file.name, bytes: atob(file.dataBase64).length });
+        return `data:${file.mimeType};base64,${file.dataBase64}`;
+      },
+      fetch: async () => null,
+    },
+    records: {
+      create: async (entity: string, fields: Record<string, unknown>, options: unknown) => {
+        const url = Object.values(fields).find((v) => typeof v === 'string' && v.startsWith('data:')) as
+          string | undefined;
+        g.__captureRecords.push({
+          entity,
+          fields: Object.keys(fields).sort(),
+          mime: url?.slice(5, url.indexOf(';')),
+          options,
+        });
+        return `rec-${g.__captureRecords.length}`;
+      },
+      update: async () => {},
+    },
+  };
+  const store = createCaptureStore(deps(kernels) as never, { storage: indexedDbStorage(CAPTURE_DB) ?? undefined });
+  // A second store over the same IndexedDB: what the next page load would read back.
+  (globalThis as unknown as { __captureReopen: () => Promise<unknown[]> }).__captureReopen = async () => {
+    const again = createCaptureStore(deps({}) as never, {
+      storage: indexedDbStorage(CAPTURE_DB) ?? undefined,
+      online: () => false,
+    });
+    await again.ready;
+    return again
+      .items()
+      .map((i: CaptureItem) => ({ kind: i.kind, status: i.status, size: i.size, durationMs: i.durationMs }));
+  };
+  return store;
+}
+
+const PARENT = { parent: { id: 'thread-1', relation: 'children' } };
+
+/*
+  The interpretation panel's chips over the transcribe module's real store, with a host that answers
+  the way the app's does: a press shows at once, and the write lands a moment later with the list
+  read back whole. Only the host is stood in for — the list, the optimistic change and the late
+  landing — so what the case sees is the store's rows, the schema's grouping and the renderer's
+  keeping of a chip.
+*/
+const INTERPRET_OFFERED = ['TaskBlock', 'EventBlock', 'NoteBlock', 'Sighting', 'Species'];
+const INTERPRET_BUNDLES = [
+  { id: 'field-guide', name: 'Field Guide', icon: 'binoculars', shapes: ['Sighting', 'Species'] },
+  { id: 'events', name: 'Events', icon: 'calendar', shapes: ['EventBlock'] },
+];
+
+function interpretTargetsScenario(): Scenario {
+  const [on, setOn] = createSignal<readonly string[]>(['TaskBlock', 'Sighting']);
+  const interpretation = {
+    available: () => true,
+    targetsLoaded: () => true,
+    targets: () => INTERPRET_OFFERED.map((entity) => ({ entity, selected: on().includes(entity) })),
+    setTarget: async (_collection: string, entity: string | readonly string[], want: boolean) => {
+      const names = typeof entity === 'string' ? [entity] : [...entity];
+      // Shown at once, each press on the one before it, as the host does.
+      setOn((now) =>
+        want ? [...now, ...names.filter((n) => !now.includes(n))] : now.filter((n) => !names.includes(n)),
+      );
+      // The write lands later and the list is read back whole.
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      setOn((now) => [...now]);
+    },
+  };
+  const store = createTranscribeStore({
+    signal: <T>(value: T) => {
+      const [read, write] = createSignal<T>(value, { equals: false });
+      return [read, (next: T) => write(() => next)] as const;
+    },
+    effect: () => {},
+    state: markState,
+    action: markAction,
+    onDispose: () => {},
+    settings: () => ({}),
+    selfId: () => 'did:me',
+    selfIds: () => ['did:me'],
+    notify: () => {},
+    datasetUri: () => 'harness-space',
+    kernels: {
+      media: { input: () => null },
+      presence: { peers: () => [], setActivity: () => {}, clearActivity: () => {} },
+      records: {},
+      interpretation,
+    },
+  } as never);
+  // As the template bag draws a store: a state member reads as its value, an action stays callable.
+  const bagged: Record<string, unknown> = {};
+  for (const [key, member] of Object.entries(store as Record<string, unknown>))
+    if (memberKind(member) === 'state')
+      Object.defineProperty(bagged, key, { enumerable: true, get: () => (member as () => unknown)() });
+    else bagged[key] = member;
+  return {
+    node: { type: 'Column', props: { p: '400', bg: 'page', maxWidth: '420px' }, children: [interpretationTargets] },
+    tables: {},
+    stores: {
+      modules: { transcribe: bagged },
+      spaceStore: { mutedDids: [], currentSpace: { id: 'space-1', root: 'col-1' }, members: [] },
+      policyStore: { canAdministerCurrentSpace: true },
+      bundleStore: { installed: INTERPRET_BUNDLES },
+    },
+  };
+}
+
+const captureBarScenario = (): Scenario => ({
+  node: {
+    type: 'Column',
+    // Arkhive's paper, for the side-by-side against its bar.
+    theme: ARKHIVE_PAPER,
+    $localState: { said: { type: 'string', initial: '' } },
+    props: { gap: '400', p: '400', bg: 'page', minHeight: '420px', ax: 'stretch', ay: 'end' },
+    children: [
+      {
+        type: '$each',
+        props: { items: { $: 'modules.capture.items' }, as: 'row' },
+        children: [
+          {
+            type: 'Column',
+            props: { class: 'capture-row' },
+            children: [{ type: 'we-text', children: [{ $: "row.kind + ' ' + row.status" }] }],
+          },
+        ],
+      },
+      {
+        type: 'Column',
+        props: { class: 'capture-said' },
+        children: [{ type: 'we-text', children: [{ $: 'local.said' }] }],
+      },
+      {
+        type: 'CaptureBar',
+        props: {
+          placeholder: 'Write, or hold to speak',
+          momentMs: 3000,
+          recording: { $: 'modules.capture.recording' },
+          locked: { $: 'modules.capture.locked' },
+          elapsedMs: { $: 'modules.capture.elapsedMs' },
+          levels: { $: 'modules.capture.levels' },
+          notice: { $: 'modules.capture.error' },
+          onVoiceStart: { $invoke: 'modules.capture.start', args: [{ momentMs: 3000, submit: PARENT }] },
+          onVoiceLock: { $invoke: 'modules.capture.lock' },
+          onVoiceSend: { $invoke: 'modules.capture.send' },
+          onVoiceCancel: { $invoke: 'modules.capture.cancel' },
+          onFiles: { $invoke: 'modules.capture.attach', args: [{ $: 'event' }, { submit: PARENT }] },
+          onWords: { $setLocal: 'said', value: { $: 'event.text' } },
+        },
+        // A leading control, as Arkhive's Ask switch is: the bar draws it before the paperclip.
+        children: [{ type: 'we-button', props: { variant: 'ghost', size: 'sm' }, children: ['Ask'] }],
+      },
+    ],
+  },
+  tables: {},
+  bag: 'space',
+  stores: { modules: { capture: captureStore() } },
+});
+
+/*
+  The same bar in three places that are not Arkhive: a chat composer that takes voice notes, a
+  field-notes logger that takes only photos, and a comment box that forbids media. Nothing is wired —
+  the case is about what each one offers.
+*/
+const captureBarUses = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { gap: '600', p: '400', bg: 'page' },
+    children: [
+      {
+        type: 'Column',
+        props: { class: 'use-chat' },
+        children: [
+          { type: 'CaptureBar', props: { placeholder: 'Message', kinds: ['text', 'voice', 'photo', 'file'] } },
+        ],
+      },
+      {
+        type: 'Column',
+        props: { class: 'use-field' },
+        children: [{ type: 'CaptureBar', props: { kinds: ['photo'] } }],
+      },
+      {
+        type: 'Column',
+        props: { class: 'use-comment' },
+        children: [{ type: 'CaptureBar', props: { kinds: ['text'], placeholder: 'Add a comment' } }],
+      },
+    ],
+  },
+  tables: {},
+});
+
 const animatedIcons = (): Scenario => ({
   node: {
     type: 'Column',
@@ -1818,12 +2478,20 @@ const bundleInstallPrompt = (): Scenario => ({
         author: 'Levels Naturalists',
         fileName: 'field-guide.bundle.json',
         updates: '',
+        // The host's own sentence, as the store writes it for an unsigned file.
+        provenance: provenanceOf({
+          fileName: 'field-guide.bundle.json',
+          author: 'Levels Naturalists',
+          updates: '',
+          check: { level: 'unverified' } as never,
+          newAuthor: false,
+        }),
         adds: [
           'Its own app, “Field Guide” — the chrome around every space',
           '3 sections: “Species”, “Sightings”, “Map”',
         ],
         capabilities: ['Read and write the content of this space'],
-        blocked: ['runtimeStore.trustAgent'],
+        blocked: ['weApp.runtime.trustAgent'],
         modulesToTurnOn: ['Polls'],
         modulesNotInBuild: ['globe'],
         recordTypes: ['Species', 'Sighting'],
@@ -1871,10 +2539,22 @@ const bundleUpdatePrompt =
  * The safe-mode banner after an app did not finish loading, with another app to leave into. Which way
  * out was taken is marked on the body.
  */
+/** The social DNA registry the deployment ships, as the create dialog and the space settings read it. */
+const socialDnaFor = (() => {
+  const facts = {
+    app: { source: { bundle: 'coasys', version: '1', piece: 'app' } },
+    builtIn: [coasysBundle, projectManagementBundle].map((bundle) => bundlePieces(bundle as never)),
+    seed: undefined,
+  };
+  const all = socialDnaList(facts);
+  return { list: all.map(socialDnaEntry), defaults: defaultSocialDna(facts, all) };
+})();
+
 /**
  * The create-space modal on a deployment that can share a space both ways, listed as the AD4M
  * backend lists them: the server link language with AD4M's two link servers first, then
- * peer-to-peer. The sharing option and server `createSpace` was given are marked on the body.
+ * peer-to-peer. The sharing option and server `createSpace` was given are marked on the body, with the
+ * social DNA ids it was given.
  */
 const createSpaceShared = (): Scenario => ({
   node: createSpaceModal as SchemaNode,
@@ -1891,32 +2571,70 @@ const createSpaceShared = (): Scenario => ({
         { id: 'Qm-p2p', name: 'perspective-diff-sync', kind: 'peer-to-peer' },
       ]),
       defaultSharing: 'Qm-server',
-      starterChoices: [
-        {
-          id: 'coasys-default',
-          name: "Coasys's starter kit",
-          description: 'Social DNA, a canvas and a task board. You can change any of it later.',
-          icon: 'dna',
-          includes: '1 reaction · 3 task states · 5 ways to be involved · a canvas · a board',
-          app: 'Coasys',
-        },
-        {
-          id: '$none',
-          name: 'Empty space',
-          description: 'No task states, reactions, canvas or board. Set up your own in Social DNA.',
-          icon: 'circle-dashed',
-          includes: '',
-        },
-      ],
+      // The real registry, made from the built-in bundles the deployment ships: Coasys is the app in
+      // use, so it is ticked until somebody ticks otherwise.
+      socialDna: socialDnaFor.list,
+      defaultSocialDna: socialDnaFor.defaults,
       createSpace: async (...args: unknown[]) => {
         document.body.setAttribute('data-created', JSON.stringify(args.slice(7, 9)));
-        document.body.setAttribute('data-starter', String(args[9]));
+        document.body.setAttribute('data-social-dna', JSON.stringify(args[9] ?? null));
       },
     },
     shellStore: { setCreateSpaceOpen: () => {} },
     datasetStore: { globalDataset: null, globalSpaceConfigured: false },
   },
 });
+
+/** The space settings at Vocabulary, with the social DNAs this space can have: one set up, one to add. */
+const spaceVocabularyBundles = (): Scenario => ({
+  node: { type: 'Column', props: { width: '100%', height: '900px' }, children: [spaceSettingsPanel] },
+  tables: {},
+  stores: {
+    datasetStore: { currentDataset: { id: 'space-1' } },
+    shellStore: { spaceSettingsTab: 'vocabulary' },
+    bundleStore: {
+      busy: false,
+      socialDnaHere: socialDnaFor.list.map((entry) => ({ ...entry, installed: entry.id === 'coasys' })),
+      addHere: async (id: string) => {
+        document.body.setAttribute('data-added', id);
+      },
+    },
+    spaceStore: {
+      mutedDids: [],
+      spaces: [
+        {
+          id: 'space-1',
+          spaceId: 'space-1',
+          name: 'Riverside',
+          description: '',
+          avatar: '',
+          kind: 'shared',
+          loading: false,
+          canAdminister: true,
+          location: null,
+          defaultTemplateId: '',
+          defaultThemeId: '',
+        },
+      ],
+    },
+  },
+});
+
+/** The Coasys tree with the shell's two ways out marked on the body: where the Social DNA "+" went. */
+const coasysTreeDnaPlus = (): Scenario => {
+  const base = coasysTreeDna();
+  return {
+    ...base,
+    stores: {
+      ...base.stores,
+      shellStore: {
+        ...(base.stores?.shellStore as object | undefined),
+        openSpaceSettings: (tab?: string) => document.body.setAttribute('data-settings', String(tab)),
+        openView: (view: string) => document.body.setAttribute('data-view', String(view)),
+      },
+    },
+  };
+};
 
 const safeModeLeaving = (): Scenario => ({
   node: safeModeBanner,
@@ -1935,13 +2653,54 @@ const safeModeLeaving = (): Scenario => ({
 });
 
 /**
- * A rail shaped like the Coasys app's: 72px closed with a border, a reorderable group of spaces with
- * a row at its foot that opens a menu, and a footer holding an icon row and a person behind a menu.
+ * A rail shaped like the Coasys app's: 72px closed with a border, a reorderable group of spaces (each
+ * with a settings cog at its end, as WE's sidebar draws them) with a row at its foot that opens a
+ * menu, and a footer holding an icon row and a person behind a menu.
  * Every kind of row the rail draws, in each of the two places a row can sit.
  */
+/**
+ * The top of the space's assistant at the two widths it is drawn at: over a new space, and in its
+ * panel. A long description, which has to stop short of the people and the call, and an admin, who
+ * gets the pencil.
+ */
+const assistantTop = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { gap: '600', p: '400', bg: 'page' },
+    children: [1100, 440].map((width) => ({
+      type: 'Column',
+      props: { width: `${width}px`, px: '400', py: '300', border: '1px solid border', r: '300' },
+      children: [assistantHeader],
+    })),
+  },
+  tables: {},
+  stores: {
+    spaceStore: {
+      mutedDids: [],
+      members: [],
+      currentSpace: {
+        id: 'space-1',
+        uuid: 'space-1',
+        name: 'Riverside Book Club',
+        description:
+          'We meet on the first Thursday of the month to argue about what to read next, and sometimes to read it.',
+        avatar: '',
+      },
+    },
+    policyStore: { canAdministerCurrentSpace: true },
+  },
+});
+
 const appRail = (): Scenario => {
   const space = (id: string, name: string) =>
-    railItem({ id, avatar: { src: '', name, hash: id }, label: name, onClick: { $setLocal: 'picked', value: id } });
+    railItem({
+      id,
+      avatar: { src: '', name, hash: id },
+      label: name,
+      onClick: { $setLocal: 'picked', value: id },
+      // A space's settings beside it, as WE's sidebar draws them.
+      action: { icon: 'gear', label: 'Space settings', onClick: { $setLocal: 'cog', value: id } },
+    });
   const menu = (label: string, row: SchemaNode): SchemaNode => ({
     type: 'DropdownMenu',
     props: { placement: 'right-start', items: [{ id: 'one', label }] },
@@ -1957,11 +2716,12 @@ const appRail = (): Scenario => {
           expandedWidth: '256px',
           position: 'static',
           border: '1px solid border',
-          localState: { picked: { type: 'string', initial: '' } },
+          localState: { picked: { type: 'string', initial: '' }, cog: { type: 'string', initial: '' } },
           footer: {
             type: 'Column',
             props: { width: '100%', gap: '200' },
             children: [
+              { type: 'span', props: { id: 'cog-pressed', 'data-cog': { $: 'local.cog' } } },
               railItem({ icon: 'gear-six', label: 'Settings' }),
               menu(
                 'Profile',
@@ -2458,6 +3218,94 @@ const spaceGateScenario = (gate: 'join' | 'initialize', theme?: Record<string, u
  * A card that lights on hover, with a border at rest: the state stylesheet once reset each side its
  * element had not named, so it drew no border at all, lit or not.
  */
+/**
+ * A segment button whose padding grows at a wider tier, and which only recolours when hovered. In a
+ * surface of its own, so its `smUpProps` answer to the width.
+ */
+const hoverKeepsTier = (): Scenario => ({
+  node: {
+    type: '$surface',
+    children: [
+      {
+        type: 'Row',
+        props: {
+          'data-probe': 'segment',
+          px: '300',
+          py: '200',
+          r: 'pill',
+          color: 'text-muted',
+          smUpProps: { px: '400' },
+          hoverProps: { color: 'text' },
+        },
+        children: ['Marketplace'],
+      },
+    ],
+  },
+  tables: {},
+});
+
+/** Two grid cells of different heights: one asked to sit at the top of its row, one left to stretch. */
+/** Parts as the library draws them, each in a 300px box: cut to what they draw, and pressable or not. */
+const partPreviews = (): Scenario => {
+  const box = (width: string, props: Record<string, unknown> = {}, words = 'Words') => ({
+    type: 'Column',
+    props: { width: '100%' },
+    children: [
+      {
+        type: 'Column',
+        props: { width, height: '60px', bg: 'accent', class: 'drawn', ...props },
+        children: words ? [words] : [],
+      },
+    ],
+  });
+  const press = { onClick: { $invoke: 'navigation.navigate', args: ['~/'] } };
+  const parts: Record<string, SchemaNode> = {
+    narrow: box('200px'),
+    wide: box('900px'),
+    bare: box('100%', { bg: 'transparent', border: '1px solid border' }, ''),
+    looks: box('100%'),
+    acts: box('100%', press),
+  } as Record<string, SchemaNode>;
+  return {
+    node: {
+      type: 'Column',
+      // Read as data, as the library reads them: written in place, their handlers would be wired here.
+      $localState: { parts: { type: 'object', initial: parts } },
+      props: { gap: '300', ax: 'start' },
+      children: Object.keys(parts).map((id) => ({
+        type: 'Column',
+        props: { id: `part-${id}`, width: '300px' },
+        children: [
+          {
+            type: 'TemplateRecordPreview',
+            props: {
+              schema: { $: `local.parts.${id}` },
+              fitContent: true,
+              samplesOnly: true,
+              interactive: true,
+              empty: 'Nothing of its own',
+            },
+          },
+        ],
+      })),
+    },
+    pageBag: true,
+    tables: {},
+  };
+};
+
+const gridAlign = (): Scenario => ({
+  node: {
+    type: 'Grid',
+    props: { template: '1fr 1fr', gap: '400', p: '400', ay: 'start', bg: 'page' },
+    children: [
+      { type: 'Column', props: { 'data-probe': 'short', p: '300', bg: 'surface' }, children: ['Short'] },
+      { type: 'Column', props: { 'data-probe': 'tall', height: '240px', bg: 'surface' }, children: ['Tall'] },
+    ],
+  },
+  tables: {},
+});
+
 const borderWithHover = (): Scenario => ({
   node: {
     type: 'Column',
@@ -2487,8 +3335,7 @@ const borderWithHover = (): Scenario => ({
 });
 
 /**
- * A Coasys view's bar, with the Page / Canvas switch at its end, in Glow — on the Canvas side — and a
- * trail three steps long, the first two ways back up.
+ * A Coasys view's bar in Glow, with a trail three steps long, the first two ways back up.
  */
 const coasysBar = (): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
@@ -2514,8 +3361,8 @@ const coasysBar = (): Scenario => {
     tables: {},
     stores: {
       routeStore: {
-        params: { view: 'canvas' },
-        templateSegments: [],
+        params: {},
+        templateSegments: ['canvas'],
         setParam: () => {},
         navigate: (to: string) => ((globalThis as { __navigated?: string }).__navigated = to),
       },
@@ -2525,14 +3372,16 @@ const coasysBar = (): Scenario => {
 };
 
 /**
- * A running call's bar: Live, the way to the interpretation panel and the transcript export at its end,
- * beside Page and Canvas, in Glow.
+ * A running call's bar: Live and the switches at its end (the side panes and, for somebody in the call, the
+ * main view), in Glow. `panes` and `view` are the call page's own
+ * locals, so the bar is drawn inside them here. `inCall` puts this agent in the call.
  */
-const coasysCallBar = (live = true): Scenario => {
+const coasysCallBar = (live = true, inCall = false, view = ''): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
   return {
     node: {
       type: 'Column',
+      $localState: { panes: { type: 'string', initial: '' }, view: { type: 'string', initial: view } },
       theme: glow,
       props: { width: '900px', bg: 'page' },
       children: [
@@ -2548,24 +3397,166 @@ const coasysCallBar = (live = true): Scenario => {
       routeStore: { params: {}, templateSegments: [], setParam: () => {}, navigate: () => {} },
       layoutStore: { collapsedLanes: [] },
       modules: {
-        call: { liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [] },
+        call: {
+          callRecordId: inCall ? 'call-1' : '',
+          liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [],
+          media: { audioEnabled: true },
+          toggleAudio: () => ((globalThis as { __muted?: boolean }).__muted = true),
+          leave: () => ((globalThis as { __left?: boolean }).__left = true),
+        },
         transcribe: {
-          interpretationOpen: false,
           exportTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id),
         },
       },
-      spaceStore: {
-        activeModules: ['call', 'transcribe'],
-        launchModule: (id: string) => ((globalThis as { __launched?: string }).__launched = id),
-      },
+      spaceStore: { activeModules: ['call', 'transcribe'] },
     },
   };
 };
 
 /**
- * The Coasys flows page, from the bundle itself, under Glow: one flow shown (`?flow=`) with three
- * records going through it, the second chosen (`?card=`) as a row under Active flows chooses it.
+ * The call page, as the bundle carries it, with its three panes: the transcript (the Feed module's view over
+ * forty lines, so it has to scroll), the call's canvas (its graph drawn by the host-free view, over four
+ * cards: two placed and two fresh finds, the fresh ones in the pending styling), and the interpretation (a
+ * stand-in panel; the real one is the transcribe module's). `panes` is the page's `panes` local to begin
+ * with ('' is the call's own default); `inCall` puts this agent in the call, so the page draws the stage too.
+ * Test data only.
  */
+const coasysCallPanes = (panes = '', live = false, inCall = false, view = ''): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const feed = feedViewPage();
+  const lines = Array.from({ length: 40 }, (_, i) => {
+    const n = 40 - i;
+    const at = `2026-10-27T10:${String(n).padStart(2, '0')}:00Z`;
+    return {
+      kind: 'line',
+      id: `l${n}`,
+      at,
+      createdAt: at,
+      updatedAt: at,
+      author: n % 2 ? 'did:them' : 'did:me',
+      text: `Line ${n}: the venue is booked for Friday.`,
+      marks: '',
+      source: 'typed',
+      call: 'call-1',
+      callTitle: 'Standup',
+      replyTo: null,
+      content: null,
+    };
+  });
+  const feedModule = (feed.stores as { modules: { feed: Record<string, unknown> } }).modules.feed;
+  const card = (id: string, title: string, data: Record<string, unknown>) => ({
+    id: `we-graph://entity/space-1/GoalBlock/${id}`,
+    kind: 'record',
+    type: 'GoalBlock',
+    label: title,
+    data,
+  });
+  const canvasGraph = findFirst(callCanvasPane, 'GraphView')!;
+  const graph: SchemaNode = {
+    ...canvasGraph,
+    type: 'PlainGraphView',
+    props: {
+      ...(canvasGraph.props as Record<string, unknown>),
+      seeds: {
+        literal: true,
+        nodes: [
+          card('a', 'Ship the beta', { x: 40, y: 40, canvasWidth: 200, canvasHeight: 140 }),
+          card('b', 'Write the guide', { x: 320, y: 40, canvasWidth: 200, canvasHeight: 140 }),
+          card('c', 'Test with a friend', { pending: true }),
+          card('d', 'Who owns the budget?', { pending: true }),
+        ],
+        edges: [],
+      },
+      focus: undefined,
+      presence: undefined,
+    },
+  };
+  const swap = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(swap);
+    if (!node || typeof node !== 'object') return node;
+    const n = node as SchemaNode;
+    if (n === canvasGraph) return graph;
+    return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, swap(v)]));
+  };
+  const page = withParts(swap(callPage), {
+    'feed.callFeed': feedView,
+    'call.stage': { type: 'Column', props: { flex: '1' }, children: ['The stage'] },
+    'call.renameCallButton': { type: 'we-text', children: [''] },
+    'transcribe.interpretation': {
+      type: 'Column',
+      props: { flex: '1', minHeight: '0', p: '300', gap: '200' },
+      children: [{ type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Interpretation (stand-in)'] }],
+    },
+  }) as SchemaNode;
+  return {
+    // In a surface, as the app's own page is: the stacked layout reads its tier.
+    node: {
+      type: 'Column',
+      theme: glow,
+      props: { width: '100%', height: '640px', bg: 'page' },
+      children: [
+        {
+          type: '$surface',
+          children: [
+            {
+              ...page,
+              $localState: {
+                ...PANES_STATE,
+                // The address and the device are the host's; the harness starts the page where the case says.
+                panes: { type: 'string', initial: panes },
+                view: { type: 'string', initial: view },
+              },
+            },
+          ],
+        },
+      ],
+    },
+    tables: {},
+    stores: {
+      ...feed.stores,
+      modules: {
+        ...(feed.stores as { modules: Record<string, unknown> }).modules,
+        call: {
+          callRecordId: inCall ? 'call-1' : '',
+          liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [],
+          media: { audioEnabled: true },
+        },
+        feed: { ...feedModule, feedRows: lines },
+        transcribe: {
+          callId: '',
+          passRunning: false,
+          proposalsFor: { 'call-1': [{ id: 'p1' }, { id: 'p2' }] },
+          exportTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id),
+        },
+      },
+      spaceStore: {
+        activeModules: ['call', 'transcribe', 'feed'],
+        spacePath: '/space/s1',
+        currentSpace: { root: 'root' },
+      },
+      routeStore: {
+        params: { id: 'call-1', call: 'call-1', kind: 'call' },
+        templateSegments: ['record'],
+        setParam: () => {},
+        navigate: () => {},
+      },
+    },
+  };
+};
+
+/** The first node of `type` in a tree. */
+const findFirst = (node: unknown, type: string): SchemaNode | undefined => {
+  if (!node || typeof node !== 'object') return undefined;
+  if (Array.isArray(node)) return node.map((n) => findFirst(n, type)).find(Boolean);
+  const n = node as SchemaNode;
+  if (n.type === type) return n;
+  for (const value of Object.values(n)) {
+    const found = findFirst(value, type);
+    if (found) return found;
+  }
+  return undefined;
+};
+
 /** The Coasys spec map: the page as the bundle carries it, in the theme it is seen in. */
 const coasysSpecMap = (): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
@@ -2597,7 +3588,7 @@ const coasysSpecMap = (): Scenario => {
  */
 function hostStandIns(): Record<string, unknown> {
   // What answers a list or a map answers an empty one; anything else answers nothing.
-  const lists = ['currentDatasetEntities', 'datasets', 'taskStates', 'profiles', 'testPeople', 'spaceShapes'];
+  const lists = ['currentDatasetEntities', 'datasets', 'taskStates', 'profiles', 'testPeople', 'spaceDefined'];
   const maps = ['byRecord', 'displays', 'coveredInset'];
   const store = (): unknown =>
     new Proxy(
@@ -2625,7 +3616,11 @@ function hostStandIns(): Record<string, unknown> {
   return Object.fromEntries(keys.map((key) => [key, store()]));
 }
 
-const coasysFlowsPage = (): Scenario => {
+/**
+ * The Coasys flows page, from the bundle itself, under Glow: one flow shown (`?flow=`) with three
+ * records going through it, and `card` the one chosen (`?card=`), as a row under Flows chooses it.
+ */
+const coasysFlowsPage = (card = ''): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
   const find = (node: unknown): SchemaNode | undefined => {
     if (!node || typeof node !== 'object') return undefined;
@@ -2667,7 +3662,7 @@ const coasysFlowsPage = (): Scenario => {
     tables: {},
     stores: {
       routeStore: {
-        params: { flow: 'review', card: 'r2' },
+        params: { flow: 'review', card },
         templateSegments: ['workflows'],
         setParam: () => {},
         navigate: () => {},
@@ -2687,7 +3682,7 @@ const coasysFlowsPage = (): Scenario => {
             hint: '',
             lanes: [],
             exceptions: [],
-            recordsLoaded: true,
+            recordsStatus: { state: 'ready' },
             records: [
               record('r1', 'Fix the roof', 'Checking'),
               record('r2', 'Paint the gate', 'Draft'),
@@ -2773,7 +3768,7 @@ const coasysLockup = (): Scenario => {
     // A desktop's rail: on a phone the mark is the Menu button in a bar, which signing in does not
     // fade onto from the sign-in screen's corner.
     const props = n.props as { condition?: unknown; else?: unknown } | undefined;
-    if (n.type === '$if' && JSON.stringify(props?.condition) === JSON.stringify({ $: 'layoutStore.narrowWindow' }))
+    if (n.type === '$if' && JSON.stringify(props?.condition) === JSON.stringify({ $: 'weApp.layout.narrowWindow' }))
       return band(props?.else);
     if (Array.isArray(n.children) && n.children.some(isMark)) return structuredClone(n) as SchemaNode;
     for (const v of Object.values(n)) {
@@ -2855,7 +3850,7 @@ const coasysTreeDna = (): Scenario => {
     },
     stores: {
       // A flow written, three records through it and two still running, and one put away: Social DNA
-      // lists the first, and Active flows lists the two running in it, the latest first.
+      // lists the first, and Flows lists the two running in it, the latest first.
       workflowStore: {
         list: [
           { name: 'review', label: 'Review', archived: false, records: 3, running: 2, editable: true, entities: [] },
@@ -2897,9 +3892,8 @@ const coasysTreeDna = (): Scenario => {
         ],
       },
       spaceStore: {
-        currentSpace: { id: 'space-1', root: 'root' },
+        currentSpace: { id: 'space-1', root: 'root', defaultTemplateId: 'coasys-space' },
         members: [],
-        spaceDefaultTemplateId: 'coasys-space',
         taskStates: [
           {
             id: 'st-todo',
@@ -2938,7 +3932,7 @@ const coasysTreeDna = (): Scenario => {
           sentences: ['Members can make anything.', 'People can change and delete what they made.'],
         },
       },
-      shapeStore: { spaceShapes: [{ id: 'shape-hive', name: 'Hive', icon: 'hexagon' }] },
+      shapeStore: { spaceDefined: [{ id: 'shape-hive', name: 'Hive', icon: 'hexagon' }] },
       // Another app's class, and WE's plumbing an older version wrote under another IRI.
       datasetStore: {
         currentDatasetEntities: [
@@ -3091,6 +4085,7 @@ const devicesOnPhone = (): Scenario => {
     endedHolders: [],
     requests: [],
     masterWaiting: false,
+    recordOwed: false,
     thisDevice: { keyId: 'd2', kind: 'phone-app', form: 'phone' },
     anotherCopy: false,
     encMismatch: false,
@@ -3152,7 +4147,7 @@ const holderOf = (value: unknown, match: (node: SchemaNode) => boolean): SchemaN
 const devicesEncMismatch = (): Scenario => {
   const page = holderOf(
     settingsTemplate,
-    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'deviceStore.encMismatch',
+    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'weApp.devices.encMismatch',
   );
   if (!page) throw new Error('Settings has no Devices page with the enc-key warning');
   const row = (keyId: string, thisDevice: boolean, addedSeq: number) => ({
@@ -3187,6 +4182,7 @@ const devicesEncMismatch = (): Scenario => {
         // What the store answers while `encMismatch` holds, a master key waiting or not.
         canAskMaster: false,
         masterWaiting: false,
+        recordOwed: false,
         encMismatch: true,
         requests: [],
         error: '',
@@ -3203,7 +4199,7 @@ const devicesEncMismatch = (): Scenario => {
 const devicesEndedHolders = (): Scenario => {
   const page = holderOf(
     settingsTemplate,
-    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'deviceStore.encMismatch',
+    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'weApp.devices.encMismatch',
   );
   if (!page) throw new Error('Settings has no Devices page');
   const row = (keyId: string, ended: 'active' | 'unlinked' | 'revoked', master: string) => ({
@@ -3211,12 +4207,12 @@ const devicesEndedHolders = (): Scenario => {
     addedSeq: 1,
     revokedSeq: ended === 'revoked' ? 3 : null,
     label: ended === 'active' ? 'This computer' : `Device ${keyId}`,
-    subtitle: `${keyId} · added at #1`,
+    subtitle: ended === 'active' ? 'This computer' : '',
     icon: ended === 'active' ? 'laptop' : 'key',
     thisDevice: ended === 'active',
     revoked: ended === 'revoked',
     unlinked: ended === 'unlinked',
-    status: { active: 'Active', unlinked: 'Unlinked', revoked: 'Revoked' }[ended],
+    status: { active: 'Active', unlinked: 'Removed', revoked: 'Removed' }[ended],
     canRevoke: ended === 'unlinked',
     name: '',
     holdsMaster: ended === 'active' ? 'yes' : 'no',
@@ -3234,14 +4230,15 @@ const devicesEndedHolders = (): Scenario => {
       deviceStore: {
         devices: [
           row('d1', 'active', 'Has master key'),
-          row('d2', 'unlinked', "May still have your master key. Replace it if you don't have this device any more."),
-          row('d3', 'revoked', 'May still have your master key. Replace it to lock this device out.'),
+          row('d2', 'unlinked', "May still have your master key. Rotate it if you don't have this device any more."),
+          row('d3', 'revoked', 'May still have your master key. Rotate it to lock this device out.'),
         ],
         devicesLoaded: true,
         canManage: true,
         canShowCode: false,
         canAskMaster: false,
         masterWaiting: false,
+        recordOwed: false,
         encMismatch: false,
         requests: [],
         error: '',
@@ -3574,8 +4571,9 @@ const spacePeople = (): Scenario => ({
     RoleGrant: [
       { id: 'g1', role: 'admin', agent: 'did:test:ann' },
       { id: 'g2', role: 'moderator', agent: 'did:test:ann' },
-      { id: 'g3', role: 'moderator', agent: 'did:test:ben', revokedAt: '2026-11-01T00:00:00.000Z' },
+      { id: 'g3', role: 'moderator', agent: 'did:test:ben' },
     ],
+    RoleRevocation: [{ id: 'v1', grant: 'g3' }],
   },
   stores: {
     datasetStore: { currentDataset: { id: 'space-1' } },
@@ -3824,6 +4822,8 @@ const overlayScroll = (): Scenario => ({
 });
 
 const executorLogSettings = (overflow = false): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme;
+  if (!glow) throw new Error('Missing Coasys Glow theme');
   const line = (n: number) => `[2026-12-11T13:00:00.123Z INFO rust_executor] diagnostic record ${n}`;
   const [tail, setTail] = createSignal(
     overflow
@@ -3836,13 +4836,14 @@ const executorLogSettings = (overflow = false): Scenario => {
     registry: 'chrome',
     node: {
       type: 'Column',
-      props: { gap: '400', padding: '400' },
+      theme: glow,
+      props: { gap: '400', padding: '400', bg: 'page', width: '100%' },
       $localState: executorSettingsLocalState,
       children: [executorSettings],
     },
     tables: {},
     stores: {
-      templateStore: { brand: { name: 'We' } },
+      templateStore: { brand: { name: 'Coasys' } },
       runtimeStore: {
         canConfigureExecutor: true,
         executorConfigFile: '/accounts/demo/executor-config.json',
@@ -3875,9 +4876,208 @@ const executorLogSettings = (overflow = false): Scenario => {
   };
 };
 
+/*
+  The call, the canvas and the tree under the root, as a space with one finished call has them.
+  Test data only. The call "Weekly sync" found three records, which the interpretation filed in the
+  space (children of its root collection, none placed on the space's canvas); one of the three was
+  placed on the call's own canvas, and two connections relate them.
+*/
+const CALL_UX_LANDMARKS = [{ id: 'lm-1', name: 'canvas', node: 'space-canvas', createdAt: '2026-11-01T09:00' }];
+const CALL_UX_FOUND = [
+  { id: 'goal-beta', title: 'Ship the beta', parentId: 'root', extractedFrom: 'call-1' },
+  { id: 'goal-docs', title: 'Write the guide', parentId: 'root', extractedFrom: 'call-1' },
+  { id: 'goal-test', title: 'Test with a friend', parentId: 'root', extractedFrom: 'call-1' },
+];
+const CALL_UX_TABLES = {
+  CollectionBlock: [
+    { id: 'root', kind: 'space', title: 'Garden club' },
+    { id: 'space-canvas', kind: 'canvas', title: 'Canvas' },
+    { id: 'call-1', kind: 'call', title: 'Weekly sync', createdAt: '2026-11-20T09:00' },
+    { id: 'canvas-plan', kind: 'canvas', title: 'Launch plan', createdAt: '2026-11-21T09:00' },
+  ],
+  SpaceLandmark: CALL_UX_LANDMARKS,
+  GoalBlock: CALL_UX_FOUND,
+  Placement: [{ id: 'pl-1', parentId: 'call-1', node: 'goal-beta', nodeType: 'GoalBlock', x: 80, y: 80 }],
+  Relationship: [
+    { id: 'rel-1', source: 'goal-beta', target: 'goal-docs', relationshipTypeId: '', createdAt: '2026-11-20T09:30' },
+    { id: 'rel-2', source: 'goal-beta', target: 'goal-test', relationshipTypeId: '', createdAt: '2026-11-20T09:31' },
+  ],
+};
+
+/** The space's own face for these: its name and path, the root and the kinds of record it lists. */
+const callUxStores = (params: Record<string, string>): Scenario['stores'] => ({
+  routeStore: { params, templateSegments: ['canvas'], setParam: () => {}, navigate: () => {} },
+  layoutStore: { collapsedLanes: [] },
+  spaceStore: {
+    spacePath: '/space/s1',
+    currentSpace: { id: 'space-1', name: 'Garden club', root: 'root', description: 'A club for gardeners.' },
+    activeModules: [],
+    firstScreenOpen: true,
+  },
+  recordStore: { interpretable: ['GoalBlock', 'TaskBlock', 'Question'] },
+  // The kinds a call can hold: what Link all names for the write to read.
+  recordTypes: { interpretable: ['GoalBlock', 'TaskBlock', 'Question', 'Relationship'] },
+  modules: { call: { callRecordId: '' }, transcribe: { unconfirmedIds: [] } },
+});
+
+/**
+ * The Coasys tree with a finished call and the records its interpretation filed in the space. With
+ * `panes`, the call's page is the one open and the address names the panes that are on.
+ */
+const callUxTree = (panes?: string, view = '', inCall = false): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const stores = callUxStores(
+    panes === undefined ? {} : { id: 'call-1', call: 'call-1', kind: 'call', panes, ...(view ? { view } : {}) },
+  );
+  if (panes !== undefined) (stores as Record<string, Record<string, unknown>>).routeStore.templateSegments = ['record'];
+  // This agent is in the call, so it has media and the Canvas row is a choice between it and the canvas.
+  if (inCall) (stores as { modules: { call: Record<string, unknown> } }).modules.call.callRecordId = 'call-1';
+  return {
+    node: {
+      type: 'Column',
+      theme: glow,
+      props: { width: '320px', height: '760px', bg: 'chrome' },
+      children: [treeSection],
+    },
+    tables: CALL_UX_TABLES,
+    relations: {
+      CollectionBlock: { children: { type: 'hasMany', target: 'GoalBlock', foreignKey: 'parentId' } },
+    },
+    stores,
+  };
+};
+
+/**
+ * The bar of the canvas page, as the canvas route draws it, with the graph under it left out (it needs a
+ * graph host). `kind` is which canvas the address names. The store member that links to the space canvas
+ * is a stand-in that records what it was asked to do: the write itself is the unit tests' and the
+ * end-to-end suite's.
+ */
+const canvasBar = (kind: 'space' | 'made' | 'call'): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const bar = (function find(node: unknown): SchemaNode | undefined {
+    if (!node || typeof node !== 'object') return undefined;
+    const n = node as SchemaNode;
+    if ((n.props as { minHeight?: string } | undefined)?.minHeight === '56px') return n;
+    for (const value of Object.values(n)) {
+      const found = Array.isArray(value) ? value.map(find).find(Boolean) : find(value);
+      if (found) return found;
+    }
+    return undefined;
+  })(canvasPane)!;
+  // A call's canvas is a pane of the call's page: its header, with the graph under it left out.
+  const callHeader = (function drop(node: unknown): unknown {
+    if (Array.isArray(node)) return node.map(drop).filter((n) => n !== null);
+    if (!node || typeof node !== 'object') return node;
+    const n = node as SchemaNode;
+    if (n.type === 'GraphView') return null;
+    return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, drop(v)]));
+  })(callCanvasPane) as SchemaNode;
+  const params: Record<string, string> =
+    kind === 'call' ? { id: 'call-1', call: 'call-1' } : kind === 'made' ? { canvas: 'canvas-plan' } : {};
+  const stores = callUxStores(params) as Record<string, Record<string, unknown>>;
+  if (kind === 'call') (stores.routeStore as Record<string, unknown>).templateSegments = ['record'];
+  stores.recordStore = {
+    ...stores.recordStore,
+    // Linking a whole call hands the write the call, never rows; it reads the call itself.
+    linkCallToSpaceCanvas: (canvas: unknown, call: unknown) => {
+      (globalThis as { __linked?: unknown }).__linked = { canvas, call };
+    },
+  };
+  return {
+    node: {
+      type: 'Column',
+      theme: glow,
+      props: { width: '100%', bg: 'page' },
+      $localState: kind === 'call' ? callHeader.$localState : canvasPane.$localState,
+      $queries: kind === 'call' ? callHeader.$queries : canvasPane.$queries,
+      children: [kind === 'call' ? callHeader : bar],
+    },
+    tables: CALL_UX_TABLES,
+    relations: {
+      CollectionBlock: {
+        children: { type: 'hasMany', target: 'Placement', foreignKey: 'parentId' },
+        extracted: { type: 'hasMany', target: 'GoalBlock', foreignKey: 'extractedFrom' },
+      },
+    },
+    stores: stores as Scenario['stores'],
+  };
+};
+
+/**
+ * A call's canvas, with the graph's own gestures from the cartridge (`callEditing`: the card's actions, the
+ * selection's, and what each one does) over a literal graph of three cards. The engine's own view draws it,
+ * which reads no records, so the cards are the ones the call found. Selecting a card offers Link to space
+ * canvas; pressing it hands the store that card's record, and nothing else.
+ *
+ * The store member that links is a stand-in that records what it was asked and raises the toast the real
+ * one raises, in the same words for one card; the write and the real toast are the unit tests' and the
+ * end-to-end suite's.
+ */
+const linkOne = (): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const at = (id: string) => `we-graph://entity/space-1/GoalBlock/${id}`;
+  const stores = callUxStores({ call: 'call-1' }) as Record<string, Record<string, unknown>>;
+  let toasts: HTMLElement | undefined;
+  stores.recordStore = {
+    ...stores.recordStore,
+    linkToSpaceCanvas: (_canvas: unknown, records: unknown[]) => {
+      (globalThis as { __linked?: unknown }).__linked = records;
+      if (!toasts) {
+        toasts = document.createElement('div');
+        document.body.appendChild(toasts);
+        render(() => createComponent(ToastContainer, {}), toasts);
+      }
+      toastService.success(
+        records.length === 1
+          ? 'Linked 1 card to the space canvas.'
+          : `Linked ${records.length} cards to the space canvas.`,
+      );
+    },
+  };
+  return {
+    node: {
+      type: 'Column',
+      theme: glow,
+      props: { width: '100%', height: '520px', bg: 'page' },
+      children: [
+        {
+          type: 'PlainGraphView',
+          props: {
+            width: '100%',
+            height: '100%',
+            seeds: {
+              literal: true,
+              nodes: CALL_UX_FOUND.map((f) => ({ id: at(f.id), kind: 'record', type: 'GoalBlock', label: f.title })),
+              edges: [],
+            },
+            layout: { type: 'grid', options: { columns: 3, gap: 260 } },
+            nodeStyle: [{ style: { shape: 'card', width: 200, height: 140 } }],
+            behaviours: ['select', 'pan-zoom'],
+            nodeActions: callEditing.nodeActions,
+            onNodeAction: callEditing.onNodeAction,
+            selectionActions: callEditing.selectionActions,
+            onSelectionAction: callEditing.onSelectionAction,
+          },
+        },
+      ],
+    },
+    tables: CALL_UX_TABLES,
+    stores: stores as Scenario['stores'],
+  };
+};
+
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'settings:executor-log': () => executorLogSettings(),
   'settings:executor-log-overflow': () => executorLogSettings(true),
+  'coasys:call-ux-link-one': linkOne,
+  'coasys:call-ux-tree': () => callUxTree(),
+  // In the call: its media shows (the Canvas row is off), or with `?view=canvas` its canvas does (the row is lit).
+  'coasys:call-ux-tree-panes': () => callUxTree('transcript,interpretation', '', true),
+  'coasys:call-ux-tree-canvas': () => callUxTree('transcript,interpretation', 'canvas', true),
+  'coasys:call-ux-bar-space': () => canvasBar('space'),
+  'coasys:call-ux-bar-made': () => canvasBar('made'),
+  'coasys:call-ux-bar-call': () => canvasBar('call'),
   'overlay:scroll': overlayScroll,
   'devices:phone': devicesOnPhone,
   'coasys:about': coasysAbout,
@@ -3889,14 +5089,26 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:bar': coasysBar,
   'coasys:call-bar': () => coasysCallBar(),
   'coasys:call-bar-ended': () => coasysCallBar(false),
+  // In the call, the media showing, and with the canvas up (the same bar: mute and leave are the floating stage's).
+  'coasys:call-bar-in-call': () => coasysCallBar(true, true),
+  'coasys:call-bar-in-call-canvas': () => coasysCallBar(true, true, 'canvas'),
+  'coasys:call-panes': () => coasysCallPanes(),
+  // A live call nobody here is in: no media, so the canvas, with both side panes.
+  'coasys:call-panes-all': () => coasysCallPanes('transcript,interpretation', true),
+  // In the call: the media first, and the bar's switch to the canvas, the side panes beside either.
+  'coasys:call-panes-stage': () => coasysCallPanes('transcript,interpretation', true, true),
   'coasys:calls-page': coasysCallsPage,
-  'coasys:flows-page': coasysFlowsPage,
+  'coasys:flows-page': () => coasysFlowsPage(),
+  'coasys:flows-record': () => coasysFlowsPage('r2'),
   'coasys:spec-map': coasysSpecMap,
   'viewSlot:own': () => viewSlotScenario('own'),
   'viewSlot:reader': () => viewSlotScenario('reader'),
   'viewSlot:community': () => viewSlotScenario('community'),
   'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
+  'grid:align': gridAlign,
+  'library:part-previews': partPreviews,
+  'hover:keeps-tier': hoverKeepsTier,
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
   'signIn:we': signInScreen,
@@ -3910,6 +5122,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'settings:devices-ended-holders': devicesEndedHolders,
   'tree:caret-end': treeCaretEnd,
   'rail:app': appRail,
+  'assistant:top': assistantTop,
   'shell:settings': shellSettings,
   'shell:space-settings': spaceSettingsPanelScenario,
   'shell:landing': shellLanding,
@@ -3919,6 +5132,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'bundle:prompt': bundleInstallPrompt,
   'safe-mode:leaving': safeModeLeaving,
   'space:create-shared': createSpaceShared,
+  'space:vocabulary-bundles': spaceVocabularyBundles,
+  'coasys:tree-dna-plus': coasysTreeDnaPlus,
   'bundle:update-asks-more': bundleUpdatePrompt({
     capabilities: ['See who is in this space'],
     modules: ['Calls'],
@@ -3938,6 +5153,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'signals:reaction': reactionControl,
   'cards:counts': countControls,
   'tooltip:rich': richTooltip,
+  'tooltip:zoomed': zoomedTooltip,
   'signals:vocabulary': vocabulary,
   'signals:one-reactor': oneReactor,
   'inspector:provenance': provenanceLine,
@@ -3958,6 +5174,14 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'ds:token-offsets': tokenOffsets,
   'ds:square-loading': squareLoading,
   'ds:animated-icons': animatedIcons,
+  'arkhive:cards': arkhiveCards,
+  'capture:bar': captureBarScenario,
+  'interpret:targets': interpretTargetsScenario,
+  'capture:uses': captureBarUses,
+  'vis:charts': visCharts,
+  'vis:library': visLibrary,
+  'graph:library': graphLibrary,
+  'ds:gradient-buttons': gradientButtons,
   'ds:crowded-square-row': crowdedSquareRow,
   'ds:pinned-page': pinnedPage(120),
   'ds:pinned-short': pinnedPage(20),

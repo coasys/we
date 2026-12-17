@@ -3,7 +3,7 @@
  *
  * Driven through the real `RuntimeStore`, the real template bag and the real AI settings schema.
  * The backend sends progress many times a second while models download, and every event re-derives
- * the "This device" view; when that view was a fresh object each time, the plan's rows were new
+ * the "Local AI" view; when that view was a fresh object each time, the plan's rows were new
  * objects each time too, and the list under them took every row down and drew new ones — under a
  * reader who had scrolled down to watch the bar.
  *
@@ -181,7 +181,7 @@ function shownOn(step: string): SchemaNode {
   const visit = (node: unknown): SchemaNode | null => {
     if (!node || typeof node !== 'object') return null;
     const candidate = node as SchemaNode & { props?: { condition?: { $?: string }; then?: SchemaNode } };
-    if (candidate.props?.condition?.$ === `sessionStore.signInStep == '${step}'` && candidate.props.then) {
+    if (candidate.props?.condition?.$ === `session.signInStep == '${step}'` && candidate.props.then) {
       return candidate.props.then;
     }
     for (const child of Object.values(node)) {
@@ -210,7 +210,7 @@ describe('a first run’s AI step', () => {
   });
 });
 
-describe('the buttons under This device', () => {
+describe('the buttons under Local AI', () => {
   const installed = (phase: LocalAiStatus['runtimes'][number]['phase'], installing = false): LocalAiStatus => ({
     installed: true,
     installing,

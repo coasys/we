@@ -23,11 +23,16 @@ describe('props a template may hand an element', () => {
     expect(refusedProp('formAction', 'javascript:x', false)).toBeTruthy();
   });
 
-  it('admits a data URL only for media', () => {
+  it('admits a data URL only for media or a plain-data file', () => {
     expect(refusedProp('src', 'data:image/png;base64,AAAA', true)).toBeNull();
     expect(refusedProp('src', 'data:video/mp4;base64,AAAA', true)).toBeNull();
+    expect(refusedProp('href', 'data:text/calendar;charset=utf-8,BEGIN%3AVCALENDAR', false)).toBeNull();
+    expect(refusedProp('href', 'data:text/csv,a%2Cb', false)).toBeNull();
     expect(refusedProp('src', 'data:text/html,<script>x</script>', true)).toBeTruthy();
     expect(refusedProp('href', 'data:text/html,x', true)).toBeTruthy();
+    // A type that only starts like an admitted one is not admitted.
+    expect(refusedProp('href', 'data:text/plainhtml,x', true)).toBeTruthy();
+    expect(refusedProp('href', 'data:application/javascript,x', true)).toBeTruthy();
   });
 
   it('checks a picture the design system loads, and each of a video’s tracks, as it checks a src', () => {

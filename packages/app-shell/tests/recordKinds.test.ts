@@ -70,7 +70,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             currentDatasetEntitiesLoaded: () => true,
             datasets: () => [],
           } as never,
-          shapeStore: { spaceShapes: shapes, shapesLoaded: () => true },
+          shapeStore: { spaceDefined: shapes, shapesLoaded: () => true },
           operations: testOperations,
           runOp: operationRunner(testOperations),
         });
@@ -125,9 +125,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   // What the Social DNA page lists and edits: `declared` leaves a broken model out, and it still has to be mended.
   it('lists every model the space defines, a broken one saying why, by the id its dialogs take', () => {
     const kinds = build();
-    expect(kinds.spaceModels()).toEqual([]);
+    expect(kinds.spaceDefined()).toEqual([]);
     setShapes([shape('Sighting'), { ...shape('Broken'), version: 3, problems: ['no such type'] }]);
-    expect(kinds.spaceModels()).toEqual([
+    expect(kinds.spaceDefined()).toEqual([
       expect.objectContaining({ id: 'shape-Sighting', name: 'Sighting', icon: 'binoculars', problems: [] }),
       expect.objectContaining({ id: 'shape-Broken', name: 'Broken', version: 3, problems: ['no such type'] }),
     ]);

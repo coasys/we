@@ -8,7 +8,7 @@
  * opens), so `open` leaves for that page with the change and where to come back to; WE boots again
  * when it returns, and Settings reads the state afresh.
  *
- * The phone takes the 12 words as a computer does: making an identity, restoring one and replacing
+ * The phone takes the 12 words as a computer does: making an identity, restoring one and rotating
  * the master key run on the identity page too. An identity made here whose publish did not go through
  * is published again each time the state is read (`finishPending`), as the desktop's custody service
  * does; until it is, the state names it as `pending`. Finishing a publish is the identity page's to
@@ -131,15 +131,16 @@ export function phoneCustodyHost(plugin: DeviceKeyPlugin, nav: PageNav = browser
       if (status.revoked !== null) {
         return { ...base, blocked: 'This phone was removed. It can’t make changes to your identity.' };
       }
-      const [devices, requests, waiting] = await Promise.all([
+      const [devices, requests, custody] = await Promise.all([
         plugin.devices().then((r) => r.devices),
         plugin.requests().then((r) => r.requests),
-        // Asked where the key is kept too: a newer master key can wait, and a mark the record is
-        // still owed for the kept one (a take whose record write was cancelled or failed) is made
-        // by the same "Take the master key". A question that cannot be answered offers nothing.
+        // Asked where the key is kept too: a newer master key can wait (`waiting`), and a mark the
+        // record is still owed for the kept one (`owed`: a take whose record write was cancelled or
+        // failed) is the other fact; the same "Take the master key" answers both. A question that
+        // cannot be answered offers nothing.
         plugin.masterWaiting().then(
-          (r) => r.waiting,
-          () => false,
+          (r) => r,
+          () => ({ waiting: false, owed: false }),
         ),
       ]);
       return {
@@ -159,7 +160,8 @@ export function phoneCustodyHost(plugin: DeviceKeyPlugin, nav: PageNav = browser
         // Revoked keys only: the plugin's device view carries no unlink or rotation, so unlinked keys and
         // a rotation that cleared the copy are not told here (the desktop's `endedHolders` tells both).
         endedHolders: devices.filter((d) => d.revokedSeq !== null && d.mayKeepMaster).map((d) => d.keyId),
-        masterWaiting: waiting,
+        masterWaiting: custody.waiting,
+        recordOwed: custody.owed,
       };
     },
   };

@@ -5,7 +5,7 @@ import type { LocalStateField, SchemaNode, SchemaProp } from '@we/schema-shared'
  * A form for making a record of any kind, held in the template's own local state.
  *
  * The rows come from the `records` function catalog — `recordForm({ entity, declared })` worked out
- * from the kind's declaration in `entities.declared` — and what is typed into them lives in one
+ * from the kind's declaration in `recordTypes.declared` — and what is typed into them lives in one
  * object local, `recordValues`, keyed by field name. A data-driven form has no fixed names to
  * declare a field each with, so the values are one object, written with `put()`, and judged a key
  * at a time with `error()` and `valid()` given the row's own rules.
@@ -106,7 +106,7 @@ export function openRecordForm(target: RecordFormTarget = {}): SchemaProp[] {
           $setLocal: LOCALS.target,
           merge: {
             entity: {
-              $: "local.recordForm.link ? 'Relationship' : first(entities.creatable.filter(k, k.via == 'form')).value ?? ''",
+              $: "local.recordForm.link ? 'Relationship' : first(recordTypes.creatable.filter(k, k.via == 'form')).value ?? ''",
             },
           },
         },
@@ -142,6 +142,8 @@ const CONTROLS: Record<string, ControlSpec> = {
   icon: { tag: 'we-icon-picker', event: 'onChange' },
   // The host holds a chosen file and reports its token, which the save's operation reads.
   file: { tag: 'we-file-upload', event: 'onChange', valueProp: null, props: { accept: { $: 'row.accept' } } },
+  // A picture a described step asks for (sign-in's own control): a file, of images.
+  image: { tag: 'we-file-upload', event: 'onChange', valueProp: null, props: { accept: { $: 'row.accept' } } },
 };
 
 /**
@@ -149,7 +151,7 @@ const CONTROLS: Record<string, ControlSpec> = {
  * touched, and whichever control the row's `control` names. A value nobody has written yet reads as
  * the row's `initial`.
  */
-function fieldRow(values: string): SchemaNode {
+export function fieldRow(values: string): SchemaNode {
   return {
     type: 'we-form-field',
     props: {
@@ -210,7 +212,7 @@ const entryChip: SchemaNode = {
   children: [
     {
       type: 'we-icon',
-      props: { name: { $: "entities.displays[entry.entity].icon ?? 'cube'" }, size: 'xs', color: 'text-muted' },
+      props: { name: { $: "recordTypes.displays[entry.entity].icon ?? 'cube'" }, size: 'xs', color: 'text-muted' },
     },
     { type: 'we-text', props: { variant: 'label', truncate: true, minWidth: '0' }, children: [{ $: 'entry.label' }] },
     {
@@ -268,14 +270,14 @@ const genericRelation: SchemaNode = {
                         searchable: true,
                         placeholder: { $: '`Choose ${lower(row.relation.targetLabel)}…`' },
                         options: {
-                          $: 'local.candidates.map(c, { label: c[entities.displays[row.relation.target].title] ?? c.id, value: c.id })',
+                          $: 'local.candidates.map(c, { label: c[recordTypes.displays[row.relation.target].title] ?? c.id, value: c.id })',
                         },
                         value: '',
                         onChange: {
                           $setLocal: LOCALS.entries,
                           value: {
                             $: withEntry(
-                              '{ id: event.detail, label: find(local.candidates, { id: event.detail })[entities.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }',
+                              '{ id: event.detail, label: find(local.candidates, { id: event.detail })[recordTypes.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }',
                             ),
                           },
                         },
@@ -356,14 +358,14 @@ const locationRelation: SchemaNode = {
         onChange: {
           $if: {
             condition: {
-              $: `placeEntry({ declaration: find(entities.declared, { name: row.relation.target }), detail: event.detail })`,
+              $: `placeEntry({ declaration: find(recordTypes.declared, { name: row.relation.target }), detail: event.detail })`,
             },
             then: [
               {
                 $setLocal: LOCALS.entries,
                 value: {
                   $: withEntry(
-                    `merge(placeEntry({ declaration: find(entities.declared, { name: row.relation.target }), existing: row.relation.many ? null : ${PLACE}.fields, detail: event.detail }), { id: !row.relation.many && count(${ENTRIES}) ? ${PLACE}.id : ${NEXT_KEY}, entity: row.relation.target })`,
+                    `merge(placeEntry({ declaration: find(recordTypes.declared, { name: row.relation.target }), existing: row.relation.many ? null : ${PLACE}.fields, detail: event.detail }), { id: !row.relation.many && count(${ENTRIES}) ? ${PLACE}.id : ${NEXT_KEY}, entity: row.relation.target })`,
                   ),
                 },
               },
@@ -549,7 +551,7 @@ const nestedForm: SchemaNode = {
         nestedModel: {
           type: 'object',
           initial: {
-            $: 'recordForm({ entity: local.recordNested.entity, declared: entities.declared, nested: true })',
+            $: 'recordForm({ entity: local.recordNested.entity, declared: recordTypes.declared, nested: true })',
           },
         },
       },
@@ -736,7 +738,7 @@ const connectionKind: SchemaNode = {
 const kindPicker: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "!local.recordForm.link && count(entities.creatable.filter(k, k.via == 'form')) > 1" },
+    condition: { $: "!local.recordForm.link && count(recordTypes.creatable.filter(k, k.via == 'form')) > 1" },
     then: {
       type: 'we-form-field',
       props: { label: 'Entity', width: '100%' },
@@ -745,7 +747,7 @@ const kindPicker: SchemaNode = {
           type: 'we-select',
           props: {
             width: '100%',
-            options: { $: "entities.creatable.filter(k, k.via == 'form')" },
+            options: { $: "recordTypes.creatable.filter(k, k.via == 'form')" },
             value: { $: 'local.recordForm.entity' },
             onChange: [
               { $resetLocal: LOCALS.values },
@@ -820,14 +822,14 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
                 $invoke: 'ops.core.connectRecords',
                 args: [{ $: CONNECT_ARGS }],
                 onSuccess: [...cancelRecordForm(), ...(opts.onCreated ?? [])],
-                onError: [{ $setLocal: LOCALS.error, value: { $: 'result.message' } }],
+                onRefused: [{ $setLocal: LOCALS.error, value: { $: 'result.message' } }],
                 onFinally: [{ $setLocal: LOCALS.saving, value: false }],
               },
               else: {
                 $invoke: 'ops.core.createRecord',
                 args: [{ $: CREATE_ARGS }],
                 onSuccess: [...cancelRecordForm(), ...(opts.onCreated ?? [])],
-                onError: [{ $setLocal: LOCALS.error, value: { $: 'result.message' } }],
+                onRefused: [{ $setLocal: LOCALS.error, value: { $: 'result.message' } }],
                 onFinally: [{ $setLocal: LOCALS.saving, value: false }],
               },
             },
@@ -899,7 +901,7 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
     // The form worked out from what is being made: follows the kind chosen and the space's declarations.
     recordModel: {
       type: 'object',
-      initial: { $: 'recordForm({ entity: local.recordForm.entity, declared: entities.declared })' },
+      initial: { $: 'recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared })' },
     },
     // Whether a relation may make its record here: fixed for the form's life.
     recordMakesInline: { type: 'boolean', initial: opts.nested !== false },
@@ -953,7 +955,7 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
       then: {
         type: '$if',
         props: {
-          condition: { $: 'recordForm({ entity: local.recordForm.entity, declared: entities.declared })' },
+          condition: { $: 'recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared })' },
           then: form,
         },
       },

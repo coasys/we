@@ -13,7 +13,6 @@
  * any of those changes — here, for every part that changes one.
  */
 import { heldRecord } from '../../heldFirst';
-import type { RecordStore } from '../RecordStore';
 import { entityNamed, type RecordContext, RELATIONSHIP } from './context';
 import type { RecordKinds } from './kinds';
 
@@ -27,7 +26,9 @@ export interface ConnectionEnd {
   type: string;
 }
 
-export interface RecordConnections extends Pick<RecordStore, 'rekeyConnection'> {
+export interface RecordConnections {
+  /** Bring a connection's key back in line with its label and both ends' titles. Never throws. */
+  rekeyConnection: (id: string) => Promise<void>;
   /** A connection between two records, as one write (`core.connectRecords`) — answering with its id. */
   connect: (
     handle: unknown,
@@ -89,9 +90,8 @@ export function createRecordConnections(deps: RecordConnectionsDeps): RecordConn
   }
 
   /*
-    A store action as well as a helper, for the surfaces that save a connection through the generic
-    `record.update` rather than through this store — the knowledge map's edge panel — and so cannot
-    be followed here. Never throws: a stale key costs a duplicate on the next pass, and a failed save
+    Run after an edit of a connection's label (`core.editRecord`'s host step) and after a record it
+    joins is renamed. Never throws: a stale key costs a duplicate on the next pass, and a failed save
     is not the place to say so.
   */
   async function rekeyConnection(id: string): Promise<void> {

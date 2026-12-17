@@ -129,7 +129,9 @@ describe('a held file', () => {
       { dataset, invoker: ME },
     );
     const [made] = await images().findAll(dataset);
-    expect(made.src).toMatchObject({ name: 'wren.jpg', file_type: 'image/png', data_base64: 'AQID' });
+    // The file's bytes reached the operation: the in-memory backend keeps them as a data URL a
+    // reader can draw, as a stored file reads back from any backend.
+    expect(made.src).toBe('data:image/png;base64,AQID');
     await expect(files.prepareArgs({ src: token })).rejects.toThrow(FILE_UNAVAILABLE);
   });
 

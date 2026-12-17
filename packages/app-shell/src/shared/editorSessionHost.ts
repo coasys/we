@@ -7,17 +7,30 @@
  * their own keys and hear only their own template store's live sync.
  */
 import type { EditorSessionHost, EditTargetPort, ThemeLibraryPort } from '@we/editor/session';
-import { operationCatalog } from '@we/entities';
+import { operationCatalog, Template } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
-import { buildValidationContext, contextData, slotParam, withEntities, withOperations } from '@we/schema-shared';
+import {
+  buildValidationContext,
+  contextData,
+  mergeNameSources,
+  slotOfViewId,
+  slotParam,
+  withEntities,
+  withNames,
+  withOperations,
+} from '@we/schema-shared';
 
+import { liveHostNames, spaceTypeNames } from './bundles/hostNames';
+import { datasetOfHandle } from './datasetIdentity';
 import { appendMessage, chatMessages, chatsAbout, clearChat, deleteChat, startChat } from './editorChats';
 import type { FirstScreen } from './firstScreen';
 import type { PlatformPort } from './platform/port';
+import { moduleRegistry } from './registries/moduleRegistry';
 import type { DatasetStore } from './stores/DatasetStore';
 import type { RouteStore } from './stores/RouteStore';
 import type { SessionStore } from './stores/SessionStore';
 import type { ShapeStore } from './stores/ShapeStore';
+import { forkBlocked, type ForkViewDeps, forkViewIntoSpace, resolveView } from './stores/space/forkView';
 import type { TemplateStore } from './stores/TemplateStore';
 import type { Toasts } from './toasts';
 
@@ -58,8 +71,13 @@ export interface EditorSessionHostDeps {
   /** Model reads wait for it: nobody can have opened the chat before the first screen is up. */
   firstScreen: Pick<FirstScreen, 'open'>;
   sessionStore: Pick<SessionStore, 'backendPorts'>;
-  datasetStore: Pick<DatasetStore, 'currentDataset' | 'currentDatasetEntities' | 'rootDataset'>;
-  shapeStore: Pick<ShapeStore, 'spaceShapes'>;
+  datasetStore: Pick<DatasetStore, 'currentDataset' | 'currentDatasetEntities' | 'rootDataset' | 'datasets'>;
+  /**
+   * What the space's rules allow, asked before a change is offered (`policyStore.may`). Built after
+   * this host, so it is reached through a function rather than held.
+   */
+  policy?: () => { may(datasetId: string, action: string, record?: Record<string, unknown> | null): Promise<boolean> };
+  shapeStore: Pick<ShapeStore, 'spaceDefined'>;
   templateStore: SessionTemplates;
   /** Where a view made for a slot is shown, for the reader who made it. */
   routeStore?: Pick<RouteStore, 'setParam'>;
@@ -67,6 +85,10 @@ export interface EditorSessionHostDeps {
   themes: ThemeLibraryPort;
   /** What the session edits. Composed beside it rather than inside it, because the editor's host adapter reads it too. */
   editTarget: EditTargetPort;
+  /** The person's library, for the chat's part tools. Built after this host, so reached through a function. */
+  library?: EditorSessionHost['library'];
+  /** What copying a built-in page into the space reads and writes. Built after this host, so reached through a function. */
+  fork?: () => ForkViewDeps;
 }
 
 export function editorSessionHost(deps: EditorSessionHostDeps): EditorSessionHost {
@@ -94,9 +116,20 @@ export function editorSessionHost(deps: EditorSessionHostDeps): EditorSessionHos
   */
   const validation = reactivity.memo(() => {
     const foreign = datasetStore.currentDatasetEntities().map((m) => m.name);
-    const shapes = shapeStore.spaceShapes().map((s) => s.name);
-    // And the operations registered since the context was generated — an installed app's own.
-    return withOperations(withEntities(baseValidationCtx, [...foreign, ...shapes]), operationCatalog());
+    const shapes = shapeStore.spaceDefined();
+    /*
+      And what each name means here, which an edit's `meta.requires` lists are filled from: the space's
+      own types at their stored IRIs, and the operations registered since the context was generated (an
+      installed app's own) under their declarers' namespaces.
+    */
+    const names = mergeNameSources(
+      liveHostNames((id) => moduleRegistry.has(id)),
+      spaceTypeNames(shapes),
+    );
+    return withOperations(
+      withNames(withEntities(baseValidationCtx, [...foreign, ...shapes.map((s) => s.name)]), names),
+      operationCatalog(),
+    );
   });
 
   /** The root dataset's handle, where the agent's chats are kept. */
@@ -116,9 +149,22 @@ export function editorSessionHost(deps: EditorSessionHostDeps): EditorSessionHos
     templateStore.provideEditingProbe({ isEditing: probe.editing, replaced: probe.replaced });
     return () => templateStore.provideEditingProbe({ isEditing: () => false, replaced: () => {} });
   };
+  /** A template in a space is judged by the space's rules; one in the person's library is theirs. */
+  const mayEdit = async (schema: Parameters<TemplateStore['storedAt']>[0]): Promise<boolean> => {
+    const stored = templateStore.storedAt(schema);
+    const policy = deps.policy?.();
+    if (!stored || !policy) return true;
+    const ds = datasetOfHandle(datasetStore.datasets(), stored.dataset);
+    if (!ds) return true;
+    const record = (await Template.findOne(stored.dataset as never, { where: { id: stored.recordId } }).catch(
+      () => null,
+    )) as Record<string, unknown> | null;
+    return policy.may(ds.id, 'Template.edit', record);
+  };
   const template = new Proxy(templateStore, {
     get(target, key, receiver) {
       if (key === 'onReplacedUnderSession') return onReplacedUnderSession;
+      if (key === 'mayEdit') return mayEdit;
       return Reflect.get(target, key, receiver) as unknown;
     },
   }) as unknown as EditorSessionHost['template'];
@@ -163,5 +209,25 @@ export function editorSessionHost(deps: EditorSessionHostDeps): EditorSessionHos
     },
     toasts,
     firstScreen,
+    ...(deps.library ? { library: deps.library } : {}),
+    ...(deps.fork
+      ? {
+          forkView: async (id: string) => {
+            const fork = deps.fork!();
+            if (!resolveView(fork.space, id)) return null;
+            const why = forkBlocked(fork, id);
+            if (why) {
+              toasts.error(why);
+              return null;
+            }
+            const copy = await forkViewIntoSpace(fork, id);
+            // A slot's page stays as it is for everyone; its copy is shown in the slot for this reader,
+            // where the page was, so it is seen and edited there.
+            const slot = slotOfViewId(id);
+            if (copy && slot && routeStore) routeStore.setParam(slotParam(slot), copy);
+            return copy;
+          },
+        }
+      : {}),
   };
 }

@@ -7,6 +7,7 @@
  */
 import type { Cartridge } from '../cartridge.ts';
 import { fieldGuideApp } from './app.ts';
+import { fieldGuideBootScreen } from './boot.ts';
 import { agents, records, sightingShape, speciesShape } from './model.ts';
 import { fieldGuideSpace } from './space.ts';
 import { mapView, sightingsView, speciesView } from './views.ts';
@@ -16,6 +17,8 @@ export const fieldGuide: Cartridge = {
   name: 'Field Guide',
   description: 'Species and sightings for a naturalist group, on a map.',
   app: fieldGuideApp,
+  // Its own sign-in, drawn from the host's described steps rather than placing WE's form.
+  bootScreen: fieldGuideBootScreen,
   spaceTemplate: fieldGuideSpace,
   views: [speciesView, sightingsView, mapView],
   theme: {

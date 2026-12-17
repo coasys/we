@@ -7,7 +7,7 @@ import { THEME_SETTINGS } from '@we/themes/presets';
 import { describe, expect, it } from 'vitest';
 
 import type { RecordInput } from '../src/core/toolset';
-import { THEME_READ, THEME_UPDATE, themeToolset } from '../src/themes/themeToolset';
+import { THEME_READ, THEME_UPDATE, themeToolset } from '../src/records/theme/themeToolset';
 import { toolsets } from '../src/toolsets';
 
 const base64 = (text: string) => {

@@ -199,10 +199,32 @@ function seedExecutorPath() {
 }
 
 /*
-  A seed that names its own product (`desktop.productName`) runs under that name, so its config
-  directory — and the account registry in it — is its own rather than WE's. A packaged build already
-  has the name from electron-builder; this is for a development run. Before `userData` is first read.
+  A development run takes the product name of its seed and network (`seed-runtime.json`; a staging
+  build's name ends in " Staging"), so its config directory, and the account registry in it, is that
+  app's own. A packaged build already has the name from electron-builder. Before `userData` is first read.
 */
+const seedNetwork = (() => {
+  try {
+    return JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).network;
+  } catch {
+    return undefined;
+  }
+})();
+/**
+ * The port the packaged app serves its UI on, from `seed-runtime.json` (`launcherPort`, per network:
+ * production 9080, staging 9081, development 9082). The address is also the renderer's localStorage
+ * origin, so two networks' apps on one machine need two ports. Every build writes the file, so only
+ * a broken build lacks it; that build takes development's port, never production's.
+ */
+const launcherPort = (() => {
+  try {
+    const port = JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).launcherPort;
+    if (Number.isInteger(port) && port > 0 && port < 65536) return port;
+  } catch {
+    // Generated file missing or unreadable — fall through to development's port.
+  }
+  return 9082;
+})();
 const seedProductName = (() => {
   try {
     return JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).productName;
@@ -216,9 +238,8 @@ if (seedProductName && !app.isPackaged) app.setName(seedProductName);
   One instance per app. A second launch would start its own executor on the data path the first
   one's holds, which refuses to start (exit 79): a second window over a dead backend. The lock is
   per `userData` directory, and a seed product runs under its own name (above) and so its own
-  directory: different products still run side by side. Taken before the registry and any executor work, and a refused launch exits at
-  once: `app.quit()` would let the rest of this module run, and the registry migrates account
-  directories when it is created.
+  directory: different products still run side by side. Taken before the registry and any executor
+  work, and a refused launch exits at once: `app.quit()` would let the rest of this module run.
 */
 const singleInstance = app.requestSingleInstanceLock();
 if (!singleInstance) {
@@ -231,11 +252,7 @@ if (!singleInstance) {
   });
 }
 
-// The registry needs the app's config directory, which is available before `ready`.
-const accounts = createAccountRegistry({
-  configDir: app.getPath('userData'),
-  defaultPath: seedDataPath(),
-});
+const accounts = createAccountRegistry({ defaultPath: seedDataPath() });
 
 /**
  * Where the executor keeps its data this launch.
@@ -595,7 +612,7 @@ function startCustodyFor(port, credential) {
   // start runs here: one that throws (a credential `custodySpawn` refuses) is logged by the
   // supervisor and leaves identity off, a missing sidecar rather than a failed app.
   custodySupervisor = superviseCustody({
-    start: ({ onExit }) => startCustody({ binary, executorPort: port, credential, onExit }),
+    start: ({ onExit }) => startCustody({ binary, executorPort: port, network: seedNetwork, credential, onExit }),
   });
 }
 
@@ -675,11 +692,11 @@ function startAppServer() {
   // Setup seed-based app servers (Flux, Playground, etc.)
   setupSeedServers();
 
-  // Setup launcher (WE app itself) on port 9080
+  // Setup launcher (WE app itself) on this network's port
   const launcherDir = rendererDir();
 
   if (existsSync(launcherDir)) {
-    console.log('📦 Starting WE launcher server on http://localhost:9080');
+    console.log(`📦 Starting WE launcher server on http://localhost:${launcherPort}`);
     console.log('   Serving from:', launcherDir);
 
     const launcherApp = express();
@@ -702,8 +719,15 @@ function startAppServer() {
       res.sendFile('index.html', { root: launcherDir });
     });
 
-    launcherApp.listen(9080, () => {
-      console.log('   ✓ WE launcher listening on port 9080\n');
+    const server = launcherApp.listen(launcherPort, () => {
+      console.log(`   ✓ WE launcher listening on port ${launcherPort}\n`);
+    });
+    // Without a handler a taken port ends in an uncaught exception and no hint of which port.
+    server.on('error', (error) => {
+      console.error(
+        `[we] the launcher could not listen on port ${launcherPort} (${error.code ?? error.message}): ` +
+          'another copy of this network’s app, or another program, holds it. The window will not load.',
+      );
     });
   } else {
     console.warn('⚠️  WE launcher directory not found at:', launcherDir);
@@ -711,8 +735,9 @@ function startAppServer() {
 }
 
 /**
- * What `navigationPolicy` needs to work out the trusted set: where the app is served from, and the
- * ports the build assigned the seed's embedded apps.
+ * What `navigationPolicy` needs to work out the trusted set: where the app is served from, the ports
+ * the build assigned the seed's embedded apps, and, in a development run only, the servers those apps
+ * are developed on.
  *
  * `readFileSync` rather than a JSON import, to match how `seedDataPath` already reads its generated
  * runtime file and to avoid depending on import-attribute support in whichever Node the packaged
@@ -725,7 +750,16 @@ function policyOptions() {
   } catch {
     // No port map means no embedded apps to trust, which is the safe reading.
   }
-  return { appUrl: appUrl(), seedPorts };
+  const development = !app.isPackaged && Boolean(process.env.VITE_DEV_SERVER_URL);
+  let appDevServers = [];
+  if (development) {
+    try {
+      appDevServers = JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).appDevServers ?? [];
+    } catch {
+      // The same safe reading: no servers known, none trusted.
+    }
+  }
+  return { appUrl: appUrl(), seedPorts, launcherPort, development, appDevServers };
 }
 
 const trusted = (url) => isTrusted(url, trustedOrigins(policyOptions()));
@@ -967,7 +1001,7 @@ function contentSecurityPolicy(dev) {
  * over HTTP rather than file:// so it shares a protocol with the app iframes.
  */
 function appUrl() {
-  return process.env.VITE_DEV_SERVER_URL || 'http://localhost:9080';
+  return process.env.VITE_DEV_SERVER_URL || `http://localhost:${launcherPort}`;
 }
 
 /**

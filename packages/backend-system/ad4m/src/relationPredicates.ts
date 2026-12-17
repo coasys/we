@@ -104,13 +104,17 @@ export function predicateOfRelation(relation: string, entity?: string, among?: r
 
 /**
  * A relation's name, from the predicate it is stored under — {@link predicateOfRelation} backwards.
- * Containment is found under either spelling.
+ * Containment is found under either spelling, and a relation an app's own type declares as well as a
+ * core one's.
  */
 export function relationOfPredicate(predicate: string, among?: readonly string[]): string | undefined {
   const stored = toAd4mPredicate(predicate);
   for (const name of among?.length ? among : coreEntities()) {
     for (const [relation, spec] of Object.entries(relationsOf(name))) {
       if (storedAs(spec) === stored) return relation;
+    }
+    for (const [relation, assigned] of declared.get(name) ?? []) {
+      if (!assigned.reverse && toAd4mPredicate(assigned.predicate) === stored) return relation;
     }
   }
   return undefined;

@@ -63,6 +63,8 @@ export {
   withoutHiddenSuggestions,
 } from './we/suggestions.ts';
 export type { SuggestedChangesOptions, SuggestionsToggleOptions } from './we/suggestions.ts';
+export { HIDDEN_SHAPES, hideSuggestedShapes, SHAPES_PARAM, suggestionShapeFilter } from './we/suggestionShapes.ts';
+export type { ShapeFilterOptions } from './we/suggestionShapes.ts';
 export { BRAND_NAME } from './we/brand.ts';
 export { holdThenReact, REACTION_ORDER, REACTIONS_BY_USE } from './we/reactionOrder.ts';
 export { GENERATED_BY } from './we/generatedBy.ts';
@@ -83,6 +85,9 @@ export {
   type FlowChoice,
   FLOWS_LOCALS,
   LOCAL_FLOW,
+  newFlowButton,
+  NEW_FLOW_TITLE,
+  startFlowButton,
   workflowModals,
   workflowPane,
   workflowsPage,
@@ -93,6 +98,7 @@ export {
   canvasDelete,
   canvasEditing,
   canvasUndo,
+  canvasUndoButtons,
   canvasUndoKey,
   CANVAS_CARDS_PER_KIND,
   CANVAS_MAX_CARDS,
@@ -145,7 +151,14 @@ export {
   vocabularyMap,
 } from './we/vocabularyMap.ts';
 export type { VocabularyMapOptions } from './we/vocabularyMap.ts';
-export { askWhatGoesHere, BACK_TO_CHOOSER, CARD_LOCALS, newNoteModal, newThingChooser } from './we/canvasCards.ts';
+export {
+  askWhatGoesHere,
+  BACK_TO_CHOOSER,
+  CARD_LOCALS,
+  connectNew,
+  newNoteModal,
+  newThingChooser,
+} from './we/canvasCards.ts';
 export {
   KIND_CARD_RULES,
   KIND_STYLES_QUERY,
@@ -163,6 +176,10 @@ export { peopleFilter } from './we/peopleFilter.ts';
 export type { PeopleFilterOptions } from './we/peopleFilter.ts';
 export { peopleAtPath } from './we/peopleAtPath.ts';
 export { peopleRow } from './we/peopleRow.ts';
+export { GUEST_LOGOUT_FLAG, railAccount, railAddSpace } from './we/accountRail.ts';
+export { spaceFace, spaceFaceEdit } from './we/spaceFace.ts';
+export type { SpaceFaceOptions } from './we/spaceFace.ts';
+export type { RailAccountOptions } from './we/accountRail.ts';
 export { typePicker, typePickerLists } from './we/typePicker.ts';
 export type { TypePickerOptions } from './we/typePicker.ts';
 export {
@@ -200,4 +217,5 @@ export { linkedRecords } from './we/linkedRecords.ts';
 export type { LinkedRecordsOptions } from './we/linkedRecords.ts';
 export { cancelRecordForm, heldRecordForm, openRecordForm, recordFormLocals } from './we/heldRecordForm.ts';
 export type { HeldRecordFormOptions, RecordFormTarget } from './we/heldRecordForm.ts';
+export { signInStepLocals, signInSteps, type SignInStepsOptions } from './we/signInSteps.ts';
 export { viewSwitcher } from './we/viewSwitcher.ts';

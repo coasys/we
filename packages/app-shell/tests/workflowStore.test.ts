@@ -44,7 +44,7 @@ vi.mock('@we/entities', async (importOriginal) => ({
         },
 }));
 
-/** A model the space adopted, as `spaceShapes` lists it. */
+/** A model the space adopted, as `spaceDefined` lists it. */
 const shape = (name: string, properties: Record<string, unknown>, display?: Record<string, string>) => ({
   id: `shape-${name}`,
   name,
@@ -81,6 +81,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
+    vi.restoreAllMocks();
   });
 
   /** Builds the store with a workflow over `record` started. */
@@ -117,7 +118,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           datasetStore,
           spaceStore: spaceStub,
           policyStore: { canAdministerCurrentSpace: () => admin },
-          shapeStore: { spaceShapes: adoptedShapes } as never,
+          shapeStore: { spaceDefined: adoptedShapes } as never,
           parts: {
             watches: createWorkflowWatches({ reactivity, sessionStore, datasetStore }),
             taskWorkflow: {
@@ -174,6 +175,50 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const store = mount();
       expect(store.listLoaded()).toBe(false);
       await vi.waitFor(() => expect(store.listLoaded()).toBe(true));
+      expect(store.listRead()).toEqual({ state: 'ready' });
+    });
+
+    it('reads error, with why, when the first read fails, and ready once one answers', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await workflowPort.install(dataset, { ...REVIEW, name: 'Review' });
+      const list = vi.spyOn(workflowPort, 'list').mockRejectedValue(new Error('node unreachable'));
+      const store = mount();
+      expect(store.listRead()).toEqual({ state: 'loading' });
+      await vi.waitFor(() => expect(store.listRead()).toEqual({ state: 'error', why: 'node unreachable' }));
+
+      // Still no answer the second time, so still an error and not an earlier list that stands.
+      await store.refreshWorkflows();
+      expect(store.listRead().state).toBe('error');
+
+      list.mockRestore();
+      await store.refreshWorkflows();
+      expect(store.listRead()).toEqual({ state: 'ready' });
+      expect(store.list()).toHaveLength(1);
+    });
+
+    it('keeps the list it holds when a later read fails, as stale', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await workflowPort.install(dataset, { ...REVIEW, name: 'Review' });
+      const store = mount();
+      await vi.waitFor(() => expect(store.list()).toHaveLength(1));
+
+      vi.spyOn(workflowPort, 'list').mockRejectedValue(new Error('node unreachable'));
+      await store.refreshWorkflows();
+      expect(store.listRead()).toEqual({ state: 'stale', why: 'node unreachable' });
+      expect(store.list()).toHaveLength(1);
+    });
+
+    it('does not answer a space whose list failed with the list of the space before it', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await workflowPort.install(dataset, { ...REVIEW, name: 'Review' });
+      const store = mount();
+      await vi.waitFor(() => expect(store.list()).toHaveLength(1));
+
+      vi.spyOn(workflowPort, 'list').mockRejectedValue(new Error('node unreachable'));
+      setSpace({ id: 'space-2' });
+      await store.refreshWorkflows();
+      expect(store.listRead().state).toBe('error');
+      expect(store.list()).toEqual([]);
     });
   });
 
@@ -347,7 +392,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       );
     });
 
-    // The foreign snapshot is read on navigation; a model made in this session is only in `spaceShapes`.
+    // The foreign snapshot is read on navigation; a model made in this session is only in `spaceDefined`.
     it('is found in a model the space adopts after its models were read', async () => {
       stored.Sighting = [{ id: 's1', title: 'Saw a fox' }];
       const store = await startedOn('sightings', 's1');
@@ -449,8 +494,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('answers what a move came to, and reads a record’s moves into its workflow’s history', async () => {
       const store = await startedOn('review', 'r1');
-      await expect(store.move('review', 'r1', 'published')).resolves.toBe('moved');
-      await expect(store.move('review', 'r1', 'draft')).resolves.toBe('not-allowed');
+      await expect(store.move('review', 'r1', 'published')).resolves.toMatchObject({
+        status: 'done',
+        value: { outcome: 'moved' },
+      });
+      await expect(store.move('review', 'r1', 'draft')).resolves.toMatchObject({
+        status: 'refused',
+        why: 'not-allowed',
+      });
       await store.loadMoves('review', 'r1');
       expect(store.moves().review?.r1?.map((step) => [step.from, step.to])).toEqual([['draft', 'published']]);
     });

@@ -18,6 +18,24 @@ import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { createPresenceStore, type PresenceStore } from '../src/shared/stores/PresenceStore';
 import { reactivityPorts } from './support/engines';
 
+type TabCoordinatorModule = typeof import('../src/shared/tabCoordinator');
+
+/** Every `setPinned` the store sends its tab coordinator, newest last. The coordinator itself is real. */
+const pins = vi.hoisted(() => [] as boolean[]);
+vi.mock('../src/shared/tabCoordinator', async (actual) => {
+  const real = (await actual()) as TabCoordinatorModule;
+  return {
+    ...real,
+    createTabCoordinator: (...args: Parameters<TabCoordinatorModule['createTabCoordinator']>) => {
+      const coordinator = real.createTabCoordinator(...args);
+      return {
+        ...coordinator,
+        setPinned: (next: boolean) => (pins.push(next), coordinator.setPinned(next)),
+      };
+    },
+  };
+});
+
 const ME = 'did:test:me';
 const ADA = 'did:test:ada';
 const GARDEN = 'inmemory://garden';
@@ -140,6 +158,19 @@ describe.each(reactivityPorts)('presenceStore, under %s', (_name, makePort) => {
 
     h.store.clearActivity('call', 'c1');
     expect(h.closed).toEqual(['garden']);
+  });
+
+  it('pins this tab as the publisher for a call, and not for what follows focus', async () => {
+    const h = await setUp();
+    pins.length = 0;
+    // The row this tab shows belongs to the focused tab: holding it must not keep this one leader.
+    h.store.setActivity({ type: 'where', at: 'feed' } as never, { pins: false });
+    expect(pins.at(-1)).toBe(false);
+    h.store.setActivity({ type: 'call', id: 'c1' } as never);
+    expect(pins.at(-1)).toBe(true);
+    // The call handed on, the row still held: the tab lets go, so the tab in the call publishes it.
+    h.store.clearActivity('call', 'c1');
+    expect(pins.at(-1)).toBe(false);
   });
 
   it('closes every source when its owner is disposed', async () => {

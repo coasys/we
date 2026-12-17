@@ -2,7 +2,7 @@ import type { SchemaNode } from '@we/schema-shared';
 import { cardList, cardShell, emptyState, peopleRow } from '@we/template-kit';
 
 const hasConversationSubgroupRecord = {
-  $: "find(entities.declared, { name: 'ConversationSubgroup', source: 'foreign' })",
+  $: "find(recordTypes.declared, { name: 'ConversationSubgroup', source: 'foreign' })",
 };
 
 /*

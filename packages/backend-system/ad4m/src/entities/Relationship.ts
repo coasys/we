@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/Relationship.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Flag, HasOne, Model, Property } from '@coasys/ad4m';
 
@@ -48,11 +48,12 @@ import { WeNode } from './WeNode';
  */
 @Model({
   name: 'Relationship',
+  namespace: 'we://',
   interpretationHint:
     'A connection the speakers made between two specific things — one depends on another, includes it, leads to it, blocks it, contradicts it. Extract one whenever somebody says how two things relate, whether each end is already listed here or is something you are creating in this response. One connection joins exactly one pair: a goal with three prerequisites is three connections.',
 })
 export class Relationship extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://relationship' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://Relationship' })
   flag: string = '';
 
   /**

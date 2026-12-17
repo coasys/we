@@ -93,9 +93,31 @@ export interface BaseHandOff {
   chosen?: boolean;
 }
 
+/** A host the person added by its address: an executor this device signs in to. */
+export interface BaseHostEntry {
+  /** The origin it was added by, as the list keeps it (`https://host.example:12000`). */
+  address: string;
+  /** What the list calls it: its host, which is what a person typed. */
+  name: string;
+}
+
+/**
+ * The hosts a device keeps for the person to add and forget, where adding one is the one way to reach
+ * an executor (the phone). Each listed host is one of the host's `connections`.
+ */
+export interface BaseHostList {
+  list(): Promise<BaseHostEntry[]>;
+  /** Adds the host at `address` (and lists it once). Rejects with words a person reads for one it will not take. */
+  add(address: string): Promise<BaseHostEntry>;
+  /** Forgets the host at `address`. */
+  remove(address: string): Promise<void>;
+}
+
 export interface BaseHost {
   /** What this device is, for the sentences about it. */
   kind: 'computer' | 'phone' | 'browser';
+  /** The hosts the person adds here; absent where the device reaches its places another way. */
+  hosts?: BaseHostList;
   /** The identity this device keeps without a session; absent where it keeps none (a browser). */
   identity?: BaseIdentitySource;
   /** The backend this device runs itself; absent where it runs none. */

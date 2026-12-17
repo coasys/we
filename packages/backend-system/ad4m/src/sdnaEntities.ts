@@ -1,12 +1,14 @@
-import { type Ad4mModel, LinkQuery, type PerspectiveProxy, SHACLShape } from '@coasys/ad4m';
-import { ModuleSchemasRefused } from '@we/backend-shared';
+import { type Ad4mModel, Link, LinkQuery, type PerspectiveProxy, SHACLShape } from '@coasys/ad4m';
+import { ModuleSchemasRefused, REC } from '@we/backend-shared';
 import { getEntityTargetClass } from '@we/entities';
 
 import { classNameOf } from './className';
+import { AD4M_CONTAINMENT_PREDICATE } from './containment';
 import {
   AgentSettings,
   Amendment,
   AudioBlock,
+  BundleListing,
   CalloutBlock,
   CodeBlock,
   CollectionBlock,
@@ -29,6 +31,7 @@ import {
   RelationshipType,
   Role,
   RoleGrant,
+  RoleRevocation,
   Shape,
   Signal,
   SignalType,
@@ -40,12 +43,14 @@ import {
   TaskBlock,
   TaskState,
   Template,
+  TemplateVersion,
   TextBlock,
   Theme,
   Topic,
   TypeStyle,
   VideoBlock,
   WeNode,
+  Wiring,
 } from './entities';
 import { moduleOfModel } from './manifestCompiler';
 import { entityNameOfClass } from './recordTypes';
@@ -63,6 +68,8 @@ export const ROOT_MODELS = [
   SpacePreference,
   SpaceTemplatePreference,
   Template,
+  // The log of a view's saves, kept where the view is: here for a view in the agent's library.
+  TemplateVersion,
   Theme,
   LocationBlock,
   // Per-agent private state. Root-dataset models by definition — written into a space they would
@@ -160,11 +167,34 @@ async function registerModels(p: PerspectiveProxy, models: readonly (typeof Ad4m
   // registered yet (the registry fills when the backend's ports are made), the name of the class it
   // sent. An executor that answered names passes through as it is.
   const { written } = await p.registerShapes(shapes);
+  await declareContainment(p, shapes);
   const sent = new Set(declared.map((shape) => shape.targetClass));
   return written.map((key) => {
     const name = entityNameOfClass(key, p);
     return name === key && sent.has(key) ? classNameOf(key) : name;
   });
+}
+
+/** `has_child rdfs:subPropertyOf rec:part`: what makes this backend's containment predicate readable as containment. */
+export const CONTAINMENT_DECLARATION = {
+  source: AD4M_CONTAINMENT_PREDICATE,
+  predicate: 'http://www.w3.org/2000/01/rdf-schema#subPropertyOf',
+  target: REC.part,
+} as const;
+
+/**
+ * Say, once per perspective, that `has_child` is containment: `has_child rdfs:subPropertyOf rec:part`.
+ *
+ * The Records spec's RDF reading marks a containment relation by its predicate being a sub-property
+ * of `rec:part`, so a reader that knows nothing of this backend can tell a record's parts from what
+ * it merely points at. Written beside the first shapes that hold anything through `has_child`, read
+ * first so a second registration writes nothing.
+ */
+async function declareContainment(p: PerspectiveProxy, shapes: readonly SHACLShape[]): Promise<void> {
+  if (!shapes.some((shape) => shape.properties.some((property) => property.path === AD4M_CONTAINMENT_PREDICATE)))
+    return;
+  if ((await p.get(new LinkQuery(CONTAINMENT_DECLARATION))).length > 0) return;
+  await p.add(new Link({ ...CONTAINMENT_DECLARATION }));
 }
 
 /**
@@ -258,7 +288,11 @@ export const SPACE_MODELS = [
   */
   Amendment,
   Template,
+  // The log of a view's saves, kept where the view is: here for a view of the space, where every member reads it.
+  TemplateVersion,
   Theme,
+  // An app listed in the marketplace, which is a space: beside the templates and themes listed there.
+  BundleListing,
   WeNode,
   AudioBlock,
   CalloutBlock,
@@ -293,11 +327,17 @@ export const SPACE_MODELS = [
   */
   Role,
   RoleGrant,
+  RoleRevocation,
   /*
     The space's rules, a version per record. Shared, for the same reason: rules one member kept to
     themselves would govern nobody.
   */
   Policy,
+  /*
+    Which of the space's roles and kinds of involvement fill each app's slots, a version per record.
+    Shared, for the policy's reason: a wiring one member kept would decide nobody's agreement.
+  */
+  Wiring,
 ] as const;
 
 /**

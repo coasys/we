@@ -170,4 +170,83 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(stored.extractionTargets).toEqual(['TaskBlock', 'EventBlock', 'NoteBlock']);
     expect(spaces.heldSpace(ds)?.extractionTargets).toEqual(['TaskBlock', 'EventBlock', 'NoteBlock']);
   });
+
+  describe('the chips a call is pressed for', () => {
+    const OFFERED = ['TaskBlock', 'EventBlock', 'NoteBlock'];
+    const chips = (extraction: SpaceExtraction, collection: string) =>
+      extraction.moduleHostServices.interpretationTargets!(collection);
+    const on = (extraction: SpaceExtraction, collection: string) =>
+      chips(extraction, collection)
+        .filter((chip) => chip.selected)
+        .map((chip) => chip.entity);
+
+    async function withOwnList(list: string[]) {
+      const built = await build();
+      const handle = (await built.h.datasets.get('ds-a')).handle;
+      await CollectionBlock.update(handle, built.collections.own, { extractionTargets: list } as never);
+      built.extraction.members.autoInterpretFor(built.collections.own);
+      await flush();
+      return { ...built, handle };
+    }
+
+    it('lists the models in one order, whatever is on', async () => {
+      const { extraction, collections } = await withOwnList(['NoteBlock']);
+      const order = () => chips(extraction, collections.own).map((chip) => chip.entity);
+      expect(order()).toEqual(OFFERED);
+      await extraction.moduleHostServices.setInterpretationTarget!(collections.own, 'TaskBlock', true);
+      expect(order()).toEqual(OFFERED);
+      await extraction.moduleHostServices.setInterpretationTarget!(collections.own, 'NoteBlock', false);
+      expect(order()).toEqual(OFFERED);
+    });
+
+    it('keeps both of two chips pressed before either write landed', async () => {
+      const { extraction, collections, handle } = await withOwnList(['TaskBlock']);
+      const press = extraction.moduleHostServices.setInterpretationTarget!;
+      await Promise.all([press(collections.own, 'EventBlock', true), press(collections.own, 'NoteBlock', true)]);
+      const stored = await CollectionBlock.findOne(handle, { where: { id: collections.own } });
+      expect([...(stored?.extractionTargets as string[])].sort()).toEqual([...OFFERED].sort());
+      expect(on(extraction, collections.own)).toEqual(OFFERED);
+    });
+
+    it('shows each press at once, and still shows both after the writes land', async () => {
+      const { extraction, collections, handle } = await withOwnList(['TaskBlock']);
+      const press = extraction.moduleHostServices.setInterpretationTarget!;
+      const first = press(collections.own, 'EventBlock', true);
+      expect(on(extraction, collections.own)).toEqual(['TaskBlock', 'EventBlock']);
+      const second = press(collections.own, 'NoteBlock', true);
+      expect(on(extraction, collections.own)).toEqual(OFFERED);
+      await Promise.all([first, second]);
+      await flush();
+      expect(on(extraction, collections.own)).toEqual(OFFERED);
+      const stored = await CollectionBlock.findOne(handle, { where: { id: collections.own } });
+      expect([...(stored?.extractionTargets as string[])].sort()).toEqual([...OFFERED].sort());
+    });
+
+    it('turns a whole group on or off in one write, keeping the order and the rest of the list', async () => {
+      const { extraction, collections, handle } = await withOwnList(['TaskBlock']);
+      const press = extraction.moduleHostServices.setInterpretationTarget!;
+      const group = press(collections.own, ['EventBlock', 'NoteBlock', 'TaskBlock'], true);
+      expect(on(extraction, collections.own)).toEqual(OFFERED);
+      await group;
+      const stored = () => CollectionBlock.findOne(handle, { where: { id: collections.own } });
+      expect((await stored())?.extractionTargets).toEqual(['TaskBlock', 'EventBlock', 'NoteBlock']);
+      const off = press(collections.own, ['EventBlock', 'TaskBlock'], false);
+      expect(on(extraction, collections.own)).toEqual(['NoteBlock']);
+      await off;
+      await flush();
+      expect((await stored())?.extractionTargets).toEqual(['NoteBlock']);
+      expect(on(extraction, collections.own)).toEqual(['NoteBlock']);
+    });
+
+    it('keeps a group write and a single press made before either landed', async () => {
+      const { extraction, collections, handle } = await withOwnList([]);
+      const press = extraction.moduleHostServices.setInterpretationTarget!;
+      await Promise.all([
+        press(collections.own, ['TaskBlock', 'EventBlock'], true),
+        press(collections.own, 'NoteBlock', true),
+      ]);
+      const stored = await CollectionBlock.findOne(handle, { where: { id: collections.own } });
+      expect([...(stored?.extractionTargets as string[])].sort()).toEqual([...OFFERED].sort());
+    });
+  });
 });

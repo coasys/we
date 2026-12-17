@@ -44,12 +44,13 @@ const COMMUNITY: SpacePolicyView = {
     { action: '*.create', by: ['anyone'] },
     { action: '*.edit', by: ['author'] },
     { action: '*.delete', by: ['author'] },
-    { action: '*.relation.add', by: ['anyone'] },
-    { action: '*.relation.remove', by: ['anyone'] },
+    { action: '*.*.add', by: ['anyone'] },
+    { action: '*.*.remove', by: ['anyone'] },
   ],
   me: ME,
   roles: [],
   sentences: [],
+  rules: [],
 };
 
 beforeAll(() => registerCoreBlocks());

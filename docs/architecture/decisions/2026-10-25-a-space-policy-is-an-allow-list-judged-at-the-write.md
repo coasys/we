@@ -1,6 +1,8 @@
 # A space's policy is an allow-list held in the space, and judged where every write passes
 
-**Status:** Accepted — 2026-10-25
+**Status:** Accepted — 2026-10-25. Narrowed by [WE holds people to a space's rules only where the backend
+enforces them](2026-12-15-rules-are-held-only-where-the-backend-enforces-them.md) — 2026-12-15: writes are
+judged only there. The rest stands.
 
 **Decision.** Who may do what in a space is a **policy**: a list of permissions held in the space as
 versioned `Policy` records, with nothing allowed that no permission allows. Every write is judged by

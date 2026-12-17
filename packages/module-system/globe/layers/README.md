@@ -8,7 +8,7 @@ catalogue) · **protocol** (the contract) · **layers** (this) · **widget** (`C
 | ----------------------- | ---------- | ------------------------------------------------------------------------- |
 | `pointsLayer`           | planet     | A marker per row — a dot or a picture, labelled, clustered if asked       |
 | `pathsLayer`            | planet     | A line per row, between two places or along several, arcing               |
-| `areasLayer`            | planet     | Filled shapes, a row's own or the countries the rows name                 |
+| `areasLayer`            | planet     | Filled shapes: a row's own, a circle its radius gives, or named countries |
 | `hexbinLayer`           | planet     | Rows gathered into H3 cells, shaded and raised by what is in each         |
 | `heatmapLayer`          | planet     | Rows as a continuous glow, bright where they gather                       |
 | `satelliteOverlayLayer` | planet     | One day of NASA's imagery: the day's photo, fires, snow, rain, night      |
@@ -50,6 +50,22 @@ told once that it is not drawn there rather than that it does not exist.
 MapLibre's own lines lie on the ground, so a `pathsLayer` arc is drawn there by a custom WebGL layer
 (`src/maplibre/arcs.ts`) projected by MapLibre's own shader code, rather than by deck.gl, which would
 be several hundred kilobytes on the engine that exists to be light.
+
+## Street maps
+
+`base: "streets"` on the globe draws a flat street map instead of the earth from space: roads,
+names, parks, north up, no tilt or turn, for finding a place rather than seeing the world. It is
+always MapLibre's, whatever the `engine` setting — Cesium has no vector street style — and the same
+planet layers draw on it. The style is the globe module's `streetsStyle` setting, a MapLibre style
+URL, by default OpenFreeMap's Positron (OpenStreetMap data, no account). It is fetched before the map
+is made; unreachable, empty or not a style, the street map is drawn from the Natural Earth imagery the
+app serves, so it is blurry close in but never blank.
+
+Beside a map, `onView` reports what is shown — `{ west, south, east, north, longitude, latitude,
+zoom }`, when the map stops moving and once as it opens — and the `places` function catalog's
+`inArea` keeps a list to it. `controls: { zoom: true }` adds zoom buttons on either engine, drawn in
+the theme's roles. A place known only roughly (a sighting, a member who gave a town) is an
+`areasLayer` with `radius`, a field in metres, drawn as a circle that size on the ground.
 
 ## Time
 
@@ -136,7 +152,7 @@ WE is local-first, and a layer that fetches its data at runtime draws nothing wi
 can take the globe down with it (a skybox whose textures failed stopped Cesium's render loop).
 
 - **Data the layer needs ships with the app.** Put it in `assets/` and read it from
-  `import.meta.env.WE_GLOBE_LAYER_ASSETS_URL` inside `onMount`, never at module scope; every WE app
+  `import.meta.env.WE_GLOBE_LAYER_ASSETS_URL` inside the layer's renderer, never at module scope; every WE app
   serves that folder through `globeLayerAssets()` from `@we/globe-layers/vite`. See
   `planet/country-outlines` and `assets/README.md`.
 - **Something only worth having online** (the 4k sky) loads in the background and replaces a local

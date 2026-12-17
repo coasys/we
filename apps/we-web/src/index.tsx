@@ -5,8 +5,9 @@
   (`BaseBoot`), then WE's app in the same page once a connection is chosen.
 
   Which host it is decides what the app before a session can ask. Inside the phone app the `DeviceKey`
-  plugin is there, so the identity is the phone's and a session can be had with its device key;
-  anywhere else it is a browser, which keeps no identity and connects through AD4M Connect. Which app
+  plugin is there, so the identity is the phone's and a session is had with its device key from a host
+  the person added in Settings (never through AD4M Connect); anywhere else it is a browser, which keeps
+  no identity and connects through AD4M Connect. Which app
   it draws, if any, is the seed's (`WE_SEED`): a deployment whose app brings no `base` goes straight
   to the session. See "Before a session" in docs/architecture/apps-as-data.md.
 */
@@ -22,7 +23,6 @@ import { App, BaseBoot, PlatformProvider, registerHostChromeReserve } from '@we/
 import weSeed from '@we/seed-file';
 import { render } from 'solid-js/web';
 
-import { ad4mConnector } from './platform/ad4mConnector';
 import { chooseHost } from './platform/chooseBaseHost';
 import { deviceKeyPlugin } from './platform/deviceKey';
 import { createGuestConnector, hasStoredSession, parseGuestParams } from './platform/guestConnector';
@@ -48,6 +48,21 @@ const storedSession = hasStoredSession();
 if (guestTarget) writeGuestBootTarget({ spaceId: guestTarget.spaceId, autoJoin: !storedSession });
 
 const root = document.getElementById('root');
+
+/** Plain page for a start that could not finish, with a way to try again. */
+function showLoadFailure(into: HTMLElement | null): void {
+  const page = document.createElement('div');
+  page.setAttribute('role', 'alert');
+  page.style.cssText = 'font-family:system-ui,sans-serif;padding:24px;max-width:28rem;margin:auto';
+  const text = document.createElement('p');
+  text.textContent = 'Couldn’t load the sign-in. Check your connection and try again.';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = 'Try again';
+  retry.addEventListener('click', () => location.reload());
+  page.append(text, retry);
+  (into ?? document.body).replaceChildren(page);
+}
 
 if (import.meta.env.DEV && !(root instanceof HTMLElement)) {
   console.error('Root element not found. Did you forget to add it to your index.html?');
@@ -77,6 +92,13 @@ if (guestTarget && !storedSession) {
     can be tested without a DOM.
   */
   if (!plugin) registerHostChromeReserve('ad4m-connect', { bottom: 54 });
-  const host = chooseHost({ plugin, fallback: ad4mConnector });
-  render(() => <BaseBoot host={host} platform={webPlatform} seed={weSeed} />, root!);
+  // AD4M Connect is loaded here, for a browser only: the phone's path never imports it.
+  chooseHost({ plugin, webConnector: () => import('./platform/ad4mConnector').then((m) => m.ad4mConnector) }).then(
+    (host) => render(() => <BaseBoot host={host} platform={webPlatform} seed={weSeed} />, root!),
+    // The connector's chunk did not load (offline, a deploy in between): say so, and offer a reload.
+    (error) => {
+      console.error('[WE] Could not load the sign-in:', error);
+      showLoadFailure(root);
+    },
+  );
 }
