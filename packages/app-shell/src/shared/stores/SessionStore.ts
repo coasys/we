@@ -106,6 +106,11 @@ export interface SessionStore {
   lifecycle: Accessor<DatasetLifecyclePort | null>;
   /** The full port bundle the connector supplied. Null until connected. */
   backendPorts: Accessor<BackendPorts | null>;
+  /**
+   * Calls `listener` when a sign-out starts, before the session is shown as ended, so what holds a
+   * session of its own on another host (`HostStore`) can end it first. Returns how to stop listening.
+   */
+  onSignOutStart: (listener: () => void) => () => void;
   me: Accessor<SessionIdentity | undefined>;
   /**
    * Every DID that is the person signed in: this device's key first, their other devices' keys, then
@@ -741,6 +746,12 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
    * it by construction. With neither, this returns to the sign-in screen with the backend still
    * unlocked — now at least visible in the log rather than silent.
    */
+  const signOutListeners = new Set<() => void>();
+  function onSignOutStart(listener: () => void): () => void {
+    signOutListeners.add(listener);
+    return () => void signOutListeners.delete(listener);
+  }
+
   async function logout(): Promise<void> {
     const session = agentSession();
     if (!session) {
@@ -754,6 +765,13 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       joins one of this session's reads, or is answered with what it last said.
     */
     backendPorts()?.livePool.dispose();
+    for (const listener of [...signOutListeners]) {
+      try {
+        listener();
+      } catch (err) {
+        console.error('SessionStore: a sign-out listener failed', err);
+      }
+    }
     try {
       if (await session.signOut()) {
         // Ended by the port.
@@ -802,6 +820,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     agentSession,
     lifecycle,
     backendPorts,
+    onSignOutStart,
     me,
     ownDids,
     identityStatus,

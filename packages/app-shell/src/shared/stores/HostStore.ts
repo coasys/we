@@ -44,6 +44,8 @@ const INVITE_DAYS = 7;
 /** What this store reads of the session: the backend's host port. */
 export interface HostSession {
   backendPorts: Accessor<Pick<BackendPorts, 'hosts'> | null>;
+  /** Told when a sign-out starts: the tenant session ends then, and what was pending reaches no host. */
+  onSignOutStart: (listener: () => void) => () => void;
 }
 
 export interface HostStore {
@@ -144,6 +146,9 @@ export function createHostStore({
   let open: { port: ReturnType<typeof port>; url: string; tenant: TenantHostPort } | null = null;
   // Once the store is disposed, a call that settles late (a save dialog) must not open a session again.
   let disposed = false;
+  // Bumped whenever the session ends (sign-out, a different backend, disposal). An action notes it before
+  // its first wait and goes no further once it has changed: its continuation must not reach a host.
+  let epoch = 0;
   function tenant(): TenantHostPort | null {
     if (disposed) return null;
     const hosts = port();
@@ -155,11 +160,16 @@ export function createHostStore({
     return open.tenant;
   }
   function closeHost(): void {
+    epoch++;
     open?.tenant.close();
     open = null;
   }
 
+  // Signing out ends the session at its start, so nothing pending can use it before it is shown as ended.
+  // A later sign-in opens hosts afresh: only what was pending then is dropped.
+  const stopListening = session.onSignOutStart(closeHost);
   onCleanup(() => {
+    stopListening();
     disposed = true;
     closeHost();
   });
@@ -189,7 +199,8 @@ export function createHostStore({
   });
 
   /** Runs a call on the host, saying why it failed in words and treating a refusal as the held state. */
-  async function onHost<T>(run: (t: TenantHostPort) => Promise<T>): Promise<T | undefined> {
+  async function onHost<T>(run: (t: TenantHostPort) => Promise<T>, since = epoch): Promise<T | undefined> {
+    if (since !== epoch) return undefined;
     const t = tenant();
     if (!t) return undefined;
     setBusy(true);
@@ -206,8 +217,8 @@ export function createHostStore({
     }
   }
 
-  async function refreshUsage(): Promise<void> {
-    const read = await onHost((t) => t.usage());
+  async function refreshUsage(since = epoch): Promise<void> {
+    const read = await onHost((t) => t.usage(), since);
     if (!read) return;
     setUsage(read);
     setHeld(isHeld(read));
@@ -228,6 +239,7 @@ export function createHostStore({
   async function saveExport(): Promise<'saved' | 'downloaded' | false> {
     const t = tenant();
     if (!t) return false;
+    const since = epoch;
     const name = `${hostName(hostUrl())}-export.json.gz`;
     setBusy(true);
     setError('');
@@ -238,7 +250,8 @@ export function createHostStore({
         type: 'application/gzip',
         content: async () => {
           // The dialog may stay open past the store: a closed session must not log in again to fill it.
-          if (disposed) throw new Error('HostStore: disposed while the save dialog was open');
+          if (disposed || since !== epoch)
+            throw new Error('HostStore: the session ended while the save dialog was open');
           return new Blob([new Uint8Array(await t.exportFile())], { type: 'application/gzip' });
         },
       });
@@ -267,6 +280,7 @@ export function createHostStore({
     // screen no longer says where it would land.
     const hosts = port();
     const destination = hostUrl();
+    const since = epoch;
     let bytes: Uint8Array | null;
     try {
       bytes = await platform.document.pickFileBytes('.gz,application/gzip');
@@ -276,20 +290,21 @@ export function createHostStore({
       return false;
     }
     if (!bytes) return false;
-    if (disposed || port() !== hosts || hostUrl() !== destination) return false;
-    const result = await onHost((t) => t.importFile(bytes));
+    if (disposed || since !== epoch || port() !== hosts || hostUrl() !== destination) return false;
+    const result = await onHost((t) => t.importFile(bytes), since);
     if (!result) return false;
     setNotice(
       result.linksInvalid > 0
         ? `Imported ${result.linksWritten} items. ${result.linksInvalid} did not pass the signature check.`
         : `Imported ${result.linksWritten} items`,
     );
-    await refreshUsage();
+    await refreshUsage(since);
     return true;
   }
 
   async function leave(keepData: boolean, exportFirst: boolean): Promise<boolean> {
     setNotice('');
+    const since = epoch;
     if (exportFirst) {
       const outcome = await saveExport();
       if (!outcome) return false;
@@ -300,7 +315,7 @@ export function createHostStore({
       }
     }
     const url = hostUrl();
-    const left = await onHost((t) => t.leave(keepData));
+    const left = await onHost((t) => t.leave(keepData), since);
     if (!left) return false;
     setUsage(null);
     setHeld(false);

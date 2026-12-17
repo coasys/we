@@ -100,7 +100,13 @@ export function createAd4mHostPort(client: Ad4mClient, deps: HostPortDeps = {}):
           if (open === attempt) open = null;
         });
       }
-      return open.then((s) => s.client);
+      const mine = open;
+      return mine.then((s) => {
+        // `close()` (or the end of the session) ran while this call waited for the login: the client is
+        // closed or closing, and calling it would open a connection nobody owns.
+        if (open !== mine) throw new Error('The host session was closed.');
+        return s.client;
+      });
     };
 
     return {
