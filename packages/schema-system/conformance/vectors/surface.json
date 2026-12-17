@@ -213,6 +213,9 @@
     "sessionStore.backendPorts": {
       "wiring": true
     },
+    "sessionStore.onSignOutStart": {
+      "wiring": true
+    },
     "sessionStore.ephemeralPort": {
       "wiring": true
     },
