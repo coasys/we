@@ -82,6 +82,9 @@ const TENANT_STATES: Record<string, string> = {
   pending: 'Joining',
   active: 'Active',
   held: 'On hold',
+  // A leave that has not finished yet: the host finishes it on its own.
+  leaving_keep: 'Leaving',
+  leaving_delete: 'Leaving',
   detached: 'Left',
   deleted: 'Deleted',
 };
