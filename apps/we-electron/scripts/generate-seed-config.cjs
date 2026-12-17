@@ -33,9 +33,6 @@ function seedWindowIcon() {
   return icon && fs.existsSync(icon) ? icon : null;
 }
 
-/** Where the executor keeps its data when the seed says nothing. Also the launcher's location. */
-const DEFAULT_AD4M_DATA_PATH = '~/.ad4m';
-
 function main() {
   console.log('🔧 Generating Electron seed configuration...\n');
 
@@ -142,10 +139,13 @@ function main() {
   // Write runtime settings. Separate from the port map because the main process needs these
   // before any window (or renderer, or seed loader) exists — it starts the executor first.
   const runtime = {
-    ad4mDataPath: seed.ad4m?.dataPath || DEFAULT_AD4M_DATA_PATH,
-    // Only when the seed names its own product: a development run then keeps its config (the
-    // account registry) under that name rather than WE's. Absent, nothing changes for WE.
-    ...(seed.desktop?.productName ? { productName: seed.desktop.productName } : {}),
+    // The seed's, on this build's network: a staging app keeps its own executor data folder.
+    ad4mDataPath: require('../../../scripts/seed.cjs').ad4mDataPathOf(seed),
+    // The network this build belongs to: its custody sidecar's folder and secret-store names.
+    network: require('../../../scripts/seed.cjs').networkOf(),
+    // A development run keeps its config (the account registry) under the product's name, which
+    // is the packaged app's, so each network's app has its own.
+    productName: require('../../../scripts/seed.cjs').desktopOf(seed).productName,
     // Development only: another seed's window icon, as `@we/brand` rendered it. A packaged build
     // copies the same file in beside the executor (electron-builder.config.js), so the two agree.
     ...(seedWindowIcon() ? { windowIcon: seedWindowIcon() } : {}),

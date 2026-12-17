@@ -65,8 +65,8 @@
   },
   "pnpm": {
     "overrides": {
-      "@coasys/ad4m": "0.13.1-staging.29",
-      "@coasys/ad4m-connect": "0.13.1-staging.29",
+      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@8a247b0339abc12de0a88cfd3a0a3bd847bda036",
+      "@coasys/ad4m-connect": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@8a247b0339abc12de0a88cfd3a0a3bd847bda036",
       "prettier": "3.9.10",
       "@xmldom/xmldom": ">=0.9.12",
       "plist": "^3.1.1",

@@ -39,6 +39,35 @@ id and icon (`desktop`) and its own data folder (`ad4m.dataPath`).
 Paths inside any seed (`ad4m.executorPath`, `desktop.icon`, …) are relative to
 the repository root, wherever the seed file sits.
 
+## One network per build
+
+This page owns the model of a build's network and the app identity and data it
+gives. Every build belongs to one network, fixed when it is built: `WE_NETWORK`
+is `production` or `staging` (also when unset, so every development build is
+staging). `scripts/seed.cjs` (`networkOf`) refuses any other value. There is no
+switch in the app.
+
+|                                                      | Production                                                         | Staging                                                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Name (`desktop.productName`, `mobile.productName`)   | as the seed says                                                   | the seed's name + " Staging"                                                                             |
+| App ids (`desktop.appId`, `tauriId`, `mobile.appId`) | as the seed says                                                   | the seed's id + `.staging`                                                                               |
+| Executor data (`ad4m.dataPath`)                      | as the seed says                                                   | the seed's path + `-staging`                                                                             |
+| Custody (master key)                                 | `<data dir>/coasys-production/custody`, items named `production:…` | `<data dir>/coasys/custody`, secret-store items as named (the place of the builds made before the split) |
+
+So a staging app and a production app install side by side on one device and
+share no data: not the executor's folder, not the webview's, not the master
+key. Two exceptions: the iOS project still states one bundle id
+(`org.coasys.app`) for both networks, so only one iOS app installs per device;
+and `WE_AD4M_DATA_PATH`, when set, replaces the executor folder of every
+network, so give each network's app its own value. A desktop app's identity store comes from the
+ad4m executor the build bundles; ad4m's `scripts/build-we.sh` sets `WE_NETWORK` from that
+executor's seed (see [ad4m-and-deploys.md](../contributing/ad4m-and-deploys.md)). The phone app
+bundles no executor: its build takes the store from `AD4M_IDENTITY_STORE_URL` and
+`AD4M_IDENTITY_STORE_KEYS`, which Gradle writes into `BuildConfig`
+(`apps/we-mobile/android/app/build.gradle`).
+The Electron app gives the custody sidecar `--network` from the generated
+`seed-runtime.json`; the Tauri app parses `seed_runtime::NETWORK`.
+
 `desktop.icon` is an SVG of the whole desktop icon, drawn edge to edge: a tile,
 its rounded corners and its margin included, as WE's own icon is. `@we/brand`
 renders it into every size the desktop apps ship; run

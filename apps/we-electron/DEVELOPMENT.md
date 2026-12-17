@@ -221,8 +221,14 @@ ad4m-custody --locked`) and cached by commit in `~/.cache/we/ad4m-custody/<commi
   one.
 
 The network names the identity store, not WE: the executor's bootstrap seed carries it, and the
-mainnet seed's store serves the app with no configuration. To use another store, set it in the
-environment, which this app passes on to the executor it starts:
+seed's store serves the app with no configuration. A build belongs to one network, fixed when it is
+built (`WE_NETWORK`): staging builds are "WE Staging" (`appId` `.staging`, its own `userData`, and the
+executor's `~/.ad4m-staging`: `main.js` passes the network of `seed-runtime.json` to the sidecar as
+`--network`), a production release has the plain names. Custody goes the other way: staging keeps the
+custody folder `coasys/custody` and the plain keychain names of the builds made before the split (they
+were staging builds), and production has `coasys-production/custody` and `production:`-named items. A production build refuses
+another store; a staging build can use one, set in the environment, which this app passes on to the
+executor it starts:
 
 ```bash
 AD4M_IDENTITY_STORE_URL=<store url> AD4M_IDENTITY_STORE_KEYS=<store key> pnpm electron:dev
