@@ -253,6 +253,8 @@ const partPicture = (p: string): SchemaNode => ({
         overflow: 'hidden',
         shadow: 'lg',
         pointerEvents: 'none',
+        // A part draws to its own edge; the page it goes on has a margin, so the picture does too.
+        p: '12px',
         transition: 'transform 300',
       },
       children: [
@@ -260,7 +262,9 @@ const partPicture = (p: string): SchemaNode => ({
           type: 'TemplateRecordPreview',
           props: {
             schema: { $: `${p}.schema` },
-            maxHeight: 150,
+            people: { $: `${p}.people` },
+            space: { $: `${p}.from` },
+            maxHeight: 130,
             fitContent: true,
             samplesOnly: true,
             empty: EMPTY_PART,

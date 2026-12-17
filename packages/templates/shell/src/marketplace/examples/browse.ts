@@ -11,6 +11,7 @@ import { gatePrompt } from '@we/template-kit';
 
 import { compositionCard, compositionStage, kindCard, openExample, partCard, themeCard } from './cards';
 import {
+  CONTROLS,
   FACET_LABEL,
   FACETS,
   facetValues,
@@ -599,16 +600,17 @@ function grid(s: (typeof SECTIONS)[Shelf], items: string): SchemaNode {
 }
 
 /**
- * The Parts shelf: its first few under "All", and on its own tab grouped by where each part is from —
- * the modules that publish parts first, by name, then each example. A module's parts are the pieces a
- * space with that module on can place; an example's are pieces of its design to copy.
+ * The Parts shelf: its first few under "All", and on its own tab grouped by where each part is from:
+ * each example, whose parts are pieces of its design to copy, then the modules that publish parts,
+ * whose parts a space with that module on can place, and last the controls, which are for a layout
+ * of somebody's own and show little in a picture.
  */
 function partsBody(items: string): SchemaNode {
   const s = SECTIONS.parts;
   const groups =
-    `concat(distinct(${items}.filter(x, x.module).map(x, x.from)), ` +
-    `distinct(${items}.filter(x, !x.module).map(x, x.from)))`;
-  const inGroup = `${items}.filter(x, x.from == group)`;
+    `concat(distinct(${items}.filter(x, x.group != '${CONTROLS}').map(x, x.group)), ` +
+    `distinct(${items}.filter(x, x.group == '${CONTROLS}').map(x, x.group)))`;
+  const inGroup = `${items}.filter(x, x.group == group)`;
   return {
     type: '$if',
     props: {
@@ -630,12 +632,25 @@ function partsBody(items: string): SchemaNode {
                     type: 'Row',
                     props: { gap: '200', ay: 'center' },
                     children: [
-                      { type: 'we-icon', props: { name: { $: `first(${inGroup}).fromIcon` }, color: 'text-faint' } },
+                      {
+                        type: 'we-icon',
+                        props: {
+                          name: { $: `group == '${CONTROLS}' ? 'faders' : first(${inGroup}).fromIcon` },
+                          color: 'text-faint',
+                        },
+                      },
                       text([{ $: 'group' }], { tag: 'h3', fontSize: '300', fontWeight: 'medium', color: 'text' }),
-                      text([{ $: `first(${inGroup}).module ? 'Module' : 'Example'` }], {
-                        variant: 'footnote',
-                        color: 'text-faint',
-                      }),
+                      text(
+                        [
+                          {
+                            $: `group == '${CONTROLS}' ? 'Buttons, meters and statuses for a layout of your own' : first(${inGroup}).module ? 'Module' : 'Example'`,
+                          },
+                        ],
+                        {
+                          variant: 'footnote',
+                          color: 'text-faint',
+                        },
+                      ),
                       text([{ $: `count(${inGroup})` }], { variant: 'footnote', color: 'text-faint', ml: 'auto' }),
                     ],
                   },
