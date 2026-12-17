@@ -47,6 +47,7 @@ import {
   bundlePrompt,
   createSpaceModal,
   landingPageTemplate,
+  messagesTemplate,
   safeModeBanner,
   settingsTemplate,
   sidebar,
@@ -2683,6 +2684,100 @@ const activityRows = (): Scenario => {
   };
 };
 
+/** Messages with one conversation open, its lines from both sides, and a request waiting. */
+const messagesOpen = (): Scenario => {
+  const ME = 'did:key:iris';
+  const conversation = (key: string, other: string, lastText: string, more: Record<string, unknown> = {}) => ({
+    key,
+    title: '',
+    members: [ME, other],
+    others: [other],
+    state: 'joined',
+    lastAt: '2026-12-18T09:00:00Z',
+    lastText,
+    lastFromMe: false,
+    unread: false,
+    ...more,
+  });
+  const ade = conversation('k1', 'did:key:ade', 'I will bring the long ladder');
+  const mark =
+    (name: string) =>
+    (...args: unknown[]) => {
+      document.body.setAttribute(`data-${name}`, JSON.stringify(args));
+      return Promise.resolve();
+    };
+  return {
+    node: { type: 'Column', props: { width: '100%', height: '800px' }, children: [messagesTemplate as SchemaNode] },
+    tables: {},
+    stores: {
+      messagesStore: {
+        offered: true,
+        supported: true,
+        loaded: true,
+        unread: 1,
+        conversations: [ade, conversation('k2', 'did:key:mei', 'See you Saturday', { unread: true })],
+        requests: [conversation('k3', 'did:key:marta', 'Is the seed swap open to anyone?', { state: 'request' })],
+        people: ['did:key:ade', 'did:key:mei'],
+        current: 'k1',
+        currentConversation: ade,
+        lines: [
+          {
+            key: 'l1',
+            from: 'did:key:ade',
+            mine: false,
+            text: 'Are you coming on Saturday?',
+            sentAt: '2026-12-18T08:00:00Z',
+            edited: false,
+            deleted: false,
+            failed: false,
+            reactions: [{ emoji: '🎉', count: 1, mine: true }],
+          },
+          {
+            key: 'l2',
+            from: ME,
+            mine: true,
+            text: 'Yes, at ten',
+            sentAt: '2026-12-18T08:30:00Z',
+            edited: true,
+            deleted: false,
+            failed: false,
+            reactions: [],
+          },
+          {
+            key: 'l3',
+            from: 'did:key:ade',
+            mine: false,
+            text: 'I will bring the long ladder',
+            sentAt: '2026-12-18T09:00:00Z',
+            edited: false,
+            deleted: false,
+            failed: false,
+            reactions: [],
+          },
+        ],
+        open: mark('opened'),
+        close: mark('closed'),
+        send: mark('sent'),
+        accept: mark('accepted'),
+        decline: mark('declined'),
+        block: mark('blocked'),
+        react: mark('reacted'),
+        edit: mark('edited'),
+        remove: mark('removed'),
+        startDirect: mark('started'),
+        refreshPeople: () => Promise.resolve(),
+      },
+      profileStore: {
+        profiles: [
+          { did: 'did:key:ade', name: 'Ade Bello', avatar: '' },
+          { did: 'did:key:mei', name: 'Mei Chen', avatar: '' },
+          { did: 'did:key:marta', name: 'Marta Quill', avatar: '' },
+        ],
+      },
+    },
+  };
+};
+
 /** The space settings at Vocabulary, with the social DNAs this space can have: one set up, one to add. */
 const spaceVocabularyBundles = (): Scenario => ({
   node: { type: 'Column', props: { width: '100%', height: '900px' }, children: [spaceSettingsPanel] },
@@ -5180,6 +5275,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'safe-mode:leaving': safeModeLeaving,
   'space:create-shared': createSpaceShared,
   'activity:rows': activityRows,
+  'messages:open': messagesOpen,
   'space:vocabulary-bundles': spaceVocabularyBundles,
   'coasys:tree-dna-plus': coasysTreeDnaPlus,
   'bundle:update-asks-more': bundleUpdatePrompt({

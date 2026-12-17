@@ -263,6 +263,29 @@ const rail: SchemaNode = railShell({
       },
     },
     /*
+      Conversations with people outside any space, where the app in use has Messages: offered even where
+      the backend cannot carry them, so the person learns why rather than finding nothing.
+    */
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'weApp.messages.offered' },
+        then: {
+          ...railItem({
+            icon: 'chat-circle',
+            label: 'Messages',
+            active: { $: "shell.activeView == 'messages'" },
+            onClick: andClose([
+              { $invoke: 'weApp.apps.deactivateApp' },
+              { $invoke: 'shell.openView', args: ['messages'] },
+            ]),
+            notice: { when: { $: 'weApp.messages.unread > 0 || count(weApp.messages.requests) > 0' } },
+          }),
+          key: 'messages',
+        },
+      },
+    },
+    /*
       The library: the marketplace where the seed names one, the person's own things, and the
       examples the app ships. Where there is neither a marketplace nor an example, the overlay is a
       dead end saying so, and it is not offered. Without a marketplace it opens on the examples.

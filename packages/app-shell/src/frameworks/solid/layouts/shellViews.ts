@@ -19,6 +19,7 @@ import {
   activityTemplate,
   landingPageTemplate,
   marketplaceTemplate,
+  messagesTemplate,
   profileTemplate,
   settingsTemplate,
 } from '@shared/schemas';
@@ -39,6 +40,7 @@ const shellViews: Record<string, ShellViewEntry> = {
   about: { schema: landingPageTemplate },
   activity: { schema: activityTemplate },
   marketplace: { schema: marketplaceTemplate },
+  messages: { schema: messagesTemplate },
   profile: { schema: profileTemplate },
   settings: { schema: settingsTemplate },
 };

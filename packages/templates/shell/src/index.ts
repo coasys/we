@@ -15,6 +15,7 @@ export { joinPrompt } from './JoinPrompt.schema';
 export { leavePrompt } from './LeavePrompt.schema';
 export { bundlePrompt } from './BundlePrompt.schema';
 export { activityTemplate } from './Activity.schema';
+export { messagesTemplate } from './Messages.schema';
 export { installPrompt } from './InstallPrompt.schema';
 export { namePrompt } from './NamePrompt.schema';
 export { landingPageTemplate } from './about';
