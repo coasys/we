@@ -22,10 +22,12 @@
  *
  * ## One place decides
  *
- * Whatever failed for credits does not say so itself. A store that caught the refusal asks
- * {@link HostedAccount.refused}: when it answers true the store stays quiet (no toast, no error
- * state) and its retry runs once, after the gate closes. A load that has not started yet waits with
- * {@link HostedAccount.whenAllowed}.
+ * Whatever failed for credits does not say so itself. While the host needs credits, no store's
+ * failure toast is told over the screen (`holdFailuresWhile`, applied once in `composeStores`), so a
+ * store needs nothing of its own to stay quiet. A store whose work should run again once credits
+ * arrive asks {@link HostedAccount.refused}: when it answers true the store also keeps out of an
+ * error state, and its retry runs once, after the gate closes. A load that has not started yet waits
+ * with {@link HostedAccount.whenAllowed}.
  */
 import type { CreditAccount, CreditAccountReading, CreditsPort } from '@we/backend-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';

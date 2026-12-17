@@ -84,7 +84,7 @@ import { createTemplateStore } from './stores/TemplateStore';
 import { createThemeParts, createThemeStore } from './stores/ThemeStore';
 import { createWorkflowWatches } from './stores/workflow/watches';
 import { createWorkflowStore } from './stores/WorkflowStore';
-import type { Toasts } from './toasts';
+import { holdFailuresWhile, type Toasts } from './toasts';
 import { wireHost } from './wireHost';
 
 /** What a host hands the composition: its ports, and its one copy of each piece of host state. */
@@ -112,7 +112,7 @@ export interface StoreCompositionDeps {
  * host's root, once: the stores' effects belong to whatever owner is running.
  */
 export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
-  const { reactivity, platform, backend, toasts, firstScreen, credential, liveTemplates } = deps;
+  const { reactivity, platform, backend, firstScreen, credential, liveTemplates } = deps;
 
   /*
     Depends on nothing: this composition's declared-operation runner — its queues, its speculations
@@ -199,6 +199,13 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     accountStore,
     prompts,
   });
+  /*
+    Every store's toasts, held back while the host's "Add credits to start" screen is up because the
+    host needs credits (not when a person opened it from Settings): the host refuses every call then,
+    and the screen is the one thing that says so. The refusal raises the screen before the failed
+    call's caller can catch it, so a store's failure toast finds it up.
+  */
+  const toasts = holdFailuresWhile(deps.toasts, () => reactivity.untrack(sessionStore.creditGate)?.required === true);
   // Straight after the session: it reads only the port bundle, and its consent subscription must be
   // live before anything can mount an embedded app that asks for credentials.
   const runtimeStore = createRuntimeStore({

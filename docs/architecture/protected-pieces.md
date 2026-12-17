@@ -123,8 +123,9 @@ choose another host. Settings → Plan & usage can open the same screen at any t
 it is not required, so it also offers "Not now" (`dismissCreditGate`), and the host's own demand
 (a zero balance) still raises it again without that button. `sessionStore.creditGate` is the one decision (`shared/connect/hostedAccount.ts`),
 made over the backend's credits port (`BackendPorts.credits`), so a backend without one never raises it:
-while it is set the name prompt does not open, the stores a host refused for credits (the name publish,
-the root and personal spaces) stay quiet instead of toasting, and each runs once more after it closes.
+while it is set the name prompt does not open, while the host requires it no store's failure toast
+is shown over it (`holdFailuresWhile` in `composeStores`), and the work a host refused for credits (the name publish,
+the root and personal spaces) runs once more after it closes.
 No other top-up screen exists in WE, so the two are never stacked. The screen is
 schema data (`CreditsGate.schema.ts`), registered in `slotRegistry.ts` with the other safety prompts.
 
