@@ -41,6 +41,7 @@ import {
   requestRegion,
   routeSurface,
   scrollPlan,
+  surfacePath,
 } from '@shared/liveView';
 import { provideModuleHostServices } from '@shared/registries/moduleHostServices';
 import { chromeBag } from '@shared/registries/templateBag';
@@ -174,6 +175,9 @@ export function LiveViewHost() {
     return { x: inset.left, y: inset.top, width: Math.max(0, width), height: Math.max(0, height) };
   };
 
+  /** The page the surface key names: the path and the parameters that pick the view — see `surfacePath`. */
+  const page = () => surfacePath(routeStore.currentPath(), new URLSearchParams(routeStore.params()));
+
   /** The whole address, query included — see `ViewFrame.path` for why the query is not optional. */
   const address = () => {
     const path = routeStore.currentPath();
@@ -197,7 +201,7 @@ export function LiveViewHost() {
     const flush = () => {
       frame = null;
       if (!latest) return;
-      const anchor = anchorForPoint(routeSurface(routeStore.currentPath()), latest.point, latest.target, content());
+      const anchor = anchorForPoint(routeSurface(page()), latest.point, latest.target, content());
       reportPointer(state, 'document', anchor);
     };
 
@@ -264,7 +268,7 @@ export function LiveViewHost() {
       // Both: a camera move changes the region, and a scroll changes which record is at the top.
       cameras();
       geometry();
-      return composeFrame(state, { path: address(), pathname: routeStore.currentPath() }, content());
+      return composeFrame(state, { path: address(), pathname: page() }, content());
     },
     apply: (frame) => applyFrame(frame),
   };
@@ -327,7 +331,7 @@ export function LiveViewHost() {
   const placed = createMemo(() => {
     registered();
     geometry();
-    const here = routeSurface(routeStore.currentPath());
+    const here = routeSurface(page());
     const box = content();
     const out: { mark: LiveDecoration; at: { left: string; top: string } }[] = [];
     for (const mark of allMarks(state)) {

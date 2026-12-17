@@ -38,6 +38,32 @@ export const canvasSurface = (canvasId: string): string => `canvas:${canvasId}`;
 export const routeSurface = (path: string): string => `route:${path}`;
 
 /**
+ * The address parameters that pick *which page* a path shows: the view of a view slot (`view-<slot>`), and
+ * the subject a page draws (which canvas, call, record, channel or workflow, the Social DNA in focus, the
+ * bundle's views). One path is several pages by these — a space's goals, backlog and board share a path and
+ * differ by `view-…` — and a cursor means something only on the page it was made on.
+ *
+ * Not the parameters that sit on top of a page (an open card, a filter, the panes shown, which folds are
+ * open): two people on one page differ in those and share its geometry, which is what a surface is.
+ */
+const PAGE_PARAMS = new Set(['canvas', 'call', 'id', 'channel', 'flow', 'dna', 'bundle']);
+const picksPage = (name: string): boolean => PAGE_PARAMS.has(name) || name.startsWith('view-');
+
+/**
+ * The page a surface key names: the pathname, then the parameters that pick the page, sorted so the order
+ * they were written in does not make two people's pages two. The bare pathname where none is set.
+ *
+ * One function for the publisher, the overlay and the frame, which must agree on the key: a key built one
+ * way where it is sent and another where it is matched drops every mark (see {@link composeFrame}).
+ */
+export function surfacePath(pathname: string, params: URLSearchParams): string {
+  const picked = [...params.entries()]
+    .filter(([name, value]) => picksPage(name) && value !== '')
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return picked.length ? `${pathname}?${new URLSearchParams(picked).toString()}` : pathname;
+}
+
+/**
  * Where a decoration's coordinates land, given a box to measure against.
  *
  * Fractions rather than pixels, and of the record's *own* box, so a card that is wider on the

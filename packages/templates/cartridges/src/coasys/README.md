@@ -136,7 +136,10 @@ placed under the call record. Finds that nobody has placed yet are drawn on it t
 cards (the graph's `manual` layout with `unplacedBelow`, a view-level layout that writes nothing, so every
 person sees the same spots), as suggestions in the pending styling, with the Interpretation pane beside the
 canvas to accept or reject them: an accepted card turns from a suggestion to an agreed one where it is, and a
-rejected one goes. The space's canvas is unchanged and still puts them in its "Not placed yet" tray. On the
+rejected one goes. The space's canvas does not draw them: an interpretation files its finds under the space,
+where that canvas reads its cards, so it leaves off every card that names a call it came from (`origin`) and has
+no placement of its own (`data.x`), by `hideWhere` (`UNPLACED_FROM_A_CALL` in `space/canvas.ts`). It holds what
+a person put there by hand or linked. On the
 call's canvas the people in the call show as pointers (`we-live-cursor` with a `badge`), and the floating
 call window stays over it until you hide it.
 
@@ -147,7 +150,8 @@ its row in the tree uses.
 A card, a selection, or the whole call canvas (Link all to space canvas) can be linked to the
 space's canvas: a placement is added there at the next free spot (`linkToSpaceCanvas`; Link all hands the
 write the call, `linkCallToSpaceCanvas`, which reads the whole call), the call's canvas keeps its own, and
-a record already on the space's canvas stays where it is. A record that is still an unaccepted suggestion
+a record already on the space's canvas stays where it is. Linking is what puts a call's find on the space's
+canvas: it has a placement there, so it is no longer left off. A record that is still an unaccepted suggestion
 is never linked: the write checks that when it runs, in the space the canvas belongs to, and the toast says
 how many wait for review. A record deleted since it was selected is neither linked nor counted, and a space with
 no canvas gets a toast saying so.

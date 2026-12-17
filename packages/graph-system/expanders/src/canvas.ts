@@ -883,7 +883,7 @@ export function canvasSeed(): SeedSource {
        * Filled as the cards are made rather than from the placements, so it holds exactly what is
        * drawn: the tray as well as the board, and less anything hidden or no longer there. The tray
        * counts because it is on the canvas — a row of cards somebody can see and drag — and it is
-       * where everything a call interprets lands. Counting only placed cards meant a connection the
+       * where everything a call interprets lands on the call's own canvas. Counting only placed cards meant a connection the
        * extraction drew between two of them was never drawn at all, in either reading of the canvas.
        */
       const onCanvas = new Set<string>();
