@@ -181,7 +181,12 @@ export const bundlesSection: SchemaNode = {
   },
 };
 
-export const spaceVocabularySection: SchemaNode = {
+/**
+ * The space's words. `withAdd` lists what can be added to it from the library above them, as the
+ * tabbed panel and Settings → Spaces & data do; WE's hub offers the same from its library picker
+ * instead (`spacePicker.ts`).
+ */
+export const spaceVocabularyBody = (withAdd: boolean): SchemaNode => ({
   type: '$if',
   props: {
     // The row being configured is the dataset currently open. Anything else cannot be queried from
@@ -206,7 +211,7 @@ export const spaceVocabularySection: SchemaNode = {
         editInvolvementTypeSlug: { type: 'string', initial: '' },
       },
       children: [
-        bundlesSection,
+        ...(withAdd ? [bundlesSection] : []),
         signalTypesSection,
         relationshipTypesSection,
         taskStatesSection,
@@ -217,4 +222,6 @@ export const spaceVocabularySection: SchemaNode = {
     },
     else: openSpaceFirst,
   },
-};
+});
+
+export const spaceVocabularySection: SchemaNode = spaceVocabularyBody(true);

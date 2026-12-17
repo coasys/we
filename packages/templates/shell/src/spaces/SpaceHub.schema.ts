@@ -34,6 +34,7 @@ import { confirmModal } from '@we/template-kit';
 
 import { spaceDefaultsSection } from './SpaceDefaults.ts';
 import { spacePeopleSection } from './SpacePeople.ts';
+import { libraryPicker } from './spacePicker.ts';
 import {
   audienceNote,
   autoInterpretSection,
@@ -53,7 +54,7 @@ import {
 } from './SpaceSettings.ts';
 import { spaceStatusSection, syncBadge } from './SpaceStatus.ts';
 import { spaceViewsSection } from './SpaceViews.ts';
-import { spaceVocabularySection } from './SpaceVocabulary.ts';
+import { spaceVocabularyBody } from './SpaceVocabulary.ts';
 
 interface Area {
   key: string;
@@ -365,8 +366,22 @@ const EVERYONE_SEES = audienceNote('Everyone in this space sees these.', { $: 's
 const AREA_BODIES: Record<string, SchemaNode[]> = {
   about: [EVERYONE_SEES, communitySection, shareSection, dangerZone],
   people: [EVERYONE_SEES, spacePeopleSection],
-  how: [EVERYONE_SEES, spaceVocabularySection, workflowsSection],
+  how: [
+    EVERYONE_SEES,
+    libraryPicker({
+      shelf: 'recordTypes',
+      title: 'Add to how this space works',
+      hint: 'Record types, flows, rules and packs others made, ready to add.',
+    }),
+    spaceVocabularyBody(false),
+    workflowsSection,
+  ],
   views: [
+    libraryPicker({
+      shelf: 'views',
+      title: 'Add to what this space shows',
+      hint: 'Designs that bring views and modules with them, ready to add.',
+    }),
     spaceViewsSection,
     modulesSection,
     more('moreModules', 'What the modules do here', [

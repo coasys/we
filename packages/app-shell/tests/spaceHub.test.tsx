@@ -8,11 +8,12 @@ import { chromeComponentRegistry } from '@solid/registries/componentRegistry';
 import { cleanup, render } from '@solidjs/testing-library';
 import { RenderSchema } from '@we/schema-solid';
 import { spaceHubPanel } from '@we/template-shell';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(cleanup);
 
-function renderHub(openedOn: string) {
+function renderHub(openedOn: string, addable: { id: string; name: string; installed: boolean }[] = []) {
+  const addHere = vi.fn(async () => undefined);
   const watched: string[] = [];
   const stores = {
     shell: { spaces: [{ id: 'space-1', name: 'Allotment', kind: 'shared', canAdminister: true, isWeSpace: true }] },
@@ -20,6 +21,11 @@ function renderHub(openedOn: string) {
     $currentDataset: () => ({ handle: true }),
     weApp: {
       chrome: { spaceSettingsTab: openedOn, spaceSettingsFocus: '' },
+      bundles: {
+        socialDnaHere: addable.map((entry) => ({ ...entry, icon: 'stack', description: '', includes: '2 flows' })),
+        addHere,
+        busy: false,
+      },
       layout: { narrowWindow: false },
       spaces: {
         currentDataset: { id: 'space-1' },
@@ -45,7 +51,7 @@ function renderHub(openedOn: string) {
     found!.click();
   };
   const text = () => container.textContent ?? '';
-  return { watched, press, text, pressable };
+  return { watched, press, text, pressable, addHere };
 }
 
 describe("WE's space panel", () => {
@@ -73,5 +79,32 @@ describe("WE's space panel", () => {
     expect(watched).toEqual(['space-1']);
     // In an area, the only way out is Back.
     expect(pressable().map((el) => el.getAttribute('aria-label'))).toContain('Back to the space');
+  });
+
+  it('offers what the space can add from the library, and adds the one chosen', () => {
+    const { text, pressLabelled, addHere } = (() => {
+      const hub = renderHub('features', [
+        { id: 'review', name: 'Review kit', installed: false },
+        { id: 'chores', name: 'Chores', installed: true },
+      ]);
+      const pressLabelled = (label: string) => {
+        const found = [...document.querySelectorAll<HTMLElement>('we-button')].find(
+          (el) => el.textContent?.trim() === label || (el as HTMLElement & { label?: string }).label === label,
+        );
+        expect(found, label).toBeDefined();
+        found!.click();
+      };
+      return { ...hub, pressLabelled };
+    })();
+    pressLabelled('Add from the library');
+    expect(text()).toContain('Adds 2 flows');
+    expect(text()).toContain('In this space');
+    pressLabelled('Add Review kit to this space');
+    expect(addHere).toHaveBeenCalledWith('review');
+  });
+
+  it('offers no picker where nothing can be added here', () => {
+    const { text } = renderHub('features');
+    expect(text()).not.toContain('Add from the library');
   });
 });
