@@ -229,9 +229,11 @@ const CREATED_THROUGH: Record<
   Involvement: {
     operation: 'core.setInvolvement',
     args: (fields, on) =>
-      on && str(fields.agent) && str(fields.kind)
-        ? { node: on, agent: fields.agent, kind: fields.kind, on: true }
-        : 'Error: An Involvement needs `on` (the record they are on) and `fields` { agent, kind }.',
+      Object.keys(fields).some((key) => key !== 'agent' && key !== 'kind')
+        ? 'Error: An Involvement is made from `fields` { agent, kind } alone. Set anything else on it, such as a note, with update_record once it is made.'
+        : on && str(fields.agent) && str(fields.kind)
+          ? { node: on, agent: fields.agent, kind: fields.kind, on: true }
+          : 'Error: An Involvement needs `on` (the record they are on) and `fields` { agent, kind }.',
   },
   // The space's vocabularies: a slug derived from the name, and refused when the space holds it.
   SignalType: named('core.createSignalType', 'A SignalType'),

@@ -113,8 +113,9 @@ new one.
 Put every patch an edit needs into ONE ${update} call. Each call is saved, and each save is a new
 version on every screen showing the template.
 
-**Node ids are renumbered when the template is saved.** After a successful ${update}, call ${read}
-again before patching anything else.
+**Node ids are renumbered when the template is saved.** A successful ${update} answers with the new ids
+of what you patched and put in, and the new version: patch those straight away. Call ${read} again for
+any other node.
 
 Look a component, store or section up before you use it rather than guessing its props or
 members: everything beyond what follows is a documentation topic of its own, listed at the end.

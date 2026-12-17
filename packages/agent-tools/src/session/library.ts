@@ -169,8 +169,9 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
     {
       name: USE_PART,
       description:
-        'A part `find_building_blocks` found, ready to insert into the template with your patch tool. Puts in the ' +
-        'kinds of record it needs where it can, says what it reads, and turns on a feature’s part’s feature.',
+        'A part `find_building_blocks` found, ready to insert into the template with your patch tool. Take one to ' +
+        'put it in, not to look at it: the kinds of record it needs go into the space as it is taken, and stay. ' +
+        'Says what it reads, and turns on the feature a feature’s part belongs to.',
       parameters: {
         type: 'object',
         properties: {
