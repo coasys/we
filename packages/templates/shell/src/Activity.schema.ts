@@ -23,7 +23,7 @@ const row: SchemaNode = {
       props: {
         variant: 'bare',
         width: '100%',
-        onClick: { $invoke: 'weApp.inbox.openItem', args: [{ $: 'item.id' }] },
+        onClick: { $invoke: 'weApp.activity.openItem', args: [{ $: 'item.id' }] },
       },
       children: [
         {
@@ -126,13 +126,13 @@ const nothing: SchemaNode = {
 };
 
 /**
- * The inbox: what happened to the person across every space they are in, newest first. Pressing a row
+ * Activity: what happened to the person across every space they are in, newest first. Pressing a row
  * goes to what it is about, in its space. Opened from the rail, which says it has all been seen; the
  * rows that were new when it opened keep their dot while it is read.
  */
-export const inboxTemplate: TemplateSchema = {
+export const activityTemplate: TemplateSchema = {
   schemaVersion: 2,
-  meta: { name: 'Inbox', description: 'What happened across your spaces', icon: 'bell' },
+  meta: { name: 'Activity', description: 'What happened across your spaces', icon: 'bell' },
   type: 'Column',
   props: { width: '100%', minHeight: '100%', bg: 'page', ax: 'center', px: '400', py: '600', smUpProps: { py: '800' } },
   children: [
@@ -140,7 +140,7 @@ export const inboxTemplate: TemplateSchema = {
       type: 'Column',
       props: { width: '100%', maxWidth: '720px', gap: '500' },
       children: [
-        text(['Inbox'], { tag: 'h1', fontSize: '600', fontWeight: 'medium', letterSpacing: 'tight' }),
+        text(['Activity'], { tag: 'h1', fontSize: '600', fontWeight: 'medium', letterSpacing: 'tight' }),
         {
           type: 'Column',
           props: { r: 'surface', border: '1px solid border', bg: 'surface', overflow: 'hidden' },
@@ -148,12 +148,12 @@ export const inboxTemplate: TemplateSchema = {
             {
               type: '$if',
               props: {
-                condition: { $: 'count(weApp.inbox.items) > 0' },
-                then: { type: '$each', props: { items: { $: 'weApp.inbox.items' }, as: 'item' }, children: [row] },
+                condition: { $: 'count(weApp.activity.items) > 0' },
+                then: { type: '$each', props: { items: { $: 'weApp.activity.items' }, as: 'item' }, children: [row] },
                 else: {
                   type: '$if',
                   props: {
-                    condition: { $: '!answered(weApp.inbox.itemsStatus)' },
+                    condition: { $: '!answered(weApp.activity.itemsStatus)' },
                     then: {
                       type: 'Column',
                       props: { ax: 'center', py: '900' },

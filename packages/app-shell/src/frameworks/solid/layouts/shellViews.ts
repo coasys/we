@@ -16,7 +16,7 @@
  * not do that, however true the boolean is — see `schemaTestsView`.
  */
 import {
-  inboxTemplate,
+  activityTemplate,
   landingPageTemplate,
   marketplaceTemplate,
   profileTemplate,
@@ -37,7 +37,7 @@ export type ShellViewEntry = {
 /** Views held in the main bundle. Ordinary chrome — every build can open all of them. */
 const shellViews: Record<string, ShellViewEntry> = {
   about: { schema: landingPageTemplate },
-  inbox: { schema: inboxTemplate },
+  activity: { schema: activityTemplate },
   marketplace: { schema: marketplaceTemplate },
   profile: { schema: profileTemplate },
   settings: { schema: settingsTemplate },

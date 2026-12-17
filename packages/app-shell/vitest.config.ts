@@ -28,7 +28,7 @@ const STORE_TESTS = [
   'tests/editTarget.test.ts',
   'tests/followLive.test.ts',
   'tests/identityStore.test.ts',
-  'tests/inboxStore.test.ts',
+  'tests/activityStore.test.ts',
   'tests/interpretationExtraction.test.ts',
   'tests/interpretationStore.test.ts',
   'tests/keyedSignals.test.ts',

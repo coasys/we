@@ -3035,26 +3035,26 @@
       "kind": "action",
       "ambient": true
     },
-    "inboxStore.available": {
+    "activityStore.available": {
       "group": "chrome-only",
       "kind": "state"
     },
-    "inboxStore.loaded": {
+    "activityStore.loaded": {
       "wiring": true
     },
-    "inboxStore.items": {
+    "activityStore.items": {
       "group": "chrome-only",
       "kind": "state"
     },
-    "inboxStore.unread": {
+    "activityStore.unread": {
       "group": "chrome-only",
       "kind": "state"
     },
-    "inboxStore.markSeen": {
+    "activityStore.markSeen": {
       "group": "chrome-only",
       "kind": "action"
     },
-    "inboxStore.openItem": {
+    "activityStore.openItem": {
       "group": "chrome-only",
       "kind": "action"
     },

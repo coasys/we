@@ -1,10 +1,10 @@
 /**
- * InboxStore — what happened to somebody across every space they are in, for the app around them: the
- * answers, mentions and event answers `inboxMatches.ts` finds in each, as one list.
+ * ActivityStore — what happened to somebody across every space they are in, for the app around them: the
+ * answers, mentions and event answers `activityMatches.ts` finds in each, as one list.
  *
  * ## Only where the app asks for it
  *
- * An app says `meta.offersInbox`; one that says nothing has no inbox, and then nothing here runs. No
+ * An app says `meta.offersActivity`; one that says nothing has no Activity, and then nothing here runs. No
  * space is read and none is watched, and switching to such an app stops what was running. Looking into
  * spaces nobody has open is a cost on every one of them, so it is asked for rather than declined.
  *
@@ -21,14 +21,14 @@
  *
  * ## What has been read
  *
- * One read marker per space, in the person's own dataset, under `inboxMarkerNode`. Opening the inbox
+ * One read marker per space, in the person's own dataset, under `activityMarkerNode`. Opening Activity
  * moves them all, so the count goes; which rows were new stays marked until it is opened again.
  */
 import { CollectionBlock, Involvement, ReadMarker } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
+import { activityMarkerNode, type ActivityMatch, activityMatches } from '../activityMatches';
 import { followLive } from '../followLive';
-import { inboxMarkerNode, type InboxMatch, inboxMatches } from '../inboxMatches';
 import { isoOf } from '../interpretation/callExport';
 import { oneAtATime } from '../oneAtATime';
 import type { PlatformTimers } from '../platform/port';
@@ -46,8 +46,8 @@ const RSVPS_READ = 50;
 /** The most the list holds. */
 const SHOWN = 100;
 
-/** A space the inbox looks into. */
-export interface InboxSpace {
+/** A space Activity looks into. */
+export interface ActivitySpace {
   /** Its dataset's id. */
   id: string;
   name: string;
@@ -57,23 +57,23 @@ export interface InboxSpace {
   handle: unknown;
 }
 
-/** One row of the inbox, ready to draw. */
-export interface InboxItem extends InboxMatch {
+/** One row of Activity, ready to draw. */
+export interface ActivityItem extends ActivityMatch {
   spaceId: string;
   spaceName: string;
   spaceAvatar: string;
-  /** Whether it had not been seen when the inbox was last opened. */
+  /** Whether it had not been seen when Activity was last opened. */
   isNew: boolean;
 }
 
-export interface InboxStore {
-  /** Whether the app in use has an inbox at all. */
+export interface ActivityStore {
+  /** Whether the app in use has Activity at all. */
   available: Accessor<boolean>;
   /** Whether every space has been looked through once. */
   loaded: Accessor<boolean>;
   /** What happened, across every space, newest first. */
-  items: Accessor<InboxItem[]>;
-  /** How many have come since the inbox was last opened. */
+  items: Accessor<ActivityItem[]>;
+  /** How many have come since Activity was last opened. */
   unread: Accessor<number>;
   /** Say it has all been seen, as of now. What was new stays marked as new until it is said again. */
   markSeen: () => Promise<void>;
@@ -81,12 +81,12 @@ export interface InboxStore {
   openItem: (id: string) => Promise<void>;
 }
 
-/** Whether an app has an inbox: only one that says so. */
-export function inboxOffered(app: { offersInbox?: boolean } | undefined): boolean {
-  return app?.offersInbox === true;
+/** Whether an app has Activity: only one that says so. */
+export function activityOffered(app: { offersActivity?: boolean } | undefined): boolean {
+  return app?.offersActivity === true;
 }
 
-export interface InboxStoreDeps {
+export interface ActivityStoreDeps {
   reactivity: ReactivityPort;
   /** Whether the app in use offers one, read live: the person can change app without reloading. */
   offered: () => boolean;
@@ -94,7 +94,7 @@ export interface InboxStoreDeps {
   whenOpen: () => Promise<void>;
   timers: Pick<PlatformTimers, 'setTimeout' | 'clearTimeout'>;
   /** The spaces the person is in, once read; none while signed out. */
-  spaces: () => InboxSpace[];
+  spaces: () => ActivitySpace[];
   /** The person's own dataset, where the markers are. */
   ownDataset: () => unknown;
   ownDids: () => readonly string[];
@@ -113,7 +113,7 @@ interface Watched {
 const RECENT_FIRST = { createdAt: 'DESC' } as const;
 
 /** Look through one space: what is in it for whoever goes by `ownDids`. */
-async function lookThrough(handle: unknown, ownDids: readonly string[]): Promise<InboxMatch[]> {
+async function lookThrough(handle: unknown, ownDids: readonly string[]): Promise<ActivityMatch[]> {
   if (!ownDids.length) return [];
   const [recent, mine] = await Promise.all([
     CollectionBlock.findAll(handle, {
@@ -139,7 +139,7 @@ async function lookThrough(handle: unknown, ownDids: readonly string[]): Promise
       })
     : [];
   const rows = (list: readonly unknown[]) => list as readonly Record<string, unknown>[];
-  const matches = inboxMatches({ recent: rows(recent), mine: rows(mine), rsvps: rows(rsvps) }, ownDids);
+  const matches = activityMatches({ recent: rows(recent), mine: rows(mine), rsvps: rows(rsvps) }, ownDids);
   // What a conversation is about may be older than any row read, or somebody else's: its kind is asked for.
   const unknown = [...new Set(matches.filter((match) => !match.opensKind).map((match) => match.opens))];
   if (!unknown.length) return matches;
@@ -152,7 +152,7 @@ async function lookThrough(handle: unknown, ownDids: readonly string[]): Promise
   return matches.map((match) => ({ ...match, opensKind: match.opensKind ?? kinds.get(match.opens) ?? undefined }));
 }
 
-export function createInboxStore(deps: InboxStoreDeps): InboxStore {
+export function createActivityStore(deps: ActivityStoreDeps): ActivityStore {
   const { reactivity, timers } = deps;
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
 
@@ -160,8 +160,8 @@ export function createInboxStore(deps: InboxStoreDeps): InboxStore {
   void deps.whenOpen().then(() => setOpen(true));
 
   const available = memo(() => deps.offered());
-  /** The spaces to look into: none unless the app in use has an inbox. */
-  const wanted = memo<InboxSpace[]>(() => (available() && open() ? deps.spaces().filter((s) => s.root) : []));
+  /** The spaces to look into: none unless the app in use has Activity. */
+  const wanted = memo<ActivitySpace[]>(() => (available() && open() ? deps.spaces().filter((s) => s.root) : []));
   /*
     Who the person is, as text: the list is built afresh whenever the session is read, and only a
     different person is a reason to look through every space again.
@@ -170,14 +170,14 @@ export function createInboxStore(deps: InboxStoreDeps): InboxStore {
   const dids = () => whose().split('\n').filter(Boolean);
 
   /** What was found in each space, by its id. A space is here once it has been looked through. */
-  const [found, setFound] = signal<Record<string, InboxMatch[]>>({});
-  const keep = (id: string, matches: InboxMatch[]) => setFound({ ...untrack(found), [id]: matches });
+  const [found, setFound] = signal<Record<string, ActivityMatch[]>>({});
+  const keep = (id: string, matches: ActivityMatch[]) => setFound({ ...untrack(found), [id]: matches });
 
   const watched = new Map<string, Watched>();
   // One space at a time, whether it is being opened or looked through again.
   const inTurn = oneAtATime();
 
-  function watch(space: InboxSpace): Watched {
+  function watch(space: ActivitySpace): Watched {
     let current = true;
     let quiet: unknown;
     let longest: unknown;
@@ -190,7 +190,7 @@ export function createInboxStore(deps: InboxStoreDeps): InboxStore {
         if (current) keep(space.id, matches);
       } catch (error) {
         if (!current) return;
-        console.warn(`InboxStore: could not look through "${space.name}"`, error);
+        console.warn(`ActivityStore: could not look through "${space.name}"`, error);
         // Looked at, and nothing known of it: the list is not held up by one space.
         if (!untrack(found)[space.id]) keep(space.id, []);
       }
@@ -212,7 +212,7 @@ export function createInboxStore(deps: InboxStoreDeps): InboxStore {
       release = reactivity.root(() => {
         const follow = (what: string, query: Parameters<typeof followLive>[1]) =>
           followLive(reactivity, query, {
-            store: 'InboxStore',
+            store: 'ActivityStore',
             what: `${what} of "${space.name}"`,
             // The page it opens on is what is looked through now; only a later one is news.
             apply: (_rows, initial) => void (initial || changed()),
@@ -287,7 +287,7 @@ export function createInboxStore(deps: InboxStoreDeps): InboxStore {
   */
   const markerNodes = memo(() =>
     wanted()
-      .map((s) => inboxMarkerNode(s.root))
+      .map((s) => activityMarkerNode(s.root))
       .sort()
       .join('\n'),
   );
@@ -300,7 +300,7 @@ export function createInboxStore(deps: InboxStoreDeps): InboxStore {
     }
     const asked = { where: { nodeId: nodes } };
     followLive(reactivity, ReadMarker.query(own, asked), {
-      store: 'InboxStore',
+      store: 'ActivityStore',
       what: 'how far each space’s notices have been read',
       apply: (rows: ReadMarker[]) =>
         setMarkers(Object.fromEntries(rows.map((row) => [row.nodeId, isoOf(row.lastReadAt)]))),
@@ -308,7 +308,7 @@ export function createInboxStore(deps: InboxStoreDeps): InboxStore {
     });
   });
 
-  /** The markers as they stood when the inbox was last opened, which the rows' `isNew` is judged by. */
+  /** The markers as they stood when Activity was last opened, which the rows' `isNew` is judged by. */
   const [before, setBefore] = signal<Record<string, string> | null>(null);
 
   // ── What the app draws ─────────────────────────────────────────────────────────────────────
@@ -318,11 +318,11 @@ export function createInboxStore(deps: InboxStoreDeps): InboxStore {
     return wanted().flatMap((space) =>
       (found()[space.id] ?? [])
         .filter((match) => !muted.has(match.author))
-        .map((match) => ({ space, node: inboxMarkerNode(space.root), match })),
+        .map((match) => ({ space, node: activityMarkerNode(space.root), match })),
     );
   });
 
-  const items = memo<InboxItem[]>(() => {
+  const items = memo<ActivityItem[]>(() => {
     const seen = before() ?? markers();
     return all()
       .map(({ space, node, match }) => ({
@@ -346,7 +346,7 @@ export function createInboxStore(deps: InboxStoreDeps): InboxStore {
         // A lost marker shows a count that is out of date, which is not worth interrupting anybody for.
         deps
           .markRead(node, spaceId)
-          .catch((error: unknown) => console.error('InboxStore: could not say a space has been read', error)),
+          .catch((error: unknown) => console.error('ActivityStore: could not say a space has been read', error)),
       ),
     );
   }

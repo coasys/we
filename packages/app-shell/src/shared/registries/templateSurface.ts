@@ -1748,7 +1748,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     What happened to the person in every space they are in. `chrome-only`: a space's template sees only
     the space it is in, and this is all of them at once — what was said to somebody, where, by whom.
   */
-  inboxStore: {
+  activityStore: {
     available: state('chrome-only'),
     // Read as the list's status (`STATUS_OF`), never by name.
     loaded: WIRING,
@@ -2478,8 +2478,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'toggleVisualPanel',
     ],
   },
-  'weApp.inbox': {
-    inboxStore: ['available', 'items', 'unread', 'markSeen', 'openItem'],
+  'weApp.activity': {
+    activityStore: ['available', 'items', 'unread', 'markSeen', 'openItem'],
   },
   'weApp.keys': {
     identityStore: [
@@ -2935,7 +2935,7 @@ export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: strin
         'entitiesLoaded',
       ],
       [['workflows.list', 'workflows.details'], 'workflowStore', 'listRead'],
-      [['weApp.inbox.items'], 'inboxStore', 'loaded'],
+      [['weApp.activity.items'], 'activityStore', 'loaded'],
       [['weApp.keys.status'], 'identityStore', 'statusLoaded'],
       [['weApp.keys.keyLog'], 'identityStore', 'keyLogLoaded'],
       [['weApp.devices.devices'], 'deviceStore', 'devicesLoaded'],

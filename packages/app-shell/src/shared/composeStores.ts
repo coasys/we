@@ -54,6 +54,7 @@ import { decideSafeMode } from './safeMode';
 import { getSeed } from './seedRegistry';
 import { isSpaceSelf, relationId } from './spaceSync';
 import { createAccountStore } from './stores/AccountStore';
+import { activityOffered, createActivityStore } from './stores/ActivityStore';
 import { createAppearance } from './stores/appearance';
 import { createAppStore } from './stores/AppStore';
 import { assistantOffered, createAssistantStore } from './stores/AssistantStore';
@@ -66,7 +67,6 @@ import { createEditorStore } from './stores/EditorStore';
 import { createEditTarget } from './stores/editTarget';
 import { createHistoryStore } from './stores/HistoryStore';
 import { createIdentityStore } from './stores/IdentityStore';
-import { createInboxStore, inboxOffered } from './stores/InboxStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
 import { createLayoutStore, type LayoutHostState } from './stores/LayoutStore';
 import { createModelAdminStore } from './stores/ModelAdminStore';
@@ -508,12 +508,12 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     },
   });
   /*
-    What happened across every space, for an app that has an inbox. Off it reads and watches nothing,
+    What happened across every space, for an app that has Activity. Off it reads and watches nothing,
     whichever deployment this is: the app in use says whether it has one, and silence is no.
   */
-  const inboxStore = createInboxStore({
+  const activityStore = createActivityStore({
     reactivity,
-    offered: () => inboxOffered(templateStore.appTemplate().meta),
+    offered: () => activityOffered(templateStore.appTemplate().meta),
     whenOpen: () => firstScreen.whenOpen(),
     timers: platform.timers,
     spaces: () => {
@@ -885,7 +885,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     files,
     historyStore,
     identityStore,
-    inboxStore,
+    activityStore,
     interpretationStore,
     layoutStore,
     leaveGuards,

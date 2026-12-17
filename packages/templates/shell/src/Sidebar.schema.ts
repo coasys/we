@@ -240,25 +240,25 @@ const rail: SchemaNode = railShell({
       // What the assistant points at it by (`point_at`'s `assistant_button`).
       key: 'assistant',
     },
-    // What happened to the person across their spaces, where the app in use has an inbox.
+    // What happened to the person across their spaces, where the app in use has Activity.
     {
       type: '$if',
       props: {
-        condition: { $: 'weApp.inbox.available' },
+        condition: { $: 'weApp.activity.available' },
         then: {
           ...railItem({
             icon: 'bell',
-            label: 'Inbox',
-            active: { $: "shell.activeView == 'inbox'" },
+            label: 'Activity',
+            active: { $: "shell.activeView == 'activity'" },
             // Opening it is what says it has been seen, so the dot goes.
             onClick: andClose([
               { $invoke: 'weApp.apps.deactivateApp' },
-              { $invoke: 'weApp.inbox.markSeen' },
-              { $invoke: 'shell.openView', args: ['inbox'] },
+              { $invoke: 'weApp.activity.markSeen' },
+              { $invoke: 'shell.openView', args: ['activity'] },
             ]),
-            notice: { when: { $: 'weApp.inbox.unread > 0' } },
+            notice: { when: { $: 'weApp.activity.unread > 0' } },
           }),
-          key: 'inbox',
+          key: 'activity',
         },
       },
     },
