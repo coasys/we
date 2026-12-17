@@ -121,7 +121,8 @@ above every dialog. Money is asked for there, so no template may draw, word or a
 close button, and the ways out are to top up (which closes it by itself when the balance grows) or to
 choose another host. Settings → Plan & usage can open the same screen at any time (`addCredits`); then
 it is not required, so it also offers "Not now" (`dismissCreditGate`), and the host's own demand
-(a zero balance) still raises it again without that button. `sessionStore.creditGate` is the one decision (`shared/connect/hostedAccount.ts`):
+(a zero balance) still raises it again without that button. `sessionStore.creditGate` is the one decision (`shared/connect/hostedAccount.ts`),
+made over the backend's credits port (`BackendPorts.credits`), so a backend without one never raises it:
 while it is set the name prompt does not open, the stores a host refused for credits (the name publish,
 the root and personal spaces) stay quiet instead of toasting, and each runs once more after it closes.
 No other top-up screen exists in WE, so the two are never stacked. The screen is

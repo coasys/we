@@ -5,7 +5,13 @@
  *
  * Plain store tests, run once under each engine (Solid, the test port, Vue).
  */
-import type { AgentCredentials, AgentSessionPort, AgentSessionStatus } from '@we/backend-shared';
+import type {
+  AgentCredentials,
+  AgentSessionPort,
+  AgentSessionStatus,
+  CreditAccountReading,
+  CreditsPort,
+} from '@we/backend-shared';
 import { createLivePool, NO_IDENTITY_CAPABILITIES, SessionTimeoutError } from '@we/backend-shared';
 import { createLiveView } from '@we/query';
 import type { ReactivityPort } from '@we/reactivity';
@@ -61,6 +67,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       identity?: Record<string, unknown>;
       /** What the backend answers its start with, beside the ports: the client, `hosted`. */
       init?: Record<string, unknown>;
+      /** The backend's credits port, for a host that charges. */
+      credits?: CreditsPort;
     } = {},
   ) {
     let store!: SessionStore;
@@ -71,6 +79,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       lifecycle: {},
       identity: { capabilities: async () => ({ ...NO_IDENTITY_CAPABILITIES, keyLog: true }), ...options.identity },
       ephemeral: () => null,
+      ...(options.credits ? { credits: options.credits } : {}),
       livePool: createLivePool({
         releaseGraceMs: 0,
         datasetKey: (handle) => handle as object,
@@ -338,39 +347,47 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   describe('the credit gate', () => {
-    /** A client whose host account the test sets; `onInsufficientCredits` is there to be listened to. */
-    function hostedClient(remainingCredits: string, freeAccess = false) {
-      type Snapshot = { state: string; value: { remainingCredits: string; freeAccess: boolean; email: string } };
-      let snapshot: Snapshot = { state: 'fresh', value: { remainingCredits, freeAccess, email: 'a@example.org' } };
-      const listeners = new Set<(next: Snapshot) => void>();
-      return {
+    /** A credits port whose account the test sets; `onRefused` is there to be listened to. */
+    function hostedClient(balance: string, freeAccess = false) {
+      let reading: CreditAccountReading = {
+        account: { id: 'did:key:a', email: 'a@example.org', balance, walletAddress: null, freeAccess },
+        settled: true,
+      };
+      const listeners = new Set<(next: CreditAccountReading) => void>();
+      const port: CreditsPort & { credit(next: string): void } = {
+        unit: 'HF',
+        currency: 'HoloFuel',
         /** The host's account changes: everybody following it is told. */
         credit(next: string) {
-          snapshot = { state: 'fresh', value: { ...snapshot.value, remainingCredits: next } };
-          for (const listener of [...listeners]) listener(snapshot);
+          reading = { account: { ...reading.account!, balance: next }, settled: true };
+          for (const listener of [...listeners]) listener(reading);
         },
-        agent: {
-          hostingUserInfo: () => ({
-            getSnapshot: () => snapshot,
-            subscribe: (listener: (next: Snapshot) => void) => {
-              listeners.add(listener);
-              return () => listeners.delete(listener);
-            },
-          }),
+        watchAccount(listener) {
+          listeners.add(listener);
+          listener(reading);
+          return () => listeners.delete(listener);
         },
-        onInsufficientCredits: () => () => {},
+        onRefused: () => () => {},
+        isRefusal: () => false,
+        setWalletAddress: async () => true,
+        requestCredits: async (amount) => ({ success: true, amount }),
       };
+      return port;
     }
 
     it('is up for a hosted session with no credits, and never for the operator of a local executor', async () => {
       const hosted = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
-        init: { client: hostedClient('0'), hosted: true },
+        credits: hostedClient('0'),
+        init: { hosted: true },
       });
       await flush();
       expect(hosted.store.creditGate()).toMatchObject({ balance: '0 HF', status: 'idle' });
 
-      for (const init of [{ client: hostedClient('0') }, { client: hostedClient('0'), hosted: false }]) {
-        const local = mount(agentSession({ hasAgent: true, unlocked: true }).port, { init });
+      for (const init of [{}, { hosted: false }]) {
+        const local = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
+          init,
+          credits: hostedClient('0'),
+        });
         await flush();
         expect(local.store.creditGate()).toBeNull();
       }
@@ -379,7 +396,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('is down for a host that gives free access, and for a balance above zero', async () => {
       for (const client of [hostedClient('0', true), hostedClient('3')]) {
         const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
-          init: { client, hosted: true },
+          credits: client,
+          init: { hosted: true },
         });
         await flush();
         expect(store.creditGate()).toBeNull();
@@ -390,7 +408,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const client = hostedClient('0');
       // As composeStores starts the load: it waits on the gate before anything is asked of the host.
       const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
-        init: { client, hosted: true },
+        credits: client,
+        init: { hosted: true },
         onUnlock: (s) => s.whenCreditsAllow(),
       });
       await flush();
@@ -406,7 +425,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('shows the balance of any hosted session at any time, and opens the same screen to add credits', async () => {
       const client = hostedClient('7');
       const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
-        init: { client, hosted: true },
+        credits: client,
+        init: { hosted: true },
       });
       await flush();
       expect(store.hosted()).toBe(true);
@@ -425,7 +445,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('is no billing on a session that is not a host customer', async () => {
       const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
-        init: { client: hostedClient('7'), hosted: false },
+        credits: hostedClient('7'),
+        init: { hosted: false },
       });
       await flush();
       expect(store.hosted()).toBe(false);
@@ -436,7 +457,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('is down again once the session is signed out', async () => {
       const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
-        init: { client: hostedClient('0'), hosted: true },
+        credits: hostedClient('0'),
+        init: { hosted: true },
       });
       await flush();
       expect(store.creditGate()).not.toBeNull();

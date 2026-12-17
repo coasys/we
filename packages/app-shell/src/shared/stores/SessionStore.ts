@@ -31,12 +31,7 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 import { type ActionOutcome, done, refused } from '@we/schema-shared';
 
 import type { BackendAccountInfo, BackendConnectionDetails, BackendConnector, BackendHostInfo } from '../backend/types';
-import {
-  createHostedAccount,
-  type CreditGateView,
-  type HostBilling,
-  type HostedAccountClient,
-} from '../connect/hostedAccount';
+import { createHostedAccount, type CreditGateView, type HostBilling } from '../connect/hostedAccount';
 import type { Credential } from '../credential';
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
@@ -563,9 +558,8 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       setHostAccount(account);
       setIsGuest(guest === true);
       setClient(c);
-      // The backend's client is the SDK's `Ad4mClient`, untyped here so the shell stays neutral.
       setHosted(isHosted === true);
-      hostedAccount.attach(c as HostedAccountClient | null, isHosted === true);
+      hostedAccount.attach(ports.credits, isHosted === true);
       setBackendPorts(ports);
       const session = ports.agentSession;
       // Another backend is another person, or the same one reached afresh: nothing read of who this

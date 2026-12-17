@@ -2,21 +2,21 @@
  * The account a person holds with a host that charges for use, and the one decision made from it:
  * whether the app may start, or first has to ask for credits.
  *
- * Neutral — no UI toolkit, no browser global, no clock of its own. It is built over the SDK's live
- * account (`client.agent.hostingUserInfo()`, which the executor keeps current with
- * `hosting-user-info-changed`) and the SDK's refusal event (`client.onInsufficientCredits`), and it
- * answers one thing: is the gate up. {@link createHostedAccount} is what `SessionStore` composes.
+ * Neutral — no UI toolkit, no browser global, no clock of its own. It is built over the backend's
+ * credits port (`BackendPorts.credits`): the account as the host keeps it, and the host's refusals
+ * for want of credits. It answers one thing: is the gate up. {@link createHostedAccount} is what
+ * `SessionStore` composes.
  *
  * ## The decision
  *
  * The gate is up when the session is a hosted one, the host does not give this person free access,
  * and their balance is zero or less ({@link gateOpens}). A balance of `unlimited`, a balance that
- * cannot be read, and a session on this computer's own executor never gate: the first two because
+ * cannot be read, and a session on this computer's own node never gate: the first two because
  * refusing somebody on a guess is worse than letting a call fail, the last because an operator is not
  * a customer of their own machine.
  *
- * A call can also cost more than a balance that is not zero. The executor then refuses it with the
- * same words, and the SDK says so (`onInsufficientCredits`). That opens the gate too, and it closes
+ * A call can also cost more than a balance that is not zero. The host then refuses it, and the port
+ * says so (`onRefused`). That opens the gate too, and it closes
  * only when the balance has grown past what it was at the refusal — or when the host starts giving
  * free access — because "above zero" is what the person already had when the call was refused.
  *
@@ -27,45 +27,15 @@
  * state) and its retry runs once, after the gate closes. A load that has not started yet waits with
  * {@link HostedAccount.whenAllowed}.
  */
+import type { CreditAccount, CreditAccountReading, CreditsPort } from '@we/backend-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import { distinctSignal } from '../distinctSignal';
 import type { PlatformTimers } from '../platform/port';
 import { hostWords } from './hostedSignIn';
 
-/** What the executor answers a call it refuses for lack of credits. The SDK matches on the same words. */
-export const INSUFFICIENT_CREDITS = 'Insufficient compute credits';
-
 /** How long the first read of the account may take before the app starts without knowing it. */
 export const ACCOUNT_READ_PATIENCE_MS = 5000;
-
-/** The account as the executor keeps it (`HostingUserInfo`), narrowed to what the gate reads. */
-export interface HostingAccount {
-  /** The account's DID: its key. */
-  did?: string;
-  /** Absent for an account the operator made without an email. */
-  email?: string | null;
-  /** A decimal in HoloFuel, or `unlimited`. */
-  remainingCredits: string;
-  hotWalletAddress?: string | null;
-  freeAccess?: boolean;
-}
-
-/** The SDK's live value, as far as the gate uses it. */
-export interface LiveAccount {
-  getSnapshot(): { state: string; value: HostingAccount | undefined };
-  subscribe(listener: (snapshot: { state: string; value: HostingAccount | undefined }) => void): () => void;
-}
-
-/** The part of the SDK client the gate reads and writes. */
-export interface HostedAccountClient {
-  agent: {
-    hostingUserInfo(): LiveAccount;
-    setHotWalletAddress(address: string): Promise<boolean>;
-    requestPayment(amountHOT: string): Promise<{ success: boolean; amountHOT: string }>;
-  };
-  onInsufficientCredits(callback: (error: unknown) => void): () => void;
-}
 
 /** What the "Add credits to start" screen is drawn from. Null when the gate is down. */
 export interface CreditGateView {
@@ -73,6 +43,8 @@ export interface CreditGateView {
   balance: string;
   /** The wallet address on record, or an empty string. */
   walletAddress: string;
+  /** The unit an amount is in, as a person reads it after a number: "HF". Empty when the host names none. */
+  unit: string;
   /** `idle`; `requesting` while the host is asked; `waiting` once it has been; `failed` with a reason. */
   status: 'idle' | 'requesting' | 'waiting' | 'failed';
   /** One plain sentence about `status`; empty when idle. */
@@ -106,35 +78,24 @@ export function creditsOf(remaining: unknown): number | null {
  * Whether this account has to add credits before the app can start: paid (`freeAccess` is not set)
  * and nothing left. A balance that cannot be read answers false.
  */
-export function needsCredits(account: HostingAccount | null | undefined): boolean {
+export function needsCredits(account: CreditAccount | null | undefined): boolean {
   if (!account || account.freeAccess) return false;
-  const credits = creditsOf(account.remainingCredits);
+  const credits = creditsOf(account.balance);
   return credits !== null && credits <= 0;
 }
 
 /** The gate's decision: a hosted session whose account has to add credits. */
-export function gateOpens(input: { hosted: boolean; account: HostingAccount | null | undefined }): boolean {
+export function gateOpens(input: { hosted: boolean; account: CreditAccount | null | undefined }): boolean {
   return input.hosted && needsCredits(input.account);
 }
 
-/** Whether an error is the executor refusing a call for lack of credits, whatever its status. */
-export function isCreditRefusal(error: unknown): boolean {
-  const text =
-    typeof error === 'string'
-      ? error
-      : error instanceof Error
-        ? error.message
-        : (error as { message?: unknown })?.message;
-  return typeof text === 'string' && text.toLowerCase().includes(INSUFFICIENT_CREDITS.toLowerCase());
+/** The balance as the screen says it, in the host's unit: "0 HF". */
+function describeBalance(account: CreditAccount | null, unit: string): string {
+  const text = account?.balance.trim();
+  return `${text && creditsOf(text) !== null ? text : '0'} ${unit}`.trim();
 }
 
-/** The balance as the screen says it. */
-function describeBalance(account: HostingAccount | null): string {
-  const text = account?.remainingCredits?.toString().trim();
-  return `${text && creditsOf(text) !== null ? text : '0'} HF`;
-}
-
-/** A positive plain decimal: what `agent.requestPayment` takes. */
+/** A positive plain decimal: what `CreditsPort.requestCredits` takes. */
 const AMOUNT = /^\d+(\.\d{1,6})?$/;
 
 export interface HostedAccountDeps {
@@ -159,8 +120,11 @@ export interface HostedAccount {
   open: () => void;
   /** Close a screen opened with `open`. One the host needs (`required`) stays. */
   dismiss: () => void;
-  /** Follow this client's account. Only a hosted session is followed; any other leaves the gate down. */
-  attach(client: HostedAccountClient | null | undefined, hosted: boolean): void;
+  /**
+   * Follow this session's account through the backend's credits port. Only a hosted session is
+   * followed; any other, or a backend without the port, leaves the gate down.
+   */
+  attach(credits: CreditsPort | null | undefined, hosted: boolean): void;
   /** Stop following, drop what was waiting, and bring the gate down. */
   detach(): void;
   /**
@@ -175,7 +139,7 @@ export interface HostedAccount {
    */
   refused: (error: unknown, key: string, retry: () => void | Promise<void>) => boolean;
   /**
-   * Save the wallet address if it changed, then ask the host for a payment of `amount` HoloFuel.
+   * Save the wallet address if it changed, then ask the host for a payment of `amount` in its currency.
    * Never rejects: the outcome is in `view` (`waiting` or `failed`).
    */
   topUp: (address: string, amount: string) => Promise<void>;
@@ -191,14 +155,14 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
   );
 
   let hosted = false;
-  let current: HostedAccountClient | null = null;
-  let account: HostingAccount | null = null;
+  let current: CreditsPort | null = null;
+  let account: CreditAccount | null = null;
   /** The balance when a call was refused, while that is what holds the gate up; null otherwise. */
   let refusedAt: number | null = null;
   let up = false;
   /** The gate is up because the person opened it (`open`), not because the host needs credits. */
   let manual = false;
-  /** Changes when the gate closes or the client detaches: a top-up of an older gate must not touch this one. */
+  /** Changes when the gate closes or the session detaches: a top-up of an older gate must not touch this one. */
   let generation = 0;
   let status: CreditGateView['status'] = 'idle';
   let message = '';
@@ -209,12 +173,14 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
   const retries = new Map<string, () => void | Promise<void>>();
 
   function publish(): void {
-    setBilling(hosted && account ? { free: !!account.freeAccess, balance: describeBalance(account) } : null);
+    const unit = current?.unit ?? '';
+    setBilling(hosted && account ? { free: account.freeAccess, balance: describeBalance(account, unit) } : null);
     setView(
       up
         ? {
-            balance: describeBalance(account),
-            walletAddress: account?.hotWalletAddress ?? '',
+            balance: describeBalance(account, unit),
+            walletAddress: account?.walletAddress ?? '',
+            unit,
             status,
             message,
             required: !manual,
@@ -259,7 +225,7 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
   /** Settle the gate from what the account says now. */
   function reconcile(): void {
     if (!hosted) return;
-    const credits = creditsOf(account?.remainingCredits);
+    const credits = creditsOf(account?.balance);
     const free = !!account?.freeAccess;
     if (refusedAt !== null) {
       // Held by a refusal: it ends when there is more than there was, or nothing is charged.
@@ -285,12 +251,12 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
     readers = [];
   }
 
-  function onSnapshot(snapshot: { state: string; value: HostingAccount | undefined }): void {
-    if (snapshot.value) account = snapshot.value;
-    if (snapshot.state === 'fresh' || snapshot.state === 'error') {
+  function onReading(reading: CreditAccountReading): void {
+    if (reading.account) account = reading.account;
+    if (reading.settled) {
       reconcile();
       settleRead();
-    } else if (snapshot.value) {
+    } else if (reading.account) {
       reconcile();
     }
   }
@@ -315,28 +281,27 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
     wake(waiting);
   }
 
-  function attach(client: HostedAccountClient | null | undefined, isHosted: boolean): void {
+  function attach(credits: CreditsPort | null | undefined, isHosted: boolean): void {
     detach();
-    if (!isHosted || !client) {
+    if (!isHosted || !credits) {
       read = true;
       return;
     }
     hosted = true;
-    const live = client.agent.hostingUserInfo();
-    releases.push(live.subscribe(onSnapshot));
-    onSnapshot(live.getSnapshot());
-    releases.push(client.onInsufficientCredits(refuse));
+    // Before the first reading, so the balance it publishes is in the host's unit.
+    current = credits;
+    releases.push(credits.watchAccount(onReading));
+    releases.push(credits.onRefused(refuse));
     // A host that never answers must not hold the app on a blank screen: start without knowing.
     const patience = timers.setTimeout(settleRead, ACCOUNT_READ_PATIENCE_MS);
     releases.push(() => timers.clearTimeout(patience));
-    current = client;
   }
 
   /** A call was refused for credits: the gate is up until the balance grows. */
   function refuse(): void {
     if (!hosted || account?.freeAccess) return;
     manual = false;
-    const credits = creditsOf(account?.remainingCredits);
+    const credits = creditsOf(account?.balance);
     refusedAt ??= credits !== null && Number.isFinite(credits) ? Math.max(credits, 0) : 0;
     raise();
     publish();
@@ -362,41 +327,41 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
       return afterRead.then(() => (up ? new Promise<void>((resolve) => closers.push(resolve)) : undefined));
     },
     refused(error, key, retry) {
-      if (!hosted || !isCreditRefusal(error)) return false;
+      if (!hosted || !current?.isRefusal(error)) return false;
       refuse();
       retries.set(key, retry);
       return true;
     },
     async topUp(address, amount) {
-      const client = current;
-      if (!up || !client) return;
+      const credits = current;
+      if (!up || !credits) return;
       if (status === 'requesting') return;
-      const wallet = address.trim() || account?.hotWalletAddress || '';
+      const wallet = address.trim() || account?.walletAddress || '';
       const value = amount.trim();
       const mine = generation;
-      const stale = () => mine !== generation || current !== client;
+      const stale = () => mine !== generation || current !== credits;
       const fail = (reason: string) => {
         if (stale()) return;
         status = 'failed';
         message = reason;
         publish();
       };
-      if (!wallet) return fail('Enter your HoloFuel wallet address.');
+      if (!wallet) return fail(`Enter your ${credits.currency} wallet address.`);
       if (!AMOUNT.test(value) || Number(value) <= 0) return fail('Enter an amount above 0.');
       status = 'requesting';
       message = 'Asking the host for a payment…';
       publish();
       try {
-        if (wallet !== (account?.hotWalletAddress ?? '')) {
-          const saved = await client.agent.setHotWalletAddress(wallet);
+        if (wallet !== (account?.walletAddress ?? '')) {
+          const saved = await credits.setWalletAddress(wallet);
           if (saved === false) return fail('The host did not accept that wallet address.');
           if (stale()) return;
         }
-        const result = await client.agent.requestPayment(value);
+        const result = await credits.requestCredits(value);
         if (!result.success) return fail('The host did not accept the payment request.');
         if (stale()) return;
         status = 'waiting';
-        message = `Payment of ${result.amountHOT ?? value} HF requested. Accept it in your HoloFuel wallet.`;
+        message = `Payment of ${result.amount || value} ${credits.unit} requested. Accept it in your ${credits.currency} wallet.`;
         publish();
       } catch (error) {
         // The host's own words, without the transport's "RPC error 500:" in front of them.

@@ -52,6 +52,7 @@ import { buildRoutes } from '@solid/utils/buildRoutes';
 import { chromeCovered, COVER_ATTR, installWindowCover } from '@solid/windowCover';
 import { Router, useNavigate } from '@solidjs/router';
 import { createInMemoryBackend } from '@we/backend-inmemory';
+import type { CreditAccountReading } from '@we/backend-shared';
 import { BlockHostProvider } from '@we/block-solid';
 import { ClockRegistry } from '@we/clock';
 import type { ToastLook } from '@we/components/solid';
@@ -2098,14 +2099,11 @@ function leaveGuardProbe(): void {
   probeDisposers.unshift(dispose);
 }
 
-/** The fake host behind the credits-gate probe: what the executor says about the account, and what it was asked. */
+/** The fake host behind the credits-gate probe: what the host says about the account, and what it was asked. */
 const creditsHost = {
   balance: '0',
   wallet: '',
-  listeners: [] as ((snapshot: {
-    state: string;
-    value: { remainingCredits: string; hotWalletAddress: string };
-  }) => void)[],
+  listeners: [] as ((reading: CreditAccountReading) => void)[],
   requests: [] as string[],
   wallets: [] as string[],
   refuse: '' as string,
@@ -2131,33 +2129,28 @@ function creditsGateProbe(settings = false): void {
   creditsHost.refuse = '';
   creditsHost.signedOut = 0;
   creditsHost.changedHost = 0;
-  const snapshot = () => ({
-    state: 'ready',
-    value: { remainingCredits: creditsHost.balance, hotWalletAddress: creditsHost.wallet },
-  });
   const account = createHostedAccount({ reactivity: solidReactivity, timers: createBrowserPlatform().timers });
   account.attach(
     {
-      agent: {
-        hostingUserInfo: () => ({
-          getSnapshot: snapshot,
-          subscribe: (listener: (s: ReturnType<typeof snapshot>) => void) => {
-            creditsHost.listeners.push(listener);
-            return () => {};
-          },
-        }),
-        setHotWalletAddress: async (address: string) => {
-          creditsHost.wallets.push(address);
-          creditsHost.wallet = address;
-          return true;
-        },
-        requestPayment: async (amount: string) => {
-          creditsHost.requests.push(amount);
-          if (creditsHost.refuse) throw new Error(creditsHost.refuse);
-          return { success: true, amountHOT: amount };
-        },
+      unit: 'HF',
+      currency: 'HoloFuel',
+      watchAccount(listener) {
+        creditsHost.listeners.push(listener);
+        listener(creditsReading(creditsHost.balance));
+        return () => {};
       },
-      onInsufficientCredits: () => () => {},
+      onRefused: () => () => {},
+      isRefusal: () => false,
+      async setWalletAddress(address) {
+        creditsHost.wallets.push(address);
+        creditsHost.wallet = address;
+        return true;
+      },
+      async requestCredits(amount) {
+        creditsHost.requests.push(amount);
+        if (creditsHost.refuse) throw new Error(creditsHost.refuse);
+        return { success: true, amount };
+      },
     },
     true,
   );
@@ -2193,11 +2186,18 @@ function creditsGateProbe(settings = false): void {
   probeDisposers.unshift(dispose);
 }
 
-/** The executor reports a new balance. */
+/** The probe's account at this balance, as the credits port reads it. */
+function creditsReading(balance: string): CreditAccountReading {
+  return {
+    account: { id: 'did:key:probe', email: null, balance, walletAddress: creditsHost.wallet, freeAccess: false },
+    settled: true,
+  };
+}
+
+/** The host reports a new balance. */
 function creditsProbeCredit(balance: string): void {
   creditsHost.balance = balance;
-  const snap = { state: 'ready', value: { remainingCredits: balance, hotWalletAddress: creditsHost.wallet } };
-  for (const listener of creditsHost.listeners) listener(snap);
+  for (const listener of creditsHost.listeners) listener(creditsReading(balance));
 }
 
 /** Make the host refuse the next payment request with these words. */

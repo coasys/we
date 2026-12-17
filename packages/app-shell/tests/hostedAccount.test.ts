@@ -3,9 +3,10 @@
  * starts, and what do the stores do while that is asked.
  *
  * The decision is a pure function of the account and whether the session is hosted, so it is tested
- * as one; the rest runs the module over a fake SDK client whose live account the test moves.
+ * as one; the rest runs the module over a fake credits port whose account the test moves.
  * Run once under each engine (Solid, the test port, Vue).
  */
+import type { CreditAccount, CreditAccountReading, CreditsPort } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,16 +16,16 @@ import {
   creditsOf,
   gateOpens,
   type HostedAccount,
-  type HostingAccount,
-  isCreditRefusal,
   needsCredits,
 } from '../src/shared/connect/hostedAccount';
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { reactivityPorts } from './support/engines';
 
-const account = (over: Partial<HostingAccount> = {}): HostingAccount => ({
+const account = (over: Partial<CreditAccount> = {}): CreditAccount => ({
+  id: 'did:key:a',
   email: 'a@example.org',
-  remainingCredits: '0',
+  balance: '0',
+  walletAddress: null,
   freeAccess: false,
   ...over,
 });
@@ -34,22 +35,22 @@ describe('the gate decision', () => {
     expect(gateOpens({ hosted: true, account: account({ freeAccess: true }) })).toBe(false);
   });
   it('stays down for a paid account with credit', () => {
-    expect(gateOpens({ hosted: true, account: account({ remainingCredits: '12.5' }) })).toBe(false);
+    expect(gateOpens({ hosted: true, account: account({ balance: '12.5' }) })).toBe(false);
   });
   it('opens for a paid account with none left', () => {
-    expect(gateOpens({ hosted: true, account: account({ remainingCredits: '0' }) })).toBe(true);
-    expect(gateOpens({ hosted: true, account: account({ remainingCredits: '0.000000' }) })).toBe(true);
-    expect(gateOpens({ hosted: true, account: account({ remainingCredits: '-3' }) })).toBe(true);
+    expect(gateOpens({ hosted: true, account: account({ balance: '0' }) })).toBe(true);
+    expect(gateOpens({ hosted: true, account: account({ balance: '0.000000' }) })).toBe(true);
+    expect(gateOpens({ hosted: true, account: account({ balance: '-3' }) })).toBe(true);
   });
   it('stays down for unlimited credits', () => {
-    expect(gateOpens({ hosted: true, account: account({ remainingCredits: 'unlimited' }) })).toBe(false);
-    expect(gateOpens({ hosted: true, account: account({ remainingCredits: 'Unlimited' }) })).toBe(false);
+    expect(gateOpens({ hosted: true, account: account({ balance: 'unlimited' }) })).toBe(false);
+    expect(gateOpens({ hosted: true, account: account({ balance: 'Unlimited' }) })).toBe(false);
   });
   it('never opens for a local operator session, whatever the account says', () => {
     expect(gateOpens({ hosted: false, account: account() })).toBe(false);
   });
   it('does not open on a balance it cannot read, or on no account at all', () => {
-    expect(gateOpens({ hosted: true, account: account({ remainingCredits: 'soon' }) })).toBe(false);
+    expect(gateOpens({ hosted: true, account: account({ balance: 'soon' }) })).toBe(false);
     expect(gateOpens({ hosted: true, account: null })).toBe(false);
     expect(needsCredits(undefined)).toBe(false);
   });
@@ -59,68 +60,60 @@ describe('the gate decision', () => {
     expect(creditsOf('')).toBeNull();
     expect(creditsOf(undefined)).toBeNull();
   });
-  it('recognises the executor’s refusal by its words, in whatever shape the error arrives', () => {
-    expect(isCreditRefusal(new Error('403: Insufficient compute credits'))).toBe(true);
-    expect(isCreditRefusal({ message: 'insufficient compute credits' })).toBe(true);
-    expect(isCreditRefusal('Insufficient compute credits')).toBe(true);
-    expect(isCreditRefusal(new Error('offline'))).toBe(false);
-    expect(isCreditRefusal(null)).toBe(false);
-  });
 });
 
-type Snapshot = { state: string; value: HostingAccount | undefined };
+/** What the fake host refuses a call with; the fake port recognises its own words. */
+const REFUSAL = 'Insufficient compute credits';
 
-/** A fake SDK client: a live account the test moves, and the calls the screen makes. */
-function fakeClient(first: Snapshot) {
-  let snapshot = first;
-  const listeners = new Set<(s: Snapshot) => void>();
-  const refusals = new Set<(error: unknown) => void>();
+/** A fake credits port: an account the test moves, and the calls the screen makes. */
+function fakeClient(first: CreditAccountReading) {
+  let reading = first;
+  const listeners = new Set<(r: CreditAccountReading) => void>();
+  const refusals = new Set<() => void>();
   const calls = { wallet: [] as string[], payment: [] as string[] };
   const behaviour = {
-    payment: async (amount: string): Promise<{ success: boolean; amountHOT: string }> => ({
-      success: true,
-      amountHOT: amount,
-    }),
+    payment: async (amount: string): Promise<{ success: boolean; amount: string }> => ({ success: true, amount }),
     wallet: async (_address: string): Promise<boolean> => true,
+  };
+  const client: CreditsPort = {
+    unit: 'HF',
+    currency: 'HoloFuel',
+    watchAccount(listener) {
+      listeners.add(listener);
+      listener(reading);
+      return () => listeners.delete(listener);
+    },
+    onRefused(listener) {
+      refusals.add(listener);
+      return () => refusals.delete(listener);
+    },
+    isRefusal: (error) => String((error as { message?: unknown } | null)?.message ?? error).includes(REFUSAL),
+    async setWalletAddress(address) {
+      calls.wallet.push(address);
+      return behaviour.wallet(address);
+    },
+    async requestCredits(amount) {
+      calls.payment.push(amount);
+      return behaviour.payment(amount);
+    },
   };
   return {
     calls,
     behaviour,
     listeners,
-    move(next: Snapshot) {
-      snapshot = next;
+    move(next: CreditAccountReading) {
+      reading = next;
       for (const listener of [...listeners]) listener(next);
     },
-    refuse(error: unknown = new Error('Insufficient compute credits')) {
-      for (const listener of [...refusals]) listener(error);
+    refuse() {
+      for (const listener of [...refusals]) listener();
     },
-    client: {
-      agent: {
-        hostingUserInfo: () => ({
-          getSnapshot: () => snapshot,
-          subscribe: (listener: (s: Snapshot) => void) => {
-            listeners.add(listener);
-            return () => listeners.delete(listener);
-          },
-        }),
-        setHotWalletAddress: async (address: string) => {
-          calls.wallet.push(address);
-          return behaviour.wallet(address);
-        },
-        requestPayment: async (amount: string) => {
-          calls.payment.push(amount);
-          return behaviour.payment(amount);
-        },
-      },
-      onInsufficientCredits: (callback: (error: unknown) => void) => {
-        refusals.add(callback);
-        return () => refusals.delete(callback);
-      },
-    },
+    client,
   };
 }
 
-const fresh = (value: HostingAccount): Snapshot => ({ state: 'fresh', value });
+const fresh = (value: CreditAccount): CreditAccountReading => ({ account: value, settled: true });
+const unread: CreditAccountReading = { account: null, settled: false };
 
 describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) => {
   let reactivity: ReactivityPort;
@@ -137,11 +130,12 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
   });
 
   it('opens the gate for a hosted paid account with nothing, showing the balance in HF', () => {
-    const fake = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
+    const fake = fakeClient(fresh(account({ walletAddress: 'hw-1' })));
     hosted.attach(fake.client, true);
     expect(hosted.view()).toEqual({
       balance: '0 HF',
       walletAddress: 'hw-1',
+      unit: 'HF',
       status: 'idle',
       message: '',
       required: true,
@@ -149,11 +143,7 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
   });
 
   it('stays down for free access, for credit, for unlimited and for a session that is not hosted', () => {
-    for (const given of [
-      account({ freeAccess: true }),
-      account({ remainingCredits: '4' }),
-      account({ remainingCredits: 'unlimited' }),
-    ]) {
+    for (const given of [account({ freeAccess: true }), account({ balance: '4' }), account({ balance: 'unlimited' })]) {
       hosted.attach(fakeClient(fresh(given)).client, true);
       expect(hosted.view()).toBeNull();
     }
@@ -166,10 +156,10 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
     hosted.attach(fake.client, true);
     expect(hosted.view()).not.toBeNull();
 
-    fake.move(fresh(account({ remainingCredits: '10' })));
+    fake.move(fresh(account({ balance: '10' })));
     expect(hosted.view()).toBeNull();
 
-    fake.move(fresh(account({ remainingCredits: '0' })));
+    fake.move(fresh(account({ balance: '0' })));
     expect(hosted.view()).not.toBeNull();
   });
 
@@ -180,9 +170,9 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
     expect(hosted.view()).toBeNull();
   });
 
-  describe('a refusal from the host (onInsufficientCredits)', () => {
+  describe('a refusal from the host (onRefused)', () => {
     it('opens the gate on an account that still reads as having credit', () => {
-      const fake = fakeClient(fresh(account({ remainingCredits: '0.5' })));
+      const fake = fakeClient(fresh(account({ balance: '0.5' })));
       hosted.attach(fake.client, true);
       expect(hosted.view()).toBeNull();
 
@@ -191,13 +181,13 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
     });
 
     it('closes only once the balance has grown past what it was at the refusal', () => {
-      const fake = fakeClient(fresh(account({ remainingCredits: '0.5' })));
+      const fake = fakeClient(fresh(account({ balance: '0.5' })));
       hosted.attach(fake.client, true);
       fake.refuse();
 
-      fake.move(fresh(account({ remainingCredits: '0.5' })));
+      fake.move(fresh(account({ balance: '0.5' })));
       expect(hosted.view()).not.toBeNull();
-      fake.move(fresh(account({ remainingCredits: '3' })));
+      fake.move(fresh(account({ balance: '3' })));
       expect(hosted.view()).toBeNull();
     });
 
@@ -207,14 +197,14 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
       free.refuse();
       expect(hosted.view()).toBeNull();
 
-      const local = fakeClient(fresh(account({ remainingCredits: '5' })));
+      const local = fakeClient(fresh(account({ balance: '5' })));
       hosted.attach(local.client, false);
       local.refuse();
       expect(hosted.view()).toBeNull();
     });
 
     it('is no longer listened to once the session is over', () => {
-      const fake = fakeClient(fresh(account({ remainingCredits: '5' })));
+      const fake = fakeClient(fresh(account({ balance: '5' })));
       hosted.attach(fake.client, true);
       hosted.detach();
       fake.refuse();
@@ -234,11 +224,11 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
       expect(hosted.refused(new Error('Insufficient compute credits'), 'profile:name', retry)).toBe(true);
       expect(retry).not.toHaveBeenCalled();
 
-      fake.move(fresh(account({ remainingCredits: '8' })));
+      fake.move(fresh(account({ balance: '8' })));
       await vi.advanceTimersByTimeAsync(0);
       expect(retry).toHaveBeenCalledTimes(1);
 
-      fake.move(fresh(account({ remainingCredits: '9' })));
+      fake.move(fresh(account({ balance: '9' })));
       await vi.advanceTimersByTimeAsync(0);
       expect(retry).toHaveBeenCalledTimes(1);
     });
@@ -252,7 +242,7 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
     });
 
     it('raises the gate when the refusal is the first sign of it', () => {
-      const fake = fakeClient(fresh(account({ remainingCredits: '2' })));
+      const fake = fakeClient(fresh(account({ balance: '2' })));
       hosted.attach(fake.client, true);
       expect(hosted.refused(new Error('Insufficient compute credits'), 'dataset:system', vi.fn())).toBe(true);
       expect(hosted.view()).not.toBeNull();
@@ -276,7 +266,7 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
     });
 
     it('resolves at once for an account with credit', async () => {
-      hosted.attach(fakeClient(fresh(account({ remainingCredits: '3' }))).client, true);
+      hosted.attach(fakeClient(fresh(account({ balance: '3' }))).client, true);
       await expect(hosted.whenAllowed()).resolves.toBeUndefined();
     });
 
@@ -288,13 +278,13 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
       await vi.advanceTimersByTimeAsync(10);
       expect(done).toBe(false);
 
-      fake.move(fresh(account({ remainingCredits: '2' })));
+      fake.move(fresh(account({ balance: '2' })));
       await vi.advanceTimersByTimeAsync(0);
       expect(done).toBe(true);
     });
 
     it('waits for the first read of the account, and starts without it when the host never answers', async () => {
-      const fake = fakeClient({ state: 'loading', value: undefined });
+      const fake = fakeClient(unread);
       hosted.attach(fake.client, true);
       let done = false;
       void hosted.whenAllowed().then(() => (done = true));
@@ -345,8 +335,8 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
     });
 
     it('does not let an old payment completion change a new gate', async () => {
-      const old = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
-      let finish!: (answer: { success: boolean; amountHOT: string }) => void;
+      const old = fakeClient(fresh(account({ walletAddress: 'hw-1' })));
+      let finish!: (answer: { success: boolean; amount: string }) => void;
       old.behaviour.payment = () =>
         new Promise((resolve) => {
           finish = resolve;
@@ -357,24 +347,24 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
       const next = fakeClient(fresh(account()));
       hosted.attach(next.client, true);
       const before = hosted.view();
-      finish({ success: true, amountHOT: '5' });
+      finish({ success: true, amount: '5' });
       await pending;
       expect(hosted.view()).toEqual(before);
     });
 
     it('does not save an address the host already has', async () => {
-      const fake = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
+      const fake = fakeClient(fresh(account({ walletAddress: 'hw-1' })));
       hosted.attach(fake.client, true);
       await hosted.topUp('hw-1', '5');
       expect(fake.calls).toEqual({ wallet: [], payment: ['5'] });
     });
 
     it('is requesting while the host is asked, and asks once however often it is pressed', async () => {
-      const fake = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
+      const fake = fakeClient(fresh(account({ walletAddress: 'hw-1' })));
       let finish!: () => void;
       fake.behaviour.payment = (amount) =>
         new Promise((resolve) => {
-          finish = () => resolve({ success: true, amountHOT: amount });
+          finish = () => resolve({ success: true, amount: amount });
         });
       hosted.attach(fake.client, true);
 
@@ -391,7 +381,7 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
 
     it('shows the host’s own sentence when the request fails, unchanged', async () => {
       const sentence = 'The host is still syncing the Unyt currency network…';
-      const fake = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
+      const fake = fakeClient(fresh(account({ walletAddress: 'hw-1' })));
       fake.behaviour.payment = async () => {
         throw new Error(sentence);
       };
@@ -403,7 +393,7 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
     });
 
     it('drops the transport prefix from the host’s sentence', async () => {
-      const fake = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
+      const fake = fakeClient(fresh(account({ walletAddress: 'hw-1' })));
       fake.behaviour.payment = async () => {
         throw new Error('RPC error 500: That is not a HoloFuel wallet address.');
       };
@@ -426,7 +416,7 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
       await hosted.topUp('hw-1', '0');
       expect(hosted.view()?.message).toBe('Enter an amount above 0.');
 
-      fake.behaviour.payment = async () => ({ success: false, amountHOT: '5' });
+      fake.behaviour.payment = async () => ({ success: false, amount: '5' });
       await hosted.topUp('hw-1', '5');
       expect(hosted.view()).toMatchObject({
         status: 'failed',
@@ -439,7 +429,7 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
     });
 
     it('can be tried again after a failure, and the screen closes when the credits arrive', async () => {
-      const fake = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
+      const fake = fakeClient(fresh(account({ walletAddress: 'hw-1' })));
       fake.behaviour.payment = async () => {
         throw new Error('The host is still syncing the Unyt currency network…');
       };
@@ -447,16 +437,16 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
       await hosted.topUp('hw-1', '5');
       expect(hosted.view()?.status).toBe('failed');
 
-      fake.behaviour.payment = async (amount) => ({ success: true, amountHOT: amount });
+      fake.behaviour.payment = async (amount) => ({ success: true, amount: amount });
       await hosted.topUp('hw-1', '5');
       expect(hosted.view()?.status).toBe('waiting');
 
-      fake.move(fresh(account({ remainingCredits: '5', hotWalletAddress: 'hw-1' })));
+      fake.move(fresh(account({ balance: '5', walletAddress: 'hw-1' })));
       expect(hosted.view()).toBeNull();
     });
 
     it('does nothing while the gate is down', async () => {
-      const fake = fakeClient(fresh(account({ remainingCredits: '5' })));
+      const fake = fakeClient(fresh(account({ balance: '5' })));
       hosted.attach(fake.client, true);
       await hosted.topUp('hw-1', '5');
       expect(fake.calls).toEqual({ wallet: [], payment: [] });
@@ -465,26 +455,26 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
 
   describe('billing, for Settings, at any time', () => {
     it('is the live balance of a hosted session, with the gate down', () => {
-      const fake = fakeClient(fresh(account({ remainingCredits: '12.5' })));
+      const fake = fakeClient(fresh(account({ balance: '12.5' })));
       hosted.attach(fake.client, true);
       expect(hosted.view()).toBeNull();
       expect(hosted.billing()).toEqual({ free: false, balance: '12.5 HF' });
 
-      fake.move(fresh(account({ remainingCredits: '9' })));
+      fake.move(fresh(account({ balance: '9' })));
       expect(hosted.billing()).toEqual({ free: false, balance: '9 HF' });
     });
 
     it('says a host that gives free access charges nothing', () => {
-      hosted.attach(fakeClient(fresh(account({ freeAccess: true, remainingCredits: '0' }))).client, true);
+      hosted.attach(fakeClient(fresh(account({ freeAccess: true, balance: '0' }))).client, true);
       expect(hosted.billing()).toEqual({ free: true, balance: '0 HF' });
     });
 
     it('is nothing off a hosted session, before the host has said, and after detach', () => {
       hosted.attach(fakeClient(fresh(account())).client, false);
       expect(hosted.billing()).toBeNull();
-      hosted.attach(fakeClient({ state: 'loading', value: undefined }).client, true);
+      hosted.attach(fakeClient(unread).client, true);
       expect(hosted.billing()).toBeNull();
-      hosted.attach(fakeClient(fresh(account({ remainingCredits: '3' }))).client, true);
+      hosted.attach(fakeClient(fresh(account({ balance: '3' }))).client, true);
       expect(hosted.billing()).not.toBeNull();
       hosted.detach();
       expect(hosted.billing()).toBeNull();
@@ -493,7 +483,7 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
 
   describe('opened from Settings, before the host asks', () => {
     it('opens the same screen with credit in hand, not required, and tops up through it', async () => {
-      const fake = fakeClient(fresh(account({ remainingCredits: '4', hotWalletAddress: 'hw-1' })));
+      const fake = fakeClient(fresh(account({ balance: '4', walletAddress: 'hw-1' })));
       hosted.attach(fake.client, true);
       expect(hosted.view()).toBeNull();
 
@@ -501,6 +491,7 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
       expect(hosted.view()).toEqual({
         balance: '4 HF',
         walletAddress: 'hw-1',
+        unit: 'HF',
         status: 'idle',
         message: '',
         required: false,
@@ -512,20 +503,20 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
     });
 
     it('stays up through balance changes, until the person closes it', () => {
-      const fake = fakeClient(fresh(account({ remainingCredits: '4' })));
+      const fake = fakeClient(fresh(account({ balance: '4' })));
       hosted.attach(fake.client, true);
       hosted.open();
-      fake.move(fresh(account({ remainingCredits: '14' })));
+      fake.move(fresh(account({ balance: '14' })));
       expect(hosted.view()).toMatchObject({ balance: '14 HF', required: false });
       hosted.dismiss();
       expect(hosted.view()).toBeNull();
     });
 
     it('becomes required when the balance runs out under it, and then cannot be closed', () => {
-      const fake = fakeClient(fresh(account({ remainingCredits: '4' })));
+      const fake = fakeClient(fresh(account({ balance: '4' })));
       hosted.attach(fake.client, true);
       hosted.open();
-      fake.move(fresh(account({ remainingCredits: '0' })));
+      fake.move(fresh(account({ balance: '0' })));
       expect(hosted.view()).toMatchObject({ required: true });
       hosted.dismiss();
       expect(hosted.view()).not.toBeNull();
@@ -540,7 +531,7 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
     it('does nothing off a hosted session, and for a session that is not attached', () => {
       hosted.open();
       expect(hosted.view()).toBeNull();
-      hosted.attach(fakeClient(fresh(account({ remainingCredits: '4' }))).client, false);
+      hosted.attach(fakeClient(fresh(account({ balance: '4' }))).client, false);
       hosted.open();
       expect(hosted.view()).toBeNull();
     });

@@ -285,6 +285,7 @@ export type {
   HostingModel,
   HostingWallet,
 } from './hosting';
+export type { CreditAccount, CreditAccountReading, CreditRequestResult, CreditsPort } from './credits';
 export type {
   CreateOptions,
   IncludeExtras,

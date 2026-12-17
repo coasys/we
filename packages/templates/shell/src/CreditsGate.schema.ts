@@ -1,6 +1,20 @@
 import type { SchemaNode } from '@we/schema-shared';
 import { field } from '@we/template-kit';
 
+/** The amount, labelled with the host's unit ("Amount (HF)"), or plainly when the host names none. */
+function amountField(): SchemaNode {
+  const node = field({ name: 'gateAmount', label: 'Amount', placeholder: 'Amount...' });
+  return {
+    ...node,
+    props: {
+      ...node.props,
+      label: {
+        $: "weApp.chrome.creditGate.unit ? 'Amount (' + weApp.chrome.creditGate.unit + ')' : 'Amount'",
+      },
+    },
+  };
+}
+
 /**
  * CreditsGate — the one screen a person on a paid host sees when they have no credits.
  *
@@ -87,7 +101,7 @@ export const creditsGate: SchemaNode = {
                 },
               },
             }),
-            field({ name: 'gateAmount', label: 'Amount (HF)', placeholder: 'Amount...' }),
+            amountField(),
             {
               type: 'Row',
               props: { gap: '200' },
@@ -99,7 +113,8 @@ export const creditsGate: SchemaNode = {
                   variant: { $: `local.gateAmount == '${amount}' ? 'solid' : 'soft'` },
                   onClick: { $setLocal: 'gateAmount', value: amount },
                 },
-                children: [`${amount} HF`],
+                // In the host's unit, which the backend names: "5 HF".
+                children: [{ $: `'${amount} ' + weApp.chrome.creditGate.unit` }],
               })),
             },
             {
