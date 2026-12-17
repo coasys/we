@@ -1,6 +1,7 @@
 import type { BackendConnector, BackendInitResult } from '@we/app-shell/shared';
 import { moduleRegistry } from '@we/app-shell/solid';
 import { createInMemoryBackendPorts, type SeededPeer } from '@we/backend-inmemory';
+import type { ConversationReply, ConversationRequest, LanguageModelPort } from '@we/backend-shared';
 import { getEntity } from '@we/entities';
 import { applyFixture, datasetIdFor, type Fixture, type FixtureId, FIXTURES, pathFor } from '@we/template-fixtures';
 
@@ -52,6 +53,32 @@ export function startRoute(fixture: Fixture): string {
   const path = requested ?? '/';
   if (path.startsWith('/space/')) return path;
   return `/space/${datasetIdFor(fixture)}${path === '/' ? '' : path}`;
+}
+
+type PageModel = (request: Omit<ConversationRequest, 'onText' | 'signal'>) => Promise<ConversationReply>;
+
+/**
+ * A language model the page supplies: `window.__weConverse`, a function taking a request and answering
+ * with a reply. Absent unless a script put one there before the app loaded, so this host has no model,
+ * as it always has.
+ *
+ * It is how the assistant is tried out with nothing behind it: a script in the browser driving this
+ * page hands each turn to whatever it likes, and what the assistant builds is on screen to look at.
+ */
+function pageModel(): LanguageModelPort | undefined {
+  const converse = (window as unknown as { __weConverse?: PageModel }).__weConverse;
+  if (!converse) return undefined;
+  const ask: PageModel = (request) => converse(JSON.parse(JSON.stringify(request)) as ConversationRequest);
+  return {
+    available: () => Promise.resolve(true),
+    prompt: async (system, input) => (await ask({ system, turns: [{ role: 'user', text: input }] })).text,
+    converse: async ({ onText, signal: _signal, ...request }) => {
+      const reply = await ask(request);
+      if (reply.text) onText?.(reply.text);
+      return reply;
+    },
+    status: () => Promise.resolve({ state: 'ready', name: 'Page model', model: 'page', detail: '' }),
+  };
 }
 
 export const inMemoryConnector: BackendConnector = {
@@ -157,6 +184,7 @@ export const inMemoryConnector: BackendConnector = {
       nodes: applied.nodes,
     };
 
-    return { client: {}, ports };
+    const languageModel = pageModel();
+    return { client: {}, ports: languageModel ? { ...ports, languageModel } : ports };
   },
 };
