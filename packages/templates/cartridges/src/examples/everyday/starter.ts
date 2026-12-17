@@ -24,6 +24,8 @@ export const everydayStarter: SpaceStarter = {
   records: [
     involvement('going', 'Going', 'committed', true, 'check-circle', ['EventBlock']),
     involvement('can-come', 'Can make it', 'interested', true, 'calendar-check', ['DateOption']),
+    involvement('wants', 'Wants this', 'interested', true, 'caret-up', ['Idea']),
+    involvement('bringing', 'Bringing', 'committed', true, 'cooking-pot', ['ThingToBring']),
     involvement('on-it', 'On it', 'responsible', false, 'user-check', ['Project', 'Shift', 'TaskBlock']),
     words('step', 'Come to something', 'Anything on the calendar is open to everybody here.'),
     words('step', 'Take a small job', 'Pick one yourself from the rota or the job board.'),

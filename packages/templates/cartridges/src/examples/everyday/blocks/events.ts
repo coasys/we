@@ -72,7 +72,7 @@ export const whatsOn: Block = {
         AHEAD,
         'ev',
         card(
-          { p: '20px', gap: '18px', height: '100%' },
+          { p: '16px', gap: '18px', height: '100%', minWidth: '0', mdUpProps: { p: '20px' } },
           row(
             { gap: '18px', width: '100%', flex: '1' },
             col(
@@ -96,9 +96,17 @@ export const whatsOn: Block = {
             ),
           ),
           row(
-            { width: '100%', ax: 'between', ay: 'center', gap: '12px', borderTop: '1px solid border', pt: '14px' },
+            {
+              width: '100%',
+              ax: 'between',
+              ay: 'center',
+              gap: '8px',
+              wrap: true,
+              borderTop: '1px solid border',
+              pt: '14px',
+            },
             row(
-              { gap: '10px', ay: 'center', minWidth: '0' },
+              { gap: '8px', ay: 'center', minWidth: '0' },
               when(`count(${COMING})`, faces(COMING, 'sm', 'surface', 3)),
               small({ whiteSpace: 'nowrap' }, $(`count(${COMING}) ? count(${COMING}) + ' coming' : 'Nobody yet'`)),
             ),
@@ -117,6 +125,10 @@ export const whatsOn: Block = {
 
 const OPTIONS = "sortBy(local.options.filter(o, o.what == what && o.date >= today()), 'date')";
 const CAN = down('can', 'option');
+/** The moment an option would put on the calendar, and the event that is it: the same plan made twice is not. */
+const AT = (o: string) => `(${o}.date + 'T' + (${o}.time ? ${o}.time : '12:00'))`;
+const CHOSEN = (o: string) => `local.events.exists(e, e.title == ${o}.what && time(e.startDate) == time(${AT(o)}))`;
+const SETTLED = `${OPTIONS}.exists(o, ${CHOSEN('o')})`;
 /** The most anybody's day has. A tie marks every day that has it. */
 const MOST = `max(concat([1], ${OPTIONS}.map(o, count(${down('can', 'o')}))))`;
 
@@ -124,7 +136,7 @@ export const findADate: Block = {
   id: 'find-a-date',
   name: 'Find a date',
   description:
-    'Scheduling a meeting or event that has no day yet: the days it could be, who can make each, and the best so far marked. Everybody says their availability with one press, and a press more puts the day on the calendar.',
+    'Scheduling a meeting or event that has no day yet: the days it could be, who can make each, and the best so far marked. Everybody says their availability with one press, and a press more puts the day on the calendar and marks it as the one.',
   icon: 'calendar-plus',
   queries: {
     options: { entity: 'DateOption', order: { date: 'asc' } },
@@ -145,11 +157,7 @@ export const findADate: Block = {
         'what',
         col(
           { width: '100%', gap: '12px' },
-          row(
-            { gap: '10px', ay: 'center' },
-            strong($('what')),
-            when('local.events.exists(e, e.title == what)', tag("'success'", 'On the calendar')),
-          ),
+          row({ gap: '10px', ay: 'center' }, strong($('what')), when(SETTLED, tag("'success'", 'On the calendar'))),
           grid(
             { width: '100%', gap: '12px', columns: 1, mdUpProps: { columns: 3 } },
             each(
@@ -159,7 +167,10 @@ export const findADate: Block = {
                 {
                   p: '18px',
                   gap: '14px',
-                  border: $(`count(${CAN}) == ${MOST} ? '2px solid accent' : '1px solid border'`),
+                  border: $(
+                    `${CHOSEN('option')} ? '2px solid success' : !${SETTLED} && count(${CAN}) == ${MOST} ? '2px solid accent' : '1px solid border'`,
+                  ),
+                  opacity: $(`${SETTLED} && !${CHOSEN('option')} ? 0.7 : 1`),
                 },
                 row(
                   { width: '100%', ax: 'between', ay: 'start', gap: '8px' },
@@ -172,7 +183,11 @@ export const findADate: Block = {
                       when('option.time', small({}, $('option.time'))),
                     ),
                   ),
-                  when(`count(${CAN}) == ${MOST}`, tag("'teal'", 'Best so far')),
+                  when(
+                    CHOSEN('option'),
+                    tag("'success'", 'The day'),
+                    when(`!${SETTLED} && count(${CAN}) == ${MOST}`, tag("'teal'", 'Best so far')),
+                  ),
                 ),
                 row(
                   { gap: '10px', ay: 'center', minHeight: '32px' },
@@ -184,16 +199,10 @@ export const findADate: Block = {
                   { width: '100%', gap: '8px', ax: 'between', ay: 'center', wrap: true },
                   yes('can', 'option', 'can-come', 'I can', 'I can'),
                   when(
-                    `count(${CAN}) == ${MOST} && !local.events.exists(e, e.title == option.what)`,
+                    `!${SETTLED} && count(${CAN}) == ${MOST}`,
                     button(
                       'Make it the day',
-                      invoke(
-                        'record.create',
-                        'EventBlock',
-                        $(
-                          "{ title: option.what, startDate: option.date + 'T' + (option.time ? option.time : '12:00') }",
-                        ),
-                      ),
+                      invoke('record.create', 'EventBlock', $(`{ title: option.what, startDate: ${AT('option')} }`)),
                       { size: 'sm', variant: 'ghost' },
                     ),
                   ),

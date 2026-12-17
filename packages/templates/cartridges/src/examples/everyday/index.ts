@@ -1,6 +1,6 @@
 /**
  * Everyday: the blocks most communities need before anything else. Jobs, a rota, shifts to fill,
- * decisions, things to borrow, rooms, a programme, a course and a front door, as twenty-eight parts
+ * decisions, things to borrow, rooms, ideas to vote on, a programme, a course and a front door, as thirty-one parts
  * that work alone and eight pages made of them.
  */
 import type { Cartridge } from '../../cartridge.ts';

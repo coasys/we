@@ -216,6 +216,60 @@
     "height": 844
   },
   {
+    "file": "decide-desktop-noticeboard.webp",
+    "route": "/decide",
+    "page": "Decide",
+    "device": "desktop",
+    "theme": "noticeboard",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "decide-mobile-noticeboard.webp",
+    "route": "/decide",
+    "page": "Decide",
+    "device": "mobile",
+    "theme": "noticeboard",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "decide-desktop-ledger.webp",
+    "route": "/decide",
+    "page": "Decide",
+    "device": "desktop",
+    "theme": "ledger",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "decide-mobile-ledger.webp",
+    "route": "/decide",
+    "page": "Decide",
+    "device": "mobile",
+    "theme": "ledger",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "decide-desktop-lantern.webp",
+    "route": "/decide",
+    "page": "Decide",
+    "device": "desktop",
+    "theme": "lantern",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "decide-mobile-lantern.webp",
+    "route": "/decide",
+    "page": "Decide",
+    "device": "mobile",
+    "theme": "lantern",
+    "width": 390,
+    "height": 844
+  },
+  {
     "file": "share-desktop-noticeboard.webp",
     "route": "/share",
     "page": "Share",

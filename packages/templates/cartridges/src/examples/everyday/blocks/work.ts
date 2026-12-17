@@ -104,7 +104,16 @@ export const projects: Block = {
             height: '44px',
             r: 'min(var(--we-theme-control-radius, var(--we-radius-400)), 10px)',
           }),
-          col({ flex: '2.2', minWidth: '0' }, strong($('project.title')), small({}, $('project.area'))),
+          col(
+            { flex: '2.2', minWidth: '0' },
+            strong($('project.title')),
+            small({}, $('project.area')),
+            // On a phone, who is on it goes under its name.
+            row(
+              { pt: '8px', mdUpProps: { display: 'none' } },
+              faces('local.people.filter(i, i.node == project.id).map(i, i.agent)', 'xs', 'page'),
+            ),
+          ),
           col(
             { display: 'none', flex: '1', minWidth: '0', ax: 'start', mdUpProps: { display: 'flex' } },
             faces('local.people.filter(i, i.node == project.id).map(i, i.agent)', 'xs', 'page'),

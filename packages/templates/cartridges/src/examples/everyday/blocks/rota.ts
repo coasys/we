@@ -228,44 +228,72 @@ export const shifts: Block = {
   ],
 };
 
+/** The next day a chore falls on, this week or next; or the day somebody is next down for it. */
+const DUE = `(first(concat(calendarWeek(), calendarWeek({ offset: 1 })).filter(d, d.date >= today() && (d.weekday in (c.weekdays ?? [])))).date ?? local.turns.find(x, x.chore == c.id && x.date >= today()).date)`;
+const COMING = `local.chores.map(c, { chore: c, date: ${DUE} }).filter(r, r.date).map(r, merge(r, { turn: local.turns.find(x, x.chore == r.chore.id && x.date == r.date) }))`;
+
 export const turns: Block = {
   id: 'whose-turn',
   name: 'Whose turn next',
-  description: 'The next person down for each chore, and a button to take the turn off them.',
+  description:
+    'For each chore, the next day it falls on and who has it, or that nobody does yet, and a button to take it on.',
   icon: 'arrows-clockwise',
   queries: { chores: CHORES, turns: TURNS },
   body: [
     heading('Whose turn next'),
     list(
       each(
-        'local.chores.map(c, { chore: c, turn: local.turns.find(x, x.chore == c.id && x.date >= today()) }).filter(r, r.turn)',
+        COMING,
         'next',
         line(
           { gap: '14px', py: '13px' },
-          avatar('next.turn.agent', '44px'),
+          when(
+            'next.turn',
+            avatar('next.turn.agent', '44px'),
+            row(
+              {
+                width: '44px',
+                height: '44px',
+                flex: '0 0 auto',
+                ax: 'center',
+                ay: 'center',
+                r: 'full',
+                border: '1.5px dashed danger',
+              },
+              icon($("next.chore.icon ? next.chore.icon : 'broom'"), { size: '20px', color: 'danger-text' }),
+            ),
+          ),
           col(
             { flex: '1', minWidth: '0' },
-            strong($(nameOf('next.turn.agent'))),
+            strong($(`next.turn ? ${nameOf('next.turn.agent')} : 'Nobody yet'`)),
             row(
               { gap: '5px', wrap: true },
               small({}, $('`${next.chore.title},`')),
               when(
-                'next.turn.date == today()',
+                'next.date == today()',
                 small({}, 'today'),
-                date('next.turn.date', { weekday: 'long', fontSize: '14px', color: 'text-muted' }),
+                date('next.date', { weekday: 'long', fontSize: '14px', color: 'text-muted' }),
               ),
             ),
           ),
           when(
-            '!(next.turn.agent in identity.ownDids)',
-            button('Take it', invoke('record.update', 'Turn', $('next.turn.id'), $(`{ agent: ${ME} }`)), {
-              size: 'sm',
-            }),
+            'next.turn.agent in identity.ownDids',
             small({}, 'You'),
+            button(
+              $("next.turn ? 'Take it' : 'I’ll do it'"),
+              {
+                $if: {
+                  condition: $('next.turn'),
+                  then: invoke('record.update', 'Turn', $('next.turn.id'), $(`{ agent: ${ME} }`)),
+                  else: invoke('record.create', 'Turn', $(`{ chore: next.chore.id, date: next.date, agent: ${ME} }`)),
+                },
+              },
+              { size: 'sm' },
+            ),
           ),
         ),
       ),
     ),
-    nothing('turns', 'Nobody is down for anything yet.'),
+    nothing('chores', 'No chores yet, so it is nobody’s turn.'),
   ],
 };

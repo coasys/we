@@ -1,5 +1,6 @@
 /** Every block of the kit, by the page it is on. */
 import type { Block } from '../part.ts';
+import { bringing, ideas, recommended } from './choose.ts';
 import { decided, decision } from './decide.ts';
 import { findADate, whatsOn } from './events.ts';
 import { lessons, progress, timetable } from './programme.ts';
@@ -17,6 +18,7 @@ export const blocks: Block[] = [
   comingUp,
   whatsOn,
   findADate,
+  bringing,
   thanks,
   target,
   noticeBoard,
@@ -27,8 +29,10 @@ export const blocks: Block[] = [
   turns,
   decision,
   decided,
+  ideas,
   lending,
   rooms,
+  recommended,
   timetable,
   lessons,
   progress,

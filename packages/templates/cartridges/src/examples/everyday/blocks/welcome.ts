@@ -35,7 +35,7 @@ export const hero: Block = {
   id: 'hero',
   name: 'Welcome banner',
   description:
-    'A front page’s opening: the space’s name, what it is in a line set large, and two things to do next, beside a quilt of patches in the theme’s colours. The quilt is the space’s own cover once it has one.',
+    'A front page’s opening: the space’s name, what it is in a line set large, and buttons to the space’s first two other pages, beside a quilt of patches in the theme’s colours. The quilt is the space’s own cover once it has one.',
   icon: 'flag-banner',
   body: [
     col(
@@ -60,22 +60,19 @@ export const hero: Block = {
         ),
         row(
           { gap: '12px', wrap: true },
-          button('See what’s on', invoke('navigation.navigate', '~/today'), {
-            props: {
-              bg: 'on-accent',
-              color: 'accent',
-              border: '1px solid transparent',
-              hoverProps: { opacity: 0.9 },
-            },
-          }),
-          button('Find a job to do', invoke('navigation.navigate', '~/rota'), {
-            props: {
-              bg: 'transparent',
-              color: 'on-accent',
-              border: '1px solid currentColor',
-              hoverProps: { opacity: 0.85 },
-            },
-          }),
+          // The space's own pages, so the buttons lead somewhere wherever the banner is put.
+          each(
+            "slice(navigation.viewNav.filter(p, p.segment != (navigation.templateSegments[0] ?? '')), 0, 2)",
+            'page',
+            button($('page.label'), invoke('navigation.navigate', $('`~/${page.segment}`')), {
+              props: {
+                bg: $("index == 0 ? 'on-accent' : 'transparent'"),
+                color: $("index == 0 ? 'accent' : 'on-accent'"),
+                border: $("index == 0 ? '1px solid transparent' : '1px solid currentColor'"),
+                hoverProps: { opacity: 0.9 },
+              },
+            }),
+          ),
         ),
       ),
       col(

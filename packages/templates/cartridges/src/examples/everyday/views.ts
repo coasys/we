@@ -1,6 +1,7 @@
 /** The pages: each a column of blocks, two abreast where there is room for it. */
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
+import { bringing, ideas, recommended } from './blocks/choose.ts';
 import { decided, decision } from './blocks/decide.ts';
 import { findADate, whatsOn } from './blocks/events.ts';
 import { lessons, progress, timetable } from './blocks/programme.ts';
@@ -78,18 +79,27 @@ export const views = [
     ],
     target,
   ]),
-  view('events', 'What’s on', 'ticket', 'Everything ahead with who is coming, and days to choose between.', [
-    whatsOn,
-    findADate,
-  ]),
+  view(
+    'events',
+    'What’s on',
+    'ticket',
+    'Everything ahead with who is coming, and days to choose between, and who is bringing what.',
+    [whatsOn, findADate, bringing],
+  ),
   view('work', 'Work', 'kanban', 'Projects and the week’s jobs.', [projects, board]),
   view('rota', 'Rota', 'calendar-check', 'Who is doing what this week, and the shifts that need people.', [
     rota,
     shifts,
     turns,
   ]),
-  view('decide', 'Decide', 'scales', 'What is open, and what was settled.', [[[decision], [decided]]]),
-  view('share', 'Share', 'handshake', 'Things to borrow and rooms to book.', [lending, rooms]),
+  view('decide', 'Decide', 'scales', 'What is open, what people would like next, and what was settled.', [
+    [[decision, ideas], [decided]],
+  ]),
+  view('share', 'Share', 'handshake', 'Things to borrow, rooms to book and what members recommend.', [
+    lending,
+    rooms,
+    recommended,
+  ]),
   view('programme', 'Programme', 'microphone-stage', 'A day by stage, and a course in order.', [
     timetable,
     [[lessons], [progress]],

@@ -6,6 +6,9 @@
  * | A job | a `TaskBlock`: what, by when, who has it, how far it has got |
  * | Something happening | an `EventBlock`, with an `Involvement` of kind `going` per person coming |
  * | A day something could be | a `DateOption`, with an `Involvement` of kind `can-come` per person who can |
+ * | Something suggested, and who wants it | `Idea`, with an `Involvement` of kind `wants` per vote |
+ * | Something to bring | `ThingToBring`, with an `Involvement` of kind `bringing` |
+ * | Something recommended | `Recommendation`, with a `Review` per person: stars, and why |
  * | Something a member made | `Creation`, with a photo |
  * | Who is on a project, or a shift | an `Involvement` of kind `on-it` |
  * | A thank-you, a question, a step | a `CollectionBlock` of that kind |
@@ -143,6 +146,36 @@ export const shapes = [
     properties: { title, about: long },
     relations: { photo: one('ImageBlock') },
   }),
+  shape('Idea', {
+    icon: 'lightbulb',
+    description: 'Something suggested, for everybody to say whether they want it.',
+    title: 'title',
+    summary: 'details',
+    extractable: true,
+    properties: { title, details: long },
+  }),
+  shape('ThingToBring', {
+    label: 'Thing to bring',
+    icon: 'cooking-pot',
+    description: 'Something needed, for somebody to say they will bring it.',
+    title: 'title',
+    properties: { title, group: text, places: { type: 'number', default: 1 } },
+  }),
+  shape('Recommendation', {
+    icon: 'star',
+    description: 'Something a member thinks the others would like.',
+    title: 'title',
+    summary: 'kind',
+    properties: { title, kind: text },
+    relations: { photo: one('ImageBlock') },
+  }),
+  shape('Review', {
+    icon: 'star-half',
+    description: 'What one person thought of something recommended: stars out of five, and why.',
+    title: 'words',
+    properties: { stars: { type: 'number', required: true, default: 5 }, words: long },
+    relations: { of: one('Recommendation') },
+  }),
   shape('Room', {
     icon: 'door-open',
     description: 'A place that can be booked.',
@@ -262,6 +295,22 @@ add('InvolvementType', {
   reflexive: true,
   icon: 'calendar-check',
   appliesTo: ['DateOption'],
+});
+add('InvolvementType', {
+  name: 'Wants this',
+  slug: 'wants',
+  semantic: 'interested',
+  reflexive: true,
+  icon: 'caret-up',
+  appliesTo: ['Idea'],
+});
+add('InvolvementType', {
+  name: 'Bringing',
+  slug: 'bringing',
+  semantic: 'committed',
+  reflexive: true,
+  icon: 'cooking-pot',
+  appliesTo: ['ThingToBring'],
 });
 add('InvolvementType', {
   name: 'On it',
@@ -436,6 +485,49 @@ for (const [name, bookings] of Object.entries(BOOKINGS)) {
   for (const [what, weekday, start, end] of bookings)
     add('Booking', { title: what, date: `@monday+${weekday}`, start, end }, { relations: { room } });
 }
+
+// ---- ideas to vote on, things to bring, and what members recommend
+
+const idea = (name: string, details: string, by: Person, wanted: Person[]) =>
+  involve(add('Idea', { title: name, details }, { by }), wanted, 'wants');
+idea('A pizza oven in the yard', 'Clay, built over two weekends. Joe has done it before.', 'joe', [
+  'joe',
+  'rosa',
+  'sam',
+  'maya',
+  'iris',
+]);
+idea('Film night, once a month', 'We have the projector. Somebody would choose.', 'iris', ['iris', 'lena', 'sam']);
+idea('A proper bike shed', 'Six bikes on the railings is two too many.', 'lena', ['lena', 'maya', 'dev', 'tom']);
+idea('Swap shelf by the door', '', 'maya', ['rosa']);
+
+const bring = (name: string, group: string, places: number, people: Person[]) =>
+  involve(add('ThingToBring', { title: name, group, places }), people, 'bringing');
+bring('Something hot', 'To eat', 3, ['rosa', 'dev']);
+bring('Bread', 'To eat', 1, ['iris']);
+bring('Pudding', 'To eat', 2, []);
+bring('Trestle tables', 'To set up', 1, ['tom']);
+bring('Extension leads', 'To set up', 1, []);
+bring('A lamp for the yard', 'To set up', 1, ['joe']);
+
+const recommend = (name: string, kind: string, by: Person, reviews: Array<[Person, number, string?]>) => {
+  const of = add('Recommendation', { title: name, kind }, { by });
+  for (const [who, stars, why] of reviews)
+    add('Review', { stars, ...(why ? { words: why } : {}) }, { by: who, relations: { of } });
+};
+recommend('Marsh Lane Timber', 'Supplier', 'joe', [
+  ['joe', 5, 'Will cut to length and not laugh at your drawing.'],
+  ['tom', 5],
+  ['dev', 4, 'Shut on Wednesdays, which I learned on a Wednesday.'],
+]);
+recommend('The Bread Book', 'Book', 'rosa', [
+  ['rosa', 5, 'The starter chapter is the only one you need.'],
+  ['iris', 4],
+]);
+recommend('The long way to Alder Weir', 'Walk', 'maya', [
+  ['maya', 4, 'Two hours, one stile, a very good bench.'],
+  ['sam', 3],
+]);
 
 // ---- a programme and a course
 
