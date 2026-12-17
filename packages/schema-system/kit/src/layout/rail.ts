@@ -313,15 +313,24 @@ export function railShell(opts: RailShellOptions): SchemaNode {
         props: {
           flex: '1',
           width: '100%',
-          gap: '200',
           px: EDGE,
           py: '300',
-          ay: 'center',
           overflowY: 'auto',
           overflowX: 'hidden',
           ...hiddenWhileShut,
         },
-        children: opts.children,
+        /*
+          Centred by its margins rather than by the scroller. A scroller that centres what is taller
+          than itself puts the top of it above where scrolling can reach: with a dozen spaces the rows
+          above the list were gone. Margins share out only the room there is.
+        */
+        children: [
+          {
+            type: 'Column',
+            props: { width: '100%', gap: '200', my: 'auto', flexShrink: '0' },
+            children: opts.children,
+          },
+        ],
       },
       ...(opts.footer
         ? [

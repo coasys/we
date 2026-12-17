@@ -1288,6 +1288,12 @@
       "group": "space-admin",
       "kind": "action"
     },
+    "spaceStore.missingFromKit": {
+      "wiring": true
+    },
+    "spaceStore.addKit": {
+      "wiring": true
+    },
     "spaceStore.removeSpace": {
       "group": "space-admin",
       "kind": "action",
@@ -1313,6 +1319,12 @@
       "wiring": true
     },
     "spaceStore.reorderViews": {
+      "wiring": true
+    },
+    "spaceStore.enableModules": {
+      "wiring": true
+    },
+    "spaceStore.setSpaceLook": {
       "wiring": true
     },
     "spaceStore.installedModules": {
@@ -1602,6 +1614,9 @@
       "wiring": true
     },
     "shapeStore.defineModel": {
+      "wiring": true
+    },
+    "shapeStore.extendModel": {
       "wiring": true
     },
     "shapeStore.deleteRecordType": {
@@ -1911,6 +1926,9 @@
       "kind": "action"
     },
     "themeStore.writeLibraryTheme": {
+      "wiring": true
+    },
+    "themeStore.copyThemeToSpace": {
       "wiring": true
     },
     "themeStore.installToSpace": {
@@ -2246,6 +2264,10 @@
       "wiring": true
     },
     "shellStore.createSpaceOpen": {
+      "group": "space-admin",
+      "kind": "state"
+    },
+    "shellStore.createSpaceDna": {
       "group": "space-admin",
       "kind": "state"
     },
@@ -2786,6 +2808,52 @@
       "kind": "action",
       "ambient": true
     },
+    "bundleStore.installTo": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.setInstallTo": {
+      "group": "library",
+      "kind": "action",
+      "ambient": true
+    },
+    "bundleStore.makeLook": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.setMakeLook": {
+      "group": "library",
+      "kind": "action",
+      "ambient": true
+    },
+    "bundleStore.kitAdds": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.addKit": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.setAddKit": {
+      "group": "library",
+      "kind": "action",
+      "ambient": true
+    },
+    "bundleStore.pickerBringsLook": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.useTemplateInSpace": {
+      "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.useThemeInSpace": {
+      "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.setUpNewSpace": {
+      "wiring": true
+    },
     "bundleStore.socialDnaHere": {
       "group": "library",
       "kind": "state"
@@ -2840,6 +2908,13 @@
     "bundleStore.moduleParts": {
       "group": "library",
       "kind": "state"
+    },
+    "bundleStore.packs": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.addPack": {
+      "wiring": true
     },
     "bundleStore.installExample": {
       "group": "library",
@@ -2948,6 +3023,29 @@
       "group": "view-state",
       "kind": "action",
       "ambient": true
+    },
+    "inboxStore.available": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "inboxStore.loaded": {
+      "wiring": true
+    },
+    "inboxStore.items": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "inboxStore.unread": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "inboxStore.markSeen": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "inboxStore.openItem": {
+      "group": "chrome-only",
+      "kind": "action"
     },
     "identityStore.available": {
       "wiring": true
@@ -3815,6 +3913,9 @@
     "assistantStore.pointingFound": {
       "wiring": true
     },
+    "assistantStore.providePageReader": {
+      "wiring": true
+    },
     "assistantStore.dismissPointing": {
       "wiring": true
     },
@@ -4221,6 +4322,10 @@
     "core.retargetConnection": {
       "group": "content",
       "chosen": []
+    },
+    "core.reviseRecord": {
+      "group": "content",
+      "chosen": ["any"]
     },
     "core.setAgentMuted": {
       "group": "space-settings",

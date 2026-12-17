@@ -33,6 +33,8 @@ export interface FlowToolsetOptions {
   read(name: string): Promise<WorkflowDefinition | null>;
   /** Save a flow, new or changed. Rejects with the reason when the backend refuses it. */
   save(definition: WorkflowDefinition, isNew: boolean): Promise<void>;
+  /** What entering each state takes, in the words a person reads, by state. Absent: the answer names the states alone. */
+  needs?(definition: WorkflowDefinition): { state: string; needs: string[] }[];
   /** What this backend can enforce, which the definition is checked against. Absent: not checked. */
   capabilities?: WorkflowCapabilities;
 }
@@ -74,10 +76,17 @@ const REQUIREMENT = {
   description:
     'What a move into this state needs. { kind: "approvals", count } — that many different people ask for it. ' +
     '{ kind: "evidence", entity, min?, via? } — records of that kind exist, e.g. a comment in response ' +
-    '(via: { relation: "responses" }).',
+    '(via: { relation: "responses" }). ' +
+    'An approvals requirement may give a `rule` in place of `count`: { atLeast: n }, { majority: true } (more for ' +
+    'than against), { noVeto: true } (nobody against), { ratio: 0.75, of } or { every: true, of } (a share of, or ' +
+    'all of, the people `of` names: { role: "member-slug" } or { part: "reviewer" }, people involved in the record ' +
+    'that way), and { allOf: [rules] } or { anyOf: [rules] } to combine them. Consent is ' +
+    '{ kind: "approvals", rule: { allOf: [{ atLeast: 3 }, { noVeto: true }] } }: three for it and nobody against. ' +
+    'noVeto alone passes on the first ask, before anybody could object, so always combine it with atLeast.',
   properties: {
     kind: { type: 'string', enum: ['approvals', 'evidence'] },
     count: { type: 'number' },
+    rule: { type: 'object', description: 'In place of `count`: how the votes for and against must fall.' },
     entity: { type: 'string' },
     min: { type: 'number' },
     via: { type: 'object' },
@@ -171,10 +180,13 @@ export function createFlowToolset(options: FlowToolsetOptions): SessionToolset {
         } catch (error) {
           return { text: `Error: The flow was not saved: ${error instanceof Error ? error.message : String(error)}` };
         }
+        // Said back in words, so a rule read another way than it was meant shows before anybody votes under it.
+        const needs = (options.needs?.(definition) ?? []).filter((state) => state.needs.length);
         return {
-          text: `${isNew ? 'Made' : 'Changed'} the flow ${definition.name}: ${definition.states
-            .map((s) => s.name)
-            .join(' → ')}.`,
+          text: [
+            `${isNew ? 'Made' : 'Changed'} the flow ${definition.name}: ${definition.states.map((s) => s.name).join(' → ')}.`,
+            ...needs.map((state) => `Entering ${state.state} takes ${state.needs.join(', and ')}.`),
+          ].join(' '),
         };
       }
       return { text: `Error: Unknown tool: ${name}` };

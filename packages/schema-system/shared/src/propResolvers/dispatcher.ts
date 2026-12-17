@@ -38,6 +38,45 @@ function hasAnyToken(value: unknown): boolean {
   return Object.keys(value).some((k) => k.startsWith('$'));
 }
 
+/** The tokens that do something when called, and are never a value. */
+const ACTIONS = [
+  '$invoke',
+  '$setLocal',
+  '$touch',
+  '$resetLocal',
+  '$toggleLocal',
+  '$toggleLocalIn',
+  '$callLocal',
+  '$if',
+] as const;
+
+const isAction = (value: unknown): boolean =>
+  !!value && typeof value === 'object' && !('type' in value) && ACTIONS.some((token) => token in value);
+
+/**
+ * A list of actions as one handler. Each is resolved when it is called, not before, so a condition
+ * (`$if`) reads the stores as they stand then, with the event in context for `event.*`.
+ */
+function handlerOf(
+  actions: readonly unknown[],
+  stores: Props,
+  context: Props,
+  memo: ReactivityPort['memo'],
+  depth: number,
+): (...args: unknown[]) => void {
+  return (...args) => {
+    const callContext = args.length > 0 ? { ...context, event: args[0] } : context;
+    for (const item of actions) {
+      let fn = resolveProp(item, stores, callContext, memo, depth + 1);
+      if (typeof fn === 'function' && (fn as { [REACTIVE_ACCESSOR]?: boolean })[REACTIVE_ACCESSOR]) {
+        fn = (fn as () => unknown)();
+      }
+      for (const one of Array.isArray(fn) ? fn : [fn])
+        if (typeof one === 'function') (one as (...a: unknown[]) => unknown)(...args);
+    }
+  };
+}
+
 /**
  * Resolve any prop based on its token type, with recursive resolution for nested structures
  * @param value - The value to resolve
@@ -82,6 +121,14 @@ export function resolveProp(
     // which the renderer also owns. Neither is a value here.
   }
 
+  /*
+    A list of nothing but actions is one handler, whatever the prop is called. An `on…` prop is known
+    by its name; `close` on a modal is not, and was handed an array of functions that nothing could
+    call: its × and Escape did nothing, and nothing said so.
+  */
+  if (Array.isArray(value) && value.length && value.every(isAction))
+    return handlerOf(value, stores, context, memo, depth);
+
   // Recursively resolve arrays
   if (Array.isArray(value)) {
     return value.map((item) => resolveProp(item, stores, context, memo, depth + 1));
@@ -95,25 +142,7 @@ export function resolveProp(
       // so that conditional tokens ($if etc.) read current store state rather than stale
       // resolved values captured at render time.
       if (k.length > 2 && k.startsWith('on') && k[2] === k[2].toUpperCase() && Array.isArray(v)) {
-        resolved[k] = (...args: unknown[]) => {
-          // Inject the event into context so `event.*` references (e.g. `event.detail`)
-          // resolve correctly inside $if conditions within handler arrays.
-          const callContext = args.length > 0 ? { ...context, event: args[0] } : context;
-          for (const item of v) {
-            // Resolve lazily at call time so $if conditions read current store state
-            let fn = resolveProp(item, stores, callContext, memo, depth + 1);
-            if (typeof fn === 'function' && (fn as { [REACTIVE_ACCESSOR]?: boolean })[REACTIVE_ACCESSOR]) {
-              fn = (fn as () => unknown)();
-            }
-            if (Array.isArray(fn)) {
-              for (const subFn of fn) {
-                if (typeof subFn === 'function') (subFn as (...a: unknown[]) => unknown)(...args);
-              }
-            } else if (typeof fn === 'function') {
-              (fn as (...a: unknown[]) => unknown)(...args);
-            }
-          }
-        };
+        resolved[k] = handlerOf(v, stores, context, memo, depth);
       } else {
         resolved[k] = resolveProp(v, stores, context, memo, depth + 1);
       }

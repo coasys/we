@@ -13,13 +13,16 @@
  * does not bring a starter of its own: an app's kit takes the deployment's place rather than sitting
  * beside it, since a space made inside Coasys is meant to be a Coasys space.
  *
- * Only built-in bundles are listed, which keeps an installed bundle's starter out: an app installed
- * from a file is in the agent's library, never among the seed's bundles. Its starter would write into
- * the space for everyone in it, and no install asks about that yet.
+ * A design this agent installed is an entry too, after those and on the same condition as the
+ * deployment's: never ticked by default, since what its starter writes is for everyone in the space,
+ * and the install prompt names it and counts it before anybody can tick it. A space made with one ticked
+ * gets copies of its template and theme, which the bundle store makes, so its starter's own names for
+ * them are left out.
  */
 import type { SpaceStarter, TemplateSchema } from '@we/schema-shared';
 
 import type { BundlePieces } from './bundlePieces';
+import type { InstalledBundle } from './installedBundles';
 
 export interface SocialDnaFacts {
   /** The app in use — its `source` says which bundle it came in, if any. */
@@ -32,7 +35,15 @@ export interface SocialDnaFacts {
     Partial<Pick<BundlePieces, 'icon'>>)[];
   /** The seed's own starters. */
   seed: readonly SpaceStarter[] | undefined;
+  /** The designs this agent installed, from their install records. */
+  installed?: readonly InstalledDesign[];
 }
+
+/** What an install record says that an entry needs. */
+export type InstalledDesign = Pick<
+  InstalledBundle,
+  'id' | 'name' | 'icon' | 'description' | 'spaceTemplates' | 'starters' | 'recordTypes' | 'workflows'
+>;
 
 /** One social DNA a space can install, as the create dialog and the space settings list it. */
 export interface SocialDnaEntry {
@@ -82,7 +93,8 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
       ...(starter ? { starter } : {}),
     };
   });
-  const own: SocialDna[] = appBundle?.starters?.length
+  const appBrings = !!appBundle?.starters?.length;
+  const own: SocialDna[] = appBrings
     ? []
     : (facts.seed ?? []).map((starter) => ({
         id: starter.id,
@@ -92,7 +104,65 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
         includes: starterIncludes(starter),
         starter,
       }));
-  return [...bundles, ...own];
+  const designs: SocialDna[] = appBrings
+    ? []
+    : (facts.installed ?? []).flatMap((design) => {
+        const starter = designStarter(design, facts.seed);
+        if (!starter) return [];
+        return [
+          {
+            id: design.id,
+            name: design.name,
+            description: design.description ?? '',
+            icon: design.icon ?? 'package',
+            includes: [
+              starterIncludes(starter),
+              appIncludes(design.recordTypes?.length ?? 0, design.workflows?.length ?? 0),
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            bundleId: design.id,
+            starter,
+          },
+        ];
+      });
+  return [...bundles, ...own, ...designs];
+}
+
+/** Whether the app in use brings starters of its own, which take the place of the deployment's and of every installed design's. */
+export function appBringsStarters(facts: Pick<SocialDnaFacts, 'app' | 'builtIn'>): boolean {
+  const bundleId = facts.app?.source?.bundle;
+  return !!bundleId && !!facts.builtIn.find((pieces) => pieces.bundleId === bundleId)?.starters?.length;
+}
+
+/** The entry a space started from an installed design ticks: the design's own. Undefined for one with no interface. */
+export function socialDnaOf(design: InstalledDesign): string | undefined {
+  return design.spaceTemplates?.length ? design.id : undefined;
+}
+
+/**
+ * What a design that brings no starter begins a space with: what this deployment begins one with —
+ * its reactions, task states and rules — less the template, which is the design's.
+ */
+function plainStarter(design: InstalledDesign, seed: readonly SpaceStarter[] | undefined): SpaceStarter {
+  const { template: _template, ...base } = seed?.[0] ?? { id: design.id };
+  return { ...base, id: design.id, name: design.name, description: design.description ?? '', icon: design.icon };
+}
+
+/**
+ * A starter without the template and theme it names. They are named by their ids in the bundle, and
+ * a space started from an installed design gets copies of its own to point at instead.
+ */
+function withoutLook({ settings, ...starter }: SpaceStarter): SpaceStarter {
+  const { defaultTemplateId: _drawn, defaultThemeId: _look, ...kept } = settings ?? {};
+  return { ...starter, ...(Object.keys(kept).length ? { settings: kept } : {}) };
+}
+
+/** The starter an installed design's entry applies — its first — or none for a design with no interface. */
+function designStarter(design: InstalledDesign, seed: readonly SpaceStarter[] | undefined): SpaceStarter | undefined {
+  if (!design.spaceTemplates?.length) return undefined;
+  const starter = design.starters?.[0] ?? plainStarter(design, seed);
+  return { ...withoutLook(starter), id: `${design.id}:${starter.id}` };
 }
 
 /**
@@ -143,6 +213,8 @@ const RECORD_WORDS: Record<string, [string, string]> = {
   TaskState: ['task state', 'task states'],
   InvolvementType: ['way to be involved', 'ways to be involved'],
   Role: ['role', 'roles'],
+  Topic: ['topic', 'topics'],
+  RelationshipType: ['kind of connection', 'kinds of connection'],
 };
 
 /**

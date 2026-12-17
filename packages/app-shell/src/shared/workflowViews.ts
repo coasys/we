@@ -208,6 +208,11 @@ export function ruleWords(rule: ConsensusRule, labels: WorkflowLabels = defaultL
   if ('allOf' in rule) return rule.allOf.map((part) => ruleWords(part, labels)).join(' and ');
   if ('anyOf' in rule) return rule.anyOf.map((part) => ruleWords(part, labels)).join(', or ');
   const who = whoWords(rule.of, labels);
+  if (who === 'anybody') {
+    if ('atLeast' in rule) return `${rule.atLeast} approval${rule.atLeast === 1 ? '' : 's'}`;
+    if ('majority' in rule) return 'more for than against';
+    if ('noVeto' in rule) return 'no objections';
+  }
   if ('atLeast' in rule) return `${rule.atLeast} approval${rule.atLeast === 1 ? '' : 's'} from ${who}`;
   if ('ratio' in rule) return `${Math.round(rule.ratio * 100)}% of ${who} agreeing`;
   if ('majority' in rule) return `more of ${who} for than against`;
@@ -260,6 +265,13 @@ function stepView(definition: WorkflowDefinition, name: string, labels: Workflow
 }
 
 /** A workflow as lanes, drawn: what `workflowLanes` answers, and the part of the editor's view that is lanes. */
+/** What entering each state takes, in words: what is said back to whoever wrote the definition. */
+export const stepNeeds = (definition: WorkflowDefinition): { state: string; needs: string[] }[] =>
+  definition.states.map(({ name }) => ({
+    state: name,
+    needs: stepView(definition, name, defaultLabels, new Set()).requires,
+  }));
+
 export interface LanesView {
   rule: WorkflowSequenceRule;
   /** The definition reads back as lanes, so it can be edited as lanes. */

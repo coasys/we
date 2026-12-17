@@ -23,9 +23,8 @@ const defaultPickerRow = (opts: {
   name: string | ExpressionToken;
   /** The path, inside an expression, of the id this row compares itself against. */
   currentDefault: string;
-  /** The operation that sets the default, and the name of its param holding the id. */
-  operation: string;
-  param: string;
+  /** What setting it as the default invokes. */
+  onSet: SchemaProp;
 }): SchemaNode => {
   const isDefault = expr`${ref(opts.as, 'id')} == ${{ $: opts.currentDefault }}`;
 
@@ -66,18 +65,8 @@ const defaultPickerRow = (opts: {
                 props: {
                   variant: 'soft',
                   size: 'sm',
-                  /*
-                    The space is named explicitly: here the row being configured is usually not the
-                    one on screen. Its record is the operation's subject, and its dataset where the
-                    operation runs — which only a surface holding every space may name.
-                  */
-                  onClick: {
-                    $invoke: opts.operation,
-                    args: [
-                      { $: `{ space: space.recordId, ${opts.param}: ${opts.as}.id }` },
-                      { $: '{ space: space.id }' },
-                    ],
-                  },
+                  disabled: { $: 'weApp.bundles.busy' },
+                  onClick: opts.onSet,
                 },
                 children: ['Set as default'],
               },
@@ -89,6 +78,16 @@ const defaultPickerRow = (opts: {
   };
 };
 
+/*
+  The space is named explicitly: here the row being configured is usually not the one on screen. Its
+  record is the operation's subject, and its dataset where the operation runs — which only a surface
+  holding every space may name.
+*/
+const setDefault = (operation: string, param: string, as: string): SchemaProp => ({
+  $invoke: operation,
+  args: [{ $: `{ space: space.recordId, ${param}: ${as}.id }` }, { $: '{ space: space.id }' }],
+});
+
 const templateRow = defaultPickerRow({
   as: 'template',
   icon: { $: 'template.meta.icon' },
@@ -96,8 +95,7 @@ const templateRow = defaultPickerRow({
   // The row's own space, not `spaceSettings.currentSpace.defaultTemplateId` — that reads the space on screen,
   // which would mark the wrong row as default on every other space's page.
   currentDefault: 'space.defaultTemplateId',
-  operation: 'ops.core.setSpaceDefaultTemplate',
-  param: 'template',
+  onSet: setDefault('ops.core.setSpaceDefaultTemplate', 'template', 'template'),
 });
 
 const themeRow = defaultPickerRow({
@@ -105,8 +103,43 @@ const themeRow = defaultPickerRow({
   icon: { $: 'theme.icon' },
   name: { $: 'theme.name' },
   currentDefault: 'space.defaultThemeId',
-  operation: 'ops.core.setSpaceDefaultTheme',
-  param: 'theme',
+  onSet: setDefault('ops.core.setSpaceDefaultTheme', 'theme', 'theme'),
+});
+
+/*
+  From this person's own library: nobody else in the space has it, so choosing it gives the space a
+  copy, with the rest of the app it came in when an app brought it.
+*/
+const libraryTemplateRow = defaultPickerRow({
+  as: 'template',
+  icon: { $: 'template.meta.icon' },
+  name: { $: 'template.meta.name' },
+  currentDefault: 'space.defaultTemplateId',
+  onSet: { $invoke: 'weApp.bundles.useTemplateInSpace', args: [{ $: 'template.id' }, { $: 'space.id' }] },
+});
+
+const libraryThemeRow = defaultPickerRow({
+  as: 'theme',
+  icon: { $: 'theme.icon' },
+  name: { $: 'theme.name' },
+  currentDefault: 'space.defaultThemeId',
+  onSet: { $invoke: 'weApp.bundles.useThemeInSpace', args: [{ $: 'theme.id' }, { $: 'space.id' }] },
+});
+
+/** Whole interfaces only: a view is one page of a space, and chosen here it would replace all of it. */
+const whole = (list: string) => `${list}.filter(t, t.meta.role != 'view')`;
+const SPACE_TEMPLATES = whole('weApp.templates.spaceTemplates');
+/** The library's, less what the space has a copy of already: that copy is the one to choose. */
+const LIBRARY_TEMPLATES = `${whole('weApp.templates.myTemplates')}.filter(t, !(t.id in weApp.templates.spaceTemplates.map(s, s.id)))`;
+const LIBRARY_THEMES = 'appearance.installedThemes.filter(t, !(t.slug in appearance.spaceThemes.map(s, s.slug)))';
+
+/** A group from the library, only for whoever may put something into the space. */
+const fromLibrary = (items: string, as: string, row: SchemaNode): SchemaNode => ({
+  type: '$if',
+  props: {
+    condition: { $: `space.canAdminister && count(${items})` },
+    then: group('In your library', { $: items }, as, row),
+  },
 });
 
 /*
@@ -218,14 +251,15 @@ export const spaceDefaultsSection: SchemaNode = {
   },
   children: [
     sectionBox('Default template', 'The interface members get when they open this space.', [
-      group('Built-in', { $: 'weApp.templates.builtInTemplates' }, 'template', templateRow),
+      group('Built-in', { $: whole('weApp.templates.builtInTemplates') }, 'template', templateRow),
       {
         type: '$if',
         props: {
-          condition: { $: 'count(weApp.templates.spaceTemplates)' },
-          then: group('In this space', { $: 'weApp.templates.spaceTemplates' }, 'template', templateRow),
+          condition: { $: `count(${SPACE_TEMPLATES})` },
+          then: group('In this space', { $: SPACE_TEMPLATES }, 'template', templateRow),
         },
       },
+      fromLibrary(LIBRARY_TEMPLATES, 'template', libraryTemplateRow),
       browseToggle('showMarketplace', marketplaceBrowser),
     ]),
     sectionBox('Default theme', 'The look members get when they open this space.', [
@@ -249,6 +283,7 @@ export const spaceDefaultsSection: SchemaNode = {
           then: group('In this space', { $: 'appearance.spaceThemes' }, 'theme', themeRow),
         },
       },
+      fromLibrary(LIBRARY_THEMES, 'theme', libraryThemeRow),
       browseToggle('showThemeMarketplace', themeMarketplaceBrowser),
     ]),
   ],

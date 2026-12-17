@@ -863,6 +863,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     createSpace: action('space-admin'),
     shareSpace: action('space-admin'),
     initializeAsWeSpace: action('space-admin'),
+    // Host code only, given a kit the host read from an app it installed.
+    missingFromKit: WIRING,
+    addKit: WIRING,
     removeSpace: destructive('space-admin'),
     /*
       The host's half of setting the space's picture: what the record stores for the one chosen.
@@ -892,6 +895,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     setViewEnabled: WIRING,
     reorderViews: WIRING,
+    // Setting a space up for an app: its modules turned on, and what everybody opens the space to.
+    enableModules: WIRING,
+    setSpaceLook: WIRING,
 
     // ── agent: this agent's own preferences, private to them ──
     installedModules: WIRING,
@@ -995,6 +1001,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     addRecordTypes: WIRING,
     // The assistant's `define_model`: an agent's call, made through the host, never a template's.
     defineModel: WIRING,
+    extendModel: WIRING,
     // Destructive in the "expensive to reverse" sense: the record goes, and although data and SDNA
     // remain, re-creating the model needs its definition re-authored.
     deleteRecordType: destructive('space-settings'),
@@ -1140,6 +1147,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     deleteTheme: destructive('library'),
     installFromMarketplace: action('library'),
     writeLibraryTheme: WIRING,
+    copyThemeToSpace: WIRING,
     // Into the space rather than into your account, which is why it sits a tier below its neighbour.
     installToSpace: action('space-settings'),
     deleteMarketplaceTheme: destructive('library'),
@@ -1302,6 +1310,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Where the view up stands, which the policy store reads to know whose settings page is open.
     viewPath: WIRING,
     createSpaceOpen: state('space-admin'),
+    createSpaceDna: state('space-admin'),
     // The dialog's own open state, which the dialog closes itself by: chrome's.
     setCreateSpaceOpen: ambient('space-admin'),
     /*
@@ -1653,6 +1662,18 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     confirmInstall: action('library'),
     cancelInstall: ambient('library'),
     toggleSpace: ambient('library'),
+    installTo: state('library'),
+    setInstallTo: ambient('library'),
+    makeLook: state('library'),
+    setMakeLook: ambient('library'),
+    kitAdds: state('library'),
+    addKit: state('library'),
+    setAddKit: ambient('library'),
+    pickerBringsLook: state('library'),
+    // Each names the space it changes, which only a surface holding every space may.
+    useTemplateInSpace: action('library'),
+    useThemeInSpace: action('library'),
+    setUpNewSpace: WIRING,
     socialDnaHere: state('library'),
     addHere: action('library'),
     openSetUp: ambient('library'),
@@ -1666,6 +1687,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     examples: state('library'),
     exampleDetails: state('library'),
     moduleParts: state('library'),
+    packs: state('library'),
+    addPack: WIRING,
     installExample: action('library'),
   },
 
@@ -1716,6 +1739,20 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setView: ambient('view-state'),
     zoomView: ambient('view-state'),
     panView: ambient('view-state'),
+  },
+
+  /*
+    What happened to the person in every space they are in. `chrome-only`: a space's template sees only
+    the space it is in, and this is all of them at once — what was said to somebody, where, by whom.
+  */
+  inboxStore: {
+    available: state('chrome-only'),
+    // Read as the list's status (`STATUS_OF`), never by name.
+    loaded: WIRING,
+    items: state('chrome-only'),
+    unread: state('chrome-only'),
+    markSeen: action('chrome-only'),
+    openItem: action('chrome-only'),
   },
 
   /*
@@ -2032,6 +2069,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     runAction: WIRING,
     pointing: WIRING,
     pointingFound: WIRING,
+    providePageReader: WIRING,
     dismissPointing: WIRING,
     pendingChoice: WIRING,
     previewChoice: WIRING,
@@ -2332,6 +2370,16 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'confirmInstall',
       'cancelInstall',
       'toggleSpace',
+      'installTo',
+      'setInstallTo',
+      'makeLook',
+      'setMakeLook',
+      'kitAdds',
+      'addKit',
+      'setAddKit',
+      'pickerBringsLook',
+      'useTemplateInSpace',
+      'useThemeInSpace',
       'socialDnaHere',
       'addHere',
       'openSetUp',
@@ -2345,12 +2393,14 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'examples',
       'exampleDetails',
       'moduleParts',
+      'packs',
       'installExample',
     ],
   },
   'weApp.chrome': {
     shellStore: [
       'createSpaceOpen',
+      'createSpaceDna',
       'setCreateSpaceOpen',
       'joinSpaceOpen',
       'joinSpaceLink',
@@ -2488,6 +2538,9 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'closeThemePanel',
       'toggleVisualPanel',
     ],
+  },
+  'weApp.inbox': {
+    inboxStore: ['available', 'items', 'unread', 'markSeen', 'openItem'],
   },
   'weApp.keys': {
     identityStore: [
@@ -2943,6 +2996,7 @@ export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: strin
         'entitiesLoaded',
       ],
       [['workflows.list', 'workflows.details'], 'workflowStore', 'listRead'],
+      [['weApp.inbox.items'], 'inboxStore', 'loaded'],
       [['weApp.keys.status'], 'identityStore', 'statusLoaded'],
       [['weApp.keys.keyLog'], 'identityStore', 'keyLogLoaded'],
       [['weApp.devices.devices'], 'deviceStore', 'devicesLoaded'],

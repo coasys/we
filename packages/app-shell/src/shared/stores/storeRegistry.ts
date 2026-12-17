@@ -25,6 +25,7 @@ import type { EditorStore } from './EditorStore';
 import type { HistoryStore } from './HistoryStore';
 import type { HostStore } from './HostStore';
 import type { IdentityStore } from './IdentityStore';
+import type { InboxStore } from './InboxStore';
 import type { InterpretationStore } from './InterpretationStore';
 import type { LayoutStore } from './LayoutStore';
 import type { ModelAdminStore } from './ModelAdminStore';
@@ -75,6 +76,7 @@ export interface StoreRegistry {
   historyStore: HistoryStore;
   hostStore: HostStore;
   identityStore: IdentityStore;
+  inboxStore: InboxStore;
   interpretationStore: InterpretationStore;
   /**
    * Not a store: the leave guards this composition's templates hold (`leaveGuards.ts`) — what the

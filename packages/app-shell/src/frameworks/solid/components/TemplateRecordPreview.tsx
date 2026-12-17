@@ -6,6 +6,7 @@
  * card of a post list with no posts in it shows nothing of what was kept. Anything else is drawn as
  * it is, reading what it would read where the card is.
  */
+import type { SamplePerson } from '@shared/sampleBag';
 import { onlySamples, partWithSamples } from '@we/agent-tools';
 import { decodeTemplateFile } from '@we/entities';
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
@@ -31,6 +32,10 @@ export interface TemplateRecordPreviewProps {
   samplesOnly?: boolean;
   /** Said in place of a drawing that shows nothing. */
   empty?: string;
+  /** Who its example rows are by and about: see `TemplatePreview`'s `people`. */
+  people?: readonly SamplePerson[];
+  /** The space it is drawn as being in, by name. */
+  space?: string;
 }
 
 export function TemplateRecordPreview(props: TemplateRecordPreviewProps) {
@@ -53,6 +58,8 @@ export function TemplateRecordPreview(props: TemplateRecordPreviewProps) {
           fitContent={props.fitContent}
           interactive={props.interactive}
           empty={props.empty}
+          people={props.people}
+          space={props.space}
         />
       )}
     </Show>

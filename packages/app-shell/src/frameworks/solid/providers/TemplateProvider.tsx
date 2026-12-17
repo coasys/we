@@ -141,6 +141,7 @@ export default function TemplateProvider() {
   const bundleStore = useStore('bundleStore');
   const workflowStore = useStore('workflowStore');
   const identityStore = useStore('identityStore');
+  const inboxStore = useStore('inboxStore');
   const deviceStore = useStore('deviceStore');
   const hostStore = useStore('hostStore');
 
@@ -534,6 +535,7 @@ export default function TemplateProvider() {
     bundleStore,
     workflowStore,
     identityStore,
+    inboxStore,
     deviceStore,
     hostStore,
     // Always present, even with no modules registered: a read of `modules.x` resolves through the

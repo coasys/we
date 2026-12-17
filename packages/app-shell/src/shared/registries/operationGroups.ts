@@ -49,7 +49,7 @@ export function entityGroup(entity: string): CapabilityGroup {
 /**
  * Whether the host asks before a destructive action a template requested.
  *
- * Not for a delete of a space's content alone (cards, lines, notes, posts): a template may already
+ * Not for a delete of a space's content alone (cards, lines, notes, posts, who is on a job): a template may already
  * rewrite that content with no question, so a question in front of its delete guarded little and
  * put a dialog in front of every card and line removed from a canvas. A delete that reaches past
  * content (a task state, a relationship type, a theme), names no entity, or any other destructive
@@ -62,6 +62,8 @@ export function asksBeforeDestructive(path: string, args: unknown[]): boolean {
     const records = (args[0] as { records?: unknown } | undefined)?.records;
     if (Array.isArray(records)) entities = records.map((record) => (record as { entity?: unknown } | null)?.entity);
   }
+  // Putting somebody on a record or taking them off, which the next press puts back.
+  if (path === 'ops.core.setInvolvement') entities = ['Involvement'];
   const contentOnly = (entity: unknown) =>
     typeof entity === 'string' && entity !== '' && entityGroup(entity) === 'content';
   return entities.length === 0 || !entities.every(contentOnly);

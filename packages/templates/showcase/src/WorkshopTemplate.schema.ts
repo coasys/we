@@ -3462,6 +3462,7 @@ export const workshopTemplate: TemplateSchema = {
         'core.deletePost': 'we://operations/deletePost',
         'core.deleteRecords': 'we://operations/deleteRecords',
         'core.editRecord': 'we://operations/editRecord',
+        'core.reviseRecord': 'we://operations/reviseRecord',
         'core.makeSpaceBoard': 'we://operations/makeSpaceBoard',
         'core.moveCard': 'we://operations/moveCard',
         'core.placeCard': 'we://operations/placeCard',

@@ -82,6 +82,8 @@ export {
   requiredNames,
   unlistedNames,
   withRequiredNames,
+  withRequirements,
+  keptRequirements,
   WE_APP_CONTRACT_OF,
   WE_APP_CONTRACTS,
   WE_APP_NAMESPACES,
@@ -363,6 +365,7 @@ export {
   type ExampleSummary,
   summariseExample,
 } from './example';
+export { sampleDate, withSampleDates } from './sampleDates';
 export {
   readTemplate,
   sameTemplateContent,
@@ -395,9 +398,13 @@ export {
   SPACE_REF,
   type SpaceStarter,
   type SpaceStarterRecord,
+  splitStarter,
   STARTER_KEYS,
   type StarterContext,
+  type StarterAdditions,
+  starterMissingFrom,
   starterProblems,
+  starterRecordKey,
   starterSettings,
   type StarterTarget,
   type StarterVocabulary,

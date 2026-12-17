@@ -235,8 +235,8 @@ export function createLiveStore(deps: ModuleStoreDeps) {
    * when the call ends, since that menu goes with it.
    */
   const onArrival = () => settings?.().cursorsOnArrival !== false;
-  /** Whether a cursor leaves a fading trail. A deployment may turn them off. */
-  const trails = () => settings?.().trails !== false;
+  /** Whether a cursor leaves a fading trail: only where a deployment turns them on. */
+  const trails = () => settings?.().trails === true;
   const drivingAllowed = () => settings?.().driving !== false;
 
   // ── Who is here, and who is listening ──────────────────────────────────────

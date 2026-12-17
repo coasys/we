@@ -8,7 +8,7 @@
  * and the record types it brings, so a space can be set up for it later.
  */
 import type { OperationDefinition, WorkflowDefinition } from '@we/backend-shared';
-import type { AuthorshipLevel, BundleBrand, BundleRecordType, SchemaNode } from '@we/schema-shared';
+import type { AuthorshipLevel, BundleBrand, BundleRecordType, SchemaNode, SpaceStarter } from '@we/schema-shared';
 
 import type { SlotNeed } from '../wiring';
 import type { BundlePieces } from './bundlePieces';
@@ -26,6 +26,14 @@ export interface InstalledBundle {
   app?: string;
   /** Every space template, section and page it wrote, by id. */
   templates: string[];
+  /** What it says about itself — what a new space started from it is offered with. */
+  description?: string;
+  /** Its space templates alone, by id, its main one first — what a space set up for it can open in. */
+  spaceTemplates?: string[];
+  /** The modules its templates use, which a space set up for it needs on. */
+  modules?: string[];
+  /** What a new space can start with from it, kept whole: the file is gone by the time one is made. */
+  starters?: SpaceStarter[];
   /** The themes it wrote, by the ids they were written under, its default first. */
   themes?: string[];
   /** An install from before a bundle could bring several themes. Read with {@link installedThemes}. */
@@ -91,13 +99,22 @@ export function withoutInstalled(list: readonly InstalledBundle[], id: string): 
   return list.filter((existing) => existing.id !== id);
 }
 
+/** Its space templates by id, the one its display policy names first: the one a space opens in. */
+export function mainFirst(pieces: Pick<BundlePieces, 'spaceTemplates' | 'display'>): string[] {
+  const ids = pieces.spaceTemplates.map((template) => template.id);
+  const main = pieces.display?.template;
+  return main && ids.includes(main) ? [main, ...ids.filter((id) => id !== main)] : ids;
+}
+
 /** The entry an install of these pieces writes. */
 export function installedEntry(
   pieces: BundlePieces,
   meta: {
     name: string;
     icon: string;
+    description?: string;
     at: string;
+    modules?: string[];
     granted?: BundleGrant;
     digest?: string;
     authorship?: InstalledAuthorship;
@@ -113,6 +130,10 @@ export function installedEntry(
     ...(pieces.app ? { app: pieces.app.id } : {}),
     templates: [...pieces.spaceTemplates, ...pieces.views, ...pieces.pages].map((template) => template.id),
     ...(pieces.themes.length ? { themes: pieces.themes.map((theme) => theme.id) } : {}),
+    ...(meta.description ? { description: meta.description } : {}),
+    ...(pieces.spaceTemplates.length ? { spaceTemplates: mainFirst(pieces) } : {}),
+    ...(meta.modules?.length ? { modules: meta.modules } : {}),
+    ...(pieces.starters.length ? { starters: pieces.starters } : {}),
     views: pieces.views.map((view) => view.id),
     recordTypes: pieces.recordTypes,
     ...(Object.keys(pieces.requiredRecordTypes).length ? { requiredRecordTypes: pieces.requiredRecordTypes } : {}),
