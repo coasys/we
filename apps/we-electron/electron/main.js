@@ -234,9 +234,8 @@ if (seedProductName && !app.isPackaged) app.setName(seedProductName);
   One instance per app. A second launch would start its own executor on the data path the first
   one's holds, which refuses to start (exit 79): a second window over a dead backend. The lock is
   per `userData` directory, and a seed product runs under its own name (above) and so its own
-  directory: different products still run side by side. Taken before the registry and any executor work, and a refused launch exits at
-  once: `app.quit()` would let the rest of this module run, and the registry migrates account
-  directories when it is created.
+  directory: different products still run side by side. Taken before the registry and any executor
+  work, and a refused launch exits at once: `app.quit()` would let the rest of this module run.
 */
 const singleInstance = app.requestSingleInstanceLock();
 if (!singleInstance) {
@@ -249,11 +248,7 @@ if (!singleInstance) {
   });
 }
 
-// The registry needs the app's config directory, which is available before `ready`.
-const accounts = createAccountRegistry({
-  configDir: app.getPath('userData'),
-  defaultPath: seedDataPath(),
-});
+const accounts = createAccountRegistry({ defaultPath: seedDataPath() });
 
 /**
  * Where the executor keeps its data this launch.
