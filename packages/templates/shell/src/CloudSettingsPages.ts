@@ -61,7 +61,8 @@ const usageRows: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'weApp.host.usage.spaces.length > 0' },
+        // "No spaces" only after a read that worked: not while one runs, not beside its error.
+        condition: { $: "weApp.host.usage.spaces.length > 0 || weApp.host.busy || weApp.host.error != ''" },
         then: {
           type: '$each',
           props: { items: { $: 'weApp.host.usage.spaces' }, as: 'space' },

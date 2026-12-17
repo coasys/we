@@ -15,8 +15,11 @@ import { reactivityPorts } from './support/engines';
 
 const saved: { name: string; type: string; bytes: number[] }[] = [];
 let saveOutcome: 'saved' | 'cancelled' | 'downloaded' = 'saved';
+/** While set, the save dialog stays open until the test resolves it. */
+let dialogOpen: Promise<void> | null = null;
 vi.mock('@we/design-utils', () => ({
   saveFile: async (options: { name: string; type: string; content: () => Promise<Blob> }) => {
+    if (dialogOpen) await dialogOpen;
     if (saveOutcome === 'cancelled') return 'cancelled';
     const blob = await options.content();
     saved.push({ name: options.name, type: options.type, bytes: [...new Uint8Array(await blob.arrayBuffer())] });
@@ -156,6 +159,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     platform = createTestPlatform();
     saved.length = 0;
     saveOutcome = 'saved';
+    dialogOpen = null;
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
@@ -288,6 +292,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(await store.importData()).toBe(false);
       expect(store.error()).toBe("Can't read that file. Try another one.");
       expect(f.calls).toEqual([]);
+    });
+
+    it('does not log in again for a save dialog that closes after the store is disposed', async () => {
+      const f = fakeHosts();
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await store.openHost();
+      let close!: () => void;
+      dialogOpen = new Promise((resolve) => (close = resolve));
+      const exporting = store.exportData();
+      while (disposers.length) disposers.pop()!();
+      close();
+      expect(await exporting).toBe(false);
+      expect(f.calls).not.toContain('export');
+      expect(f.dialled).toEqual(['https://cloud.example.org']);
     });
 
     it('ends the session when the store is disposed, and does not open one after', async () => {
