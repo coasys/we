@@ -332,7 +332,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
         title: `${screen.host} added`,
         lead: screen.active
           ? 'The host serves you now.'
-          : 'The host is still setting up. It shows in Settings > Devices when it is ready.',
+          : "We couldn't confirm the host is ready. Check Settings > Devices later.",
       };
     case 'offer':
       return screen.bot

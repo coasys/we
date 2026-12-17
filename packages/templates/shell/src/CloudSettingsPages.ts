@@ -59,9 +59,16 @@ const usageRows: SchemaNode = {
     row('AI', { $: 'weApp.host.usage.aiRuns' }),
     row('Private spaces', { $: 'weApp.host.usage.privateSpaces' }),
     {
-      type: '$each',
-      props: { items: { $: 'weApp.host.usage.spaces' }, as: 'space' },
-      children: [row('', { $: "space.name + ': ' + space.shared" })],
+      type: '$if',
+      props: {
+        condition: { $: 'weApp.host.usage.spaces.length > 0' },
+        then: {
+          type: '$each',
+          props: { items: { $: 'weApp.host.usage.spaces' }, as: 'space' },
+          children: [row('', { $: "space.name + ': ' + space.shared" })],
+        },
+        else: { type: 'we-text', props: { color: 'text-muted' }, children: ['No spaces on this host yet.'] },
+      },
     },
   ],
 };
@@ -109,7 +116,7 @@ const leaveModal: SchemaNode = confirmModal({
   open: { $: 'local.leaveOpen' },
   close: { $setLocal: 'leaveOpen', value: false },
   title: { $: "'Leave ' + weApp.host.usage.host + '?'" },
-  body: 'This device stops working with the host. Your other devices are not affected.',
+  body: 'Leaving applies to your whole account, on all your devices, not only this one.',
   children: [
     {
       type: 'we-checkbox',
@@ -279,6 +286,7 @@ const signupChoice: SchemaNode = {
   props: {
     value: { $: "weApp.host.policy ? weApp.host.policy.signup : ''" },
     options: { $: 'weApp.host.signupOptions' },
+    disabled: { $: 'weApp.host.operatorBusy' },
     onChange: { $invoke: 'weApp.host.setSignup', args: [{ $: 'event.detail' }] },
   },
 };
@@ -421,12 +429,46 @@ export const signupsCard: SchemaNode = {
                 { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Invite code'] },
                 { type: 'we-text', props: { variant: 'code' }, children: [{ $: 'weApp.host.newInvite' }] },
                 footnote("Copy it now. It isn't shown again."),
+                {
+                  type: 'we-button',
+                  props: { size: 'sm', variant: 'soft', onClick: { $invoke: 'weApp.host.dismissInvite' } },
+                  children: ['Done'],
+                },
               ],
             },
           },
         },
         problem('weApp.host.operatorError'),
-        { type: '$each', props: { items: { $: 'weApp.host.invites' }, as: 'invite' }, children: [inviteRow] },
+        {
+          type: '$if',
+          props: {
+            condition: { $: "weApp.host.operatorError != ''" },
+            then: {
+              type: 'we-button',
+              props: {
+                size: 'sm',
+                variant: 'soft',
+                disabled: { $: 'weApp.host.operatorBusy' },
+                onClick: { $invoke: 'weApp.host.refreshOperator' },
+              },
+              children: ['Try again'],
+            },
+          },
+        },
+        {
+          type: '$if',
+          props: {
+            condition: {
+              $: "weApp.host.invites.length > 0 || weApp.host.operatorBusy || weApp.host.operatorError != ''",
+            },
+            then: {
+              type: '$each',
+              props: { items: { $: 'weApp.host.invites' }, as: 'invite' },
+              children: [inviteRow],
+            },
+            else: { type: 'we-text', props: { color: 'text-muted' }, children: ['No invites yet.'] },
+          },
+        },
       ],
     },
   },

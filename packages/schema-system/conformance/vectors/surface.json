@@ -3446,7 +3446,8 @@
     },
     "hostStore.leave": {
       "group": "devices",
-      "kind": "action"
+      "kind": "action",
+      "destructive": true
     },
     "hostStore.exportData": {
       "group": "devices",
@@ -3457,60 +3458,70 @@
       "kind": "action"
     },
     "hostStore.canOperate": {
-      "group": "devices",
+      "group": "runtime-admin",
       "kind": "state"
     },
     "hostStore.policy": {
-      "group": "devices",
+      "group": "runtime-admin",
       "kind": "state"
     },
     "hostStore.choiceNeeded": {
-      "group": "devices",
+      "group": "runtime-admin",
       "kind": "state"
     },
     "hostStore.choiceNeededText": {
-      "group": "devices",
+      "group": "runtime-admin",
       "kind": "state"
     },
     "hostStore.signupOptions": {
-      "group": "devices",
+      "group": "runtime-admin",
       "kind": "state"
     },
     "hostStore.invites": {
-      "group": "devices",
+      "group": "runtime-admin",
       "kind": "state"
     },
     "hostStore.people": {
-      "group": "devices",
+      "group": "runtime-admin",
       "kind": "state"
     },
     "hostStore.newInvite": {
-      "group": "devices",
+      "group": "runtime-admin",
       "kind": "state"
     },
     "hostStore.operatorError": {
-      "group": "devices",
+      "group": "runtime-admin",
       "kind": "state"
     },
     "hostStore.operatorBusy": {
-      "group": "devices",
+      "group": "runtime-admin",
       "kind": "state"
     },
     "hostStore.setSignup": {
-      "group": "devices",
+      "group": "runtime-admin",
       "kind": "action"
     },
     "hostStore.createInvite": {
-      "group": "devices",
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "hostStore.refreshOperator": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "hostStore.dismissInvite": {
+      "group": "runtime-admin",
       "kind": "action"
     },
     "hostStore.revokeInvite": {
-      "group": "devices",
-      "kind": "action"
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
     },
     "hostStore.removePerson": {
-      "group": "devices",
-      "kind": "action"
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
     },
     "hostingStore.hosts": {
       "group": "hosting",

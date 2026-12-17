@@ -14,13 +14,13 @@ import { createHostStore, type HostStore } from '../src/shared/stores/HostStore'
 import { reactivityPorts } from './support/engines';
 
 const saved: { name: string; type: string; bytes: number[] }[] = [];
-let saveOutcome: 'saved' | 'cancelled' = 'saved';
+let saveOutcome: 'saved' | 'cancelled' | 'downloaded' = 'saved';
 vi.mock('@we/design-utils', () => ({
   saveFile: async (options: { name: string; type: string; content: () => Promise<Blob> }) => {
     if (saveOutcome === 'cancelled') return 'cancelled';
     const blob = await options.content();
     saved.push({ name: options.name, type: options.type, bytes: [...new Uint8Array(await blob.arrayBuffer())] });
-    return 'saved';
+    return saveOutcome;
   },
 }));
 
@@ -46,7 +46,7 @@ const refuse = () => {
 };
 
 /** A host port that records what it was asked, with a tenant the test steers. */
-function fakeHosts(options: { held?: boolean; multiUser?: boolean } = {}) {
+function fakeHosts(options: { held?: boolean; multiUser?: boolean; failReads?: { value: boolean } } = {}) {
   const calls: string[] = [];
   const dialled: string[] = [];
   const closed: string[] = [];
@@ -85,7 +85,10 @@ function fakeHosts(options: { held?: boolean; multiUser?: boolean } = {}) {
         runByCoasys: false,
         full: false,
       }),
-      policy: async () => policy,
+      policy: async () => {
+        if (options.failReads?.value) throw new Error('boom');
+        return policy;
+      },
       setPolicy: async (patch) => {
         calls.push(`signup:${patch.signup}`);
         return { ...policy, signup: patch.signup ?? policy.signup, choiceNeeded: false };
@@ -94,9 +97,10 @@ function fakeHosts(options: { held?: boolean; multiUser?: boolean } = {}) {
         calls.push(`invite:${days}:${note}`);
         return { inviteId: 'i1', secret: 'secret-code', expiresAt: 5 };
       },
-      listInvites: async () => [
-        { id: 'i1', createdAt: 1, expiresAt: 4_000_000_000, usedBy: null, revoked: false, note: 'for Sam' },
-      ],
+      listInvites: async () => {
+        if (options.failReads?.value) throw new Error('boom');
+        return [{ id: 'i1', createdAt: 1, expiresAt: 4_000_000_000, usedBy: null, revoked: false, note: 'for Sam' }];
+      },
       revokeInvite: async (id) => {
         calls.push(`revoke:${id}`);
         return true;
@@ -257,6 +261,46 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.notice()).toBe('');
     });
 
+    it('says a download is not a saved export, and does not delete the data on the strength of it', async () => {
+      const f = fakeHosts();
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await store.openHost();
+      saveOutcome = 'downloaded';
+
+      expect(await store.leave(false, true)).toBe(false);
+      expect(f.calls).toEqual(['export']);
+      expect(store.notice()).toBe('Your browser downloaded the file. Check it saved, then leave without exporting.');
+
+      // Keeping the data loses nothing, so the leave goes ahead.
+      expect(await store.leave(true, true)).toBe(true);
+      expect(f.calls).toEqual(['export', 'export', 'leave:true']);
+    });
+
+    it('says so when the chosen file cannot be read', async () => {
+      const f = fakeHosts();
+      setPorts({ hosts: f.hosts });
+      platform.document.pickFileBytes = async () => {
+        throw new Error('NotReadableError');
+      };
+      const store = mount();
+      await store.openHost();
+      expect(await store.importData()).toBe(false);
+      expect(store.error()).toBe("Can't read that file. Try another one.");
+      expect(f.calls).toEqual([]);
+    });
+
+    it('ends the session when the store is disposed, and does not open one after', async () => {
+      const f = fakeHosts();
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await store.openHost();
+      while (disposers.length) disposers.pop()!();
+      expect(f.closed).toEqual(['https://cloud.example.org']);
+      expect(await store.exportData()).toBe(false);
+      expect(f.dialled).toEqual(['https://cloud.example.org']);
+    });
+
     it('imports a file and counts what did not pass the signature check', async () => {
       const f = fakeHosts();
       setPorts({ hosts: f.hosts });
@@ -361,6 +405,53 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await store.revokeInvite('i1');
       await store.removePerson('t9');
       expect(f.calls).toEqual(['revoke:i1', 'remove:t9']);
+    });
+
+    it('keeps the controls when reading the host fails, says so, and reads again on request', async () => {
+      const failReads = { value: true };
+      setPorts({ hosts: fakeHosts({ failReads }).hosts });
+      const store = mount();
+      await flush();
+      expect(store.canOperate()).toBe(true);
+      expect(store.operatorError()).toBe("Can't read this host. Try again.");
+      expect(store.invites()).toEqual([]);
+
+      failReads.value = false;
+      await store.refreshOperator();
+      expect(store.operatorError()).toBe('');
+      expect(store.invites()).toHaveLength(1);
+    });
+
+    it('keeps what a call did when only the list refresh fails, and a retry does not repeat the call', async () => {
+      const failReads = { value: false };
+      const f = fakeHosts({ failReads });
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await flush();
+      const create = f.hosts.operator.createInvite;
+      f.hosts.operator.createInvite = async (days, note) => {
+        const made = await create(days, note);
+        failReads.value = true;
+        return made;
+      };
+      await store.createInvite('for Sam');
+      expect(store.newInvite()).toBe('secret-code');
+      expect(store.operatorError()).toBe("Done, but the list didn't update. Try again.");
+
+      failReads.value = false;
+      await store.refreshOperator();
+      expect(f.calls).toEqual(['invite:7:for Sam']);
+      expect(store.operatorError()).toBe('');
+    });
+
+    it('forgets the invite code once it is dismissed', async () => {
+      setPorts({ hosts: fakeHosts().hosts });
+      const store = mount();
+      await flush();
+      await store.createInvite('');
+      expect(store.newInvite()).toBe('secret-code');
+      store.dismissInvite();
+      expect(store.newInvite()).toBe('');
     });
 
     it('says in words when a call fails, and frees the controls', async () => {

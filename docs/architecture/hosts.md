@@ -50,7 +50,8 @@ offers Export data and Leave only. Any other failure is worded as "Can't reach <
 
 - **Leave** keeps the data on the host by default. "Delete my data on this host" destroys the
   tenant's data key at once and is worded as final. "Export my data first" is on by default and
-  leaves only once the file is saved.
+  leaves only once the file is saved. A browser that only downloads the file cannot say it was saved,
+  so with "Delete my data" the leave stops and asks to leave without exporting.
 - **Export** saves the host's gzip file (`.json.gz`, signatures kept) with the save dialog. The file
   is not encrypted, and the screen says so.
 - **Import** loads a file into new private spaces. Links that fail the signature check are written
@@ -60,9 +61,11 @@ offers Export data and Leave only. Any other failure is worded as "Can't reach <
 ## The operator view
 
 Where the local executor takes more than one person (`host.info().multiUser`), Settings > This
-device shows Sign-ups (who may join, invites with a code shown once) and People (who is on the host,
+device shows Sign-ups (who may join, invites with a code shown until Done) and People (who is on the host,
 Remove for someone who left). These calls go through the local executor's own client, so no tenant
-session is involved. While the operator has never chosen who may join, `choiceNeeded` is true and the
+session is involved. The operator members are `runtime-admin`, so an installed app never reaches
+them. A failed read keeps the controls and shows Try again (`refreshOperator`); a change that went
+through but whose list refresh failed says so, and Try again reads without repeating the change. While the operator has never chosen who may join, `choiceNeeded` is true and the
 view says so.
 
 ## The hosting index

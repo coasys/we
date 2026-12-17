@@ -51,7 +51,7 @@ describe('hostRows', () => {
       }),
     );
     expect(lines.spaces).toEqual([
-      { name: 'Untitled space', shared: 'Only you' },
+      { name: 'Untitled space', shared: 'Not shared on this host' },
       { name: 'Club', shared: 'Shared with other people on this host' },
     ]);
     expect(lines.privateSpaces).toBe('1 private space');

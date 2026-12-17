@@ -760,11 +760,14 @@ describe('the identity window', () => {
     expect(match.title).toBe('Add cloud.example.org?');
     expect(match.lead).toContain('Your master key stays on your own devices');
 
-    // The host may still be setting up: the last screen says so and where it will show.
+    // Activation may be unconfirmed (still pending, failed or ended): the last screen says only that,
+    // and where to look.
     expect(heading({ screen: 'cloud-added', host, active: true }).lead).toBe('The host serves you now.');
     const waiting = heading({ screen: 'cloud-added', host, active: false });
     expect(waiting.title).toBe('cloud.example.org added');
+    expect(waiting.lead).toContain("couldn't confirm");
     expect(waiting.lead).toContain('Settings > Devices');
+    expect(waiting.lead).not.toContain('still setting up');
 
     // Only the last of the four ends the step: the others wait for the host or for the person.
     expect(isLast({ screen: 'cloud-added', host, active: true })).toBe(true);

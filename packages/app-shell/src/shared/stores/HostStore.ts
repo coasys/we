@@ -82,7 +82,7 @@ export interface HostStore {
   signupOptions: { value: HostSignup; label: string }[];
   invites: Accessor<InviteRow[]>;
   people: Accessor<PersonRow[]>;
-  /** The secret of the invite just made, shown once. */
+  /** The secret of the invite just made, shown until dismissed (`dismissInvite`). */
   newInvite: Accessor<string>;
   operatorError: Accessor<string>;
   operatorBusy: Accessor<boolean>;
@@ -90,6 +90,10 @@ export interface HostStore {
   createInvite: (note: string) => Promise<void>;
   revokeInvite: (id: string) => Promise<void>;
   removePerson: (id: string) => Promise<void>;
+  /** Reads who may join, the invites and the people again, after a read failed. */
+  refreshOperator: () => Promise<void>;
+  /** Forgets the invite code once it has been copied. */
+  dismissInvite: () => void;
 }
 
 const hostName = (url: string): string => {
@@ -111,7 +115,7 @@ export function createHostStore({
   sessionStore: HostSession;
   identityStore: Pick<IdentityStore, 'custody' | 'did'>;
 }): HostStore {
-  const { signal, memo, effect, untrack } = reactivity;
+  const { signal, memo, effect, untrack, onCleanup } = reactivity;
   const port = () => session.backendPorts()?.hosts ?? null;
   type Operator = NonNullable<ReturnType<typeof port>>['operator'];
 
@@ -136,7 +140,10 @@ export function createHostStore({
   // One tenant session at a time: the host being looked at. A different host, or a different backend,
   // ends the session of the one before.
   let open: { port: ReturnType<typeof port>; url: string; tenant: TenantHostPort } | null = null;
+  // Once the store is disposed, a call that settles late (a save dialog) must not open a session again.
+  let disposed = false;
   function tenant(): TenantHostPort | null {
+    if (disposed) return null;
     const hosts = port();
     const url = hostUrl();
     if (!hosts || !url) return null;
@@ -149,6 +156,11 @@ export function createHostStore({
     open?.tenant.close();
     open = null;
   }
+
+  onCleanup(() => {
+    disposed = true;
+    closeHost();
+  });
 
   function reset(): void {
     closeHost();
@@ -207,9 +219,11 @@ export function createHostStore({
     await refreshUsage();
   }
 
-  /** Saves the export to a file; true once the person has it. */
-  async function exportData(): Promise<boolean> {
-    setNotice('');
+  /**
+   * Saves the export to a file. `saved` is the only answer that says the file is written; `downloaded`
+   * means the browser took it and only the person can see it arrive; `false` means nothing was saved.
+   */
+  async function saveExport(): Promise<'saved' | 'downloaded' | false> {
     const t = tenant();
     if (!t) return false;
     const name = `${hostName(hostUrl())}-export.json.gz`;
@@ -222,9 +236,7 @@ export function createHostStore({
         type: 'application/gzip',
         content: async () => new Blob([new Uint8Array(await t.exportFile())], { type: 'application/gzip' }),
       });
-      if (outcome === 'cancelled' || outcome === 'empty') return false;
-      setNotice('Export saved');
-      return true;
+      return outcome === 'saved' || outcome === 'downloaded' ? outcome : false;
     } catch (e) {
       if (isNotAdmitted(e)) setHeld(true);
       else setError(`Can't export from ${hostName(hostUrl())}. Try again.`);
@@ -235,9 +247,23 @@ export function createHostStore({
     }
   }
 
+  async function exportData(): Promise<boolean> {
+    setNotice('');
+    const outcome = await saveExport();
+    if (outcome) setNotice(outcome === 'saved' ? 'Export saved' : 'Export downloaded');
+    return !!outcome;
+  }
+
   async function importData(): Promise<boolean> {
     setNotice('');
-    const bytes = await platform.document.pickFileBytes('.gz,application/gzip');
+    let bytes: Uint8Array | null;
+    try {
+      bytes = await platform.document.pickFileBytes('.gz,application/gzip');
+    } catch (e) {
+      console.warn('HostStore: could not read the chosen file', e);
+      setError("Can't read that file. Try another one.");
+      return false;
+    }
     if (!bytes) return false;
     const result = await onHost((t) => t.importFile(bytes));
     if (!result) return false;
@@ -252,7 +278,15 @@ export function createHostStore({
 
   async function leave(keepData: boolean, exportFirst: boolean): Promise<boolean> {
     setNotice('');
-    if (exportFirst && !(await exportData())) return false;
+    if (exportFirst) {
+      const outcome = await saveExport();
+      if (!outcome) return false;
+      // A download is not proof of a saved file, and deleting is final: only keeping the data goes on.
+      if (outcome === 'downloaded' && !keepData) {
+        setNotice('Your browser downloaded the file. Check it saved, then leave without exporting.');
+        return false;
+      }
+    }
     const url = hostUrl();
     const left = await onHost((t) => t.leave(keepData));
     if (!left) return false;
@@ -268,7 +302,11 @@ export function createHostStore({
 
   // ─── Operator ───────────────────────────────────────────────────────────────
 
-  async function operate(run: (op: Operator) => Promise<void>): Promise<void> {
+  /**
+   * Runs a change on the host. With `refresh`, the lists are read again after it: a failed read says the
+   * change is done and only the lists are stale, so a retry (`refreshOperator`) never repeats the change.
+   */
+  async function operate(run: (op: Operator) => Promise<void>, refresh = false): Promise<void> {
     const hosts = port();
     if (!hosts) return;
     setOperatorBusy(true);
@@ -278,6 +316,14 @@ export function createHostStore({
     } catch (e) {
       console.warn('HostStore: the host call failed', e);
       setOperatorError('That did not work. Try again.');
+      setOperatorBusy(false);
+      return;
+    }
+    try {
+      if (refresh) await readOperator(hosts.operator);
+    } catch (e) {
+      console.warn('HostStore: could not read this host', e);
+      setOperatorError("Done, but the list didn't update. Try again.");
     } finally {
       setOperatorBusy(false);
     }
@@ -290,6 +336,22 @@ export function createHostStore({
     setPeople(personRows(nextPeople));
   };
 
+  /** Reads the policy, invites and people again: the retry after a read failed. */
+  async function refreshOperator(): Promise<void> {
+    const hosts = port();
+    if (!hosts) return;
+    setOperatorBusy(true);
+    setOperatorError('');
+    try {
+      await readOperator(hosts.operator);
+    } catch (e) {
+      console.warn('HostStore: could not read this host', e);
+      setOperatorError("Can't read this host. Try again.");
+    } finally {
+      setOperatorBusy(false);
+    }
+  }
+
   async function loadOperator(): Promise<void> {
     const hosts = port();
     if (!hosts) return;
@@ -298,13 +360,16 @@ export function createHostStore({
       // An executor that takes one person only has nothing to set: its answer is "not multi-user".
       const info = await hosts.operator.info();
       setOperatorUp(info.multiUser);
-      if (info.multiUser) await readOperator(hosts.operator);
+      if (!info.multiUser) return;
     } catch (e) {
       console.warn('HostStore: could not read this host', e);
       setOperatorUp(false);
+      return;
     } finally {
       setOperatorBusy(false);
     }
+    // The host is multi-user: a failed read keeps the controls and says so, with a retry.
+    await refreshOperator();
   }
 
   return {
@@ -341,17 +406,10 @@ export function createHostStore({
       operate(async (op) => {
         const created = await op.createInvite(INVITE_DAYS, note.trim() || undefined);
         setNewInvite(created.secret);
-        await readOperator(op);
-      }),
-    revokeInvite: (id) =>
-      operate(async (op) => {
-        await op.revokeInvite(id);
-        await readOperator(op);
-      }),
-    removePerson: (id) =>
-      operate(async (op) => {
-        await op.removeTenant(id);
-        await readOperator(op);
-      }),
+      }, true),
+    revokeInvite: (id) => operate((op) => op.revokeInvite(id).then(() => {}), true),
+    removePerson: (id) => operate((op) => op.removeTenant(id).then(() => {}), true),
+    refreshOperator,
+    dismissInvite: () => setNewInvite(''),
   };
 }

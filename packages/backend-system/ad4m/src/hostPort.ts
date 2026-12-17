@@ -22,6 +22,7 @@ import {
   loginWithDeviceKey,
   type Renewal,
 } from './deviceKeySession';
+import { isLoopbackHost, KeySessionError } from './keySession';
 
 /** A tenant's open session on one host. */
 interface OpenSession {
@@ -41,6 +42,15 @@ export function createAd4mHostPort(client: Ad4mClient, deps: HostPortDeps = {}):
 
   /** Logs in to the host at `url` as the person, and keeps the session renewed. */
   async function login(url: string, ended: () => void): Promise<OpenSession> {
+    // Before anything is sent: the challenge and the proof, and then the token in the socket's URL, would
+    // cross the network unencrypted. The address keeps its path, which the executor's address includes.
+    const parsed = new URL(url);
+    if (parsed.protocol === 'http:' && !isLoopbackHost(parsed.hostname)) {
+      throw new KeySessionError(
+        'insecure',
+        `${parsed.host} uses http://, which isn't encrypted. Use its https:// address.`,
+      );
+    }
     // A challenge and a login need no token: a client of this try's own, closed once it has answered.
     const anonymous = connect(url);
     let session: KeySession;
@@ -60,6 +70,13 @@ export function createAd4mHostPort(client: Ad4mClient, deps: HostPortDeps = {}):
         tenant.close();
         ended();
       },
+    });
+    // The host revoked the grant: renewing it cannot work, so end this session and let the next call
+    // log in again. Nothing is replayed.
+    tenant.onAuthFailed(() => {
+      renewal.stop();
+      tenant.close();
+      ended();
     });
     return { client: tenant, renewal };
   }
