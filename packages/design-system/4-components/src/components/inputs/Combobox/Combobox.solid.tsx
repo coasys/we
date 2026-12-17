@@ -99,6 +99,8 @@ export function Combobox(allProps: ComboboxComponentProps) {
 
   const handleKeyDown = (e: CustomEvent<{ key: string }>) => {
     if (e.detail.key === 'Escape') {
+      // The list's, while it is open: a dialog around this field would close with it.
+      if (open()) e.stopPropagation();
       setDisplay(props.value ?? '');
       setOpen(false);
     }

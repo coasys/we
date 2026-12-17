@@ -178,6 +178,8 @@ export interface Fixture {
     name: string;
     description: string;
     avatar?: string;
+    /** The picture across the space's head — `Space.coverImage`. A URL or data URI. */
+    coverImage?: string;
     /** The sections the community has on, in order — `Space.enabledViews`. Absent means the default. */
     enabledViews?: string[];
     /** The modules the community has on — `Space.enabledModules`. Absent means the default. */
@@ -242,4 +244,6 @@ export interface FixtureRun {
   workflow: string;
   record: string;
   at: string;
+  /** Votes on a move out of there, by member. A move the rule then allows is made. */
+  votes?: { to: string; for?: string[]; against?: string[]; aside?: string[] };
 }

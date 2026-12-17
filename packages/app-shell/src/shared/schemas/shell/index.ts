@@ -8,6 +8,7 @@
  */
 export {
   bootScreen,
+  inboxTemplate,
   landingPageTemplate,
   marketplaceTemplate,
   CHROME_RAIL_WIDTH,

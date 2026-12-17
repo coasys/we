@@ -58,6 +58,17 @@ describe('what a new space can start with', () => {
     expect(startingChoiceOf(installed[0])).toBe('commons:kit');
   });
 
+  it('leaves the template and theme a kit names by their ids in the bundle to the copies the space gets', () => {
+    const kit = { id: 'kit', settings: { defaultTemplateId: 'own', defaultThemeId: 'look', autoInterpret: true } };
+    const choices = spaceStarterChoices({
+      app: inApp(),
+      builtIn,
+      seed: [seedStarter],
+      installed: [design({ starters: [kit] })],
+    });
+    expect(choices.find((choice) => choice.id === 'commons:kit')?.starter?.settings).toEqual({ autoInterpret: true });
+  });
+
   it('starts a design with no kit as this deployment starts a space, less the look, which is the design’s', () => {
     const seed: SpaceStarter = {
       id: 'seed',

@@ -401,6 +401,13 @@ export type TemplateMeta = {
    */
   offersAssistant?: boolean;
   /**
+   * For an `'app'`: whether it has an inbox — the answers, mentions and event answers waiting for the
+   * person across every space they are in (`weApp.inbox`). Only `true` turns it on: finding them means
+   * the host watches every space, so an app that says nothing costs none of them anything. Ignored on
+   * a space template or a view.
+   */
+  offersInbox?: boolean;
+  /**
    * The panels this interface has, and where each one starts. See {@link TemplatePanel}.
    *
    * A **suggestion**, resolved live and never written — the same rung `themeId` occupies. A drag

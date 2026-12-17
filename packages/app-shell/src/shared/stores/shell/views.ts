@@ -28,7 +28,14 @@ function initialShellView(platform: Pick<PlatformPort, 'location'>): string {
  * page where its brand names one; `schema-tests` is drawn only in a build that has the harness. An
  * app's pages are the rest, which the template store answers for — see `provideAppPages`.
  */
-export const HOST_VIEWS: ReadonlySet<string> = new Set(['about', 'settings', 'profile', 'marketplace', 'schema-tests']);
+export const HOST_VIEWS: ReadonlySet<string> = new Set([
+  'about',
+  'settings',
+  'profile',
+  'marketplace',
+  'inbox',
+  'schema-tests',
+]);
 
 /**
  * The space-settings panel's sections, the first being where it opens when nothing, or something it

@@ -63,6 +63,23 @@ describe('the pieces a bundle lands as', () => {
     expect(pieces.display).toEqual({ spaces: 'ours', template: 'field-guide--shell' });
   });
 
+  it('points a template’s record views at the landed views, and leaves any other as written', () => {
+    const inline = { type: 'Column' };
+    const recordViews = { 'Species:bird': 'species', Sighting: 'cards', Call: inline };
+    const landed = bundlePieces({
+      ...bundle,
+      templates: [
+        { id: 'shell', type: 'Column', meta: { ...meta('Shell'), recordViews } },
+        { id: 'species', type: 'Column', meta: meta('Species', 'view') },
+      ],
+    } as unknown as Bundle);
+    expect(landed.spaceTemplates[0].meta.recordViews).toEqual({
+      'Species:bird': 'field-guide--species',
+      Sighting: 'cards',
+      Call: inline,
+    });
+  });
+
   it('leaves the bundle it was given alone', () => {
     expect(bundle.templates![0].id).toBe('shell');
   });

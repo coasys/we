@@ -1,11 +1,22 @@
 /**
- * Home: the feed, with the composer at the top and the almanac, what is coming up and who is here
- * down the side. A post opened (`?post=`) is its thread: the post in full and the answers under it,
+ * Home: the feed, with the composer at the top, and down the side what the space is and what it
+ * talks about, what is coming up and who is here. A post opened (`?post=`) is its thread: the post in full and the answers under it,
  * each answer's own answers indented beneath it.
  */
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
-import { almanacCard, composer, dateTile, myAnswer, POST_INCLUDE, POST_QUERIES, postCard, whenOf } from '../parts.ts';
+import {
+  composer,
+  COMPOSER_STATE,
+  dateTile,
+  myAnswer,
+  POST_INCLUDE,
+  POST_QUERIES,
+  POST_STATE,
+  postCard,
+  UPCOMING,
+  whenOf,
+} from '../parts.ts';
 import {
   $,
   avatar,
@@ -14,7 +25,10 @@ import {
   col,
   each,
   go,
+  HERE_NOW,
   icon,
+  introOf,
+  ME,
   presentAvatar,
   press,
   profile,
@@ -22,6 +36,8 @@ import {
   row,
   t,
   TODAY,
+  topicOf,
+  topicTone,
   when,
 } from '../ui.ts';
 
@@ -44,30 +60,26 @@ const KEEP = `local.filter == 'all'
 const FEED = `concat(
   local.posts.filter(post, count(local.pinned.filter(l, l.node == post.id)) > 0),
   local.posts.filter(post, count(local.pinned.filter(l, l.node == post.id)) == 0)
-).filter(post, ${KEEP.replace(/\n\s*/g, ' ')}).filter(post, trim(navigation.params.q ?? '') == '' || contains(post.textContent, trim(navigation.params.q)) || contains(post.title ?? '', trim(navigation.params.q)))`;
+).filter(post, ${KEEP.replace(/\n\s*/g, ' ')}).filter(post, local.onlyTopic == '' || ${topicOf('post')}.id == local.onlyTopic).filter(post, trim(navigation.params.q ?? '') == '' || contains(post.textContent, trim(navigation.params.q)) || contains(post.title ?? '', trim(navigation.params.q)))`;
 
 const head: SchemaNode = col(
   { gap: '400', mb: '100' },
   col(
     { gap: '100' },
-    row(
-      { gap: '100', ay: 'center' },
-      {
-        type: 'we-timestamp',
-        props: {
-          value: $(TODAY),
-          weekday: 'long',
-          day: 'numeric',
-          month: 'long',
-          fontSize: '200',
-          color: 'text-muted',
-        },
+    {
+      type: 'we-timestamp',
+      props: {
+        value: $(TODAY),
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        fontSize: '200',
+        color: 'text-muted',
       },
-      t({ fontSize: '200', color: 'text-muted' }, $("' · ' + first(local.almanac).season")),
-    ),
+    },
     t(
       { variant: 'heading-lg', fontSize: '600', tag: 'h1', mdUpProps: { fontSize: '700' } },
-      $("trim(navigation.params.q ?? '') != '' ? '“' + trim(navigation.params.q) + '”' : 'What’s growing'"),
+      $("trim(navigation.params.q ?? '') != '' ? '“' + trim(navigation.params.q) + '”' : 'What’s new'"),
     ),
     when(
       "trim(navigation.params.q ?? '') != ''",
@@ -112,6 +124,47 @@ const railTitle = (title: string, link?: SchemaNode): SchemaNode =>
     ...(link ? [link] : []),
   );
 
+/** What the space is, in its own words, and its topics: press one to read only what is about it. */
+const aboutCard: SchemaNode = when(
+  "trim(spaceSettings.currentSpace.description ?? '') != '' || count(local.topics) > 0",
+  card(
+    { p: '400', gap: '300' },
+    t({ fontSize: '300', fontWeight: 'semibold' }, 'About'),
+    when(
+      "trim(spaceSettings.currentSpace.description ?? '') != ''",
+      t({ fontSize: '200', color: 'text-muted', lineHeight: 'relaxed' }, $('spaceSettings.currentSpace.description')),
+    ),
+    when(
+      'count(local.topics) > 0',
+      row(
+        { gap: '200', wrap: true },
+        each(
+          'local.topics',
+          'topic',
+          press(
+            { $setLocal: 'onlyTopic', value: $("local.onlyTopic == topic.id ? '' : topic.id") },
+            {
+              gap: '6px',
+              px: '200',
+              height: '26px',
+              r: 'pill',
+              bg: $(`local.onlyTopic == topic.id ? ${topicTone('topic')} + '-soft' : 'surface-sunken'`),
+              hoverProps: { bg: $(`${topicTone('topic')} + '-soft'`) },
+            },
+            [
+              row({ width: '6px', height: '6px', r: 'full', bg: $(topicTone('topic')) }),
+              t(
+                { fontSize: '100', fontWeight: 'medium', color: $(`${topicTone('topic')} + '-text'`) },
+                $('topic.name'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
 const comingUp: SchemaNode = card(
   { p: '400', pb: '300', gap: '100' },
   railTitle(
@@ -119,7 +172,7 @@ const comingUp: SchemaNode = card(
     press(go('~/events'), {}, [t({ fontSize: '100', fontWeight: 'semibold', color: 'accent-text' }, 'All events')]),
   ),
   each(
-    `slice(local.events.filter(e, ${whenOf('e')}.startDate >= ${TODAY}), 0, 3)`,
+    `slice(${UPCOMING}, 0, 3)`,
     'event',
     press(
       go('~/events', '{ id: event.id }'),
@@ -128,9 +181,9 @@ const comingUp: SchemaNode = card(
         dateTile(`${whenOf('event')}.startDate`),
         col(
           { flex: '1', minWidth: '0', gap: '2px', ax: 'start' },
-          t({ fontSize: '200', fontWeight: 'semibold', truncate: true }, $('event.title')),
+          t({ fontSize: '200', fontWeight: 'semibold', truncate: true, maxWidth: '100%' }, $('event.title')),
           row(
-            { gap: '100' },
+            { gap: '100', maxWidth: '100%' },
             {
               type: 'we-timestamp',
               props: {
@@ -143,7 +196,7 @@ const comingUp: SchemaNode = card(
               },
             },
             t(
-              { fontSize: '100', color: 'text-muted', truncate: true },
+              { fontSize: '100', color: 'text-muted', truncate: true, flex: '1', minWidth: '0' },
               $(
                 `find(local.places, { id: ${whenOf('event')}.location }) ? ' · ' + find(local.places, { id: ${whenOf('event')}.location }).name : ''`,
               ),
@@ -160,13 +213,14 @@ const comingUp: SchemaNode = card(
       ],
     ),
   ),
+  when(`count(${UPCOMING}) == 0`, t({ fontSize: '200', color: 'text-muted', pb: '100' }, 'Nothing planned yet.')),
 );
 
 const hereNow: SchemaNode = card(
   { p: '400', pb: '300', gap: '100' },
-  railTitle('In the garden now', t({ fontSize: '100', color: 'text-faint' }, $('count(presence.online) + 1'))),
+  railTitle('Here now', t({ fontSize: '100', color: 'text-faint' }, $(`count(${HERE_NOW})`))),
   each(
-    'slice(concat([first(identity.ownDids)], presence.online.map(p, p.did).filter(d, !(d in identity.ownDids))), 0, 5)',
+    `slice(${HERE_NOW}, 0, 5)`,
     'person',
     press(
       go('~/profile', '{ id: person }'),
@@ -176,9 +230,9 @@ const hereNow: SchemaNode = card(
         col(
           { flex: '1', minWidth: '0', ax: 'start' },
           t({ fontSize: '200', fontWeight: 'semibold' }, $(`${profile('person')}.name`)),
-          t(
-            { fontSize: '100', color: 'text-muted', truncate: true },
-            $('find(local.gardeners, { agent: person }).status'),
+          when(
+            `${introOf('person')}.status`,
+            t({ fontSize: '100', color: 'text-muted', truncate: true }, $(`${introOf('person')}.status`)),
           ),
         ),
       ],
@@ -207,10 +261,13 @@ const feed: SchemaNode = row(
         `count(${FEED}) > 0`,
         each(`local.oldest ? reverse(${FEED}) : ${FEED}`, 'post', postCard('post')),
         card(
-          { p: '700', ay: 'center', gap: '200' },
-          icon('plant', { size: 'xl', color: 'accent-text' }),
+          { p: '700', ax: 'center', gap: '200' },
+          icon('chat-centered-text', { size: 'xl', color: 'accent-text' }),
           t({ fontSize: '400', fontWeight: 'semibold' }, 'Nothing here yet'),
-          t({ fontSize: '200', color: 'text-muted' }, 'Posts of this kind will show up here.'),
+          t(
+            { fontSize: '200', color: 'text-muted' },
+            $("count(local.posts) == 0 ? 'Be the first to share something.' : 'No posts match what you chose.'"),
+          ),
         ),
       ),
       col({ gap: '400' }, ...[0, 1].map(() => ({ type: 'we-skeleton', props: { height: '220px', r: 'surface' } }))),
@@ -226,13 +283,16 @@ const feed: SchemaNode = row(
       display: 'none',
       lgUpProps: { display: 'flex' },
     },
-    almanacCard(),
+    aboutCard,
     comingUp,
     hereNow,
   ),
 );
 
 // ------------------------------------------------------------------------------------ a thread
+
+/** The post open on its own: the one the feed was asked for, or the record this view is the page of. */
+const OPEN = '(navigation.params.post ?? navigation.params.id)';
 
 /**
  * Where an answer is written: the reader's face, room to write, and Reply. `target` is what it
@@ -242,7 +302,7 @@ const feed: SchemaNode = row(
 function replyBox(target: string, author: string, nested: boolean): SchemaNode {
   return row(
     { gap: '300', ay: 'start', width: '100%', mt: nested ? '200' : '0' },
-    avatar('first(identity.ownDids)', 'sm'),
+    avatar(ME, 'sm'),
     col(
       { flex: '1', minWidth: '0', gap: '200' },
       {
@@ -279,7 +339,7 @@ function replyBox(target: string, author: string, nested: boolean): SchemaNode {
                 $invoke: 'ops.core.createPost',
                 args: [
                   $(
-                    `{ root: { kind: 'reply', mode: 'document', textContent: trim(local.reply) }, blocks: [], respondsTo: ${target}, thread: navigation.params.post, threadEntity: 'CollectionBlock' }`,
+                    `{ root: { kind: 'reply', mode: 'document', textContent: trim(local.reply) }, blocks: [], respondsTo: ${target}, thread: ${OPEN}, threadEntity: 'CollectionBlock' }`,
                   ),
                 ],
               },
@@ -362,13 +422,13 @@ const thread: SchemaNode = col(
     gap: '400',
     mdUpProps: { px: '600' },
   },
-  press(go('~/home'), { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } }, [
+  press(go('~/home', '{}'), { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } }, [
     icon('arrow-left', { size: 'sm', color: 'text-muted' }),
     t({ fontSize: '200', fontWeight: 'medium', color: 'text-muted' }, 'Back to the feed'),
   ]),
-  each('local.posts.filter(p, p.id == navigation.params.post)', 'post', postCard('post', { open: true })),
+  each(`local.posts.filter(p, p.id == ${OPEN})`, 'post', postCard('post', { open: true })),
   each(
-    'local.posts.filter(p, p.id == navigation.params.post)',
+    `local.posts.filter(p, p.id == ${OPEN})`,
     'post',
     card(
       { p: '500', gap: '500' },
@@ -395,16 +455,11 @@ export const homeView: TemplateSchema & { id: string } = {
   $localState: {
     filter: { type: 'string', initial: 'all', syncParam: 'show' },
     oldest: { type: 'boolean', initial: false },
-    draft: { type: 'string', initial: '' },
+    ...COMPOSER_STATE,
+    ...POST_STATE,
     reply: { type: 'string', initial: '' },
     replyTo: { type: 'string', initial: '' },
-    editing: { type: 'string', initial: '' },
-    editText: { type: 'string', initial: '' },
-    images: { type: 'array', initial: [] },
-    attach: { type: 'string', initial: '' },
-    linkUrl: { type: 'string', initial: '' },
-    pollOptions: { type: 'string', initial: '' },
-    shareEvent: { type: 'string', initial: '' },
+    onlyTopic: { type: 'string', initial: '', syncParam: 'topic' },
   },
   $queries: {
     ...POST_QUERIES,
@@ -417,12 +472,14 @@ export const homeView: TemplateSchema & { id: string } = {
     replies: {
       entity: 'CollectionBlock',
       where: { kind: 'reply' },
+      // Only the open thread's, which is all the page draws: the feed counts replies in its own query.
+      scope: { anchor: 'CollectionBlock', via: 'thread', anchorId: $(OPEN) },
       include: { signals: true, responses: true },
       order: { createdAt: 'asc' },
+      when: $(OPEN),
     },
-    almanac: { entity: 'Almanac', order: { week: 'desc' }, limit: 1 },
     involvements: { entity: 'Involvement' },
     places: { entity: 'LocationBlock' },
   },
-  children: [when('navigation.params.post', thread, feed)],
+  children: [when(OPEN, thread, feed)],
 };

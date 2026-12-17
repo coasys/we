@@ -62,7 +62,12 @@ export const notesModule: ModuleDefinition = defineModule({
     entities: { manifest: NOTES_MANIFEST, scope: 'agent' },
 
     parts: {
-      toggleButton: { node: toggleButton, label: 'Notes button', description: 'Opens and closes your notes.' },
+      toggleButton: {
+        node: toggleButton,
+        control: true,
+        label: 'Notes button',
+        description: 'Opens and closes your notes.',
+      },
     },
 
     /**

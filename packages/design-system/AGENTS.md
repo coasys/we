@@ -545,7 +545,7 @@ The first phrase is drawn in full before anything types, so the line reads right
 - ImageLightbox
   Props: srcs: string[], initialIndex: number, onClose: () => void
 - RecordForm
-  Props: entity?: string, canvas?: string, at?: { x: number; y: number; }, link?: RecordFormLink, home?: string, nested?: boolean, modal?: boolean, onSaved?: ((id: string) => void), onCancel?: (() => void)
+  Props: entity?: string, record?: string, fields?: string[], values?: { [field: string]: unknown; }, title?: string, saveLabel?: string, canvas?: string, at?: { x: number; y: number; }, link?: RecordFormLink, home?: string, nested?: boolean, modal?: boolean, onSaved?: ((id: string) => void), onCancel?: (() => void)
   RecordFormLink: { source: string, sourceType: string, target: string, targetType: string, sourceTitle: string, targetTitle: string }
 - Row (DesignSystemElement)
 - Search (DesignSystemElement)

@@ -78,6 +78,18 @@ function asPiece(schema: TemplateSchema, id: string): TemplateSchema & { id: str
   return { ...rest, id };
 }
 
+/** A template's record views, named by the short ids its sections are exported under. */
+function withRecordViews<T extends TemplateSchema>(piece: T, ids: ReadonlyMap<string | undefined, string>): T {
+  if (!piece.meta?.recordViews) return piece;
+  const recordViews = Object.fromEntries(
+    Object.entries(piece.meta.recordViews).map(([type, view]) => [
+      type,
+      typeof view === 'string' ? (ids.get(view) ?? view) : view,
+    ]),
+  );
+  return { ...piece, meta: { ...piece.meta, recordViews } };
+}
+
 function themeOf(theme: NonNullable<SpaceFacts['theme']>): BundleTheme | string {
   let overrides: Record<string, unknown> = {};
   if (typeof theme.overrides === 'string' && theme.overrides.trim()) {
@@ -100,10 +112,11 @@ function themeOf(theme: NonNullable<SpaceFacts['theme']>): BundleTheme | string 
 export function spaceToBundle(facts: SpaceFacts): SpaceExport {
   const notes: string[] = [];
   const name = facts.name.trim() || 'Untitled space';
+  const sectionIds = new Map(facts.sections.map((section, i) => [section.id, `view-${i + 1}`]));
   const templates = [
     ...(facts.template ? [asPiece(facts.template, 'space')] : []),
     ...facts.sections.map((section, i) => asPiece(section, `view-${i + 1}`)),
-  ];
+  ].map((piece) => withRecordViews(piece, sectionIds));
   const theme = facts.theme ? themeOf(facts.theme) : undefined;
   if (typeof theme === 'string') return { bundle: null, problems: [theme] };
   if (!facts.template) notes.push('The space uses a built-in layout, so the app keeps whatever layout a space has.');

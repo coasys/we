@@ -271,6 +271,11 @@ export interface ShapeStore {
    */
   defineModel: (definition: ModelDefinition) => Promise<string>;
   /**
+   * Add fields and links to a kind this space defined, answering its name. Adding only: what is there
+   * is how the records already made are found, so nothing is renamed, retyped or taken away.
+   */
+  extendModel: (definition: ModelDefinition) => Promise<string>;
+  /**
    * Write record types a bundle brings into a space — the one on screen, or the joined dataset
    * `datasetId` names — and adopt them, skipping any the space already has under the same IRI.
    * `required` is what the bundle's templates name by IRI and do not bring (`meta.requires.recordTypes`):
@@ -1011,6 +1016,30 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     return saved.name;
   }
 
+  async function extendModel(definition: ModelDefinition): Promise<string> {
+    const dataset = untrack(handle);
+    if (!dataset) throw new Error('There is no space open to change a kind of record in.');
+    const existing = untrack(spaceDefined).find((shape) => shape.name === definition.name);
+    if (!existing?.manifest) throw new Error(`This space did not define ${definition.name}, so it cannot be added to.`);
+    const draft = manifestToDraft(existing.name, existing.manifest, existing);
+    const added = draftFromDefinition(definition).members;
+    const held = new Set(draft.members.map((member) => member.name));
+    const again = added.filter((member) => held.has(member.name)).map((member) => member.name);
+    if (again.length) throw new Error(`${existing.name} already has ${again.join(', ')}.`);
+    const saved = await storeDraft(
+      {
+        ...draft,
+        ...(definition.description ? { description: definition.description } : {}),
+        members: [...draft.members.filter((member) => member.name), ...added],
+      },
+      dataset,
+      existing,
+      untrack(() => knownEntityNames(existing.id)),
+    );
+    if (!saved.ok) throw new Error(saved.errors.join(' '));
+    return saved.name;
+  }
+
   async function addRecordTypes(
     bundleId: string,
     types: readonly BundleRecordType[],
@@ -1275,6 +1304,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     cancelDiscard,
     saveShapeDraft,
     defineModel,
+    extendModel,
     addRecordTypes,
     deleteRecordType,
     openRecordTypeHints,

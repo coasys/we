@@ -235,6 +235,31 @@ export async function linkSpaceRelations(
 export interface StarterTarget extends StarterContext {
   rootId: string;
   spaceId: string;
+  /** Records already there that the starter's may refer to, by `$id` — see {@link starterMissingFrom}. */
+  known?: ReadonlyMap<string, string>;
+  /** Filled with the id of each record written, by `$id`, for a second writing to refer to. */
+  wrote?: Map<string, string>;
+}
+
+/**
+ * A starter's records as two writings: those of a kind the space has, and those that wait for the app's
+ * own kinds to be added. A record that names one that waits, waits too.
+ */
+export function splitStarter(
+  starter: SpaceStarter,
+  has: (entity: string) => boolean,
+): { now: SpaceStarter; later: SpaceStarterRecord[] } {
+  const waiting = new Set<string>();
+  const names = (value: unknown): boolean =>
+    Array.isArray(value) ? value.some(names) : waiting.has(referenceName(value) ?? '');
+  const now: SpaceStarterRecord[] = [];
+  const later: SpaceStarterRecord[] = [];
+  for (const record of starter.records ?? []) {
+    const waits = !has(record.entity) || names(record.in) || Object.values(record.fields ?? {}).some(names);
+    if (waits && record.$id) waiting.add(record.$id);
+    (waits ? later : now).push(record);
+  }
+  return { now: { ...starter, records: now }, later };
 }
 
 /**
@@ -256,6 +281,7 @@ export async function applyStarterRecords(
   const ids = new Map<string, string>([
     [referenceName(ROOT_REF)!, target.rootId],
     [referenceName(SPACE_REF)!, target.spaceId],
+    ...(target.known ?? []),
   ]);
   /** A value with its references resolved, or null when one of them names a record that was not written. */
   const resolve = (value: unknown): { value: unknown } | null => {
@@ -296,7 +322,10 @@ export async function applyStarterRecords(
     }
     try {
       const id = await writer.create(record.entity, fields, parentId);
-      if (record.$id) ids.set(record.$id, id);
+      if (record.$id) {
+        ids.set(record.$id, id);
+        target.wrote?.set(record.$id, id);
+      }
       written.push({ id, entity: record.entity, fields });
     } catch (error) {
       report(`space starter: could not write ${record.entity}`, error);
@@ -343,6 +372,74 @@ export async function applyStarterRecords(
     }
   }
   return landmarks;
+}
+
+/** What may be added to a space that exists, beyond what a kit always may. */
+export interface StarterAdditions {
+  /**
+   * The roles too. For a set somebody chose for its roles: each is a name with nobody in it, which
+   * allows nothing until the space's own rules say so. Who holds one is never added.
+   */
+  roles?: boolean;
+}
+
+/** Never added to a space that exists: who may do what there is its community's, not a kit's. */
+const NOT_ADDED: ReadonlySet<string> = new Set(['Role', 'RoleGrant', 'Policy']);
+
+/**
+ * What makes a starter's record the same one as a record a space has: its slug, else its name, else,
+ * for a collection, its kind and title. Null for one nothing tells apart from another like it, such as
+ * a post with no title, which a second press would write twice.
+ */
+export function starterRecordKey(entity: string, fields: Record<string, unknown> | undefined): string | null {
+  const said = (name: string) => {
+    const value = fields?.[name];
+    return typeof value === 'string' && value.trim() ? value.trim().toLowerCase() : null;
+  };
+  const own = said('slug') ?? said('name');
+  if (own) return `${entity}:${own}`;
+  const title = entity === 'CollectionBlock' ? said('title') : null;
+  return title ? `${entity}:${said('kind') ?? ''}:${title}` : null;
+}
+
+/**
+ * The part of a starter a space does not have yet, for a bundle added to a space people already use.
+ *
+ * Records only. The starter's settings, policy, landmarks and template say how a space begins, and this
+ * one has begun. Roles are left out for the same reason the policy is. A record inside one the space
+ * has is left out with it: a board the community has rearranged does not want the kit's columns back.
+ *
+ * `known` is the `$id`s of the records found there, so what is new may still refer to them.
+ */
+export function starterMissingFrom(
+  starter: SpaceStarter,
+  existing: readonly { id: string; entity: string; fields: Record<string, unknown> }[],
+  { roles = false }: StarterAdditions = {},
+): { starter: SpaceStarter; known: Map<string, string> } {
+  const there = new Map<string, string>();
+  for (const record of existing) {
+    const key = starterRecordKey(record.entity, record.fields);
+    if (key && !there.has(key)) there.set(key, record.id);
+  }
+  const known = new Map<string, string>();
+  /** The `$id`s of records left out, whose contents are left out with them. */
+  const left = new Set<string>();
+  const records: SpaceStarterRecord[] = [];
+  for (const record of starter.records ?? []) {
+    const key = starterRecordKey(record.entity, record.fields);
+    const found = key ? there.get(key) : undefined;
+    const container = referenceName(record.in);
+    const inside = container !== null && left.has(container);
+    const may = !NOT_ADDED.has(record.entity) || (roles && record.entity === 'Role');
+    if (!found && !inside && key && may) {
+      records.push(record);
+      continue;
+    }
+    if (!record.$id) continue;
+    left.add(record.$id);
+    if (found) known.set(record.$id, found);
+  }
+  return { starter: { id: starter.id, records }, known };
 }
 
 /**
