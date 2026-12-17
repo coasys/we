@@ -48,6 +48,7 @@ import {
   createSpaceModal,
   landingPageTemplate,
   messagesTemplate,
+  phoneTabBar,
   safeModeBanner,
   settingsTemplate,
   sidebar,
@@ -2778,6 +2779,28 @@ const messagesOpen = (): Scenario => {
   };
 };
 
+/** The phone's tabs over a page, with messages and activity waiting; `scale` 1 is an app with neither. */
+const phoneTabs = (scale?: number): Scenario => {
+  const bare = scale === 1;
+  const mark =
+    (name: string) =>
+    (...args: unknown[]) => {
+      document.body.setAttribute(`data-${name}`, JSON.stringify(args));
+      return Promise.resolve();
+    };
+  return {
+    node: { type: 'Column', props: { width: '100%', height: '100vh', position: 'relative' }, children: [phoneTabBar] },
+    tables: {},
+    stores: {
+      layoutStore: { narrowWindow: true, chromeCovered: false },
+      shellStore: { activeView: 'messages', openView: mark('view'), closeView: mark('closed') },
+      appStore: { deactivateApp: () => Promise.resolve() },
+      messagesStore: { offered: !bare, unread: 2, requests: [{ key: 'k3' }] },
+      activityStore: { available: !bare, unread: 120, markSeen: mark('seen') },
+    },
+  };
+};
+
 /** The space settings at Vocabulary, with the social DNAs this space can have: one set up, one to add. */
 const spaceVocabularyBundles = (): Scenario => ({
   node: { type: 'Column', props: { width: '100%', height: '900px' }, children: [spaceSettingsPanel] },
@@ -5276,6 +5299,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'space:create-shared': createSpaceShared,
   'activity:rows': activityRows,
   'messages:open': messagesOpen,
+  'phone:tabs': phoneTabs,
   'space:vocabulary-bundles': spaceVocabularyBundles,
   'coasys:tree-dna-plus': coasysTreeDnaPlus,
   'bundle:update-asks-more': bundleUpdatePrompt({

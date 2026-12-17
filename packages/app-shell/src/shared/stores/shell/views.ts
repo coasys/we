@@ -35,6 +35,7 @@ export const HOST_VIEWS: ReadonlySet<string> = new Set([
   'marketplace',
   'activity',
   'messages',
+  'search',
   'schema-tests',
 ]);
 

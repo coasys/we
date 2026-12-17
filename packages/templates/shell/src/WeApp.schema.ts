@@ -1,5 +1,7 @@
 import type { TemplateSchema } from '@we/schema-shared';
 
+import { PHONE_TAB_BAR, phoneTabBar } from './PhoneTabBar.schema';
+
 /**
  * WE's own app — the chrome around every space, as a template.
  *
@@ -16,7 +18,8 @@ import type { TemplateSchema } from '@we/schema-shared';
  *
  * Its frame is the collapsed sidebar's 80 pixels on the left. Nothing holds the right edge, so a
  * panel docks against the window's edge there. On a phone the sidebar is a 56px bar across the top
- * while shut (`PHONE_BAR` in the sidebar), so its band moves there.
+ * while shut (`PHONE_BAR` in the sidebar), so its band moves there, and the phone's tabs hold a band
+ * across the foot (`phoneTabBar`): Spaces, Messages, Activity and Search.
  *
  * `display: contents` at the root, as the shell's own chrome list has: every piece positions itself,
  * so the app's root must not be a box that anything is laid out in.
@@ -32,10 +35,10 @@ export const weApp: TemplateSchema = {
     icon: 'app-window',
     role: 'app',
     themeId: 'dark',
-    frame: { left: 80, narrow: { top: 56 } },
+    frame: { left: 80, narrow: { top: 56, bottom: PHONE_TAB_BAR } },
     offersActivity: true,
     offersMessages: true,
   },
   props: { styles: { display: 'contents' } },
-  children: [{ type: '$part', props: { id: 'host.sidebar' } }],
+  children: [{ type: '$part', props: { id: 'host.sidebar' } }, phoneTabBar],
 };

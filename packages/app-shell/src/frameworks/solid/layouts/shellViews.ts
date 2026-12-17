@@ -21,6 +21,7 @@ import {
   marketplaceTemplate,
   messagesTemplate,
   profileTemplate,
+  searchTemplate,
   settingsTemplate,
 } from '@shared/schemas';
 import type { RouteStore } from '@shared/stores/RouteStore';
@@ -41,6 +42,7 @@ const shellViews: Record<string, ShellViewEntry> = {
   activity: { schema: activityTemplate },
   marketplace: { schema: marketplaceTemplate },
   messages: { schema: messagesTemplate },
+  search: { schema: searchTemplate },
   profile: { schema: profileTemplate },
   settings: { schema: settingsTemplate },
 };
