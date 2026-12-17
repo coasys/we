@@ -10,7 +10,12 @@
  * In code rather than in a deployment's files because it is WE's own vocabulary in common
  * combinations: every entity and every form of rule here is one every deployment has.
  */
-import type { Requirement, WorkflowDefinition } from '@we/backend-shared';
+import {
+  type Requirement,
+  validateWorkflowDefinition,
+  type WorkflowCapabilities,
+  type WorkflowDefinition,
+} from '@we/backend-shared';
 import type { SpaceStarterRecord } from '@we/schema-shared';
 
 /** What a pack is about: the heading it is listed under. */
@@ -391,6 +396,8 @@ export interface PackView {
   steps: PackLine[];
   /** The ways out of it that are not a step on the way: withdrawn, parked. Empty where there are none. */
   otherwise: string;
+  /** Why it cannot be added here: its way to decide needs votes weighed as this backend cannot. Empty where it can. */
+  cannot: string;
 }
 
 /** `AskingAdvice` as a person reads it. */
@@ -408,9 +415,15 @@ function mainLine(workflow: WorkflowDefinition): string[] {
   return line;
 }
 
-/** The packs as the library lists them; `needs` says in words what entering each state takes. */
+const CANNOT = 'Not available yet. Spaces here can count who is for something, but not weigh who is against.';
+
+/**
+ * The packs as the library lists them; `needs` says in words what entering each state takes, and
+ * `capabilities` is what the backend can hold people to, where it has said.
+ */
 export function packViews(
   needs: (definition: WorkflowDefinition) => { state: string; needs: string[] }[],
+  capabilities?: WorkflowCapabilities | null,
   packs: readonly SpacePack[] = SPACE_PACKS,
 ): PackView[] {
   return packs.map(({ id, name, description, icon, group, records, workflows }) => ({
@@ -436,5 +449,9 @@ export function packViews(
       })
       .map(words)
       .join(', '),
+    cannot:
+      capabilities && workflows.some((workflow) => validateWorkflowDefinition(workflow, capabilities).length)
+        ? CANNOT
+        : '',
   }));
 }

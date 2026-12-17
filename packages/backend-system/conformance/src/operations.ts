@@ -3435,6 +3435,33 @@ const CORE_CASES: OperationCase[] = [
     ],
   },
   {
+    id: 'core-revise-record',
+    note: 'core.reviseRecord writes the fields given and makes the record a link holds, as one act',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({})],
+    operation: 'reviseRecord',
+    args: {
+      entity: 'Space',
+      id: 'urn:example:space',
+      fields: { name: 'Orchard' },
+      relations: [
+        {
+          name: 'location',
+          many: false,
+          entries: [
+            { key: 'new-1', entity: 'LocationBlock', fields: { name: 'The orchard', latitude: 51, longitude: -1 } },
+          ],
+        },
+      ],
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000ff',
+    invokedAt: AT,
+    observe: [
+      { entity: 'Space', fields: ['name'], relations: ['location'] },
+      { entity: 'LocationBlock', fields: ['name', 'latitude', 'longitude'], relations: [] },
+    ],
+  },
+  {
     id: 'core-inverse-unset-sentinel',
     note: 'a placement field holding the old stored sentinel is recorded as itself, raw, so its undo writes back what the row held',
     operations: CORE_OPERATIONS,

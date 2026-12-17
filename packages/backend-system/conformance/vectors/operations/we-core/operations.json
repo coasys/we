@@ -12404,6 +12404,219 @@
       }
     },
     {
+      "id": "core-revise-record",
+      "note": "core.reviseRecord writes the fields given and makes the record a link holds, as one act",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "reviseRecord": {
+            "description": "Change one record of any type as `editRecord` does, and make the records filled in with it: a picture swapped for a new one, a lesson added to a course.",
+            "params": {
+              "entity": {
+                "type": "string",
+                "required": true,
+                "description": "Its entity."
+              },
+              "id": {
+                "type": "string",
+                "required": true,
+                "description": "The record."
+              },
+              "fields": {
+                "type": "object",
+                "required": true,
+                "description": "The fields to write, as `editRecord` takes them."
+              },
+              "relations": {
+                "type": "list",
+                "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
+              }
+            },
+            "steps": [
+              {
+                "update": {
+                  "entity": {
+                    "$": "entity"
+                  },
+                  "oneOf": [
+                    {
+                      "category": "any"
+                    }
+                  ],
+                  "id": {
+                    "$": "id"
+                  },
+                  "fields": {
+                    "$": "fields"
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "relations ?? []"
+                  },
+                  "as": "rel",
+                  "key": {
+                    "$": "rel.name"
+                  },
+                  "steps": [
+                    {
+                      "forEach": {
+                        "in": {
+                          "$": "rel.entries"
+                        },
+                        "as": "entry",
+                        "key": {
+                          "$": "entry.id ?? entry.key"
+                        },
+                        "steps": [
+                          {
+                            "create": {
+                              "as": "inl",
+                              "entity": {
+                                "$": "entry.entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "fields": {
+                                "$": "entry.fields ?? {}"
+                              }
+                            },
+                            "when": {
+                              "$": "!entry.id"
+                            }
+                          },
+                          {
+                            "link": {
+                              "entity": {
+                                "$": "entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "id": {
+                                "$": "id"
+                              },
+                              "relation": {
+                                "$": "rel.name"
+                              },
+                              "target": {
+                                "$": "entry.id ?? inl.id"
+                              }
+                            },
+                            "when": {
+                              "$": "rel.many"
+                            }
+                          },
+                          {
+                            "update": {
+                              "entity": {
+                                "$": "entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "id": {
+                                "$": "id"
+                              },
+                              "fields": {
+                                "$": "put({}, rel.name, entry.id ?? inl.id)"
+                              }
+                            },
+                            "when": {
+                              "$": "!rel.many"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden"
+          }
+        }
+      ],
+      "operation": "reviseRecord",
+      "args": {
+        "entity": "Space",
+        "id": "urn:example:space",
+        "fields": {
+          "name": "Orchard"
+        },
+        "relations": [
+          {
+            "name": "location",
+            "many": false,
+            "entries": [
+              {
+                "key": "new-1",
+                "entity": "LocationBlock",
+                "fields": {
+                  "name": "The orchard",
+                  "latitude": 51,
+                  "longitude": -1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000ff",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name"],
+          "relations": ["location"]
+        },
+        {
+          "entity": "LocationBlock",
+          "fields": ["name", "latitude", "longitude"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Orchard",
+            "location": "urn:uuid:db0beeec-edc9-85bb-af58-5d800520de68"
+          }
+        ],
+        "LocationBlock": [
+          {
+            "id": "urn:uuid:db0beeec-edc9-85bb-af58-5d800520de68",
+            "name": "The orchard",
+            "latitude": 51,
+            "longitude": -1
+          }
+        ]
+      }
+    },
+    {
       "id": "core-inverse-unset-sentinel",
       "note": "a placement field holding the old stored sentinel is recorded as itself, raw, so its undo writes back what the row held",
       "manifest": {

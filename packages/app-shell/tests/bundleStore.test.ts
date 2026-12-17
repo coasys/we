@@ -101,7 +101,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           prompts: createHostPrompts(reactivity),
           files,
           toasts: { success: (message) => toasts.push(message), error: (message) => toasts.push(message) },
-          workflowStore: { refreshWorkflows: async () => void refreshes.push('list') },
+          workflowStore: { refreshWorkflows: async () => void refreshes.push('list'), capabilities: () => null },
           policyStore: {
             governance: () => Promise.resolve(null),
             mayOffer: (id, action) =>

@@ -46,4 +46,11 @@ describe('every community pack', () => {
     const advice = packViews(stepNeeds).find((pack) => pack.id === 'pack:advice');
     expect(advice?.steps[1].detail).toBe('at least 2 comments in response to it');
   });
+
+  it('says which a backend that only counts cannot hold a space to', () => {
+    const counting = { requirements: ['approvals', 'evidence', 'runs'] } as never;
+    const cannot = packViews(stepNeeds, counting).filter((pack) => pack.cannot);
+    expect(cannot.map((pack) => pack.name)).toEqual(['Consent', 'Majority vote', 'From idea to decision']);
+    expect(packViews(stepNeeds).some((pack) => pack.cannot)).toBe(false);
+  });
 });

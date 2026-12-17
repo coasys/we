@@ -38,6 +38,7 @@ import {
   applyStarterRecords,
   linkSpaceRelations,
   type SpaceStarter,
+  splitStarter,
   type StarterAdditions,
   starterMissingFrom,
   starterSettings,
@@ -740,6 +741,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     space: Space,
     starter?: SpaceStarter,
     known?: ReadonlyMap<string, string>,
+    wrote?: Map<string, string>,
   ): Promise<void> {
     const rootId = typeof space.root === 'string' ? space.root : (space.root?.id ?? '');
     const target = {
@@ -747,6 +749,7 @@ export function createSpaceList(deps: SpaceListDeps) {
       spaceId: space.id,
       space: { name: space.name ?? '', description: space.description ?? '' },
       known,
+      wrote,
     };
     await applyStarterRecords(starter, target, {
       create: async (entity, fields, parentId) => {
@@ -912,7 +915,12 @@ export function createSpaceList(deps: SpaceListDeps) {
         What a new space begins with belongs to the starter, where a deployment that wants different
         defaults can say so without editing this file.
       */
-      await writeSpaceStructure(spaceHandle, spaceRecord, starter);
+      // A starter's records of its app's own kinds wait until the app is set up here, below.
+      const wrote = new Map<string, string>();
+      const { now, later } = starter
+        ? splitStarter(starter, (entity) => !!getEntityForDataset(entity, spaceHandle))
+        : { now: undefined, later: [] };
+      await writeSpaceStructure(spaceHandle, spaceRecord, now, undefined, wrote);
       /*
         Before the space is shared, so it is never shared without somebody who administers it — and
         written only here, by its creator: a member joining later must never write a first admin of
@@ -948,6 +956,8 @@ export function createSpaceList(deps: SpaceListDeps) {
       await whenListed(spaceRef.id);
       // Before sharing, so a member who joins finds the app's record types already there.
       if (choice.bundleId) await setUpNewSpaceForApp(choice.bundleId, spaceRef.id, spaceHandle);
+      if (starter && later.length)
+        await writeSpaceStructure(spaceHandle, spaceRecord, { id: starter.id, records: later }, wrote);
 
       // Space.create returns relations unhydrated, so the listing is given avatarData,
       // coverImageData and locationData directly rather than reading them back from spaceRecord.

@@ -104,7 +104,16 @@ export const projects: Block = {
             height: '44px',
             r: 'min(var(--we-theme-control-radius, var(--we-radius-400)), 10px)',
           }),
-          col({ flex: '2.2', minWidth: '0' }, strong($('project.title')), small({}, $('project.area'))),
+          col(
+            { flex: '2.2', minWidth: '0' },
+            strong($('project.title')),
+            small({}, $('project.area')),
+            // On a phone, who is on it goes under its name.
+            row(
+              { pt: '8px', mdUpProps: { display: 'none' } },
+              faces('local.people.filter(i, i.node == project.id).map(i, i.agent)', 'xs', 'page'),
+            ),
+          ),
           col(
             { display: 'none', flex: '1', minWidth: '0', ax: 'start', mdUpProps: { display: 'flex' } },
             faces('local.people.filter(i, i.node == project.id).map(i, i.agent)', 'xs', 'page'),
@@ -129,7 +138,7 @@ export const projects: Block = {
       `answered(local.projectsStatus) && count(${SHOWN}) == 0`,
       small({ py: '16px' }, $("count(local.projects) ? 'Nothing matches that.' : 'No projects yet.'")),
     ),
-    adding('Project', 'adding'),
+    adding('Project', 'adding', 'New project', ['title', 'area', 'dueDate', 'summary']),
   ],
 };
 
@@ -190,7 +199,7 @@ export const board: Block = {
         ),
       ),
     ),
-    adding('TaskBlock', 'adding'),
+    adding('TaskBlock', 'adding', 'Add a job', ['title', 'dueDate', 'assignee', 'description']),
   ],
 };
 

@@ -187,8 +187,7 @@ export interface BundleStore {
   busy: Accessor<boolean>;
   /** The spaces this agent may set up, for the app the prompt or the picker is about; empty with neither open. */
   spaceChoices: Accessor<BundleSpaceChoice[]>;
-  /** The app the set-up picker is open for, or null. */
-  /** `pack`: a community pack, added rather than set up. */
+  /** The app the set-up picker is open for, or null. `pack`: a community pack, added rather than set up. */
   setUpPicker: Accessor<{ id: string; name: string; icon: string; pack: boolean } | null>;
   installFromFile: (file: unknown) => Promise<void>;
   confirmInstall: () => Promise<void>;
@@ -254,6 +253,8 @@ export interface BundleStore {
   moduleParts: Accessor<readonly CatalogPart[]>;
   /** The community packs: reactions, roles and ways to decide. Added to a space with `openSetUp`. */
   packs: Accessor<readonly PackView[]>;
+  /** Add a community pack to one space, answering what went wrong. Host code only: nothing is asked or said. */
+  addPack: (packId: string, spaceId: string) => Promise<string[]>;
   /** Raise the install prompt for an example's design, as for an app from a file. */
   installExample: (exampleId: string) => Promise<void>;
 }
@@ -404,7 +405,7 @@ export interface BundleStoreDeps {
    * Read again after a space on screen is set up, so the flows an app brought are in the list the
    * sidebar and the pickers read: the list is read when a space is entered, not when one is written.
    */
-  workflowStore: Pick<WorkflowStore, 'refreshWorkflows'>;
+  workflowStore: Pick<WorkflowStore, 'refreshWorkflows' | 'capabilities'>;
   /** Where the boot snapshot is kept, and the clock an install is dated by. */
   platform: Pick<PlatformPort, 'storage' | 'now' | 'images'>;
   /** The host's safety prompts, where an app read from a file waits for a person's answer. */
@@ -516,7 +517,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     ]),
   );
 
-  const packs = packViews(stepNeeds);
+  // Asked for the backend's word each time it changes: what a space can be held to is the backend's to say.
+  const packs = memo(() => packViews(stepNeeds, deps.workflowStore.capabilities()));
   const sources = (): SetUpSource[] => [
     ...seedBundlePieces.map((pieces) => ({
       id: pieces.bundleId,
@@ -1267,6 +1269,22 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     return { problems, unwired };
   }
 
+  async function addPack(packId: string, spaceId: string): Promise<string[]> {
+    const pack = SPACE_PACKS.find((p) => p.id === packId);
+    const space = spaceStore.spaces().find((row) => row.id === spaceId);
+    if (!pack || !space) return [pack ? 'There is no space open to add it to.' : 'There is no such pack.'];
+    const choice = {
+      id: space.id,
+      name: space.name,
+      avatar: space.avatar,
+      chosen: true,
+      done: false,
+      here: true,
+      kit: '',
+    };
+    return (await setUpSpaces(pack.id, [choice], false, true)).problems;
+  }
+
   function openSetUp(bundleId: string): void {
     if (!sources().some((s) => s.id === bundleId)) return;
     setPending(null);
@@ -1556,7 +1574,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       return exampleDetails();
     },
     moduleParts: catalogParts,
-    packs: () => packs,
+    packs,
+    addPack,
     installExample,
   };
 

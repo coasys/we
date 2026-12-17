@@ -36,6 +36,7 @@ export * from './session/show';
 export * from './session/ui';
 export * from './session/undo';
 export * from './session/library';
+export { themeLook } from './session/themeLook';
 export * from './space/dataToolset';
 export * from './space/themeCreate';
 export * from './space/flowToolset';

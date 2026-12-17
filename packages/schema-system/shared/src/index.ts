@@ -397,6 +397,7 @@ export {
   SPACE_REF,
   type SpaceStarter,
   type SpaceStarterRecord,
+  splitStarter,
   STARTER_KEYS,
   type StarterContext,
   type StarterAdditions,

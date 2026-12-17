@@ -54,7 +54,12 @@ A list says something while it is empty, and only once it has been read (\`answe
 - Put the space's own kind where this says \`Book\`, and its fields where it says \`title\`.
 - **RecordForm draws every field and every link of the kind by itself**: a select as a list, a date as a
   date picker, a link to \`ImageBlock\` as a photo to choose, a link to another kind as a list of those
-  records to pick from or make. There is nothing to pass it for a link. (\`link\` on it is for canvases.)
+  records to pick from or make. (\`link\` on it is for canvases.)
+- \`fields\` draws only those, in that order. \`values\` is what it opens holding, and what it was given is
+  saved even where it is not drawn: on a book's own page, \`"fields": ["text", "photo"]\` with
+  \`"values": { "$": "{ book: book.id }" }\` asks for the thought and knows the book.
+- \`record\` is the id of a record to change instead of making one: it opens as the record stands and saves
+  what was changed. \`title\` and \`saveLabel\` are its words.
 - Every row has \`id\`, \`author\` (who made it) and \`createdAt\`.
 - The \`meta.requires\` lists are filled in for you when the template is saved. Leave them out.
 
@@ -68,6 +73,32 @@ A list says something while it is empty, and only once it has been read (\`answe
 
 \`record.create\` takes the kind and its fields; \`record.delete\` the kind and the id, and asks first. A
 button's words are its children. \`label\` is only what is read aloud for a button that is just an icon.
+
+### One record on a page of its own, which can be edited
+
+The list's button opens it, \`{ "$invoke": "navigation.navigate", "args": ["~/book", { "$": "{ query: { id: book.id } }" }] }\`,
+and the page reads the id back from the address.
+
+\`\`\`json
+{ "type": "Column",
+  "$localState": { "editing": { "type": "boolean", "initial": false } },
+  "$queries": { "found": { "entity": "Book", "where": { "id": { "$": "navigation.params.id" } }, "include": { "photo": true } } },
+  "props": { "width": "100%", "maxWidth": "720px", "mx": "auto", "p": "400", "gap": "300" },
+  "children": [
+    { "type": "$each", "props": { "items": { "$": "local.found" }, "as": "book" }, "children": [
+      { "type": "we-image", "props": { "src": { "$": "book.photo.src" }, "alt": { "$": "book.title" }, "fit": "cover", "width": "100%", "aspectRatio": "3 / 2", "r": "surface" } },
+      { "type": "we-text", "props": { "tag": "h1", "variant": "heading-lg" }, "children": [{ "$": "book.title" }] },
+      { "type": "$if", "props": { "condition": { "$": "book.author in identity.ownDids" },
+        "then": { "type": "we-button", "props": { "variant": "outline", "onClick": { "$setLocal": "editing", "value": true } }, "children": ["Edit"] } } },
+      { "type": "$if", "props": { "condition": { "$": "local.editing" },
+        "then": { "type": "RecordForm", "props": { "entity": "Book", "record": { "$": "book.id" }, "modal": true,
+          "onSaved": [{ "$setLocal": "editing", "value": false }], "onCancel": [{ "$setLocal": "editing", "value": false }] } } } }
+    ] },
+    { "type": "$if", "props": { "condition": { "$": "answered(local.foundStatus) && count(local.found) == 0" },
+      "then": { "type": "we-text", "props": { "color": "text-muted" }, "children": ["That book is not here any more."] } } }
+  ]
+}
+\`\`\`
 
 ### Colour says something
 
@@ -185,6 +216,17 @@ name: a press adds or removes the person pressing.
   ]
 }
 \`\`\`
+
+**Votes** are the same thing with another \`kind\`. To put the most wanted first, count beside each record
+and sort on the count:
+
+\`\`\`jsonc
+// with $queries { ideas: { entity: 'Idea' }, votes: { entity: 'Involvement', where: { kind: 'wants' } } }
+{ "$": "sortBy(local.ideas.map(one, { idea: one, votes: count(local.votes.filter(v, v.node == one.id)) }), 'votes', 'desc')" }
+\`\`\`
+
+Each row is then \`{ idea, votes }\`. Give the two names different letters, as here: an inner \`filter(i, …)\`
+inside \`map(i, …)\` hides the outer \`i\`. The examples have this whole as a part, **Suggest and vote**.
 
 \`kind\` is one the space has: \`find_records\` with \`InvolvementType\` lists them, by \`slug\`, and
 \`create_record\` adds one. How many places are left is the record's own number less the count of people.

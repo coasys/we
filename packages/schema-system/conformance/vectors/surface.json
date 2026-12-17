@@ -1609,6 +1609,9 @@
     "shapeStore.defineModel": {
       "wiring": true
     },
+    "shapeStore.extendModel": {
+      "wiring": true
+    },
     "shapeStore.deleteRecordType": {
       "group": "space-settings",
       "kind": "action",
@@ -2882,6 +2885,13 @@
     "bundleStore.moduleParts": {
       "group": "library",
       "kind": "state"
+    },
+    "bundleStore.packs": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.addPack": {
+      "wiring": true
     },
     "bundleStore.installExample": {
       "group": "library",
@@ -4170,6 +4180,10 @@
     "core.retargetConnection": {
       "group": "content",
       "chosen": []
+    },
+    "core.reviseRecord": {
+      "group": "content",
+      "chosen": ["any"]
     },
     "core.setAgentMuted": {
       "group": "space-settings",

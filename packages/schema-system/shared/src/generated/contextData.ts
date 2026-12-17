@@ -1274,6 +1274,11 @@ export const contextData: ContextData = {
       name: 'RecordForm',
       props: [
         { name: 'entity', type: 'string', optional: true },
+        { name: 'record', type: 'string', optional: true },
+        { name: 'fields', type: 'string[]', optional: true },
+        { name: 'values', type: '{ [field: string]: unknown; }', optional: true },
+        { name: 'title', type: 'string', optional: true },
+        { name: 'saveLabel', type: 'string', optional: true },
         { name: 'canvas', type: 'string', optional: true },
         { name: 'at', type: '{ x: number; y: number; }', optional: true },
         { name: 'link', type: 'RecordFormLink', optional: true },
@@ -7401,6 +7406,23 @@ export const contextData: ContextData = {
       },
       returns: false,
       effects: { entities: { Relationship: ['edit'] }, categories: {}, bulk: false, destructive: false },
+    },
+    {
+      name: 'core.reviseRecord',
+      description:
+        'Change one record of any type as `editRecord` does, and make the records filled in with it: a picture swapped for a new one, a lesson added to a course.',
+      params: {
+        entity: { type: 'string', required: true, description: 'Its entity.' },
+        id: { type: 'string', required: true, description: 'The record.' },
+        fields: { type: 'object', required: true, description: 'The fields to write, as `editRecord` takes them.' },
+        relations: {
+          type: 'list',
+          description:
+            'The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }.',
+        },
+      },
+      returns: false,
+      effects: { entities: {}, categories: { any: ['add:*', 'create', 'edit'] }, bulk: true, destructive: false },
     },
     {
       name: 'core.setAgentMuted',

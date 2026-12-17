@@ -88,3 +88,40 @@ describe('extend_model', () => {
     expect(toolset().tools.map((tool) => tool.name)).not.toContain('extend_model');
   });
 });
+
+describe('links between records', () => {
+  const shelf = kind(
+    'Shelf',
+    field('title'),
+    field('days', { json: true, interpretationHint: 'A list: [1, 4].' }),
+    field('books', { type: 'uri', isCollection: true, relatedEntity: 'Book' }),
+    field('keeper', { type: 'uri', relatedEntity: 'Person' }),
+    field('room', { type: 'uri', relatedEntity: 'Room', reverse: true, reverseOf: 'shelves' }),
+    field('comments', { type: 'uri', isCollection: true }),
+  );
+  const linked = (options: Partial<DataToolsetOptions> = {}) => toolset({ models: [shelf], ...options });
+
+  it('says how each is set, and what a list field holds', async () => {
+    const said = await text(linked(), 'describe_space', { entity: 'Shelf' });
+    expect(said).toContain('- books: many Book (a link: set the whole list of ids)');
+    expect(said).toContain('- keeper: one Person (a link: set its id)');
+    expect(said).toContain('- room: one Room (read from the other end: set `shelves` on the Room)');
+    expect(said).toContain('- days: a list or an object — A list: [1, 4].');
+  });
+
+  it('says who is here, for a field that holds a person', async () => {
+    const said = await text(linked({ people: () => [{ id: 'did:a', name: 'Ana' }] }), 'describe_space', {});
+    expect(said).toContain('- "Ana": did:a');
+  });
+
+  it('refuses a post of a kind that is a record of its own', async () => {
+    expect(await text(linked(), 'write_post', { text: 'Which day?', kind: 'poll' })).toContain(
+      'make it with create_record and entity "Poll"',
+    );
+  });
+
+  it('says what a kind of involvement is made with', async () => {
+    const said = await text(linked(), 'describe_space', { entity: 'InvolvementType' });
+    expect(said).toMatch(/To make one, give create_record: name \(string, required\)/);
+  });
+});

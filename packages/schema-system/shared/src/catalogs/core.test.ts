@@ -72,4 +72,16 @@ describe('stepping its version', () => {
     next.elements['we-button']!.props.variant!.type = 'number';
     expect(catalogChange(committed, next)).toMatchObject({ step: 'major', changed: ['prop we-button.variant'] });
   });
+
+  it('steps minor for a type that still takes what it took', () => {
+    const next = clone(built);
+    const prop = next.elements['we-button']!.props.variant!;
+    prop.type = `${prop.type}|boolean`;
+    expect(catalogChange(committed, next)).toMatchObject({
+      step: 'minor',
+      changed: [],
+      widened: ['prop we-button.variant'],
+    });
+    expect(catalogChange(next, built).step).toBe('major');
+  });
 });

@@ -521,9 +521,16 @@ export function packCard(k = 'pack'): SchemaNode {
         ],
       },
       {
-        type: 'we-button',
-        props: { variant: 'soft', size: 'sm', onClick: addPack(`${k}.id`) },
-        children: [{ type: 'we-icon', props: { name: 'plus', slot: 'start' } }, 'Add to a space'],
+        type: '$if',
+        props: {
+          condition: { $: `${k}.cannot` },
+          then: text([{ $: `${k}.cannot` }], { fontSize: '100', color: 'text-muted' }),
+          else: {
+            type: 'we-button',
+            props: { variant: 'soft', size: 'sm', onClick: addPack(`${k}.id`) },
+            children: [{ type: 'we-icon', props: { name: 'plus', slot: 'start' } }, 'Add to a space'],
+          },
+        },
       },
     ],
   };
