@@ -28,6 +28,7 @@ data the host already understands.
 | `base`                                  | A template with `meta.role: 'base'`: the app before a session. See "Before a session".                      |
 | `spaceGate`                             | A node: what the app draws at a space's address while the space cannot be drawn. See "A space not held".    |
 | `spacePanel`                            | A node: the panel a space's settings open in. See "A space's panel".                                        |
+| `createSpace`                           | A node: the dialog a new space is made in. See "Making a space".                                            |
 | `recordTypes`                           | `{ name, icon?, description?, manifest }`, one entity each, as the model wizard writes it.                  |
 | `operations`                            | Declared operations by bare name, installed as `<bundle id>.<name>`. Format 2 only. See `space-policy.md`.  |
 | `workflows`                             | `WorkflowDefinition`s, as `WorkflowPort.install` takes them: what the app's records move through.           |
@@ -399,6 +400,16 @@ An app keeps one of WE's panels by placing it as a part. `host.spacePanel.settin
 settings (about, people, appearance, features, words, workflows, status), drawn with WE's grants
 whatever is around it. Coasys places it, so its settings stay as they are while WE's own panel
 changes.
+
+## Making a space
+
+The dialog a new space is made in works the same way: a bundle's `createSpace`, judged at the app
+tier and drawn with the app's bag while somebody is making a space (`shellStore.createSpaceOpen`),
+or WE's. The overlay holds the host's `CreateSpaceDialog` component, which picks between them.
+
+`host.createSpace.form` is the single sheet with every setting on it: picture and cover, name,
+description, place, who the space is for, how it syncs, the globe, and what it starts with. Coasys
+places it.
 
 ## What a space made in the app starts with
 

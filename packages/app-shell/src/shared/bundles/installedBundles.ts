@@ -70,6 +70,8 @@ export interface InstalledBundle {
   spaceGate?: SchemaNode;
   /** Its space panel, kept whole for the same reason. */
   spacePanel?: SchemaNode;
+  /** Its create-space dialog, kept whole for the same reason. */
+  createSpace?: SchemaNode;
 }
 
 /** What an install recorded about who made it. See {@link InstalledBundle.authorship}. */
@@ -150,6 +152,7 @@ export function installedEntry(
     ...(pieces.bootScreen ? { bootScreen: pieces.bootScreen } : {}),
     ...(pieces.spaceGate ? { spaceGate: pieces.spaceGate } : {}),
     ...(pieces.spacePanel ? { spacePanel: pieces.spacePanel } : {}),
+    ...(pieces.createSpace ? { createSpace: pieces.createSpace } : {}),
   };
 }
 

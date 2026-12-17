@@ -109,6 +109,8 @@ const HostPartBodyOnDemand = onDemand(() => import('../components/HostPartBody')
 const AppSignInScreenOnDemand = onDemand(() => import('../components/AppSignInScreen'));
 // The space-settings dock's body: the app's own panel with its bag, or WE's. See `SpacePanel.tsx`.
 const SpacePanelOnDemand = onDemand(() => import('../components/SpacePanel'));
+// The dialog a space is made in: the app's own with its bag, or WE's. See `CreateSpaceDialog.tsx`.
+const CreateSpaceDialogOnDemand = onDemand(() => import('../components/CreateSpaceDialog'));
 /*
   A built-in section that holds more than the space tier, drawn with what it holds — Cards and the
   Globe. The host puts it in a route in place of the section; see `GrantedView.tsx`.
@@ -306,6 +308,7 @@ export const chromeComponentRegistry: ComponentRegistry = {
   WhileDrawn,
   AppSignInScreen: AppSignInScreenOnDemand,
   SpacePanel: SpacePanelOnDemand,
+  CreateSpaceDialog: CreateSpaceDialogOnDemand,
 };
 
 /**

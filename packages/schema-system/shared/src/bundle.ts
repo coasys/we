@@ -280,6 +280,13 @@ export interface Bundle {
    */
   spacePanel?: SchemaNode;
   /**
+   * The dialog a new space is made in, in place of WE's: drawn while somebody is making a space, as
+   * the app is, with what the install granted it. It can place WE's own as a part — the single form
+   * with every setting on one sheet (`host.createSpace.form`). Absent, the app gets WE's dialog. See
+   * `docs/architecture/apps-as-data.md`.
+   */
+  createSpace?: SchemaNode;
+  /**
    * What a space made while in this app can start with, its first chosen unless somebody changes it —
    * in the shape a seed's `spaceStarters` take. `defaultTemplateId` and `defaultThemeId` may name the
    * bundle's own pieces by their ids here. An installed bundle's are offered beside the
@@ -470,6 +477,9 @@ export function readBundle(
 
   if (input.spacePanel !== undefined && (!isObject(input.spacePanel) || typeof input.spacePanel.type !== 'string'))
     problem('spacePanel', 'The space panel must be a template node');
+
+  if (input.createSpace !== undefined && (!isObject(input.createSpace) || typeof input.createSpace.type !== 'string'))
+    problem('createSpace', 'The create-space dialog must be a template node');
 
   if (input.starters !== undefined) {
     if (!Array.isArray(input.starters))

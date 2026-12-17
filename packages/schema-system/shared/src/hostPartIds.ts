@@ -3,7 +3,7 @@
  *
  * Declared here, in the schema vocabulary, so the validator can check an app template's placements
  * the way it checks a module's parts; the host maps each id to the piece it draws. Only an app
- * template places them — an app's chrome, its sign-in screen, its space gate or its space panel, each judged as one: a
+ * template places them — an app's chrome, its sign-in screen, its space gate, its space panel or its create-space dialog, each judged as one: a
  * space's template placing the sidebar would draw a second one.
  */
 export const HOST_PART_IDS = [
@@ -14,6 +14,7 @@ export const HOST_PART_IDS = [
   'host.spaceGate.join',
   'host.spaceGate.initialize',
   'host.spacePanel.settings',
+  'host.createSpace.form',
 ] as const;
 
 export type HostPartId = (typeof HOST_PART_IDS)[number];
@@ -58,5 +59,10 @@ export const HOST_PARTS: Readonly<Record<HostPartId, { version: string; requirem
     version: '1.0.0',
     requirement:
       "Shows and changes the open space's settings — its name and look, who is in it, its modules and its words — or says that no space is open.",
+  },
+  'host.createSpace.form': {
+    version: '1.0.0',
+    requirement:
+      'Makes a new space from a name and the choices the person makes — who it is for, how it syncs and what it starts with — and opens it, or says why it could not.',
   },
 };

@@ -122,7 +122,7 @@ const guard = discardGuard({
   discardLabel: 'Discard',
 });
 
-export const createSpaceModal = {
+export const createSpaceModal: SchemaNode = {
   type: 'we-modal',
   props: { size: 'md', close: guard.close },
   $localState: {

@@ -18,13 +18,23 @@
  *   by a seed's or an app's own.
  * - **A space's panels** — today's tabbed settings, placed by an app's own space panel
  *   (`Bundle.spacePanel`) to keep them as they are.
+ * - **The create-space form** — every setting on one sheet, placed by an app's own create-space
+ *   dialog (`Bundle.createSpace`) to keep it as it is.
  *
- * The editor's panels and bar, the modals and the safety prompts stay drawn by the host whatever the
- * app says: an app that left one of those out would break something it cannot see, from creating a
- * space to editing the app back.
+ * The editor's panels and bar, the other modals and the safety prompts stay drawn by the host
+ * whatever the app says: an app that left one of those out would break something it cannot see, from
+ * joining a space to editing the app back. The create-space dialog an app can replace, because it
+ * replaces it whole and is judged doing so: it cannot leave the dialog out, only draw its own.
  */
 import type { SchemaNode } from '@we/schema-shared';
-import { signInAccounts, signInForm, spaceGateInitialize, spaceGateJoin, spaceSettingsPanel } from '@we/template-shell';
+import {
+  createSpaceModal,
+  signInAccounts,
+  signInForm,
+  spaceGateInitialize,
+  spaceGateJoin,
+  spaceSettingsPanel,
+} from '@we/template-shell';
 
 import { slotRegistry } from './slotRegistry';
 
@@ -85,6 +95,12 @@ export const HOST_PARTS: Readonly<Record<string, HostPart>> = {
     node: spaceSettingsPanel,
     label: 'Space settings',
     description: 'The open space’s settings in tabs: about, people, appearance, features, words, workflows and status.',
+  },
+  'host.createSpace.form': {
+    node: createSpaceModal,
+    label: 'New space form',
+    description:
+      'A space made on one sheet: its picture and cover, name, description, place, who it is for, how it syncs, the globe, and what it starts with.',
   },
 };
 

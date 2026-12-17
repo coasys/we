@@ -1180,13 +1180,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Appearance, so every template can name the app it is in — WE's own, or a bundle's brand.
     brand: state('appearance'),
     appTemplate: WIRING,
-    // The groups the app in use is drawn with, its own sign-in screen, space gate and space panel:
-    // read by the host as it builds the bags, never by a template.
+    // The groups the app in use is drawn with, its own sign-in screen, space gate, space panel and
+    // create-space dialog: read by the host as it builds the bags, never by a template.
     appGrants: WIRING,
     grantsOf: WIRING,
     appBootScreen: WIRING,
     appSpaceGate: WIRING,
     appSpacePanel: WIRING,
+    appCreateSpace: WIRING,
     // The overlay opens a bundle's page through this; a template opens one with `openView`.
     bundlePage: WIRING,
     operationLoading: state('appearance'),

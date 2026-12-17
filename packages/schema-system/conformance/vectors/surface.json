@@ -2020,6 +2020,9 @@
     "templateStore.appSpacePanel": {
       "wiring": true
     },
+    "templateStore.appCreateSpace": {
+      "wiring": true
+    },
     "templateStore.bundlePage": {
       "wiring": true
     },

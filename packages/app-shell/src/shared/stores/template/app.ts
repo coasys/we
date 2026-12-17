@@ -22,6 +22,7 @@ import { appSpaceTemplate } from '@shared/bundles/display';
 import { displaySourceOf, readInstalledBundles } from '@shared/bundles/installedBundles';
 import {
   bootScreenTemplate,
+  createSpaceTemplate,
   placesCredentialField,
   spaceGateTemplate,
   spacePanelTemplate,
@@ -300,24 +301,28 @@ export function createTemplateApp(deps: TemplateAppDeps) {
   });
 
   /*
-    The app's own space panel, chosen and accepted as its space gate is. Null leaves WE's.
+    The app's own piece of chrome drawn outside its tree — its space panel, its create-space dialog —
+    chosen and accepted as its space gate is. Null leaves WE's.
   */
-  const appSpacePanel = memo<SchemaNode | null>(() => {
-    if (safe.on) return null;
-    const bundleId = appTemplate().source?.bundle;
-    if (!bundleId) return null;
-    const own =
-      seedBundlePieces.find((pieces) => pieces.bundleId === bundleId)?.spacePanel ??
-      rememberedBundles().find((entry) => entry.id === bundleId)?.spacePanel;
-    if (!own) return null;
-    const accepted = acceptTemplate(spacePanelTemplate({ spacePanel: own, name: brand().name }), {
-      origin: `the app “${brand().name}”`,
-      grants: appGrantsOf() ?? CHROME_TIER,
+  const appOwn = (piece: 'spacePanel' | 'createSpace', asTemplate: (own: SchemaNode, name: string) => TemplateSchema) =>
+    memo<SchemaNode | null>(() => {
+      if (safe.on) return null;
+      const bundleId = appTemplate().source?.bundle;
+      if (!bundleId) return null;
+      const own =
+        seedBundlePieces.find((pieces) => pieces.bundleId === bundleId)?.[piece] ??
+        rememberedBundles().find((entry) => entry.id === bundleId)?.[piece];
+      if (!own) return null;
+      const accepted = acceptTemplate(asTemplate(own, brand().name), {
+        origin: `the app “${brand().name}”`,
+        grants: appGrantsOf() ?? CHROME_TIER,
+      });
+      if (!accepted.schema) return null;
+      const { meta: _meta, ...rest } = accepted.schema;
+      return rest;
     });
-    if (!accepted.schema) return null;
-    const { meta: _meta, ...rest } = accepted.schema;
-    return rest;
-  });
+  const appSpacePanel = appOwn('spacePanel', (spacePanel, name) => spacePanelTemplate({ spacePanel, name }));
+  const appCreateSpace = appOwn('createSpace', (createSpace, name) => createSpaceTemplate({ createSpace, name }));
 
   const members = {
     appTemplate,
@@ -331,6 +336,7 @@ export function createTemplateApp(deps: TemplateAppDeps) {
     appBootScreen,
     appSpaceGate,
     appSpacePanel,
+    appCreateSpace,
     leaveSafeModeInto,
   } satisfies Partial<TemplateStore>;
 

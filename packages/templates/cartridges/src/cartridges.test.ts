@@ -731,6 +731,7 @@ describe('the Coasys cartridge', () => {
     // The tabbed space settings it has always had, kept by name: WE's own default panel can change
     // without changing Coasys.
     expect(bundle.spacePanel).toEqual({ type: '$part', props: { id: 'host.spacePanel.settings' } });
+    expect(bundle.createSpace).toEqual({ type: '$part', props: { id: 'host.createSpace.form' } });
     // Its About is a page of its own, which the bundle carries; the Markdown stays as the fallback. The
     // map of the spec family is the other.
     expect(bundle.pages?.map((page) => page.id)).toEqual([bundle.brand?.aboutPage, 'specs']);

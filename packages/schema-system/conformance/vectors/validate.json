@@ -2655,7 +2655,7 @@
       "errors": [
         {
           "at": ["meta", "requires", "optionalParts", "host", "nowhere"],
-          "message": "\"host.nowhere\" is not a host part. The parts are: host.sidebar, host.rail, host.signIn.form, host.signIn.accounts, host.spaceGate.join, host.spaceGate.initialize, host.spacePanel.settings."
+          "message": "\"host.nowhere\" is not a host part. The parts are: host.sidebar, host.rail, host.signIn.form, host.signIn.accounts, host.spaceGate.join, host.spaceGate.initialize, host.spacePanel.settings, host.createSpace.form."
         },
         {
           "at": ["meta", "requires", "catalogs"],

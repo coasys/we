@@ -41,6 +41,8 @@ export const coasys: Cartridge = {
     default panel becomes.
   */
   spacePanel: { type: '$part', props: { id: 'host.spacePanel.settings' } },
+  // Its create-space form, kept by name for the same reason.
+  createSpace: { type: '$part', props: { id: 'host.createSpace.form' } },
   // Before a session, on every platform: the first run, where to connect, offline.
   base: coasysBase,
   // What a call is interpreted into, and how a topic and an action item move: the app's own
