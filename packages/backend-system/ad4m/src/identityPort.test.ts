@@ -6,7 +6,7 @@ import type { DeviceView, IdentityLog, IdentityStatus, SignedHead } from '@coasy
 import { MasterKeptError, UnlinkUncertainError } from '@we/backend-shared';
 import { describe, expect, it, vi } from 'vitest';
 
-import { type Ad4mCustodyState, createAd4mIdentityPort, readKeyLog } from './identityPort';
+import { type Ad4mCustodyState, createAd4mIdentityPort, custodyAddsHost, readKeyLog } from './identityPort';
 import { missingExecutorMethods, resetMissingExecutorMethods } from './missingMethods';
 
 const DID = 'did:scid:coasys:1:QmScid';
@@ -295,6 +295,13 @@ describe('the AD4M identity port with a custody service', () => {
     expect((await phone.capabilities()).cloudDevice).toBe(false);
     // With no custody service there is nothing to add it through.
     expect((await createAd4mIdentityPort(client({ status: {} })).capabilities()).cloudDevice).toBe(false);
+  });
+
+  it('gives the host port by the same rule: the desktop gets one, a phone and a computer without custody do not', () => {
+    // `createAd4mBackendPorts` hands out `hosts` only where this is true.
+    expect(custodyAddsHost(custody())).toBe(true);
+    expect(custodyAddsHost({ ...custody(), addsHost: false })).toBe(false);
+    expect(custodyAddsHost(undefined)).toBe(false);
   });
 
   it('carries Coasys cloud’s address from the custody service, and none when it names none', async () => {

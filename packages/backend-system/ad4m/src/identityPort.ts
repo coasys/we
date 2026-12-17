@@ -94,6 +94,15 @@ export interface Ad4mCustodyHost {
   addsHost?: boolean;
 }
 
+/**
+ * Whether this computer adds a host as a device: it runs custody, and the custody does not say
+ * otherwise (a phone says `addsHost: false`). The one rule for the `cloudDevice` capability and the
+ * host port.
+ */
+export function custodyAddsHost(custody: Ad4mCustodyHost | undefined): boolean {
+  return !!custody && custody.addsHost !== false;
+}
+
 /** The custody service's public state, as it answers `publicState`. */
 export interface Ad4mCustodyState {
   did: string | null;
@@ -387,7 +396,7 @@ export function createAd4mIdentityPort(
         // A server lets this computer in by its device key speaking for an identity: a key that
         // speaks for nobody yet logs in nowhere.
         switchDevice: !!serving && status.did !== null,
-        cloudDevice: !!custody && custody.addsHost !== false,
+        cloudDevice: custodyAddsHost(custody),
       };
     },
 
