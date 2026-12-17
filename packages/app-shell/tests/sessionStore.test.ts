@@ -9,7 +9,7 @@ import type { AgentCredentials, AgentSessionPort, AgentSessionStatus } from '@we
 import { createLivePool, NO_IDENTITY_CAPABILITIES, SessionTimeoutError } from '@we/backend-shared';
 import { createLiveView } from '@we/query';
 import type { ReactivityPort } from '@we/reactivity';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createCredential, type Credential } from '../src/shared/credential';
 import { createFirstScreen } from '../src/shared/firstScreen';
@@ -95,7 +95,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         });
       }),
     );
-    return { store, firstScreen };
+    return { store, firstScreen, platform };
   }
 
   beforeEach(() => {
@@ -403,6 +403,37 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.bootState()).toBe('ready');
     });
 
+    it('shows the balance of any hosted session at any time, and opens the same screen to add credits', async () => {
+      const client = hostedClient('7');
+      const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
+        init: { client, hosted: true },
+      });
+      await flush();
+      expect(store.hosted()).toBe(true);
+      expect(store.creditGate()).toBeNull();
+      expect(store.billing()).toEqual({ free: false, balance: '7 HF' });
+
+      store.addCredits();
+      expect(store.creditGate()).toMatchObject({ balance: '7 HF', required: false });
+      store.dismissCreditGate();
+      expect(store.creditGate()).toBeNull();
+
+      client.credit('2');
+      await flush();
+      expect(store.billing()).toEqual({ free: false, balance: '2 HF' });
+    });
+
+    it('is no billing on a session that is not a host customer', async () => {
+      const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
+        init: { client: hostedClient('7'), hosted: false },
+      });
+      await flush();
+      expect(store.hosted()).toBe(false);
+      expect(store.billing()).toBeNull();
+      store.addCredits();
+      expect(store.creditGate()).toBeNull();
+    });
+
     it('is down again once the session is signed out', async () => {
       const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
         init: { client: hostedClient('0'), hosted: true },
@@ -411,6 +442,39 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.creditGate()).not.toBeNull();
       await store.logout();
       expect(store.creditGate()).toBeNull();
+    });
+  });
+
+  describe('changing host', () => {
+    it('ends a session that is the connection, forgets the remembered host and reloads', async () => {
+      const disconnect = vi.fn(async () => {});
+      const session = agentSession({ hasAgent: true, unlocked: true });
+      // A browser's or a phone's session: the port has nothing to end, the connection is the session.
+      session.state.signedOutByPort = false;
+      const { store, platform } = mount(session.port, { init: { client: {}, disconnect } });
+      await flush();
+      platform.storage.setItem('we.base.connection', 'host:https://h.example');
+      platform.storage.setItem('we.hosted.other', 'kept');
+
+      await store.changeHost();
+
+      expect(disconnect).toHaveBeenCalledTimes(1);
+      expect(platform.storage.getItem('we.base.connection')).toBeNull();
+      expect(platform.storage.getItem('we.hosted.other')).toBe('kept');
+      expect(platform.reloads()).toBeGreaterThan(0);
+    });
+
+    it('reloads without signing out where the session is not the connection', async () => {
+      const session = agentSession({ hasAgent: true, unlocked: true });
+      const { store, platform } = mount(session.port, { init: { client: {} } });
+      await flush();
+      platform.storage.setItem('we.base.connection', 'server:abc');
+
+      await store.changeHost();
+
+      expect(session.asked).not.toContain('signOut');
+      expect(platform.storage.getItem('we.base.connection')).toBeNull();
+      expect(platform.reloads()).toBe(1);
     });
   });
 

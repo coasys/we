@@ -35,7 +35,8 @@ const sessionStub = {
   backendPorts: () => ({ profiles: profilePort }),
   // Read by `needsName`, which gates the name prompt on the app being up.
   bootState: () => setup.bootState,
-  creditGate: () => (gate() ? { balance: '0 HF', walletAddress: '', status: 'idle', message: '' } : null),
+  creditGate: () =>
+    gate() ? { balance: '0 HF', walletAddress: '', status: 'idle', message: '', required: true } : null,
   // What `hostedAccount.refused` does: say so only for a refusal, and keep the retry for later.
   creditRefusal: (error: unknown, key: string, retry: () => void | Promise<void>) => {
     if (!(error instanceof Error) || !error.message.includes('Insufficient compute credits')) return false;

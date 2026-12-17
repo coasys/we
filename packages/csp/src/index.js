@@ -57,6 +57,9 @@ export const DEFAULT_SOURCES = Object.freeze({
     'https://*.tile.openstreetmap.org',
     // Hosts' pictures in the directory, and the app's icon, on the connection screen.
     'https://hosting.ad4m.dev',
+    'https://hosting.coasys.app',
+    'https://hosting-staging.coasys.app',
+    'https://hosting-dev.coasys.app',
     'https://avatars.githubusercontent.com',
     // The globe's surface: NASA Blue Marble, Landsat, and the land mask Landsat is cut to.
     'https://gibs.earthdata.nasa.gov',

@@ -318,6 +318,51 @@ export const logOutAction: SchemaNode = {
   ],
 };
 
+/**
+ * Leaving the host this session is on, from Settings, to pick another or add one by address.
+ *
+ * Only on a hosted session: where the executor is this computer's there is no host to leave. The same
+ * on a password session and a device-key one, which is why it reads `hosted` and not `host`: only a
+ * password session knows the host's name. It signs out (`weApp.session.changeHost`) and lands on the
+ * choice of hosts. Nothing is cleared that the person did not choose: the hosts they added stay listed.
+ */
+export const changeHostAction: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'weApp.session.hosted' },
+    then: {
+      type: 'Column',
+      $localState: { confirmChangeHost: { type: 'boolean', initial: false } },
+      children: [
+        {
+          type: 'we-button',
+          props: {
+            variant: 'ghost',
+            width: '100%',
+            ax: 'start',
+            onClick: { $setLocal: 'confirmChangeHost', value: true },
+          },
+          children: [
+            { type: 'we-icon', props: { name: 'arrows-left-right' } },
+            { type: 'we-text', children: ['Change host'] },
+          ],
+        },
+        confirmModal({
+          open: { $: 'local.confirmChangeHost' },
+          close: { $setLocal: 'confirmChangeHost', value: false },
+          title: 'Change host?',
+          body: "You'll be signed out of this host. Then pick another host, or add one by its address.",
+          detail: 'Your spaces stay on this host.',
+          tone: 'accent',
+          confirmLabel: 'Change host',
+          cancelLabel: 'Stay',
+          confirm: { $invoke: 'weApp.session.changeHost' },
+        }),
+      ],
+    },
+  },
+};
+
 // ─── Devices ────────────────────────────────────────────────────────────────────
 
 /** The device serving this session — the one Settings can always say something about. */

@@ -139,7 +139,13 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
   it('opens the gate for a hosted paid account with nothing, showing the balance in HF', () => {
     const fake = fakeClient(fresh(account({ hotWalletAddress: 'hw-1' })));
     hosted.attach(fake.client, true);
-    expect(hosted.view()).toEqual({ balance: '0 HF', walletAddress: 'hw-1', status: 'idle', message: '' });
+    expect(hosted.view()).toEqual({
+      balance: '0 HF',
+      walletAddress: 'hw-1',
+      status: 'idle',
+      message: '',
+      required: true,
+    });
   });
 
   it('stays down for free access, for credit, for unlimited and for a session that is not hosted', () => {
@@ -454,6 +460,89 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
       hosted.attach(fake.client, true);
       await hosted.topUp('hw-1', '5');
       expect(fake.calls).toEqual({ wallet: [], payment: [] });
+    });
+  });
+
+  describe('billing, for Settings, at any time', () => {
+    it('is the live balance of a hosted session, with the gate down', () => {
+      const fake = fakeClient(fresh(account({ remainingCredits: '12.5' })));
+      hosted.attach(fake.client, true);
+      expect(hosted.view()).toBeNull();
+      expect(hosted.billing()).toEqual({ free: false, balance: '12.5 HF' });
+
+      fake.move(fresh(account({ remainingCredits: '9' })));
+      expect(hosted.billing()).toEqual({ free: false, balance: '9 HF' });
+    });
+
+    it('says a host that gives free access charges nothing', () => {
+      hosted.attach(fakeClient(fresh(account({ freeAccess: true, remainingCredits: '0' }))).client, true);
+      expect(hosted.billing()).toEqual({ free: true, balance: '0 HF' });
+    });
+
+    it('is nothing off a hosted session, before the host has said, and after detach', () => {
+      hosted.attach(fakeClient(fresh(account())).client, false);
+      expect(hosted.billing()).toBeNull();
+      hosted.attach(fakeClient({ state: 'loading', value: undefined }).client, true);
+      expect(hosted.billing()).toBeNull();
+      hosted.attach(fakeClient(fresh(account({ remainingCredits: '3' }))).client, true);
+      expect(hosted.billing()).not.toBeNull();
+      hosted.detach();
+      expect(hosted.billing()).toBeNull();
+    });
+  });
+
+  describe('opened from Settings, before the host asks', () => {
+    it('opens the same screen with credit in hand, not required, and tops up through it', async () => {
+      const fake = fakeClient(fresh(account({ remainingCredits: '4', hotWalletAddress: 'hw-1' })));
+      hosted.attach(fake.client, true);
+      expect(hosted.view()).toBeNull();
+
+      hosted.open();
+      expect(hosted.view()).toEqual({
+        balance: '4 HF',
+        walletAddress: 'hw-1',
+        status: 'idle',
+        message: '',
+        required: false,
+      });
+
+      await hosted.topUp('hw-1', '10');
+      expect(fake.calls.payment).toEqual(['10']);
+      expect(hosted.view()?.status).toBe('waiting');
+    });
+
+    it('stays up through balance changes, until the person closes it', () => {
+      const fake = fakeClient(fresh(account({ remainingCredits: '4' })));
+      hosted.attach(fake.client, true);
+      hosted.open();
+      fake.move(fresh(account({ remainingCredits: '14' })));
+      expect(hosted.view()).toMatchObject({ balance: '14 HF', required: false });
+      hosted.dismiss();
+      expect(hosted.view()).toBeNull();
+    });
+
+    it('becomes required when the balance runs out under it, and then cannot be closed', () => {
+      const fake = fakeClient(fresh(account({ remainingCredits: '4' })));
+      hosted.attach(fake.client, true);
+      hosted.open();
+      fake.move(fresh(account({ remainingCredits: '0' })));
+      expect(hosted.view()).toMatchObject({ required: true });
+      hosted.dismiss();
+      expect(hosted.view()).not.toBeNull();
+    });
+
+    it('cannot close the screen the host asked for', () => {
+      hosted.attach(fakeClient(fresh(account())).client, true);
+      hosted.dismiss();
+      expect(hosted.view()).toMatchObject({ required: true });
+    });
+
+    it('does nothing off a hosted session, and for a session that is not attached', () => {
+      hosted.open();
+      expect(hosted.view()).toBeNull();
+      hosted.attach(fakeClient(fresh(account({ remainingCredits: '4' }))).client, false);
+      hosted.open();
+      expect(hosted.view()).toBeNull();
     });
   });
 });

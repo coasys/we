@@ -65,8 +65,10 @@ describe('the credits gate schema', () => {
 
   it('says what it is for, in the words the copy rules ask for', () => {
     const text = strings(creditsGate);
-    expect(text).toContain('Add credits to start');
-    expect(text).toContain('This host charges for use, and your balance is empty.');
+    expect(JSON.stringify(creditsGate)).toContain("'Add credits to start' : 'Add credits'");
+    expect(JSON.stringify(creditsGate)).toContain('This host charges for use, and your balance is empty.');
+    expect(JSON.stringify(creditsGate)).toContain('Credits pay for what you use on this host.');
+    expect(text).toContain('Not now');
     expect(text).toContain('Top up');
     expect(text).toContain('Choose another host');
     expect(text).toContain('Wallet address');
@@ -82,7 +84,8 @@ describe('the credits gate schema', () => {
     const calls = new Set(strings(creditsGate).filter((s) => s.startsWith('weApp.')));
     const json = JSON.stringify(creditsGate);
     expect(json).toContain('"$invoke":"weApp.chrome.topUp"');
-    expect(json).toContain('"$invoke":"weApp.session.logout"');
+    expect(json).toContain('"$invoke":"weApp.session.changeHost"');
+    expect(json).toContain('"$invoke":"weApp.chrome.dismissCreditGate"');
     expect(calls.size).toBeGreaterThan(0);
   });
 
@@ -92,5 +95,9 @@ describe('the credits gate schema', () => {
     // Neither is something an installed template may reach.
     expect(TEMPLATE_SURFACE.sessionStore.creditGate).toMatchObject({ group: 'chrome-only', kind: 'state' });
     expect(TEMPLATE_SURFACE.sessionStore.topUp).toMatchObject({ group: 'chrome-only', kind: 'action' });
+    expect(TEMPLATE_SURFACE.sessionStore.dismissCreditGate).toMatchObject({ group: 'chrome-only', kind: 'action' });
+    // What an app may do from Settings holds no money: the balance, and the button that opens the screen.
+    expect(TEMPLATE_SURFACE.sessionStore.billing).toMatchObject({ group: 'session', kind: 'state' });
+    expect(TEMPLATE_SURFACE.sessionStore.addCredits).toMatchObject({ group: 'session', kind: 'action' });
   });
 });

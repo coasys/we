@@ -91,7 +91,7 @@ import {
 } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { VisualEditorProvider } from '@we/schema-solid';
-import { creditsGate, leavePrompt } from '@we/template-shell';
+import { changeHostAction, creditsGate, hostCredits, leavePrompt } from '@we/template-shell';
 import { THEME_PRESETS } from '@we/themes/presets';
 import { VisChart } from '@we/vis-solid';
 import { createComponent, createEffect, createSignal, type JSX, onCleanup } from 'solid-js';
@@ -2106,6 +2106,7 @@ const creditsHost = {
   wallets: [] as string[],
   refuse: '' as string,
   signedOut: 0,
+  changedHost: 0,
 };
 
 /**
@@ -2114,16 +2115,18 @@ const creditsHost = {
  * as a test sets it up (`creditsProbeRefuse`), and `creditsProbeCredit` moves the balance the way the
  * executor's `hosting-user-info-changed` does.
  */
-function creditsGateProbe(): void {
+function creditsGateProbe(settings = false): void {
   const host = document.getElementById('mount') as HTMLElement;
   host.innerHTML = '';
-  creditsHost.balance = '0';
+  // From Settings, a person with credits in hand: the host does not ask, the person does.
+  creditsHost.balance = settings ? '12' : '0';
   creditsHost.wallet = 'uhCAkwallet';
   creditsHost.listeners = [];
   creditsHost.requests = [];
   creditsHost.wallets = [];
   creditsHost.refuse = '';
   creditsHost.signedOut = 0;
+  creditsHost.changedHost = 0;
   const snapshot = () => ({
     state: 'ready',
     value: { remainingCredits: creditsHost.balance, hotWalletAddress: creditsHost.wallet },
@@ -2162,13 +2165,24 @@ function creditsGateProbe(): void {
   const sessionStore = {
     creditGate: account.view,
     topUp: account.topUp,
+    hosted: () => true,
+    billing: account.billing,
+    addCredits: account.open,
+    dismissCreditGate: account.dismiss,
+    changeHost: async () => {
+      creditsHost.changedHost += 1;
+    },
     logout: async () => {
       creditsHost.signedOut += 1;
     },
   };
   const prompt = buildTemplateBag({ shellStore, sessionStore } as never, { grants: CHROME_TIER });
+  // The two Settings pieces beside the screen: the balance row (Plan & usage) and the Change host button.
+  const node = settings
+    ? { type: 'Column', props: { gap: '300' }, children: [hostCredits, changeHostAction, creditsGate] }
+    : creditsGate;
   const dispose = render(
-    () => RenderSchema({ node: creditsGate, stores: prompt as never, registry: chromeComponentRegistry }),
+    () => RenderSchema({ node: node as never, stores: prompt as never, registry: chromeComponentRegistry }),
     host,
   );
   probeDisposers.unshift(() => account.detach());
@@ -2188,8 +2202,13 @@ function creditsProbeRefuse(message: string): void {
 }
 
 /** What the host was asked, for a case to compare with what was clicked. */
-function creditsProbeAsked(): { requests: string[]; wallets: string[]; signedOut: number } {
-  return { requests: [...creditsHost.requests], wallets: [...creditsHost.wallets], signedOut: creditsHost.signedOut };
+function creditsProbeAsked(): { requests: string[]; wallets: string[]; signedOut: number; changedHost: number } {
+  return {
+    requests: [...creditsHost.requests],
+    wallets: [...creditsHost.wallets],
+    signedOut: creditsHost.signedOut,
+    changedHost: creditsHost.changedHost,
+  };
 }
 
 /** Navigate the leave-guard probe's router, as a link or a store's `navigate` does. */

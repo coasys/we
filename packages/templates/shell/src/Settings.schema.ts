@@ -10,6 +10,7 @@ import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { expr } from '@we/schema-shared';
 
 import {
+  changeHostAction,
   devicesPage,
   logOutAction,
   planPage,
@@ -1935,7 +1936,7 @@ export const settingsTemplate: TemplateSchema = {
                 {
                   type: 'Column',
                   props: { pt: '300', borderTop: '1px solid border', width: '100%' },
-                  children: [logOutAction],
+                  children: [changeHostAction, logOutAction],
                 },
               ],
             },

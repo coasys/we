@@ -4,9 +4,11 @@
  * passwords and auth tokens are passed per call and never persisted here.
  */
 
+import { BUILD_NETWORK, hostingIndexOf } from './network';
 import { hostingPublicEndpoint } from './reachability';
 
-export const DEFAULT_HOSTING_INDEX = 'https://hosting.ad4m.dev';
+/** The hosting index of this build's network: one per network (`hosting/network.ts`). */
+export const DEFAULT_HOSTING_INDEX = hostingIndexOf(BUILD_NETWORK);
 
 /** Beta terms as served by `GET /terms`. The exact text is index-owned; show it verbatim. */
 export interface BetaTerms {

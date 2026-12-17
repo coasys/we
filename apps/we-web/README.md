@@ -208,7 +208,7 @@ The app routes in the browser, so the host must answer every path that is not a 
 
 ### Environment Variables
 
-No environment variables are required. The hosting index is `https://hosting.ad4m.dev` (`DEFAULT_HOSTING_INDEX` in `packages/app-shell/src/shared/hosting/indexClient.ts`).
+`WE_NETWORK` (`dev`, `staging` or `production`; staging when unset) names the network the build belongs to, and with it the hosting index: `https://hosting-dev.coasys.app`, `https://hosting-staging.coasys.app` or `https://hosting.coasys.app` (`packages/app-shell/src/shared/hosting/network.ts`). A production deploy sets `WE_NETWORK=production`. Nothing else is required.
 
 ### CORS Considerations
 

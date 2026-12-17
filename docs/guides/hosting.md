@@ -50,7 +50,7 @@ Operators starting a standalone node without the desktop app can supply TLS conf
 
 ## Credentials and compatibility
 
-The index defaults to `https://hosting.ad4m.dev`, matching `ad4m unyt`. The password is held by the
+The index is the build network's: `https://hosting.coasys.app` in a production build, `https://hosting-staging.coasys.app` in a staging build and `https://hosting-dev.coasys.app` in a dev build (`WE_NETWORK`, staging when unset). The password is held by the
 protected host credential field, never template state. Its bearer token stays in a private closure.
 Sign-out, changing connections, or closing the app discards it. No index session is saved on disk.
 Index requests time out after 30 seconds; the index must allow the desktop webview origin,
@@ -98,8 +98,13 @@ It shows one screen, **Add credits to start**, with the balance, the wallet addr
 amount (5, 10, 25 or 50 HF, or typed) and **Top up**, which asks the host for a payment
 (`requestPayment`). The host's own sentence about the Unyt network still syncing is shown as it
 comes. The screen closes by itself when the balance grows, and the name prompt and spaces then load.
-**Choose another host** signs out. A host that gives a person free access, and a balance of
-`unlimited`, never show it. See `docs/architecture/protected-pieces.md`.
+**Choose another host** signs out and shows the host choice. A host that gives a person free access, and a balance of
+`unlimited`, never show it on their own.
+
+**Settings → Plan & usage** shows the balance of any hosted session (a password's or a device key's), or
+"Free on this host", and **Add credits** opens the same screen on request, with **Not now** to close it.
+**Change host**, at the foot of the Settings menu above Log out, signs out of the host and shows the host choice (your hosts, a
+directory, or an address) without clearing site data. On desktop, **Settings → Devices** switches a remote executor. See `docs/architecture/protected-pieces.md`.
 
 ## Screenshots
 

@@ -109,6 +109,7 @@ sync and Gradle). Everything it supplies comes through the environment:
 | `CARGO_TARGET_DIR`                                   | Where those crates are compiled                                                                   |
 | `WE_SEED`                                            | Which deployment is built (`seeds/coasys.seed.json` for the Coasys apps)                          |
 | `WE_DEV_FEATURES`                                    | `true` compiles in developer features                                                             |
+| `WE_NETWORK`                                         | `dev`, `staging` (unset too) or `production`: the build's one network, and so its hosting index   |
 | `WE_RELEASE_*`, `WE_VERSION_CODE`, `WE_VERSION_NAME` | The Android release's signing key and version ([we-mobile](../../apps/we-mobile/README.md#build)) |
 
 Its `link:` overrides for `@coasys/ad4m` and `@coasys/ad4m-connect` change what the lockfile must

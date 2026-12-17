@@ -305,7 +305,7 @@ in to a place (`BaseHost.signedInTo`: a browser keeping a hosted session) has ch
 resumed rather than asked.
 
 **Hosts by address.** Every host sets `BaseHost.hosted` (`BaseHosted`): `addByAddress` turns an address
-into a connection, `directory` reads the hosting index (`hosting.ad4m.dev/hosts`, offline when it does not
+into a connection, `directory` reads the hosting index (the build network's index, `/hosts`, offline when it does not
 answer) and a browser adds `signIn`, the email and password flow (`shared/connect/hostedSignIn.ts`) the
 base draws on its `sign-in` stage. The browser keeps one session under the one key `we.hosted.session`
 (`shared/connect/hostSessions.ts`); a host that refuses it sends the person back to the choice. The phone

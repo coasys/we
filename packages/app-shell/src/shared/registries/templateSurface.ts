@@ -356,6 +356,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     creditGate: state('chrome-only'),
     topUp: action('chrome-only'),
+    dismissCreditGate: action('chrome-only'),
+    /*
+      What Settings shows and asks of a hosted session. They hold no money: `addCredits` only opens the
+      host's own screen above, where the wallet and the amount are, so an app can show the balance and
+      the button and still cannot ask for a payment.
+    */
+    hosted: state('session'),
+    billing: state('session'),
+    addCredits: action('session'),
+    changeHost: action('session'),
     // Host code only: the load after unlock waits on it, and a store's catch asks it.
     whenCreditsAllow: WIRING,
     creditRefusal: WIRING,
@@ -2423,7 +2433,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'spaceSettingsTab',
       'spaceSettingsFocus',
     ],
-    sessionStore: ['creditGate', 'topUp'],
+    sessionStore: ['creditGate', 'topUp', 'dismissCreditGate'],
     clipboard: ['copy'],
   },
   'weApp.content': {
@@ -2777,6 +2787,10 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'createAgentLoading',
       'host',
       'hostAccount',
+      'hosted',
+      'billing',
+      'addCredits',
+      'changeHost',
       'isGuest',
       'identityCapabilities',
       'devFeatures',

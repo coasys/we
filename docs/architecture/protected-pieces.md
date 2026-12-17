@@ -119,7 +119,9 @@ host's, so a template cannot make its own question disappear. See `docs/spec/tem
 no credits left, sees one screen, "Add credits to start" (`core:creditsGate`), in the prompt layer
 above every dialog. Money is asked for there, so no template may draw, word or answer it; it has no
 close button, and the ways out are to top up (which closes it by itself when the balance grows) or to
-choose another host. `sessionStore.creditGate` is the one decision (`shared/connect/hostedAccount.ts`):
+choose another host. Settings → Plan & usage can open the same screen at any time (`addCredits`); then
+it is not required, so it also offers "Not now" (`dismissCreditGate`), and the host's own demand
+(a zero balance) still raises it again without that button. `sessionStore.creditGate` is the one decision (`shared/connect/hostedAccount.ts`):
 while it is set the name prompt does not open, the stores a host refused for credits (the name publish,
 the root and personal spaces) stay quiet instead of toasting, and each runs once more after it closes.
 No other top-up screen exists in WE, so the two are never stacked. The screen is

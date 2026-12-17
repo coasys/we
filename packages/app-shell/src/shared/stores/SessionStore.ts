@@ -31,7 +31,12 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 import { type ActionOutcome, done, refused } from '@we/schema-shared';
 
 import type { BackendAccountInfo, BackendConnectionDetails, BackendConnector, BackendHostInfo } from '../backend/types';
-import { createHostedAccount, type CreditGateView, type HostedAccountClient } from '../connect/hostedAccount';
+import {
+  createHostedAccount,
+  type CreditGateView,
+  type HostBilling,
+  type HostedAccountClient,
+} from '../connect/hostedAccount';
 import type { Credential } from '../credential';
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
@@ -40,6 +45,7 @@ import { selfAcrossDevices } from '../selfAcrossDevices';
 import { describeSignIn, type SignInStepView } from '../signInFlow';
 import { type SignInStep, signInStep as stepOf } from '../signInStep';
 import type { AccountStore } from './AccountStore';
+import { BASE_CONNECTION_KEY } from './BaseStore';
 import type { HostPrompts } from './prompts';
 
 /**
@@ -157,6 +163,23 @@ export interface SessionStore {
    * it went is `creditGate`'s `status` and `message`.
    */
   topUp: (address: string, amount: string) => Promise<void>;
+  /** Whether this session is a customer's of a host: signed in to one, by password or by a device key. */
+  hosted: Accessor<boolean>;
+  /**
+   * The balance of a hosted session, live, for Settings: null on any other session, and until the host
+   * has said. Unlike `creditGate` it is there while nothing is owed.
+   */
+  billing: Accessor<HostBilling | null>;
+  /** Open the "Add credits" screen from Settings, before the host asks for it. See `HostedAccount.open`. */
+  addCredits: () => void;
+  /** Close the "Add credits" screen when the person opened it. One the host needs stays. */
+  dismissCreditGate: () => void;
+  /**
+   * Leave this host and come back to the choice of hosts, to pick another or add one by address.
+   * Ends the session the way `logout` does where the session is the connection, forgets the host
+   * remembered for the next start, and reloads. Nothing else on this device is cleared.
+   */
+  changeHost: () => Promise<void>;
   /**
    * Resolves once the app may use this account: the host has said what it is owed and the credit
    * gate is down. The load after unlock waits on it, so a zero balance never starts a load that
@@ -392,6 +415,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
   const [identityCapabilities, setIdentityCapabilities] = flag<IdentityCapabilities>(NO_IDENTITY_CAPABILITIES);
   const [host, setHost] = flag<BackendHostInfo | undefined>(undefined);
   const [hostAccount, setHostAccount] = flag<BackendAccountInfo | undefined>(undefined);
+  const [hosted, setHosted] = flag(false);
   const hostedAccount = createHostedAccount({
     reactivity,
     timers: platform.timers,
@@ -527,7 +551,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
         disconnect,
         host: hostInfo,
         account,
-        hosted,
+        hosted: isHosted,
         guest,
       } = await backend.initialize({
         selfId: () => me()?.did,
@@ -540,7 +564,8 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       setIsGuest(guest === true);
       setClient(c);
       // The backend's client is the SDK's `Ad4mClient`, untyped here so the shell stays neutral.
-      hostedAccount.attach(c as HostedAccountClient | null, hosted === true);
+      setHosted(isHosted === true);
+      hostedAccount.attach(c as HostedAccountClient | null, isHosted === true);
       setBackendPorts(ports);
       const session = ports.agentSession;
       // Another backend is another person, or the same one reached afresh: nothing read of who this
@@ -820,6 +845,19 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     }
   }
 
+  async function changeHost(): Promise<void> {
+    // The host remembered for the next start would take the person straight back in.
+    try {
+      platform.storage.removeItem(BASE_CONNECTION_KEY);
+    } catch (error) {
+      console.warn('SessionStore: could not forget the host', error);
+    }
+    // Where the session is the connection (a browser, a phone), it ends first: a browser's token is
+    // told to the host and forgotten, or the reload would resume it.
+    if (disconnectBackend) await logout();
+    platform.reload();
+  }
+
   // Once, as soon as the store's owner runs its effects. Untracked: nothing initialise reads on its
   // way to its first await is a reason to connect again.
   effect(() => void untrack(initialise));
@@ -850,6 +888,11 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     isGuest,
     creditGate: hostedAccount.view,
     topUp: hostedAccount.topUp,
+    hosted,
+    billing: hostedAccount.billing,
+    addCredits: hostedAccount.open,
+    dismissCreditGate: hostedAccount.dismiss,
+    changeHost,
     whenCreditsAllow: hostedAccount.whenAllowed,
     creditRefusal: hostedAccount.refused,
     identityCapabilities,

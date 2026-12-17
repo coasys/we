@@ -1,7 +1,7 @@
 /**
  * The hosts a person can pick from, and the address of one they type.
  *
- * The list is the hosting index's (`GET {index}/hosts`, `hosting.ad4m.dev`). It is a public read: it
+ * The list is the hosting index's (`GET {index}/hosts`; the build network's index, `DEFAULT_HOSTING_INDEX`). It is a public read: it
  * needs no backend and no identity, so a person with nothing connected yet can read it. When the index
  * does not answer, the list says so ({@link HostDirectory} `offline`) and the address a person types
  * still works: this module never decides whether a host can be reached, only what to show of it.

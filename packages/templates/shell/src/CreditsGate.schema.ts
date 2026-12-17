@@ -23,6 +23,12 @@ import { field } from '@we/template-kit';
  *
  * Nothing works without credits, so a close button would only lead to a screen of errors. The ways
  * out are to add credits, which closes it by itself, or to choose another host.
+ *
+ * ## Opened from Settings
+ *
+ * A person can also open it before the host asks (Settings → Plan & usage → Add credits), so a balance
+ * is never first seen at zero. It is the same screen and the same top-up, not a second one; it says
+ * `required: false`, and then has "Not now" in place of "Choose another host".
  */
 export const creditsGate: SchemaNode = {
   type: '$if',
@@ -39,7 +45,12 @@ export const creditsGate: SchemaNode = {
         gateAmount: { type: 'string', initial: '10' },
       },
       children: [
-        { type: 'we-text', slot: 'header', props: { variant: 'heading-md' }, children: ['Add credits to start'] },
+        {
+          type: 'we-text',
+          slot: 'header',
+          props: { variant: 'heading-md' },
+          children: [{ $: "weApp.chrome.creditGate.required ? 'Add credits to start' : 'Add credits'" }],
+        },
         {
           type: 'Column',
           props: { gap: '300' },
@@ -47,7 +58,11 @@ export const creditsGate: SchemaNode = {
             {
               type: 'we-text',
               props: { color: 'text-muted' },
-              children: ['This host charges for use, and your balance is empty.'],
+              children: [
+                {
+                  $: "weApp.chrome.creditGate.required ? 'This host charges for use, and your balance is empty.' : 'Credits pay for what you use on this host.'",
+                },
+              ],
             },
             {
               type: 'Row',
@@ -111,9 +126,27 @@ export const creditsGate: SchemaNode = {
           props: { ax: 'end', gap: '300' },
           children: [
             {
-              type: 'we-button',
-              props: { variant: 'soft', onClick: { $invoke: 'weApp.session.logout' } },
-              children: ['Choose another host'],
+              type: '$if',
+              props: {
+                condition: { $: 'weApp.chrome.creditGate.required' },
+                then: {
+                  type: 'we-button',
+                  props: { variant: 'soft', onClick: { $invoke: 'weApp.session.changeHost' } },
+                  children: ['Choose another host'],
+                },
+              },
+            },
+            {
+              // Opened from Settings: the person can leave it. One the host needs has no way out but these.
+              type: '$if',
+              props: {
+                condition: { $: '!weApp.chrome.creditGate.required' },
+                then: {
+                  type: 'we-button',
+                  props: { variant: 'soft', onClick: { $invoke: 'weApp.chrome.dismissCreditGate' } },
+                  children: ['Not now'],
+                },
+              },
             },
             {
               type: 'we-button',

@@ -134,6 +134,26 @@
       "group": "chrome-only",
       "kind": "action"
     },
+    "sessionStore.dismissCreditGate": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "sessionStore.hosted": {
+      "group": "session",
+      "kind": "state"
+    },
+    "sessionStore.billing": {
+      "group": "session",
+      "kind": "state"
+    },
+    "sessionStore.addCredits": {
+      "group": "session",
+      "kind": "action"
+    },
+    "sessionStore.changeHost": {
+      "group": "session",
+      "kind": "action"
+    },
     "sessionStore.whenCreditsAllow": {
       "wiring": true
     },

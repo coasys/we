@@ -74,6 +74,19 @@ export interface CreditGateView {
   status: 'idle' | 'requesting' | 'waiting' | 'failed';
   /** One plain sentence about `status`; empty when idle. */
   message: string;
+  /**
+   * True when the host needs credits before the app can go on: the screen cannot be closed. False when
+   * the person opened it from Settings to add credits: it can be (`HostedAccount.dismiss`).
+   */
+  required: boolean;
+}
+
+/** What Settings shows of a hosted account, at any time. */
+export interface HostBilling {
+  /** The host does not charge this account: there is no balance to show. */
+  free: boolean;
+  /** The balance, as the screen says it: "12 HF". */
+  balance: string;
 }
 
 /** The credits a balance string stands for: a number, `Infinity` for unlimited, null when unreadable. */
@@ -134,6 +147,15 @@ export interface HostedAccountDeps {
 export interface HostedAccount {
   /** The screen's state: null while the gate is down. */
   view: Accessor<CreditGateView | null>;
+  /** The balance of a hosted session, live, whether or not the gate is up; null on any other. */
+  billing: Accessor<HostBilling | null>;
+  /**
+   * Open the same screen from Settings, so a person can add credits before the host asks. Does
+   * nothing off a hosted session, or while the screen is up.
+   */
+  open: () => void;
+  /** Close a screen opened with `open`. One the host needs (`required`) stays. */
+  dismiss: () => void;
   /** Follow this client's account. Only a hosted session is followed; any other leaves the gate down. */
   attach(client: HostedAccountClient | null | undefined, hosted: boolean): void;
   /** Stop following, drop what was waiting, and bring the gate down. */
@@ -159,6 +181,11 @@ export interface HostedAccount {
 export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
   const { timers } = deps;
   const [view, setView] = deps.gate ?? distinctSignal<CreditGateView | null>(deps.reactivity, null);
+  const [billing, setBilling] = distinctSignal<HostBilling | null>(
+    deps.reactivity,
+    null,
+    (a, b) => a === b || (!!a && !!b && a.free === b.free && a.balance === b.balance),
+  );
 
   let hosted = false;
   let current: HostedAccountClient | null = null;
@@ -166,6 +193,8 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
   /** The balance when a call was refused, while that is what holds the gate up; null otherwise. */
   let refusedAt: number | null = null;
   let up = false;
+  /** The gate is up because the person opened it (`open`), not because the host needs credits. */
+  let manual = false;
   /** Changes when the gate closes or the client detaches: a top-up of an older gate must not touch this one. */
   let generation = 0;
   let status: CreditGateView['status'] = 'idle';
@@ -177,9 +206,16 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
   const retries = new Map<string, () => void | Promise<void>>();
 
   function publish(): void {
+    setBilling(hosted && account ? { free: !!account.freeAccess, balance: describeBalance(account) } : null);
     setView(
       up
-        ? { balance: describeBalance(account), walletAddress: account?.hotWalletAddress ?? '', status, message }
+        ? {
+            balance: describeBalance(account),
+            walletAddress: account?.hotWalletAddress ?? '',
+            status,
+            message,
+            required: !manual,
+          }
         : null,
     );
   }
@@ -198,6 +234,7 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
   function lower(): void {
     if (!up) return;
     up = false;
+    manual = false;
     generation++;
     refusedAt = null;
     status = 'idle';
@@ -225,6 +262,12 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
       // Held by a refusal: it ends when there is more than there was, or nothing is charged.
       if (free || (credits !== null && credits > refusedAt)) lower();
       else publish();
+      return;
+    }
+    // Opened by the person: it stays until they close it, unless the host now needs credits.
+    if (manual && gateOpens({ hosted, account })) manual = false;
+    if (manual) {
+      publish();
       return;
     }
     if (gateOpens({ hosted, account })) raise();
@@ -257,6 +300,7 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
     account = null;
     refusedAt = null;
     up = false;
+    manual = false;
     status = 'idle';
     message = '';
     retries.clear();
@@ -288,6 +332,7 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
   /** A call was refused for credits: the gate is up until the balance grows. */
   function refuse(): void {
     if (!hosted || account?.freeAccess) return;
+    manual = false;
     const credits = creditsOf(account?.remainingCredits);
     refusedAt ??= credits !== null && Number.isFinite(credits) ? Math.max(credits, 0) : 0;
     raise();
@@ -296,6 +341,16 @@ export function createHostedAccount(deps: HostedAccountDeps): HostedAccount {
 
   return {
     view,
+    billing,
+    open() {
+      if (!hosted || !current || up) return;
+      manual = true;
+      raise();
+      publish();
+    },
+    dismiss() {
+      if (up && manual) lower();
+    },
     attach,
     detach,
     whenAllowed() {
