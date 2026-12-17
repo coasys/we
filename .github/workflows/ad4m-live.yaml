@@ -44,6 +44,7 @@ on:
       - 'package.json'
       - '.github/workflows/ad4m-live.yaml'
       - '.github/actions/ad4m-executor/**'
+      - '.github/actions/ad4m-link-server/**'
       - 'scripts/ad4m-executor*'
       # And what the journeys exercise: the modules, the shell, the web app and the Coasys app's
       # seed and bundle, through the helpers they share and the runner.
@@ -64,6 +65,7 @@ on:
       - 'package.json'
       - '.github/workflows/ad4m-live.yaml'
       - '.github/actions/ad4m-executor/**'
+      - '.github/actions/ad4m-link-server/**'
       - 'scripts/ad4m-executor*'
       # And what the journeys exercise: the modules, the shell, the web app and the Coasys app's
       # seed and bundle, through the helpers they share and the runner.
@@ -227,7 +229,17 @@ jobs:
           ref: ${{ needs.resolve.outputs.commit }}
           mode: restore
 
+      - name: Run a link server
+        id: link-server
+        uses: ./.github/actions/ad4m-link-server
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+          seed: we-seed.json
+          log: ${{ runner.temp }}/calls-artifacts/link-server.log
+
       - name: Build the web app
+        env:
+          WE_SEED: ${{ steps.link-server.outputs.seed }}
         run: pnpm build:web
 
       # Chrome is on the runner image (`/usr/bin/google-chrome`), which `chromePath()` in `@we/e2e`
@@ -274,9 +286,17 @@ jobs:
           ref: ${{ needs.resolve.outputs.commit }}
           mode: restore
 
+      - name: Run a link server
+        id: link-server
+        uses: ./.github/actions/ad4m-link-server
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+          seed: seeds/coasys.seed.json
+          log: ${{ runner.temp }}/spaces-artifacts/link-server.log
+
       - name: Build the Coasys app
         env:
-          WE_SEED: seeds/coasys.seed.json
+          WE_SEED: ${{ steps.link-server.outputs.seed }}
         run: pnpm build:web
 
       - name: Coasys spaces

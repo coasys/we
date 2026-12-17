@@ -178,6 +178,7 @@ describe('deploymentBase', () => {
     bundleId: 'b',
     version: '1',
     name: 'Test app',
+    description: '',
     icon: '',
     spaceTemplates: [],
     views: [],

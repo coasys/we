@@ -809,7 +809,8 @@ export type LocalStateField = {
    * reload. For *preferences* — display density, collapsed rails — things a shared link should
    * NOT impose on its recipient. The key is explicit and global to the deployment
    * (`'cards.displayMode'`), so two views naming the same key deliberately share the setting;
-   * pick namespaced names. The stored value wins over `initial` on mount; `$resetLocal` clears
+   * pick namespaced names. The host scopes it to the signed-in agent: it is stored as
+   * `we-local:<did>:<key>` (`localPersistScope`), so two accounts on one device keep their own. The stored value wins over `initial` on mount; `$resetLocal` clears
    * it. Ignored for 'file' and 'function' fields, which have no JSON form.
    */
   persist?: string;

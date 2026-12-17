@@ -19,16 +19,14 @@ function seedAd4mData(path) {
 }
 
 let root;
-let configDir;
 let defaultPath;
 let registry;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'we-accounts-'));
-  configDir = join(root, 'config');
   defaultPath = join(root, '.ad4m');
   mkdirSync(defaultPath, { recursive: true });
-  registry = createAccountRegistry({ configDir, defaultPath });
+  registry = createAccountRegistry({ defaultPath });
 });
 
 afterEach(() => {
@@ -43,8 +41,8 @@ describe('seeding', () => {
   });
 
   it('re-seeds rather than refusing to start when the registry is corrupt', () => {
-    mkdirSync(configDir, { recursive: true });
-    writeFileSync(join(configDir, 'we-accounts.json'), 'not json at all', 'utf8');
+    mkdirSync(join(defaultPath, 'we-accounts'), { recursive: true });
+    writeFileSync(join(defaultPath, 'we-accounts', 'registry.json'), 'not json at all', 'utf8');
 
     // Losing the list is recoverable; an app that will not open is not.
     expect(registry.resolveActivePath()).toBe(defaultPath);
@@ -69,7 +67,7 @@ describe('seeding', () => {
     renameSync(defaultPath, `${defaultPath}-old`);
 
     // The whole world went with it: accounts and the metadata describing them.
-    const fresh = createAccountRegistry({ configDir, defaultPath });
+    const fresh = createAccountRegistry({ defaultPath });
     expect(fresh.list()).toHaveLength(0);
     expect(fresh.resolveActivePath()).toBe(defaultPath);
 
@@ -77,7 +75,7 @@ describe('seeding', () => {
 
     // ...and came back whole, names included. Metadata for an absent path is deliberately kept
     // rather than pruned, which is what makes this a backup rather than a one-way delete.
-    const restored = createAccountRegistry({ configDir, defaultPath });
+    const restored = createAccountRegistry({ defaultPath });
     expect(
       restored
         .list()
@@ -100,72 +98,7 @@ describe('sharing the registry file with the other host', () => {
       'utf8',
     );
 
-    expect(createAccountRegistry({ configDir, defaultPath }).resolveActivePath()).toBe(other);
-  });
-});
-
-describe('migrating out of the pre-container layout', () => {
-  it('moves the directories in and rewrites the registry', () => {
-    // Accounts used to live in the app's own config directory, with the registry beside them —
-    // so a machine upgrading has real accounts sitting outside the container.
-    const legacyAgents = join(configDir, 'agents', 'work');
-    seedAd4mData(legacyAgents);
-    mkdirSync(configDir, { recursive: true });
-    writeFileSync(
-      join(configDir, 'we-accounts.json'),
-      JSON.stringify({
-        accounts: [
-          { name: 'Main', path: defaultPath },
-          { name: 'Work', path: legacyAgents, avatar: 'data:image/png;base64,AAAA' },
-        ],
-        selectedPath: legacyAgents,
-      }),
-      'utf8',
-    );
-
-    const migrated = createAccountRegistry({ configDir, defaultPath });
-
-    // The directory moved rather than being registered where it lay: leaving it outside would
-    // quietly break the promise that moving the container takes everything.
-    const target = join(defaultPath, 'we-accounts', 'work');
-    expect(existsSync(target)).toBe(true);
-    expect(existsSync(legacyAgents)).toBe(false);
-
-    // Names, pictures and the selection all survive the move.
-    const work = migrated.list().find((a) => a.id === target);
-    expect(work).toMatchObject({ name: 'Work', avatar: 'data:image/png;base64,AAAA', active: true });
-    expect(migrated.resolveActivePath()).toBe(target);
-  });
-
-  it('does not run again when the container is wiped for a clean slate', () => {
-    // The container going away is the supported way to start fresh. Keying "already migrated" on
-    // the new registry existing meant wiping it left the old file to repopulate the next boot with
-    // the accounts that had just been deleted.
-    mkdirSync(configDir, { recursive: true });
-    writeFileSync(
-      join(configDir, 'we-accounts.json'),
-      JSON.stringify({ accounts: [{ name: 'Ghost', path: defaultPath }], selectedPath: defaultPath }),
-      'utf8',
-    );
-    createAccountRegistry({ configDir, defaultPath });
-
-    rmSync(defaultPath, { recursive: true, force: true });
-    mkdirSync(defaultPath, { recursive: true }); /* as `init` scaffolds it on the next boot */
-
-    expect(createAccountRegistry({ configDir, defaultPath }).list()[0].name).toBe('Main');
-  });
-
-  it('runs once, and leaves an already-migrated registry alone', () => {
-    mkdirSync(configDir, { recursive: true });
-    writeFileSync(
-      join(configDir, 'we-accounts.json'),
-      JSON.stringify({ accounts: [{ name: 'Stale', path: defaultPath }], selectedPath: defaultPath }),
-      'utf8',
-    );
-
-    createAccountRegistry({ configDir, defaultPath }).setDisplay(defaultPath, { name: 'Renamed' });
-    // The legacy file still exists; a second migration would overwrite the rename with 'Stale'.
-    expect(createAccountRegistry({ configDir, defaultPath }).list()[0].name).toBe('Renamed');
+    expect(createAccountRegistry({ defaultPath }).resolveActivePath()).toBe(other);
   });
 });
 
@@ -452,7 +385,7 @@ describe('the registry file shared with the tauri host', () => {
     seedAd4mData(defaultPath);
     seedAd4mData(join(root, '.ad4m-container/work'));
     seedFromFixture('registry.shared.json');
-    registry = createAccountRegistry({ configDir, defaultPath });
+    registry = createAccountRegistry({ defaultPath });
 
     const accounts = registry.list();
     const main = accounts.find((a) => a.name === 'Main');
@@ -464,7 +397,7 @@ describe('the registry file shared with the tauri host', () => {
   it('reads the snake_case selection legacy tauri builds wrote', () => {
     seedAd4mData(defaultPath);
     seedFromFixture('registry.legacy-tauri.json');
-    registry = createAccountRegistry({ configDir, defaultPath });
+    registry = createAccountRegistry({ defaultPath });
 
     const active = registry.list().find((a) => a.active);
     expect(active).toBeDefined();
@@ -485,7 +418,7 @@ describe('servers — which device serves the account', () => {
     expect(registry.servers()).toEqual({ servers: [], serving: null });
 
     registry.select(defaultPath);
-    expect(createAccountRegistry({ configDir, defaultPath }).servers().serving).toBe(HOME);
+    expect(createAccountRegistry({ defaultPath }).servers().serving).toBe(HOME);
   });
 
   it('names a server by its host when no name is given, and keeps one entry per address', () => {

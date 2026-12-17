@@ -2146,8 +2146,10 @@ export const callModule = defineModule({
         node: stage,
         label: 'Call stage',
         description:
-          "The call itself: everyone's video and the controls. A page that places it (the call's own page) " +
-          'holds the call; the floating stage steps aside while that page is on screen.',
+          "The call itself: everyone's video and the controls. A page that places it (the call's own page, in its " +
+          'media view) holds the call; the floating stage steps aside while one is drawn.',
+        // The page is what holds the call, so the floating stage follows what a page draws, not an address.
+        whileShown: { show: 'stageDrawn', hide: 'stageUndrawn' },
       },
       tile: {
         node: tile,

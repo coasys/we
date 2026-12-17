@@ -39,6 +39,36 @@ id and icon (`desktop`) and its own data folder (`ad4m.dataPath`).
 Paths inside any seed (`ad4m.executorPath`, `desktop.icon`, …) are relative to
 the repository root, wherever the seed file sits.
 
+## One network per build
+
+This page owns the model of a build's network and the app identity and data it
+gives. Every build belongs to one network, fixed when it is built: `WE_NETWORK`
+is `production`, `staging` or `dev` (staging also when unset, so every development
+build is staging). `scripts/seed.cjs` (`networkOf`) is the one reader of it and refuses any
+other value. `dev` is a staging app (the table below, and the custody service, treat it as
+staging: `appNetworkOf`) that uses the dev hosting index. There is no switch in the app.
+
+|                                                      | Production                                                         | Staging                                                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Name (`desktop.productName`, `mobile.productName`)   | as the seed says                                                   | the seed's name + " Staging"                                                                             |
+| App ids (`desktop.appId`, `tauriId`, `mobile.appId`) | as the seed says                                                   | the seed's id + `.staging`                                                                               |
+| Executor data (`ad4m.dataPath`)                      | as the seed says                                                   | the seed's path + `-staging`                                                                             |
+| Custody (master key)                                 | `<data dir>/coasys-production/custody`, items named `production:…` | `<data dir>/coasys/custody`, secret-store items as named (the place of the builds made before the split) |
+
+So a staging app and a production app install side by side on one device and
+share no data: not the executor's folder, not the webview's, not the master
+key. Two exceptions: the iOS project still states one bundle id
+(`org.coasys.app`) for both networks, so only one iOS app installs per device;
+and `WE_AD4M_DATA_PATH`, when set, replaces the executor folder of every
+network, so give each network's app its own value. A desktop app's identity store comes from the
+ad4m executor the build bundles; ad4m's `scripts/build-we.sh` sets `WE_NETWORK` from that
+executor's seed (see [ad4m-and-deploys.md](../contributing/ad4m-and-deploys.md)). The phone app
+bundles no executor: its build takes the store from `AD4M_IDENTITY_STORE_URL` and
+`AD4M_IDENTITY_STORE_KEYS`, which Gradle writes into `BuildConfig`
+(`apps/we-mobile/android/app/build.gradle`).
+The Electron app gives the custody sidecar `--network` from the generated
+`seed-runtime.json`; the Tauri app parses `seed_runtime::NETWORK`.
+
 `desktop.icon` is an SVG of the whole desktop icon, drawn edge to edge: a tile,
 its rounded corners and its margin included, as WE's own icon is. `@we/brand`
 renders it into every size the desktop apps ship; run
@@ -226,7 +256,7 @@ gives it: `<bundle>--<template>`, so `coasys--space` for the Coasys bundle's.
 
 A bundle can bring starters of its own. While its app is in use, a new space gets the bundle's first
 starter rather than the seed's, so the Coasys seed has none: its app is Coasys, and every space made in
-it is a Coasys space. WE's own seed builds Coasys in and names no `host.ui.app`, so everyone who has
+it starts with the Coasys bundle's Social DNA, which the create dialog lists as "Discussions". WE's own seed builds Coasys in and names no `host.ui.app`, so everyone who has
 not chosen an app opens in Coasys. A deployment that builds an app in but keeps WE's as its default
 names `host.ui.app: "we-app"`.
 
@@ -242,11 +272,14 @@ Finished designs the deployment offers in its library, by id. Each names
 
 ### `spaceStarters`
 
-What a new space begins with, beyond the structure every space gets. It's a list, and the create
-dialog offers every entry, then an empty space, unless the app in use came in a built-in bundle that
-brings starters of its own (see `bundles` above), whose starters are offered instead. The first one offered is chosen until
-somebody changes it. `name`, `description` and `icon` are what the dialog shows; what a starter
-includes is counted from its records. The format is in
+What a new space begins with, beyond the structure every space gets. It's a list, and each entry is
+one row of the create dialog's Social DNA list, beside one row for every built-in bundle (see `bundles`
+above), unless the app in use came in a built-in bundle that brings a starter of its own, whose starter
+is the bundle's row. `name`, `description` and `icon` are what the row shows; what a starter
+includes is counted from its records. The app in use is ticked until somebody ticks otherwise, or the
+first entry here when it brings none, and each ticked row is installed in the new space: a bundle as
+"Set up a space…" would, with its starter. None ticked is an empty space. A space's settings list the
+same rows under Vocabulary, with an Add button, for a space that exists. The format is in
 `packages/schema-system/shared/src/spaceStarter.ts`, and `pnpm validate:seed` checks every starter.
 
 What it writes:
@@ -270,7 +303,7 @@ What it writes:
   of, as its default. The space can then change the copy, where `settings.defaultTemplateId` would
   point it at the shared one. A space started this way opens on its assistant, which builds the
   space from what people say it is for; while the copy is unchanged the app treats the space as new.
-  A starter with a `template` also stands in for "Empty space" in the create dialog.
+  A starter with a `template` is an entry like any other; tick it alone for a space its assistant builds.
 
 Two further rules:
 

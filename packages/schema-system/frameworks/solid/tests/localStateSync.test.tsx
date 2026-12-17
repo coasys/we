@@ -55,6 +55,31 @@ function node(field: Record<string, unknown>): SchemaNode {
 
 beforeEach(() => localStorage.clear());
 
+describe("$localState persist (device tier) is the signed-in agent's", () => {
+  const mount = (me: unknown) =>
+    render(() => (
+      <RenderSchema node={node({ persist: 'cards.contentType' })} stores={{ $me: me } as never} registry={registry} />
+    ));
+  const shown = (r: ReturnType<typeof mount>) => r.container.querySelector('[data-testid="probe"]')!;
+
+  it("reads and writes under the agent's DID, and never reads another agent's entry", () => {
+    localStorage.setItem('we-local:did:key:alice:cards.contentType', JSON.stringify('alices'));
+    localStorage.setItem('we-local:did:key:bob:cards.contentType', JSON.stringify('bobs'));
+    localStorage.setItem('we-local:cards.contentType', JSON.stringify('device'));
+
+    const alice = mount({ did: 'did:key:alice' });
+    expect(shown(alice).textContent).toBe('alices');
+    (shown(alice) as HTMLButtonElement).click();
+    expect(localStorage.getItem('we-local:did:key:alice:cards.contentType')).toBe('"users"');
+    expect(localStorage.getItem('we-local:did:key:bob:cards.contentType')).toBe('"bobs"');
+    alice.unmount();
+
+    expect(shown(mount(() => ({ did: 'did:key:bob' }))).textContent).toBe('bobs');
+    // A third account starts from the declared initial, not from anyone's entry.
+    expect(shown(mount({ did: 'did:key:carol' })).textContent).toBe('posts');
+  });
+});
+
 describe('$localState syncParam (URL tier)', () => {
   it('the URL param wins over the declared initial on mount', () => {
     const route = fakeRouteParams({ type: 'spaces' });

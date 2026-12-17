@@ -257,6 +257,9 @@ async function main() {
       const viewport = page.viewportSize();
       if (viewport) await page.mouse.move(viewport.width - 1, viewport.height - 1);
       let viewportMoved = false;
+      // What a case remembers on the device (`$localState` `persist`) is its own: a row the last case opened
+      // is not open for this one. A case that remounts does so itself, through `call('mount', …)`.
+      await page.evaluate(() => localStorage.clear());
       await page.evaluate(([s, w, n]) => window.__harness.mount(s, w, n), [mod.scenario, width, scale]);
       // One frame for the primitives to upgrade and lay out.
       await page.waitForTimeout(250);

@@ -274,11 +274,7 @@ function rebuildBundlesOnChange(server, startUp) {
  * (`hosting.coasys.app`, `hosting-staging.coasys.app` or `hosting-dev.coasys.app`); see `hosting/network.ts` in `@we/app-shell`.
  */
 export function buildNetwork(env = process.env) {
-  const network = env.WE_NETWORK || 'staging';
-  if (!['dev', 'staging', 'production'].includes(network)) {
-    throw new Error(`WE_NETWORK is ${JSON.stringify(network)}: it is dev, staging or production`);
-  }
-  return network;
+  return seedFile.networkOf(env);
 }
 
 /**

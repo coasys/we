@@ -101,18 +101,39 @@ against — the kind of pin, and its commit. The page logs the same line to the 
 ad4m's build calls the same scripts a person does (`pnpm build:web`, `build:electron`, the Capacitor
 sync and Gradle). Everything it supplies comes through the environment:
 
-| Variable                                             | What it replaces                                                                                  |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `AD4M_EXECUTOR`                                      | The executor: packaged into the desktop app, and run by the live tests                            |
-| `AD4M_CUSTODY`                                       | A prebuilt `ad4m-custody` for the desktop app, in place of building the pinned commit's           |
-| `AD4M_CHECKOUT`                                      | Build the custody crates from this ad4m checkout (desktop, and Android's `ad4m-phone-custody`)    |
-| `CARGO_TARGET_DIR`                                   | Where those crates are compiled                                                                   |
-| `WE_SEED`                                            | Which deployment is built (`seeds/coasys.seed.json` for the Coasys apps)                          |
-| `WE_DEV_FEATURES`                                    | `true` compiles in developer features                                                             |
-| `WE_NETWORK`                                         | `dev`, `staging` (unset too) or `production`: the build's one network, and so its hosting index   |
-| `WE_RELEASE_*`, `WE_VERSION_CODE`, `WE_VERSION_NAME` | The Android release's signing key and version ([we-mobile](../../apps/we-mobile/README.md#build)) |
+| Variable                                             | What it replaces                                                                                                                                |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AD4M_EXECUTOR`                                      | The executor: packaged into the desktop app, and run by the live tests                                                                          |
+| `AD4M_CUSTODY`                                       | A prebuilt `ad4m-custody` for the desktop app, in place of building the pinned commit's                                                         |
+| `AD4M_CHECKOUT`                                      | Build the custody crates from this ad4m checkout (desktop, and Android's `ad4m-phone-custody`)                                                  |
+| `CARGO_TARGET_DIR`                                   | Where those crates are compiled                                                                                                                 |
+| `WE_SEED`                                            | Which deployment is built (`seeds/coasys.seed.json` for the Coasys apps)                                                                        |
+| `WE_NETWORK`                                         | `dev`, `staging` (unset too) or `production`: the one network the build belongs to, which names the app (see below) and picks the hosting index |
+| `WE_DEV_FEATURES`                                    | `true` compiles in developer features                                                                                                           |
+| `WE_RELEASE_*`, `WE_VERSION_CODE`, `WE_VERSION_NAME` | The Android release's signing key and version ([we-mobile](../../apps/we-mobile/README.md#build))                                               |
 
-Its `link:` overrides for `@coasys/ad4m` and `@coasys/ad4m-connect` change what the lockfile must
+`WE_NETWORK` is the one input for the app's identity and for the hosting index, and ad4m's `scripts/build-we.sh` sets it from the
+network of the seed its executor compiles in, so the app and its executor cannot disagree. A production app
+keeps the seed's names; a staging app is another app on the same machine: product name + " Staging",
+application id + `.staging` (Electron `appId`, Tauri identifier, Android `applicationId`),
+and its executor's data folder gets `-staging` (`~/.ad4m-staging`). Its `userData` follows the product name,
+so it is separate too. So is its desktop custody service (`ad4m-custody --network`, which both desktop apps
+pass): a production app keeps its sealed master keys and pending incepts in `coasys-production/custody`
+beside staging's `coasys/custody`, and its keychain / Secret Service items start with `production:`.
+Staging keeps the folder and names of the builds made before the split, which were staging builds, so a
+production app never sees their keys. The apps of the two
+networks share no data folder, custody folder or secret-store item; they run the same machine's other
+services (ports, the OS keychain itself) side by side. There is no switch in the app: a build uses the identity store of its network and
+refuses the other's (ad4m `runtime_service::Network`).
+
+`dev` is a staging app that talks to the dev hosting index (`https://hosting-dev.coasys.app`; staging's
+is `hosting-staging.coasys.app`, production's `hosting.coasys.app`): its name, application ids, data
+folders and custody service are staging's, because the executor's identity store and the custody service
+know two networks only. `scripts/seed.cjs` (`networkOf`) is the one reader of `WE_NETWORK`; `appNetworkOf`
+is the staging-or-production network the app runs as, and `__WE_NETWORK__` (`buildNetwork` in
+`scripts/seed-vite.mjs`) hands `networkOf`'s value to the client.
+
+Its `link:` override for `@coasys/ad4m` changes what the lockfile must
 record, so its install is not a frozen one.
 
 ## Which server each deploy can be used with

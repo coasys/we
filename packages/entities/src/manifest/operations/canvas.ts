@@ -187,16 +187,24 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
   /*
     Several cards moved in one gesture: one read of the canvas, then each card as `placeCard` places
     one. One invocation, so one undo puts them all back, or none.
+
+    `onlyNew` makes it add-only: a card the canvas already draws is left where it is, decided here against
+    the canvas as this run reads it, so a placement somebody wrote since the caller last looked stays.
+    What it answers is how many cards it put there.
   */
   placeCards: {
     description:
-      'Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed.',
+      'Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed. With onlyNew a card already placed is left alone. Answers { added }: how many cards had no placement and were given one.',
     params: {
       canvas: { type: 'string', required: true, description: 'The canvas.' },
       cards: {
         type: 'list',
         required: true,
         description: 'Each { node, nodeType, x, y }: the record, its entity, and where it now sits.',
+      },
+      onlyNew: {
+        type: 'boolean',
+        description: 'Leave a card the canvas already draws where it is, rather than moving it: add the missing ones.',
       },
     },
     steps: [
@@ -207,14 +215,14 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
           as: 'card',
           key: { $: 'card.node' },
           steps: [
-            healDuplicates('all.filter(p, p.node == card.node)'),
+            { ...healDuplicates('all.filter(p, p.node == card.node)'), when: { $: '!onlyNew' } },
             {
               update: {
                 entity: 'Placement',
                 id: { $: `${drawnPlacement('all.filter(p, p.node == card.node)')}.id` },
                 fields: { x: { $: 'card.x' }, y: { $: 'card.y' } },
               },
-              when: { $: drawnPlacement('all.filter(p, p.node == card.node)') },
+              when: { $: `!onlyNew && ${drawnPlacement('all.filter(p, p.node == card.node)')}` },
             },
             {
               create: {
@@ -234,6 +242,9 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
         },
       },
     ],
+    returns: {
+      added: { $: `count(cards.filter(c, !${drawnPlacement('all.filter(p, p.node == c.node)')}))` },
+    },
   },
 
   /* How cards look on a canvas — a colour, a shape, a size — for one card or a selection. */

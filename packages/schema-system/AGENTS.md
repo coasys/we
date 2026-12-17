@@ -801,7 +801,8 @@ Two opt-in persistence tiers (see docs/architecture/routing-and-view-state.md fo
   Example: { "type": "string", "initial": "posts", "syncParam": { "name": "type", "push": true } }
 - "persist": "<key>" keeps the field on the device (localStorage) — for PREFERENCES (display
   density, collapsed rails): things a shared link must NOT impose on its recipient. The key is
-  explicit and deployment-global (namespace it, e.g. "cards.displayMode").
+  explicit (namespace it, e.g. "cards.displayMode"); the host keeps it per signed-in agent, so two
+  accounts on one device do not share it.
 Precedence on mount: URL param > persisted value > declared "initial"; $resetLocal clears both.
 Neither applies to "file"/"function" fields. Open-modal and in-flight flags stay plain (ephemeral).
 The deciding question: "if I sent this URL to someone, should they see the effect?" — yes: syncParam;

@@ -366,6 +366,13 @@ export default class Button extends DesignSystemElement {
    * their openness, where this is a button opening something a schema holds the state for.
    */
   @property({ type: Boolean }) expanded?: boolean;
+  /**
+   * Whether this button is a toggle that is on: `aria-pressed`, for a button that switches a view or a
+   * setting on and off (a call's Transcript, Canvas and Interpretation panes) rather than opening one
+   * thing. Three-valued, as `expanded` is: `undefined` is an ordinary button and leaves the attribute
+   * off, since `aria-pressed="false"` would announce every button as a toggle that is off.
+   */
+  @property({ type: Boolean }) pressed?: boolean;
   @property({ type: String }) href?: string;
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ type: Boolean, reflect: true }) loading = false;
@@ -431,6 +438,17 @@ export default class Button extends DesignSystemElement {
       props.height = h;
       delete props.px;
       delete props.py;
+    }
+
+    /*
+      A toggle that is on rests where a pressed button sits: the variant's own active fill, kept under
+      the pointer too, so the on state reads without colour alone (`aria-pressed` carries it for a reader).
+      A fill the caller set itself stays theirs.
+    */
+    if (this.pressed && variantDefaults.activeProps && usedProps.bg === undefined) {
+      const on = variantDefaults.activeProps;
+      props.bg = on.bg;
+      props.hoverProps = { ...props.hoverProps, bg: on.bg };
     }
 
     return props;
@@ -513,6 +531,7 @@ export default class Button extends DesignSystemElement {
           aria-label=${this.label || nothing}
           aria-busy=${this.loading ? 'true' : nothing}
           aria-expanded=${this.expanded === undefined ? nothing : this.expanded ? 'true' : 'false'}
+          aria-pressed=${this.pressed === undefined ? nothing : this.pressed ? 'true' : 'false'}
           aria-disabled=${this.disabled || this.loading ? 'true' : 'false'}
           @click=${this._onClick}
           style=${styleMap(inline)}
@@ -541,6 +560,7 @@ export default class Button extends DesignSystemElement {
         aria-label=${this.label || nothing}
         aria-busy=${this.loading ? 'true' : nothing}
         aria-expanded=${this.expanded === undefined ? nothing : this.expanded ? 'true' : 'false'}
+        aria-pressed=${this.pressed === undefined ? nothing : this.pressed ? 'true' : 'false'}
         @click=${this._onClick}
         style=${styleMap(inline)}
       >

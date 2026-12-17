@@ -61,7 +61,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           shapeStore: { spaceDefined: () => [], shapesLoaded: () => true },
         });
         const connections = createRecordConnections({ ...context, kinds });
-        const canvas = createRecordCanvas({ ...context, connections, contentHome: (c) => c });
+        const canvas = createRecordCanvas({ ...context, connections, kinds, contentHome: (c) => c });
         built = { drops: createRecordDrops({ ...context, kinds, canvas, contentHome: (c) => c }), canvas };
       }),
     );

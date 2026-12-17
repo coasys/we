@@ -196,10 +196,17 @@ function seedExecutorPath() {
 }
 
 /*
-  A seed that names its own product (`desktop.productName`) runs under that name, so its config
-  directory — and the account registry in it — is its own rather than WE's. A packaged build already
-  has the name from electron-builder; this is for a development run. Before `userData` is first read.
+  A development run takes the product name of its seed and network (`seed-runtime.json`; a staging
+  build's name ends in " Staging"), so its config directory, and the account registry in it, is that
+  app's own. A packaged build already has the name from electron-builder. Before `userData` is first read.
 */
+const seedNetwork = (() => {
+  try {
+    return JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).network;
+  } catch {
+    return undefined;
+  }
+})();
 const seedProductName = (() => {
   try {
     return JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).productName;
@@ -213,9 +220,8 @@ if (seedProductName && !app.isPackaged) app.setName(seedProductName);
   One instance per app. A second launch would start its own executor on the data path the first
   one's holds, which refuses to start (exit 79): a second window over a dead backend. The lock is
   per `userData` directory, and a seed product runs under its own name (above) and so its own
-  directory: different products still run side by side. Taken before the registry and any executor work, and a refused launch exits at
-  once: `app.quit()` would let the rest of this module run, and the registry migrates account
-  directories when it is created.
+  directory: different products still run side by side. Taken before the registry and any executor
+  work, and a refused launch exits at once: `app.quit()` would let the rest of this module run.
 */
 const singleInstance = app.requestSingleInstanceLock();
 if (!singleInstance) {
@@ -228,11 +234,7 @@ if (!singleInstance) {
   });
 }
 
-// The registry needs the app's config directory, which is available before `ready`.
-const accounts = createAccountRegistry({
-  configDir: app.getPath('userData'),
-  defaultPath: seedDataPath(),
-});
+const accounts = createAccountRegistry({ defaultPath: seedDataPath() });
 
 /**
  * Where the executor keeps its data this launch.
@@ -591,7 +593,7 @@ function startCustodyFor(port, credential) {
   // start runs here: one that throws (a credential `custodySpawn` refuses) is logged by the
   // supervisor and leaves identity off, a missing sidecar rather than a failed app.
   custodySupervisor = superviseCustody({
-    start: ({ onExit }) => startCustody({ binary, executorPort: port, credential, onExit }),
+    start: ({ onExit }) => startCustody({ binary, executorPort: port, network: seedNetwork, credential, onExit }),
   });
 }
 
