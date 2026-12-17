@@ -178,7 +178,7 @@ function closeAs(status: string, label: string, variant: string): SchemaNode {
       onClick: invoke('record.update', 'Proposal', $('proposal.id'), $(`{ status: '${status}', decidedOn: today() }`)),
     },
     children: [label],
-  } as unknown as SchemaNode;
+  };
 }
 
 const tally = (stance: string, words: string) =>

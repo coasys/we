@@ -221,7 +221,7 @@ function add(
     author: did(more.by ?? 'rosa'),
     createdAt: more.at ?? `@today-20T09:${String(counts[entity] % 60).padStart(2, '0')}`,
     ...(more.relations ? { relations: more.relations } : {}),
-  } as FixtureRecord);
+  });
   return id;
 }
 const involve = (node: string, people: Person[], kind: string) =>
