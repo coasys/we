@@ -290,6 +290,22 @@ export interface ModulePart {
   /** One sentence on what it shows or does, for the same place. */
   description?: string;
   /**
+   * A control for a layout of somebody's own: a button, a meter, a status, about whatever is on
+   * screen rather than drawn from records. The library lists these together, after everything that
+   * shows what it is in a picture.
+   */
+  control?: true;
+  /**
+   * Still drawn wherever it is already placed, and no longer offered to anybody choosing a part:
+   * another part does its job better.
+   */
+  unlisted?: true;
+  /**
+   * What to draw it with in the library, which is in no space: a value for each input, and the rows
+   * each of its own queries would answer, by the query's name.
+   */
+  example?: { inputs?: Record<string, unknown>; rows?: Record<string, Array<Record<string, unknown>>> };
+  /**
    * Names the part reads that something around it must bind — the row a tile is drawn for, the block
    * a card shows. Keyed by the name the part's own expressions use.
    *
