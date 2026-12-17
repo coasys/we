@@ -174,7 +174,26 @@ export function createMessagesStore(deps: MessagesStoreDeps): MessagesStore {
   const { reactivity } = deps;
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
 
-  const supported = memo(() => !!deps.letterbox());
+  /*
+    Whether the backend's letterbox can carry letters: there is one, and it does not say otherwise. A
+    letterbox that has to ask its node answers once per letterbox; until it has, it is taken at its
+    word that it exists, so a node that can carry them is never shown as one that cannot.
+  */
+  const [refused, setRefused] = signal<LetterboxPort | null>(null);
+  effect(() => {
+    const box = deps.letterbox();
+    if (!box?.available) return;
+    let current = true;
+    void box
+      .available()
+      .then((yes) => current && !yes && setRefused(box))
+      .catch(() => current && setRefused(box));
+    onCleanup(() => (current = false));
+  });
+  const supported = memo(() => {
+    const box = deps.letterbox();
+    return !!box && refused() !== box;
+  });
   const available = memo(() => supported() && deps.offered());
   const me = memo(() => deps.ownDids()[0] ?? '');
   const mine = (did: string) => untrack(deps.ownDids).includes(did);

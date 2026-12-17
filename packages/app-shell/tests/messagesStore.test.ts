@@ -55,7 +55,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   }
 
   async function build(
-    opts: { known?: boolean; letterbox?: boolean; before?: (network: InMemoryLetterNetwork) => void } = {},
+    opts: {
+      known?: boolean;
+      letterbox?: boolean;
+      refuses?: boolean;
+      before?: (network: InMemoryLetterNetwork) => void;
+    } = {},
   ) {
     const h: SpaceHarness = await spaceHarness(makePort(), [
       { id: 'ds-alma-root', name: 'we-root' },
@@ -79,7 +84,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         setKnown([...known(), ...dids]);
         setSpaces([...spaces(), `ds-${spaces().length}`]);
       };
-      const box: LetterboxPort | undefined = opts.letterbox === false ? undefined : network.port(() => did);
+      const port = network.port(() => did);
+      const box: LetterboxPort | undefined =
+        opts.letterbox === false
+          ? undefined
+          : opts.refuses
+            ? { ...port, available: () => Promise.resolve(false) }
+            : port;
       let store!: MessagesStore;
       disposers.push(
         h.reactivity.root(() => {
@@ -301,6 +312,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const key = await say(alma, BEN, 'Buy my thing');
     await ben.store.block(key);
     expect(ben.muted()).toEqual([ALMA]);
+  });
+
+  it('says messages are not supported where the letterbox says its node cannot carry them', async () => {
+    const { network, alma } = await build({
+      refuses: true,
+      before: (network) =>
+        network.deliver(BEN, ALMA, {
+          kind: MESSAGE_LETTERS.line,
+          body: { conversation: { key: directKey(ALMA, BEN), members: [ALMA, BEN], title: '' }, key: 'l1', text: 'Hi' },
+        }),
+    });
+    expect(alma.store.supported()).toBe(false);
+    expect(alma.store.conversations()).toEqual([]);
+    expect(await network.port(() => ALMA).list()).toHaveLength(1);
   });
 
   it('says messages are not supported where the backend has no letterbox, and reads nothing', async () => {

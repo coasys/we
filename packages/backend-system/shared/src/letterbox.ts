@@ -38,6 +38,12 @@ export interface Letter {
 
 export interface LetterboxPort {
   capabilities: LetterboxCapabilities;
+  /**
+   * Whether letters can be carried here now. Absent: always. A backend that can only tell by asking
+   * the node it talks to (one node has the language that carries letters, another does not) answers
+   * here, and nothing is sent or read while it says no.
+   */
+  available?(): Promise<boolean>;
   /** Send one letter to `to`. Resolves when the backend has taken it, not when it has arrived. */
   send(to: string, letter: { kind: string; body: unknown }): Promise<{ id: string }>;
   /** The letters waiting for this person, oldest first: everything not yet acknowledged. */
