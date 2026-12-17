@@ -134,8 +134,11 @@ export interface TenantHostPort {
 }
 
 export interface HostPort {
-  /** The host this app is signed in to, as its operator. */
-  operator: OperatorHostPort;
+  /**
+   * The executor that serves this app, as its operator. Absent where this computer does not operate it
+   * (another host serves it as a tenant): there is then nothing here to administer.
+   */
+  operator?: OperatorHostPort;
   /** The host at `url`, as the person's own identity. Nothing is asked until the first call. */
   tenant(url: string): TenantHostPort;
 }

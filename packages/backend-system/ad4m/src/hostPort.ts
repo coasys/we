@@ -34,11 +34,22 @@ interface OpenSession {
 export interface HostPortDeps {
   connect?: (url: string, token?: string) => Ad4mClient;
   signer?: KeySigner;
+  /**
+   * This computer's own executor, which holds the device key and signs a tenant login. It is not the
+   * operator half's `client` when another host serves this computer: the key stays here, the page
+   * (and so the operator surface) is the serving host's. Absent means `client` is both.
+   */
+  signerClient?: Ad4mClient;
+  /**
+   * Whether this computer operates the executor `client` reaches. False where a host serves it as a
+   * tenant: the port then has no operator half. Absent means it does.
+   */
+  operates?: boolean;
 }
 
 export function createAd4mHostPort(client: Ad4mClient, deps: HostPortDeps = {}): HostPort {
   const connect = deps.connect ?? ((url: string, token?: string) => new Ad4mClient(url, token));
-  const signer = deps.signer ?? executorSigner(client.agent);
+  const signer = deps.signer ?? executorSigner((deps.signerClient ?? client).agent);
 
   /** Logs in to the host at `url` as the person, and keeps the session renewed. */
   async function login(url: string, ended: () => void): Promise<OpenSession> {
@@ -118,6 +129,7 @@ export function createAd4mHostPort(client: Ad4mClient, deps: HostPortDeps = {}):
     }
   }
 
+  if (deps.operates === false) return { tenant };
   return {
     operator: {
       info: () => client.host.info(),

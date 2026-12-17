@@ -28,3 +28,51 @@ describe('the host port', () => {
     expect(ports().hosts).toBeUndefined();
   });
 });
+
+describe('the host port when another host serves this computer', () => {
+  // Every other member answers with the recursive client: only `host.info` says which executor it was.
+  const named = (name: string, calls: string[]): unknown =>
+    new Proxy(() => {}, {
+      get: (_target, key) =>
+        key === 'host'
+          ? {
+              info: async () => {
+                calls.push(name);
+                return { multiUser: true };
+              },
+            }
+          : key === 'then'
+            ? undefined
+            : client,
+      apply: () => client,
+    });
+
+  it('administers the serving executor, not the computer’s own, which only signs', async () => {
+    const calls: string[] = [];
+    const served = createAd4mBackendPorts(
+      named('serving', calls),
+      { selfId: () => undefined },
+      { custody: desktop, identityClient: named('own', calls), administersNode: true },
+    );
+    await served.hosts!.operator!.info();
+    expect(calls).toEqual(['serving']);
+  });
+
+  it('shows no operator surface when the serving session is only a tenant of that host', async () => {
+    const calls: string[] = [];
+    const served = createAd4mBackendPorts(
+      named('serving', calls),
+      { selfId: () => undefined },
+      { custody: desktop, identityClient: named('own', calls), administersNode: false },
+    );
+    expect(served.hosts!.operator).toBeUndefined();
+    expect(calls).toEqual([]);
+  });
+
+  it('administers this computer’s executor when it serves itself', async () => {
+    const calls: string[] = [];
+    const own = createAd4mBackendPorts(named('own', calls), { selfId: () => undefined }, { custody: desktop });
+    await own.hosts!.operator!.info();
+    expect(calls).toEqual(['own']);
+  });
+});

@@ -211,7 +211,7 @@ describe('the operator half of the host port', () => {
       },
       agent: {},
     } as unknown as Ad4mClient;
-    const { operator } = createAd4mHostPort(client, { signer: fakeSigner().signer });
+    const operator = createAd4mHostPort(client, { signer: fakeSigner().signer }).operator!;
 
     expect(await operator.policy()).toBe(policy);
     await operator.setPolicy({ signup: 'anyone', maxTenants: null, displayName: null });
@@ -221,5 +221,50 @@ describe('the operator half of the host port', () => {
     expect(await operator.revokeInvite('i')).toBe(true);
     expect(await operator.removeTenant('t')).toBe(true);
     expect(client.host.removeTenant).toHaveBeenCalledWith('t');
+  });
+});
+
+describe('which executor each half of the host port belongs to', () => {
+  /** An executor that answers its own `host.*` and signs with its own key, saying which it is. */
+  const executor = (name: string, calls: string[]) =>
+    ({
+      host: {
+        info: async () => {
+          calls.push(`${name}:info`);
+          return { multiUser: true };
+        },
+        setPolicy: async () => {
+          calls.push(`${name}:setPolicy`);
+          return {};
+        },
+      },
+      agent: {
+        signSessionStatement: async () => {
+          calls.push(`${name}:sign`);
+          return proof;
+        },
+      },
+    }) as unknown as Ad4mClient;
+
+  it('administers the executor that serves the page, and signs a tenant login with the computer’s own', async () => {
+    const calls: string[] = [];
+    const serving = executor('serving', calls);
+    const own = executor('own', calls);
+    const host = fakeHost();
+    const port = createAd4mHostPort(serving, { connect: host.connect, signerClient: own });
+
+    await port.operator!.info();
+    await port.operator!.setPolicy({ signup: 'no_one', maxTenants: null, displayName: null });
+    await port.tenant(HOST).usage();
+
+    expect(calls).toEqual(['serving:info', 'serving:setPolicy', 'own:sign']);
+  });
+
+  it('offers no operator surface, and makes no change, where this computer does not operate the serving executor', async () => {
+    const calls: string[] = [];
+    const port = createAd4mHostPort(executor('serving', calls), { operates: false });
+
+    expect(port.operator).toBeUndefined();
+    expect(calls).toEqual([]);
   });
 });

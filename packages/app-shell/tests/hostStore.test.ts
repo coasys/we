@@ -80,7 +80,7 @@ function fakeHosts(options: { held?: boolean; multiUser?: boolean; failReads?: {
       close: () => void closed.push(url),
     };
   };
-  const hosts: HostPort = {
+  const hosts: Required<HostPort> = {
     operator: {
       info: async () => ({
         multiUser: options.multiUser ?? true,
@@ -336,6 +336,55 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.notice()).toBe('Imported 4 items. 1 did not pass the signature check.');
     });
 
+    it('sends no file to any host when the person picks another host while the file is being chosen', async () => {
+      const f = fakeHosts();
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await store.openHost();
+      let release!: (bytes: Uint8Array) => void;
+      platform.document.pickFileBytes = () => new Promise((resolve) => (release = resolve));
+
+      const importing = store.importData();
+      await store.openHost('https://other.example.org');
+      release(new Uint8Array(7));
+
+      expect(await importing).toBe(false);
+      expect(f.calls).toEqual([]);
+      expect(store.notice()).toBe('');
+    });
+
+    it('sends no file anywhere when the store is disposed while the file is being chosen', async () => {
+      const f = fakeHosts();
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await store.openHost();
+      let release!: (bytes: Uint8Array) => void;
+      platform.document.pickFileBytes = () => new Promise((resolve) => (release = resolve));
+
+      const importing = store.importData();
+      while (disposers.length) disposers.pop()!();
+      release(new Uint8Array(7));
+
+      expect(await importing).toBe(false);
+      expect(f.calls).toEqual([]);
+    });
+
+    it('still imports into the host the person pressed Import on when nothing else changed', async () => {
+      const f = fakeHosts();
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await store.openHost('https://mine.example.org');
+      let release!: (bytes: Uint8Array) => void;
+      platform.document.pickFileBytes = () => new Promise((resolve) => (release = resolve));
+
+      const importing = store.importData();
+      release(new Uint8Array(5));
+
+      expect(await importing).toBe(true);
+      expect(f.calls).toEqual(['import:5']);
+      expect(f.dialled).toEqual(['https://mine.example.org']);
+    });
+
     it('leaves keeping the data, and deleting it only when told to', async () => {
       const f = fakeHosts();
       setPorts({ hosts: f.hosts });
@@ -379,6 +428,18 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   describe('hostStore as the operator', () => {
+    it('offers no operator controls where the port has no operator half', async () => {
+      setPorts({ hosts: fakeHosts().hosts });
+      const store = mount();
+      await flush();
+      expect(store.canOperate()).toBe(true);
+
+      const { operator: _, ...tenantOnly } = fakeHosts().hosts;
+      setPorts({ hosts: tenantOnly });
+      await flush();
+      expect(store.canOperate()).toBe(false);
+    });
+
     it('offers Sign-ups and People only where the host takes more than one person', async () => {
       setPorts({ hosts: fakeHosts({ multiUser: false }).hosts });
       const store = mount();

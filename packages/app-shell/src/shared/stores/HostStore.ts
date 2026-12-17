@@ -117,7 +117,9 @@ export function createHostStore({
 }): HostStore {
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
   const port = () => session.backendPorts()?.hosts ?? null;
-  type Operator = NonNullable<ReturnType<typeof port>>['operator'];
+  /** The serving executor's operator half: none where this computer does not operate it. */
+  const operatorPort = () => port()?.operator ?? null;
+  type Operator = NonNullable<ReturnType<typeof operatorPort>>;
 
   const [address, setAddress] = signal('');
   const [usage, setUsage] = signal<TenantUsageView | null>(null);
@@ -260,6 +262,11 @@ export function createHostStore({
 
   async function importData(): Promise<boolean> {
     setNotice('');
+    // The host shown when Import was pressed is the one the file is for: the picker and the read take
+    // time, and the person may look at another host meanwhile. The file then goes nowhere, since the
+    // screen no longer says where it would land.
+    const hosts = port();
+    const destination = hostUrl();
     let bytes: Uint8Array | null;
     try {
       bytes = await platform.document.pickFileBytes('.gz,application/gzip');
@@ -269,6 +276,7 @@ export function createHostStore({
       return false;
     }
     if (!bytes) return false;
+    if (disposed || port() !== hosts || hostUrl() !== destination) return false;
     const result = await onHost((t) => t.importFile(bytes));
     if (!result) return false;
     setNotice(
@@ -311,12 +319,12 @@ export function createHostStore({
    * change is done and only the lists are stale, so a retry (`refreshOperator`) never repeats the change.
    */
   async function operate(run: (op: Operator) => Promise<void>, refresh = false): Promise<void> {
-    const hosts = port();
-    if (!hosts) return;
+    const op = operatorPort();
+    if (!op) return;
     setOperatorBusy(true);
     setOperatorError('');
     try {
-      await run(hosts.operator);
+      await run(op);
     } catch (e) {
       console.warn('HostStore: the host call failed', e);
       setOperatorError('That did not work. Try again.');
@@ -324,7 +332,7 @@ export function createHostStore({
       return;
     }
     try {
-      if (refresh) await readOperator(hosts.operator);
+      if (refresh) await readOperator(op);
     } catch (e) {
       console.warn('HostStore: could not read this host', e);
       setOperatorError("Done, but the list didn't update. Try again.");
@@ -342,12 +350,12 @@ export function createHostStore({
 
   /** Reads the policy, invites and people again: the retry after a read failed. */
   async function refreshOperator(): Promise<void> {
-    const hosts = port();
-    if (!hosts) return;
+    const op = operatorPort();
+    if (!op) return;
     setOperatorBusy(true);
     setOperatorError('');
     try {
-      await readOperator(hosts.operator);
+      await readOperator(op);
     } catch (e) {
       console.warn('HostStore: could not read this host', e);
       setOperatorError("Can't read this host. Try again.");
@@ -357,12 +365,15 @@ export function createHostStore({
   }
 
   async function loadOperator(): Promise<void> {
-    const hosts = port();
-    if (!hosts) return;
+    const op = operatorPort();
+    if (!op) {
+      setOperatorUp(false);
+      return;
+    }
     setOperatorBusy(true);
     try {
       // An executor that takes one person only has nothing to set: its answer is "not multi-user".
-      const info = await hosts.operator.info();
+      const info = await op.info();
       setOperatorUp(info.multiUser);
       if (!info.multiUser) return;
     } catch (e) {
