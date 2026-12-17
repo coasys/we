@@ -158,9 +158,10 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Templates',
       audience: 'authoring',
       about: 'Writing templates, views and fragments: store usage, shapes to copy, routing, panels and rules.',
-      source: [...['store-patterns', 'patterns', 'routing', 'panels', 'rules'].map(fragment), DEV_PATTERNS],
+      source: [...['recipes', 'store-patterns', 'patterns', 'routing', 'panels', 'rules'].map(fragment), DEV_PATTERNS],
       related: [SCHEMA, COMPONENTS, DS_PROPS, TOKENS, STORES, MODULES, ENTITIES],
       parts: [
+        sections.recipes,
         sections.storePatterns,
         sections.patterns,
         sections.routing,

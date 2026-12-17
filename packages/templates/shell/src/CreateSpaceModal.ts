@@ -163,10 +163,14 @@ export const createSpaceModal = {
     /*
       The social DNA ticked, once somebody has ticked any: until then the store's default is what is
       ticked (`ticked`), for the same reason as `sharing` — what the store offers may not have settled
-      when the modal opens.
+      when the modal opens. Opened on one entry (an installed design's "start a space from it"), that
+      entry alone is ticked from the start: the dialog was asked for that space, not the default one.
     */
-    socialDna: { type: 'array', initial: [] },
-    socialDnaTouched: { type: 'boolean', initial: false },
+    socialDna: {
+      type: 'array',
+      initial: { $: 'weApp.chrome.createSpaceDna ? [weApp.chrome.createSpaceDna] : []' },
+    },
+    socialDnaTouched: { type: 'boolean', initial: { $: 'weApp.chrome.createSpaceDna ? true : false' } },
     submitting: { type: 'boolean', initial: false },
     ...guard.localState,
   },

@@ -66,7 +66,11 @@ export function resolveRecordRef(ref: string, currentSegment: string): RecordDes
  * broken twice. It is encoded as a value (`queryString`, which leaves `:` and `/` readable): an
  * interpreted record's id holds `%3A%2F%2F` of its own, and pasted raw it was decoded once more on
  * the way in, so the page asked for an id that no record has.
+ *
+ * `kind` is for an entity that is several things told apart by a field (a `CollectionBlock` is a post,
+ * an event, a message): a page a template has for one kind is found by it, since the route cannot read
+ * a field of the record before it has loaded.
  */
-export function recordView(entity: string, id: string): string {
-  return `${RECORD_ROUTE_PATH.replace(':entity', entity).replace(/^\//, '')}?${queryString({ id })}`;
+export function recordView(entity: string, id: string, kind?: string): string {
+  return `${RECORD_ROUTE_PATH.replace(':entity', entity).replace(/^\//, '')}?${queryString({ id, ...(kind ? { kind } : {}) })}`;
 }

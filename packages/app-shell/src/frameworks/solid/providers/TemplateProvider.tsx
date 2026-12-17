@@ -141,6 +141,7 @@ export default function TemplateProvider() {
   const bundleStore = useStore('bundleStore');
   const workflowStore = useStore('workflowStore');
   const identityStore = useStore('identityStore');
+  const inboxStore = useStore('inboxStore');
   const deviceStore = useStore('deviceStore');
   const hostStore = useStore('hostStore');
   const hostingStore = useStore('hostingStore');
@@ -535,6 +536,7 @@ export default function TemplateProvider() {
     bundleStore,
     workflowStore,
     identityStore,
+    inboxStore,
     deviceStore,
     hostStore,
     hostingStore,

@@ -370,12 +370,17 @@
         "at": { "type": "unknown" },
         "canvas": { "type": "string" },
         "entity": { "type": "string" },
+        "fields": { "type": "unknown" },
         "home": { "type": "string" },
         "link": { "type": "string" },
         "modal": { "type": "boolean" },
         "nested": { "type": "boolean" },
         "onCancel": { "type": "function" },
-        "onSaved": { "type": "function" }
+        "onSaved": { "type": "function" },
+        "record": { "type": "string" },
+        "saveLabel": { "type": "string" },
+        "title": { "type": "string" },
+        "values": { "type": "unknown" }
       }
     },
     "Row": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
@@ -1213,7 +1218,7 @@
       "alignSelf": "string",
       "aspectRatio": "string",
       "bottom": "string",
-      "containerUnits": "string",
+      "containerUnits": "string|boolean",
       "display": "string",
       "flex": "string",
       "flexShrink": "string",

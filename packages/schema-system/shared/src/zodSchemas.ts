@@ -645,6 +645,8 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     settings: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
     /** Whether an app offers the space's assistant. See `TemplateMeta.offersAssistant`. */
     offersAssistant: z.boolean().optional(),
+    /** Whether an app has an inbox across the person's spaces. See `TemplateMeta.offersInbox`. */
+    offersInbox: z.boolean().optional(),
     /**
      * The panels this interface has, and where each starts. See `TemplatePanel`.
      *

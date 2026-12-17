@@ -4,6 +4,7 @@ import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { OverlayElement } from '../shared/overlay-element';
+import { pressedKey } from '../shared/pressed-key';
 import sharedStyles from '../shared/styles';
 import type { DrawerPosition } from '../types';
 
@@ -87,9 +88,10 @@ export default class Drawer extends OverlayElement {
   private _onKeyDown(e: KeyboardEvent) {
     // Topmost only — see the note on `we-modal`'s handler.
     if (!this.isTopmostOverlay()) return;
-    if (e.key === 'Escape') {
+    const { key } = pressedKey(e);
+    if (key === 'Escape') {
       this.close();
-    } else if (e.key === 'Tab') {
+    } else if (key === 'Tab') {
       // A drawer says `aria-modal="true"` and had no trap at all, so Tab walked straight out behind
       // the scrim while a screen reader went on saying "dialog". See `OverlayElement.trapFocus`.
       this.trapFocus(e);

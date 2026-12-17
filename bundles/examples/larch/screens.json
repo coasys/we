@@ -1,0 +1,74 @@
+[
+  {
+    "file": "house-desktop.webp",
+    "route": "/house",
+    "page": "House",
+    "device": "desktop",
+    "theme": "lights-on",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "house-mobile.webp",
+    "route": "/house",
+    "page": "House",
+    "device": "mobile",
+    "theme": "lights-on",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "decisions-desktop.webp",
+    "route": "/decisions",
+    "page": "Decisions",
+    "device": "desktop",
+    "theme": "lights-on",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "decisions-mobile.webp",
+    "route": "/decisions",
+    "page": "Decisions",
+    "device": "mobile",
+    "theme": "lights-on",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "chores-desktop.webp",
+    "route": "/chores",
+    "page": "Chores",
+    "device": "desktop",
+    "theme": "lights-on",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "chores-mobile.webp",
+    "route": "/chores",
+    "page": "Chores",
+    "device": "mobile",
+    "theme": "lights-on",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "fund-desktop.webp",
+    "route": "/fund",
+    "page": "Fund",
+    "device": "desktop",
+    "theme": "lights-on",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "fund-mobile.webp",
+    "route": "/fund",
+    "page": "Fund",
+    "device": "mobile",
+    "theme": "lights-on",
+    "width": 390,
+    "height": 844
+  }
+]

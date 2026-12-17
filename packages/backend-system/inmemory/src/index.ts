@@ -101,4 +101,4 @@ export {
 } from './lifecycle';
 export { createInMemoryHostingPort, type InMemoryHostingOptions } from './hosting';
 export { inMemoryCapabilities, inMemoryQueryAdapter } from './queryAdapter';
-export { createInMemoryWorkflowPort } from './workflows';
+export { createInMemoryWorkflowPort, type InMemoryWorkflowPort } from './workflows';

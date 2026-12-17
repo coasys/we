@@ -10,6 +10,7 @@ import type { EditorStore } from './EditorStore';
 import type { HostingStore } from './HostingStore';
 import type { HostStore } from './HostStore';
 import type { IdentityStore } from './IdentityStore';
+import type { InboxStore } from './InboxStore';
 import type { InterpretationStore } from './InterpretationStore';
 import type { LayoutStore } from './LayoutStore';
 import type { ModelAdminStore } from './ModelAdminStore';
@@ -82,6 +83,7 @@ export interface Stores extends RendererStores {
   presenceStore: PresenceStore;
   interpretationStore: InterpretationStore;
   bundleStore: BundleStore;
+  inboxStore: InboxStore;
   clockStore: ClockStore;
   workflowStore: WorkflowStore;
   identityStore: IdentityStore;

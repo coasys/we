@@ -34,6 +34,7 @@ function sightingDraft(): ShapeDraft {
   const species = { ...emptyDraftProperty(), name: 'species', type: 'text' as const, required: true };
   const draft: ShapeDraft = {
     name: 'Sighting',
+    label: '',
     description: 'A bird sighting',
     icon: 'binoculars',
     classHint: 'A specific observation of a bird.',

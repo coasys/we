@@ -11,10 +11,11 @@
  * be placed, with whatever sample it carries, in a library that is in no space, where a framed
  * `$part` would draw "turn on Charts" instead of the chart.
  */
-import type { SchemaNode } from '@we/schema-shared';
+import { partWithSamples } from '@we/agent-tools';
+import type { SchemaNode, SchemaProp, TemplateSchema } from '@we/schema-shared';
 
 import { openPart } from './moduleParts';
-import { moduleRegistry } from './moduleRegistry';
+import { moduleRegistry, type RegisteredPart } from './moduleRegistry';
 
 export interface CatalogPart {
   /** `<moduleId>.<name>`: what a `$part` names. */
@@ -23,10 +24,27 @@ export interface CatalogPart {
   description: string;
   /** The module that publishes it, which a space needs on to draw it. */
   module: { id: string; name: string; icon: string };
+  /** A button, meter or status rather than something drawn from records: listed after the rest. */
+  control: boolean;
   /** Names a placement binds, and what each is. */
   inputs: Array<{ name: string; description: string }>;
   /** The part opened, to draw on a card. Null when it cannot be opened. */
   schema: SchemaNode | null;
+  /** The same, with the part's own example standing in for what it is given and reads (`ModulePart.example`). */
+  picture: SchemaNode | null;
+}
+
+/**
+ * `node` with an example's rows for its queries, and its inputs bound around it. Bound as a list of
+ * one: `$single` takes a query or an expression, and draws nothing for a record written out.
+ */
+function withExample(node: SchemaNode | null, example: RegisteredPart['example']): SchemaNode | null {
+  if (!node || !example) return node;
+  const drawn = partWithSamples({ ...node, meta: { sample: example.rows ?? {} } } as unknown as TemplateSchema);
+  return Object.entries(example.inputs ?? {}).reduce<SchemaNode>(
+    (inner, [as, item]) => ({ type: '$each', props: { items: [item] as SchemaProp, as }, children: [inner] }),
+    drawn,
+  );
 }
 
 const humanise = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
@@ -42,17 +60,23 @@ export function catalogParts(): CatalogPart[] {
   const key = Object.keys(registered).sort().join('|');
   if (cached?.key === key) return cached.parts;
   const parts = Object.values(registered)
-    .map((part): CatalogPart => ({
-      id: part.id,
-      name: part.label ?? humanise(part.name),
-      description: part.description ?? '',
-      module: { id: part.moduleId, name: part.moduleName, icon: part.moduleIcon ?? 'puzzle-piece' },
-      inputs: Object.entries(part.inputs ?? {}).map(([name, input]) => ({
-        name,
-        description: input.description ?? '',
-      })),
-      schema: openPart({ type: '$part', props: { id: part.id } }, 'all'),
-    }))
+    .filter((part) => !part.unlisted)
+    .map((part): CatalogPart => {
+      const schema = openPart({ type: '$part', props: { id: part.id } }, 'all');
+      return {
+        id: part.id,
+        name: part.label ?? humanise(part.name),
+        description: part.description ?? '',
+        module: { id: part.moduleId, name: part.moduleName, icon: part.moduleIcon ?? 'puzzle-piece' },
+        control: part.control ?? false,
+        inputs: Object.entries(part.inputs ?? {}).map(([name, input]) => ({
+          name,
+          description: input.description ?? '',
+        })),
+        schema,
+        picture: withExample(schema, part.example),
+      };
+    })
     .sort((a, b) => a.module.name.localeCompare(b.module.name) || a.name.localeCompare(b.name));
   cached = { key, parts };
   return parts;

@@ -56,19 +56,28 @@ function relatedRows(
     : Object.entries(data.tables).flatMap(([entity, rows]) =>
         rows.map((r) => (r[RECORD_TYPE_KEY] ? r : { ...r, [RECORD_TYPE_KEY]: entity })),
       );
+  const members = listed(row, relName);
   const rows =
     rel.cardinality === 'one'
       ? targetRows.filter((r) => r.id === row[rel.foreignKey])
-      : targetRows.filter((r) => r[rel.foreignKey] === row.id);
+      : targetRows.filter((r) => r[rel.foreignKey] === row.id || members.has(r.id));
   return { rows: rel.ordered ? inDeclaredOrder(rows, row[relName]) : rows, rel };
+}
+
+/**
+ * The ids a row lists under a to-many relation of its own. A member's key names one holder, so a
+ * record two rows list (the same person on two projects) is a member of the second only here.
+ */
+function listed(row: Row, relName: string): ReadonlySet<unknown> {
+  const ids = row[relName];
+  return new Set(Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []);
 }
 
 /**
  * Put a collection's members in the sequence its parent recorded.
  *
- * The parent row already holds the ids in the order they were assigned; membership is decided
- * separately, by the foreign key. Keeping the two apart is what makes this degrade the way the rest
- * of the system does: an id in the list that is no longer a member is inert, and a member the list
+ * The parent row holds the ids in the order they were assigned. An id in the list whose record is
+ * gone is inert, and a member the list
  * does not mention is not dropped — it goes to the end, keeping its existing relative position,
  * which is the same answer an unordered read would have given for it.
  *
@@ -242,13 +251,24 @@ function scopeRows(rows: Row[], entity: string, scope: Scope, data: InMemoryData
     ? (r: Row) => pointingAtAnchors.has(idOf(r))
     : (r: Row) => anchorSet.has(parentOf(r));
 
+  // A to-many's members are also listed on the row holding them, which is what a record held by two
+  // rows is read from: it has room for one key.
+  const listedByAnchors =
+    outward && rel !== own && scope.anchor && rel.cardinality === 'many'
+      ? new Set(
+          (data.tables[scope.anchor] ?? [])
+            .filter((r) => anchorSet.has(idOf(r)))
+            .flatMap((r) => [...listed(r, scope.via)]),
+        )
+      : undefined;
+
   let kept: Row[];
   if (outward && (scope.levels || scope.transitive)) {
     const reached = walk(rows, entity, scope, rel, anchorSet, data, sort);
     if (scope.levels) return reached;
     kept = reached;
   } else {
-    kept = rows.filter(matches);
+    kept = rows.filter((r) => matches(r) || (listedByAnchors?.has(r['id']) ?? false));
   }
 
   if (scope.limitPerAnchor === undefined) return kept;

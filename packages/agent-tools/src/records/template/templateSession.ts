@@ -15,11 +15,12 @@ import type { DefinitionUses, SchemaNode, TemplateSchema, ValidationContext } fr
 import {
   ensureNodeIds,
   expandDefinitions,
+  keptRequirements,
   outlineOf,
   useCountOf,
   validateSemantic,
   validateStructure,
-  withRequiredNames,
+  withRequirements,
 } from '@we/schema-shared';
 
 import { applySchemaPatches, type SchemaPatch } from './schemaPatches';
@@ -225,7 +226,7 @@ export function judgeTemplate(
   const top = (issues: TemplateVerdict['issues']) =>
     issues
       .slice(0, 5)
-      .map((e) => `[${e.severity}] ${e.message}`)
+      .map((e) => `[${e.severity}] ${e.path ? `${e.path}: ` : ''}${e.message}`)
       .join('; ');
 
   const structural = validateStructure(rendered);
@@ -372,7 +373,11 @@ export function createTemplateSession(options: TemplateSessionOptions): Template
       Every name the template now uses, listed in its `meta.requires` at the IRI the host gives it: the
       model edits the body, and the lists follow from it rather than being one more thing to patch.
     */
-    accumulated = withRequiredNames(accumulated, validationContext.names ?? {});
+    const names = validationContext.names ?? {};
+    accumulated = withRequirements(keptRequirements(working, accumulated, names), {
+      names,
+      moduleFunctions: validationContext.modules?.functions,
+    });
     const verdict = judgeTemplate(accumulated, validationContext, baseline);
     if (verdict) {
       debug(`[editSession] ${verdict.refused} validation failed`, verdict.issues);
