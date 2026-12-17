@@ -42,7 +42,7 @@ import { createAd4mCallPort } from './callPort';
 import { installContainmentPredicate } from './containment';
 import { Space } from './entities';
 import { createAd4mHostPort } from './hostPort';
-import { type Ad4mCustodyHost, type Ad4mServing, createAd4mIdentityPort } from './identityPort';
+import { type Ad4mCustodyHost, type Ad4mServing, createAd4mIdentityPort, custodyAddsHost } from './identityPort';
 import { createAd4mInterpretationPort } from './interpretationAdapter';
 import { readInterpretationHints, resetInterpretationHints, writeInterpretationHints } from './interpretationHints';
 import { installJsonValues } from './jsonValues';
@@ -348,7 +348,7 @@ export function createAd4mBackendPorts(
     // The tenant half signs in to a host with this computer's own executor, which only the desktop
     // (the custody service's computer) may ask. A phone's custody says `addsHost: false`: it has no such
     // executor to sign with, so it gets no host port.
-    ...(options.custody && options.custody.addsHost !== false
+    ...(custodyAddsHost(options.custody)
       ? { hosts: createAd4mHostPort((options.identityClient ?? backendClient) as Ad4mClient) }
       : {}),
     // Per-dataset like interpretation: every operation names the space the call is in.
