@@ -157,6 +157,32 @@ export async function pointOnCard(page, card, title = 'the card') {
 }
 
 /**
+ * The first of `records` whose card a person can press, for a step that may take any of them.
+ *
+ * The real model makes as many records as it likes and the canvas lays their cards out in a grid, so
+ * the floating call window (a full panel over the canvas) covers a different card from run to run.
+ * Each record is tried in order with the same test `pointOnCard` makes: `cardFor(record)` is its card,
+ * and the first with a free point wins. A record with no card on the canvas yet is passed over.
+ * None can be pressed: this throws, naming each title and what covers it.
+ *
+ * @returns {Promise<object>} the record
+ */
+export async function firstPressableCard(page, records, cardFor) {
+  const refused = [];
+  for (const record of records) {
+    const card = cardFor(record);
+    if ((await card.count()) === 0) {
+      refused.push(`"${record.title}" has no card on the canvas`);
+      continue;
+    }
+    const read = await readCard(card.first());
+    if (read.point) return record;
+    refused.push(`"${record.title}" is under ${read.cover}`);
+  }
+  throw new Error(`No interpreted record has a card a person can press: ${refused.join('; ') || 'no records'}`);
+}
+
+/**
  * Where a drag of `card`, pressed at `from`, is released so that it ends on the canvas it started on.
  *
  * A release over anything that is not that graph's own surface is not a move. The call's view is
