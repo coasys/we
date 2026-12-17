@@ -57,9 +57,9 @@ describe('Coasys’s app, drawn in WE’s own deployment', () => {
 });
 
 describe('WE’s own app, in the same deployment', () => {
-  it('offers the assistant, starts cursors on arrival and draws their trails', () => {
+  it('offers the assistant, starts cursors on arrival, without trails', () => {
     expect(assistantOffered(appTemplateRegistry[DEFAULT_APP_ID].meta, getSeed().host?.ui?.assistant)).toBe(true);
-    expect(liveSettingsIn(DEFAULT_APP_ID)).toMatchObject({ cursorsOnArrival: true, trails: true });
+    expect(liveSettingsIn(DEFAULT_APP_ID)).toMatchObject({ cursorsOnArrival: true, trails: false });
   });
 });
 

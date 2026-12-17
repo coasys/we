@@ -861,6 +861,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     createSpace: action('space-admin'),
     shareSpace: action('space-admin'),
     initializeAsWeSpace: action('space-admin'),
+    // Host code only, given a kit the host read from an app it installed.
+    missingFromKit: WIRING,
+    addKit: WIRING,
     removeSpace: destructive('space-admin'),
     /*
       The host's half of setting the space's picture: what the record stores for the one chosen.
@@ -996,6 +999,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     addRecordTypes: WIRING,
     // The assistant's `define_model`: an agent's call, made through the host, never a template's.
     defineModel: WIRING,
+    extendModel: WIRING,
     // Destructive in the "expensive to reverse" sense: the record goes, and although data and SDNA
     // remain, re-creating the model needs its definition re-authored.
     deleteRecordType: destructive('space-settings'),
@@ -1658,6 +1662,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setInstallTo: ambient('library'),
     makeLook: state('library'),
     setMakeLook: ambient('library'),
+    kitAdds: state('library'),
+    addKit: state('library'),
+    setAddKit: ambient('library'),
     pickerBringsLook: state('library'),
     // Each names the space it changes, which only a surface holding every space may.
     useTemplateInSpace: action('library'),
@@ -1674,6 +1681,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     examples: state('library'),
     exampleDetails: state('library'),
     moduleParts: state('library'),
+    packs: state('library'),
+    addPack: WIRING,
     installExample: action('library'),
   },
 
@@ -2021,6 +2030,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     runAction: WIRING,
     pointing: WIRING,
     pointingFound: WIRING,
+    providePageReader: WIRING,
     dismissPointing: WIRING,
     pendingChoice: WIRING,
     previewChoice: WIRING,
@@ -2325,6 +2335,9 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'setInstallTo',
       'makeLook',
       'setMakeLook',
+      'kitAdds',
+      'addKit',
+      'setAddKit',
       'pickerBringsLook',
       'useTemplateInSpace',
       'useThemeInSpace',
@@ -2339,6 +2352,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'examples',
       'exampleDetails',
       'moduleParts',
+      'packs',
       'installExample',
     ],
   },

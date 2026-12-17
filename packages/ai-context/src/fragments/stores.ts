@@ -2357,13 +2357,17 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '{ id, name, icon, version, from, setUp }[] — the apps this agent has installed (`from: file`) and those built into the deployment (`from: deployment`, which cannot be removed). `setUp` says whether the spaces this agent may set up for an app have the record types and sections the app needs: `done` (all of them), `available` (offer openSetUp) or `none` (it needs nothing, or this agent may set up no space)',
       busy: 'boolean — an install, a set-up or a removal is in flight',
       spaceChoices:
-        '{ id, name, avatar, chosen, done, here }[] — the spaces whose rules let this agent set them up for an app (Bundle.install; admins under the presets), for the app the install prompt or the set-up picker is about; empty with neither open. A checklist: `chosen` is ticked (toggleSpace), `done` is already set up and has nothing to tick, `here` is the space on screen — ticked to start with, since that is where somebody asked from',
+        '{ id, name, avatar, chosen, done, here, kit }[] — the spaces whose rules let this agent set them up for an app (Bundle.install; admins under the presets), for the app the install prompt or the set-up picker is about; empty with neither open. A checklist: `chosen` is ticked (toggleSpace), `done` is already set up, and has something to tick only where `kit` (what of the app’s starting kit it lacks, counted) is not empty, `here` is the space on screen — ticked to start with, since that is where somebody asked from',
       setUpPicker:
-        '{ id, name, icon } | null — the app the set-up picker is open for. Its non-nullness is what mounts the picker',
+        '{ id, name, icon, pack } | null — the app or community pack the set-up picker is open for. Its non-nullness is what mounts the picker; `pack` says it is a pack, which is added rather than set up',
       installTo:
         "'library' | 'space' | 'new' — where the install prompt's app goes beyond the library, which it always goes into: nowhere, into the spaces ticked in spaceChoices, or into a new space, which confirmInstall opens the create dialog for",
       makeLook:
         'boolean — whether the ticked spaces are to open in the app for everyone: its template and theme their defaults, and its views the only ones shown (the others switched off, not removed). Suggested true where nobody has used the ticked spaces yet, until setMakeLook answers',
+      kitAdds:
+        "string — what of the app's starting kit the ticked spaces do not have yet, counted ('6 reactions · 3 topics'), or empty when they lack nothing: records only, never its settings, rules or roles",
+      addKit:
+        'boolean — whether kitAdds is added to the ticked spaces too. Suggested true where nobody has used them yet, or where they are already set up for the app, until setAddKit answers',
       pickerBringsLook:
         'boolean — whether the app the prompt or the set-up picker is about brings a space template, so makeLook means something',
       marketplaceLoading:
@@ -2374,6 +2378,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ id, name, …everything in examples, note, credit, parts: TemplateSchema[], bundle: { templates, themes, recordTypes, … }, sample: { route, agents, records } }[] — the examples whole, empty until they have been read. Reading it is what asks for them (they are kept off the app's first load), so a list or detail page bound to it fills in a moment after it first draws. Find one with `find(weApp.bundles.exampleDetails, { id: … })`; a part's `meta.sample` rows draw it on a card (TemplateRecordPreview), and a theme's `overrides` draw anything in it (a node's `theme`)",
       moduleParts:
         "{ id, name, description, module: { id, name, icon }, inputs: { name, description }[], schema }[] — the parts the modules in this deployment publish, by module then name: what the editor's parts palette offers, and the library's Parts shelf beside the examples' parts. `id` is what a `$part` names (`vis.streamgraph`); `schema` is the part opened, its module's own node, to draw on a card with TemplateRecordPreview. A space needs `module` on to draw one where it is placed",
+      packs:
+        "{ id, name, description, icon, group, lines: { icon, name, detail }[], steps: { icon, name, detail }[], otherwise }[] — the community packs: sets of reactions, parts people take, roles and ways to decide, to add to a space with `openSetUp(id)`. `lines` is its reactions, parts and roles; `steps` a way to decide's steps in order, with what entering each takes in words, and `otherwise` names its ways out. Adding one writes only what the space does not have, and a role it adds starts with nobody in it",
     },
     actions: {
       installFromFile:
@@ -2383,6 +2389,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       cancelInstall: '(): closes the install prompt without installing. Does nothing while an install is running',
       toggleSpace: '(spaceId: string): ticks or unticks one space in spaceChoices',
       setInstallTo: "(target: 'library' | 'space' | 'new'): answers where the app goes — see installTo",
+      setAddKit: '(on: boolean): answers whether the app’s starting kit is added to the ticked spaces — see addKit',
       setMakeLook: '(on: boolean): answers whether the ticked spaces open in the app for everyone — see makeLook',
       useTemplateInSpace:
         '(templateId: string, spaceId: string): makes a template from this agent’s library what everybody opens that space to. The space gets its own copy, with the themes it names — and, for one an installed app brought, the rest of that app: views, record types and modules',

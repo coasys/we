@@ -143,6 +143,7 @@ function toolInputToDraft(input: ToolInput): ShapeDraft {
 
   return {
     name: input.name ?? '',
+    label: '',
     description: input.description ?? '',
     icon: input.icon ?? '',
     classHint: input.classHint ?? '',

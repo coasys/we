@@ -100,6 +100,10 @@ export const each = (items: string, as: string, ...children: SchemaNode[]): Sche
   children,
 });
 
+/**
+ * Go to a page. `query` states the whole of its query, and `'{}'` clears it: a bare path to the page
+ * already on screen goes nowhere, so a way back from an open record has to say it is leaving it.
+ */
 export const go = (path: string | Expr, query?: string) => ({
   $invoke: 'navigation.navigate',
   args: query ? [path, $(`{ query: ${query} }`)] : [path],
