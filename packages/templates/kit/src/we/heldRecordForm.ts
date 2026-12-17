@@ -399,11 +399,11 @@ const locationRelation: SchemaNode = {
 };
 
 /** An image entry made from a held file: its token in the target's picture field, its preview on the chip. */
-const IMAGE_ENTRY = `{ id: ${NEXT_KEY}, label: event.name, entity: row.relation.target, preview: event.preview, fields: put({}, local.imageField, event) }`;
+const IMAGE_ENTRY = `{ id: ${NEXT_KEY}, label: event.name, entity: row.relation.target, preview: event.preview, fields: put({}, row.relation.imageField, event) }`;
 
 /**
- * A picture chosen and cropped where the relation is. `imageField` is bound per row: the target's
- * picture property, read from its declaration.
+ * A picture chosen and cropped where the relation is. It goes into `row.relation.imageField`, the
+ * target's picture property the kernel drew the image editor for, so the two can never differ.
  */
 const imageRelation: SchemaNode = {
   type: 'Column',
@@ -505,16 +505,7 @@ const relationRow: SchemaNode = {
           type: '$if',
           props: {
             condition: { $: "row.relation.inline == 'image' && local.recordMakesInline" },
-            then: {
-              type: 'Column',
-              props: { width: '100%' },
-              // The picture property of the target, which a held file goes into: the one the kernel
-              // drew the image editor for, so the two can never name different fields.
-              $localState: {
-                imageField: { type: 'string', initial: { $: "row.relation.imageField || 'src'" } },
-              },
-              children: [imageRelation],
-            },
+            then: imageRelation,
             else: genericRelation,
           },
         },
