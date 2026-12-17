@@ -1,7 +1,7 @@
 /** Account-owned diagnostic files. Renderer IPC never supplies a source or destination pathname. */
 import { randomUUID } from 'node:crypto';
 import { constants, createWriteStream } from 'node:fs';
-import { lstat, mkdir, open, readdir, rename, unlink } from 'node:fs/promises';
+import { lstat, mkdir, open, readdir, realpath, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 
 import archiver from 'archiver';
@@ -32,10 +32,16 @@ export function createLogFiles({
       if (selected.canceled || !selected.filePath) return null;
       if (dataPath() !== account) throw new Error('The account changed. Export its logs again.');
       const destination = selected.filePath;
-      const target = resolve(destination);
+      // Resolve directory aliases before comparing; the selected filename may not exist yet.
+      const target = join(await realpath(dirname(resolve(destination))), basename(destination));
+      const canonicalAccount = await realpath(account);
+      const canonicalLogs = await realpath(join(account, 'logs')).catch((error) => {
+        if (error.code === 'ENOENT') return null;
+        throw error;
+      });
       if (
-        (dirname(target) === resolve(account, 'logs') && target.endsWith('.log')) ||
-        (dirname(target) === resolve(account) && /^ad4m.*\.log$/.test(basename(target)))
+        (dirname(target) === canonicalLogs && target.endsWith('.log')) ||
+        (dirname(target) === canonicalAccount && /^ad4m.*\.log$/.test(basename(target)))
       ) {
         throw new Error('Choose a ZIP destination, not an active log file.');
       }

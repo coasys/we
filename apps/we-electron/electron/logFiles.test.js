@@ -156,3 +156,32 @@ it('preserves the original failure after a nonempty source owns a FileHandle-bac
   expect(handles[0].fd).toBe(-1);
   expect(await readdir(root)).toEqual(['logs']);
 });
+
+it.each(['account', 'logs', 'account-path'])('refuses active logs through a %s directory alias', async (aliasKind) => {
+  const account = join(root, 'account');
+  await mkdir(join(account, 'logs'), { recursive: true });
+  const alias = join(root, 'alias');
+  await symlink(aliasKind === 'logs' ? join(account, 'logs') : account, alias);
+  const name = aliasKind === 'logs' ? 'executor-0.log' : 'ad4m.log';
+  const file = join(aliasKind === 'logs' ? join(account, 'logs') : account, name);
+  await writeFile(file, 'keep this run');
+  const logs = createLogFiles({
+    dataPath: () => (aliasKind === 'account-path' ? alias : account),
+    shell: {},
+    dialog: { showSaveDialog: async () => ({ filePath: join(aliasKind === 'account-path' ? account : alias, name) }) },
+  });
+  await expect(logs.exportLogs()).rejects.toThrow('active log file');
+  expect(await readFile(file, 'utf8')).toBe('keep this run');
+});
+
+it('exports host logs when the account has no logs directory', async () => {
+  await writeFile(join(root, 'ad4m.log'), 'host-only');
+  const destination = join(root, 'out.zip');
+  const logs = createLogFiles({
+    dataPath: () => root,
+    shell: {},
+    dialog: { showSaveDialog: async () => ({ filePath: destination }) },
+  });
+  expect(await logs.exportLogs()).toBe(destination);
+  expect((await readFile(destination)).includes(Buffer.from('ad4m.log'))).toBe(true);
+});

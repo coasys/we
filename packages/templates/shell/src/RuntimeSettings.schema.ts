@@ -566,7 +566,7 @@ export const logging: SchemaNode = {
  * The same rows for a server the person runs and is served by (`weApp.runtime.executorOnServer`):
  * written through its own API, with what only its machine may change shown and not offered.
  */
-export const executorSettings: SchemaNode = {
+const executorStartupSettings: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'weApp.runtime.canConfigureExecutor && weApp.runtime.executorConfigFile' },
@@ -707,7 +707,12 @@ export const executorSettings: SchemaNode = {
                             },
                             else: {
                               type: 'we-text',
-                              props: { variant: 'footnote', fontFamily: 'mono', color: 'text-muted', truncate: true },
+                              props: {
+                                variant: 'footnote',
+                                fontFamily: 'mono',
+                                color: 'text-muted',
+                                truncate: true,
+                              },
                               children: [{ $: 'row.value' }],
                             },
                           },
@@ -785,68 +790,6 @@ export const executorSettings: SchemaNode = {
           ],
         },
         {
-          type: '$if',
-          props: {
-            condition: { $: 'weApp.runtime.canSetExecutorLogFilter' },
-            then: {
-              type: 'Column',
-              props: { gap: '200' },
-              children: [
-                {
-                  type: 'Row',
-                  props: { gap: '300', wrap: true },
-                  children: [
-                    {
-                      type: 'we-button',
-                      props: {
-                        text: 'Debug everything for 30 minutes',
-                        size: 'sm',
-                        variant: 'soft',
-                        onClick: { $invoke: 'weApp.runtime.setLogPreset', args: ['debug'] },
-                      },
-                    },
-                    {
-                      type: 'we-button',
-                      props: {
-                        text: 'Revert live filter now',
-                        size: 'sm',
-                        variant: 'soft',
-                        onClick: { $invoke: 'weApp.runtime.revertExecutorLogFilter' },
-                      },
-                    },
-                    {
-                      type: 'we-button',
-                      props: {
-                        text: 'Refresh filter status',
-                        size: 'sm',
-                        variant: 'soft',
-                        onClick: { $invoke: 'weApp.runtime.loadExecutorLogFilter' },
-                      },
-                    },
-                  ],
-                },
-                {
-                  type: 'we-text',
-                  props: { variant: 'footnote', color: 'text-muted' },
-                  children: [
-                    'Live debug takes effect immediately, automatically expires after 30 minutes, and needs no restart. Existing backend privacy filters remain in force. Debug logs can contain private data.',
-                  ],
-                },
-                {
-                  type: 'we-text',
-                  props: { variant: 'footnote', fontFamily: 'mono' },
-                  children: [{ $: 'weApp.runtime.executorLogFilterStatus' }],
-                },
-                {
-                  type: 'we-text',
-                  props: { variant: 'footnote', color: 'text-muted' },
-                  children: [{ $: 'weApp.runtime.executorLogFilterError' }],
-                },
-              ],
-            },
-          },
-        },
-        {
           type: 'we-text',
           props: { variant: 'footnote', color: 'text-muted' },
           children: [
@@ -871,6 +814,77 @@ export const executorSettings: SchemaNode = {
       ],
     },
   },
+};
+
+/** Live filtering is independent of whether the executor exposes a startup config file. */
+export const executorSettings: SchemaNode = {
+  type: 'Column',
+  props: { gap: '300' },
+  children: [
+    executorStartupSettings,
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'weApp.runtime.canSetExecutorLogFilter' },
+        then: {
+          type: 'Column',
+          props: { gap: '200' },
+          children: [
+            {
+              type: 'Row',
+              props: { gap: '300', wrap: true },
+              children: [
+                {
+                  type: 'we-button',
+                  props: {
+                    text: 'Debug everything for 30 minutes',
+                    size: 'sm',
+                    variant: 'soft',
+                    onClick: { $invoke: 'weApp.runtime.setLogPreset', args: ['debug'] },
+                  },
+                },
+                {
+                  type: 'we-button',
+                  props: {
+                    text: 'Revert live filter now',
+                    size: 'sm',
+                    variant: 'soft',
+                    onClick: { $invoke: 'weApp.runtime.revertExecutorLogFilter' },
+                  },
+                },
+                {
+                  type: 'we-button',
+                  props: {
+                    text: 'Refresh filter status',
+                    size: 'sm',
+                    variant: 'soft',
+                    onClick: { $invoke: 'weApp.runtime.loadExecutorLogFilter' },
+                  },
+                },
+              ],
+            },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-muted' },
+              children: [
+                'Live debug takes effect immediately, automatically expires after 30 minutes, and needs no restart. Existing backend privacy filters remain in force. Debug logs can contain private data.',
+              ],
+            },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', fontFamily: 'mono' },
+              children: [{ $: 'weApp.runtime.executorLogFilterStatus' }],
+            },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-muted' },
+              children: [{ $: 'weApp.runtime.executorLogFilterError' }],
+            },
+          ],
+        },
+      },
+    },
+  ],
 };
 
 /** The executor settings section's own state: whether the log is open. */
