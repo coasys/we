@@ -234,6 +234,11 @@ export interface TemplateStore {
    * cannot be drawn — see `spaceStore.spaceGate`.
    */
   appSpaceGate: Accessor<SchemaNode | null>;
+  /**
+   * The app's own space panel, accepted at what the app is drawn with, or `null` when WE's is in use.
+   * Drawn with the app's bag in the space-settings dock — see `SpacePanel.tsx`.
+   */
+  appSpacePanel: Accessor<SchemaNode | null>;
   saveTemplate: (name: string) => Promise<void>;
   /**
    * Save a schema as a template of its own, in the agent's library or the current space. By default it

@@ -36,6 +36,11 @@ export const coasys: Cartridge = {
   themes: [coasysTheme],
   brand: coasysBrand,
   bootScreen: coasysBootScreen,
+  /*
+    The tabbed space settings Coasys has always had, kept by name rather than taking whatever WE's
+    default panel becomes.
+  */
+  spacePanel: { type: '$part', props: { id: 'host.spacePanel.settings' } },
   // Before a session, on every platform: the first run, where to connect, offline.
   base: coasysBase,
   // What a call is interpreted into, and how a topic and an action item move: the app's own

@@ -892,6 +892,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       adds.push(`A kit for a new space started from it${brings ? `: ${brings}` : ''}`);
     }
     if (judged.adds.spaceGate) adds.push('Its own screen for a space you have not joined or set up yet');
+    if (judged.adds.spacePanel) adds.push('Its own panel for a space’s settings');
 
     const recordTypes = judged.adds.recordTypes;
     const previous = installedList().find((entry) => entry.id === bundle.id);

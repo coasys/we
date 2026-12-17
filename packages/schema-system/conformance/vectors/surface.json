@@ -2017,6 +2017,9 @@
     "templateStore.appSpaceGate": {
       "wiring": true
     },
+    "templateStore.appSpacePanel": {
+      "wiring": true
+    },
     "templateStore.bundlePage": {
       "wiring": true
     },

@@ -192,6 +192,16 @@ describe('judging a bundle', () => {
     expect(result.groups).toContain('space-admin');
   });
 
+  it('judges a space panel of the app’s own as the app, placing WE’s settings as a part', () => {
+    const panelled = {
+      ...bundle(),
+      spacePanel: { type: 'Column', children: [{ type: '$part', props: { id: 'host.spacePanel.settings' } }] },
+    } as Bundle;
+    const result = judgeBundle(panelled, deps);
+    expect(result.refusals).toEqual([]);
+    expect(result.adds).toMatchObject({ spacePanel: true });
+  });
+
   it('judges the app at the chrome tier and everything else at the space tier', () => {
     // The app reads the agent's library, which only chrome may; that is granted, and said.
     expect(judged.capabilities.join(' ')).toMatch(/templates/i);

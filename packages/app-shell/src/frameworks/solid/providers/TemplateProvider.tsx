@@ -16,6 +16,7 @@ import { asksBeforeDestructive } from '@shared/registries/operationGroups';
 import { RECORD_SLOT, recordSlot } from '@shared/registries/recordSlot';
 import { onSlotRegistryChanged, slotRegistry } from '@shared/registries/slotRegistry';
 import {
+  provideAppBag,
   provideBuiltInBag,
   provideChromeBag,
   provideModuleCardBags,
@@ -865,6 +866,8 @@ export default function TemplateProvider() {
     onCleanup(() => dropPreviews(bag));
     return bag;
   });
+  // Lent for the app's own pieces drawn outside its tree: its space panel. See `SpacePanel.tsx`.
+  onCleanup(provideAppBag(appBag));
   /** The bag and grants a bundle's page is drawn with: those of the bundle it came in. */
   const pageTier = (page: TemplateSchema) => {
     const grants = templateStore.grantsOf(page);

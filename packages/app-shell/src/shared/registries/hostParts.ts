@@ -16,13 +16,15 @@
  * - **The space gate's two cases** — joining a space, and setting up one another app made, placed by
  *   the gate WE draws at a space's address while the space cannot be drawn (`core:spaceGate`), or
  *   by a seed's or an app's own.
+ * - **A space's panels** — today's tabbed settings, placed by an app's own space panel
+ *   (`Bundle.spacePanel`) to keep them as they are.
  *
  * The editor's panels and bar, the modals and the safety prompts stay drawn by the host whatever the
  * app says: an app that left one of those out would break something it cannot see, from creating a
  * space to editing the app back.
  */
 import type { SchemaNode } from '@we/schema-shared';
-import { signInAccounts, signInForm, spaceGateInitialize, spaceGateJoin } from '@we/template-shell';
+import { signInAccounts, signInForm, spaceGateInitialize, spaceGateJoin, spaceSettingsPanel } from '@we/template-shell';
 
 import { slotRegistry } from './slotRegistry';
 
@@ -78,6 +80,11 @@ export const HOST_PARTS: Readonly<Record<string, HostPart>> = {
     label: 'Set up this space',
     description:
       'For a space another app made: a form, prefilled from that app where it can be, that adds WE’s space to it.',
+  },
+  'host.spacePanel.settings': {
+    node: spaceSettingsPanel,
+    label: 'Space settings',
+    description: 'The open space’s settings in tabs: about, people, appearance, features, words, workflows and status.',
   },
 };
 

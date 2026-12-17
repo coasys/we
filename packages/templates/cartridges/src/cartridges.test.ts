@@ -728,6 +728,9 @@ describe('the Coasys cartridge', () => {
     // host's password field, and every step of signing in arrives with it.
     expect(JSON.stringify(bundle.bootScreen)).toContain('"id":"host.signIn.form"');
     expect(JSON.stringify(bundle.bootScreen)).toContain('"unlockLabel":"Unlock"');
+    // The tabbed space settings it has always had, kept by name: WE's own default panel can change
+    // without changing Coasys.
+    expect(bundle.spacePanel).toEqual({ type: '$part', props: { id: 'host.spacePanel.settings' } });
     // Its About is a page of its own, which the bundle carries; the Markdown stays as the fallback. The
     // map of the spec family is the other.
     expect(bundle.pages?.map((page) => page.id)).toEqual([bundle.brand?.aboutPage, 'specs']);

@@ -27,6 +27,7 @@ data the host already understands.
 | `bootScreen`                            | A node: the app's own sign-in screen, placing WE's sign-in form or the host's `CredentialField`. See below. |
 | `base`                                  | A template with `meta.role: 'base'`: the app before a session. See "Before a session".                      |
 | `spaceGate`                             | A node: what the app draws at a space's address while the space cannot be drawn. See "A space not held".    |
+| `spacePanel`                            | A node: the panel a space's settings open in. See "A space's panel".                                        |
 | `recordTypes`                           | `{ name, icon?, description?, manifest }`, one entity each, as the model wizard writes it.                  |
 | `operations`                            | Declared operations by bare name, installed as `<bundle id>.<name>`. Format 2 only. See `space-policy.md`.  |
 | `workflows`                             | `WorkflowDefinition`s, as `WorkflowPort.install` takes them: what the app's records move through.           |
@@ -385,6 +386,19 @@ Either places the two parts to keep their steps. The parts are WE's and drawn wi
 whatever frame is around them, so a press on WE's join button joins at once: the person asked, on
 WE's screen. A join a stranger's template asks for itself (`navigation.joinSpace`) is put to the
 person first, in the host's own prompt.
+
+## A space's panel
+
+The gear beside a space opens the space-settings dock. What it draws is the app's: a bundle's
+`spacePanel`, drawn while that app is in use with the app's own bag, judged at the app tier by
+`judgeBundle` and listed among what the install adds. An app that brings none gets WE's panel. The
+dock's body is the host's `SpacePanel` component, which picks between the two and switches bags;
+safe mode draws WE's.
+
+An app keeps one of WE's panels by placing it as a part. `host.spacePanel.settings` is the tabbed
+settings (about, people, appearance, features, words, workflows, status), drawn with WE's grants
+whatever is around it. Coasys places it, so its settings stay as they are while WE's own panel
+changes.
 
 ## What a space made in the app starts with
 

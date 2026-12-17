@@ -20,7 +20,12 @@ import {
 import { readDeviceApp, writeDeviceApp } from '@shared/bundles/deviceApp';
 import { appSpaceTemplate } from '@shared/bundles/display';
 import { displaySourceOf, readInstalledBundles } from '@shared/bundles/installedBundles';
-import { bootScreenTemplate, placesCredentialField, spaceGateTemplate } from '@shared/bundles/judgeBundle';
+import {
+  bootScreenTemplate,
+  placesCredentialField,
+  spaceGateTemplate,
+  spacePanelTemplate,
+} from '@shared/bundles/judgeBundle';
 import {
   appChoiceToKeep,
   appTemplateRegistry,
@@ -294,6 +299,26 @@ export function createTemplateApp(deps: TemplateAppDeps) {
     return rest;
   });
 
+  /*
+    The app's own space panel, chosen and accepted as its space gate is. Null leaves WE's.
+  */
+  const appSpacePanel = memo<SchemaNode | null>(() => {
+    if (safe.on) return null;
+    const bundleId = appTemplate().source?.bundle;
+    if (!bundleId) return null;
+    const own =
+      seedBundlePieces.find((pieces) => pieces.bundleId === bundleId)?.spacePanel ??
+      rememberedBundles().find((entry) => entry.id === bundleId)?.spacePanel;
+    if (!own) return null;
+    const accepted = acceptTemplate(spacePanelTemplate({ spacePanel: own, name: brand().name }), {
+      origin: `the app “${brand().name}”`,
+      grants: appGrantsOf() ?? CHROME_TIER,
+    });
+    if (!accepted.schema) return null;
+    const { meta: _meta, ...rest } = accepted.schema;
+    return rest;
+  });
+
   const members = {
     appTemplate,
     appTemplateId,
@@ -305,6 +330,7 @@ export function createTemplateApp(deps: TemplateAppDeps) {
     grantsOf,
     appBootScreen,
     appSpaceGate,
+    appSpacePanel,
     leaveSafeModeInto,
   } satisfies Partial<TemplateStore>;
 
