@@ -50,7 +50,9 @@ describe('custodySpawn', () => {
       custodySpawn({ binary: 'b', executorPort: 1, network, credential: CREDENTIAL, baseEnv: {} }).args;
     expect(argsOf('staging')).toContain('staging');
     expect(argsOf('production')).toContain('production');
+    expect(argsOf('development')).toContain('development');
     expect(argsOf('staging')).not.toEqual(argsOf('production'));
+    expect(argsOf('development')).not.toEqual(argsOf('staging'));
   });
 
   it('refuses to start without a known network', () => {

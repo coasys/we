@@ -86,7 +86,7 @@ function writeRuntimeConfig(seed) {
 /// and \`WE_AD4M_DATA_PATH\` overrides this entirely. See \`resolve_ad4m_data_path\` in lib.rs.
 pub const AD4M_DATA_PATH: &str = ${JSON.stringify(dataPath)};
 
-/// The network this build belongs to, \`staging\` or \`production\`: its custody service's folder and
+/// The network this build belongs to, \`development\`, \`staging\` or \`production\`: its custody service's folder and
 /// the names of its keys in the secret store.
 pub const NETWORK: &str = ${JSON.stringify(network)};
 
