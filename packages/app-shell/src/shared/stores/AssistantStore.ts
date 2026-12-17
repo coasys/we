@@ -65,6 +65,7 @@ import {
   type Choice,
   type FlowSummary,
   type ModelDefinition,
+  type PageLook,
   type Pointed,
   type PointTarget,
   type RecordChange,
@@ -104,6 +105,7 @@ import {
   updateReply,
 } from '../assistant/assistantConversation';
 import type { AssistantTrace, ReplyRecorder, TracedSpace } from '../assistant/assistantTrace';
+import type { PageReading } from '../assistant/pageReading';
 import type { LayoutEditing } from '../assistant/screenActions';
 import { describeUndo, type ReplyChange, undoChanges } from '../assistant/undo';
 import type { Operations } from '../invokeOperation';
@@ -174,6 +176,8 @@ export interface AssistantChoice {
 /** Whether a reply can be taken back: it changed something, and has not been yet. */
 export type UndoState = 'available' | 'undone';
 
+/** How long a page is given to draw a change and read its records before it is looked at. */
+const LOOK_SETTLE_MS = 1200;
 /** How long a reply's `point_at` waits for the spotlight to say whether it found the part. */
 const POINT_WAIT_MS = 2500;
 
@@ -249,6 +253,11 @@ export interface AssistantStore {
   pointingFound: (found: boolean) => void;
   /** Put the spotlight out. */
   dismissPointing: () => void;
+  /**
+   * Lend the reading of the page as it is drawn, which only what draws it can do. Returns the
+   * disposer. Without one the assistant is not offered `look_at_page`.
+   */
+  providePageReader: (read: () => PageReading | null) => () => void;
   /** Options the running reply is waiting on the person to pick from, or null. */
   pendingChoice: Accessor<AssistantChoice | null>;
   /** Show an option while the person considers it — a theme on the whole screen — or stop (null). */
@@ -356,6 +365,8 @@ export interface AssistantStoreDeps {
   ui?: UiToolsetOptions;
   /** The host's parts the assistant may point at by name, as they are at each reply — `point_at`. Absent: only layout nodes. */
   pointTargets?: () => PointTarget[];
+  /** Where in the space the page on screen is, and going to another — what `look_at_page` is told. */
+  page?: { path: () => string; go: (path: string) => void };
   /** The themes an option card may be — `offer_choices`. */
   themes?: () => ThemeOption[];
   /** Wear a theme while the person considers it, or go back to what was worn (null). */
@@ -791,6 +802,20 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     });
   }
 
+  let pageReader: (() => PageReading | null) | undefined;
+
+  /** The page in words, once what was just changed has had time to draw and read its records. */
+  async function look(path?: string): Promise<PageLook> {
+    const page = deps.page;
+    if (path && page && path !== untrack(page.path)) page.go(path);
+    await new Promise<void>((resolve) => {
+      timers.setTimeout(() => resolve(), LOOK_SETTLE_MS);
+    });
+    const reading = pageReader?.();
+    if (!reading) throw new Error('No page of the space is on their screen to look at.');
+    return { path: page ? untrack(page.path) : '/', ...reading };
+  }
+
   /** Options in front of the person, in the conversation that offers them. */
   function offerChoices(chat: string, at: string, question: string, choices: Choice[]): Promise<number | null> {
     picks.get(chat)?.(null);
@@ -1039,6 +1064,9 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
         ...(share ? { share: whileHere(share, away) } : {}),
         ...(ui ? { ui } : {}),
         ...(ds && deps.library ? { library: whileHere(deps.library, away) } : {}),
+        ...(pageReader
+          ? { look: { look: (path?: string) => (away() ? Promise.reject(new Error(AWAY)) : look(path)) } }
+          : {}),
         point: {
           targets: untrack(() => deps.pointTargets?.() ?? []),
           ...(ds && templateRecordId
@@ -1293,6 +1321,12 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     dismissPointing: () => {
       pointed?.(true);
       setPointing(null);
+    },
+    providePageReader: (read) => {
+      pageReader = read;
+      return () => {
+        if (pageReader === read) pageReader = undefined;
+      };
     },
     pendingChoice: () => asks()[inView()]?.choice ?? null,
     previewChoice: (index) => {

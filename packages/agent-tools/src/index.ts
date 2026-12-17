@@ -30,6 +30,7 @@ export * from './records/template/templateSession';
 export * from './records/template/templateToolset';
 export * from './records/theme/themeToolset';
 export * from './session/choices';
+export * from './session/look';
 export * from './session/point';
 export * from './session/show';
 export * from './session/ui';

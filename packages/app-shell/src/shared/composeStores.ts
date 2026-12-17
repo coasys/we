@@ -629,10 +629,13 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     may: (datasetId, action, record) => policyStore.may(datasetId, action, record),
     openRecordRef: (ref) => void spaceStore.openRecordRef(ref),
     createTheme: async ({ name, icon, from }) => {
+      // An example's look by the id it is listed under, or a theme here.
+      const example = from?.includes('/') ? await library.exampleTheme(from) : undefined;
+      if (from?.includes('/') && !example) throw new Error(`There is no theme ${from} in the examples.`);
       const id = await themeStore.createTheme(
         name,
         icon ?? 'paint-bucket',
-        from ?? themeStore.currentThemeId(),
+        example ? { overrides: example.overrides } : (from ?? themeStore.currentThemeId()),
         'space',
       );
       if (id) await setSpaceTheme(id);
@@ -640,6 +643,10 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     },
     ui: assistantScreenActions({ shellStore, editorStore, spaceStore, layout: layoutEditing }),
     pointTargets: () => assistantPointTargets(),
+    page: {
+      path: () => `/${routeStore.templateSegments().join('/')}`,
+      go: (path) => routeStore.navigate(`~/${path.replace(/^[~/]+/, '')}`),
+    },
     layoutEditing,
     library,
     // The ones a person picks from in the rail's picker, and the space's own: what a card can be.

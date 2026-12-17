@@ -33,6 +33,7 @@ import { themeToolset } from '../records/theme/themeToolset';
 import { type ChoiceLayoutHost, type ChoicesToolsetOptions, createChoicesToolset } from '../session/choices';
 import { createDocsToolset } from '../session/docs';
 import { createLibraryToolset, type LibraryHost } from '../session/library';
+import { createLookToolset, type LookToolsetOptions } from '../session/look';
 import { createPointToolset, type PointToolsetOptions } from '../session/point';
 import { createUiToolset, type UiToolsetOptions } from '../session/ui';
 import { createUndoToolset, type UndoToolsetOptions } from '../session/undo';
@@ -100,6 +101,8 @@ export interface AssistantToolsetOptions {
   themes?: ThemeCreateOptions;
   /** What the assistant may do on the person's screen (`ui_invoke`). Absent: not offered. */
   ui?: UiToolsetOptions;
+  /** Reading the page as it is drawn (`look_at_page`). Absent, or in no space: not offered. */
+  look?: LookToolsetOptions;
   /** Lighting up part of the screen (`point_at`). Absent: not offered. */
   point?: PointToolsetOptions;
   /**
@@ -168,6 +171,7 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
   if (may.policy && options.policy) toolsets.push(createPolicyToolset(options.policy));
   if (options.share) toolsets.push(createShareToolset(options.share));
   if (options.ui) toolsets.push(createUiToolset(options.ui));
+  if (options.look && options.data) toolsets.push(createLookToolset(options.look));
   if (options.point) toolsets.push(createPointToolset(options.point));
   if (options.choices)
     toolsets.push(
@@ -280,12 +284,20 @@ export function assistantSystemPrompt(space: AssistantSpace | undefined, where: 
         'light it up with `point_at` rather than describing the screen, and leave the pressing to them. Press it ' +
         'for them with `ui_invoke` only when they ask you to do it ("open my settings", "switch to editing").',
       '- After adding a view or a part of the layout, point at it so they see where it went.',
+      '- After changing the layout or the look, and before saying it is done, look at the page with `look_at_page`. ' +
+        'Put right what it names, and anything that reads badly in what is there, then look once more. Never tell ' +
+        'the person you could not see the result.',
+      '- Make a page somebody would be glad to open. Space around it (padding on the page, gaps between sections), ' +
+        'one clear heading, what matters most first. A form stays behind a button until it is wanted. A list that ' +
+        'can be empty says what will go there and has the button that adds the first one. Words people read are ' +
+        'words, never the name of a kind of record ("Add a book", not "New ReadBook").',
       '- When the choice is theirs and easier to see than describe — a look, one of a few layouts — put two to four ' +
         'options in front of them with `offer_choices` rather than listing them in words.',
       '- When they ask to undo what you just did, use `undo_last_change`, then say what was put back.',
       '- Before making a part of the layout, a view or a look from nothing, look in their library, the ' +
-        'marketplace and the examples with `find_building_blocks`: theirs first, then the marketplace, then the ' +
-        'examples, and make one only when nothing fits. When they want a whole new kind of space — a journal, a ' +
+        'marketplace, the features here and the examples with `find_building_blocks`: theirs first, then whichever ' +
+        'fits best, and make one only when nothing does. Search by what it does ("sign-up list", "progress", ' +
+        '"booking"), not by what this space is about. When they want a whole new kind of space — a journal, a ' +
         'declaration, a social space — look for an example like it with `find_examples` and read its note with ' +
         '`read_example` before designing. Offer what fits as cards, each with `from` saying where it is from; a ' +
         'part goes on a layout card whose patch inserts the node `use_part` gives. A kind of record, flow or rules ' +
@@ -317,7 +329,11 @@ export function assistantSystemPrompt(space: AssistantSpace | undefined, where: 
         : '',
       space.isNew
         ? '- The space is brand new and nearly empty. The first thing said is likely what it is for: build a first ' +
-          'version of it straight away, small and working, then improve it as they react.'
+          'version of it straight away, small and working, then improve it as they react. Give it a look that suits it ' +
+          'too (`theme_create`, from a theme `find_building_blocks` lists under kind theme), since a new space wears ' +
+          'the app’s own. Where a page would open empty, put in two or three example records of the kinds you ' +
+          'made, plainly examples, so they can see it working, and say they can be deleted. Never invent a vote, a ' +
+          'gift or a booking for a real person.'
         : '',
       cannot.length
         ? `- This person may not ${cannot.join(', or ')} here: that is for the space's admins. Say so if asked, and help with what they can do.`

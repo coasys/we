@@ -2027,6 +2027,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     runAction: WIRING,
     pointing: WIRING,
     pointingFound: WIRING,
+    providePageReader: WIRING,
     dismissPointing: WIRING,
     pendingChoice: WIRING,
     previewChoice: WIRING,

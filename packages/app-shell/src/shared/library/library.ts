@@ -319,6 +319,15 @@ export function createLibrary(deps: LibraryDeps) {
       return (row && decodeTemplateFile<TemplateSchema>(row.schema)) || undefined;
     },
 
+    /** An example's look, by the id the examples list it under. */
+    async exampleTheme(id: string) {
+      const at = splitPieceId(id);
+      if (!at?.piece.startsWith('theme:')) return undefined;
+      const bundle = (await exampleOf(at.example))?.bundle;
+      const themes = [...(bundle?.theme ? [bundle.theme] : []), ...(bundle?.themes ?? [])];
+      return themes.find((t) => t.id === at.piece.slice('theme:'.length));
+    },
+
     /** A kept kind of record, flow or set of rules, by its listing's id. */
     async readKept(id: string, source: BlockSource): Promise<KeptThing | undefined> {
       if (source === 'examples') {

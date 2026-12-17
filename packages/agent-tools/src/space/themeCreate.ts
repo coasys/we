@@ -26,7 +26,8 @@ export function createThemeCreateToolset(options: ThemeCreateOptions): SessionTo
         name: THEME_CREATE,
         description:
           'Make a new theme for this space and make it the space’s look, starting from the theme on screen or ' +
-          `from \`from\`, a theme’s id. Answers the new theme’s id: then read it with ${THEME_READ} and change ` +
+          `from \`from\`: a theme’s id here, or an example’s theme as find_building_blocks lists it ` +
+          `("field-notes/theme:paper"). Answers the new theme’s id: then read it with ${THEME_READ} and change ` +
           `its colours, type and shape with ${THEME_UPDATE}. Make one when the person wants a look of the space’s ` +
           'own; change the space’s existing theme when it already has one.',
         parameters: {
