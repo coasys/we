@@ -238,6 +238,8 @@ const SOLID_TESTS = [
   'tests/spaceStatusVisibility.test.tsx',
   // WE's space panel through the real renderer: tiles, Back, and the old tab names.
   'tests/spaceHub.test.tsx',
+  // A space's rules through the real renderer: groups, the removal question, the builder's preview.
+  'tests/spaceRules.test.tsx',
 ];
 
 export default defineConfig({

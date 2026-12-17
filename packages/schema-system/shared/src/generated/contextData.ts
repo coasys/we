@@ -5059,6 +5059,7 @@ export const contextData: ContextData = {
     'PanelLane',
     'PanelSlot',
     'PartFrame',
+    'SpacePanel',
     'TemplateCard',
     'TemplatePanelBody',
     'TemplateRecordPreview',
