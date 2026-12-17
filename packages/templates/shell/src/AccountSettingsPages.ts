@@ -13,6 +13,7 @@ import type { SchemaNode } from '@we/schema-shared';
 import { comingSoon, confirmModal } from '@we/template-kit';
 
 import { accountSettings } from './AccountSettings.schema.ts';
+import { cloudUsageCard, peopleCard, signupsCard } from './CloudSettingsPages.ts';
 import { hostCredits, hostSection } from './HostSettings.schema.ts';
 import {
   addDeviceButton,
@@ -400,6 +401,47 @@ export const devicesPage: SchemaNode = {
       children: [{ type: 'Row', children: [addDeviceButton] }],
     }),
     comingSoon({
+      available: { $: 'weApp.devices.canAddCloudDevice' },
+      icon: 'cloud',
+      title: 'Add a cloud device',
+      description:
+        'Keep a copy of your identity on Coasys cloud, or on a host you name. Leave the address empty for Coasys cloud.',
+      preview: [actions('Add a cloud device')],
+      children: [
+        {
+          type: 'Column',
+          props: { gap: '200' },
+          $localState: { cloudAddress: { type: 'string', initial: '' } },
+          children: [
+            {
+              type: 'we-input',
+              props: {
+                placeholder: 'Host address (optional)',
+                value: { $: 'local.cloudAddress' },
+                onInput: { $setLocal: 'cloudAddress', value: { $: 'event.detail' } },
+              },
+            },
+            {
+              type: 'Row',
+              children: [
+                {
+                  type: 'we-button',
+                  props: {
+                    size: 'sm',
+                    loading: { $: 'weApp.keys.busy' },
+                    disabled: { $: 'weApp.keys.busy' },
+                    onClick: { $invoke: 'weApp.devices.addCloudDevice', args: [{ $: 'local.cloudAddress' }] },
+                  },
+                  children: ['Add a cloud device'],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+    cloudUsageCard,
+    comingSoon({
       // The backend's `switchDevice` and a host that keeps the account's servers.
       available: { $: 'weApp.devices.canSwitch' },
       icon: 'arrows-left-right',
@@ -425,6 +467,8 @@ export function thisDevicePage(advanced: SchemaNode[]): SchemaNode {
       },
       heading('This device', "Settings for the computer or host you're using now."),
       hostSection,
+      signupsCard,
+      peopleCard,
       accountSettings,
       /*
         In view rather than under Advanced: the executor on this device runs it, and connecting an

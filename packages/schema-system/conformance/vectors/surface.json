@@ -3214,6 +3214,10 @@
       "group": "devices",
       "kind": "state"
     },
+    "deviceStore.canAddCloudDevice": {
+      "group": "devices",
+      "kind": "state"
+    },
     "deviceStore.canShowCode": {
       "group": "devices",
       "kind": "state"
@@ -3274,6 +3278,10 @@
       "kind": "action"
     },
     "deviceStore.addBot": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.addCloudDevice": {
       "group": "devices",
       "kind": "action"
     },
@@ -3398,6 +3406,106 @@
       "kind": "action"
     },
     "deviceStore.removeServer": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "hostStore.canViewHost": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.isCoasysCloud": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.usage": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.held": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.error": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.notice": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.busy": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.openHost": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "hostStore.leave": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "hostStore.exportData": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "hostStore.importData": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "hostStore.canOperate": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.policy": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.choiceNeeded": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.choiceNeededText": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.signupOptions": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.invites": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.people": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.newInvite": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.operatorError": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.operatorBusy": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "hostStore.setSignup": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "hostStore.createInvite": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "hostStore.revokeInvite": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "hostStore.removePerson": {
       "group": "devices",
       "kind": "action"
     },

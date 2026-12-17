@@ -7,6 +7,7 @@ import type { ClockStore } from './ClockStore';
 import type { DatasetStore } from './DatasetStore';
 import type { DeviceStore } from './DeviceStore';
 import type { EditorStore } from './EditorStore';
+import type { HostStore } from './HostStore';
 import type { IdentityStore } from './IdentityStore';
 import type { InterpretationStore } from './InterpretationStore';
 import type { LayoutStore } from './LayoutStore';
@@ -84,6 +85,7 @@ export interface Stores extends RendererStores {
   workflowStore: WorkflowStore;
   identityStore: IdentityStore;
   deviceStore: DeviceStore;
+  hostStore: HostStore;
   record?: RecordActions;
   /** Neutral identity — the current agent (templates read `$me.did`). Backed by `sessionStore.me`;
    *  typed `unknown` so the seam stays backend-agnostic. Host-specific: not part of the data contract. */

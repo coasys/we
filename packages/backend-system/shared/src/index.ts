@@ -420,6 +420,7 @@ export type { ShapeInput, ShapeStore, StoredShape } from './shapes';
 export { shapeNamespace } from './shapes';
 export type { PersonPort } from './persons';
 export type {
+  CloudHost,
   CustodyDeviceView,
   DeviceKeyView,
   DeviceNameView,
@@ -441,6 +442,22 @@ export type {
   ServingSessionEnded,
   ServingView,
 } from './identity';
+export { isNotAdmitted } from './host';
+export type {
+  HostImportView,
+  HostInfoView,
+  HostInviteCreated,
+  HostInviteView,
+  HostLeaveView,
+  HostPolicyPatch,
+  HostPolicyView,
+  HostPort,
+  HostSignup,
+  HostTenantView,
+  OperatorHostPort,
+  TenantHostPort,
+  TenantUsageView,
+} from './host';
 export type { TranscriptionRecord, TranscriptionPort, TranscriptionSetup, TranscriptionStream } from './transcription';
 export type {
   InterpretationPort,
