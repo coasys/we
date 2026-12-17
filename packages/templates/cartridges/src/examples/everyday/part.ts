@@ -5,7 +5,7 @@
  * library card draws it with are picked out of the sample by those same queries, so a block and its
  * example cannot drift apart.
  */
-import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import { sampleDate, type SchemaNode, type TemplateSchema } from '@we/schema-shared';
 
 import { records } from './model.ts';
 import { col } from './ui.ts';
@@ -33,7 +33,7 @@ export interface Block {
 /** The block as a node a page places. */
 export const place = (block: Block, props: Record<string, unknown> = {}): SchemaNode => ({
   ...col({ width: '100%', ...block.props, ...props }, ...block.body),
-  ...(block.queries ? { $queries: block.queries as SchemaNode['$queries'] } : {}),
+  ...(block.queries ? { $queries: block.queries } : {}),
   ...(block.state ? { $localState: block.state } : {}),
 });
 
@@ -49,7 +49,7 @@ const rowOf = (id: string, include: Record<string, unknown> = {}): Row => {
     author: record.author,
     createdAt: record.createdAt,
     ...record.fields,
-    ...Object.fromEntries(relations),
+    ...(Object.fromEntries(relations) as Row),
   };
 };
 
@@ -62,9 +62,12 @@ function sampleOf({ entity, where = {}, order, include, limit = 40 }: Query): Ro
     )
     .map((r) => rowOf(r.id, include));
   const [field, direction] = Object.entries(order ?? {})[0] ?? [];
-  // Dates in the sample are written relative to today and are added in order, so only numbers are sorted here.
-  if (field && rows.every((r) => typeof r[field] === 'number'))
-    rows.sort((a, b) => (direction === 'desc' ? -1 : 1) * (Number(a[field]) - Number(b[field])));
+  if (field) {
+    // A date here is relative to today, and only in order once it is worked out.
+    const at = (row: Row) =>
+      (typeof row[field] === 'string' ? (sampleDate(row[field]) ?? row[field]) : row[field]) as string | number;
+    rows.sort((a, b) => (direction === 'desc' ? -1 : 1) * (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0));
+  }
   return rows.slice(0, limit);
 }
 

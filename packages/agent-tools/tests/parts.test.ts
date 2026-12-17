@@ -107,6 +107,7 @@ describe('lifting a part', () => {
     expect(drawn.$localState.ideas).toEqual({ type: 'array', initial: [{ title: 'Kindred' }] });
     // Read as a query's is: an empty state that waits for `ideasLoaded` shows the examples.
     expect(drawn.$localState.ideasLoaded).toEqual({ type: 'boolean', initial: true });
+    expect(drawn.$localState.ideasStatus).toEqual({ type: 'object', initial: { state: 'ready' } });
   });
 
   it('asks a space for nothing when drawn from its samples alone, at any depth, and leaves the part as it was', () => {
@@ -123,6 +124,7 @@ describe('lifting a part', () => {
           open: { type: 'boolean' },
           votes: { type: 'array', initial: [] },
           votesLoaded: { type: 'boolean', initial: true },
+          votesStatus: { type: 'object', initial: { state: 'ready' } },
         },
       },
     ]);
