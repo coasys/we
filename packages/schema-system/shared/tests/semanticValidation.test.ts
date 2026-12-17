@@ -291,6 +291,17 @@ describe('unknown prop', () => {
     expect(result.errors).toHaveLength(0);
   });
 
+  it('passes an ARIA attribute and a role on anything, as it does a data attribute', () => {
+    const result = validateSemantic(
+      { type: 'Row', props: { role: 'button', 'aria-current': 'page', 'aria-label': 'Back', 'data-we-handle': '' } },
+      ctx(),
+    );
+    expect(result.errors).toHaveLength(0);
+    // Only those: a near-miss of one is still a word nobody reads.
+    const typo = validateSemantic({ type: 'Row', props: { arialabel: 'Back' } }, ctx());
+    expect(typo.errors.map((e) => e.message).join('\n')).toContain('Unknown prop "arialabel"');
+  });
+
   it('passes for valid DS prop on DesignSystemElement', () => {
     const result = validateSemantic({ type: 'we-button', props: { bg: 'accent-500', gap: '300' } }, ctx());
     expect(result.errors).toHaveLength(0);

@@ -2308,6 +2308,13 @@ function checkProps(
       rather than a design.
     */
     if (propName.startsWith('data-')) continue;
+    /*
+      So is an ARIA attribute, and `role` with them: the renderer sets `aria-*` as an attribute for the
+      reason it sets `data-*` as one (`SchemaRenderer.tsx`), and a row a person can press needs to say
+      it is a button and which entry is current. Refused, an author had to reach for a `we-button`
+      to say so, whatever the row was meant to look like.
+    */
+    if (propName.startsWith('aria-') || propName === 'role') continue;
 
     // Check if prop is known
     if (knownProps && !knownProps.has(propName)) {
