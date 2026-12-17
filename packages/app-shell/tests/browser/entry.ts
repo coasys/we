@@ -2118,7 +2118,7 @@ const creditsHost = {
  * as a test sets it up (`creditsProbeRefuse`), and `creditsProbeCredit` moves the balance the way the
  * executor's `hosting-user-info-changed` does.
  */
-function creditsGateProbe(settings = false): void {
+function creditsGateProbe(settings = false, guest = false): void {
   const host = document.getElementById('mount') as HTMLElement;
   host.innerHTML = '';
   // From Settings, a person with credits in hand: the host does not ask, the person does.
@@ -2164,6 +2164,7 @@ function creditsGateProbe(settings = false): void {
     creditGate: account.view,
     topUp: account.topUp,
     hosted: () => true,
+    isGuest: guest,
     billing: account.billing,
     addCredits: account.open,
     dismissCreditGate: account.dismiss,

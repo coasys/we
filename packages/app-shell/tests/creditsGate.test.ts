@@ -3,6 +3,7 @@
  * above every dialog, with nothing in the app able to replace it, remove it or open the name prompt
  * over it. What it says is data (`CreditsGate.schema.ts`), so the words are read from the schema.
  */
+import { GUEST_LOGOUT_FLAG, guestLogoutQuestion, logOutOrAskGuest } from '@we/template-kit';
 import { creditsGate, namePrompt } from '@we/template-shell';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -75,13 +76,18 @@ describe('the credits gate schema', () => {
     expect(text).toContain('Wallet address');
   });
 
-  it('lets a person the host stops sign out, and offers it only then', () => {
+  it('lets a person the host stops sign out, asks a guest first, and offers it only then', () => {
     const json = JSON.stringify(creditsGate);
-    const signOut = json.indexOf('"$invoke":"weApp.session.logout"');
+    const signOut = json.indexOf('"children":["Sign out"]');
     expect(signOut).toBeGreaterThan(-1);
     // The button sits in the branch the host's own gate opens (`required`), not in the one Settings opens.
-    const branch = json.lastIndexOf('"condition"', signOut);
-    expect(json.slice(branch, signOut)).toContain('"$":"weApp.chrome.creditGate.required"');
+    const branch = json.lastIndexOf('"$":"weApp.chrome.creditGate.required"', signOut);
+    expect(branch).toBeGreaterThan(-1);
+    const button = json.slice(branch, signOut);
+    // A guest is asked before signing out ends their account; anyone else signs out at once.
+    expect(button).toContain(JSON.stringify(logOutOrAskGuest));
+    expect(json).toContain(JSON.stringify(guestLogoutQuestion));
+    expect(json).toContain(`"${GUEST_LOGOUT_FLAG}":{"type":"boolean","initial":false}`);
   });
 
   it('never uses the words the copy rules rule out', () => {

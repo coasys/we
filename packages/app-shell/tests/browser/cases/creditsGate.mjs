@@ -52,5 +52,17 @@ export async function check({ call, count, click, screenshot }) {
   if (await showing('Add credits to start')) problems.push('the screen stayed up after credits arrived');
   await screenshot?.('credits-after');
 
+  // A guest is asked before signing out ends their account, as in Settings.
+  await call('creditsGateProbe', false, true);
+  await settle();
+  await click('we-button:has-text("Sign out")');
+  await settle();
+  if (!(await showing('Sign out of this guest account?'))) problems.push('a guest was not asked before signing out');
+  if ((await call('creditsProbeAsked')).signedOut !== 0) problems.push('a guest was signed out before saying yes');
+  await screenshot?.('credits-guest-sign-out');
+  await click('we-button:has-text("Sign out anyway")');
+  await settle();
+  if ((await call('creditsProbeAsked')).signedOut !== 1) problems.push('"Sign out anyway" did not sign the guest out');
+
   return problems;
 }

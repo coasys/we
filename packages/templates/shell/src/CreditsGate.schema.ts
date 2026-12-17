@@ -1,5 +1,5 @@
 import type { SchemaNode } from '@we/schema-shared';
-import { field } from '@we/template-kit';
+import { field, GUEST_LOGOUT_FLAG, guestLogoutQuestion, logOutOrAskGuest } from '@we/template-kit';
 
 /** The amount, labelled with the host's unit ("Amount (HF)"), or plainly when the host names none. */
 function amountField(): SchemaNode {
@@ -36,7 +36,7 @@ function amountField(): SchemaNode {
  * ## Why it cannot be dismissed
  *
  * Nothing works without credits, so a close button would only lead to a screen of errors. The ways
- * out are to add credits, which closes it by itself, to choose another host, or to sign out.
+ * out are to add credits, which closes it by itself, to choose another host, or to sign out (a guest is asked first, as in Settings).
  *
  * ## Opened from Settings
  *
@@ -57,6 +57,7 @@ export const creditsGate: SchemaNode = {
         // Until the address is typed, the field shows the one the host has on record.
         gateWalletEdited: { type: 'boolean', initial: false },
         gateAmount: { type: 'string', initial: '10' },
+        [GUEST_LOGOUT_FLAG]: { type: 'boolean', initial: false },
       },
       children: [
         {
@@ -143,9 +144,11 @@ export const creditsGate: SchemaNode = {
                   children: [
                     {
                       type: 'we-button',
-                      props: { size: 'sm', variant: 'ghost', onClick: { $invoke: 'weApp.session.logout' } },
+                      // A guest is asked first, as everywhere else: signing out ends a guest account.
+                      props: { size: 'sm', variant: 'ghost', onClick: logOutOrAskGuest },
                       children: ['Sign out'],
                     },
+                    guestLogoutQuestion,
                   ],
                 },
               },

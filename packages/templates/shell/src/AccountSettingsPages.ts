@@ -10,7 +10,7 @@
  * card: the words are shown once, and restoring with them is on Devices (`restoreButton`).
  */
 import type { SchemaNode } from '@we/schema-shared';
-import { comingSoon, confirmModal } from '@we/template-kit';
+import { comingSoon, confirmModal, GUEST_LOGOUT_FLAG, guestLogoutQuestion, logOutOrAskGuest } from '@we/template-kit';
 
 import { accountSettings } from './AccountSettings.schema.ts';
 import { hostCredits, hostSection } from './HostSettings.schema.ts';
@@ -253,7 +253,7 @@ export const planPage: SchemaNode = {
 export const logOutAction: SchemaNode = {
   type: 'Column',
   $localState: {
-    confirmGuestLogout: { type: 'boolean', initial: false },
+    [GUEST_LOGOUT_FLAG]: { type: 'boolean', initial: false },
     confirmMasterLogout: { type: 'boolean', initial: false },
   },
   children: [
@@ -266,15 +266,9 @@ export const logOutAction: SchemaNode = {
         color: 'danger-text',
         onClick: {
           $if: {
-            condition: { $: 'weApp.session.isGuest' },
-            then: { $setLocal: 'confirmGuestLogout', value: true },
-            else: {
-              $if: {
-                condition: { $: 'weApp.devices.canRemoveMaster' },
-                then: { $setLocal: 'confirmMasterLogout', value: true },
-                else: { $invoke: 'weApp.session.logout' },
-              },
-            },
+            condition: { $: '!weApp.session.isGuest && weApp.devices.canRemoveMaster' },
+            then: { $setLocal: 'confirmMasterLogout', value: true },
+            else: logOutOrAskGuest,
           },
         },
       },
@@ -283,16 +277,7 @@ export const logOutAction: SchemaNode = {
         { type: 'we-text', children: ['Log out'] },
       ],
     },
-    confirmModal({
-      open: { $: 'local.confirmGuestLogout' },
-      close: { $setLocal: 'confirmGuestLogout', value: false },
-      title: 'Sign out of this guest account?',
-      body: 'This identity was created by the invite link you followed. It has no password and no other way back in, so signing out ends it for good — along with anything you have posted from it.',
-      detail: 'To keep it, stay signed in on this browser.',
-      confirmLabel: 'Sign out anyway',
-      cancelLabel: 'Stay signed in',
-      confirm: { $invoke: 'weApp.session.logout' },
-    }),
+    guestLogoutQuestion,
     confirmModal({
       open: { $: 'local.confirmMasterLogout' },
       close: { $setLocal: 'confirmMasterLogout', value: false },
