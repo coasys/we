@@ -873,13 +873,13 @@ describe('baseStore, a host reached by its address', () => {
     await until(() => store.stage() === 'connect');
     expect(store.canAddByAddress()).toBe(true);
     await store.useAddress();
-    expect(store.byAddressError()).toBe('Enter a host address.');
+    expect(store.hostByAddress().error).toBe('Enter a host address.');
     store.setByAddress('http://host.example');
-    expect(store.byAddressError()).toBe('');
+    expect(store.hostByAddress().error).toBe('');
     await store.useAddress();
-    expect(store.byAddressError()).toBe('Use an address that starts with https://.');
+    expect(store.hostByAddress().error).toBe('Use an address that starts with https://.');
     expect(added).toEqual([]);
-    expect(store.byAddressBusy()).toBe(false);
+    expect(store.hostByAddress().busy).toBe(false);
   });
 
   it('reads the index when the choice is up, says offline, and reads again on Try again', async () => {
@@ -929,9 +929,9 @@ describe('baseStore, a host reached by its address', () => {
     store.setSignInEmail('a@b.co');
     store.submitEmail();
     expect(store.hostedSignIn()?.step).toBe('password');
-    expect(store.passwordReady()).toBe(false);
+    expect(store.hostedSignIn()?.passwordReady).toBe(false);
     credential.set('password1');
-    expect(store.passwordReady()).toBe(true);
+    expect(store.hostedSignIn()?.passwordReady).toBe(true);
     await store.submitPassword();
     expect(sessions.read().session?.email).toBe('a@b.co');
     expect(handedOff.map((c) => c.id)).toEqual([ROW.id]);
@@ -968,9 +968,9 @@ describe('baseStore, a host reached by its address', () => {
     expect(store.hostedSignIn()?.step).toBe('create');
     credential.set('longenough');
     credential.setConfirmation('different1');
-    expect(store.passwordReady()).toBe(false);
+    expect(store.hostedSignIn()?.passwordReady).toBe(false);
     credential.setConfirmation('longenough');
-    expect(store.passwordReady()).toBe(true);
+    expect(store.hostedSignIn()?.passwordReady).toBe(true);
     await store.submitPassword();
     expect(sessions.read().session?.email).toBe('new@b.co');
     expect(handedOff).toHaveLength(1);
@@ -995,8 +995,8 @@ describe('baseStore, a host reached by its address', () => {
     const { store } = make(host());
     await until(() => store.stage() === 'connect');
     expect(store.hostedSignIn()).toBeNull();
-    expect(store.passwordReady()).toBe(false);
+    expect(store.hostedSignIn()?.passwordReady ?? false).toBe(false);
     await store.useAddress();
-    expect(store.byAddressError()).toBe('');
+    expect(store.hostByAddress().error).toBe('');
   });
 });

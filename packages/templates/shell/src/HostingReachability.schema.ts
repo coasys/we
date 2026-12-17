@@ -65,12 +65,14 @@ export const hostingReachabilityLocalState = {
   hostingHelpCheck: { type: 'boolean' as const, initial: false },
   hostingHelpEmail: { type: 'boolean' as const, initial: false },
   hostingHelpListing: { type: 'boolean' as const, initial: false },
+  /** The setup instructions made it onto the clipboard; the template's own "Copied" tick. */
+  hostingCopied: { type: 'boolean' as const, initial: false },
 };
 
 const statusAlert = (tone: 'success' | 'danger'): SchemaNode => ({
   type: 'we-alert',
   props: { tone },
-  children: [{ type: 'we-text', children: [value('hostingReachabilityStatus')] }],
+  children: [{ type: 'we-text', children: [value('hostingReachability.status')] }],
 });
 
 /** Direct HTTPS is configured here; a managed tunnel is the secondary alternative. */
@@ -85,7 +87,7 @@ const reachHelp = disclosure('No certificate? Use a tunnel', 'hostingHelpReach',
   hint('Keep the local unencrypted connection private. Never expose administrator, custody or Holochain admin ports.'),
 ]);
 
-const serverValue = (field: string): ExpressionToken => value(`hostingServerFields.${field}`);
+const serverValue = (field: string): ExpressionToken => value(`hostingServer.fields.${field}`);
 const serverField = (label: string, field: string, type = 'text', placeholder = ''): SchemaNode => ({
   type: 'we-form-field',
   props: { label },
@@ -96,8 +98,12 @@ const serverField = (label: string, field: string, type = 'text', placeholder = 
         type,
         placeholder,
         value: serverValue(field),
-        disabled: value('hostingServerBusy'),
-        onInput: { $invoke: 'weApp.runtime.hostingServerSet', args: [field, { $: 'event.detail' }] },
+        disabled: value('hostingServer.busy'),
+        onInput: [
+          { $invoke: 'weApp.runtime.hostingServerSet', args: [field, { $: 'event.detail' }] },
+          // New settings change the instructions: the "Copied" tick no longer stands.
+          { $setLocal: 'hostingCopied', value: false },
+        ],
       },
     },
   ],
@@ -107,25 +113,28 @@ const serverToggle = (label: string, field: string): SchemaNode => ({
   props: {
     label,
     checked: serverValue(field),
-    disabled: value('hostingServerBusy'),
-    onChange: { $invoke: 'weApp.runtime.hostingServerSet', args: [field, { $: 'event.detail' }] },
+    disabled: value('hostingServer.busy'),
+    onChange: [
+      { $invoke: 'weApp.runtime.hostingServerSet', args: [field, { $: 'event.detail' }] },
+      { $setLocal: 'hostingCopied', value: false },
+    ],
   },
   children: [label],
 });
 const chooseServerFile = (label: string, kind: string): SchemaNode =>
-  when('weApp.runtime.hostingCanChooseServerFile', {
+  when('weApp.runtime.hostingServer.can.chooseFile', {
     type: 'we-button',
     props: {
       variant: 'soft',
       size: 'sm',
       alignSelf: 'start',
-      disabled: value('hostingServerBusy'),
+      disabled: value('hostingServer.busy'),
       onClick: { $invoke: 'weApp.runtime.hostingChooseServerFile', args: [kind] },
     },
     children: [label],
   });
 const serverSettings = when(
-  'weApp.runtime.canConfigureHostingServer',
+  'weApp.runtime.hostingServer.can.configure',
   stack(
     [
       subsection('HTTPS certificate', [
@@ -134,7 +143,7 @@ const serverSettings = when(
         ),
         serverToggle('Use certificate files on this computer', 'tlsEnabled'),
         when(
-          'weApp.runtime.hostingServerFields.tlsEnabled',
+          'weApp.runtime.hostingServer.fields.tlsEnabled',
           stack([
             serverField('TLS certificate file', 'tlsCertPath', 'text', '/path/to/fullchain.pem'),
             chooseServerFile('Choose certificate file', 'cert'),
@@ -153,12 +162,12 @@ const serverSettings = when(
         ),
         serverToggle('Send verification emails', 'smtpEnabled'),
         when(
-          'weApp.runtime.hostingServerFields.smtpEnabled',
+          'weApp.runtime.hostingServer.fields.smtpEnabled',
           stack([
             serverField('SMTP host', 'smtpHost', 'text', 'smtp.example.com'),
             serverField('SMTP port', 'smtpPort', 'number', '587'),
             serverField('SMTP username', 'smtpUser'),
-            when('weApp.runtime.hostingCanSaveSmtpPassword', {
+            when('weApp.runtime.hostingServer.can.saveSmtpPassword', {
               type: 'we-form-field',
               props: {
                 label: 'SMTP password',
@@ -167,7 +176,7 @@ const serverSettings = when(
               children: [{ type: 'CredentialField', props: { purpose: 'hosting-smtp', placeholder: 'SMTP password' } }],
             }),
             when(
-              '!weApp.runtime.hostingCanSaveSmtpPassword',
+              '!weApp.runtime.hostingServer.can.saveSmtpPassword',
               stack([
                 serverField('SMTP password file', 'smtpPasswordFile', 'text', '/path/to/private-password-file'),
                 chooseServerFile('Choose password file', 'smtp-password'),
@@ -185,20 +194,20 @@ const serverSettings = when(
         props: {
           variant: 'soft',
           alignSelf: 'start',
-          loading: value('hostingServerBusy'),
-          disabled: value('hostingServerBusy'),
+          loading: value('hostingServer.busy'),
+          disabled: value('hostingServer.busy'),
           onClick: { $invoke: 'weApp.runtime.hostingSaveServerSettings' },
         },
         children: ['Save connection settings'],
       },
-      when('weApp.runtime.hostingServerStatus', hint(value('hostingServerStatus'))),
-      when('weApp.runtime.hostingServerError', {
+      when('weApp.runtime.hostingServer.status', hint(value('hostingServer.status'))),
+      when('weApp.runtime.hostingServer.error', {
         type: 'we-alert',
         props: { tone: 'danger' },
-        children: [body(value('hostingServerError'))],
+        children: [body(value('hostingServer.error'))],
       }),
       when(
-        'weApp.runtime.hostingServerRestartPending',
+        'weApp.runtime.hostingServer.restartPending',
         stack([
           hint(
             'Saved settings apply the next time this node starts. Restart now, then the public address will be checked again automatically.',
@@ -208,13 +217,13 @@ const serverSettings = when(
             props: {
               variant: 'solid',
               alignSelf: 'start',
-              loading: value('hostingServerBusy'),
+              loading: value('hostingServer.busy'),
               disabled: {
-                $: '!weApp.runtime.hostingCanRestartServer || weApp.runtime.hostingServerBusy || !weApp.runtime.hostingPublicUrl',
+                $: '!weApp.runtime.hostingServer.can.restart || weApp.runtime.hostingServer.busy || !weApp.runtime.hostingReachability.publicUrl',
               },
               onClick: {
                 $invoke: 'weApp.runtime.hostingRestartServer',
-                args: [{ $: 'weApp.runtime.hostingPublicUrl' }],
+                args: [{ $: 'weApp.runtime.hostingReachability.publicUrl' }],
               },
             },
             children: ['Restart the node now'],
@@ -260,8 +269,8 @@ export const hostingReachabilityStep: SchemaNode = stack([
         props: {
           type: 'url',
           placeholder: 'https://host.example:12001',
-          value: { $: 'weApp.runtime.hostingPublicUrl' },
-          disabled: { $: 'weApp.runtime.hostingBusy' },
+          value: { $: 'weApp.runtime.hostingReachability.publicUrl' },
+          disabled: { $: 'weApp.runtime.hostingWizard.busy' },
           onInput: [{ $invoke: 'weApp.runtime.hostingPublicUrlChanged', args: [{ $: 'event.detail' }] }],
         },
       },
@@ -276,13 +285,13 @@ export const hostingReachabilityStep: SchemaNode = stack([
         type: 'we-button',
         props: {
           variant: 'solid',
-          loading: { $: "weApp.runtime.hostingReachabilityOutcome == 'checking'" },
+          loading: { $: "weApp.runtime.hostingReachability.outcome == 'checking'" },
           disabled: {
-            $: "weApp.runtime.hostingBusy || !weApp.runtime.hostingPublicUrl || weApp.runtime.hostingReachabilityVerified || weApp.runtime.hostingReachabilityOutcome == 'checking'",
+            $: "weApp.runtime.hostingWizard.busy || !weApp.runtime.hostingReachability.publicUrl || weApp.runtime.hostingReachability.verified || weApp.runtime.hostingReachability.outcome == 'checking'",
           },
           onClick: {
             $invoke: 'weApp.runtime.hostingVerifyReachability',
-            args: [{ $: 'weApp.runtime.hostingPublicUrl' }],
+            args: [{ $: 'weApp.runtime.hostingReachability.publicUrl' }],
           },
         },
         children: ['Verify HTTPS and WSS'],
@@ -291,16 +300,16 @@ export const hostingReachabilityStep: SchemaNode = stack([
   },
   stack(
     [
-      when("weApp.runtime.hostingReachabilityOutcome == 'success'", statusAlert('success')),
-      when("weApp.runtime.hostingReachabilityOutcome == 'failure'", statusAlert('danger')),
+      when("weApp.runtime.hostingReachability.outcome == 'success'", statusAlert('success')),
+      when("weApp.runtime.hostingReachability.outcome == 'failure'", statusAlert('danger')),
       when(
-        "weApp.runtime.hostingReachabilityOutcome != 'success' && weApp.runtime.hostingReachabilityOutcome != 'failure'",
-        hint(value('hostingReachabilityStatus')),
+        "weApp.runtime.hostingReachability.outcome != 'success' && weApp.runtime.hostingReachability.outcome != 'failure'",
+        hint(value('hostingReachability.status')),
       ),
     ],
     '200',
   ),
-  when('weApp.runtime.hostingReachabilityPrivate', hint('A private address can’t be published to the index.')),
+  when('weApp.runtime.hostingReachability.private', hint('A private address can’t be published to the index.')),
   {
     type: 'Row',
     props: { gap: '200', wrap: true, ay: 'center' },
@@ -313,12 +322,14 @@ export const hostingReachabilityStep: SchemaNode = stack([
           size: 'sm',
           onClick: {
             $invoke: 'weApp.runtime.hostingCopyAgentInstructions',
-            args: [{ $: 'weApp.runtime.hostingPublicUrl' }],
+            args: [{ $: 'weApp.runtime.hostingReachability.publicUrl' }],
+            // The action answers whether the instructions made it onto the clipboard.
+            onSuccess: [{ $if: { condition: { $: 'result' }, then: { $setLocal: 'hostingCopied', value: true } } }],
           },
         },
         children: [
           {
-            $: "weApp.runtime.hostingAgentInstructionsCopied ? 'Copied' : 'Copy setup instructions for your AI agent'",
+            $: "local.hostingCopied ? 'Copied' : 'Copy setup instructions for your AI agent'",
           },
         ],
       },

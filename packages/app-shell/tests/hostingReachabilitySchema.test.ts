@@ -7,8 +7,8 @@ describe('the reachability step', () => {
     const schema = JSON.stringify(hostingReachabilityStep);
     for (const phrase of [
       'hostingVerifyReachability',
-      'hostingReachabilityOutcome',
-      'hostingReachabilityPrivate',
+      'hostingReachability.outcome',
+      'hostingReachability.private',
       'Verify HTTPS and WSS',
       'private address can’t be published',
       'No certificate? Use a tunnel',

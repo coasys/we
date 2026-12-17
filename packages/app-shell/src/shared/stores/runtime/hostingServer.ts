@@ -23,23 +23,40 @@ import type { RuntimeStore } from '../RuntimeStore';
 /** The form, as the backend reads and writes it. */
 export type HostingServerFields = HostingServerSettings;
 
+/** The connection-settings editor, as the template reads it. */
+export interface HostingServerView {
+  /** The form fields, as typed. */
+  fields: HostingServerFields;
+  /** Where the last save, restart or resume check stands, in a sentence. */
+  status: string;
+  /** The last failure, in a sentence. */
+  error: string;
+  /** A settings call is in flight. */
+  busy: boolean;
+  /** The node has a config write waiting for the next start. */
+  restartPending: boolean;
+  /** What this host can do to the node's connection settings. */
+  can: {
+    /** The backend exposes its config file and server-settings mapping; desktop only. */
+    configure: boolean;
+    /** The host can open a file chooser for certificate, key and password-file paths. */
+    chooseFile: boolean;
+    /** The host can store an SMTP password to an owner-only file. */
+    saveSmtpPassword: boolean;
+    /** The host can restart the node. */
+    restart: boolean;
+  };
+}
+
 export type HostingServerMembers = Pick<
   RuntimeStore,
   | 'hostingCopyAgentInstructions'
   | 'hostingAgentInstructionsCopied'
-  | 'hostingServerFields'
+  | 'hostingServer'
   | 'hostingServerSet'
   | 'hostingChooseServerFile'
   | 'hostingSaveServerSettings'
   | 'hostingRestartServer'
-  | 'hostingServerBusy'
-  | 'hostingServerStatus'
-  | 'hostingServerError'
-  | 'hostingServerRestartPending'
-  | 'canConfigureHostingServer'
-  | 'hostingCanChooseServerFile'
-  | 'hostingCanSaveSmtpPassword'
-  | 'hostingCanRestartServer'
 >;
 
 export const DEFAULT_TLS_PORT = 12001;
@@ -353,6 +370,8 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
 
   return {
     hostingAgentInstructionsCopied: copied,
+    // Answers whether the instructions made it onto the clipboard: the "copied" tick is the
+    // template's own UI state, so the result comes back rather than a signal the store keeps.
     hostingCopyAgentInstructions: async (publicUrl) => {
       setCopied(false);
       setError('');
@@ -360,7 +379,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       const hosting = deps.runtime()?.hosting;
       if (!hosting?.setupGuide) {
         setError('This node offers no setup instructions.');
-        return;
+        return false;
       }
       const text = hosting.setupGuide({
         platform: deps.platformName,
@@ -372,11 +391,25 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       try {
         if (!(await deps.copyText?.(text))) throw new Error('Could not copy. Allow clipboard access and try again.');
         setCopied(true);
+        return true;
       } catch {
         setError('Could not copy. Allow clipboard access and try again.');
+        return false;
       }
     },
-    hostingServerFields: fields,
+    hostingServer: r.memo((): HostingServerView => ({
+      fields: fields(),
+      status: status(),
+      error: error(),
+      busy: busy(),
+      restartPending: restartPending(),
+      can: {
+        configure: canConfigure(),
+        chooseFile: canChoose(),
+        saveSmtpPassword: canSavePassword(),
+        restart: canRestart(),
+      },
+    })),
     hostingServerSet: (field, value) => {
       if (!Object.prototype.hasOwnProperty.call(DEFAULT_SERVER_FIELDS, field)) return;
       const next = { ...r.untrack(fields) };
@@ -396,14 +429,6 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       }),
     hostingSaveServerSettings: save,
     hostingRestartServer: restart,
-    hostingServerBusy: busy,
-    hostingServerStatus: status,
-    hostingServerError: error,
-    hostingServerRestartPending: restartPending,
-    canConfigureHostingServer: canConfigure,
-    hostingCanChooseServerFile: canChoose,
-    hostingCanSaveSmtpPassword: canSavePassword,
-    hostingCanRestartServer: canRestart,
     loadHostingServer: load,
   };
 }

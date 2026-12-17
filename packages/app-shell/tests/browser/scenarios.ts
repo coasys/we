@@ -4962,36 +4962,33 @@ const hostingSettings = (
     port: () => connectivityPort,
   });
   const runtimeStore = {
-    get hostingPublicUrl() {
-      return connectivity.hostingPublicUrl();
+    get hostingReachability() {
+      return {
+        publicUrl: connectivity.hostingReachability().publicUrl,
+        status: connectivity.hostingReachability().status,
+        verified: initial === 'dashboard' || connectivity.hostingReachability().verified,
+        private: connectivity.hostingReachability().private,
+        outcome: connectivity.hostingReachability().outcome,
+      };
     },
     hostingPublicUrlChanged: connectivity.hostingPublicUrlChanged,
     hostingVerifyReachability: connectivity.hostingVerifyReachability,
     hostingUpdateListingUrl: record('listing'),
-    get hostingReachabilityStatus() {
-      return connectivity.hostingReachabilityStatus();
-    },
-    get hostingReachabilityVerified() {
-      return initial === 'dashboard' || connectivity.hostingReachabilityVerified();
-    },
-    get hostingReachabilityPrivate() {
-      return connectivity.hostingReachabilityPrivate();
-    },
-    get hostingReachabilityOutcome() {
-      return connectivity.hostingReachabilityOutcome();
-    },
     canManageHosting: allowed,
-    get hostingBusy() {
-      return connectivity.hostingBusy();
-    },
     hostingError: failed ? 'Could not reach the hosting index. Check your connection and try again.' : '',
     hostingErrorStep: failed ? initial : '',
-    hostingStepErrors: failed
-      ? { [initial]: 'Could not reach the hosting index. Check your connection and try again.' }
-      : {},
-    hostingProgress: '',
-    get hostingWizardStep() {
-      return step();
+    get hostingWizard() {
+      return {
+        step: step(),
+        stepErrors: failed
+          ? { [initial]: 'Could not reach the hosting index. Check your connection and try again.' }
+          : {},
+        busy: connectivity.hostingWizard().busy,
+        progress: '',
+        blockReason: '',
+        blockDetails: '',
+        blockRemedy: '',
+      };
     },
     get hostingEnabled() {
       return step() !== 'off';
@@ -4999,8 +4996,10 @@ const hostingSettings = (
     get hostingFreeAccess() {
       return freeAccess();
     },
-    hostingAccountStage: accountStage,
-    hostingAccountEmail: accountStage === 'signed-out' ? '' : 'operator@example.org',
+    hostingAccount: {
+      stage: accountStage,
+      email: accountStage === 'signed-out' ? '' : 'operator@example.org',
+    },
     hostingSnapshot: {
       installedVersion: joined ? '0.5.0' : null,
       bundledVersion: '0.5.0',
@@ -5014,15 +5013,17 @@ const hostingSettings = (
     },
     hostingTerms:
       '# ADAM Executor Index — Beta Terms of Service\n\n**DRAFT — PENDING LEGAL REVIEW**\n\nThis software is provided as beta software for testing and evaluation purposes only.\n\n## No Warranty\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\n\n## Financial Risk\n\nHoloFuel held within this application is held in a beta environment and may be\nlost through software bugs, network issues, or other failures. You are strongly\nadvised to:\n\n- Keep balances small and limited to testing amounts\n- Move HoloFuel to a separate wallet regularly\n- Do not rely on balances shown in the application as an accurate record of\n  your holdings\n\nBy using this software you acknowledge and accept these risks.',
-    hostingRates: joined ? HOSTING_FIXTURE_RATES : [],
+    hostingRawRates: joined ? HOSTING_FIXTURE_RATES : [],
     hostingLedger: HOSTING_FIXTURE_LEDGER,
-    hostingRateRows: meteredRateRows(
-      joined ? HOSTING_FIXTURE_RATES : [],
-      meteredOperations(HOSTING_FIXTURE_MODELS),
-      LEDGER_UNIT,
-    ),
-    hostingUnmeteredRates: [],
-    hostingRatesUnsaved: !joined,
+    hostingRates: {
+      rows: meteredRateRows(
+        joined ? HOSTING_FIXTURE_RATES : [],
+        meteredOperations(HOSTING_FIXTURE_MODELS),
+        LEDGER_UNIT,
+      ),
+      unmetered: [],
+      unsaved: !joined,
+    },
     hostingEarnings: summarizeEarnings(
       joined ? HOSTING_FIXTURE_HISTORY : { entries: [], readable: '' },
       HOSTING_FIXTURE_USERS,
@@ -5042,7 +5043,7 @@ const hostingSettings = (
       setStep(on ? 'reachability' : 'account');
     },
     hostingWizardContinue: () => {
-      if (step() === 'reachability' && !connectivity.hostingReachabilityVerified()) return;
+      if (step() === 'reachability' && !connectivity.hostingReachability().verified) return;
       setStep(next());
     },
     hostingWizardEdit: (target: HostingStep) => setStep(target),
@@ -5133,13 +5134,13 @@ const hostingBlocked = (legacyRefusal = true): Scenario => {
   // The host normally unwraps accessors for the schema. Keep actions callable, state reactive.
   for (const key of [
     'canManageHosting',
-    'hostingBusy',
+    'hostingWizard',
+    'hostingReachability',
     'hostingEnabled',
-    'hostingBlockReason',
-    'hostingBlockDetails',
-    'hostingWizardStep',
-    'hostingStepErrors',
-    'hostingProgress',
+    'hostingAccount',
+    'hostingRates',
+    'hostingError',
+    'hostingErrorStep',
   ]) {
     Object.defineProperty(runtimeStore, key, {
       configurable: true,
@@ -5311,24 +5312,13 @@ const hostingServerSettings = (): Scenario => {
     timers: globalThis,
     now: Date.now,
     verify: source.hostingVerifyReachability as (url: string) => Promise<void>,
-    verified: () => source.hostingReachabilityVerified as boolean,
-    reachabilityStatus: () => source.hostingReachabilityStatus as string,
-    hostingBusy: () => source.hostingBusy as boolean,
+    verified: () => (source.hostingReachability as { verified: boolean }).verified,
+    reachabilityStatus: () => (source.hostingReachability as { status: string }).status,
+    hostingBusy: () => (source.hostingWizard as { busy: boolean }).busy,
     retry: { attempts: 2, delayMs: 1, busyWaitMs: 100 },
   });
   const runtimeStore = Object.defineProperties({}, Object.getOwnPropertyDescriptors(source)) as Record<string, unknown>;
-  const state = new Set([
-    'hostingAgentInstructionsCopied',
-    'hostingServerFields',
-    'hostingServerBusy',
-    'hostingServerStatus',
-    'hostingServerError',
-    'hostingServerRestartPending',
-    'canConfigureHostingServer',
-    'hostingCanChooseServerFile',
-    'hostingCanSaveSmtpPassword',
-    'hostingCanRestartServer',
-  ]);
+  const state = new Set(['hostingAgentInstructionsCopied', 'hostingServer']);
   for (const [key, member] of Object.entries(server)) {
     if (state.has(key))
       Object.defineProperty(runtimeStore, key, { enumerable: true, get: () => (member as () => unknown)() });

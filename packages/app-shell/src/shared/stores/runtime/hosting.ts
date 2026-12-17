@@ -22,6 +22,7 @@ import type { RuntimeStore } from '../RuntimeStore';
 import { summarizeEarnings } from './hostingEarnings';
 import { formatHostingHistory, formatHostingWallet } from './hostingLedgerFormat';
 import {
+  type HostingRateRow,
   meteredRateRows,
   parseRatePrice,
   ratesWith,
@@ -34,33 +35,23 @@ import { describeTransfer, reviewTransfer, TRANSFER_CONFIRMATION, type TransferR
 export type HostingMembers = Pick<
   RuntimeStore,
   | 'canManageHosting'
-  | 'hostingPublicUrl'
-  | 'hostingReachabilityStatus'
-  | 'hostingReachabilityVerified'
-  | 'hostingReachabilityPrivate'
-  | 'hostingReachabilityOutcome'
+  | 'hostingReachability'
   | 'hostingPublicUrlChanged'
   | 'hostingVerifyReachability'
   | 'hostingUpdateListingUrl'
-  | 'hostingBusy'
+  | 'hostingWizard'
   | 'hostingError'
-  | 'hostingProgress'
+  | 'hostingErrorStep'
   | 'hostingSnapshot'
   | 'hostingTerms'
-  | 'hostingAccountEmail'
-  | 'hostingAccountStage'
+  | 'hostingAccount'
   | 'hostingEnabled'
-  | 'hostingBlockReason'
-  | 'hostingBlockDetails'
-  | 'hostingBlockRemedy'
   | 'hostingSetEnabled'
-  | 'hostingWizardStep'
   | 'hostingWizardEdit'
   | 'hostingWizardContinue'
-  | 'hostingErrorStep'
-  | 'hostingStepErrors'
   | 'hostingFreeAccess'
   | 'hostingLedger'
+  | 'hostingRawRates'
   | 'hostingRates'
   | 'hostingUsers'
   | 'hostingWallet'
@@ -76,9 +67,6 @@ export type HostingMembers = Pick<
   | 'hostingSetFreeAccess'
   | 'hostingSetRate'
   | 'hostingLoadWallet'
-  | 'hostingRateRows'
-  | 'hostingUnmeteredRates'
-  | 'hostingRatesUnsaved'
   | 'hostingSaveSuggestedRates'
   | 'hostingEarnings'
   | 'hostingTransferReview'
@@ -89,6 +77,54 @@ export type HostingMembers = Pick<
 
 export type HostingWizardStep =
   'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard';
+
+/** The setup wizard's position and what it currently says, as the template reads it. */
+export interface HostingWizardView {
+  /** Setup wizard position, derived from node + account state and the operator's confirmations. */
+  step: HostingWizardStep;
+  /** Per-step failures and the error of the last action, keyed by the step they belong to. */
+  stepErrors: Partial<Record<HostingWizardStep, string>>;
+  /** A hosting call is in flight. */
+  busy: boolean;
+  /** The one-line progress message of the last action; empty when there is nothing to say. */
+  progress: string;
+  /** Why the node refused to turn hosting on, when the backend could explain it; blocks the switch. */
+  blockReason: string;
+  /** The refusal as the node sent it. */
+  blockDetails: string;
+  /** What the operator can do about the refusal, in the backend's words. */
+  blockRemedy: string;
+}
+
+/** The public address check, as the template reads it. */
+export interface HostingReachabilityView {
+  /** The public URL as typed; written back by `hostingPublicUrlChanged` and `hostingVerifyReachability`. */
+  publicUrl: string;
+  /** Where the check stands, in a sentence; the step's own error surface. */
+  status: string;
+  /** The typed URL is the one that last verified; void when the URL changes. */
+  verified: boolean;
+  /** The verified URL is reachable on a private network only; it must not be published to the index. */
+  private: boolean;
+  /** Where the last reachability check stands: idle, checking, success or failure. */
+  outcome: 'idle' | 'checking' | 'success' | 'failure';
+}
+
+/** The hosting-index account, as the template reads it. */
+export interface HostingAccountView {
+  email: string;
+  stage: 'signed-out' | 'verify' | 'ready';
+}
+
+/** The host-rate editor's view: the metered rows, the saved entries nothing meters, whether some row is unsaved. */
+export interface HostingRatesView {
+  /** One row per operation the node bills, as the backend lists them (`HostingAdminPort.meteredOperations`). */
+  rows: HostingRateRow[];
+  /** Saved rates no billing path reads. */
+  unmetered: HostingRate[];
+  /** Some metered row has no saved rate. */
+  unsaved: boolean;
+}
 
 export const EMAIL_UNVERIFIED_MESSAGE =
   'The hosting index needs your email verified before this node can join. Enter the code from the email, or send a new one.';
@@ -327,13 +363,26 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     const status = await index.status(s);
     if (current()) setStage(status.emailVerified === true ? 'ready' : 'verify');
   }
+  /** The dashboard's own reads: the wallet and its history, as the template's wallet card shows them. */
+  async function readWallet(ledger: NonNullable<HostingAdminPort['ledger']>, current: () => boolean): Promise<void> {
+    const results = await Promise.allSettled([ledger.wallet(), ledger.history()]);
+    if (!current()) return;
+    if (results[0].status === 'fulfilled') setWallet(formatHostingWallet(results[0].value, ledger.unit));
+    if (results[1].status === 'fulfilled') {
+      setRawHistory(results[1].value);
+      setHistory(formatHostingHistory(results[1].value, ledger.unit));
+    }
+    const failure = results.find((result) => result.status === 'rejected');
+    if (failure?.status === 'rejected') throw failure.reason;
+  }
   async function load(): Promise<void> {
     await run('Reading this node…', async (port, current) => {
       // Independent reads: an unjoined wallet must not hide host rates or the signup form.
       const account = session;
+      const ledger = port.ledger ?? null;
       const answers = await Promise.allSettled([
         // A node with no ledger hosts for free only: nothing to read of a wallet.
-        port.ledger ? port.ledger.snapshot() : Promise.resolve(null),
+        ledger ? ledger.snapshot() : Promise.resolve(null),
         port.freeAccess(),
         port.rates(),
         port.users(),
@@ -373,6 +422,22 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         const message = answer.reason instanceof Error ? answer.reason.message : String(answer.reason);
         failures[step] = [failures[step], message].filter(Boolean).join('\n');
       });
+      // The dashboard's wallet and history read on entry with the rest, once the node has joined the
+      // ledger network — an unjoined ledger has no wallet to read, and a failed snapshot read leaves
+      // the last known answer for whether there is one.
+      const joined =
+        answers[0].status === 'fulfilled' ? answers[0].value?.joined === true : r.untrack(snapshot)?.joined === true;
+      if (ledger && joined) {
+        try {
+          await readWallet(ledger, current);
+        } catch (e) {
+          if (current()) {
+            const message = e instanceof Error ? e.message : String(e);
+            failures.dashboard = [failures.dashboard, message].filter(Boolean).join('\n');
+          }
+        }
+      }
+      if (!current()) return;
       setLoadErrors(failures);
       // Retain the single-error API for existing template consumers; the wizard uses step-local errors.
       setError(Object.values(failures).join('\n'));
@@ -401,13 +466,19 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         setProgress(stage() === 'ready' ? 'Index account ready.' : 'Check your email for the verification code.');
     });
   }
+  const stepErrors = r.memo(() => {
+    const step = errorStep();
+    return step && error() ? { ...loadErrors(), [step]: error() } : loadErrors();
+  });
   return {
     canManageHosting: allowed,
-    hostingReachabilityStatus: reachabilityStatus,
-    hostingReachabilityVerified: reachabilityVerified,
-    hostingReachabilityPrivate: reachabilityPrivate,
-    hostingReachabilityOutcome: reachabilityOutcome,
-    hostingPublicUrl: publicUrl,
+    hostingReachability: r.memo((): HostingReachabilityView => ({
+      publicUrl: publicUrl(),
+      status: reachabilityStatus(),
+      verified: reachabilityVerified(),
+      private: reachabilityPrivate(),
+      outcome: reachabilityOutcome(),
+    })),
     hostingPublicUrlChanged: (input) => {
       if (input === publicUrl()) return;
       probeGeneration++;
@@ -470,17 +541,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
             'Public index profile saved. Verify the directory entry before inviting users. This does not certify routing.',
           );
       }),
-    hostingBusy: busy,
     hostingError: error,
-    hostingProgress: progress,
     hostingSnapshot: snapshot,
     hostingTerms: r.memo(() => terms()?.text ?? ''),
-    hostingAccountEmail: email,
-    hostingAccountStage: stage,
+    hostingAccount: r.memo((): HostingAccountView => ({ email: email(), stage: stage() })),
     hostingEnabled: enabled,
-    hostingBlockReason: blockReason,
-    hostingBlockDetails: blockDetails,
-    hostingBlockRemedy: blockRemedy,
     hostingSetEnabled: (on) =>
       run(on ? 'Turning hosting on…' : 'Turning hosting off…', async (port, current) => {
         if (on && blockReason()) throw new Error(blockDetails());
@@ -510,7 +575,15 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         setEditing(null);
         setProgress(actual ? 'Hosting is on.' : 'Hosting is off.');
       }),
-    hostingWizardStep: wizardStep,
+    hostingWizard: r.memo((): HostingWizardView => ({
+      step: wizardStep(),
+      stepErrors: stepErrors(),
+      busy: busy(),
+      progress: progress(),
+      blockReason: blockReason(),
+      blockDetails: blockDetails(),
+      blockRemedy: blockRemedy(),
+    })),
     hostingWizardEdit: (step) => {
       if (r.untrack(enabled) !== true || step === 'off') return;
       setEditing(step === 'dashboard' ? null : step);
@@ -532,13 +605,15 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       setEditing(null);
     },
     hostingErrorStep: errorStep,
-    hostingStepErrors: r.memo(() => {
-      const step = errorStep();
-      return step && error() ? { ...loadErrors(), [step]: error() } : loadErrors();
-    }),
     hostingFreeAccess: free,
     hostingLedger: ledgerNames,
-    hostingRates: rates,
+    // The raw saved table; templates edit through hostingRates.rows and write with hostingSetRate.
+    hostingRawRates: rates,
+    hostingRates: r.memo((): HostingRatesView => ({
+      rows: rateRows(),
+      unmetered: unmeteredRates(rates(), rateRows()),
+      unsaved: ratesUnsaved(),
+    })),
     hostingUsers: users,
     hostingWallet: wallet,
     hostingHistory: history,
@@ -592,7 +667,16 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         if (!current()) return;
         const next = await ledger.snapshot();
         if (current()) setSnapshot(next);
-        if (current()) setProgress('Join accepted. Installation continues on the node. Refresh to check its status.');
+        // A still-installing node may have no wallet to read yet; the card keeps what it had.
+        if (current()) {
+          try {
+            await readWallet(ledger, current);
+          } catch {
+            // The wallet card answers on the next load.
+          }
+        }
+        if (current())
+          setProgress('Join accepted. Installation continues on the node. Reopen Settings to check its status.');
       }),
     hostingSetFreeAccess: (enabled) =>
       run('Saving free access…', async (port, current) => {
@@ -606,9 +690,6 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           setProgress(enabled ? 'Free access saved.' : 'Paid mode saved.');
         }
       }),
-    hostingRateRows: rateRows,
-    hostingUnmeteredRates: r.memo(() => unmeteredRates(rates(), rateRows())),
-    hostingRatesUnsaved: ratesUnsaved,
     hostingSaveSuggestedRates: () =>
       run('Saving suggested rates…', async (port, current) => {
         // setRates replaces the whole table: build it only from a fresh, successful read.
@@ -639,17 +720,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       }),
     hostingLoadWallet: () =>
       run('Reading wallet…', async (port, current) => {
-        const ledger = ledgerOf(port);
-        const results = await Promise.allSettled([ledger.wallet(), ledger.history()]);
-        if (!current()) return;
-        if (results[0].status === 'fulfilled') setWallet(formatHostingWallet(results[0].value, ledger.unit));
-        if (results[1].status === 'fulfilled') {
-          setRawHistory(results[1].value);
-          setHistory(formatHostingHistory(results[1].value, ledger.unit));
-        }
-        const failure = results.find((result) => result.status === 'rejected');
-        if (failure?.status === 'rejected') throw failure.reason;
-        setProgress('Wallet refreshed.');
+        await readWallet(ledgerOf(port), current);
+        if (current()) setProgress('Wallet refreshed.');
       }),
     hostingEarnings: r.memo(() => {
       const page = rawHistory();
@@ -685,9 +757,17 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         // One send per review: a second click cannot repeat it.
         setTransfer(null);
         const proposal = await ledgerOf(port).send(review.recipient, review.amount);
+        if (current()) {
+          // The card shows what the wallet answers now; the proposal lands on it when it completes.
+          try {
+            await readWallet(ledgerOf(port), current);
+          } catch {
+            // The wallet card answers on the next load.
+          }
+        }
         if (current())
           setProgress(
-            `Transfer proposed (${proposal}). It completes when the recipient's node accepts it; refresh the wallet to see it.`,
+            `Transfer proposed (${proposal}). It completes when the recipient's node accepts it; the wallet updates as it does.`,
           );
       }),
   };

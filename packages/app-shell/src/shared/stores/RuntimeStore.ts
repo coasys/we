@@ -44,11 +44,17 @@ import { createRuntimeAccess } from './runtime/access';
 import { createRuntimeCalls } from './runtime/calls';
 import { createRuntimeConsent } from './runtime/consent';
 import { createExecutorAdmin, type ExecutorConfigRow } from './runtime/executor';
-import type { HostingLedgerNames, HostingWizardStep } from './runtime/hosting';
+import type {
+  HostingAccountView,
+  HostingLedgerNames,
+  HostingRatesView,
+  HostingReachabilityView,
+  HostingWizardStep,
+  HostingWizardView,
+} from './runtime/hosting';
 import { createHosting } from './runtime/hosting';
 import type { HostingEarnings } from './runtime/hostingEarnings';
-import type { HostingRateRow } from './runtime/hostingRates';
-import { createHostingServer, type HostingServerFields } from './runtime/hostingServer';
+import { createHostingServer, type HostingServerFields, type HostingServerView } from './runtime/hostingServer';
 import { createNetworkDiagnostics } from './runtime/network';
 import { createRecordUpgrades, type RecordUpgradeRow, type UpgradableDataset } from './runtime/recordUpgrade';
 import type { SessionStore } from './SessionStore';
@@ -57,48 +63,47 @@ export interface RuntimeStore {
   // Local desktop operator hosting. Index credentials never enter these members.
 
   canManageHosting: Accessor<boolean>;
-  hostingPublicUrl: Accessor<string>;
-  hostingReachabilityStatus: Accessor<string>;
-  hostingReachabilityVerified: Accessor<boolean>;
-  /** The verified URL is reachable on a private network only; it must not be published to the index. */
-  hostingReachabilityPrivate: Accessor<boolean>;
-  /** Where the last reachability check stands: idle, checking, success or failure. */
-  hostingReachabilityOutcome: Accessor<'idle' | 'checking' | 'success' | 'failure'>;
-  hostingPublicUrlChanged: (input: string) => void;
-  hostingVerifyReachability: (input: string) => Promise<void>;
-  hostingUpdateListingUrl: (name?: string, description?: string, location?: string) => Promise<void>;
-  hostingBusy: Accessor<boolean>;
-  hostingError: Accessor<string>;
-  hostingProgress: Accessor<string>;
-  hostingSnapshot: Accessor<HostingSnapshot | null>;
-  hostingTerms: Accessor<string>;
-  hostingAccountEmail: Accessor<string>;
-  hostingAccountStage: Accessor<'signed-out' | 'verify' | 'ready'>;
-  /** Whether the node hosts other people; null until read (or when the node cannot tell). */
-  hostingEnabled: Accessor<boolean | null>;
-  /** Why the node refused to turn hosting on, when the backend could explain it; blocks the switch. */
-  hostingBlockReason: Accessor<string>;
-  /** The refusal as the node sent it. */
-  hostingBlockDetails: Accessor<string>;
-  /** What the operator can do about the refusal, in the backend's words. */
-  hostingBlockRemedy: Accessor<string>;
-  hostingSetEnabled: (enabled: boolean) => Promise<void>;
-  /** Setup wizard position, derived from node + account state and the operator's confirmations. */
-  hostingWizardStep: Accessor<HostingWizardStep>;
+  /**
+   * The setup wizard's position and what it currently says: `step` (derived from node + account
+   * state and the operator's confirmations), `stepErrors` per step, `busy`, the `progress` line of
+   * the last action, and the node's refusal to turn hosting on (`blockReason`/`blockDetails`/
+   * `blockRemedy`), which blocks the switch.
+   */
+  hostingWizard: Accessor<HostingWizardView>;
   /** Reopen a completed step (e.g. 'mode' or 'prices' from the dashboard). */
   hostingWizardEdit: (step: HostingWizardStep) => void;
   /** Confirm the 'mode'/'prices' step, or close an edit, and advance. */
   hostingWizardContinue: () => void;
+  /**
+   * The public address check: `publicUrl` as typed, the `status` line the step shows, whether the
+   * typed URL is the one that last `verified`, whether it is reachable on a `private` network only
+   * (not to be published to the index), and the `outcome` of the last check.
+   */
+  hostingReachability: Accessor<HostingReachabilityView>;
+  hostingPublicUrlChanged: (input: string) => void;
+  hostingVerifyReachability: (input: string) => Promise<void>;
+  hostingUpdateListingUrl: (name?: string, description?: string, location?: string) => Promise<void>;
+  hostingError: Accessor<string>;
   /** Step where hostingError() belongs, for inline display; null when no error. */
   hostingErrorStep: Accessor<HostingWizardStep | null>;
-  hostingStepErrors: Accessor<Partial<Record<HostingWizardStep, string>>>;
+  hostingSnapshot: Accessor<HostingSnapshot | null>;
+  hostingTerms: Accessor<string>;
+  /** The hosting-index account: the address it is under and where verification stands. */
+  hostingAccount: Accessor<HostingAccountView>;
+  /** Whether the node hosts other people; null until read (or when the node cannot tell). */
+  hostingEnabled: Accessor<boolean | null>;
+  hostingSetEnabled: (enabled: boolean) => Promise<void>;
   hostingFreeAccess: Accessor<boolean>;
   /** What the node's ledger is called, its unit and how an address on it looks; null on a node with no ledger. */
   hostingLedger: Accessor<HostingLedgerNames | null>;
-  hostingRates: Accessor<HostingRate[]>;
+  /** The saved rate table, as the backend lists it; templates read the editor through `hostingRates`. */
+  hostingRawRates: Accessor<HostingRate[]>;
+  /** The rate editor: the metered `rows`, the saved entries nothing meters, whether a row is `unsaved`. */
+  hostingRates: Accessor<HostingRatesView>;
   hostingUsers: Accessor<HostingUser[]>;
   hostingWallet: Accessor<string>;
   hostingHistory: Accessor<string>;
+  /** Re-read everything; the store loads on entry and after each action, a template never calls this. */
   hostingLoad: () => Promise<void>;
   hostingSignup: (email: string, accepted: boolean) => Promise<void>;
   hostingLogin: (email: string) => Promise<void>;
@@ -109,12 +114,8 @@ export interface RuntimeStore {
   hostingJoin: (replaceConfirmation?: string) => Promise<void>;
   hostingSetFreeAccess: (enabled: boolean) => Promise<void>;
   hostingSetRate: (description: string, price: string) => Promise<void>;
+  /** Re-read the wallet and its history; for the host and tests, a template never calls this. */
   hostingLoadWallet: () => Promise<void>;
-  /** One row per operation the node bills, as the backend lists them (`HostingAdminPort.meteredOperations`). */
-  hostingRateRows: Accessor<HostingRateRow[]>;
-  /** Saved rates no billing path reads. */
-  hostingUnmeteredRates: Accessor<HostingRate[]>;
-  hostingRatesUnsaved: Accessor<boolean>;
   hostingSaveSuggestedRates: () => Promise<void>;
   hostingEarnings: Accessor<HostingEarnings | null>;
   /** The pending transfer, described; empty when none awaits confirmation. */
@@ -125,10 +126,16 @@ export interface RuntimeStore {
 
   // Hosting server: the executor's HTTPS/WSS listener and SMTP account (`multi_user_config`), applied
   // by a restart. The SMTP password is read from the host credential, never an argument or a field.
-  /** The form, loaded from the config file. Defaults: TLS port 12001, SMTP port 587. */
-  hostingCopyAgentInstructions: (publicUrl: string) => Promise<void>;
+  /** Copy the node's AI-agent setup instructions; answers whether they made it onto the clipboard. */
+  hostingCopyAgentInstructions: (publicUrl: string) => Promise<boolean>;
+  /** The "copied" tick; kept for the host and tests — the template keeps its own. */
   hostingAgentInstructionsCopied: Accessor<boolean>;
-  hostingServerFields: Accessor<HostingServerFields>;
+  /**
+   * The connection-settings editor: `fields` as typed (defaults: TLS port 12001, SMTP port 587),
+   * the `status`/`error` lines, `busy`, `restartPending`, and `can` — what this host offers of
+   * configure/chooseFile/saveSmtpPassword/restart.
+   */
+  hostingServer: Accessor<HostingServerView>;
   hostingServerSet: (field: keyof HostingServerFields, value: string | boolean) => void;
   /** Ask the host for a path: TLS certificate, TLS key, or an SMTP password file. */
   hostingChooseServerFile: (kind: 'cert' | 'key' | 'smtp-password') => Promise<void>;
@@ -139,16 +146,6 @@ export interface RuntimeStore {
   hostingSaveServerSettings: () => Promise<void>;
   /** Restart the executor, then re-check the public URL (after the window reload, where there is one). */
   hostingRestartServer: (publicUrl: string) => Promise<void>;
-  hostingServerBusy: Accessor<boolean>;
-  hostingServerStatus: Accessor<string>;
-  hostingServerError: Accessor<string>;
-  /** Server settings were written that the running executor has not picked up: next start required. */
-  hostingServerRestartPending: Accessor<boolean>;
-  canConfigureHostingServer: Accessor<boolean>;
-  hostingCanChooseServerFile: Accessor<boolean>;
-  /** The host can keep a typed SMTP password; otherwise offer a password file. */
-  hostingCanSaveSmtpPassword: Accessor<boolean>;
-  hostingCanRestartServer: Accessor<boolean>;
 
   // ── Capability flags (schemas gate sections on these) ────────────────────────
   /** True when this backend exposes any runtime administration at all. */
@@ -378,9 +375,9 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     timers: platform.timers,
     now: platform.now,
     verify: hosting.hostingVerifyReachability,
-    verified: hosting.hostingReachabilityVerified,
-    reachabilityStatus: hosting.hostingReachabilityStatus,
-    hostingBusy: hosting.hostingBusy,
+    verified: () => hosting.hostingReachability().verified,
+    reachabilityStatus: () => hosting.hostingReachability().status,
+    hostingBusy: () => hosting.hostingWizard().busy,
     afterWrite: () => void executor.loadExecutorSettings(),
   });
   const consent = createRuntimeConsent({ reactivity, calls, runtime, prompts, access });
@@ -404,7 +401,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     void session.backendPorts();
     const wanted = {
       hosting: hosting.canManageHosting(),
-      hostingServer: hostingServer.canConfigureHostingServer(),
+      hostingServer: hostingServer.hostingServer().can.configure,
       trust: access.canManageTrust(),
       apps: access.canManageApps(),
       languages: access.canManageLanguages(),

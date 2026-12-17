@@ -90,7 +90,7 @@ function button(
     props: {
       variant: 'soft',
       size: 'sm',
-      disabled: value('hostingBusy'),
+      disabled: value('hostingWizard.busy'),
       onClick: { $invoke: `weApp.runtime.${action}`, args },
       ...extra,
     },
@@ -108,7 +108,7 @@ function field(label: string | ExpressionToken, name: string, type = 'text', pla
           type,
           placeholder,
           value: { $: `local.${name}` },
-          disabled: value('hostingBusy'),
+          disabled: value('hostingWizard.busy'),
           onInput: { $setLocal: name, value: { $: 'event.detail' } },
         },
       },
@@ -142,14 +142,14 @@ export const hostingLocalState = {
 const inlineStatus = (step: string): SchemaNode =>
   stack(
     [
-      when(`weApp.runtime.hostingStepErrors.${step}`, {
+      when(`weApp.runtime.hostingWizard.stepErrors.${step}`, {
         type: 'we-alert',
         props: { tone: 'danger' },
-        children: [pre(value(`hostingStepErrors.${step}`))],
+        children: [pre(value(`hostingWizard.stepErrors.${step}`))],
       }),
       when(
-        `weApp.runtime.hostingProgress && weApp.runtime.hostingWizardStep == '${step}'`,
-        hint(value('hostingProgress')),
+        `weApp.runtime.hostingWizard.progress && weApp.runtime.hostingWizard.step == '${step}'`,
+        hint(value('hostingWizard.progress')),
       ),
     ],
     '200',
@@ -160,7 +160,7 @@ const step = (
   children: SchemaNode[],
   options: { step?: string; blurb?: string | ExpressionToken } = {},
 ): SchemaNode =>
-  when(`weApp.runtime.hostingWizardStep == '${id}'`, card(title, [...children, inlineStatus(id)], options));
+  when(`weApp.runtime.hostingWizard.step == '${id}'`, card(title, [...children, inlineStatus(id)], options));
 const users: SchemaNode = stack(
   [
     { type: 'we-text', props: { variant: 'label' }, children: ['Hosted users'] },
@@ -198,7 +198,7 @@ const enableRow: SchemaNode = {
       props: {
         label: 'Host other people on this computer?',
         checked: value('hostingEnabled'),
-        disabled: { $: 'weApp.runtime.hostingBusy || weApp.runtime.hostingBlockReason' },
+        disabled: { $: 'weApp.runtime.hostingWizard.busy || weApp.runtime.hostingWizard.blockReason' },
         onChange: { $invoke: 'weApp.runtime.hostingSetEnabled', args: [{ $: 'event.detail' }] },
       },
     },
@@ -217,16 +217,16 @@ const custodyHelp: SchemaNode = disclosure('Custody on a host', 'hostingHelpCust
 
 const enableCard: SchemaNode = card('', [
   enableRow,
-  when('!weApp.runtime.hostingBlockReason', inlineStatus('off')),
-  when('weApp.runtime.hostingBlockReason', {
+  when('!weApp.runtime.hostingWizard.blockReason', inlineStatus('off')),
+  when('weApp.runtime.hostingWizard.blockReason', {
     type: 'we-alert',
     props: { tone: 'warning' },
     children: [
       stack([
-        body(value('hostingBlockReason')),
+        body(value('hostingWizard.blockReason')),
         { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['What you can do'] },
-        body(value('hostingBlockRemedy')),
-        disclosure('Details', 'hostingBlockDetailsOpen', [pre(value('hostingBlockDetails'))]),
+        body(value('hostingWizard.blockRemedy')),
+        disclosure('Details', 'hostingBlockDetailsOpen', [pre(value('hostingWizard.blockDetails'))]),
       ]),
     ],
   }),
@@ -239,19 +239,19 @@ const summary: SchemaNode = {
   props: { gap: '100', wrap: true },
   children: [
     when(
-      "weApp.runtime.hostingWizardStep != 'mode' && weApp.runtime.hostingFreeAccess",
+      "weApp.runtime.hostingWizard.step != 'mode' && weApp.runtime.hostingFreeAccess",
       button('✓ Free for everyone · edit', 'hostingWizardEdit', ['mode'], { variant: 'ghost' }),
     ),
     when(
-      "weApp.runtime.hostingWizardStep != 'mode' && !weApp.runtime.hostingFreeAccess",
+      "weApp.runtime.hostingWizard.step != 'mode' && !weApp.runtime.hostingFreeAccess",
       button(ledgerText('✓ Paid with {currency} · edit'), 'hostingWizardEdit', ['mode'], { variant: 'ghost' }),
     ),
     when(
-      "!weApp.runtime.hostingFreeAccess && (weApp.runtime.hostingAccountStage != 'signed-out' || weApp.runtime.hostingSnapshot.joined)",
+      "!weApp.runtime.hostingFreeAccess && (weApp.runtime.hostingAccount.stage != 'signed-out' || weApp.runtime.hostingSnapshot.joined)",
       button('✓ Account · edit', 'hostingWizardEdit', ['account'], { variant: 'ghost' }),
     ),
     when(
-      "!weApp.runtime.hostingFreeAccess && weApp.runtime.hostingAccountStage == 'ready'",
+      "!weApp.runtime.hostingFreeAccess && weApp.runtime.hostingAccount.stage == 'ready'",
       button('✓ Email · edit', 'hostingWizardEdit', ['verify'], { variant: 'ghost' }),
     ),
     when(
@@ -259,7 +259,7 @@ const summary: SchemaNode = {
       button(ledgerText('✓ {currency} · details'), 'hostingWizardEdit', ['join'], { variant: 'ghost' }),
     ),
     when(
-      "!weApp.runtime.hostingFreeAccess && weApp.runtime.hostingWizardStep == 'dashboard'",
+      "!weApp.runtime.hostingFreeAccess && weApp.runtime.hostingWizard.step == 'dashboard'",
       button('✓ Prices · edit', 'hostingWizardEdit', ['prices'], { variant: 'ghost' }),
     ),
   ],
@@ -294,7 +294,7 @@ const signedOutForm: SchemaNode = stack([
   row([
     button('Sign up', 'hostingSignup', [{ $: 'local.hostingEmail' }, { $: 'local.hostingAccepted' }], {
       variant: 'solid',
-      disabled: { $: '!local.hostingAccepted || !weApp.runtime.hostingTerms || weApp.runtime.hostingBusy' },
+      disabled: { $: '!local.hostingAccepted || !weApp.runtime.hostingTerms || weApp.runtime.hostingWizard.busy' },
     }),
     button('Log in', 'hostingLogin', [{ $: 'local.hostingEmail' }]),
   ]),
@@ -304,7 +304,10 @@ const signedOutForm: SchemaNode = stack([
     // move the Settings scroll anchor while the operator is reading below the disclosure.
     props: { minHeight: '40px' },
     children: [
-      when('!weApp.runtime.hostingTerms', hint('Can’t load the terms. Refresh to try again. You can still log in.')),
+      when(
+        '!weApp.runtime.hostingTerms',
+        hint('Can’t load the terms. Reopen Settings to try again. You can still log in.'),
+      ),
     ],
   },
 ]);
@@ -328,16 +331,16 @@ const listing: SchemaNode = stack([
   // Free hosting needs no account, but listing does. Offer the sign-in here, optional, so a free
   // operator never has to switch to paid mode (which changes the node’s setting) to reach it.
   when(
-    "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingAccountStage != 'ready'",
+    "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingAccount.stage != 'ready'",
     disclosure('Sign in to the hosting index (only for listing)', 'hostingFreeListingSignIn', [
-      when("weApp.runtime.hostingAccountStage == 'signed-out'", signedOutForm),
-      when("weApp.runtime.hostingAccountStage != 'signed-out'", stack(verifyForm)),
+      when("weApp.runtime.hostingAccount.stage == 'signed-out'", signedOutForm),
+      when("weApp.runtime.hostingAccount.stage != 'signed-out'", stack(verifyForm)),
     ]),
   ),
   when(
-    "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingAccountStage == 'ready'",
+    "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingAccount.stage == 'ready'",
     listRow([
-      hint({ $: '`Listing as ${weApp.runtime.hostingAccountEmail}`' }),
+      hint({ $: '`Listing as ${weApp.runtime.hostingAccount.email}`' }),
       button('Use another account', 'hostingSignOut', [], { variant: 'ghost' }),
     ]),
   ),
@@ -355,7 +358,7 @@ const listing: SchemaNode = stack([
       ],
       {
         disabled: {
-          $: "weApp.runtime.hostingBusy || !weApp.runtime.hostingPublicUrl || !weApp.runtime.hostingReachabilityVerified || weApp.runtime.hostingReachabilityPrivate || weApp.runtime.hostingAccountStage != 'ready' || !local.hostingProfileName",
+          $: "weApp.runtime.hostingWizard.busy || !weApp.runtime.hostingReachability.publicUrl || !weApp.runtime.hostingReachability.verified || weApp.runtime.hostingReachability.private || weApp.runtime.hostingAccount.stage != 'ready' || !local.hostingProfileName",
         },
       },
     ),
@@ -379,7 +382,7 @@ const reachabilityStep = step(
       button('Continue to dashboard', 'hostingWizardContinue', [], {
         variant: 'solid',
         disabled: {
-          $: 'weApp.runtime.hostingBusy || !weApp.runtime.hostingPublicUrl || !weApp.runtime.hostingReachabilityVerified',
+          $: 'weApp.runtime.hostingWizard.busy || !weApp.runtime.hostingReachability.publicUrl || !weApp.runtime.hostingReachability.verified',
         },
       }),
     ]),
@@ -412,7 +415,7 @@ const modeStep = step(
 );
 
 const freeDashboard: SchemaNode = when(
-  "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingWizardStep == 'dashboard'",
+  "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingWizard.step == 'dashboard'",
   card(
     'Free hosting is ready',
     [users, row([button('Change hosting mode', 'hostingWizardEdit', ['mode'])]), inlineStatus('dashboard')],
@@ -424,15 +427,15 @@ const accountStep = step(
   'account',
   'Hosting-index account',
   [
-    when("weApp.runtime.hostingAccountStage == 'signed-out'", signedOutForm),
+    when("weApp.runtime.hostingAccount.stage == 'signed-out'", signedOutForm),
     when(
-      "weApp.runtime.hostingAccountStage != 'signed-out'",
+      "weApp.runtime.hostingAccount.stage != 'signed-out'",
       stack([
         listRow([
           stack(
             [
               hint('Signed in as'),
-              { type: 'we-text', props: { overflowWrap: 'anywhere' }, children: [value('hostingAccountEmail')] },
+              { type: 'we-text', props: { overflowWrap: 'anywhere' }, children: [value('hostingAccount.email')] },
             ],
             '100',
           ),
@@ -444,7 +447,7 @@ const accountStep = step(
           row([
             button('Delete index account', 'hostingDelete', [{ $: 'local.hostingDelete' }], {
               tone: 'danger',
-              disabled: { $: "weApp.runtime.hostingBusy || local.hostingDelete != 'DELETE'" },
+              disabled: { $: "weApp.runtime.hostingWizard.busy || local.hostingDelete != 'DELETE'" },
             }),
           ]),
         ]),
@@ -463,7 +466,7 @@ const accountStep = step(
 const verifyStep = step('verify', 'Verify your email', [...verifyForm], {
   step: 'Step 2 of 5',
   blurb: {
-    $: "`Enter the code sent to ${weApp.runtime.hostingAccountEmail}. The index needs it before it can invite this computer to ${weApp.runtime.hostingLedger.currency ?? 'the ledger'}.`",
+    $: "`Enter the code sent to ${weApp.runtime.hostingAccount.email}. The index needs it before it can invite this computer to ${weApp.runtime.hostingLedger.currency ?? 'the ledger'}.`",
   },
 });
 
@@ -476,7 +479,7 @@ const joinStep = step(
       row([
         button(ledgerText('Join {currency}'), 'hostingJoin', [], {
           variant: 'solid',
-          disabled: { $: "weApp.runtime.hostingBusy || weApp.runtime.hostingAccountStage != 'ready'" },
+          disabled: { $: "weApp.runtime.hostingWizard.busy || weApp.runtime.hostingAccount.stage != 'ready'" },
         }),
       ]),
     ),
@@ -489,7 +492,7 @@ const joinStep = step(
           children: [
             body(
               ledgerText(
-                '{currency} invitation saved. Installation continues on the node. Refresh to check the network.',
+                '{currency} invitation saved. Installation continues on the node. Reopen Settings to check the network.',
               ),
             ),
           ],
@@ -511,7 +514,7 @@ const joinStep = step(
         button('Replace network and join', 'hostingJoin', [{ $: 'local.hostingReplace' }], {
           tone: 'danger',
           disabled: {
-            $: "weApp.runtime.hostingBusy || local.hostingReplace != 'REPLACE' || weApp.runtime.hostingAccountStage != 'ready'",
+            $: "weApp.runtime.hostingWizard.busy || local.hostingReplace != 'REPLACE' || weApp.runtime.hostingAccount.stage != 'ready'",
           },
         }),
       ]),
@@ -539,7 +542,7 @@ const pricesStep = step(
         ),
         {
           type: '$each',
-          props: { items: value('hostingRateRows'), as: 'rate' },
+          props: { items: value('hostingRates.rows'), as: 'rate' },
           children: [
             listRow([
               stack([{ type: 'we-text', children: [{ $: 'rate.label' }] }, pre({ $: 'rate.summary' })], '100'),
@@ -556,7 +559,7 @@ const pricesStep = step(
       ],
       '200',
     ),
-    when('weApp.runtime.hostingRatesUnsaved', {
+    when('weApp.runtime.hostingRates.unsaved', {
       type: 'we-alert',
       props: { tone: 'warning' },
       children: [
@@ -584,13 +587,13 @@ const pricesStep = step(
       ]),
     ),
     when(
-      'count(weApp.runtime.hostingUnmeteredRates)',
+      'count(weApp.runtime.hostingRates.unmetered)',
       stack(
         [
           hint('Saved but not billed by this host (old entries or removed models):'),
           {
             type: '$each',
-            props: { items: value('hostingUnmeteredRates'), as: 'rate' },
+            props: { items: value('hostingRates.unmetered'), as: 'rate' },
             children: [pre({ $: "`${rate.description}: ${rate.price} ${weApp.runtime.hostingLedger.unit ?? ''}`" })],
           },
         ],
@@ -631,7 +634,7 @@ const transferCard: SchemaNode = card(
         row([
           button(ledgerText('Send {unit}'), 'hostingConfirmTransfer', [{ $: 'local.hostingTransferConfirm' }], {
             variant: 'solid',
-            disabled: { $: "weApp.runtime.hostingBusy || local.hostingTransferConfirm != 'SEND'" },
+            disabled: { $: "weApp.runtime.hostingWizard.busy || local.hostingTransferConfirm != 'SEND'" },
             onClick: [
               { $invoke: 'weApp.runtime.hostingConfirmTransfer', args: [{ $: 'local.hostingTransferConfirm' }] },
               { $setLocal: 'hostingTransferConfirm', value: '' },
@@ -652,7 +655,6 @@ const transferCard: SchemaNode = card(
 const walletCard: SchemaNode = card(
   'Wallet & earnings',
   [
-    row([button('Refresh wallet and history', 'hostingLoadWallet')]),
     pre(value('hostingWallet')),
     when(
       'weApp.runtime.hostingEarnings',
@@ -696,14 +698,14 @@ const walletCard: SchemaNode = card(
 );
 
 const paidDashboard: SchemaNode = when(
-  "weApp.runtime.hostingWizardStep == 'dashboard'",
+  "weApp.runtime.hostingWizard.step == 'dashboard'",
   stack([
     card(
       'Hosting dashboard',
       [
         when(
           '!weApp.runtime.hostingSnapshot.networkHash',
-          hint('Network installation is still pending. Refresh settings to check progress.'),
+          hint('Network installation is still pending. Reopen Settings to check progress.'),
         ),
         when('weApp.runtime.hostingSnapshot.installError', pre(value('hostingSnapshot.installError'))),
         when('weApp.runtime.hostingSnapshot.balanceError', pre(value('hostingSnapshot.balanceError'))),
@@ -738,16 +740,12 @@ export const hostingSection: SchemaNode = when(
               hint({
                 $: "weApp.runtime.hostingFreeAccess ? 'Current mode: Free for everyone' : 'Current mode: Paid with ' + (weApp.runtime.hostingLedger.currency ?? 'the ledger')",
               }),
-              button('Refresh settings', 'hostingLoad', [], {
-                variant: 'ghost',
-                onClick: [{ $setLocal: 'hostingAccepted', value: false }, { $invoke: 'weApp.runtime.hostingLoad' }],
-              }),
             ]),
             // Completed decisions stay compact, with an explicit way back.
             summary,
             reachabilityStep,
             when(
-              "weApp.runtime.hostingWizardStep == 'dashboard'",
+              "weApp.runtime.hostingWizard.step == 'dashboard'",
               row([
                 // The runtime owns the displayed URL and verification together, including after a restart.
                 {
@@ -755,11 +753,11 @@ export const hostingSection: SchemaNode = when(
                   props: {
                     variant: 'soft',
                     size: 'sm',
-                    disabled: value('hostingBusy'),
+                    disabled: value('hostingWizard.busy'),
                     onClick: [
                       {
                         $invoke: 'weApp.runtime.hostingPublicUrlChanged',
-                        args: [{ $: 'weApp.runtime.hostingPublicUrl' }],
+                        args: [{ $: 'weApp.runtime.hostingReachability.publicUrl' }],
                       },
                       { $invoke: 'weApp.runtime.hostingWizardEdit', args: ['reachability'] },
                     ],

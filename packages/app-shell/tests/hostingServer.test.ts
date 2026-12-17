@@ -116,7 +116,7 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     copyText.mockResolvedValue(false);
     await s.hostingCopyAgentInstructions('https://host.example');
     expect(s.hostingAgentInstructionsCopied()).toBe(false);
-    expect(s.hostingServerError()).toContain('clipboard access');
+    expect(s.hostingServer().error).toContain('clipboard access');
   });
 
   it('loads, saves the password through the host and merges into a fresh read', async () => {
@@ -124,7 +124,7 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     const save = vi.fn(async () => '/data/ad4m/smtp-password');
     const { s, credential } = mount(node.port, { restart: vi.fn(), saveHostingSmtpPassword: save });
     await s.loadHostingServer();
-    expect(s.hostingServerFields().tlsPort).toBe('12001');
+    expect(s.hostingServer().fields.tlsPort).toBe('12001');
     s.hostingServerSet('smtpEnabled', true);
     s.hostingServerSet('smtpHost', 'smtp.example');
     s.hostingServerSet('smtpUser', 'u');
@@ -134,7 +134,7 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     // Consumed before the first await.
     expect(credential.entered()).toBe(false);
     await done;
-    expect(s.hostingServerError()).toBe('');
+    expect(s.hostingServer().error).toBe('');
     expect(save).toHaveBeenCalledWith('hunter22');
     expect(node.writes[0].multi_user_config).toMatchObject({
       enabled: true,
@@ -142,8 +142,8 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
       smtp_config: { password_file: '/data/ad4m/smtp-password', port: 587 },
     });
     expect(JSON.stringify(node.writes)).not.toContain('hunter22');
-    expect(JSON.stringify(s.hostingServerFields())).not.toContain('hunter22');
-    expect(s.hostingServerRestartPending()).toBe(true);
+    expect(JSON.stringify(s.hostingServer().fields)).not.toContain('hunter22');
+    expect(s.hostingServer().restartPending).toBe(true);
   });
 
   it('keeps the configured password file when no password is typed', async () => {
@@ -160,11 +160,11 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
   it('asks for a file when the host cannot store a typed password', async () => {
     const node = runtimePort({ enabled: false });
     const { s, credential } = mount(node.port, { restart: vi.fn() });
-    expect(s.hostingCanSaveSmtpPassword()).toBe(false);
+    expect(s.hostingServer().can.saveSmtpPassword).toBe(false);
     await s.loadHostingServer();
     credential.set('pw');
     await s.hostingSaveServerSettings();
-    expect(s.hostingServerError()).toMatch(/choose.*file/i);
+    expect(s.hostingServer().error).toMatch(/choose.*file/i);
     expect(node.writes).toHaveLength(0);
   });
 
@@ -173,8 +173,8 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     const { s } = mount(node.port, { restart: vi.fn() });
     await s.loadHostingServer();
     await s.hostingSaveServerSettings();
-    expect(s.hostingServerError()).toMatch(/refused.*local-only/);
-    expect(s.hostingServerRestartPending()).toBe(false);
+    expect(s.hostingServer().error).toMatch(/refused.*local-only/);
+    expect(s.hostingServer().restartPending).toBe(false);
   });
 
   it('restart without reload re-verifies, retrying a node still starting, never false success', async () => {
@@ -183,8 +183,8 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     const { s, verify } = mount(node.port, { restart: vi.fn(async () => {}) }, { verifyOk: () => ++n >= 2 });
     await s.hostingRestartServer('https://host.example');
     expect(verify).toHaveBeenCalledTimes(2);
-    expect(s.hostingServerStatus()).toMatch(/answer/);
-    expect(s.hostingServerError()).toBe('');
+    expect(s.hostingServer().status).toMatch(/answer/);
+    expect(s.hostingServer().error).toBe('');
   });
 
   it('gives up after bounded retries with the probe reason', async () => {
@@ -192,7 +192,7 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     const { s, verify } = mount(node.port, { restart: vi.fn(async () => {}) }, { verifyOk: () => false });
     await s.hostingRestartServer('https://host.example');
     expect(verify).toHaveBeenCalledTimes(3);
-    expect(s.hostingServerError()).toMatch(/HTTPS did not answer/);
+    expect(s.hostingServer().error).toMatch(/HTTPS did not answer/);
   });
 
   it('stores only a non-secret resume intent before a reloading restart', async () => {
@@ -218,7 +218,7 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     await s.hostingRestartServer('https://user:secret@host.example');
     expect(restart).not.toHaveBeenCalled();
     expect(storage.data.has(HOSTING_RESUME_KEY)).toBe(false);
-    expect(s.hostingServerError()).toContain('without credentials');
+    expect(s.hostingServer().error).toContain('without credentials');
   });
 
   it('validates form errors before replacing an SMTP secret file', async () => {
@@ -232,7 +232,7 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     credential.set('a-new-password');
     await s.hostingSaveServerSettings();
     expect(save).not.toHaveBeenCalled();
-    expect(s.hostingServerError()).toContain('TLS port');
+    expect(s.hostingServer().error).toContain('TLS port');
   });
 
   it('resumes after reload once the port names the same file, clearing the intent first', async () => {
@@ -264,7 +264,7 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
 
   it('is not offered on a server or without a config port', () => {
     const remote = { ...runtimePort({}).port, onThisMachine: false } as RuntimeAdminPort;
-    expect(mount(remote, { restart: vi.fn() }).s.canConfigureHostingServer()).toBe(false);
-    expect(mount({} as RuntimeAdminPort, { restart: vi.fn() }).s.canConfigureHostingServer()).toBe(false);
+    expect(mount(remote, { restart: vi.fn() }).s.hostingServer().can.configure).toBe(false);
+    expect(mount({} as RuntimeAdminPort, { restart: vi.fn() }).s.hostingServer().can.configure).toBe(false);
   });
 });

@@ -79,14 +79,13 @@ export const storeEntries: StoreEntry[] = [
     name: 'runtimeStore',
     state: {
       canManageHosting: { type: 'boolean' },
-      hostingBlockReason: { type: 'string' },
-      hostingBlockDetails: { type: 'string' },
-      hostingBlockRemedy: { type: 'string' },
-      hostingBusy: { type: 'boolean' },
-      hostingProgress: { type: 'string' },
+      hostingEnabled: { type: 'boolean' },
+      hostingWizard: {
+        type: 'object',
+        properties: ['step', 'stepErrors', 'busy', 'progress', 'blockReason', 'blockDetails', 'blockRemedy'],
+      },
       hostingTerms: { type: 'string' },
-      hostingAccountEmail: { type: 'string' },
-      hostingAccountStage: { type: 'string' },
+      hostingAccount: { type: 'object', properties: ['email', 'stage'] },
       hostingFreeAccess: { type: 'boolean' },
       hostingLedger: { type: 'object', properties: ['currency', 'unit', 'addressHint'] },
       hostingWallet: { type: 'string' },
@@ -111,39 +110,20 @@ export const storeEntries: StoreEntry[] = [
         type: 'array',
         properties: ['id', 'email', 'credits', 'freeAccess', 'lastSeen', 'walletAddress'],
       },
-      hostingRateRows: {
-        type: 'array',
-        properties: ['key', 'label', 'unit', 'saved', 'effective', 'suggested', 'summary'],
+      hostingRates: {
+        type: 'object',
+        properties: ['rows', 'unmetered', 'unsaved'],
       },
-      hostingUnmeteredRates: { type: 'array', properties: ['description', 'price'] },
-      hostingRatesUnsaved: { type: 'boolean' },
       hostingEarnings: { type: 'object', properties: ['total', 'count', 'recent', 'perUser', 'scope'] },
       hostingTransferReview: { type: 'string' },
-      hostingPublicUrl: { type: 'string' },
-      hostingServerFields: {
+      hostingReachability: {
         type: 'object',
-        properties: [
-          'tlsEnabled',
-          'tlsCertPath',
-          'tlsKeyPath',
-          'tlsPort',
-          'smtpEnabled',
-          'smtpHost',
-          'smtpPort',
-          'smtpUser',
-          'smtpFrom',
-          'smtpPasswordFile',
-        ],
+        properties: ['publicUrl', 'status', 'verified', 'private', 'outcome'],
       },
-      hostingAgentInstructionsCopied: { type: 'boolean' },
-      hostingServerBusy: { type: 'boolean' },
-      hostingServerStatus: { type: 'string' },
-      hostingServerError: { type: 'string' },
-      hostingServerRestartPending: { type: 'boolean' },
-      canConfigureHostingServer: { type: 'boolean' },
-      hostingCanChooseServerFile: { type: 'boolean' },
-      hostingCanSaveSmtpPassword: { type: 'boolean' },
-      hostingCanRestartServer: { type: 'boolean' },
+      hostingServer: {
+        type: 'object',
+        properties: ['fields', 'status', 'error', 'busy', 'restartPending', 'can'],
+      },
 
       canManageTrust: { type: 'boolean' },
       canManageNetwork: { type: 'boolean' },
@@ -181,7 +161,6 @@ export const storeEntries: StoreEntry[] = [
       consentSecret: { type: 'string' },
     },
     actions: [
-      'hostingLoad',
       'hostingSignup',
       'hostingLogin',
       'hostingVerify',
@@ -191,7 +170,6 @@ export const storeEntries: StoreEntry[] = [
       'hostingJoin',
       'hostingSetFreeAccess',
       'hostingSetRate',
-      'hostingLoadWallet',
       'hostingSaveSuggestedRates',
       'hostingReviewTransfer',
       'hostingCancelTransfer',
@@ -833,13 +811,9 @@ export const storeEntries: StoreEntry[] = [
       thisComputer: { type: 'array', properties: ['id', 'kind', 'label', 'detail', 'icon', 'chosen'] },
       myHosts: { type: 'array', properties: ['id', 'kind', 'label', 'detail', 'icon', 'chosen'] },
       canAddByAddress: { type: 'boolean' },
-      byAddress: { type: 'string' },
-      byAddressError: { type: 'string' },
-      byAddressBusy: { type: 'boolean' },
+      hostByAddress: { type: 'object', properties: ['value', 'error', 'busy'] },
       directory: { type: 'object', properties: ['state', 'hosts'] },
-      hostedSignIn: { type: 'object', properties: ['step', 'host', 'email', 'problem'] },
-      signInEmail: { type: 'string' },
-      passwordReady: { type: 'boolean' },
+      hostedSignIn: { type: 'object', properties: ['step', 'host', 'email', 'problem', 'passwordReady'] },
       busy: { type: 'boolean' },
       lastOutcome: { type: 'string' },
       error: { type: 'string' },
@@ -1421,20 +1395,11 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       canManageHosting: 'boolean — desktop local operator only; gate the hosting route and nav on this',
       hostingEnabled:
         'boolean | null — whether the node hosts other people; null until read; false means personal use only',
-      hostingWizardStep:
-        "'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard' — current expanded hosting decision",
-      hostingStepErrors:
-        'Partial<Record<HostingWizardStep, string>> — step-local read or action errors; render only with their step',
-      hostingBlockReason:
-        'string — why the node refused to turn hosting on, when the backend can explain it; disables hosting until the backend connection changes',
-      hostingBlockDetails: 'string — raw refusal for a collapsed Details disclosure only',
-      hostingBlockRemedy:
-        'string — what the operator can do about hostingBlockReason, in the backend’s words; empty when there is no block',
-      hostingBusy: 'boolean — one hosting action is in flight; disable forms until it settles',
-      hostingProgress: 'string — the current join/account step or last result',
+      hostingWizard:
+        "{ step, stepErrors, busy, progress, blockReason, blockDetails, blockRemedy } — the hosting setup wizard: step 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard' is the current expanded decision; stepErrors Partial<Record<HostingWizardStep, string>> are step-local read or action errors — render only with their step; busy is one hosting action in flight — disable forms until it settles; progress is the current join/account step or last result; blockReason says why the node refused to turn hosting on, when the backend can explain it — it disables hosting until the backend connection changes; blockDetails is the raw refusal for a collapsed Details disclosure only; blockRemedy is what the operator can do about it, in the backend’s words, empty when there is no block",
       hostingTerms: 'string — exact index beta terms; empty blocks signup',
-      hostingAccountEmail: 'string — signed-in index email; empty after sign-out',
-      hostingAccountStage: "'signed-out' | 'verify' | 'ready' — the index-account step, not the node login",
+      hostingAccount:
+        "{ email, stage } — the hosting-index account: email the signed-in index address (empty after sign-out); stage 'signed-out' | 'verify' | 'ready' — the index-account step, not the node login",
       hostingFreeAccess: 'boolean — global free hosting; bypasses billing for every hosted user',
       hostingLedger:
         '{ currency, unit, addressHint } | null — what the node’s ledger is called, the unit amounts are in and how an address on it looks; name them from here, never by hand. Null on a node that cannot charge',
@@ -1445,23 +1410,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'HostingSnapshot | null — installed and bundled DNA, key, joined provision, network, install errors and ledger',
       hostingUsers:
         'HostingUser[] — hosted accounts and their credits, not the index account; an account is keyed by its DID (id) and its email may be null',
-      hostingRateRows:
-        'HostingRateRow[] — one row per operation the node bills, as the backend lists them: key, label, unit (what one price buys: per link, per token…), saved (null when unsaved), effective (saved, else what the node bills unsaved), suggested, summary',
-      hostingUnmeteredRates: 'HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models)',
-      hostingRatesUnsaved: 'boolean — some metered key has no saved rate',
+      hostingRates:
+        '{ rows, unmetered, unsaved } — the price table: rows is HostingRateRow[] — one row per operation the node bills, as the backend lists them: key, label, unit (what one price buys: per link, per token…), saved (null when unsaved), effective (saved, else what the node bills unsaved), suggested, summary; unmetered is HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models); unsaved is some metered key having no saved rate',
       hostingEarnings:
         'HostingEarnings | null — incoming payments on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note',
       hostingTransferReview: 'string — the transfer awaiting typed SEND confirmation; empty when none',
-      hostingPublicUrl:
-        'string — current public HTTPS/WSS address, restored after a desktop restart for automatic verification',
-      hostingReachabilityStatus:
-        'string — result of the last public URL check (empty before any check); shown in the reachability step',
-      hostingReachabilityVerified:
-        'boolean — the entered public URL answered over HTTPS and WSS; gates continuing past the reachability step',
-      hostingReachabilityPrivate:
-        'boolean — the verified URL is reachable on a private network only (loopback, RFC1918, tailnet/local names); it can be probed but must not be published to the index',
-      hostingReachabilityOutcome:
-        "'idle' | 'checking' | 'success' | 'failure' — where the last reachability check stands; the step draws a status from it",
+      hostingReachability:
+        "{ publicUrl, status, verified, private, outcome } — the public-address check: publicUrl is the current HTTPS/WSS address, restored after a desktop restart for automatic verification; status is the result of the last check (empty before any), shown in the reachability step; verified is the entered URL answering over HTTPS and WSS — it gates continuing past the reachability step; private is the verified URL being reachable on a private network only (loopback, RFC1918, tailnet/local names): it can be probed but must not be published to the index; outcome is 'idle' | 'checking' | 'success' | 'failure' — where the last check stands",
 
       canManageTrust: 'boolean — gate the trusted-agents section on this',
       canManageNetwork: 'boolean — gate the peer-network section on this',
@@ -1512,26 +1467,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       pendingConsent:
         "ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)",
       consentSecret: 'string — a code an approval returned, to be relayed to the asking app',
-      hostingServerFields:
-        '{ tlsEnabled, tlsCertPath, tlsKeyPath, tlsPort, smtpEnabled, smtpHost, smtpPort, smtpUser, smtpFrom, smtpPasswordFile } — the TLS/SMTP form, read from the node’s config file when settings open. Ports are strings (defaults 12001 and 587). No password field: use the protected credential field',
-      hostingAgentInstructionsCopied: 'boolean — the current hosting setup prompt was copied to the clipboard',
-      hostingServerBusy: 'boolean — a server-settings save, file choice, restart or re-check is running',
-      hostingServerStatus: 'string — progress of the last server-settings action',
-      hostingServerError:
-        'string — why the last server-settings action failed (validation, a refused write, a failed re-check)',
-      hostingServerRestartPending: 'boolean — server settings were saved that apply at the next node start',
-      canConfigureHostingServer:
-        'boolean — this desktop can write the node’s TLS/SMTP settings; gate the section on it',
-      hostingCanChooseServerFile: 'boolean — the host can pick certificate, key and password files',
-      hostingCanSaveSmtpPassword:
-        'boolean — the host can keep a typed SMTP password; when false, ask for a password file (hostingChooseServerFile smtp-password)',
-      hostingCanRestartServer: 'boolean — hostingRestartServer can be offered',
+      hostingServer:
+        '{ fields, status, error, busy, restartPending, can } — the node’s TLS/SMTP settings over its config file. fields is { tlsEnabled, tlsCertPath, tlsKeyPath, tlsPort, smtpEnabled, smtpHost, smtpPort, smtpUser, smtpFrom, smtpPasswordFile } — the form, read from the node’s config file when settings open; ports are strings (defaults 12001 and 587); no password field — use the protected credential field. status is the progress of the last server-settings action; error is why the last one failed (validation, a refused write, a failed re-check); busy is a save, file choice, restart or re-check running; restartPending is saved settings that apply at the next node start. can is { configure, chooseFile, saveSmtpPassword, restart }: configure — this desktop can write the node’s TLS/SMTP settings, so gate the section on it; chooseFile — the host can pick certificate, key and password files; saveSmtpPassword — the host can keep a typed SMTP password, and when false ask for a password file (hostingChooseServerFile smtp-password); restart — hostingRestartServer can be offered',
     },
     actions: {
       hostingSetEnabled: '(enabled: boolean): turns hosting other people on or off; operator credential required',
       hostingWizardEdit: '(step: HostingWizardStep): reopens a completed decision; ignored when hosting is off',
       hostingWizardContinue: '(): confirms the current mode/prices decision and collapses the edit',
-      hostingLoad: '(): reads status, terms, rates and users independently',
       hostingSignup:
         '(email: string, accepted: boolean): registers with displayed beta terms; reads the protected credential, never a password argument',
       hostingLogin:
@@ -1544,8 +1486,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(replaceConfirmation?: string): requests proof for this node key and joins locally; REPLACE explicitly destroys a foreign network source chain',
       hostingSetFreeAccess: '(enabled: boolean): sets global free hosting',
       hostingSetRate:
-        '(key: string, price: string): sets the rate, in the ledger unit, of one metered key from hostingRateRows; other keys are refused',
-      hostingLoadWallet: '(): reads operator wallet and history',
+        '(key: string, price: string): sets the rate, in the ledger unit, of one metered key from hostingRates.rows; other keys are refused',
       hostingSaveSuggestedRates: '(): saves suggested defaults for every metered key without a saved rate',
       hostingReviewTransfer:
         '(recipient: string, amount: string): checks a transfer (agent key or hosted user email; positive decimal) and holds it for confirmation',
@@ -1557,15 +1498,15 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingConfirmTransfer:
         "(confirmation: string): sends the held transfer when confirmation is 'SEND'; one send per review",
       hostingServerSet:
-        '(field: keyof hostingServerFields, value: string | boolean): edits the TLS/SMTP form; nothing is written until hostingSaveServerSettings',
+        '(field: keyof hostingServer.fields, value: string | boolean): edits the TLS/SMTP form; nothing is written until hostingSaveServerSettings',
       hostingChooseServerFile:
-        "(kind: 'cert' | 'key' | 'smtp-password'): asks the host for a file path and puts it in the form; only when hostingCanChooseServerFile",
+        "(kind: 'cert' | 'key' | 'smtp-password'): asks the host for a file path and puts it in the form; only when hostingServer.can.chooseFile",
       hostingCopyAgentInstructions:
-        '(publicUrl: string): copies a non-secret setup prompt for an AI agent using the current TLS port, URL and certificate/key presence',
+        '(publicUrl: string): copies a non-secret setup prompt for an AI agent using the current TLS port, URL and certificate/key presence; resolves true when the clipboard took it',
       hostingSaveServerSettings:
-        '(): writes TLS and SMTP into the node’s config file, keeping the hosting switch and every other setting. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServerError and nothing is applied',
+        '(): writes TLS and SMTP into the node’s config file, keeping the hosting switch and every other setting. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServer.error and nothing is applied',
       hostingRestartServer:
-        '(publicUrl: string): restarts the node so saved server settings apply, then re-checks HTTPS and WSS at publicUrl (on desktop after the window reloads). Success shows only through hostingReachabilityVerified',
+        '(publicUrl: string): restarts the node so saved server settings apply, then re-checks HTTPS and WSS at publicUrl (on desktop after the window reloads). Success shows only through hostingReachability.verified',
 
       setMcpEnabled: '(enabled: boolean): turns MCP on or off for the backend next start',
       setMcpPort: '(port: number): sets the MCP port. The host refuses one outside 1024-65535',
@@ -2440,16 +2381,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` other than this computer: hosts used before. Draw them under 'My hosts'",
       canAddByAddress:
         "boolean — this device reaches a host by its address and reads the hosting index; offer 'Add a host by address' and 'Find a host' while it is true",
-      byAddress: "string — the address typed in 'Add a host by address'",
-      byAddressError: 'string — why the address was not taken, ready to show; empty otherwise',
-      byAddressBusy: 'boolean — an address is being checked',
+      hostByAddress:
+        "{ value, error, busy } — 'Add a host by address': value is the address typed, error why it was not taken (ready to show, empty otherwise), busy while an address is being checked",
       directory:
         "{ state: 'idle' | 'loading' | 'listed' | 'offline', hosts: { address, label, detail, imageUrl }[] } — the hosting index's list for 'Find a host'. `detail` is the place and price (in the index’s unit), empty for a host that gave neither: show the address then. `offline` when the index does not answer: say so and offer findHosts as 'Try again'",
       hostedSignIn:
-        "{ step, host, email, problem } | null — the sign-in to a host by email and password, on the base's 'sign-in' stage. `step` 'address' | 'checking' | 'email' | 'password' | 'create' | 'working' | 'signed-in'; `host` the host's name; `problem` words ready to show, or empty. Null where the device signs in with its key",
-      signInEmail: 'string — the email typed in the sign-in',
-      passwordReady:
-        'boolean — the password field has what the step needs: something typed, or on `create` a matching password of enough length. The password is typed in a CredentialField and is never state',
+        "{ step, host, email, problem, passwordReady } | null — the sign-in to a host by email and password, on the base's 'sign-in' stage. `step` 'address' | 'checking' | 'email' | 'password' | 'create' | 'working' | 'signed-in'; `host` the host's name; `email` the address typed in the sign-in; `problem` words ready to show, or empty; `passwordReady` the password field has what the step needs: something typed, or on `create` a matching password of enough length (the password itself is typed in a CredentialField and is never state). Null where the device signs in with its key",
       busy: 'boolean — an identity step or a connection is under way',
       lastOutcome: "'done' | 'cancelled' | 'failed' | '' — how the last identity step ended",
       error: 'string — why the last step, read or connection failed, ready to show; empty otherwise',
@@ -2478,7 +2415,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       removeHost: '(address): "Remove" — forgets one of the hosts',
       setByAddress: '(address): the address input’s value',
       useAddress:
-        '(): "Add host" — takes the typed address and goes on to sign in to that host; a failure is `byAddressError`',
+        '(): "Add host" — takes the typed address and goes on to sign in to that host; a failure is `hostByAddress.error`',
       findHosts: '(): "Try again" — reads the hosting index again',
       pickListed: '(address): picks a host of `directory.hosts` and goes on as for a typed address',
       setSignInEmail: '(email): the sign-in email input’s value',

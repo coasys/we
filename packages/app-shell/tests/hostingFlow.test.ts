@@ -139,20 +139,20 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingSetEnabled(true);
     await flow.hostingSetFreeAccess(true);
     flow.hostingWizardContinue();
-    expect(flow.hostingWizardStep()).toBe('reachability');
+    expect(flow.hostingWizard().step).toBe('reachability');
     await flow.hostingVerifyReachability('https://host.example');
     expect(probe).toHaveBeenCalledWith('https://host.example', { timers: globalThis });
-    expect(flow.hostingWizardStep()).toBe('reachability');
+    expect(flow.hostingWizard().step).toBe('reachability');
     flow.hostingWizardContinue();
-    expect(flow.hostingWizardStep()).toBe('dashboard');
+    expect(flow.hostingWizard().step).toBe('dashboard');
     flow.hostingPublicUrlChanged('https://other.example');
-    expect(flow.hostingReachabilityVerified()).toBe(false);
-    expect(flow.hostingWizardStep()).toBe('reachability');
-    expect(flow.hostingReachabilityStatus()).toContain('URL changed');
+    expect(flow.hostingReachability().verified).toBe(false);
+    expect(flow.hostingWizard().step).toBe('reachability');
+    expect(flow.hostingReachability().status).toContain('URL changed');
     probe.mockRejectedValue(new Error('TLS failed'));
     await flow.hostingVerifyReachability('https://other.example');
-    expect(flow.hostingReachabilityVerified()).toBe(false);
-    expect(flow.hostingReachabilityStatus()).toContain('TLS failed');
+    expect(flow.hostingReachability().verified).toBe(false);
+    expect(flow.hostingReachability().status).toContain('TLS failed');
   });
   it('does not accept an obsolete in-flight probe after the URL changes', async () => {
     const { flow, node } = mount();
@@ -172,8 +172,8 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       reach: 'public',
     });
     await pending;
-    expect(flow.hostingReachabilityVerified()).toBe(false);
-    expect(flow.hostingWizardStep()).toBe('reachability');
+    expect(flow.hostingReachability().verified).toBe(false);
+    expect(flow.hostingWizard().step).toBe('reachability');
   });
   it('saves only a verified endpoint through the existing index session', async () => {
     const { flow, node, index, credential } = mount();
@@ -230,10 +230,10 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingSignup('host@example.org', true);
     expect(index.signup).toHaveBeenCalledWith('host@example.org', 'password', terms);
     expect(credential.read()).toBe('');
-    expect(flow.hostingAccountStage()).toBe('verify');
+    expect(flow.hostingAccount().stage).toBe('verify');
     expect(JSON.stringify(flow)).not.toContain('SECRET');
   });
-  it('verifies, resends, and joins without trying an uninstalled ledger', async () => {
+  it('verifies, resends, and joins while the wallet still installs', async () => {
     const { flow, node, index, credential } = mount();
     credential.set('password');
     await flow.hostingLogin(session.email);
@@ -243,9 +243,11 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(index.resend).toHaveBeenCalledWith(session);
     vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
     await flow.hostingVerify('1234');
-    expect(flow.hostingAccountStage()).toBe('ready');
+    expect(flow.hostingAccount().stage).toBe('ready');
     await flow.hostingJoin();
-    expect(node.wallet).not.toHaveBeenCalled();
+    // The wallet read after the join is tolerated: a still-installing node answers with an error.
+    expect(node.wallet).toHaveBeenCalled();
+    expect(flow.hostingWizard().stepErrors.join).toBeUndefined();
     expect(index.requestProof).toHaveBeenCalledWith(session, 'node-key');
     expect(node.join).toHaveBeenCalledWith(proof, false);
     await flow.hostingJoin('REPLACE');
@@ -258,7 +260,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     const { ledger: _ledger, snapshot: _s, agentKey: _k, join: _j, wallet: _w, history: _h, send: _x, ...free } = node;
     setActive(free);
     await flow.hostingLoad();
-    expect(flow.hostingRateRows()).toBeDefined();
+    expect(flow.hostingRates().rows).toBeDefined();
     expect(node.snapshot).not.toHaveBeenCalled();
     vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
     credential.set('password');
@@ -292,7 +294,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(index.delete).not.toHaveBeenCalled();
     await flow.hostingDelete('DELETE');
     expect(index.delete).toHaveBeenCalledWith(session);
-    expect(flow.hostingAccountStage()).toBe('signed-out');
+    expect(flow.hostingAccount().stage).toBe('signed-out');
     expect(node.join).not.toHaveBeenCalled();
   });
   it('clears credentials on port change and discards late login results', async () => {
@@ -308,8 +310,8 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     setActive(undefined);
     finish(session);
     await login;
-    expect(flow.hostingAccountStage()).toBe('signed-out');
-    expect(flow.hostingAccountEmail()).toBe('');
+    expect(flow.hostingAccount().stage).toBe('signed-out');
+    expect(flow.hostingAccount().email).toBe('');
     expect(credential.read()).toBe('');
   });
   it('does not let concurrent submissions duplicate external effects', async () => {
@@ -339,9 +341,9 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       { description: 'old free text', price: 3 },
     ]);
     await flow.hostingLoad();
-    expect(flow.hostingRateRows().map((row) => row.key)).toEqual(['link write', 'Qwen']);
-    expect(flow.hostingUnmeteredRates()).toEqual([{ description: 'old free text', price: 3 }]);
-    expect(flow.hostingRatesUnsaved()).toBe(true);
+    expect(flow.hostingRates().rows.map((row) => row.key)).toEqual(['link write', 'Qwen']);
+    expect(flow.hostingRates().unmetered).toEqual([{ description: 'old free text', price: 3 }]);
+    expect(flow.hostingRates().unsaved).toBe(true);
     await flow.hostingSaveSuggestedRates();
     expect(node.setRates).toHaveBeenCalledWith([
       { description: 'link write', price: 0.1 },
@@ -451,11 +453,11 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     flow.hostingWizardContinue();
     credential.set('password');
     await flow.hostingLogin(session.email);
-    expect(flow.hostingWizardStep()).toBe('join');
+    expect(flow.hostingWizard().step).toBe('join');
     await flow.hostingJoin();
     expect(node.join).not.toHaveBeenCalled();
-    expect(flow.hostingAccountStage()).toBe('verify');
-    expect(flow.hostingWizardStep()).toBe('verify');
+    expect(flow.hostingAccount().stage).toBe('verify');
+    expect(flow.hostingWizard().step).toBe('verify');
     expect(flow.hostingError()).toBe(EMAIL_UNVERIFIED_MESSAGE);
     expect(flow.hostingErrorStep()).toBe('verify');
   });
@@ -464,22 +466,22 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingSetEnabled(true);
     await flow.hostingSetFreeAccess(true);
     expect(node.setFreeAccess).toHaveBeenCalledWith(true);
-    expect(flow.hostingWizardStep()).toBe('reachability');
+    expect(flow.hostingWizard().step).toBe('reachability');
     expect(node.join).not.toHaveBeenCalled();
     flow.hostingWizardEdit('mode');
     await flow.hostingSetFreeAccess(false);
-    expect(flow.hostingWizardStep()).toBe('account');
+    expect(flow.hostingWizard().step).toBe('account');
   });
   it('does not keep the free-access progress after switching to paid mode', async () => {
     const { flow, node } = mount();
     await flow.hostingSetEnabled(true);
     await flow.hostingSetFreeAccess(true);
-    expect(flow.hostingProgress()).toBe('Free access saved.');
+    expect(flow.hostingWizard().progress).toBe('Free access saved.');
     flow.hostingWizardEdit('mode');
     await flow.hostingSetFreeAccess(false);
     expect(node.setFreeAccess).toHaveBeenLastCalledWith(false);
-    expect(flow.hostingProgress()).toBe('Paid mode saved.');
-    expect(flow.hostingProgress()).not.toContain('Free access');
+    expect(flow.hostingWizard().progress).toBe('Paid mode saved.');
+    expect(flow.hostingWizard().progress).not.toContain('Free access');
   });
   it('verifies a private-network address but refuses to publish it to the index', async () => {
     const { flow, node, index, credential } = mount();
@@ -490,10 +492,10 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingSetEnabled(true);
     await flow.hostingSetFreeAccess(true);
     await flow.hostingVerifyReachability('https://host.lan:12001');
-    expect(flow.hostingReachabilityVerified()).toBe(true);
-    expect(flow.hostingReachabilityPrivate()).toBe(true);
-    expect(flow.hostingReachabilityOutcome()).toBe('success');
-    expect(flow.hostingReachabilityStatus()).toContain('private network');
+    expect(flow.hostingReachability().verified).toBe(true);
+    expect(flow.hostingReachability().private).toBe(true);
+    expect(flow.hostingReachability().outcome).toBe('success');
+    expect(flow.hostingReachability().status).toContain('private network');
     const update = vi.spyOn(index, 'updateUrl').mockResolvedValue();
     vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
     credential.set('password');
@@ -504,7 +506,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
   });
   it('reports the reachability outcome through idle, checking, success and failure', async () => {
     const { flow, node } = mount();
-    expect(flow.hostingReachabilityOutcome()).toBe('idle');
+    expect(flow.hostingReachability().outcome).toBe('idle');
     let fail = true;
     vi.mocked(node.checkReachable!).mockImplementation(async () => {
       if (fail) throw new Error('TLS failed');
@@ -516,27 +518,27 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingSetEnabled(true);
     await flow.hostingSetFreeAccess(true);
     await flow.hostingVerifyReachability('https://host.example');
-    expect(flow.hostingReachabilityOutcome()).toBe('failure');
-    expect(flow.hostingReachabilityStatus()).toContain('TLS failed');
+    expect(flow.hostingReachability().outcome).toBe('failure');
+    expect(flow.hostingReachability().status).toContain('TLS failed');
     // The status line is this step's error surface; the shared error stays empty.
     expect(flow.hostingError()).toBe('');
     fail = false;
     await flow.hostingVerifyReachability('https://host.example');
-    expect(flow.hostingReachabilityOutcome()).toBe('success');
+    expect(flow.hostingReachability().outcome).toBe('success');
     flow.hostingPublicUrlChanged('https://other.example');
-    expect(flow.hostingReachabilityOutcome()).toBe('idle');
-    expect(flow.hostingReachabilityPrivate()).toBe(false);
+    expect(flow.hostingReachability().outcome).toBe('idle');
+    expect(flow.hostingReachability().private).toBe(false);
   });
   it('keeps independent load errors on their own step and does not break free hosting', async () => {
     const { flow, node } = mount();
     vi.mocked(node.snapshot).mockRejectedValue(new Error('Update the AD4M client to read HoloFuel status.'));
     await flow.hostingLoad();
-    expect(flow.hostingStepErrors().join).toContain('Update the AD4M client');
-    expect(flow.hostingStepErrors().off).toBeUndefined();
+    expect(flow.hostingWizard().stepErrors.join).toContain('Update the AD4M client');
+    expect(flow.hostingWizard().stepErrors.off).toBeUndefined();
     await flow.hostingSetEnabled(true);
     await flow.hostingSetFreeAccess(true);
-    expect(flow.hostingWizardStep()).toBe('reachability');
-    expect(flow.hostingStepErrors().join).toContain('Update the AD4M client');
+    expect(flow.hostingWizard().step).toBe('reachability');
+    expect(flow.hostingWizard().stepErrors.join).toContain('Update the AD4M client');
   });
   it('rolls back a custody refusal, re-reads the executor and disables further enabling', async () => {
     const { flow, node } = mount();
@@ -546,10 +548,10 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingSetEnabled(true);
     expect(node.hostingEnabled).toHaveBeenCalledOnce();
     expect(flow.hostingEnabled()).toBe(false);
-    expect(flow.hostingWizardStep()).toBe('off');
-    expect(flow.hostingBlockReason()).toContain('older AD4M executor');
+    expect(flow.hostingWizard().step).toBe('off');
+    expect(flow.hostingWizard().blockReason).toContain('older AD4M executor');
     expect(flow.hostingError()).not.toContain('RPC 403');
-    expect(flow.hostingBlockDetails()).toContain('RPC 403');
+    expect(flow.hostingWizard().blockDetails).toContain('RPC 403');
     await flow.hostingSetEnabled(true);
     expect(node.setHostingEnabled).toHaveBeenCalledOnce();
   });
@@ -558,9 +560,9 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingSetEnabled(true);
     expect(node.setHostingEnabled).toHaveBeenCalledWith(true);
     expect(flow.hostingEnabled()).toBe(true);
-    expect(flow.hostingWizardStep()).toBe('mode');
-    expect(flow.hostingBlockReason()).toBe('');
-    expect(flow.hostingBlockDetails()).toBe('');
+    expect(flow.hostingWizard().step).toBe('mode');
+    expect(flow.hostingWizard().blockReason).toBe('');
+    expect(flow.hostingWizard().blockDetails).toBe('');
   });
   it('uses the read-back state after successful writes and restores on any refusal', async () => {
     const { flow, node } = mount();
@@ -578,10 +580,10 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     vi.mocked(index.status).mockRejectedValueOnce(new Error('index down'));
     credential.set('password');
     await flow.hostingLogin(session.email);
-    expect(flow.hostingAccountStage()).toBe('verify');
+    expect(flow.hostingAccount().stage).toBe('verify');
     vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
     await flow.hostingLoad();
-    expect(flow.hostingAccountStage()).toBe('ready');
+    expect(flow.hostingAccount().stage).toBe('ready');
   });
   it('clears the submitted password before awaiting, never newer input', async () => {
     const { flow, index, credential } = mount();
@@ -614,15 +616,15 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     const { flow, node } = mount();
     vi.mocked(node.models).mockRejectedValueOnce(new Error('models down'));
     await flow.hostingLoad();
-    expect(flow.hostingStepErrors().prices).toContain('models down');
+    expect(flow.hostingWizard().stepErrors.prices).toContain('models down');
     flow.hostingWizardEdit('prices');
     await flow.hostingSetEnabled(true);
     flow.hostingWizardEdit('prices');
     await flow.hostingSetRate('link write', '0');
     await flow.hostingSaveSuggestedRates();
-    expect(flow.hostingStepErrors().prices).toContain('models down');
+    expect(flow.hostingWizard().stepErrors.prices).toContain('models down');
     await flow.hostingLoad();
-    expect(flow.hostingStepErrors().prices).toBeUndefined();
+    expect(flow.hostingWizard().stepErrors.prices).toBeUndefined();
   });
   it('keeps an acknowledged enable when the read-back fails', async () => {
     const { flow, node } = mount();
@@ -636,12 +638,12 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     vi.mocked(node.freeAccess).mockRejectedValueOnce(new Error('mode down'));
     await flow.hostingLoad();
     await flow.hostingSetEnabled(true);
-    expect(flow.hostingWizardStep()).toBe('mode');
+    expect(flow.hostingWizard().step).toBe('mode');
     flow.hostingWizardContinue();
-    expect(flow.hostingWizardStep()).toBe('mode');
+    expect(flow.hostingWizard().step).toBe('mode');
     expect(flow.hostingError()).toContain('Choose Free or Paid');
     await flow.hostingSetFreeAccess(false);
-    expect(flow.hostingWizardStep()).not.toBe('mode');
+    expect(flow.hostingWizard().step).not.toBe('mode');
   });
   it('drops the previous transfer review when a replacement is refused', async () => {
     const { flow, node } = mount();
@@ -657,35 +659,35 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     const { flow, node, index, credential, setActive } = mount();
     await flow.hostingLoad();
     expect(flow.hostingEnabled()).toBe(false);
-    expect(flow.hostingWizardStep()).toBe('off');
+    expect(flow.hostingWizard().step).toBe('off');
     flow.hostingWizardEdit('prices');
-    expect(flow.hostingWizardStep()).toBe('off');
+    expect(flow.hostingWizard().step).toBe('off');
     await flow.hostingSetEnabled(true);
     expect(node.setHostingEnabled).toHaveBeenCalledWith(true);
-    expect(flow.hostingWizardStep()).toBe('mode');
+    expect(flow.hostingWizard().step).toBe('mode');
     flow.hostingWizardContinue();
-    expect(flow.hostingWizardStep()).toBe('account');
+    expect(flow.hostingWizard().step).toBe('account');
     credential.set('password');
     await flow.hostingLogin(session.email);
-    expect(flow.hostingWizardStep()).toBe('verify');
+    expect(flow.hostingWizard().step).toBe('verify');
     await flow.hostingVerify('');
     expect(flow.hostingErrorStep()).toBe('verify');
     vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
     await flow.hostingVerify('123456');
     expect(flow.hostingErrorStep()).toBeNull();
-    expect(flow.hostingWizardStep()).toBe('join');
+    expect(flow.hostingWizard().step).toBe('join');
     vi.mocked(node.snapshot).mockResolvedValue({ ...snapshot, joined: true });
     await flow.hostingJoin();
-    expect(flow.hostingRatesUnsaved()).toBe(true);
-    expect(flow.hostingWizardStep()).toBe('prices');
+    expect(flow.hostingRates().unsaved).toBe(true);
+    expect(flow.hostingWizard().step).toBe('prices');
     flow.hostingWizardContinue();
-    expect(flow.hostingWizardStep()).toBe('reachability');
+    expect(flow.hostingWizard().step).toBe('reachability');
     flow.hostingWizardEdit('mode');
-    expect(flow.hostingWizardStep()).toBe('mode');
+    expect(flow.hostingWizard().step).toBe('mode');
     flow.hostingWizardContinue();
-    expect(flow.hostingWizardStep()).toBe('reachability');
+    expect(flow.hostingWizard().step).toBe('reachability');
     await flow.hostingSetEnabled(false);
-    expect(flow.hostingWizardStep()).toBe('off');
+    expect(flow.hostingWizard().step).toBe('off');
     setActive(undefined);
     expect(flow.hostingEnabled()).toBeNull();
   });

@@ -103,13 +103,12 @@ export interface BaseStore {
   myHosts: Accessor<BaseConnectionRow[]>;
   /** This device reaches a host by its address and reads the hosting index. */
   canAddByAddress: Accessor<boolean>;
-  /** The address typed in "Add a host by address". */
-  byAddress: Accessor<string>;
+  /**
+   * "Add a host by address": `value` as typed, why the address was not taken in words a person reads
+   * (`error`, empty when it was or none was tried), and whether a check is under way (`busy`).
+   */
+  hostByAddress: Accessor<{ value: string; error: string; busy: boolean }>;
   setByAddress: (address: string) => void;
-  /** Why the address was not taken, in words a person reads; empty when it was, or none was tried. */
-  byAddressError: Accessor<string>;
-  /** An address is being checked. */
-  byAddressBusy: Accessor<boolean>;
   /** Takes the address typed: signs in to the host there, or adds it where the device's key signs in. */
   useAddress: () => Promise<void>;
   /** "Find a host": the hosting index's list. `offline` when the index does not answer. */
@@ -120,11 +119,7 @@ export interface BaseStore {
   pickListed: (address: string) => Promise<void>;
   /** The sign-in to a host by email and password, as it stands; null where this device has none. */
   hostedSignIn: Accessor<BaseHostSignIn | null>;
-  /** What is typed in the sign-in's email field. The password is the host's `CredentialField`, never state. */
-  signInEmail: Accessor<string>;
   setSignInEmail: (email: string) => void;
-  /** The password field has what the step needs: something typed, or, for a new account, a good pair. */
-  passwordReady: Accessor<boolean>;
   /** Takes the email, to sign in with its password, or, with `create`, to make an account. */
   submitEmail: (create?: boolean) => void;
   /** Signs in, or creates the account, with the password typed. */
@@ -205,9 +200,12 @@ export interface BaseHostSignIn {
   step: SignInView['step'];
   /** The host as a person reads it: its address's host. */
   host: string;
+  /** The email as typed, or the one the sign-in is under once the address step is past. */
   email: string;
   /** What went wrong, in words a person reads; empty when nothing did. */
   problem: string;
+  /** The password field has what the step needs: something typed, or, for a new account, a good pair. */
+  passwordReady: boolean;
 }
 
 export type BasePage = '' | 'settings' | 'devices' | 'security';
@@ -766,13 +764,11 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
         .map((c) => ({ ...c, icon: CONNECTION_ICONS[c.kind], chosen: c.id === chosen() })),
     ),
     canAddByAddress: () => !!hosted,
-    byAddress,
+    hostByAddress: memo(() => ({ value: byAddress(), error: byAddressError(), busy: byAddressBusy() })),
     setByAddress: (address) => {
       setByAddress(address);
       if (byAddressError()) setByAddressError('');
     },
-    byAddressError,
-    byAddressBusy,
     useAddress: async () => {
       const address = byAddress().trim();
       if (!hosted || byAddressBusy()) return;
@@ -813,18 +809,17 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       return {
         step: view.step,
         host: hostName,
-        email: view.email,
+        email: signInEmail() || view.email,
         problem: view.problem ? problemWords(view.problem, hostName, view.detail) : '',
+        passwordReady: credential ? (view.step === 'create' ? credential.confirmed() : credential.entered()) : false,
       };
     },
-    signInEmail,
     setSignInEmail,
-    passwordReady: () => {
-      if (!credential) return false;
-      return signInView()?.step === 'create' ? credential.confirmed() : credential.entered();
-    },
     submitEmail: (create = false) => {
-      flow?.submitEmail(signInEmail(), create);
+      const email = signInEmail().trim();
+      // The field keeps what the flow got, so the shown address and the sent one never differ.
+      if (email !== signInEmail()) setSignInEmail(email);
+      flow?.submitEmail(email, create);
     },
     submitPassword: async () => {
       if (!flow) return;

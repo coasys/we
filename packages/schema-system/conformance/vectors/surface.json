@@ -339,28 +339,9 @@
       "group": "runtime-admin",
       "kind": "state"
     },
-    "runtimeStore.hostingBlockReason": {
+    "runtimeStore.hostingWizard": {
       "group": "runtime-admin",
       "kind": "state"
-    },
-    "runtimeStore.hostingBlockDetails": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingBlockRemedy": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingWizardStep": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingStepErrors": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingErrorStep": {
-      "wiring": true
     },
     "runtimeStore.hostingSetEnabled": {
       "group": "runtime-admin",
@@ -374,15 +355,7 @@
       "group": "runtime-admin",
       "kind": "action"
     },
-    "runtimeStore.hostingCopyAgentInstructions": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.hostingAgentInstructionsCopied": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingServerFields": {
+    "runtimeStore.hostingServer": {
       "group": "runtime-admin",
       "kind": "state"
     },
@@ -402,55 +375,14 @@
       "group": "runtime-admin",
       "kind": "action"
     },
-    "runtimeStore.hostingServerBusy": {
+    "runtimeStore.hostingCopyAgentInstructions": {
       "group": "runtime-admin",
-      "kind": "state"
+      "kind": "action"
     },
-    "runtimeStore.hostingServerStatus": {
-      "group": "runtime-admin",
-      "kind": "state"
+    "runtimeStore.hostingAgentInstructionsCopied": {
+      "wiring": true
     },
-    "runtimeStore.hostingServerError": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingServerRestartPending": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.canConfigureHostingServer": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingCanChooseServerFile": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingCanSaveSmtpPassword": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingCanRestartServer": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingPublicUrl": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingReachabilityStatus": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingReachabilityVerified": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingReachabilityPrivate": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingReachabilityOutcome": {
+    "runtimeStore.hostingReachability": {
       "group": "runtime-admin",
       "kind": "state"
     },
@@ -466,16 +398,11 @@
       "group": "runtime-admin",
       "kind": "action"
     },
-    "runtimeStore.hostingBusy": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
     "runtimeStore.hostingError": {
       "wiring": true
     },
-    "runtimeStore.hostingProgress": {
-      "group": "runtime-admin",
-      "kind": "state"
+    "runtimeStore.hostingErrorStep": {
+      "wiring": true
     },
     "runtimeStore.hostingSnapshot": {
       "group": "runtime-admin",
@@ -485,11 +412,7 @@
       "group": "runtime-admin",
       "kind": "state"
     },
-    "runtimeStore.hostingAccountEmail": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingAccountStage": {
+    "runtimeStore.hostingAccount": {
       "group": "runtime-admin",
       "kind": "state"
     },
@@ -502,6 +425,10 @@
       "kind": "state"
     },
     "runtimeStore.hostingRates": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingRawRates": {
       "wiring": true
     },
     "runtimeStore.hostingUsers": {
@@ -545,34 +472,20 @@
       "kind": "action"
     },
     "runtimeStore.hostingLoadWallet": {
-      "group": "runtime-admin",
-      "kind": "action"
+      "wiring": true
     },
     "runtimeStore.hostingLoad": {
-      "group": "runtime-admin",
-      "kind": "action"
+      "wiring": true
     },
     "runtimeStore.hostingDelete": {
-      "group": "runtime-admin",
+      "group": "chrome-only",
       "kind": "action",
       "destructive": true
     },
     "runtimeStore.hostingJoin": {
-      "group": "runtime-admin",
+      "group": "chrome-only",
       "kind": "action",
       "destructive": true
-    },
-    "runtimeStore.hostingRateRows": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingUnmeteredRates": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingRatesUnsaved": {
-      "group": "runtime-admin",
-      "kind": "state"
     },
     "runtimeStore.hostingEarnings": {
       "group": "runtime-admin",
@@ -3509,7 +3422,7 @@
       "group": "session",
       "kind": "state"
     },
-    "baseStore.byAddress": {
+    "baseStore.hostByAddress": {
       "group": "session",
       "kind": "state"
     },
@@ -3517,14 +3430,6 @@
       "group": "session",
       "kind": "action",
       "ambient": true
-    },
-    "baseStore.byAddressError": {
-      "group": "session",
-      "kind": "state"
-    },
-    "baseStore.byAddressBusy": {
-      "group": "session",
-      "kind": "state"
     },
     "baseStore.useAddress": {
       "group": "session",
@@ -3547,18 +3452,10 @@
       "group": "session",
       "kind": "state"
     },
-    "baseStore.signInEmail": {
-      "group": "session",
-      "kind": "state"
-    },
     "baseStore.setSignInEmail": {
       "group": "session",
       "kind": "action",
       "ambient": true
-    },
-    "baseStore.passwordReady": {
-      "group": "session",
-      "kind": "state"
     },
     "baseStore.submitEmail": {
       "group": "session",

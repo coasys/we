@@ -387,7 +387,7 @@ const groupTitle = (words: string): SchemaNode => ({
   children: [words],
 });
 
-const whileHostBusy = 'weApp.start.byAddressBusy';
+const whileHostBusy = 'weApp.start.hostByAddress.busy';
 
 /**
  * The connection choice, in the order a person looks for a place: this computer, the hosts used
@@ -439,7 +439,7 @@ const connectionGroups: SchemaNode[] = [
                   minWidth: '0',
                   label: 'Host address',
                   placeholder: 'host.example',
-                  value: { $: 'weApp.start.byAddress' },
+                  value: { $: 'weApp.start.hostByAddress.value' },
                   onInput: { $invoke: 'weApp.start.setByAddress', args: [{ $: 'event.detail' }] },
                   onKeyDown: {
                     $if: {
@@ -454,14 +454,14 @@ const connectionGroups: SchemaNode[] = [
                 props: {
                   variant: 'solid',
                   loading: { $: whileHostBusy },
-                  disabled: { $: `${whileHostBusy} || weApp.start.byAddress == ''` },
+                  disabled: { $: `${whileHostBusy} || weApp.start.hostByAddress.value == ''` },
                   onClick: { $invoke: 'weApp.start.useAddress' },
                 },
                 children: ['Add host'],
               },
             ],
           },
-          failedAlert("weApp.start.byAddressError != ''", 'weApp.start.byAddressError'),
+          failedAlert("weApp.start.hostByAddress.error != ''", 'weApp.start.hostByAddress.error'),
         ],
       },
     },
@@ -1065,7 +1065,7 @@ const passwordStep = (create: boolean): SchemaNode =>
           type: 'we-button',
           props: {
             variant: 'solid',
-            disabled: { $: '!weApp.start.passwordReady' },
+            disabled: { $: '!weApp.start.hostedSignIn.passwordReady' },
             onClick: { $invoke: 'weApp.start.submitPassword' },
           },
           children: [create ? 'Create account' : 'Sign in'],
@@ -1102,7 +1102,7 @@ const signIn = screen('base__sign-in', [
         type: 'email',
         autocomplete: 'email',
         placeholder: 'you@example.com',
-        value: { $: 'weApp.start.signInEmail' },
+        value: { $: 'weApp.start.hostedSignIn.email' },
         onInput: { $invoke: 'weApp.start.setSignInEmail', args: [{ $: 'event.detail' }] },
         onKeyDown: {
           $if: {
@@ -1121,7 +1121,7 @@ const signIn = screen('base__sign-in', [
           type: 'we-button',
           props: {
             variant: 'solid',
-            disabled: { $: "weApp.start.signInEmail == ''" },
+            disabled: { $: "weApp.start.hostedSignIn.email == ''" },
             onClick: { $invoke: 'weApp.start.submitEmail' },
           },
           children: ['Sign in'],
@@ -1130,7 +1130,7 @@ const signIn = screen('base__sign-in', [
           type: 'we-button',
           props: {
             variant: 'secondary',
-            disabled: { $: "weApp.start.signInEmail == ''" },
+            disabled: { $: "weApp.start.hostedSignIn.email == ''" },
             onClick: { $invoke: 'weApp.start.submitEmail', args: [true] },
           },
           children: ['Create account'],

@@ -258,13 +258,9 @@ weApp.start (WE's own we://app/start contract, 0.1.0; needs WE):
   - thisComputer: { id, kind, label, detail, icon, chosen }[] — the rows of `connections` of kind 'this-device': the backend this computer runs, or empty where the device runs none. Draw it under 'This computer'
   - myHosts: { id, kind, label, detail, icon, chosen }[] — the rows of `connections` other than this computer: hosts used before. Draw them under 'My hosts'
   - canAddByAddress: boolean — this device reaches a host by its address and reads the hosting index; offer 'Add a host by address' and 'Find a host' while it is true
-  - byAddress: string — the address typed in 'Add a host by address'
-  - byAddressError: string — why the address was not taken, ready to show; empty otherwise
-  - byAddressBusy: boolean — an address is being checked
+  - hostByAddress: { value, error, busy } — 'Add a host by address': value is the address typed, error why it was not taken (ready to show, empty otherwise), busy while an address is being checked
   - directory: { state: 'idle' | 'loading' | 'listed' | 'offline', hosts: { address, label, detail, imageUrl }[] } — the hosting index's list for 'Find a host'. `detail` is the place and price (in the index’s unit), empty for a host that gave neither: show the address then. `offline` when the index does not answer: say so and offer findHosts as 'Try again'
-  - hostedSignIn: { step, host, email, problem } | null — the sign-in to a host by email and password, on the base's 'sign-in' stage. `step` 'address' | 'checking' | 'email' | 'password' | 'create' | 'working' | 'signed-in'; `host` the host's name; `problem` words ready to show, or empty. Null where the device signs in with its key
-  - signInEmail: string — the email typed in the sign-in
-  - passwordReady: boolean — the password field has what the step needs: something typed, or on `create` a matching password of enough length. The password is typed in a CredentialField and is never state
+  - hostedSignIn: { step, host, email, problem, passwordReady } | null — the sign-in to a host by email and password, on the base's 'sign-in' stage. `step` 'address' | 'checking' | 'email' | 'password' | 'create' | 'working' | 'signed-in'; `host` the host's name; `email` the address typed in the sign-in; `problem` words ready to show, or empty; `passwordReady` the password field has what the step needs: something typed, or on `create` a matching password of enough length (the password itself is typed in a CredentialField and is never state). Null where the device signs in with its key
   - canAddHosts: boolean — this device keeps a list of hosts the person adds in Settings before a session (the phone). Where it is false there is no Settings button
   - hosts: { address, name }[] — the hosts the person added, shown on the devices page
   - hostAddress: string — the address typed in the add-host input
@@ -276,7 +272,7 @@ weApp.start (WE's own we://app/start contract, 0.1.0; needs WE):
   - offlineReason: string — why the offline state is up: no network, or the place chosen could not be reached
 - Actions:
   - setByAddress(address): the address input’s value
-  - useAddress(): "Add host" — takes the typed address and goes on to sign in to that host; a failure is `byAddressError`
+  - useAddress(): "Add host" — takes the typed address and goes on to sign in to that host; a failure is `hostByAddress.error`
   - findHosts(): "Try again" — reads the hosting index again
   - pickListed(address): picks a host of `directory.hosts` and goes on as for a typed address
   - setSignInEmail(email): the sign-in email input’s value
@@ -414,41 +410,19 @@ weApp.devices (WE's own we://app/devices contract, 0.1.0; needs WE):
 weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
 - State:
   - canManageHosting: boolean — desktop local operator only; gate the hosting route and nav on this
-  - hostingAgentInstructionsCopied: boolean — the current hosting setup prompt was copied to the clipboard
-  - hostingServerFields: { tlsEnabled, tlsCertPath, tlsKeyPath, tlsPort, smtpEnabled, smtpHost, smtpPort, smtpUser, smtpFrom, smtpPasswordFile } — the TLS/SMTP form, read from the node’s config file when settings open. Ports are strings (defaults 12001 and 587). No password field: use the protected credential field
-  - hostingServerBusy: boolean — a server-settings save, file choice, restart or re-check is running
-  - hostingServerStatus: string — progress of the last server-settings action
-  - hostingServerError: string — why the last server-settings action failed (validation, a refused write, a failed re-check)
-  - hostingServerRestartPending: boolean — server settings were saved that apply at the next node start
-  - canConfigureHostingServer: boolean — this desktop can write the node’s TLS/SMTP settings; gate the section on it
-  - hostingCanChooseServerFile: boolean — the host can pick certificate, key and password files
-  - hostingCanSaveSmtpPassword: boolean — the host can keep a typed SMTP password; when false, ask for a password file (hostingChooseServerFile smtp-password)
-  - hostingCanRestartServer: boolean — hostingRestartServer can be offered
+  - hostingWizard: { step, stepErrors, busy, progress, blockReason, blockDetails, blockRemedy } — the hosting setup wizard: step 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard' is the current expanded decision; stepErrors Partial<Record<HostingWizardStep, string>> are step-local read or action errors — render only with their step; busy is one hosting action in flight — disable forms until it settles; progress is the current join/account step or last result; blockReason says why the node refused to turn hosting on, when the backend can explain it — it disables hosting until the backend connection changes; blockDetails is the raw refusal for a collapsed Details disclosure only; blockRemedy is what the operator can do about it, in the backend’s words, empty when there is no block
   - hostingEnabled: boolean | null — whether the node hosts other people; null until read; false means personal use only
-  - hostingBlockReason: string — why the node refused to turn hosting on, when the backend can explain it; disables hosting until the backend connection changes
-  - hostingBlockDetails: string — raw refusal for a collapsed Details disclosure only
-  - hostingBlockRemedy: string — what the operator can do about hostingBlockReason, in the backend’s words; empty when there is no block
-  - hostingWizardStep: 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard' — current expanded hosting decision
-  - hostingStepErrors: Partial<Record<HostingWizardStep, string>> — step-local read or action errors; render only with their step
-  - hostingPublicUrl: string — current public HTTPS/WSS address, restored after a desktop restart for automatic verification
-  - hostingReachabilityStatus: string — result of the last public URL check (empty before any check); shown in the reachability step
-  - hostingReachabilityVerified: boolean — the entered public URL answered over HTTPS and WSS; gates continuing past the reachability step
-  - hostingReachabilityPrivate: boolean — the verified URL is reachable on a private network only (loopback, RFC1918, tailnet/local names); it can be probed but must not be published to the index
-  - hostingReachabilityOutcome: 'idle' | 'checking' | 'success' | 'failure' — where the last reachability check stands; the step draws a status from it
-  - hostingBusy: boolean — one hosting action is in flight; disable forms until it settles
-  - hostingProgress: string — the current join/account step or last result
+  - hostingServer: { fields, status, error, busy, restartPending, can } — the node’s TLS/SMTP settings over its config file. fields is { tlsEnabled, tlsCertPath, tlsKeyPath, tlsPort, smtpEnabled, smtpHost, smtpPort, smtpUser, smtpFrom, smtpPasswordFile } — the form, read from the node’s config file when settings open; ports are strings (defaults 12001 and 587); no password field — use the protected credential field. status is the progress of the last server-settings action; error is why the last one failed (validation, a refused write, a failed re-check); busy is a save, file choice, restart or re-check running; restartPending is saved settings that apply at the next node start. can is { configure, chooseFile, saveSmtpPassword, restart }: configure — this desktop can write the node’s TLS/SMTP settings, so gate the section on it; chooseFile — the host can pick certificate, key and password files; saveSmtpPassword — the host can keep a typed SMTP password, and when false ask for a password file (hostingChooseServerFile smtp-password); restart — hostingRestartServer can be offered
+  - hostingReachability: { publicUrl, status, verified, private, outcome } — the public-address check: publicUrl is the current HTTPS/WSS address, restored after a desktop restart for automatic verification; status is the result of the last check (empty before any), shown in the reachability step; verified is the entered URL answering over HTTPS and WSS — it gates continuing past the reachability step; private is the verified URL being reachable on a private network only (loopback, RFC1918, tailnet/local names): it can be probed but must not be published to the index; outcome is 'idle' | 'checking' | 'success' | 'failure' — where the last check stands
   - hostingSnapshot: HostingSnapshot | null — installed and bundled DNA, key, joined provision, network, install errors and ledger
   - hostingTerms: string — exact index beta terms; empty blocks signup
-  - hostingAccountEmail: string — signed-in index email; empty after sign-out
-  - hostingAccountStage: 'signed-out' | 'verify' | 'ready' — the index-account step, not the node login
+  - hostingAccount: { email, stage } — the hosting-index account: email the signed-in index address (empty after sign-out); stage 'signed-out' | 'verify' | 'ready' — the index-account step, not the node login
   - hostingFreeAccess: boolean — global free hosting; bypasses billing for every hosted user
   - hostingLedger: { currency, unit, addressHint } | null — what the node’s ledger is called, the unit amounts are in and how an address on it looks; name them from here, never by hand. Null on a node that cannot charge
+  - hostingRates: { rows, unmetered, unsaved } — the price table: rows is HostingRateRow[] — one row per operation the node bills, as the backend lists them: key, label, unit (what one price buys: per link, per token…), saved (null when unsaved), effective (saved, else what the node bills unsaved), suggested, summary; unmetered is HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models); unsaved is some metered key having no saved rate
   - hostingUsers: HostingUser[] — hosted accounts and their credits, not the index account; an account is keyed by its DID (id) and its email may be null
   - hostingWallet: string — readable operator balance (two decimals, in the ledger unit), with field-by-field fallback
   - hostingHistory: string — readable transaction rows with signed amounts, directions and UTC dates
-  - hostingRateRows: HostingRateRow[] — one row per operation the node bills, as the backend lists them: key, label, unit (what one price buys: per link, per token…), saved (null when unsaved), effective (saved, else what the node bills unsaved), suggested, summary
-  - hostingUnmeteredRates: HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models)
-  - hostingRatesUnsaved: boolean — some metered key has no saved rate
   - hostingEarnings: HostingEarnings | null — incoming payments on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note
   - hostingTransferReview: string — the transfer awaiting typed SEND confirmation; empty when none
   - canManageTrust: boolean — gate the trusted-agents section on this
@@ -483,14 +457,14 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - pendingConsent: ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)
   - consentSecret: string — a code an approval returned, to be relayed to the asking app
 - Actions:
-  - hostingCopyAgentInstructions(publicUrl: string): copies a non-secret setup prompt for an AI agent using the current TLS port, URL and certificate/key presence
-  - hostingServerSet(field: keyof hostingServerFields, value: string | boolean): edits the TLS/SMTP form; nothing is written until hostingSaveServerSettings
-  - hostingChooseServerFile(kind: 'cert' | 'key' | 'smtp-password'): asks the host for a file path and puts it in the form; only when hostingCanChooseServerFile
-  - hostingSaveServerSettings(): writes TLS and SMTP into the node’s config file, keeping the hosting switch and every other setting. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServerError and nothing is applied
-  - hostingRestartServer(publicUrl: string): restarts the node so saved server settings apply, then re-checks HTTPS and WSS at publicUrl (on desktop after the window reloads). Success shows only through hostingReachabilityVerified
   - hostingSetEnabled(enabled: boolean): turns hosting other people on or off; operator credential required
   - hostingWizardContinue(): confirms the current mode/prices decision and collapses the edit
   - hostingWizardEdit(step: HostingWizardStep): reopens a completed decision; ignored when hosting is off
+  - hostingServerSet(field: keyof hostingServer.fields, value: string | boolean): edits the TLS/SMTP form; nothing is written until hostingSaveServerSettings
+  - hostingChooseServerFile(kind: 'cert' | 'key' | 'smtp-password'): asks the host for a file path and puts it in the form; only when hostingServer.can.chooseFile
+  - hostingSaveServerSettings(): writes TLS and SMTP into the node’s config file, keeping the hosting switch and every other setting. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServer.error and nothing is applied
+  - hostingRestartServer(publicUrl: string): restarts the node so saved server settings apply, then re-checks HTTPS and WSS at publicUrl (on desktop after the window reloads). Success shows only through hostingReachability.verified
+  - hostingCopyAgentInstructions(publicUrl: string): copies a non-secret setup prompt for an AI agent using the current TLS port, URL and certificate/key presence; resolves true when the clipboard took it
   - hostingPublicUrlChanged(input: string): records an edited public URL and clears the previous verification
   - hostingVerifyReachability(input: string): checks that the public URL answers this node over HTTPS and WSS
   - hostingUpdateListingUrl(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory
@@ -500,9 +474,7 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - hostingResend(): resends the verification code
   - hostingSignOut(): discards index session and protected password
   - hostingSetFreeAccess(enabled: boolean): sets global free hosting
-  - hostingSetRate(key: string, price: string): sets the rate, in the ledger unit, of one metered key from hostingRateRows; other keys are refused
-  - hostingLoadWallet(): reads operator wallet and history
-  - hostingLoad(): reads status, terms, rates and users independently
+  - hostingSetRate(key: string, price: string): sets the rate, in the ledger unit, of one metered key from hostingRates.rows; other keys are refused
   - hostingDelete(confirmation: string): requires DELETE; removes index account, not local wallet
   - hostingJoin(replaceConfirmation?: string): requests proof for this node key and joins locally; REPLACE explicitly destroys a foreign network source chain
   - hostingSaveSuggestedRates(): saves suggested defaults for every metered key without a saved rate
