@@ -1,0 +1,38 @@
+/** Every block of the kit, by the page it is on. */
+import type { Block } from '../part.ts';
+import { decided, decision } from './decide.ts';
+import { lessons, progress, timetable } from './programme.ts';
+import { rota, shifts, turns } from './rota.ts';
+import { lending, rooms } from './share.ts';
+import { comingUp, greeting, nextUp, stats, target, thanks, yourJobs } from './today.ts';
+import { hero, invitation, made, noticeBoard, people, questions, steps } from './welcome.ts';
+import { board, projects } from './work.ts';
+
+export const blocks: Block[] = [
+  greeting,
+  nextUp,
+  stats,
+  yourJobs,
+  comingUp,
+  thanks,
+  target,
+  noticeBoard,
+  projects,
+  board,
+  rota,
+  shifts,
+  turns,
+  decision,
+  decided,
+  lending,
+  rooms,
+  timetable,
+  lessons,
+  progress,
+  hero,
+  steps,
+  made,
+  questions,
+  people,
+  invitation,
+];
