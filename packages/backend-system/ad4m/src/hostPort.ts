@@ -22,7 +22,7 @@ import {
   loginWithDeviceKey,
   type Renewal,
 } from './deviceKeySession';
-import { isLoopbackHost, KeySessionError } from './keySession';
+import { requireEncrypted } from './keySession';
 
 /** A tenant's open session on one host. */
 interface OpenSession {
@@ -44,13 +44,7 @@ export function createAd4mHostPort(client: Ad4mClient, deps: HostPortDeps = {}):
   async function login(url: string, ended: () => void): Promise<OpenSession> {
     // Before anything is sent: the challenge and the proof, and then the token in the socket's URL, would
     // cross the network unencrypted. The address keeps its path, which the executor's address includes.
-    const parsed = new URL(url);
-    if (parsed.protocol === 'http:' && !isLoopbackHost(parsed.hostname)) {
-      throw new KeySessionError(
-        'insecure',
-        `${parsed.host} uses http://, which isn't encrypted. Use its https:// address.`,
-      );
-    }
+    requireEncrypted(new URL(url));
     // A challenge and a login need no token: a client of this try's own, closed once it has answered.
     const anonymous = connect(url);
     let session: KeySession;

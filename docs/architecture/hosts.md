@@ -63,8 +63,8 @@ offers Export data and Leave only. Any other failure is worded as "Can't reach <
 Where the local executor takes more than one person (`host.info().multiUser`), Settings > This
 device shows Sign-ups (who may join, invites with a code shown until Done) and People (who is on the host,
 Remove for someone who left). These calls go through the local executor's own client, so no tenant
-session is involved. The operator members are `runtime-admin`, so an installed app never reaches
-them. A failed read keeps the controls and shows Try again (`refreshOperator`); a change that went
+session is involved. The operator members are `runtime-admin` and the tenant members `chrome-only`, so an
+installed app never reaches them. A failed read keeps the controls and shows Try again (`refreshOperator`); a change that went
 through but whose list refresh failed says so, and Try again reads without repeating the change. While the operator has never chosen who may join, `choiceNeeded` is true and the
 view says so.
 

@@ -3410,48 +3410,48 @@
       "kind": "action"
     },
     "hostStore.canViewHost": {
-      "group": "devices",
+      "group": "chrome-only",
       "kind": "state"
     },
     "hostStore.isCoasysCloud": {
-      "group": "devices",
+      "group": "chrome-only",
       "kind": "state"
     },
     "hostStore.usage": {
-      "group": "devices",
+      "group": "chrome-only",
       "kind": "state"
     },
     "hostStore.held": {
-      "group": "devices",
+      "group": "chrome-only",
       "kind": "state"
     },
     "hostStore.error": {
-      "group": "devices",
+      "group": "chrome-only",
       "kind": "state"
     },
     "hostStore.notice": {
-      "group": "devices",
+      "group": "chrome-only",
       "kind": "state"
     },
     "hostStore.busy": {
-      "group": "devices",
+      "group": "chrome-only",
       "kind": "state"
     },
     "hostStore.openHost": {
-      "group": "devices",
+      "group": "chrome-only",
       "kind": "action"
     },
     "hostStore.leave": {
-      "group": "devices",
+      "group": "chrome-only",
       "kind": "action",
       "destructive": true
     },
     "hostStore.exportData": {
-      "group": "devices",
+      "group": "chrome-only",
       "kind": "action"
     },
     "hostStore.importData": {
-      "group": "devices",
+      "group": "chrome-only",
       "kind": "action"
     },
     "hostStore.canOperate": {

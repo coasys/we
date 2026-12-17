@@ -147,6 +147,7 @@ describe('the tenant half of the host port', () => {
     const { signer, asked } = fakeSigner();
     const hosts = createAd4mHostPort(local, { connect: host.connect, signer });
     await expect(hosts.tenant('http://cloud.example.org').usage()).rejects.toThrow('http://');
+    await expect(hosts.tenant('ws://cloud.example.org').usage()).rejects.toThrow('ws://');
     expect(host.connected).toEqual([]);
     expect(asked).toEqual([]);
 
