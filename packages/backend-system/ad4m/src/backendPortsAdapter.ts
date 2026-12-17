@@ -349,7 +349,15 @@ export function createAd4mBackendPorts(
     // (the custody service's computer) may ask. A phone's custody says `addsHost: false`: it has no such
     // executor to sign with, so it gets no host port.
     ...(custodyAddsHost(options.custody)
-      ? { hosts: createAd4mHostPort((options.identityClient ?? backendClient) as Ad4mClient) }
+      ? {
+          // The operator half administers the executor that serves this page (`backendClient`), which this
+          // computer operates unless a host serves it as a tenant (`administersNode`). The tenant half signs
+          // with this computer's own executor, which holds the key (`identityClient`).
+          hosts: createAd4mHostPort(backendClient as Ad4mClient, {
+            signerClient: (options.identityClient ?? backendClient) as Ad4mClient,
+            operates: options.administersNode ?? true,
+          }),
+        }
       : {}),
     // Per-dataset like interpretation: every operation names the space the call is in.
     call: createAd4mCallPort(),

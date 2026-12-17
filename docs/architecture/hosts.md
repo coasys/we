@@ -60,10 +60,16 @@ offers Export data and Leave only. Any other failure is worded as "Can't reach <
 
 ## The operator view
 
-Where the local executor takes more than one person (`host.info().multiUser`), Settings > This
+Where the executor that serves the page takes more than one person (`host.info().multiUser`), Settings > This
 device shows Sign-ups (who may join, invites with a code shown until Done) and People (who is on the host,
-Remove for someone who left). These calls go through the local executor's own client, so no tenant
-session is involved. The operator members are `runtime-admin` and the tenant members `chrome-only`, so an
+Remove for someone who left). These calls go through the serving executor's client (`backendClient`), so
+no tenant session is involved. That is this computer's own executor when it serves itself. When another
+host serves this computer, the operator half still targets that serving host, never the local executor
+(which only holds the key and signs, `identityClient`); and only where this computer operates it
+(`administersNode`, the serving session's role is `operator`). A computer served as a tenant gets a host port
+without an operator half, so it shows no operator controls. Import binds the file to the host shown when
+Import was pressed: if the person looks at another host, or the store is disposed, while the file is chosen
+or read, the file is dropped and nothing is sent. The operator members are `runtime-admin` and the tenant members `chrome-only`, so an
 installed app never reaches them. A failed read keeps the controls and shows Try again (`refreshOperator`); a change that went
 through but whose list refresh failed says so, and Try again reads without repeating the change. While the operator has never chosen who may join, `choiceNeeded` is true and the
 view says so.
