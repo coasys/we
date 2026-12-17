@@ -283,19 +283,11 @@ source, its own executor if it runs one, the places it can connect to, and the c
 host app brings its own, in its platform layer; the one both desktop shells use is the shell's
 (`desktopBaseHost`, which is handed its custody service's reader by the app and so names no backend):
 
-| Host           | Where                                              | Identity                                                                  | Executor                                          | Places                                                |
-| -------------- | -------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------- |
-| Desktop        | `app-shell/src/shared/platform/desktopBaseHost.ts` | the custody service (Electron preload, Tauri)                             | Electron reports its own; Tauri's runs in-process | this computer, and the account's servers (Electron)   |
-| Phone          | `apps/we-web/src/platform/phoneBaseHost.ts`        | the `DeviceKey` plugin (`phoneCustody.ts`)                                | none                                              | the hosts the person added, by address or in Settings |
-| Browser        | `apps/we-web/src/platform/webBaseHost.ts`          | none: the identity comes with the session                                 | none                                              | the hosts the person signed in to, by address         |
-| Linked browser | `apps/we-web/src/platform/browserBaseHost.ts`      | the browser's device key (`@coasys/browser-custody`, `browserCustody.ts`) | none                                              | the hosts the person added, by address or in Settings |
-
-A browser is only ever a linked device of an identity made in the Coasys app on a phone or a computer:
-its first run closes "Create new identity" and "Restore with recovery phrase" with the sentence that says
-so, and "Link this browser" opens `/link/`, the shared identity window (`@we/identity-window`) over a
-browser transport, for the join only. Once linked, `chooseHost` picks the linked browser's host and the
-browser signs in to hosts with its key; until then it keeps email sign-in. See "Linking a browser" in
-`apps/we-web/README.md`.
+| Host    | Where                                              | Identity                                      | Executor                                          | Places                                                |
+| ------- | -------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------- |
+| Desktop | `app-shell/src/shared/platform/desktopBaseHost.ts` | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer, and the account's servers (Electron)   |
+| Phone   | `apps/we-web/src/platform/phoneBaseHost.ts`        | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the hosts the person added, by address or in Settings |
+| Browser | `apps/we-web/src/platform/webBaseHost.ts`          | none: the identity comes with the session     | none                                              | the hosts the person signed in to, by address         |
 
 Every desktop row has the one connector, which brings this computer's executor up and then signs in to
 the server the shell records for the account, with this computer's device key and never its admin

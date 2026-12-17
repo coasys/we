@@ -13,12 +13,7 @@ export interface IdentityBrand {
   mark?: string;
 }
 
-/** The window's policy for a page that runs WebAssembly and reaches one network `origin`. */
-export function identityCspFor(options: { origin: string }): string;
-
 export function identityWindowConfig(options: {
-  /** The page's policy; the window's own (`IDENTITY_CSP`) when absent. */
-  csp?: string;
   root: string;
   outDir: string;
   /** The theme the app's screens before a session are drawn in; WE's light and dark when absent. */

@@ -76,19 +76,6 @@ describe('what the pin refuses', () => {
   });
 });
 
-describe('the packages one bump moves together', () => {
-  it('are the SDK and the browser custody, so a browser is never on another commit than the executor', () => {
-    assert.deepEqual(PACKAGES, ['@coasys/ad4m', '@coasys/browser-custody']);
-  });
-
-  it('both resolve to snapshots of the one commit in package.json', () => {
-    const { overrides } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).pnpm;
-    const pin = parsePin(overrides);
-    if (pin.kind !== 'snapshot') return;
-    for (const name of PACKAGES) assert.equal(overrides[name], snapshotUrl(name, pin.commit), name);
-  });
-});
-
 describe('integrity in the lockfile', () => {
   const sdk = snapshotUrl(PACKAGES[0], SHA);
   const other = snapshotUrl(PACKAGES[0], OTHER);

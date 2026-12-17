@@ -205,9 +205,6 @@ describe('the identity window', () => {
     expect(heading(join).title).toBe('Link this computer');
     expect(heading(join, 'phone').title).toBe('Link this phone');
     expect(heading(join).lead).toContain('Link a host or phone');
-    // A browser pastes the link, or scans its code with the camera.
-    expect(heading(join, 'browser').title).toBe('Link this browser');
-    expect(heading(join, 'browser').lead).toContain('Paste it here');
     expect(isLast(join)).toBe(false);
     expect(heading({ screen: 'device-code', code: 'coasys:device:1:x', qrSvg: '', expires: 0 }).lead).toContain(
       'choose Enter link',

@@ -28,7 +28,7 @@ vi.mock('./platform/chooseBaseHost', () => ({
     return {};
   },
 }));
-vi.mock('./platform/browserDeviceKey', () => ({ linkedDeviceKey: async () => entry.plugin }));
+vi.mock('./platform/deviceKey', () => ({ deviceKeyPlugin: () => entry.plugin }));
 vi.mock('./platform/guestConnector', () => ({
   createGuestConnector: vi.fn(),
   hasStoredSession: () => false,

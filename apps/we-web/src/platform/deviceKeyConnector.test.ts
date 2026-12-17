@@ -10,7 +10,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { DeviceKeyPlugin, LinkedDeviceKey, SignedSessionStatement } from './deviceKey';
+import type { DeviceKeyPlugin, SignedSessionStatement } from './deviceKey';
 import { RENEW_BEFORE_MS } from './keySession';
 import { unusedPlugin } from './unusedPlugin.testing';
 
@@ -568,75 +568,5 @@ describe('a key session that ends by itself', () => {
     // Nor is one that is not a time.
     local.setItem('we-phone/key-session-ended-too-soon', 'yes');
     expect(takeEndedTooSoon(undefined, 10)).toBe(false);
-  });
-});
-
-describe('a linked browser', () => {
-  beforeEach(() => {
-    vi.stubGlobal('localStorage', new MemoryStorage());
-    vi.stubGlobal('sessionStorage', new MemoryStorage());
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    vi.spyOn(console, 'info').mockImplementation(() => {});
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-  });
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-  });
-
-  /** A browser's key: the calls a linked browser has, and none that keep a master key. */
-  const browserKey = (): LinkedDeviceKey => {
-    const { status, create, join, waitJoined, cancelJoin, signSession, pageReady } = plugin();
-    return {
-      status,
-      create,
-      join,
-      waitJoined,
-      cancelJoin,
-      signSession,
-      pageReady,
-      devices: async () => ({ devices: [] }),
-      identityStatus: async () => ({
-        did: 'did:scid:coasys:1:QmIdentity',
-        keyId: 'd3',
-        fingerprint: 'fp',
-        revoked: null,
-        masterIndex: null,
-        protection: 'software',
-        store: 'https://store.example',
-        head: 3,
-        biometrics: false,
-      }),
-    } as unknown as LinkedDeviceKey;
-  };
-
-  it('signs in with its key, and hands Settings a custody service that takes no words', async () => {
-    const { createDeviceKeyConnector } = await import('./deviceKeyConnector');
-    const connector = createDeviceKeyConnector({ plugin: browserKey, keyHost: () => 'https://b.example' });
-    const result = await connector.initialize(ctx);
-    const client = result.client as { baseUrl: string; token?: string };
-    expect([client.baseUrl, client.token]).toEqual(['https://b.example', 'token-1']);
-    const options = (result.ports as unknown as { options: { custody: { takesWords: boolean } } }).options;
-    expect(options.custody.takesWords).toBe(false);
-    await result.disconnect!();
-  });
-
-  it('says a host that does not know the identity in plain words, without the phone’s', async () => {
-    const { createDeviceKeyConnector, KeyLoginRefused } = await import('./deviceKeyConnector');
-    agent.loginWithKey.mockRejectedValueOnce(new Error('RPC error 403: not-known'));
-    const connector = createDeviceKeyConnector({ plugin: browserKey, keyHost: () => 'https://b.example' });
-    const failed = await connector.initialize(ctx).catch((e: unknown) => e);
-    expect(failed).toBeInstanceOf(KeyLoginRefused);
-    expect((failed as Error).message).toBe(
-      'b.example doesn’t know your identity yet. Choose another host, or ask whoever runs b.example to add you.',
-    );
-  });
-
-  it('calls itself a browser, not a phone, where it was removed from the identity', async () => {
-    const { createDeviceKeyConnector } = await import('./deviceKeyConnector');
-    agent.loginWithKey.mockRejectedValueOnce(new Error('RPC error 403: audience'));
-    const connector = createDeviceKeyConnector({ plugin: browserKey, keyHost: () => 'https://b.example' });
-    const failed = (await connector.initialize(ctx).catch((e: unknown) => e)) as Error;
-    expect(failed.message).not.toMatch(/phone/);
   });
 });

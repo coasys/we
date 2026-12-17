@@ -17,7 +17,7 @@
  */
 import type { Ad4mCustodyHost, Ad4mCustodyState } from '@we/backend-ad4m';
 
-import type { DeviceKeyError, DeviceKeyPlugin, LinkedDeviceKey } from './deviceKey';
+import type { DeviceKeyError, DeviceKeyPlugin } from './deviceKey';
 
 /** A change Settings asks for, as the backend's identity port hands it on. */
 export type IdentityChange = Parameters<Ad4mCustodyHost['open']>[0];
@@ -48,18 +48,6 @@ export function identityPageUrl(change: IdentityChange | 'join', back: string): 
   else params.set('change', JSON.stringify(change));
   params.set('back', back);
   return `${IDENTITY_PAGE}?${params.toString()}`;
-}
-
-/** The devices of the identity that are still in it, as the custody state lists them. */
-export function custodyDevices(devices: Awaited<ReturnType<LinkedDeviceKey['devices']>>['devices']) {
-  return devices
-    .filter((d) => d.revokedSeq === null)
-    .map((d) => ({
-      keyId: d.keyId,
-      name: d.name,
-      kind: d.kind ?? '',
-      holdsMaster: d.holdsMaster === 'yes' ? true : d.holdsMaster === 'offered' ? ('offered' as const) : false,
-    }));
 }
 
 function messageOf(error: unknown): string {
@@ -157,7 +145,14 @@ export function phoneCustodyHost(plugin: DeviceKeyPlugin, nav: PageNav = browser
       ]);
       return {
         ...base,
-        devices: custodyDevices(devices),
+        devices: devices
+          .filter((d) => d.revokedSeq === null)
+          .map((d) => ({
+            keyId: d.keyId,
+            name: d.name,
+            kind: d.kind ?? '',
+            holdsMaster: d.holdsMaster === 'yes' ? true : d.holdsMaster === 'offered' ? 'offered' : false,
+          })),
         // One the phone cannot answer (its `problem`) is left for a device that can.
         requests: requests
           .filter((r) => r.problem === null)

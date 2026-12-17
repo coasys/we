@@ -3015,48 +3015,6 @@ const coasysSignIn = (): Scenario => {
 };
 
 /**
- * The Coasys first run of a browser that is not linked: its three doors as a browser has them. Make
- * and restore are closed with the sentence that says where to do it (the Coasys app on a phone or a
- * computer); link is open and says what to paste. The base template as the bundle carries it, in
- * Glow, against a base store of the state `browserIdentitySource` gives.
- */
-const coasysBrowserFirstRun = (): Scenario => {
-  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
-  const bundle = coasysBundle as unknown as { base: SchemaNode; brand: { name: string; mark: string } };
-  const closed = {
-    open: false,
-    note: 'Make your identity in the Coasys app on your phone or computer, then link this browser from there.',
-  };
-  return {
-    node: { type: 'Column', theme: glow, props: { width: '100%', height: '100vh' }, children: [bundle.base] },
-    tables: {},
-    stores: {
-      baseStore: {
-        stage: 'first-run',
-        page: null,
-        hostKind: 'browser',
-        brand: { name: bundle.brand.name, mark: `data:image/svg+xml,${encodeURIComponent(bundle.brand.mark)}` },
-        identityKnown: false,
-        did: '',
-        signInFirst: '',
-        // An unlinked browser has hosts to add (email sign-in), so no "Skip for now" row.
-        canAddHosts: true,
-        busy: false,
-        error: '',
-        lastOutcome: null,
-        unpublished: '',
-        doors: { make: closed, link: { open: true, note: '' }, words: closed },
-        makeIdentity: () => {},
-        linkIdentity: () => {},
-        useWords: () => {},
-        startNow: () => {},
-        openPage: () => {},
-      },
-    },
-  };
-};
-
-/**
  * The space gate WE draws at a space's address while the space cannot be drawn — the slot's node,
  * its two parts resolved as the host resolves them, on the template's surface. The same gate whatever
  * the app: WE's under the Workshop, and the Coasys app's in Glow, since Coasys brings none of its own.
@@ -5021,7 +4979,6 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'hover:keeps-tier': hoverKeepsTier,
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
-  'firstRun:coasys-browser': coasysBrowserFirstRun,
   'signIn:we': signInScreen,
   'spaceGate:join': () => spaceGateScenario('join'),
   'spaceGate:initialize': () => spaceGateScenario('initialize'),

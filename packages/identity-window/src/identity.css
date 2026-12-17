@@ -340,26 +340,6 @@ button.danger:hover:not(:disabled) {
   border: var(--we-border-width, 1px) solid var(--border);
 }
 
-/* The browser's camera, over the window while it reads a code (`apps/we-web/link/camera.ts`). */
-.camera-panel {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 16px;
-  background: var(--page);
-}
-
-.camera {
-  width: min(100%, 420px);
-  border-radius: var(--surface-radius);
-  background: var(--text);
-}
-
 /* A QR code reads dark on light whatever the theme, as a camera needs it. */
 .qr {
   width: 200px;

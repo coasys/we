@@ -21,12 +21,5 @@
       "@solid/*": ["../../packages/app-shell/src/frameworks/solid/*"]
     }
   },
-  "include": [
-    "src",
-    "link",
-    "*.config.ts",
-    "../../packages/app-shell/src/shared/global.d.ts",
-    // The identity window's stylesheet imports, which the link page typechecks through `link/`.
-    "../../packages/identity-window/src/virtual.d.ts"
-  ]
+  "include": ["src", "*.config.ts", "../../packages/app-shell/src/shared/global.d.ts"]
 }

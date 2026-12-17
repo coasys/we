@@ -19,8 +19,6 @@
  *   `@we/module-shared`.
  * - `__WE_NETWORK__` is the network the build belongs to (`WE_NETWORK`: `dev`, `staging`, the default, or
  *   `production`). See `buildNetwork`.
- * - `__WE_IDENTITY_STORE__` is the identity store a browser of this build links to and logs in through
- *   (`{ url, keys }`, or `null` for a build that has none). See `identityStore`.
  * - The files the seed's examples refer to by hash are served at `<base>we-assets/<name>` while
  *   serving and written there by a build, exactly the ones the shell's generator listed
  *   (`seedAssets.generated.json`); `__WE_ASSET_BASE__` says where. See `bundles/assets.ts` in the shell.
@@ -61,7 +59,6 @@ export function weSeed() {
         define: {
           __WE_DEV_FEATURES__: JSON.stringify(devFeatures(command)),
           __WE_NETWORK__: JSON.stringify(buildNetwork()),
-          __WE_IDENTITY_STORE__: JSON.stringify(identityStore()),
           __WE_ASSET_BASE__: JSON.stringify(assetBase),
         },
       };
@@ -282,50 +279,6 @@ export function buildNetwork(env = process.env) {
     throw new Error(`WE_NETWORK is ${JSON.stringify(network)}: it is dev, staging or production`);
   }
   return network;
-}
-
-/**
- * The identity store of each network (coasys/ops `environments/networks.md`): the store's URL and the keys
- * that sign its heads. Staging and dev share the staging store, whose key is the one ad4m's mainnet seed
- * names (`cli/mainnet_seed.json`, `identityStore`). Production's store is `https://store.coasys.id`; its
- * keys are the repository variable `PRODUCTION_IDENTITY_STORE_KEYS`, which no file here carries, so a
- * production build is given them (see `identityStore`).
- */
-export const IDENTITY_STORES = Object.freeze({
-  staging: Object.freeze({
-    url: 'https://store.ad4m.dev',
-    keys: Object.freeze(['z6MkhPbF9K34GSKpCo9n7XVdAoCctP2Kw7SNJeRWLx7bu9Fj']),
-  }),
-  dev: Object.freeze({
-    url: 'https://store.ad4m.dev',
-    keys: Object.freeze(['z6MkhPbF9K34GSKpCo9n7XVdAoCctP2Kw7SNJeRWLx7bu9Fj']),
-  }),
-  production: Object.freeze({ url: 'https://store.coasys.id', keys: Object.freeze([]) }),
-});
-
-/**
- * The identity store a browser of this build uses: its network's ({@link IDENTITY_STORES}), or the one
- * `AD4M_IDENTITY_STORE_URL` and `AD4M_IDENTITY_STORE_KEYS` (comma-separated) name, the settings the
- * executor's own CLI and the phone and desktop builds read. `null` where no key is known: a store
- * without its signing keys cannot be trusted, so a production build given none links no browser
- * (and says so) rather than carry a key nobody checked.
- */
-export function identityStore(env = process.env, network = buildNetwork(env)) {
-  const named = (env.AD4M_IDENTITY_STORE_KEYS ?? '')
-    .split(',')
-    .map((key) => key.trim())
-    .filter(Boolean);
-  const base = IDENTITY_STORES[network];
-  const url = (env.AD4M_IDENTITY_STORE_URL || base.url).replace(/\/+$/, '');
-  // Keys of one store are never carried to another: a store of the build's own naming brings its keys.
-  const keys = named.length ? named : env.AD4M_IDENTITY_STORE_URL ? [] : [...base.keys];
-  if (!keys.length) {
-    console.warn(
-      `[we] No identity store keys for the ${network} build: browsers of it cannot be linked. Set AD4M_IDENTITY_STORE_KEYS.`,
-    );
-    return null;
-  }
-  return { url, keys };
 }
 
 /**

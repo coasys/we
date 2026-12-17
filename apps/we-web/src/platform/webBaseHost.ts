@@ -55,8 +55,6 @@ export interface WebBaseHostDeps {
   /** The hosting index's address. */
   index?: string;
   online?: () => boolean;
-  /** A browser's identity (`browserBaseHost.ts`): none is the email browser with no first run. */
-  identity?: BaseHost['identity'];
 }
 
 export function webBaseHost(deps: WebBaseHostDeps): BaseHost {
@@ -65,7 +63,6 @@ export function webBaseHost(deps: WebBaseHostDeps): BaseHost {
   const signIn = createHostedSignIn(deps.port, store);
   return {
     kind: 'browser',
-    ...(deps.identity ? { identity: deps.identity } : {}),
     hosted: {
       directory: () => readHostDirectory(deps.index ?? DEFAULT_HOSTING_INDEX, deps.directory),
       addByAddress(typed) {

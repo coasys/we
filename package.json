@@ -65,8 +65,7 @@
   },
   "pnpm": {
     "overrides": {
-      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@64eb2d463e416ba13a1d63f4b0b541c46369a367",
-      "@coasys/browser-custody": "https://pkg.pr.new/coasys/ad4m/@coasys/browser-custody@64eb2d463e416ba13a1d63f4b0b541c46369a367",
+      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@33da2c095ad9aa4bb49b45c8e9426ce861e76124",
       "prettier": "3.9.10",
       "@xmldom/xmldom": ">=0.9.12",
       "plist": "^3.1.1",

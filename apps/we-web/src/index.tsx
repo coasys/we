@@ -23,8 +23,8 @@ import { App, BaseBoot, PlatformProvider } from '@we/app-shell/solid';
 import weSeed from '@we/seed-file';
 import { render } from 'solid-js/web';
 
-import { linkedDeviceKey } from './platform/browserDeviceKey';
 import { chooseHost } from './platform/chooseBaseHost';
+import { deviceKeyPlugin } from './platform/deviceKey';
 import { createGuestConnector, hasStoredSession, parseGuestParams } from './platform/guestConnector';
 import { webPlatform } from './platform/webPlatform';
 
@@ -80,15 +80,13 @@ if (guestTarget && !storedSession) {
     root!,
   );
 } else {
-  // The device key is the phone's plugin, a browser's own, or none; `linkedDeviceKey` never rejects.
-  linkedDeviceKey()
-    .then((plugin) => chooseHost({ plugin }))
-    .then(
-      (host) => render(() => <BaseBoot host={host} platform={webPlatform} seed={weSeed} />, root!),
-      // The host did not start: say so, and offer a reload.
-      (error) => {
-        console.error('[WE] Could not load the sign-in:', error);
-        showLoadFailure(root);
-      },
-    );
+  const plugin = deviceKeyPlugin();
+  chooseHost({ plugin }).then(
+    (host) => render(() => <BaseBoot host={host} platform={webPlatform} seed={weSeed} />, root!),
+    // The host did not start: say so, and offer a reload.
+    (error) => {
+      console.error('[WE] Could not load the sign-in:', error);
+      showLoadFailure(root);
+    },
+  );
 }

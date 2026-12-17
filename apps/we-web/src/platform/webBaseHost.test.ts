@@ -6,7 +6,7 @@ import { createHostSessions, type HostedPort, type PlatformStorage } from '@we/a
 import { describe, expect, it, vi } from 'vitest';
 
 import { chooseHost } from './chooseBaseHost';
-import type { DeviceKeyPlugin, LinkedDeviceKey } from './deviceKey';
+import type { DeviceKeyPlugin } from './deviceKey';
 import { HostedUnreachable, SessionEnded } from './hostedConnector';
 import { hostConnectionId, webBaseHost } from './webBaseHost';
 
@@ -141,44 +141,7 @@ describe('the browser host', () => {
 });
 
 describe('chooseHost', () => {
-  const browserKey = (status: () => Promise<unknown>) =>
-    ({ identityStatus: status, devices: async () => ({ devices: [] }) }) as unknown as LinkedDeviceKey;
-
-  it("is the phone's where the phone's device key plugin answers", async () => {
-    expect((await chooseHost({ plugin: { takeMaster: () => {} } as unknown as DeviceKeyPlugin })).kind).toBe('phone');
-  });
-
-  it('signs a linked browser in with its key, and offers no email sign-in', async () => {
-    const host = await chooseHost({
-      plugin: browserKey(async () => ({ did: 'did:scid:coasys:1:Qm', keyId: 'k', revoked: null })),
-    });
-    expect(host.kind).toBe('browser');
-    expect(host.hosts).toBeDefined();
-    expect(host.hosted?.signIn).toBeUndefined();
-  });
-
-  it('keeps the email sign-in, and the way to link, for a browser that is not linked', async () => {
-    const host = await chooseHost({
-      plugin: browserKey(() => Promise.reject(Object.assign(new Error('none'), { code: 'NoIdentity' }))),
-    });
-    expect(host.kind).toBe('browser');
-    expect(host.hosts).toBeUndefined();
-    expect(host.hosted?.signIn).toBeDefined();
-    expect(host.identity).toBeDefined();
-  });
-
-  it('treats a browser whose link was removed as not linked', async () => {
-    const host = await chooseHost({
-      plugin: browserKey(async () => ({ did: 'did:scid:coasys:1:Qm', keyId: 'k', revoked: 3 })),
-    });
-    expect(host.hosted?.signIn).toBeDefined();
-  });
-
-  it('is the email browser where there is no device key at all', async () => {
-    const host = await chooseHost({ plugin: null });
-    expect(host.hosted?.signIn).toBeDefined();
-    const state = await host.identity!.state();
-    expect(state.did).toBeNull();
-    expect(host.identity!.doors.link.step).toBeNull();
+  it("is the phone's where the device key plugin answers", async () => {
+    expect((await chooseHost({ plugin: {} as DeviceKeyPlugin })).kind).toBe('phone');
   });
 });

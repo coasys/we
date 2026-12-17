@@ -1,14 +1,13 @@
 import { contentSecurityPolicy, rewriteKnockoutGlobalEval } from '@we/csp/vite';
 import { globeLayerAssets } from '@we/globe-layers/vite';
 import { cesiumAssets } from '@we/globe-widget/vite';
-import { identityWindowConfig } from '@we/identity-window/vite';
 import path from 'path';
 import { defineConfig } from 'vite';
 import solidPlugin from 'vite-plugin-solid';
 
-import { seedBase, seedPath, weSeed } from '../../scripts/seed-vite.mjs';
+import { seedPath, weSeed } from '../../scripts/seed-vite.mjs';
 
-export default defineConfig(({ command }) => ({
+export default defineConfig({
   assetsInclude: ['**/*.glb'],
   /*
     The Content-Security-Policy, as a meta tag — and for Netlify a `_headers` file as well, for
@@ -22,16 +21,6 @@ export default defineConfig(({ command }) => ({
     rewriteKnockoutGlobalEval(),
     cesiumAssets(),
     globeLayerAssets(),
-    /*
-      The link page's theme, so `/link/` runs from the dev server too. A build makes that page apart
-      (`scripts/build-link.mjs`, under its own policy), so only the plugin that serves its theme and
-      brand is taken, never the one that writes its policy into this page.
-    */
-    ...(command === 'serve'
-      ? identityWindowConfig({ root: '', outDir: '', ...seedBase() }).plugins!.filter(
-          (p) => (p as { name?: string }).name === 'identity-theme',
-        )
-      : []),
   ],
   server: {
     port: 3000,
@@ -72,4 +61,4 @@ export default defineConfig(({ command }) => ({
       '@solid': path.resolve(import.meta.dirname, '../../packages/app-shell/src/frameworks/solid'),
     },
   },
-}));
+});
