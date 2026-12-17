@@ -195,7 +195,7 @@ describe('the library', () => {
   });
 
   it('offers the community packs beside the features’ parts, saying what each does', async () => {
-    const lib = make({ packs: { list: packViews(stepNeeds), add: () => Promise.resolve([]) } });
+    const lib = make({ packs: { list: () => packViews(stepNeeds), add: () => Promise.resolve([]) } });
     const consent = (await lib.find(['features'])).find((block) => block.id === 'pack:consent');
     expect(consent).toMatchObject({ kind: 'pack', name: 'Consent' });
     expect(consent?.description).toContain('Steps: Proposed, then Agreed (3 approvals and no objections).');

@@ -92,7 +92,7 @@ export interface LibraryDeps {
   changed?: () => void;
   now: () => number;
   /** The community packs, and adding one to the space on screen, answering what went wrong. Absent: none are offered. */
-  packs?: { list: readonly PackView[]; add: (id: string) => Promise<string[]> };
+  packs?: { list: () => readonly PackView[]; add: (id: string) => Promise<string[]> };
   /** Add a starter's records to the space on screen, those it lacks; answers the ones added. */
   addMissing?: (starter: SpaceStarter) => Promise<SpaceStarterRecord[]>;
   /** The parts the features here publish, and turning a feature on in the space on screen. Absent: none are offered. */
@@ -176,7 +176,7 @@ export function createLibrary(deps: LibraryDeps) {
           kind: 'part',
           source,
         })),
-        ...(deps.packs?.list ?? []).map((pack): BuildingBlock => ({
+        ...(deps.packs?.list() ?? []).map((pack): BuildingBlock => ({
           id: pack.id,
           name: pack.name,
           description: [

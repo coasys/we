@@ -49,7 +49,7 @@ const moduleItem = (p: string) =>
 
 /** The community packs, as shelf items. Like a module's part, none carries an example's labels. */
 const PACKS =
-  `weApp.bundles.packs.map(k, { id: k.id, name: k.name, description: k.description, icon: k.icon, group: k.group, lines: k.lines, steps: k.steps, otherwise: k.otherwise, ` +
+  `weApp.bundles.packs.map(k, { id: k.id, name: k.name, description: k.description, icon: k.icon, group: k.group, lines: k.lines, steps: k.steps, otherwise: k.otherwise, cannot: k.cannot, ` +
   `labels: { archetype: [], community: [], mood: [], density: '' }, from: 'Community packs' })`;
 
 /**

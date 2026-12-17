@@ -405,7 +405,7 @@ export interface BundleStoreDeps {
    * Read again after a space on screen is set up, so the flows an app brought are in the list the
    * sidebar and the pickers read: the list is read when a space is entered, not when one is written.
    */
-  workflowStore: Pick<WorkflowStore, 'refreshWorkflows'>;
+  workflowStore: Pick<WorkflowStore, 'refreshWorkflows' | 'capabilities'>;
   /** Where the boot snapshot is kept, and the clock an install is dated by. */
   platform: Pick<PlatformPort, 'storage' | 'now' | 'images'>;
   /** The host's safety prompts, where an app read from a file waits for a person's answer. */
@@ -517,7 +517,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     ]),
   );
 
-  const packs = packViews(stepNeeds);
+  // Asked for the backend's word each time it changes: what a space can be held to is the backend's to say.
+  const packs = memo(() => packViews(stepNeeds, deps.workflowStore.capabilities()));
   const sources = (): SetUpSource[] => [
     ...seedBundlePieces.map((pieces) => ({
       id: pieces.bundleId,
@@ -1573,7 +1574,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       return exampleDetails();
     },
     moduleParts: catalogParts,
-    packs: () => packs,
+    packs,
     addPack,
     installExample,
   };

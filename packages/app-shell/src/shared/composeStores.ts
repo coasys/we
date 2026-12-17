@@ -44,7 +44,6 @@ import { createOperations } from './invokeOperation';
 import { createLeaveGuards } from './leaveGuards';
 import { createLibrary } from './library/library';
 import type { LiveTemplates } from './liveTemplate';
-import { packViews } from './packs/spacePacks';
 import type { PlatformPort } from './platform/port';
 import type { PlatformAdapter } from './platform/types';
 import { recordView } from './recordNavigation';
@@ -483,7 +482,8 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     examples: { summaries: () => [...exampleSummaries], load: loadExamples },
     // The bundle store is made below; it is asked only in a reply.
     packs: {
-      list: packViews(stepNeeds),
+      // One this backend cannot hold a space to is not offered.
+      list: () => bundleStore.packs().filter((pack) => !pack.cannot),
       add: (id) => bundleStore.addPack(id, datasetStore.currentDataset()?.id ?? ''),
     },
     addMissing: async (starter) => {
