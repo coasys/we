@@ -87,6 +87,7 @@ import {
   standingGlyph,
 } from '../../../templates/cartridges/src/examples/arkhive/marks.ts';
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
+import { executorSettings, executorSettingsLocalState } from '../../../templates/shell/src/RuntimeSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
 import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
 import { overlaySurfaceStyle } from '../../src/shared/overlaySurface';
@@ -4866,6 +4867,61 @@ const overlayScroll = (): Scenario => ({
   stores: {},
 });
 
+const executorLogSettings = (overflow = false, liveOnly = false): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme;
+  if (!glow) throw new Error('Missing Coasys Glow theme');
+  const line = (n: number) => `[2026-12-11T13:00:00.123Z INFO rust_executor] diagnostic record ${n}`;
+  const [tail, setTail] = createSignal(
+    overflow
+      ? Array.from({ length: 250 }, (_, n) => line(n)).join('\n')
+      : '[2026-12-11T13:00:00.123Z INFO rust_executor] Executor ready\n[2026-12-11T13:00:02.123Z DEBUG kitsune2] Network peer connected\n[2026-12-11T13:00:03.123Z WARN holochain_p2p] Retrying sync with peer',
+  );
+  let polls = 0;
+  const [filterError, setFilterError] = createSignal('');
+  return {
+    registry: 'chrome',
+    node: {
+      type: 'Column',
+      theme: glow,
+      props: { gap: '400', padding: '400', bg: 'page', width: '100%' },
+      $localState: executorSettingsLocalState,
+      children: [executorSettings],
+    },
+    tables: {},
+    stores: {
+      templateStore: { brand: { name: 'Coasys' } },
+      runtimeStore: {
+        canConfigureExecutor: true,
+        executorConfigFile: liveOnly ? '' : '/accounts/demo/executor-config.json',
+        executorConfigRows: [],
+        executorOnServer: false,
+        canManageExecutorLogs: true,
+        canSetExecutorLogFilter: true,
+        executorLogFilterStatus:
+          'Reported live filter: debug. Automatically reverts at 2026-12-11T15:00:00Z to startup filter: info.',
+        get executorLogFilterError() {
+          return filterError();
+        },
+        loadExecutorLogFilter: () => setFilterError('Live filter status could not be read: method not found'),
+        revertExecutorLogFilter: () => {},
+        pending: [],
+        get executorLogTail() {
+          return tail();
+        },
+        executorLogError: '',
+        setExecutorLogVisible: () => {},
+        loadExecutorLogTail: async (count: number) => {
+          if (overflow) setTail((old) => old + `\n${line(++polls)} requested ${count} lines poll ${polls}`);
+        },
+        openExecutorLogFolder: () => {},
+        exportExecutorLogs: () => {},
+        setLogPreset: () => {},
+      },
+    },
+    actions: { append: () => setTail((old) => old + '\n' + line(999)), clearFilterError: () => setFilterError('') },
+  };
+};
+
 /*
   The call, the canvas and the tree under the root, as a space with one finished call has them.
   Test data only. The call "Weekly sync" found three records, which the interpretation filed in the
@@ -5058,6 +5114,9 @@ const linkOne = (): Scenario => {
 };
 
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
+  'settings:executor-log': () => executorLogSettings(),
+  'settings:executor-log-overflow': () => executorLogSettings(true),
+  'settings:executor-log-live-only': () => executorLogSettings(false, true),
   'coasys:call-ux-link-one': linkOne,
   'coasys:call-ux-tree': () => callUxTree(),
   // In the call: its media shows (the Canvas row is off), or with `?view=canvas` its canvas does (the row is lit).

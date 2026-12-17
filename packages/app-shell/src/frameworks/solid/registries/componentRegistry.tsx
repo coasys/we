@@ -51,6 +51,7 @@ import {
 import type { ComponentRegistry } from '@we/schema-solid';
 
 import CredentialField from '../components/CredentialField';
+import ExecutorLogViewer from '../components/ExecutorLogViewer';
 import WhileDrawn from '../components/WhileDrawn';
 import { onDemand } from './onDemand';
 
@@ -302,6 +303,7 @@ export const chromeComponentRegistry: ComponentRegistry = {
   HostPartBody: HostPartBodyOnDemand,
   // Chrome only: it runs actions with nobody having pressed anything. See `WhileDrawn.tsx`.
   WhileDrawn,
+  ExecutorLogViewer,
   AppSignInScreen: AppSignInScreenOnDemand,
 };
 

@@ -17,7 +17,7 @@ const LOG_LEVEL_OPTIONS = [
  * open; on the desktop hosts, which bundle the executor, there is no launcher and these settings
  * were simply unreachable.
  *
- * Every subsection gates on a `runtimeStore.canManage*` flag rather than on the platform. That is
+ * Every subsection gates on a `weApp.runtime.canManage*` flag rather than on the platform. That is
  * not the same check dressed differently: what makes the trust list renderable is the backend
  * exposing peer trust, not the app running in Electron. A remote-hosted web session can administer
  * trust perfectly well, and a future backend might expose apps but not networking — a platform
@@ -555,7 +555,7 @@ export const logging: SchemaNode = {
 
 /**
  * The executor's own settings, as its config file holds them — where the app runs the person's
- * executor and that executor keeps one (`runtimeStore.executorConfigFile`).
+ * executor and that executor keeps one (`weApp.runtime.executorConfigFile`).
  *
  * Every key the executor lets be written is a row: a switch or a field where the value is one,
  * shown as it is where it is a structure (log levels and MCP have their own sections above) or a
@@ -563,10 +563,10 @@ export const logging: SchemaNode = {
  * executor for; the app starts it again with the same arguments. Below them, the newest lines of
  * this run's log.
  *
- * The same rows for a server the person runs and is served by (`runtimeStore.executorOnServer`):
+ * The same rows for a server the person runs and is served by (`weApp.runtime.executorOnServer`):
  * written through its own API, with what only its machine may change shown and not offered.
  */
-export const executorSettings: SchemaNode = {
+const executorStartupSettings: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'weApp.runtime.canConfigureExecutor && weApp.runtime.executorConfigFile' },
@@ -707,7 +707,12 @@ export const executorSettings: SchemaNode = {
                             },
                             else: {
                               type: 'we-text',
-                              props: { variant: 'footnote', fontFamily: 'mono', color: 'text-muted', truncate: true },
+                              props: {
+                                variant: 'footnote',
+                                fontFamily: 'mono',
+                                color: 'text-muted',
+                                truncate: true,
+                              },
                               children: [{ $: 'row.value' }],
                             },
                           },
@@ -722,35 +727,86 @@ export const executorSettings: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center' },
+          props: { gap: '300', ay: 'center', wrap: true },
           children: [
             {
               type: 'we-button',
               props: {
-                text: { $: "local.showExecutorLog ? 'Refresh log' : 'Show log'" },
+                text: { $: "local.showExecutorLog ? 'Hide log' : 'Show log'" },
                 size: 'sm',
                 variant: 'soft',
-                loading: { $: "'loadExecutorLogTail' in weApp.runtime.pending" },
-                onClick: [
-                  { $setLocal: 'showExecutorLog', value: true },
-                  { $invoke: 'weApp.runtime.loadExecutorLogTail' },
-                ],
+                onClick: { $toggleLocal: 'showExecutorLog' },
+              },
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: 'weApp.runtime.canManageExecutorLogs' },
+                then: {
+                  type: 'Row',
+                  props: { gap: '300' },
+                  children: [
+                    {
+                      type: 'we-button',
+                      props: {
+                        text: 'Open log folder',
+                        size: 'sm',
+                        variant: 'soft',
+                        onClick: { $invoke: 'weApp.runtime.openExecutorLogFolder' },
+                      },
+                    },
+                    {
+                      type: 'we-button',
+                      props: {
+                        text: 'Export logs ZIP',
+                        size: 'sm',
+                        variant: 'soft',
+                        onClick: { $invoke: 'weApp.runtime.exportExecutorLogs' },
+                      },
+                    },
+                  ],
+                },
               },
             },
           ],
         },
         {
+          type: 'we-select',
+          props: {
+            label: 'Startup log preset (restart required)',
+            placeholder: 'Choose a log preset',
+            options: [
+              { label: 'Default', value: 'default' },
+              { label: 'Network debug', value: 'network' },
+            ],
+            onChange: { $invoke: 'weApp.runtime.setLogPreset', args: [{ $: 'event.detail' }] },
+          },
+        },
+        {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted' },
+          children: [
+            'Default has no fallback level: unlisted targets (including kitsune2 and iroh) are off, and language console.log (debug) is hidden. Network debug enables kitsune2/holochain_p2p at debug and iroh at info; Debug everything also exposes language console.log. Default and Network debug are saved for the next executor start. Restart the executor to apply. A live override below does not change these saved settings. An inherited RUST_LOG takes precedence over startup presets.',
+          ],
+        },
+        {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted' },
+          children: [
+            'The viewer shows only Rust logs from executor-0.log. Direct stdout/stderr (including early panics) remains in ad4m.log. Export logs ZIP includes both.',
+          ],
+        },
+        {
           type: '$if',
           props: {
-            condition: { $: 'local.showExecutorLog && weApp.runtime.executorLogTail' },
+            condition: { $: 'local.showExecutorLog' },
             then: {
-              type: 'CodeEditor',
+              type: 'ExecutorLogViewer',
               props: {
                 code: { $: 'weApp.runtime.executorLogTail' },
-                // A record of what happened, not a setting: nothing typed here could be applied.
-                readOnly: true,
-                maxHeight: '50dvh',
-                styles: { width: '100%' },
+                error: { $: 'weApp.runtime.executorLogError' },
+                onActive: { $invoke: 'weApp.runtime.setExecutorLogVisible', args: [{ $: 'event' }] },
+                onRefresh: { $invoke: 'weApp.runtime.loadExecutorLogTail', args: [{ $: 'event' }] },
               },
             },
           },
@@ -758,6 +814,77 @@ export const executorSettings: SchemaNode = {
       ],
     },
   },
+};
+
+/** Live filtering is independent of whether the executor exposes a startup config file. */
+export const executorSettings: SchemaNode = {
+  type: 'Column',
+  props: { gap: '300' },
+  children: [
+    executorStartupSettings,
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'weApp.runtime.canSetExecutorLogFilter' },
+        then: {
+          type: 'Column',
+          props: { gap: '200' },
+          children: [
+            {
+              type: 'Row',
+              props: { gap: '300', wrap: true },
+              children: [
+                {
+                  type: 'we-button',
+                  props: {
+                    text: 'Debug everything for 30 minutes',
+                    size: 'sm',
+                    variant: 'soft',
+                    onClick: { $invoke: 'weApp.runtime.setLogPreset', args: ['debug'] },
+                  },
+                },
+                {
+                  type: 'we-button',
+                  props: {
+                    text: 'Revert live filter now',
+                    size: 'sm',
+                    variant: 'soft',
+                    onClick: { $invoke: 'weApp.runtime.revertExecutorLogFilter' },
+                  },
+                },
+                {
+                  type: 'we-button',
+                  props: {
+                    text: 'Refresh filter status',
+                    size: 'sm',
+                    variant: 'soft',
+                    onClick: { $invoke: 'weApp.runtime.loadExecutorLogFilter' },
+                  },
+                },
+              ],
+            },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-muted' },
+              children: [
+                'Live debug takes effect immediately, automatically expires after 30 minutes, and needs no restart. Existing backend privacy filters remain in force. Debug logs can contain private data.',
+              ],
+            },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', fontFamily: 'mono' },
+              children: [{ $: 'weApp.runtime.executorLogFilterStatus' }],
+            },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-muted' },
+              children: [{ $: 'weApp.runtime.executorLogFilterError' }],
+            },
+          ],
+        },
+      },
+    },
+  ],
 };
 
 /** The executor settings section's own state: whether the log is open. */
