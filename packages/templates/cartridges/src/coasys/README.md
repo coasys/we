@@ -101,18 +101,25 @@ click still goes to the page in the main view, and both ask the same mapping (`R
 `space/tree.ts`). Rows that go nowhere, such as a template or a theme being worn, do not drag out.
 
 Calls, channels and boards are places, never cards on a canvas, and the space's canvas does not draw
-them. A call's page holds the stage and three panes side by side, in this order: Transcript, Canvas and
-Interpretation. Each is a switch: the bar's three buttons (`aria-pressed`) and, in the tree, the three rows
-a call opens into (`callpart|<id>|<part>`, lit while their pane is on) turn the pane on and off on that page,
-and never go anywhere else. Which panes are on is the `panes` parameter of the address
-(`?panes=transcript,canvas,interpretation`, in that order), and the last choice is kept on the device for a
-call opened without one. With none given, Canvas and Interpretation are on, and Transcript too while the
-call is live; one pane always stays on. The tree reads the address only, so a choice kept on the device but
-not in the address is not lit there until the page writes it. The side panes keep a width of their own (a
-handle on the edge; kept on the device) and the canvas takes the rest. Every open column has a floor (the
-stage 300px, a side pane 320px, the canvas 400px) and the page is a row only where the open columns' floors
-fit in its own width; otherwise, and on a phone, the panes stack in the same order, each 480px tall, and the
-page scrolls; they have no resize handles. A pane's heading stays on one line.
+them. A call's page holds one main view and up to two side panes. The main view is the call's media (the stage:
+everyone's video and the call controls) or its canvas, one at a time, never both; the Transcript is on its left
+and the Interpretation on its right, whichever main view shows. The main view is the address's `view`
+parameter (`?view=media` or `?view=canvas`): one button in the bar ("Show canvas" / "Show call") and the
+Canvas row under the call in the tree (`callpart|<id>|canvas`, lit while the canvas shows) swap it, and nothing
+else holds that state. Only somebody in the call has media, so for a call nobody here is in, live or ended,
+the main view is the canvas and the switch is not drawn (a plainer choice than a disabled button that could
+only say why); in the call, with no `view` given, the media shows first. With the canvas up the stage's
+controls are not on the page, so mute and leave are in the bar then. The side panes are switches too: the bar's
+Transcript and Interpretation buttons (`aria-pressed`) and the tree's rows (`callpart|<id>|<part>`, lit while
+their pane is on) turn the pane on and off on that page. Which are on is the `panes` parameter of the address
+(`?panes=transcript,interpretation`, in that order; `none` for neither), and the last choice is kept on the
+device for a call opened without one. With none given, the Interpretation is on, and the Transcript too while
+the call is live. The tree reads the address only, so a choice kept on the device but not in the address is
+not lit there until the page writes it. The side panes keep a width of their own (a handle on the edge; kept
+on the device) and the main view takes the rest. Each open column has a floor (the main view 340px, a side
+pane 280px) and the page is a row only where the open columns' floors fit in its own width; otherwise, and on
+a phone, the side panes stack under the main view, each 480px tall, and the page scrolls; they have no resize
+handles. A pane's heading stays on one line.
 
 The tree starts closed: every row (the space's own in Knowledge, a card, Calls, a call, a bundle, a class)
 is open only when its value is in `local.openRows`, which starts empty. The section titles (Knowledge,

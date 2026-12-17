@@ -53,9 +53,9 @@ export const openCallPage = async (page, name = 'Call Live') => {
 };
 
 /**
- * One pane of the call page, by the switch in its bar: "Transcript", "Canvas" or "Interpretation". Switched on
- * unless it is on already; the switch's state is `aria-pressed`. A call opens with the Canvas and Interpretation
- * on, and the Transcript too while it is live.
+ * One side pane of the call page, by the switch in its bar: "Transcript" or "Interpretation". Switched on
+ * unless it is on already; the switch's state is `aria-pressed`. A call opens with the Interpretation on, and
+ * the Transcript too while it is live.
  */
 export async function showPane(page, label) {
   const name = new RegExp(`^${label}\\b`);
@@ -66,13 +66,27 @@ export async function showPane(page, label) {
 }
 
 /**
- * A call's canvas, a pane of the call's page: its switch is on, and the graph is drawn. Everything extracted
- * from the call is drawn there.
+ * The call page's main view: `'canvas'` or `'media'` (the stage). One button in the bar swaps them, named for
+ * what a press shows ("Show canvas" or "Show call"), and only somebody in the call has it: a call nobody here
+ * is in has no media, so the canvas is all there is. Pressed only when the page is not showing it already.
  */
-export async function showThisCall(page) {
-  await showPane(page, 'Canvas');
-  await page.locator('.we-graph').first().waitFor({ timeout: 30_000 });
+export async function showMainView(page, view) {
+  const press = view === 'canvas' ? 'Show canvas' : 'Show call';
+  const button = page.getByRole('button', { name: press, exact: true }).first();
+  // The page may still be drawing its bar: either switch says which main view is up.
+  await page
+    .getByRole('button', { name: /^Show (canvas|call)$/ })
+    .first()
+    .or(page.locator('.we-graph').first())
+    .first()
+    .waitFor({ timeout: 60_000 });
+  if (await button.isVisible()) await button.click();
+  if (view === 'canvas') await page.locator('.we-graph').first().waitFor({ timeout: 30_000 });
+  else await page.getByRole('button', { name: 'Show canvas', exact: true }).first().waitFor({ timeout: 30_000 });
 }
+
+/** A call's canvas, the page's main view: the graph is drawn. Everything extracted from the call is drawn there. */
+export const showThisCall = (page) => showMainView(page, 'canvas');
 
 /**
  * Accepts a find from the Interpretation pane, the one beside the canvas: its own "Accept" button, in the

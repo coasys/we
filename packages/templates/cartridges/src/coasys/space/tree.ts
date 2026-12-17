@@ -27,7 +27,9 @@ import { BUNDLES, CAN_EDIT_FLOWS, FLOW_DEFINITIONS, MODEL, SPACE_CLASSES } from 
 import { countPill, liveDot } from './marks.ts';
 import {
   BUNDLE_PARAM,
+  CALL_VIEW,
   callPath,
+  canvasShown,
   channelPath,
   DNA_PARAM,
   dnaPage,
@@ -361,10 +363,11 @@ const callPeople: SchemaNode = peopleTooltip({
 });
 
 /**
- * What a call holds, a row each under it, in the order the call's page draws them. Each is a switch for one
- * pane of that page (`callpart|<id>|<part>`): lit while the call's page is open with that pane on. The
- * page's own default (`panesOn`) is read from the address, so a choice kept on this device but not in the
- * address is not shown here.
+ * What a call holds, a row each under it, in the order the call's page draws them. Each is a switch
+ * (`callpart|<id>|<part>`): the Transcript and Interpretation rows for a side pane of that page, lit while
+ * the page is open with it on; the Canvas row for the page's main view, lit while that is the canvas (always
+ * for a call this agent is not in, which has no media). The page's own defaults are read from the address, so
+ * a choice kept on this device but not in the address is not shown here.
  */
 const CALL_PARTS = [
   ['transcript', 'Transcript', 'waveform'],
@@ -399,7 +402,11 @@ const calls = group(
               label,
               icon,
               pressed: {
-                $: `(${PAGE_EXPR}) == 'record' && navigation.params.id == call.id && '${part}' in (${panesOn("navigation.params.panes ?? ''", LIVE)})`,
+                $: `(${PAGE_EXPR}) == 'record' && navigation.params.id == call.id && ${
+                  part === 'canvas'
+                    ? canvasShown('modules.call.callRecordId == call.id', "navigation.params.view ?? ''")
+                    : `'${part}' in (${panesOn("navigation.params.panes ?? ''", LIVE)})`
+                }`,
               },
             }),
           ),
@@ -893,14 +900,17 @@ const shutOnPhone = closeWhenCompact(
 );
 
 /**
- * Where a call's part row goes (`callpart|<id>|<part>`): the call's page with that pane flipped. A row is a
- * switch, not a place: on the call's page it flips the pane in the address (`?panes=`); from anywhere else it
- * opens the call showing its default panes with that one flipped.
+ * Where a call's part row goes (`callpart|<id>|<part>`): the call's page with that switch flipped. A row is a
+ * switch, not a place: on the call's page it flips the side pane in the address (`?panes=`), or the main view
+ * (`?view=`) for Canvas, and keeps the other as it is; from anywhere else it opens the call showing its
+ * defaults with that one flipped.
  */
 const CALL_PART_PAGE = [
   `[split(event.detail.value, '|')].map(v, [(${PAGE_EXPR}) == 'record' && navigation.params.id == v[1]]`,
-  `.map(here, [${panesOn(`here ? (navigation.params.panes ?? '') : ''`, 'find(modules.call.liveCalls, { recordId: v[1] })')}]`,
-  `.map(cur, { path: navigation.spacePath + '/record/CollectionBlock', query: { kind: 'call', id: v[1], call: v[1], panes: ${panesToggled('cur', 'v[2]')} } })[0])[0])[0]`,
+  `.map(here, [here ? (navigation.params.panes ?? '') : ''].map(kept, [here ? (navigation.params.view ?? '') : ''].map(view, [${panesOn('kept', 'find(modules.call.liveCalls, { recordId: v[1] })')}]`,
+  `.map(cur, { path: navigation.spacePath + '/record/CollectionBlock', query: { kind: 'call', id: v[1], call: v[1],`,
+  `panes: v[2] == 'canvas' ? kept : ${panesToggled('cur', 'v[2]')},`,
+  `view: v[2] == 'canvas' ? (${canvasShown('modules.call.callRecordId == v[1]', 'view')} ? '${CALL_VIEW.media}' : '${CALL_VIEW.canvas}') : view } })[0])[0])[0])[0])[0]`,
 ].join(' ');
 
 /**

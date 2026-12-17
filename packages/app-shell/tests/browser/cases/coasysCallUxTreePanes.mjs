@@ -1,7 +1,7 @@
 /**
- * The call's rows in the tree while its page is open: switches for the panes, lit for the ones the address
- * names (here Transcript and Interpretation), each announcing `aria-checked`, and none of them the tree's
- * selected row.
+ * The call's rows in the tree while its page is open and showing its media: switches, lit for the side panes
+ * the address names (here Transcript and Interpretation) and not for Canvas (the media is the main view),
+ * each announcing `aria-checked`, and none of them the tree's selected row.
  *
  * `WE_BROWSER_SHOTS=<dir>` also writes a picture.
  */

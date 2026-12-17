@@ -3371,15 +3371,16 @@ const coasysBar = (): Scenario => {
 };
 
 /**
- * A running call's bar: Live and the three pane switches at its end, in Glow. The panes are the call
- * page's own local, so the bar is drawn inside one here.
+ * A running call's bar: Live and the switches at its end (the side panes and, for somebody in the call, the
+ * main view; with the canvas up, mute and leave too), in Glow. `panes` and `view` are the call page's own
+ * locals, so the bar is drawn inside them here. `inCall` puts this agent in the call.
  */
-const coasysCallBar = (live = true): Scenario => {
+const coasysCallBar = (live = true, inCall = false, view = ''): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
   return {
     node: {
       type: 'Column',
-      $localState: { panes: { type: 'string', initial: '' } },
+      $localState: { panes: { type: 'string', initial: '' }, view: { type: 'string', initial: view } },
       theme: glow,
       props: { width: '900px', bg: 'page' },
       children: [
@@ -3395,7 +3396,13 @@ const coasysCallBar = (live = true): Scenario => {
       routeStore: { params: {}, templateSegments: [], setParam: () => {}, navigate: () => {} },
       layoutStore: { collapsedLanes: [] },
       modules: {
-        call: { liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [] },
+        call: {
+          callRecordId: inCall ? 'call-1' : '',
+          liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [],
+          media: { audioEnabled: true },
+          toggleAudio: () => ((globalThis as { __muted?: boolean }).__muted = true),
+          leave: () => ((globalThis as { __left?: boolean }).__left = true),
+        },
         transcribe: {
           exportTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id),
         },
@@ -3413,7 +3420,7 @@ const coasysCallBar = (live = true): Scenario => {
  * with ('' is the call's own default); `inCall` puts this agent in the call, so the page draws the stage too.
  * Test data only.
  */
-const coasysCallPanes = (panes = '', live = false, inCall = false): Scenario => {
+const coasysCallPanes = (panes = '', live = false, inCall = false, view = ''): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
   const feed = feedViewPage();
   const lines = Array.from({ length: 40 }, (_, i) => {
@@ -3496,6 +3503,7 @@ const coasysCallPanes = (panes = '', live = false, inCall = false): Scenario => 
                 ...PANES_STATE,
                 // The address and the device are the host's; the harness starts the page where the case says.
                 panes: { type: 'string', initial: panes },
+                view: { type: 'string', initial: view },
               },
             },
           ],
@@ -3507,7 +3515,11 @@ const coasysCallPanes = (panes = '', live = false, inCall = false): Scenario => 
       ...feed.stores,
       modules: {
         ...(feed.stores as { modules: Record<string, unknown> }).modules,
-        call: { callRecordId: inCall ? 'call-1' : '', liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [] },
+        call: {
+          callRecordId: inCall ? 'call-1' : '',
+          liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [],
+          media: { audioEnabled: true },
+        },
         feed: { ...feedModule, feedRows: lines },
         transcribe: {
           callId: '',
@@ -4856,10 +4868,14 @@ const callUxStores = (params: Record<string, string>): Scenario['stores'] => ({
  * The Coasys tree with a finished call and the records its interpretation filed in the space. With
  * `panes`, the call's page is the one open and the address names the panes that are on.
  */
-const callUxTree = (panes?: string): Scenario => {
+const callUxTree = (panes?: string, view = '', inCall = false): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
-  const stores = callUxStores(panes === undefined ? {} : { id: 'call-1', call: 'call-1', kind: 'call', panes });
+  const stores = callUxStores(
+    panes === undefined ? {} : { id: 'call-1', call: 'call-1', kind: 'call', panes, ...(view ? { view } : {}) },
+  );
   if (panes !== undefined) (stores as Record<string, Record<string, unknown>>).routeStore.templateSegments = ['record'];
+  // This agent is in the call, so it has media and the Canvas row is a choice between it and the canvas.
+  if (inCall) (stores as { modules: { call: Record<string, unknown> } }).modules.call.callRecordId = 'call-1';
   return {
     node: {
       type: 'Column',
@@ -4998,7 +5014,9 @@ const linkOne = (): Scenario => {
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:call-ux-link-one': linkOne,
   'coasys:call-ux-tree': () => callUxTree(),
-  'coasys:call-ux-tree-panes': () => callUxTree('transcript,interpretation'),
+  // In the call: its media shows (the Canvas row is off), or with `?view=canvas` its canvas does (the row is lit).
+  'coasys:call-ux-tree-panes': () => callUxTree('transcript,interpretation', '', true),
+  'coasys:call-ux-tree-canvas': () => callUxTree('transcript,interpretation', 'canvas', true),
   'coasys:call-ux-bar-space': () => canvasBar('space'),
   'coasys:call-ux-bar-made': () => canvasBar('made'),
   'coasys:call-ux-bar-call': () => canvasBar('call'),
@@ -5013,11 +5031,14 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:bar': coasysBar,
   'coasys:call-bar': () => coasysCallBar(),
   'coasys:call-bar-ended': () => coasysCallBar(false),
+  // In the call, the media showing, and with the canvas up (mute and leave in the bar).
+  'coasys:call-bar-in-call': () => coasysCallBar(true, true),
+  'coasys:call-bar-in-call-canvas': () => coasysCallBar(true, true, 'canvas'),
   'coasys:call-panes': () => coasysCallPanes(),
-  'coasys:call-panes-all': () => coasysCallPanes('transcript,canvas,interpretation', true),
-  // In the call: its stage is a column too, so the page's row has four.
-  'coasys:call-panes-stage': () => coasysCallPanes('transcript,canvas,interpretation', true, true),
-  'coasys:call-panes-transcript': () => coasysCallPanes('transcript'),
+  // A live call nobody here is in: no media, so the canvas, with both side panes.
+  'coasys:call-panes-all': () => coasysCallPanes('transcript,interpretation', true),
+  // In the call: the media first, and the bar's switch to the canvas, the side panes beside either.
+  'coasys:call-panes-stage': () => coasysCallPanes('transcript,interpretation', true, true),
   'coasys:calls-page': coasysCallsPage,
   'coasys:flows-page': () => coasysFlowsPage(),
   'coasys:flows-record': () => coasysFlowsPage('r2'),

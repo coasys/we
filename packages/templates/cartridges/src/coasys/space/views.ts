@@ -16,7 +16,9 @@ import { callCanvasPane, canvasPane } from './canvas.ts';
 import { groupRoutes } from './groups.ts';
 import { exportTranscriptButton, liveDot } from './marks.ts';
 import {
+  CALL_VIEW,
   type CallPane,
+  canvasShown,
   CHANNEL,
   CHANNEL_EXPR,
   CHAT_COVERS,
@@ -384,9 +386,6 @@ export const spaceRoutes: RouteSchema[] = [
 /** The call on its own page is the record the address names. */
 const CALL_ID = 'navigation.params.id';
 
-/** Whether this agent is in the call the page is about: then the page holds the call itself. */
-const IN_THIS_CALL = `modules.call.callRecordId == ${CALL_ID}`;
-
 /**
  * The conversation the interpretation panel shows — its own subject, written out as the panel writes
  * it (`INTERPRETATION_SUBJECT_EXPR` in `@we/module-transcribe`), so the count on the button is what
@@ -408,23 +407,32 @@ const TRANSCRIBE_ON = '!!modules.transcribe';
 const WAITING = `count(modules.transcribe.proposalsFor[${INTERPRETATION_SUBJECT}])`;
 
 /**
- * The panes of a call's page that are on, as the page's `panes` local says (`panesOn`): the address's
- * `?panes=`, else this device's last choice, else the call's default — the canvas and the interpretation,
- * and the transcript too while the call is live.
+ * The side panes of a call's page that are on, as the page's `panes` local says (`panesOn`): the address's
+ * `?panes=`, else this device's last choice, else the call's default — the interpretation, and the transcript
+ * too while the call is live.
  */
 export const PANES_ON = panesOn('local.panes', `find(modules.call.liveCalls, { recordId: ${CALL_ID} })`);
+
+/** Whether this agent is in the call `callId` (an expression). */
+const inCall = (callId: string): string => `modules.call.callRecordId == ${callId}`;
+
+/** Whether the main view is the canvas of the call `callId`, not its media: always for a call this agent is not in. */
+const canvasOn = (callId: string): string => canvasShown(inCall(callId), 'local.view');
+
+/** The same for the call the page is about. */
+export const CANVAS_SHOWN = canvasOn(CALL_ID);
 
 /** Whether `pane` is on. */
 const paneOn = (pane: CallPane): string => `'${pane}' in (${PANES_ON})`;
 
-/** Flip `pane` on the page: the one written to the address and kept on this device. At least one stays on. */
+/** Flip `pane` on the page: the one written to the address and kept on this device. */
 const togglePane = (pane: CallPane): SchemaProp => ({
   $setLocal: 'panes',
   value: { $: panesToggled(PANES_ON, `'${pane}'`) },
 });
 
 /**
- * One of the bar's switches for a pane: a ghost icon button that is pressed (`aria-pressed`, and drawn as
+ * One of the bar's switches for a side pane: a ghost icon button that is pressed (`aria-pressed`, and drawn as
  * a lit button) while its pane is on. `badge` is what to draw after the glyph.
  */
 const paneSwitch = (
@@ -451,17 +459,114 @@ const paneSwitch = (
   ],
 });
 
+/** What the main view's switch says it does: the view it goes to. */
+const viewTip = (callId: string): string => `${canvasOn(callId)} ? 'Show call' : 'Show canvas'`;
+
 /**
- * The end of a call's bar: the way into the call, Live while it runs, and a switch for each pane of the
- * page — Transcript, Canvas, Interpretation, in the order the page draws them (`callPage`).
+ * The switch between the page's two main views, the call's media and its canvas: pressed while the canvas
+ * shows, and saying where pressing it goes. Only for a call this agent is in, the one that has media.
+ * The address's `?view=` is the truth, as `panes` is for the side panes.
+ */
+const viewSwitch = (callId: string): SchemaNode => ({
+  type: '$if',
+  props: {
+    condition: { $: inCall(callId) },
+    then: {
+      type: 'we-tooltip',
+      props: { content: { $: viewTip(callId) }, placement: 'bottom' },
+      children: [
+        {
+          type: 'we-button',
+          props: {
+            variant: 'ghost',
+            size: 'md',
+            square: true,
+            label: { $: viewTip(callId) },
+            pressed: { $: canvasOn(callId) },
+            onClick: {
+              $setLocal: 'view',
+              value: { $: `${canvasOn(callId)} ? '${CALL_VIEW.media}' : '${CALL_VIEW.canvas}'` },
+            },
+          },
+          children: [{ type: 'we-icon', props: { name: 'squares-four' } }],
+        },
+      ],
+    },
+  },
+});
+
+/**
+ * The call's controls while the canvas fills the page and the stage with its own controls is not drawn:
+ * mute and leave, beside the bar's switches. The rest (camera, sharing) are one press of the view switch away.
+ */
+const callControls = (callId: string): SchemaNode => ({
+  type: '$if',
+  props: {
+    condition: { $: `(${inCall(callId)}) && ${canvasOn(callId)}` },
+    then: {
+      type: 'Row',
+      props: { gap: '100', ay: 'center' },
+      children: [
+        {
+          type: 'we-tooltip',
+          props: { content: { $: "modules.call.media.audioEnabled ? 'Mute' : 'Unmute'" }, placement: 'bottom' },
+          children: [
+            {
+              type: 'we-button',
+              props: {
+                variant: 'ghost',
+                size: 'md',
+                square: true,
+                label: { $: "modules.call.media.audioEnabled ? 'Mute' : 'Unmute'" },
+                pressed: { $: '!modules.call.media.audioEnabled' },
+                onClick: { $invoke: 'modules.call.toggleAudio' },
+              },
+              children: [
+                {
+                  type: 'we-icon',
+                  props: { name: { $: "modules.call.media.audioEnabled ? 'microphone' : 'microphone-slash'" } },
+                },
+              ],
+            },
+          ],
+        },
+        {
+          type: 'we-tooltip',
+          props: { content: 'Leave the call', placement: 'bottom' },
+          children: [
+            {
+              type: 'we-button',
+              props: {
+                variant: 'solid',
+                tone: 'danger',
+                size: 'md',
+                square: true,
+                label: 'Leave the call',
+                onClick: { $invoke: 'modules.call.leave' },
+              },
+              children: [{ type: 'we-icon', props: { name: 'phone-x' } }],
+            },
+          ],
+        },
+      ],
+    },
+  },
+});
+
+/**
+ * The end of a call's bar: the way into the call, Live while it runs, mute and leave while the canvas
+ * covers the stage, and the switches — Transcript, the main view (media or canvas), Interpretation, in the
+ * order the page draws them (`callPage`).
  *
  * The way in is for somebody not in the call: Join while it runs, Pick it back up once it has ended.
  * Somebody in it has the call's own controls instead. The button and the badge are `sm` so they
  * stand the height of the bar's other buttons beside them rather than over them. The transcript to
  * take away is in the transcript pane's own header.
  *
- * The switches turn panes on and off on this page and navigate nowhere (`togglePane`); the tree's rows
- * under the call are the same switches. The Interpretation switch says what its pane holds: a badge
+ * The switches turn the side panes on and off and swap the main view on this page and navigate nowhere
+ * (`togglePane`, `viewSwitch`); the tree's rows under the call are the same switches. The main view's is
+ * for somebody in the call, the only one with media; the stage with its controls is gone while the canvas
+ * shows, so mute and leave are in the bar then (`callControls`). The Interpretation switch says what its pane holds: a badge
  * counting the suggestions waiting on somebody, and none at zero, and a spinner in place of its glyph
  * while a pass runs, as the rail's button has. The badge sits beside the glyph rather than over it, so
  * the button gives up being square while it has one rather than covering its own icon.
@@ -491,8 +596,9 @@ export const callBarAside = (callId: string): SchemaNode[] => {
         then: { type: 'we-badge', props: { tone: 'success', size: 'sm' }, children: [liveDot, 'Live'] },
       },
     },
+    callControls(callId),
     paneSwitch('transcript', 'Transcript', { type: 'we-icon', props: { name: 'waveform' } }, { tip: 'Transcript' }),
-    paneSwitch('canvas', 'Canvas', { type: 'we-icon', props: { name: 'squares-four' } }, { tip: "This call's canvas" }),
+    viewSwitch(callId),
     {
       type: '$if',
       props: {
@@ -534,46 +640,47 @@ export const callBarAside = (callId: string): SchemaNode[] => {
 };
 
 /** The widths of a side pane: where it starts, the narrowest and widest a drag or a key leaves it, and the share of the page it may take. */
-export const PANE = { width: 360, min: 320, max: 720, step: 16, share: 0.4 };
+export const PANE = { width: 360, min: 280, max: 720, step: 16, share: 0.4 };
 
 /**
- * What the call page keeps: which panes are on, as the comma-separated text the address holds
- * (`?panes=canvas,interpretation`), and how wide a side pane is. The panes are in the address, so the
- * call's tree rows can open the page with one on and a reload keeps it; the last choice is also kept on this
- * device, for a call opened with no `panes` in its address. The width is the person's, kept on this device;
- * `paneFrom` is the width a drag started from, since the handle reports how far it has moved.
+ * What the call page keeps: which side panes are on, as the comma-separated text the address holds
+ * (`?panes=transcript,interpretation`), which main view shows (`?view=canvas`), and how wide a side pane is.
+ * Both are in the address, so the call's tree rows can open the page with one chosen and a reload keeps it;
+ * the panes are also kept on this device, for a call opened with no `panes` in its address. The view is not:
+ * which of the two a call opens on follows whether you are in it. The width is the person's, kept on this
+ * device; `paneFrom` is the width a drag started from, since the handle reports how far it has moved.
  */
 export const PANES_STATE = {
   panes: { type: 'string', initial: '', syncParam: 'panes', persist: 'coasys.call.panes' },
+  view: { type: 'string', initial: '', syncParam: 'view' },
   paneWidth: { type: 'number', initial: PANE.width, persist: 'coasys.call.paneWidth' },
   paneFrom: { type: 'number', initial: PANE.width },
 } as const;
 
-/** The most of the surface a side pane may take, so the canvas beside it keeps room. Unmeasured (0) is no cap. */
+/** The most of the surface a side pane may take, so the main view beside it keeps room. Unmeasured (0) is no cap. */
 const PANE_FIT = `(surface.width > 0 ? surface.width * ${PANE.share} : ${PANE.max})`;
 
 /** The width as drawn: what was kept, between the narrowest and widest, within what the surface can give. */
 const PANE_WIDTH = `min(${PANE_FIT}, max(${PANE.min}, min(${PANE.max}, local.paneWidth)))`;
 
 /**
- * The least each column of the row is given: the stage (the video tile and the call's controls, a bar of
- * about 260px that is cut off in anything narrower), a side pane (its header and controls), and the canvas
- * (room to work in). The row is only drawn where all the columns that are open get at least this much.
+ * The least each column of the row is given: the main view (the stage's tile and controls, a bar of about
+ * 260px that is cut off in anything narrower, or the canvas, room to work in) and a side pane (its header and
+ * controls). The row is only drawn where all the columns that are open get at least this much.
  */
-export const COLUMN_MIN = { stage: 300, side: PANE.min, canvas: 400 };
+export const COLUMN_MIN = { main: 340, side: PANE.min };
 
 /** The width the open columns need side by side: the one rule that decides row or stack. */
 export const ROW_NEEDS = [
-  `(${IN_THIS_CALL} ? ${COLUMN_MIN.stage} : 0)`,
+  `${COLUMN_MIN.main}`,
   `(${paneOn('transcript')} ? ${COLUMN_MIN.side} : 0)`,
-  `(${paneOn('canvas')} ? ${COLUMN_MIN.canvas} : 0)`,
   `((${TRANSCRIBE_ON} && ${paneOn('interpretation')}) ? ${COLUMN_MIN.side} : 0)`,
 ].join(' + ');
 
 /**
- * Narrow screens, and pages too narrow for their columns: one pane under the next, the page scrolling.
- * The page stacks wherever the columns that are open (`ROW_NEEDS`) do not fit side by side, rather than
- * squeeze one to a sliver; the surface is the page's own box, so a docked inspector narrows it.
+ * Narrow screens, and pages too narrow for their columns: the main view with each side pane under it, the
+ * page scrolling. The page stacks wherever the columns that are open (`ROW_NEEDS`) do not fit side by side,
+ * rather than squeeze one to a sliver; the surface is the page's own box, so a docked inspector narrows it.
  * Unmeasured (0) is not narrow.
  */
 const STACKED = `surface.tier == 'base' || (surface.width > 0 && surface.width < ${ROW_NEEDS})`;
@@ -612,11 +719,11 @@ const paneEdge = (side: 'transcript' | 'interpretation'): SchemaNode => ({
 });
 
 /**
- * A pane of the call page: a column in the row (or, on a narrow screen, a block in the stack). A side
- * pane has a fixed width while another pane is beside it to take the rest, and a handle to resize it;
- * the canvas takes what is left.
+ * A side pane of the call page: a column of a width of its own beside the main view (or, on a narrow screen,
+ * a block in the stack under it), with a handle on its inner edge to resize it. The main view takes what is
+ * left, and a side pane gives way before that is squeezed, but never below its floor.
  */
-const pane = (which: CallPane, body: SchemaNode[], stacked: boolean, options: { fixed?: string } = {}): SchemaNode => ({
+const pane = (which: CallPane, body: SchemaNode[], stacked: boolean): SchemaNode => ({
   type: '$if',
   props: {
     condition: { $: paneOn(which) },
@@ -635,64 +742,55 @@ const pane = (which: CallPane, body: SchemaNode[], stacked: boolean, options: { 
       : {
           type: 'Column',
           props: {
-            flex: { $: options.fixed ? `(${options.fixed}) ? '0 1 auto' : '1 1 0%'` : "'1 1 0%'" },
-            width: { $: options.fixed ? `(${options.fixed}) ? ${PANE_WIDTH} + 'px' : 'auto'` : "'auto'" },
-            // A column keeps a floor, so side panes beside the canvas give way before it is squeezed, and none
-            // is narrower than its header and controls need.
-            minWidth: `${which === 'canvas' ? COLUMN_MIN.canvas : COLUMN_MIN.side}px`,
+            flex: '0 1 auto',
+            width: { $: `${PANE_WIDTH} + 'px'` },
+            minWidth: `${COLUMN_MIN.side}px`,
             minHeight: '0',
             position: 'relative',
-            borderLeft: which === 'transcript' ? 'none' : '1px solid border',
+            ...(which === 'transcript' ? { borderRight: '1px solid border' } : { borderLeft: '1px solid border' }),
           },
-          children: [
-            ...body,
-            ...(options.fixed && which !== 'canvas'
-              ? [
-                  {
-                    type: '$if',
-                    props: { condition: { $: options.fixed }, then: paneEdge(which) },
-                  } as SchemaNode,
-                ]
-              : []),
-          ],
+          children: [...body, paneEdge(which)],
         },
   },
 });
 
-/** Whether the canvas, or the canvas and the transcript, are on to take the rest, so a side pane is a fixed width. */
-const BESIDE_CANVAS = paneOn('canvas');
-const BESIDE_ANOTHER = `${paneOn('canvas')} || ${paneOn('transcript')}`;
-
 /**
- * The page's panes in order. In the call, its stage comes first — everyone's video and the controls, the
- * one copy of them on screen — taking its share beside them.
+ * The page's columns: the transcript, the main view, the interpretation, left to right. The main view is the
+ * call's media, the stage — everyone's video and the controls, the one copy of them on screen — or its canvas,
+ * whichever `CANVAS_SHOWN` says; the side panes are beside it, each on or off. Stacked, the main view is first
+ * and the side panes follow under it.
  */
-const pageBody = (stacked: boolean): SchemaNode[] => [
-  {
-    type: '$if',
-    props: {
-      condition: { $: IN_THIS_CALL },
-      then: {
-        type: 'Column',
-        props: stacked
-          ? { flexShrink: '0', height: '480px', minHeight: '0', px: '500', pb: '500' }
-          : { flex: '1 1 0%', minHeight: '0', minWidth: `${COLUMN_MIN.stage}px`, px: '500', pb: '500' },
-        children: [{ type: '$part', props: { id: 'call.stage' } }],
+const pageBody = (stacked: boolean): SchemaNode[] => {
+  const transcript = pane('transcript', transcriptBody, stacked);
+  const main: SchemaNode = {
+    type: 'Column',
+    props: stacked
+      ? { flexShrink: '0', height: '480px', minHeight: '0' }
+      : { flex: '1 1 0%', minHeight: '0', minWidth: `${COLUMN_MIN.main}px` },
+    children: [
+      {
+        type: '$if',
+        props: {
+          condition: { $: CANVAS_SHOWN },
+          then: callCanvasPane,
+          else: {
+            type: 'Column',
+            props: { flex: '1', minHeight: '0', px: '500', pb: '500' },
+            children: [{ type: '$part', props: { id: 'call.stage' } }],
+          },
+        },
       },
-    },
-  },
-  pane('transcript', transcriptBody, stacked, { fixed: BESIDE_CANVAS }),
-  pane('canvas', [callCanvasPane], stacked),
-  {
+    ],
+  };
+  const interpretation: SchemaNode = {
     type: '$if',
     props: {
       condition: { $: TRANSCRIBE_ON },
-      then: pane('interpretation', [{ type: '$part', props: { id: 'transcribe.interpretation' } }], stacked, {
-        fixed: BESIDE_ANOTHER,
-      }),
+      then: pane('interpretation', [{ type: '$part', props: { id: 'transcribe.interpretation' } }], stacked),
     },
-  },
-];
+  };
+  return stacked ? [main, transcript, interpretation] : [transcript, main, interpretation];
+};
 
 /** The transcript pane: its name and the way to take it away in its own header, and the call's Feed under it, which scrolls by itself. */
 const transcriptBody: SchemaNode[] = [
@@ -711,17 +809,21 @@ const transcriptBody: SchemaNode[] = [
 ];
 
 /**
- * A call, as its own page: the call's transcript, canvas and interpretation, side by side in that order.
+ * A call, as its own page: one main view, the call's media or its canvas, with the transcript on its left and
+ * the interpretation on its right.
  *
  * The space template's page for a call's record (`meta.recordViews`), so wherever a call is linked —
  * the tree, a message, a search — it opens here rather than as a generic record. Starting or joining
- * a call lands here, full page. Somebody in the call has its stage first — everyone's video and the
- * controls, the one copy on screen (the floating stage steps aside while this page shows it).
+ * a call lands here, full page. Somebody in the call has its media first — everyone's video and the
+ * controls, the one copy on screen (the floating stage steps aside while this page shows it) — and a switch
+ * (the bar's button, the tree's Canvas row under the call) to the canvas in its place; the canvas covers
+ * the stage then, so mute and leave are in the bar. A call nobody here is in, live or ended, has no media
+ * and shows its canvas, with no switch.
  *
- * Each pane is a switch (the bar's buttons, the tree's rows under the call): Canvas and Interpretation are
- * on to begin with, and Transcript too while the call is live. The interpretation sits right beside the
- * canvas, so what its pass finds is accepted or turned down with the cards in view. On a narrow screen
- * the panes stack, one under the next, rather than squeeze.
+ * The transcript and the interpretation are switches too (the bar's buttons, the tree's rows): on to begin
+ * with, the interpretation always and the transcript while the call is live, beside whichever main view
+ * shows, so what the pass finds is accepted or turned down with the cards in view. On a narrow screen the
+ * side panes stack under the main view rather than squeeze it.
  */
 export const callPage: SchemaNode = {
   type: 'Column',
