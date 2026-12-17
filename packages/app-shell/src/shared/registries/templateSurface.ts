@@ -391,6 +391,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     agentSession: WIRING,
     lifecycle: WIRING,
     backendPorts: WIRING,
+    onSignOutStart: WIRING,
     ephemeralPort: WIRING,
     refreshMe: WIRING,
     // The read `me` came from, which the identity store draws; a template reads who it is through

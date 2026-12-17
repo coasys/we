@@ -26,7 +26,7 @@ function fakeSigner() {
 }
 
 /** A host's executor: the clients `connect` hands out, by token. */
-function fakeHost(options: { refuseLogin?: boolean; held?: boolean } = {}) {
+function fakeHost(options: { refuseLogin?: boolean; held?: boolean; loginGate?: Promise<void> } = {}) {
   const connected: { url: string; token?: string }[] = [];
   const authFailed: (() => void)[] = [];
   const closed: (string | undefined)[] = [];
@@ -39,6 +39,7 @@ function fakeHost(options: { refuseLogin?: boolean; held?: boolean } = {}) {
       agent: {
         sessionChallenge: async () => ({ challenge: `c${++tokens}`, executor: 'did:key:z6MkHost', expiresAt: 0 }),
         loginWithKey: async () => {
+          await options.loginGate;
           if (options.refuseLogin) throw new Error('RPC error 403: not-known');
           return {
             token: 'tenant-token',
@@ -186,6 +187,29 @@ describe('the tenant half of the host port', () => {
 
     tenant.close();
     await vi.waitFor(() => expect(host.closed.filter((t) => t === 'tenant-token')).toHaveLength(2));
+  });
+});
+
+describe('closing a tenant session while a call waits for its login', () => {
+  it('rejects the call without calling the host, and a call after close logs in afresh', async () => {
+    let open!: () => void;
+    const host = fakeHost({ loginGate: new Promise<void>((r) => (open = r)) });
+    const { signer, asked } = fakeSigner();
+    const tenant = createAd4mHostPort(local, { connect: host.connect, signer }).tenant(HOST);
+
+    const waiting = Promise.allSettled([tenant.usage(), tenant.exportFile(), tenant.importFile(new Uint8Array(2))]);
+    await vi.waitFor(() => expect(asked).toEqual(['login:c1']));
+    tenant.close();
+    open();
+
+    const settled = await waiting;
+    expect(settled.map((r) => r.status)).toEqual(['rejected', 'rejected', 'rejected']);
+    expect(host.calls).toEqual([]);
+    await vi.waitFor(() => expect(host.closed).toContain('tenant-token'));
+
+    expect(await tenant.usage()).toEqual({ state: 'active' });
+    expect(asked).toEqual(['login:c1', 'login:c2']);
+    expect(host.calls).toEqual(['usage']);
   });
 });
 

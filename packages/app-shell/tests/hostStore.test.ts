@@ -134,6 +134,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let reactivity: ReactivityPort;
   let ports: Accessor<{ hosts?: HostPort } | null>;
   let did: Accessor<string>;
+  let signOut: () => void;
   let setPorts: Setter<{ hosts?: HostPort } | null>;
   let setDid: Setter<string>;
   let platform: TestPlatform;
@@ -146,7 +147,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         store = createHostStore({
           reactivity,
           platform,
-          sessionStore: { backendPorts: ports },
+          sessionStore: {
+            backendPorts: ports,
+            onSignOutStart: (listener) => {
+              signOut = listener;
+              return () => {};
+            },
+          },
           identityStore: { did, custody: () => ({ cloudUrl: 'https://cloud.example.org' }) as never },
         });
       }),
@@ -171,6 +178,29 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   describe('hostStore as a tenant', () => {
+    it('sends nothing to the host once a sign-out starts while a file is being read, and hosts work after sign-in', async () => {
+      const f = fakeHosts();
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await store.openHost();
+      let release!: (bytes: Uint8Array) => void;
+      const pick = platform.document.pickFileBytes;
+      platform.document.pickFileBytes = () => new Promise((r) => (release = r));
+      const importing = store.importData();
+      await flush();
+      signOut();
+      expect(f.closed).toEqual(['https://cloud.example.org']);
+      release(new Uint8Array(3));
+      expect(await importing).toBe(false);
+      expect(f.calls).toEqual([]);
+
+      // A later sign-in uses hosts again.
+      platform.document.pickFileBytes = pick;
+      platform.setPickedFile(new Uint8Array(3));
+      expect(await store.importData()).toBe(true);
+      expect(f.calls).toEqual(['import:3']);
+    });
+
     it('offers a host only where this computer can sign in to one as the person', () => {
       const store = mount();
       expect(store.canViewHost()).toBe(false);
