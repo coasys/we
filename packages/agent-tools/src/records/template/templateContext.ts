@@ -106,7 +106,7 @@ export interface BoundedTemplate {
 }
 
 /** One outline line: `n12 we-text — Boards`, indented by depth. */
-const line = (entry: OutlineEntry) =>
+export const outlineLine = (entry: OutlineEntry) =>
   `${'  '.repeat(entry.depth)}${entry.id || '?'} ${entry.type}${entry.clue ? ` — ${entry.clue}` : ''}`;
 
 /**
@@ -119,14 +119,14 @@ const line = (entry: OutlineEntry) =>
  */
 export function outlineText(schema: SchemaNode): { text: string; nodes: number } {
   const root = outlineOf(schema, Number.MAX_SAFE_INTEGER);
-  const parts = [root.entries.map(line).join('\n')];
+  const parts = [root.entries.map(outlineLine).join('\n')];
   let nodes = root.entries.length;
 
   for (const [name, definition] of Object.entries(definitionsOf(schema))) {
     const outline = outlineOf(definition, Number.MAX_SAFE_INTEGER);
     nodes += outline.entries.length;
     parts.push(
-      `\n$defs.${name} — the shape every $ref to "${name}" stands for:\n${outline.entries.map(line).join('\n')}`,
+      `\n$defs.${name} — the shape every $ref to "${name}" stands for:\n${outline.entries.map(outlineLine).join('\n')}`,
     );
   }
 
@@ -295,9 +295,39 @@ export function boundTemplate(
 
   const find = (needle: string): string => {
     const match = needle.toLowerCase();
-    const hits = root.filter((entry) => `${entry.type} ${entry.clue}`.toLowerCase().includes(match));
+    // Its own words and reads, expressions and queries among them, and not what is inside it.
+    const own = (id: string) => {
+      const {
+        children: inner,
+        routes: _routes,
+        slots: _slots,
+        $defs: _defs,
+        ...rest
+      } = (byId.get(id) ?? {}) as Record<string, unknown>;
+      const said = Array.isArray(inner) ? inner.filter((c) => typeof c === 'string' || (c as { $?: unknown })?.$) : [];
+      return JSON.stringify([rest, said]);
+    };
+    const named = root.filter((entry) => `${entry.type} ${entry.clue}`.toLowerCase().includes(match));
+    const hits = named.length ? named : root.filter((entry) => own(entry.id).toLowerCase().includes(match));
     if (!hits.length) return `Nothing in the template matches "${needle}".`;
-    return [`Nodes matching "${needle}":`, ...hits.slice(0, 40).map(line)].join('\n');
+    /*
+      With what each is inside, outermost first. A match alone names the words and not the row to insert
+      beside or the card to move, and a model without it guesses at neighbouring ids by counting.
+    */
+    const within = (entry: OutlineEntry): string => {
+      const above: string[] = [];
+      let depth = entry.depth;
+      for (let i = root.indexOf(entry) - 1; i >= 0 && depth > 0; i--)
+        if (root[i].depth < depth) {
+          above.unshift(`${root[i].id} ${root[i].type}`);
+          depth = root[i].depth;
+        }
+      return above.length ? `  (in ${above.join(' > ')})` : '';
+    };
+    return [
+      `Nodes matching "${needle}":`,
+      ...hits.slice(0, 40).map((hit) => `${outlineLine(hit).trimStart()}${within(hit)}`),
+    ].join('\n');
   };
 
   return {

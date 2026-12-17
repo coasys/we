@@ -236,6 +236,8 @@ function suggest(name: string, knownNames: Iterable<string>): string | undefined
 // in @we/design-types). Every other layer key is a token/CSS string.
 export const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
   wrap: 'boolean',
+  // On or off. Listed as a string before it was listed at all, so a string is still taken.
+  containerUnits: 'string|boolean',
   opacity: 'number',
   bgImageOpacity: 'number',
   zIndex: 'string|number',
@@ -1757,6 +1759,8 @@ function checkWordlessButton(
   const children = node.children;
   if (Array.isArray(children) ? children.length : children !== undefined) return;
   if (node.slots !== undefined) return;
+  // A bare button given a height of its own is a place to press laid over a drawing, not a blank one.
+  if (props.variant === 'bare' && props.height !== undefined) return;
   errors.push({
     path: `${path}.props.label`,
     message:
@@ -1764,6 +1768,40 @@ function checkWordlessButton(
       'shows in `text`, or in its children.',
     severity: 'error',
   });
+}
+
+/**
+ * The strings an expression can answer with, as far as its text says: each arm of a choice, either
+ * side of `??`, what a list or a lookup written out in it holds. A string it only works with is not
+ * one: `':'` in `split(item.start, ':')` is never the value of the prop, nor is one compared with or
+ * joined into a longer text.
+ */
+function literalAnswers(source: string): string[] {
+  const answersOf = (e: Expr): string[] => {
+    switch (e.kind) {
+      case 'literal':
+        return typeof e.value === 'string' ? [e.value] : [];
+      case 'conditional':
+        return [...answersOf(e.consequent), ...answersOf(e.alternate)];
+      case 'logical':
+        return e.op === '??' ? [...answersOf(e.left), ...answersOf(e.right)] : [];
+      case 'list':
+        return e.elements.flatMap(answersOf);
+      case 'object':
+        return e.entries.flatMap((entry) => answersOf(entry.value));
+      case 'member':
+      case 'index':
+        return answersOf(e.object);
+      default:
+        return [];
+    }
+  };
+  try {
+    return answersOf(parseExpression(source));
+  } catch {
+    // Reported by the expression's own check.
+    return [];
+  }
 }
 
 /**
@@ -1785,9 +1823,7 @@ const BORDER_PROPS = new Set(['border', 'borderTop', 'borderRight', 'borderBotto
 function checkColourValue(propName: string, value: unknown, path: string, errors: ValidationError[]): void {
   // A colour computed by an expression is one of its string literals — `open ? 'accentSoft' : 'surface'`.
   if (isExpressionToken(value)) {
-    for (const literal of value.$.matchAll(/'([^'\\]*)'|"([^"\\]*)"/g)) {
-      checkColourValue(propName, literal[1] ?? literal[2], path, errors);
-    }
+    for (const literal of new Set(literalAnswers(value.$))) checkColourValue(propName, literal, path, errors);
     return;
   }
   if (typeof value === 'string') {
@@ -1851,6 +1887,38 @@ const PROP_BAGS = new Set(['hoverProps', 'activeProps', 'focusProps', 'disabledP
 const DROPPED_IN_BAGS = new Set(
   ['position', 'top', 'right', 'bottom', 'left'].filter((prop) => !CSS_PROP_TO_VAR_SUFFIX.has(prop)),
 );
+/** A grid's tracks: its own props, which its breakpoints carry too. */
+const GRID_TRACK_PROPS = new Set(['template', 'columns', 'minChildWidth', 'rows']);
+
+/**
+ * Why a key written in a state or breakpoint bag does nothing, or undefined where it is read.
+ *
+ * Each of these drew the base value and said nothing, which looks like a breakpoint nobody has
+ * crossed yet. A component's own props are the easy mistake: `mdUpProps: { columns: 2 }` reads as
+ * naturally as `mdUpProps: { gap: '500' }`, and only a grid carries it.
+ */
+function unreadInBag(key: string, bag: string, componentType: string, ctx: ValidationContext): string | undefined {
+  const tier = (tierKeys as readonly string[]).includes(bag);
+  if (DROPPED_IN_BAGS.has(key)) {
+    return (
+      `"${key}" does not vary by state or breakpoint — "${bag}" accepts it and nothing reads it. ` +
+      `Move something at a breakpoint with "x", "y" or "rotate", which compose into a transform and do vary.`
+    );
+  }
+  if (key === 'direction' && !tier) return `"direction" varies by breakpoint and not by state, so "${bag}" drops it.`;
+  if (ctx.dsPropToLayer.has(key) || ctx.universalProps.has(key)) return undefined;
+  if (GRID_TRACK_PROPS.has(key)) {
+    if (componentType !== 'Grid')
+      return `"${key}" belongs to Grid, so "${bag}" on "${componentType}" does nothing with it.`;
+    return tier ? undefined : `A grid's "${key}" varies by breakpoint and not by state, so "${bag}" drops it.`;
+  }
+  const suggestion = suggest(key, [...ctx.dsPropToLayer.keys()]);
+  return (
+    `"${key}" is not a design-system prop, so "${bag}" does nothing with it` +
+    (suggestion ? ` — did you mean "${suggestion}"?` : `. Choose a component's own prop with { $: … } instead.`)
+  );
+}
+
 const CSS_KEYWORD_RE = /^(auto|inherit|initial|unset|revert)$/i;
 
 function checkSpaceValue(propName: string, value: unknown, path: string, errors: ValidationError[]): void {
@@ -1858,9 +1926,7 @@ function checkSpaceValue(propName: string, value: unknown, path: string, errors:
   if (!isPadding && propName !== 'gap' && !MARGIN_AND_OFFSET_PROPS.has(propName)) return;
   // A spacing computed by an expression is one of its string literals — `open ? '400' : '050'`.
   if (isExpressionToken(value)) {
-    for (const literal of value.$.matchAll(/'([^'\\]*)'|"([^"\\]*)"/g)) {
-      checkSpaceValue(propName, literal[1] ?? literal[2], path, errors);
-    }
+    for (const literal of new Set(literalAnswers(value.$))) checkSpaceValue(propName, literal, path, errors);
     return;
   }
   if (typeof value !== 'string') return;
@@ -1901,9 +1967,7 @@ const RADIUS_NAMES = new Set([...Object.keys(radius), ...Object.keys(semanticVal
 function checkRadiusValue(propName: string, value: unknown, path: string, errors: ValidationError[]): void {
   if (!RADIUS_PROPS.has(propName)) return;
   if (isExpressionToken(value)) {
-    for (const literal of value.$.matchAll(/'([^'\\]*)'|"([^"\\]*)"/g)) {
-      checkRadiusValue(propName, literal[1] ?? literal[2], path, errors);
-    }
+    for (const literal of new Set(literalAnswers(value.$))) checkRadiusValue(propName, literal, path, errors);
     return;
   }
   if (typeof value !== 'string') return;
@@ -2217,15 +2281,8 @@ function checkProps(
       for (const [bagProp, bagValue] of Object.entries(propValue)) {
         checkSpaceValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
         checkRadiusValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
-        if (DROPPED_IN_BAGS.has(bagProp)) {
-          errors.push({
-            path: `${propPath}.${bagProp}`,
-            message:
-              `"${bagProp}" does not vary by state or breakpoint — "${propName}" accepts it and nothing reads it. ` +
-              `Move something at a breakpoint with "x", "y" or "rotate", which compose into a transform and do vary.`,
-            severity: 'error',
-          });
-        }
+        const unread = unreadInBag(bagProp, propName, componentType, ctx);
+        if (unread) errors.push({ path: `${propPath}.${bagProp}`, message: unread, severity: 'error' });
       }
     }
 
@@ -2297,11 +2354,7 @@ function checkProps(
       if (expectedCategory && expectedCategory !== 'unknown') {
         const actualType = typeof propValue;
         if (actualType === 'string' || actualType === 'boolean' || actualType === 'number') {
-          const allowed =
-            expectedCategory === 'string|number'
-              ? actualType === 'string' || actualType === 'number'
-              : actualType === expectedCategory;
-          if (!allowed) {
+          if (!expectedCategory.split('|').includes(actualType)) {
             errors.push({
               path: propPath,
               message: `Prop "${propName}" on "${componentType}" expects ${expectedCategory}, got ${actualType}`,

@@ -257,7 +257,7 @@ export interface AssistantStore {
    * Lend the reading of the page as it is drawn, which only what draws it can do. Returns the
    * disposer. Without one the assistant is not offered `look_at_page`.
    */
-  providePageReader: (read: () => PageReading | null) => () => void;
+  providePageReader: (read: (phone: boolean) => PageReading | null | Promise<PageReading | null>) => () => void;
   /** Options the running reply is waiting on the person to pick from, or null. */
   pendingChoice: Accessor<AssistantChoice | null>;
   /** Show an option while the person considers it — a theme on the whole screen — or stop (null). */
@@ -312,6 +312,8 @@ export interface AssistantSpaceContext {
   name: () => string;
   /** The space's models beside WE's: the ones it holds and the ones defined in it, as they are now. */
   models: () => EntityManifestEntry[];
+  /** The kinds of record the features on in the space bring, beside its own. */
+  featureModels?: () => EntityManifestEntry[];
   /** What the names of the space's kinds, flows and operations mean: name to IRI. Absent: WE's only. */
   names?: () => Partial<NameSources>;
   /** The record id of the space's own template, where it has one. */
@@ -355,6 +357,10 @@ export interface AssistantStoreDeps {
   operations: Pick<Operations, 'invoke'>;
   /** Define a new kind of record in the space — the wizard's own save. */
   defineModel: (definition: ModelDefinition) => Promise<string>;
+  /** Add fields and links to a kind the space defined — `extend_model`. */
+  extendModel?: (definition: ModelDefinition) => Promise<string>;
+  /** The people in the space on screen, by id and name, for a field that holds a person. */
+  people?: () => { id: string; name: string }[];
   /** What the space's rules let the person do, asked before each reply. */
   may: (datasetId: string, action: string, record?: Record<string, unknown> | null) => Promise<boolean>;
   /** Open a record reference — `navigation.openRecordRef`. */
@@ -411,6 +417,8 @@ export interface AssistantFlows {
   list(): FlowSummary[];
   read(name: string): WorkflowDefinition | null;
   save(definition: WorkflowDefinition, isNew: boolean): Promise<unknown>;
+  /** What entering each state takes, in words. */
+  needs(definition: WorkflowDefinition): { state: string; needs: string[] }[];
   remove(name: string): Promise<void>;
 }
 
@@ -802,16 +810,16 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     });
   }
 
-  let pageReader: (() => PageReading | null) | undefined;
+  let pageReader: ((phone: boolean) => PageReading | null | Promise<PageReading | null>) | undefined;
 
   /** The page in words, once what was just changed has had time to draw and read its records. */
-  async function look(path?: string): Promise<PageLook> {
+  async function look(path?: string, phone = false): Promise<PageLook> {
     const page = deps.page;
     if (path && page && path !== untrack(page.path)) page.go(path);
     await new Promise<void>((resolve) => {
       timers.setTimeout(() => resolve(), LOOK_SETTLE_MS);
     });
-    const reading = pageReader?.();
+    const reading = await pageReader?.(phone);
     if (!reading) throw new Error('No page of the space is on their screen to look at.');
     return { path: page ? untrack(page.path) : '/', ...reading };
   }
@@ -990,6 +998,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     const flowHost = flows && {
       list: () => Promise.resolve(untrack(() => flows.list())),
       read: (name: string) => Promise.resolve(untrack(() => flows.read(name))),
+      needs: (definition: WorkflowDefinition) => untrack(() => flows.needs(definition)),
       save: async (definition: WorkflowDefinition, isNew: boolean) => {
         const before = isNew ? null : untrack(() => flows.read(definition.name));
         await flows.save(definition, isNew);
@@ -1046,7 +1055,9 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
                 dataset: ds.handle,
                 // Asked at each call: a kind `define_model` adds is one the next call can use.
                 models: modelsNow,
-                defineModel: whileHere({ defineModel: deps.defineModel }, away).defineModel,
+                ...whileHere({ defineModel: deps.defineModel, extendModel: deps.extendModel }, away),
+                ...(deps.people ? { people: () => untrack(deps.people!) } : {}),
+                ...(space.featureModels ? { featureModels: () => untrack(space.featureModels!) } : {}),
                 // The run that marks what the reply makes is kept with the conversation: only in the space.
                 ...(personalChat ? {} : { run: started.run }),
                 invoker: me,
@@ -1065,7 +1076,12 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
         ...(ui ? { ui } : {}),
         ...(ds && deps.library ? { library: whileHere(deps.library, away) } : {}),
         ...(pageReader
-          ? { look: { look: (path?: string) => (away() ? Promise.reject(new Error(AWAY)) : look(path)) } }
+          ? {
+              look: {
+                look: (path?: string, phone?: boolean) =>
+                  away() ? Promise.reject(new Error(AWAY)) : look(path, phone),
+              },
+            }
           : {}),
         point: {
           targets: untrack(() => deps.pointTargets?.() ?? []),

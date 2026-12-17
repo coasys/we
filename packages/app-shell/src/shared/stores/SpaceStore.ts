@@ -14,7 +14,7 @@
 import type { AgentProfileSummary } from '@we/backend-shared';
 import type { EntityWriteCheck, FileData, IdentityDomain, MutedAgent, Space } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
-import type { ResolvedView, SlotView, SpaceGate, SpaceStarter } from '@we/schema-shared';
+import type { ResolvedView, SlotView, SpaceGate, SpaceStarter, StarterAdditions } from '@we/schema-shared';
 
 import type { CanAgreement } from '../canAt';
 import type { FirstScreen } from '../firstScreen';
@@ -428,8 +428,12 @@ export interface SpaceStore {
    * The records of an app's starting kit a space does not have, and adding them, by dataset id — host
    * code only. Never its settings, rules or roles, which are the community's once a space exists.
    */
-  missingFromKit: (starter: SpaceStarter, spaceUuid: string) => Promise<SpaceStarter | null>;
-  addKit: (starter: SpaceStarter, spaceUuid: string) => Promise<void>;
+  missingFromKit: (
+    starter: SpaceStarter,
+    spaceUuid: string,
+    options?: StarterAdditions,
+  ) => Promise<SpaceStarter | null>;
+  addKit: (starter: SpaceStarter, spaceUuid: string, options?: StarterAdditions) => Promise<void>;
   /**
    * What everybody opens a space to, by dataset id: its template, its theme and the sections it shows,
    * in order, every other section switched off. For host code setting a space up; each part is the

@@ -178,6 +178,7 @@ export function formatExternalManifestForPrompt(manifest: EntityManifestEntry[])
       const flags: string[] = [prop.type];
       if (prop.required) flags.push('required');
       if (prop.isCollection) flags.push('collection');
+      if (prop.options?.length) flags.push(`one of ${prop.options.map((option) => option.value).join(' | ')}`);
       lines.push(`- ${prop.name} (${flags.join(', ')})`);
     }
     if (relations.length > 0) {

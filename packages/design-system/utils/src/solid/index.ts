@@ -5,6 +5,7 @@ import { JSX } from 'solid-js';
 import {
   buildLayoutStyles as buildLayoutStylesNeutral,
   buildStateFragmentStyles,
+  buildTierFragmentStyles,
   CSS_PROP_TO_VAR_SUFFIX,
   type CSSStyleObject,
   getBgImageAttrs as getBgImageAttrsNeutral,
@@ -93,6 +94,8 @@ export function useStateProps(
   baseStyle: Accessor<JSX.CSSProperties>,
   props: LayoutProps,
   direction: 'row' | 'column',
+  /** What a breakpoint's own props add beyond the design system's, such as a grid's tracks. */
+  ownTierStyle?: (bag: Record<string, unknown>) => CSSStyleObject,
 ): StatePropsResult {
   const bagOf = (key: string) => {
     const bag = (props as Record<string, unknown>)[key] as Partial<DesignSystemProps> | undefined;
@@ -196,13 +199,15 @@ export function useStateProps(
       element declaring only `lgUpProps` emits only that.
     */
     const tierVars: CSSStyleObject = {};
+    // Which way the box runs, tier by tier: one that turns it has turned it for those above.
+    let runs = direction;
     for (const tier of Object.keys(TIER_PROP_KEYS) as (keyof typeof TIER_PROP_KEYS)[]) {
       const bag = tierBagOf(props, tier);
-      if (bag)
-        Object.assign(
-          tierVars,
-          toInteractiveVars(`${tier}-`, withBorderSides(buildStateFragmentStyles(bag, direction), base)),
-        );
+      if (!bag) continue;
+      const tiered = buildTierFragmentStyles(bag, props, runs);
+      runs = tiered.direction;
+      const own = ownTierStyle?.(bag);
+      Object.assign(tierVars, toInteractiveVars(`${tier}-`, withBorderSides({ ...tiered.style, ...own }, base)));
     }
 
     return {

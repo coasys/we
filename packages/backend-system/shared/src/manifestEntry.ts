@@ -11,6 +11,8 @@ export type EntityManifestProperty = {
   name: string;
   predicate: string;
   type: 'string' | 'number' | 'boolean' | 'uri';
+  /** Holds a list or an object rather than words: declared `json`, and stored as text. */
+  json?: boolean;
   isCollection: boolean;
   required: boolean;
   writable: boolean;
@@ -133,8 +135,10 @@ export function manifestEntries(
             isCollection: false,
             required: spec.required ?? false,
             writable: true,
+            ...(spec.type === 'json' ? { json: true } : {}),
             ...(spec.interpretationHint ? { interpretationHint: spec.interpretationHint } : {}),
             ...(spec.identity ? { identity: true } : {}),
+            ...(spec.options?.length ? { options: spec.options.map((value) => ({ value: String(value) })) } : {}),
           })),
         ...Object.entries(entity.relations)
           // Containment needs no predicate named: it has one, on every backend.

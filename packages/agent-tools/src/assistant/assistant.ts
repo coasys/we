@@ -10,7 +10,7 @@
  * the same agent: the eval measures what ships.
  */
 import type { ConversationReply, ConversationRequest, ConversationTurn, EntityManifestEntry } from '@we/backend-shared';
-import { findNodeById, type NameSources } from '@we/schema-shared';
+import { findNodeById, type NameSources, type SchemaNode } from '@we/schema-shared';
 
 import {
   type AgentConversationOptions,
@@ -30,9 +30,14 @@ import {
 } from '../records/template/templateToolset';
 import { TEMPLATE_CREATE } from '../records/template/templateToolset';
 import { themeToolset } from '../records/theme/themeToolset';
-import { type ChoiceLayoutHost, type ChoicesToolsetOptions, createChoicesToolset } from '../session/choices';
+import {
+  type ChoiceLayoutHost,
+  type ChoicesToolsetOptions,
+  createChoicesToolset,
+  OFFER_CHOICES,
+} from '../session/choices';
 import { createDocsToolset } from '../session/docs';
-import { createLibraryToolset, type LibraryHost } from '../session/library';
+import { BLOCK_SOURCES, createLibraryToolset, type LibraryHost, USE_PART } from '../session/library';
 import { createLookToolset, type LookToolsetOptions } from '../session/look';
 import { createPointToolset, type PointToolsetOptions } from '../session/point';
 import { createUiToolset, type UiToolsetOptions } from '../session/ui';
@@ -128,7 +133,7 @@ export interface AssistantToolsetOptions {
  * held the whole build up; Undo takes a step back. A delete still asks, and so do the space's rules,
  * sharing it, and anything that speaks for the person (a vote).
  */
-const BUILDING = new Set([TEMPLATE_CREATE, 'define_model', THEME_CREATE, FLOW_SAVE]);
+const BUILDING = new Set([TEMPLATE_CREATE, 'define_model', 'extend_model', THEME_CREATE, FLOW_SAVE]);
 
 /** A toolset with the building tools' questions taken away. */
 function withoutBuildingQuestions(toolset: SessionToolset): SessionToolset {
@@ -138,12 +143,64 @@ function withoutBuildingQuestions(toolset: SessionToolset): SessionToolset {
   };
 }
 
+/** The parts a tool's arguments put in by name. */
+function usesIn(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(usesIn);
+  if (!value || typeof value !== 'object') return [];
+  const { use, ...rest } = value as Record<string, unknown>;
+  return typeof use === 'string' && !Object.keys(rest).length ? [use] : Object.values(value).flatMap(usesIn);
+}
+
+/** The tools whose arguments hold nodes, where a part may be put in by name. */
+const PLACES_PARTS = new Set([TEMPLATE_UPDATE, TEMPLATE_CREATE, OFFER_CHOICES]);
+
+/**
+ * A toolset that takes `{ "use": "<part id>" }` where a node goes, and puts in the part `use_part`
+ * handed over. A part is a few thousand tokens of JSON: copied out by the model it was slow, and each
+ * one was a chance to get it wrong.
+ */
+function withPartsByName(
+  toolset: SessionToolset,
+  held: ReadonlyMap<string, SchemaNode>,
+  /** Asks for a part not handed over in this reply, such as one from an earlier one. */
+  fetch: (id: string) => Promise<void>,
+): SessionToolset {
+  return {
+    tools: toolset.tools,
+    async call(name, args) {
+      if (!PLACES_PARTS.has(name)) return toolset.call(name, args);
+      for (const id of usesIn(args)) if (!held.has(id)) await fetch(id);
+      const missing: string[] = [];
+      const put = (value: unknown): unknown => {
+        if (Array.isArray(value)) return value.map(put);
+        if (!value || typeof value !== 'object') return value;
+        const { use, ...rest } = value as Record<string, unknown>;
+        if (typeof use === 'string' && !Object.keys(rest).length) {
+          const node = held.get(use);
+          if (!node) missing.push(use);
+          return node ? structuredClone(node) : value;
+        }
+        return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, put(entry)]));
+      };
+      const placed = put(args) as Record<string, unknown>;
+      return missing.length
+        ? { text: `Error: There is no part ${missing.join(', ')}. Use an id as find_building_blocks answers it.` }
+        : toolset.call(name, placed);
+    },
+  };
+}
+
 /** The tools the assistant is given, leaving out what the person may not change. */
 export function assistantToolsets(options: AssistantToolsetOptions): SessionToolset[] {
   const { may } = options;
   const toolsets: SessionToolset[] = [];
+  /** The parts `use_part` has handed over, for the rest of this reply to put in by name. */
+  const held = new Map<string, SchemaNode>();
+  let library: SessionToolset | undefined;
   if (options.data)
-    toolsets.push(createDataToolset({ ...options.data, ...(may.models ? {} : { defineModel: undefined }) }));
+    toolsets.push(
+      createDataToolset({ ...options.data, ...(may.models ? {} : { defineModel: undefined, extendModel: undefined }) }),
+    );
   // The space's own kinds, as they are at each call: one defined earlier in the reply is a kind a
   // template may query by the next.
   const models = options.data?.models;
@@ -184,8 +241,9 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
   if (options.library && options.records && options.data) {
     const { records, templateRecordId } = options;
     toolsets.push(
-      createLibraryToolset({
+      (library = createLibraryToolset({
         ...options.library,
+        hold: (id, node) => void held.set(id, node),
         tree: async () => {
           const record = templateRecordId ? await records.read('Template', templateRecordId) : undefined;
           return record ? templateTree(record) : undefined;
@@ -194,12 +252,19 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
         kinds: () => [...hostEntityNames(), ...ownModels().map((m) => m.name)],
         // Keeping something of the space is for someone who may change it.
         ...(may.models && may.flows && options.library.keep ? {} : { keep: undefined }),
-        ...(may.models ? {} : { readKept: undefined, addKinds: undefined }),
-      }),
+        ...(may.models ? {} : { readKept: undefined, addKinds: undefined, bringWords: undefined }),
+        ...(may.models && may.flows ? {} : { addPack: undefined }),
+      })),
     );
   }
   toolsets.push(...(options.session ?? []));
-  return toolsets.map(withoutBuildingQuestions);
+  const fetch = async (id: string) => {
+    for (const source of BLOCK_SOURCES) {
+      if (held.has(id)) return;
+      await library?.call(USE_PART, { id, source });
+    }
+  };
+  return toolsets.map((toolset) => withPartsByName(withoutBuildingQuestions(toolset), held, fetch));
 }
 
 /**
@@ -285,8 +350,13 @@ export function assistantSystemPrompt(space: AssistantSpace | undefined, where: 
         'for them with `ui_invoke` only when they ask you to do it ("open my settings", "switch to editing").',
       '- After adding a view or a part of the layout, point at it so they see where it went.',
       '- After changing the layout or the look, and before saying it is done, look at the page with `look_at_page`. ' +
-        'Put right what it names, and anything that reads badly in what is there, then look once more. Never tell ' +
-        'the person you could not see the result.',
+        'Put right what it names, and anything that reads badly in what is there, then look once more. It gives ' +
+        'you words and measurements, not a picture: say what you checked ("it all fits on a phone and every word ' +
+        'stands out"), and leave whether they like the look to them rather than claiming it looks lovely.',
+      '- Before building something a space commonly wants (a sign-up, a tracker, a gallery, a page that adds and ' +
+        'lists records), read `template/sections/recipes` with `get_documentation`: whole worked pieces to copy.',
+      '- Example records make a new page easier to judge: add two or three, say they are examples, and offer to ' +
+        'clear them. Never put a real person’s name to something they have not done.',
       '- Make a page somebody would be glad to open. Space around it (padding on the page, gaps between sections), ' +
         'one clear heading, what matters most first. A form stays behind a button until it is wanted. A list that ' +
         'can be empty says what will go there and has the button that adds the first one. Words people read are ' +
@@ -300,8 +370,9 @@ export function assistantSystemPrompt(space: AssistantSpace | undefined, where: 
         '"booking"), not by what this space is about. When they want a whole new kind of space — a journal, a ' +
         'declaration, a social space — look for an example like it with `find_examples` and read its note with ' +
         '`read_example` before designing. Offer what fits as cards, each with `from` saying where it is from; a ' +
-        'part goes on a layout card whose patch inserts the node `use_part` gives. A kind of record, flow or rules ' +
-        'they kept go into the space with `use_kept`.',
+        'part goes on a layout card whose patch inserts what `use_part` gives. A kind of record, flow, rules or ' +
+        'a pack goes into the space with `use_kept`. For a way to decide (consent, a vote) or a set of reactions ' +
+        'or roles, look for a pack first.',
       '- When you have built something they may want again — a card, a list, a kind of record, a flow — offer to ' +
         'keep it in their library (`keep_part`, `keep_in_library`).',
     ].join('\n'),
@@ -316,7 +387,7 @@ export function assistantSystemPrompt(space: AssistantSpace | undefined, where: 
         ? `- Its look is the Theme record \`${space.themeRecordId}\` (\`theme_read\`, \`theme_update\`).`
         : '- Its look comes from a built-in theme. For a look of its own, make one with `theme_create`, then change it.',
       '- Its records: `describe_space` says what kinds there are; `find_records` and `read_record` read them; ' +
-        '`create_record` adds one; `define_model` adds a new kind. A kind can link to other kinds: to ' +
+        '`create_record` adds one; `define_model` adds a new kind, `extend_model` adds to one of this space’s. A kind can link to other kinds: to ' +
         '`LocationBlock` for where a record is (the globe places it there), to `ImageBlock` for a picture, or to ' +
         'one of its own kinds.',
       space.may.flows
@@ -343,6 +414,13 @@ export function assistantSystemPrompt(space: AssistantSpace | undefined, where: 
       .join('\n'),
   ].join('\n\n');
 }
+
+/** The day, which a model has no other way to know: "next Thursday" is a date only from today. */
+const todayIs = (now: Date): string => {
+  const day = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const iso = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  return `Today is ${day} (${iso}).`;
+};
 
 /** What the person can be helped with outside any space: getting to one, and their own things. */
 function outsideSpacePrompt(): string {
@@ -382,7 +460,7 @@ export interface AssistantRunOptions extends AssistantToolsetOptions {
 export function runAssistant(options: AssistantRunOptions): Promise<AgentConversationResult> {
   return runAgentConversation({
     converse: options.converse,
-    system: assistantSystemPrompt(options.space, options.where),
+    system: `${assistantSystemPrompt(options.space, options.where)}\n\n${todayIs(new Date())}`,
     turns: options.turns,
     toolsets: assistantToolsets({ ...options, templateRecordId: options.space?.templateRecordId }),
     mayWrite: true,

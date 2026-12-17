@@ -365,6 +365,7 @@ export {
   type ExampleSummary,
   summariseExample,
 } from './example';
+export { sampleDate, withSampleDates } from './sampleDates';
 export {
   readTemplate,
   sameTemplateContent,
@@ -396,8 +397,10 @@ export {
   SPACE_REF,
   type SpaceStarter,
   type SpaceStarterRecord,
+  splitStarter,
   STARTER_KEYS,
   type StarterContext,
+  type StarterAdditions,
   starterMissingFrom,
   starterProblems,
   starterRecordKey,

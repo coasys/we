@@ -65,7 +65,12 @@ export const pocketModule: ModuleDefinition = defineModule({
     entities: { manifest: POCKET_MANIFEST, scope: 'agent' },
 
     parts: {
-      toggleButton: { node: toggleButton, label: 'Pocket button', description: 'Opens and closes your Pocket.' },
+      toggleButton: {
+        node: toggleButton,
+        control: true,
+        label: 'Pocket button',
+        description: 'Opens and closes your Pocket.',
+      },
     },
 
     /**

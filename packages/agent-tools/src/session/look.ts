@@ -17,11 +17,16 @@ export interface PageLook {
   /** What is on it, a line of the page to a line. */
   outline: string;
   problems: string[];
+  /** How easily it reads: its smallest and its faintest words, with their figures. */
+  reading?: string;
 }
 
 export interface LookToolsetOptions {
-  /** Read the page, going to `path` in the space first where given. Throws where no page is on screen. */
-  look(path?: string): Promise<PageLook>;
+  /**
+   * Read the page, going to `path` in the space first where given, and at a phone's width with `phone`.
+   * Throws where no page is on screen.
+   */
+  look(path?: string, phone?: boolean): Promise<PageLook>;
 }
 
 export function createLookToolset(options: LookToolsetOptions): SessionToolset {
@@ -31,7 +36,7 @@ export function createLookToolset(options: LookToolsetOptions): SessionToolset {
         name: LOOK_AT_PAGE,
         description:
           'Look at the space’s page as it is drawn: its words, buttons, fields and pictures from top to bottom (a ' +
-          '`#` marks large type), and what is wrong with it: a button with no words, words too faint to read, ' +
+          '`#` marks large type, `→` where a link goes), its smallest and faintest words and buttons, and what is wrong with it: a button with no words, words too faint to read, ' +
           'something too wide, on a phone too, or an empty page. Use it after changing a layout or the look, and ' +
           'before saying it is done: a change that is valid can still draw wrong.',
         parameters: {
@@ -42,6 +47,10 @@ export function createLookToolset(options: LookToolsetOptions): SessionToolset {
               description:
                 'The page to look at, as its route: `/decisions`. The person is taken there. Default: the one on screen.',
             },
+            phone: {
+              type: 'boolean',
+              description: 'Read it as it is laid out on a phone, when that is what they ask about or you changed it.',
+            },
           },
         },
         writes: false,
@@ -50,11 +59,13 @@ export function createLookToolset(options: LookToolsetOptions): SessionToolset {
     ],
     async call(_name, args) {
       const path = typeof args.path === 'string' && args.path.trim() ? args.path.trim() : undefined;
-      const page = await options.look(path);
+      const phone = args.phone === true;
+      const page = await options.look(path, phone);
       return {
         text: [
-          `The page at ${page.path}:`,
+          `The page at ${page.path}${phone ? ', on a phone' : ''}:`,
           page.outline || '(nothing)',
+          ...(page.reading ? ['', page.reading] : []),
           '',
           page.problems.length
             ? `To put right:\n${page.problems.map((p) => `- ${p}`).join('\n')}`

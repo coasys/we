@@ -66,8 +66,9 @@ generator writes it: nothing that changes the catalog can leave the version behi
 one.
 
 - **Minor**: something added (an element, a prop, a value of a closed set, a token, a role, a theme
-  parameter, a transition), or something newly deprecated.
-- **Major**: something removed, or a prop's type changed.
+  parameter, a transition), a prop's type widened so it still takes what it took (`string` to
+  `string|boolean`), or something newly deprecated.
+- **Major**: something removed, or a prop's type changed in any other way.
 - **Unchanged**: nothing a template can name changed.
 
 The first published version is `1.0.0`. A host advertises the version it provides, and a template's

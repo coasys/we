@@ -6,8 +6,10 @@ import { asFileField } from '@we/entities';
 
 function encodeToFileData(content: string, name: string, mimeType: string) {
   const bytes = new TextEncoder().encode(content);
-  const base64 = btoa(String.fromCharCode(...bytes));
-  return { data_base64: base64, name, file_type: mimeType };
+  let binary = '';
+  // In slices: a theme carrying its fonts is longer than one call's argument list may be.
+  for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+  return { data_base64: btoa(binary), name, file_type: mimeType };
 }
 
 /** The overrides and the CSS as stored files, each null when there is none. */

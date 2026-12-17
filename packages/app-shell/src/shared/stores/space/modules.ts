@@ -402,7 +402,17 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    * the enabled list. It changes when a view is installed or uninstalled and at no other time, so
    * flicking a section on or off no longer rebuilds the Router and everything mounted under it.
    */
-  const routableViews = memo<ResolvedView[]>(() => resolveRoutableViews(availableViews(), defaultViewOrder()));
+  /*
+    The space's own sections claim their segments first, so every member has a section at the same
+    address. That makes the table depend on what is switched on; held stable, row by row, so a switch
+    that moves no segment hands back the table already in use and the Router stays where it was.
+  */
+  const routableViews = stableList<ResolvedView>(
+    reactivity,
+    () => resolveRoutableViews(availableViews(), defaultViewOrder(), idListOf(currentSpace()?.enabledViews)),
+    (view) => view.id,
+    (a, b) => a.segment === b.segment && a.schema === b.schema,
+  );
 
   /**
    * The routable views this space may show — less any whose module the community has off.

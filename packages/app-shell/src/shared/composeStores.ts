@@ -21,7 +21,7 @@
  * composes the sequence and registers it with SessionStore — which runs it on boot when the agent is
  * already unlocked, and again after login().
  */
-import { manifestEntries, trace } from '@we/backend-shared';
+import { displayName, manifestEntries, trace } from '@we/backend-shared';
 import { createEditorSession } from '@we/editor/session';
 import { bindPredictions, createPredictions } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
@@ -90,6 +90,7 @@ import { createWorkflowWatches } from './stores/workflow/watches';
 import { createWorkflowStore } from './stores/WorkflowStore';
 import type { Toasts } from './toasts';
 import { wireHost } from './wireHost';
+import { stepNeeds } from './workflowViews';
 
 /** What a host hands the composition: its ports, and its one copy of each piece of host state. */
 export interface StoreCompositionDeps {
@@ -479,6 +480,19 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     },
     now: () => Date.now(),
     examples: { summaries: () => [...exampleSummaries], load: loadExamples },
+    // The bundle store is made below; it is asked only in a reply.
+    packs: {
+      // One this backend cannot hold a space to is not offered.
+      list: () => bundleStore.packs().filter((pack) => !pack.cannot),
+      add: (id) => bundleStore.addPack(id, datasetStore.currentDataset()?.id ?? ''),
+    },
+    addMissing: async (starter) => {
+      const space = datasetStore.currentDataset()?.id;
+      const missing = space ? await spaceStore.missingFromKit(starter, space) : null;
+      if (!space || !missing?.records?.length) return [];
+      await spaceStore.addKit(starter, space);
+      return missing.records;
+    },
     features: {
       parts: catalogParts,
       turnOn: async (moduleId) => {
@@ -541,6 +555,12 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
           .flatMap((shape) => (shape.manifest ? manifestEntries(shape.manifest, { parents: CORE_MANIFEST }) : []));
         const names = new Set(defined.map((entry) => entry.name));
         return [...defined, ...datasetStore.currentDatasetEntities().filter((entry) => !names.has(entry.name))];
+      },
+      featureModels: () => {
+        const schemas = sessionStore.backendPorts()?.schemas;
+        if (!schemas) return [];
+        const here = new Set(spaceStore.activeModules());
+        return moduleRegistry.entityEntries(schemas, (moduleId) => here.has(moduleId));
       },
       names: namesHere,
       templateRecordId: spaceTemplateRecordId,
@@ -626,6 +646,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       : {}),
     operations,
     defineModel: (definition) => shapeStore.defineModel(definition),
+    extendModel: (definition) => shapeStore.extendModel(definition),
     may: (datasetId, action, record) => policyStore.may(datasetId, action, record),
     openRecordRef: (ref) => void spaceStore.openRecordRef(ref),
     createTheme: async ({ name, icon, from }) => {
@@ -641,6 +662,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       if (id) await setSpaceTheme(id);
       return id;
     },
+    people: () => spaceStore.members().map((member) => ({ id: member.did, name: member.name || displayName(member) })),
     ui: assistantScreenActions({ shellStore, editorStore, spaceStore, layout: layoutEditing }),
     pointTargets: () => assistantPointTargets(),
     page: {
@@ -687,6 +709,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         })),
       read: (name) => workflowStore.details()[name]?.definition ?? null,
       save: (definition, isNew) => workflowStore.save(definition, isNew),
+      needs: (definition) => stepNeeds(definition),
       remove: (name) => workflowStore.remove(name),
     },
     policy: {

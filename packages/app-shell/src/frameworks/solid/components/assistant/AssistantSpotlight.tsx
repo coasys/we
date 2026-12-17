@@ -19,7 +19,7 @@ import { createEffect, createSignal, onCleanup, Show } from 'solid-js';
 import { pointSelector } from '../../../../shared/assistant/screenActions';
 import type { Pointing } from '../../../../shared/stores/AssistantStore';
 import { useStore } from '../../stores/useStore';
-import { readPage } from './pageLook';
+import { readOnPhone, readPage } from './pageLook';
 
 /** How long the spotlight stays without a press. */
 const SHOWN_MS = 7000;
@@ -71,9 +71,9 @@ export function AssistantSpotlight() {
 
   // Lent here because the spotlight is always up while the assistant is, and already reads the page.
   onCleanup(
-    assistant.providePageReader(() => {
+    assistant.providePageReader((phone) => {
       const page = document.querySelector<HTMLElement>(`[${THEME_SCOPE_ATTRIBUTE}][${EDIT_SURFACE_ATTR}]`);
-      return page ? readPage(page) : null;
+      return page ? (phone ? readOnPhone(page) : readPage(page)) : null;
     }),
   );
 
