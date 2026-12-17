@@ -4821,7 +4821,7 @@ const overlayScroll = (): Scenario => ({
   stores: {},
 });
 
-const executorLogSettings = (overflow = false): Scenario => {
+const executorLogSettings = (overflow = false, liveOnly = false): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme;
   if (!glow) throw new Error('Missing Coasys Glow theme');
   const line = (n: number) => `[2026-12-11T13:00:00.123Z INFO rust_executor] diagnostic record ${n}`;
@@ -4846,7 +4846,7 @@ const executorLogSettings = (overflow = false): Scenario => {
       templateStore: { brand: { name: 'Coasys' } },
       runtimeStore: {
         canConfigureExecutor: true,
-        executorConfigFile: '/accounts/demo/executor-config.json',
+        executorConfigFile: liveOnly ? '' : '/accounts/demo/executor-config.json',
         executorConfigRows: [],
         executorOnServer: false,
         canManageExecutorLogs: true,
@@ -5070,6 +5070,7 @@ const linkOne = (): Scenario => {
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'settings:executor-log': () => executorLogSettings(),
   'settings:executor-log-overflow': () => executorLogSettings(true),
+  'settings:executor-log-live-only': () => executorLogSettings(false, true),
   'coasys:call-ux-link-one': linkOne,
   'coasys:call-ux-tree': () => callUxTree(),
   // In the call: its media shows (the Canvas row is off), or with `?view=canvas` its canvas does (the row is lit).
