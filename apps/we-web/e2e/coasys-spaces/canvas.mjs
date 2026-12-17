@@ -120,13 +120,16 @@ export async function showCallCanvas(page, name = /^Call\b/) {
 
 /**
  * Links every kept card of the call's canvas to the space canvas, as a person does with the canvas's
- * "Link all to space canvas" button. Waits for the toast that says how many were linked. Only on a call's
- * canvas, which is where the cards are drawn until they are linked. A suggestion is never linked.
+ * "Link all to space canvas" button. Waits for the toast that answers it and returns its text: the call can
+ * hold more kept cards than a caller checks, so the caller asserts the cards it needs on the space canvas.
+ * Only on a call's canvas, which is where the cards are drawn until they are linked. A suggestion is never
+ * linked.
  */
-export async function linkAllToSpaceCanvas(page, count) {
+export async function linkAllToSpaceCanvas(page) {
   await canvasButton(page, 'Link all to space canvas').click();
-  const linked = count === 1 ? 'Linked 1 card to the space canvas.' : `Linked ${count} cards to the space canvas.`;
-  await page.getByText(linked, { exact: true }).first().waitFor({ timeout: 30_000 });
+  const toast = page.getByText(/^(Linked \d+ cards? to the space canvas\.|Nothing linked\.|Those are already)/).first();
+  await toast.waitFor({ timeout: 30_000 });
+  return toast.textContent();
 }
 
 /** The canvas's "Fit to view" button: a card can lie under the sidebar until the view is framed on them all. */

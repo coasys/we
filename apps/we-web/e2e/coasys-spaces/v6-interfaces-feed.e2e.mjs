@@ -91,7 +91,8 @@ vertical('V6 interfaces: the Feed, page and canvas, a theme', (v) => {
     // nobody has kept is a suggestion, and a suggestion is never linked, so each is accepted first.
     await showCallCanvas(page);
     for (const title of titles) await acceptInPane(page, title);
-    await linkAllToSpaceCanvas(page, titles.length);
+    const answer = await linkAllToSpaceCanvas(page);
+    assert.match(answer, /^Linked \d+ cards? to the space canvas\./, `Link all answered "${answer}"`);
     await showCanvas(page);
     await canvas.waitFor({ timeout: SLOW });
     for (const title of titles) await canvas.getByText(title, { exact: true }).first().waitFor({ timeout: SLOW });
