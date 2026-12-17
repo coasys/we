@@ -1407,6 +1407,44 @@ const animatedIcons = (): Scenario => ({
 });
 
 /**
+ * A column that becomes a row and a grid that gains columns at a breakpoint, hover styles on both
+ * (a state re-reads every declaration), and a box with a corner each.
+ */
+const tiersTurn = (): Scenario => {
+  const box = (id: string): SchemaNode => ({
+    type: 'Column',
+    props: { id, width: '60px', height: '40px', bg: 'accent' },
+  });
+  return {
+    node: {
+      type: '$surface',
+      children: [
+        {
+          type: 'Column',
+          props: {
+            id: 'stack',
+            gap: '8px',
+            height: '200px',
+            ay: 'center',
+            hoverProps: { bg: 'surface-hover' },
+            mdUpProps: { direction: 'row', ax: 'end', ay: 'start' },
+          },
+          children: [box('a'), box('b')],
+        },
+        {
+          type: 'Grid',
+          props: { id: 'grid', columns: 1, gap: '8px', mdUpProps: { columns: 3 } },
+          children: [box('c'), box('d'), box('e')],
+        },
+        { type: 'Column', props: { id: 'leaf', width: '80px', height: '80px', bg: 'accent', r: '0 100% 0 0' } },
+        { type: 'Column', props: { id: 'sides', p: '10px', px: '20px' } },
+      ],
+    },
+    tables: {},
+  };
+};
+
+/**
  * The shape every call surface is: a square control, a name of unknown length, a square control.
  *
  * A row capped narrower than its contents want, which is what a pill measured to its own contents
@@ -2384,7 +2422,7 @@ const bundleInstallPrompt = (): Scenario => ({
       setInstallTo: () => {},
       spaceChoices: [
         { id: 'levels', name: 'Somerset Levels', avatar: '', chosen: true, done: false, here: true },
-        { id: 'garden', name: 'Garden Club', avatar: '', chosen: false, done: true, here: false },
+        { id: 'garden', name: 'Garden Club', avatar: '', chosen: false, done: true, here: false, kit: '' },
         { id: 'allotment', name: 'Allotment', avatar: '', chosen: false, done: false, here: false },
       ],
       toggleSpace: (id: string) => document.body.setAttribute('data-bundle-toggled', id),
@@ -4605,6 +4643,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'graph:library': graphLibrary,
   'ds:gradient-buttons': gradientButtons,
   'ds:crowded-square-row': crowdedSquareRow,
+  'ds:tiers-turn': tiersTurn,
   'ds:pinned-page': pinnedPage(120),
   'ds:pinned-short': pinnedPage(20),
   'ds:pinned-empty': pinnedShortContent,

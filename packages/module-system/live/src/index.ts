@@ -80,16 +80,19 @@ export const liveModule: ModuleDefinition = defineModule({
     parts: {
       cursorToggle: {
         node: cursorToggle,
+        control: true,
         label: 'Live cursors',
         description: 'Shares your pointer and shows everyone else’s, or stops.',
       },
       wheelButton: {
         node: wheelButton,
+        control: true,
         label: 'Take the wheel',
         description: 'Leads, so anyone who follows sees your screen.',
       },
       driverStrip: {
         node: driverStrip,
+        control: true,
         label: 'Who is driving',
         description: 'Says who is leading, and lets you follow or stop.',
       },

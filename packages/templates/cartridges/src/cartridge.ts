@@ -33,6 +33,7 @@ import {
   type TemplateSchema,
   withRequiredNames,
   withRequirement,
+  withSampleDates,
 } from '@we/schema-shared';
 import type {
   Fixture,
@@ -105,7 +106,8 @@ export function toFixture(cartridge: Cartridge): Fixture {
     signalTypes: cartridge.sample.signalTypes,
     content: [],
     shapes: cartridge.shapes,
-    records: cartridge.sample.records,
+    // Written from the day it is opened on: see `withSampleDates`.
+    records: withSampleDates(cartridge.sample.records),
     templates: [cartridge.spaceTemplate, ...cartridge.views] as Fixture['templates'],
     theme: cartridge.theme,
     modules: cartridge.modules,

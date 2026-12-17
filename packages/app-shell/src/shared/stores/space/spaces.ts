@@ -38,6 +38,8 @@ import {
   applyStarterRecords,
   linkSpaceRelations,
   type SpaceStarter,
+  splitStarter,
+  type StarterAdditions,
   starterMissingFrom,
   starterSettings,
 } from '@we/schema-shared';
@@ -739,6 +741,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     space: Space,
     starter?: SpaceStarter,
     known?: ReadonlyMap<string, string>,
+    wrote?: Map<string, string>,
   ): Promise<void> {
     const rootId = typeof space.root === 'string' ? space.root : (space.root?.id ?? '');
     const target = {
@@ -746,6 +749,7 @@ export function createSpaceList(deps: SpaceListDeps) {
       spaceId: space.id,
       space: { name: space.name ?? '', description: space.description ?? '' },
       known,
+      wrote,
     };
     await applyStarterRecords(starter, target, {
       create: async (entity, fields, parentId) => {
@@ -784,7 +788,7 @@ export function createSpaceList(deps: SpaceListDeps) {
   }
 
   /** The part of a kit a space does not have yet, read from what it holds — see `starterMissingFrom`. */
-  async function kitMissing(starter: SpaceStarter, spaceUuid: string) {
+  async function kitMissing(starter: SpaceStarter, spaceUuid: string, options?: StarterAdditions) {
     const handle = datasetStore.datasets().find((dataset) => dataset.id === spaceUuid)?.handle;
     if (!handle) return null;
     const existing: { id: string; entity: string; fields: Record<string, unknown> }[] = [];
@@ -802,17 +806,21 @@ export function createSpaceList(deps: SpaceListDeps) {
         for (const row of await Model.findAll(handle, where ? { where } : {}))
           existing.push({ id: row.id, entity, fields: row as unknown as Record<string, unknown> });
     }
-    return { handle, ...starterMissingFrom(starter, existing) };
+    return { handle, ...starterMissingFrom(starter, existing, options) };
   }
 
   /** What {@link addKit} would write into a space, to say before it does. */
-  async function missingFromKit(starter: SpaceStarter, spaceUuid: string): Promise<SpaceStarter | null> {
-    return (await kitMissing(starter, spaceUuid))?.starter ?? null;
+  async function missingFromKit(
+    starter: SpaceStarter,
+    spaceUuid: string,
+    options?: StarterAdditions,
+  ): Promise<SpaceStarter | null> {
+    return (await kitMissing(starter, spaceUuid, options))?.starter ?? null;
   }
 
   /** Add to a space people already use the records of a kit it does not have. Read again at the press. */
-  async function addKit(starter: SpaceStarter, spaceUuid: string): Promise<void> {
-    const missing = await kitMissing(starter, spaceUuid);
+  async function addKit(starter: SpaceStarter, spaceUuid: string, options?: StarterAdditions): Promise<void> {
+    const missing = await kitMissing(starter, spaceUuid, options);
     if (!missing?.starter.records?.length) return;
     const space = await Space.findOne(missing.handle);
     if (!space) return;
@@ -907,7 +915,12 @@ export function createSpaceList(deps: SpaceListDeps) {
         What a new space begins with belongs to the starter, where a deployment that wants different
         defaults can say so without editing this file.
       */
-      await writeSpaceStructure(spaceHandle, spaceRecord, starter);
+      // A starter's records of its app's own kinds wait until the app is set up here, below.
+      const wrote = new Map<string, string>();
+      const { now, later } = starter
+        ? splitStarter(starter, (entity) => !!getEntityForDataset(entity, spaceHandle))
+        : { now: undefined, later: [] };
+      await writeSpaceStructure(spaceHandle, spaceRecord, now, undefined, wrote);
       /*
         Before the space is shared, so it is never shared without somebody who administers it — and
         written only here, by its creator: a member joining later must never write a first admin of
@@ -943,6 +956,8 @@ export function createSpaceList(deps: SpaceListDeps) {
       await whenListed(spaceRef.id);
       // Before sharing, so a member who joins finds the app's record types already there.
       if (choice.bundleId) await setUpNewSpaceForApp(choice.bundleId, spaceRef.id, spaceHandle);
+      if (starter && later.length)
+        await writeSpaceStructure(spaceHandle, spaceRecord, { id: starter.id, records: later }, wrote);
 
       // Space.create returns relations unhydrated, so the listing is given avatarData,
       // coverImageData and locationData directly rather than reading them back from spaceRecord.

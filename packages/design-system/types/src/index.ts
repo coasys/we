@@ -382,6 +382,9 @@ export interface DesignSystemProps {
    * Cascading-through is automatic: at `lg`, something set only in `smUpProps` still applies,
    * because each tier's declaration falls back through the one below it.
    *
+   * A tier may turn a box round: `direction: 'row'` in the bag of a `Column` stacks it on a phone and
+   * lays it out in a row from there up, with `ax` and `ay` still meaning across and down.
+   *
    * ### Why `mdUpProps` and not `mdProps`
    *
    * `md` is already a *size* value on some fifteen primitives (`size="md"`), so `mdProps` reads as

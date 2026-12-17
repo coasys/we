@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -370,12 +370,17 @@
         "at": { "type": "unknown" },
         "canvas": { "type": "string" },
         "entity": { "type": "string" },
+        "fields": { "type": "unknown" },
         "home": { "type": "string" },
         "link": { "type": "string" },
         "modal": { "type": "boolean" },
         "nested": { "type": "boolean" },
         "onCancel": { "type": "function" },
-        "onSaved": { "type": "function" }
+        "onSaved": { "type": "function" },
+        "record": { "type": "string" },
+        "saveLabel": { "type": "string" },
+        "title": { "type": "string" },
+        "values": { "type": "unknown" }
       }
     },
     "Row": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
@@ -1211,7 +1216,7 @@
       "alignSelf": "string",
       "aspectRatio": "string",
       "bottom": "string",
-      "containerUnits": "string",
+      "containerUnits": "string|boolean",
       "display": "string",
       "flex": "string",
       "flexShrink": "string",

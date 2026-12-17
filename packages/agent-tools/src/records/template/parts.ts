@@ -200,6 +200,7 @@ export function partWithSamples(part: TemplateSchema): SchemaNode {
           [name, { type: 'array', initial: rows }],
           // Read as a query's would be: loaded, with these rows.
           [`${name}Loaded`, { type: 'boolean', initial: true }],
+          [`${name}Status`, { type: 'object', initial: { state: 'ready' } }],
         ]),
       ),
     },
@@ -225,6 +226,7 @@ export function onlySamples(part: SchemaNode): SchemaNode {
         names.flatMap((name): [string, LocalStateField][] => [
           [name, { type: 'array', initial: [] }],
           [`${name}Loaded`, { type: 'boolean', initial: true }],
+          [`${name}Status`, { type: 'object', initial: { state: 'ready' } }],
         ]),
       ),
     };

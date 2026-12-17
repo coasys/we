@@ -123,7 +123,11 @@ export abstract class OverlayElement extends DesignSystemElement {
           border: none;
           background: transparent;
           overflow: visible;
-          color: inherit;
+          /* The text of the surface it draws, not of wherever it was placed. An overlay paints its own
+             background, so text inherited from its place in the page belongs to a different surface:
+             a form opened from a dark band of a page came up with light text on a light sheet. A
+             colour the overlay is given still wins, on [part="base"]. */
+          color: var(--we-role-text);
           /* z-index is a no-op in the top layer but kept for fallback environments */
           z-index: var(--we-z-modal);
         }
