@@ -135,6 +135,7 @@ export function manifestEntries(
             writable: true,
             ...(spec.interpretationHint ? { interpretationHint: spec.interpretationHint } : {}),
             ...(spec.identity ? { identity: true } : {}),
+            ...(spec.options?.length ? { options: spec.options.map((value) => ({ value: String(value) })) } : {}),
           })),
         ...Object.entries(entity.relations)
           // Containment needs no predicate named: it has one, on every backend.
