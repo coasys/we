@@ -448,7 +448,8 @@ const ITEM_STYLES = css`
     border-start-start-radius: clamp(0px, calc(${ROW_RADIUS} - var(--_bar) * 1000), ${ROW_RADIUS});
     border-end-start-radius: clamp(0px, calc(${ROW_RADIUS} - var(--_bar) * 1000), ${ROW_RADIUS});
   }
-  :host([selected]) [part='row'] {
+  :host([selected]) [part='row'],
+  :host([pressed]) [part='row'] {
     background: ${SELECTED('fill', 'var(--we-role-selected)')};
     color: ${SELECTED('text', 'var(--we-role-on-selected)')};
   }
@@ -604,6 +605,14 @@ export class TreeItem extends DesignSystemElement {
   @property({ type: Boolean, reflect: true }) heading = false;
   /** Set by the tree. */
   @property({ type: Boolean, reflect: true }) selected = false;
+  /**
+   * Whether this row is a switch that is on, apart from the tree's one selected row: a call's
+   * Transcript, Canvas and Interpretation rows each turn a pane of the call's page on and off, so
+   * several are on at once. Drawn as selected is and announced as `aria-checked` — the state a
+   * `treeitem` takes; `aria-pressed` belongs to buttons, and a row in a tree is not one. Three-valued:
+   * `undefined` is an ordinary row and says nothing.
+   */
+  @property({ type: Boolean, reflect: true }) pressed?: boolean;
   /** Set by the tree: whether this row is the tree's one tab stop. */
   @property({ type: Boolean }) tabStop = false;
   /** Set by the tree: how deep the row is, for indentation and `aria-level`. */
@@ -813,6 +822,7 @@ export class TreeItem extends DesignSystemElement {
           tabindex=${ifDefined(this.heading ? undefined : this.tabStop ? '0' : '-1')}
           aria-level=${ifDefined(this.heading ? undefined : this.level + 1)}
           aria-selected=${ifDefined(this.heading ? undefined : this.selected ? 'true' : 'false')}
+          aria-checked=${ifDefined(this.heading || this.pressed === undefined ? undefined : this.pressed ? 'true' : 'false')}
           aria-expanded=${ifDefined(expandable && !this.heading ? (this.open ? 'true' : 'false') : undefined)}
           style=${`--we-tree-level: ${this.level}`}
           @click=${this.onRowClick}

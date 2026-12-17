@@ -1,4 +1,3 @@
-import type { StarterChoice } from '@shared/bundles/bundleStarter';
 import type { SpaceSyncOptions } from '@shared/spaceSync';
 import type { ViewSetting } from '@shared/viewResolution';
 import type { FileData, Space } from '@we/entities';
@@ -147,9 +146,6 @@ export interface ShareTask {
   /** Set when the space is listed in global discovery — the images and place to list it with. */
   listing?: SpaceSyncOptions;
 }
-
-/** Something a new space can start with, as a template reads it — a starter without its records. */
-export type StarterOption = Omit<StarterChoice, 'starter'>;
 
 export interface ModuleSetting {
   id: string;

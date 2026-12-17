@@ -29,6 +29,8 @@ export interface BundlePieces {
   bundleId: string;
   version: string;
   name: string;
+  /** What the bundle says about itself — the line the Social DNA list shows. */
+  description: string;
   icon: string;
   app?: TemplateSchema & { id: string };
   /** Space templates — whole interfaces a space renders with. */
@@ -94,6 +96,7 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
     bundleId: bundle.id,
     version: bundle.version,
     name: bundle.name,
+    description: bundle.description,
     icon: bundle.icon || 'app-window',
     ...(bundle.app ? { app: land(bundle.app) } : {}),
     spaceTemplates: templates.filter((t) => t.meta.role !== 'view'),

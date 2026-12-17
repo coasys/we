@@ -181,7 +181,7 @@ export interface InterpretationRuntimeDeps {
   candidatesLoaded: () => boolean;
   /** What one collection extracts: its own list, else the space's default. */
   targetsFor: (collectionId: string) => string[];
-  setTargetFor: (collectionId: string, entity: string, on: boolean) => Promise<void>;
+  setTargetFor: (collectionId: string, entity: string | readonly string[], on: boolean) => Promise<void>;
   setAutoFor: (collectionId: string, on: boolean) => Promise<void>;
   /**
    * One collection's gate and class list, read for the dataset named rather than the space on
@@ -303,7 +303,7 @@ export function createInterpretationRuntime(deps: InterpretationRuntimeDeps): In
     */
     interpretationTargetsLoaded: () => deps.candidatesLoaded(),
     setAutoInterpret: (collectionId: string, on: boolean) => deps.setAutoFor(collectionId, on),
-    setInterpretationTarget: (collectionId: string, entity: string, on: boolean) =>
+    setInterpretationTarget: (collectionId: string, entity: string | readonly string[], on: boolean) =>
       deps.setTargetFor(collectionId, entity, on),
 
     // Gathering the turns is the host's half of the job: the port takes turns, and a module has no

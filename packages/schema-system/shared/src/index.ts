@@ -376,6 +376,7 @@ export {
   encodeLocalParam,
   localParamText,
   localPersistKey,
+  localPersistScope,
   localSyncSpec,
   type LocalSyncSpec,
   localWriteMirror,

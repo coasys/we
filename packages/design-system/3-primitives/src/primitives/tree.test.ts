@@ -438,3 +438,29 @@ describe('a tree with people on its rows', () => {
     expect(seen).toEqual(['a', 'calls']);
   });
 });
+
+describe('a row that is a switch', () => {
+  const row = (tree: TreeEl, value: string) =>
+    byValue(tree, value).shadowRoot!.querySelector<HTMLElement>('[part="row"]')!;
+
+  it("says checked or not, apart from the tree's selected row, and says nothing when it is not a switch", async () => {
+    const tree = await makeTree([
+      ['a', 'Transcript'],
+      ['b', 'Canvas'],
+      ['c', 'Interpretation'],
+    ]);
+    expect(row(tree, 'a').hasAttribute('aria-checked')).toBe(false);
+    byValue(tree, 'a').setAttribute('pressed', '');
+    (byValue(tree, 'b') as ItemEl & { pressed?: boolean }).pressed = false;
+    (byValue(tree, 'c') as ItemEl & { pressed?: boolean }).pressed = true;
+    await settle(tree);
+    expect(row(tree, 'a').getAttribute('aria-checked')).toBe('true');
+    expect(row(tree, 'b').getAttribute('aria-checked')).toBe('false');
+    expect(row(tree, 'c').getAttribute('aria-checked')).toBe('true');
+    // Two are on at once, and none of them is the tree's selected row.
+    expect(tree.selected).toBe('');
+    expect(row(tree, 'a').getAttribute('aria-selected')).toBe('false');
+    expect(byValue(tree, 'c').hasAttribute('pressed')).toBe(true);
+    expect(byValue(tree, 'b').hasAttribute('pressed')).toBe(false);
+  });
+});
