@@ -487,7 +487,10 @@ export const peopleCard: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'weApp.host.people.length > 0' },
+            // "No one has joined" only after a read that worked: a failed one says so above, with Try again.
+            condition: {
+              $: "weApp.host.people.length > 0 || weApp.host.operatorBusy || weApp.host.operatorError != ''",
+            },
             then: { type: '$each', props: { items: { $: 'weApp.host.people' }, as: 'person' }, children: [personRow] },
             else: { type: 'we-text', props: { color: 'text-muted' }, children: ['No one has joined yet.'] },
           },
