@@ -585,6 +585,7 @@
     "runtimeStore.revertExecutorLogFilter": {
       "group": "runtime-admin",
       "kind": "action"
+    },
     "runtimeStore.checkRecordUpgrades": {
       "group": "runtime-admin",
       "kind": "action"
