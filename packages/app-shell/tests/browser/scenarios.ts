@@ -41,6 +41,7 @@ import {
   treeRow,
 } from '@we/template-kit';
 import {
+  activityTemplate,
   assistantHeader,
   bootScreen,
   bundlePrompt,
@@ -2625,6 +2626,63 @@ const createSpaceShared = (): Scenario => ({
   },
 });
 
+/** Activity with one of each kind across two spaces, two of them new. */
+const activityRows = (): Scenario => {
+  const row = (id: string, kind: string, author: string, at: string, more: Record<string, unknown> = {}) => ({
+    id,
+    kind,
+    author,
+    at,
+    text: '',
+    about: '',
+    opens: `record-${id}`,
+    spaceId: 'space-a',
+    spaceName: 'Larch House',
+    spaceAvatar: '',
+    isNew: false,
+    ...more,
+  });
+  return {
+    node: { type: 'Column', props: { width: '100%', height: '800px' }, children: [activityTemplate as SchemaNode] },
+    tables: {},
+    stores: {
+      activityStore: {
+        available: true,
+        loaded: true,
+        unread: 0,
+        items: [
+          row('m1', 'mention', 'did:key:ade', '2026-12-18T09:00:00Z', {
+            text: '@Iris can you add the Harlow quote to the decision?',
+            isNew: true,
+          }),
+          row('r1', 'reply', 'did:key:mei', '2026-12-18T08:00:00Z', {
+            text: 'I can bring the long ladder',
+            about: 'Work day tools',
+            spaceId: 'space-b',
+            spaceName: 'Everyday',
+            isNew: true,
+          }),
+          row('reactions:p1', 'reaction', 'did:key:tomas', '2026-12-17T18:00:00Z', {
+            about: 'House agreement — draft 3',
+            others: 2,
+          }),
+          row('g1', 'going', 'did:key:priya', '2026-12-17T12:00:00Z', { about: 'Summer party' }),
+        ],
+        openItem: async (id: string) => void document.body.setAttribute('data-opened', id),
+        markSeen: async () => {},
+      },
+      profileStore: {
+        profiles: [
+          { did: 'did:key:ade', name: 'Ade Bello', avatar: '' },
+          { did: 'did:key:mei', name: 'Mei Chen', avatar: '' },
+          { did: 'did:key:tomas', name: 'Tomás Vidal', avatar: '' },
+          { did: 'did:key:priya', name: 'Priya Nair', avatar: '' },
+        ],
+      },
+    },
+  };
+};
+
 /** The space settings at Vocabulary, with the social DNAs this space can have: one set up, one to add. */
 const spaceVocabularyBundles = (): Scenario => ({
   node: { type: 'Column', props: { width: '100%', height: '900px' }, children: [spaceSettingsPanel] },
@@ -5121,6 +5179,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'bundle:prompt': bundleInstallPrompt,
   'safe-mode:leaving': safeModeLeaving,
   'space:create-shared': createSpaceShared,
+  'activity:rows': activityRows,
   'space:vocabulary-bundles': spaceVocabularyBundles,
   'coasys:tree-dna-plus': coasysTreeDnaPlus,
   'bundle:update-asks-more': bundleUpdatePrompt({
