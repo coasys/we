@@ -232,6 +232,7 @@ const SOLID_TESTS = [
   'tests/pageOutlet.test.tsx',
   // Drives the create-space modal's schema through the real renderer: what reaches createSpace.
   'tests/createSpaceServer.test.tsx',
+  'tests/createSpaceDialog.test.tsx',
   // The AI settings schema through the real renderer: what an install's progress re-renders.
   'tests/localAiProgressRender.test.tsx',
   // Renders a space's settings panel and resizes it: when its Status section holds the store's watch.

@@ -5,14 +5,14 @@
  * (`core:createSpace`).
  */
 import type { SchemaNode } from '@we/schema-shared';
-import { createSpaceModal } from '@we/template-shell';
+import { createSpaceDialog } from '@we/template-shell';
 import { createMemo } from 'solid-js';
 
 import { useStore } from '../stores/useStore';
 import { drawAppOrWe } from './appOrWe';
 
 /** What a space is made in when the app brings no dialog of its own. */
-export const WE_CREATE_SPACE: SchemaNode = createSpaceModal;
+export const WE_CREATE_SPACE: SchemaNode = createSpaceDialog;
 
 export function CreateSpaceDialog() {
   const templateStore = useStore('templateStore');

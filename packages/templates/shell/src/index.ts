@@ -40,6 +40,7 @@ export {
 export { settingsTemplate } from './Settings.schema';
 export { sidebar } from './Sidebar.schema';
 export { templateEditor } from './TemplateEditor.schema';
+export { createSpaceDialog } from './CreateSpaceDialog.schema.ts';
 export { createSpaceModal, createSpaceModalMount } from './CreateSpaceModal.ts';
 export { joinSpaceModalMount } from './JoinSpaceModal.ts';
 export { modelEditorMount } from './ModelEditorModals.ts';

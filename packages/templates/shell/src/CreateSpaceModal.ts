@@ -122,6 +122,11 @@ const guard = discardGuard({
   discardLabel: 'Discard',
 });
 
+/**
+ * Every setting on one sheet, with what a space begins with as one checklist. No longer WE's own —
+ * that is `createSpaceDialog`, which leads with what the space starts as — but the host part
+ * `host.createSpace.form`, which the Coasys app places to keep the form it has always had.
+ */
 export const createSpaceModal: SchemaNode = {
   type: 'we-modal',
   props: { size: 'md', close: guard.close },

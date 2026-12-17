@@ -411,6 +411,11 @@ or WE's. The overlay holds the host's `CreateSpaceDialog` component, which picks
 description, place, who the space is for, how it syncs, the globe, and what it starts with. Coasys
 places it.
 
+WE's own (`createSpaceDialog`) asks the name, who the space is for, what it starts as — one of the
+social DNAs with `startsAs`, or nothing — and what else it begins with, then says in a line what the
+space will have. The cover, the place, the globe and how it syncs wait behind "More options", whose
+closed row sums up what they are set to.
+
 ## What a space made in the app starts with
 
 A bundle's `starters` are space starters in the format a seed's `spaceStarters` take
