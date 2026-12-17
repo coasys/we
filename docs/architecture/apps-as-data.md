@@ -106,12 +106,12 @@ agent's library, turns its modules on, records what it wrote in `AgentSettings.i
 makes its app the one in use. What an app brought is that app's: its templates are read-only, so
 editing one forks it, and it is removed with the app.
 
-**Installed, from the marketplace.** The marketplace's Apps shelf lists bundles as `BundleListing`
+**Installed, from the marketplace.** The library's Templates shelf lists whole apps as `BundleListing`
 records, each carrying the whole file. `weApp.bundles.installFromMarketplace` reads the bundle out and
 raises the same prompt, with the same checks and the same writes, so a listing grants nothing a file
 would not. `weApp.bundles.publishSpace` signs the space on screen and lists it there as an app. A
-bundle that brings only a kind of record or a flow is listed on a shelf of its own and installed the
-same way. The examples this deployment ships go through the prompt too
+bundle that brings only a record type, a flow, rules or a pack is listed on that shelf and installed
+the same way. The examples this deployment ships go through the prompt too
 (`weApp.bundles.installExample`).
 
 **Installing a newer version** updates in place, and asks first like any install. An update must

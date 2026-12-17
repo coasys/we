@@ -98,7 +98,7 @@ export function shot(src: string, aspect: string, props: Record<string, SchemaPr
 }
 
 /**
- * A page drawn in a theme rather than photographed: what a composition with no pictures is shown
+ * A page drawn in a theme rather than photographed: what a template with no pictures is shown
  * as. Its name in the theme's display face over the theme's page, a few of its surfaces, and its
  * accent — enough to say what it looks like.
  */

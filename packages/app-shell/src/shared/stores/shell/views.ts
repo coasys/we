@@ -73,12 +73,13 @@ export const MY_SETTINGS_SECTIONS: readonly { name: string; path: string; holds:
 export const MARKETPLACE_TABS: readonly string[] = [
   'templates',
   'views',
-  'themes',
   'parts',
-  'apps',
-  'kinds',
+  'modules',
+  'themes',
+  'record-types',
   'flows',
   'rules',
+  'packs',
 ];
 
 /**

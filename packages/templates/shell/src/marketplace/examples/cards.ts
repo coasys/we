@@ -1,13 +1,14 @@
 /**
- * The five kinds of card on the Examples shelves, and the stage a composition is shown on.
+ * The cards on the Examples shelves, and the stage a template is shown on.
  *
- * A composition is shown by its pictures where it has them and drawn in its first theme where it
+ * A template is shown by its pictures where it has them and drawn in its first theme where it
  * does not; a theme is drawn in itself; a part is drawn live from its template and the example rows
- * kept with it; a community pack is what it holds; a kind of record is its fields.
+ * kept with it; a community pack is what it holds; a record type is its fields. A view, a module, a
+ * flow and a set of rules have no picture to show outside a space, so each says what it is.
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
-import { firstThemeOf, themesOf } from './library';
+import { firstThemeOf, includesOf, themesOf } from './library';
 import { browserFrame, phoneFrame, shot, swatchDisc, tag, tags, themedPage } from './pieces';
 
 const text = (children: SchemaNode['children'], props: Record<string, SchemaProp> = {}): SchemaNode => ({
@@ -19,10 +20,10 @@ const text = (children: SchemaNode['children'], props: Record<string, SchemaProp
 /** Ask which spaces a community pack goes into. */
 export const addPack = (id: string) => ({ $invoke: 'weApp.bundles.openSetUp', args: [{ $: id }] });
 
-/** Open a composition's page, on a theme of it where one is named. */
+/** Open a template's page, on a theme of it where one is named. */
 export const openExample = (id: string, theme?: string) => ({
   $invoke: 'navigation.navigate',
-  args: ['~/examples/composition', { $: `{ query: { id: ${id}${theme ? `, theme: ${theme}` : ''} } }` }],
+  args: ['~/examples/template', { $: `{ query: { id: ${id}${theme ? `, theme: ${theme}` : ''} } }` }],
 });
 
 /** Open a part's own page. The parts are named by their id on the shelf, a module's and an example's alike. */
@@ -77,11 +78,11 @@ const swatches = (e: string): SchemaNode => ({
 });
 
 /**
- * A composition on its stage: a browser window with a phone over its corner, on a ground washed in
- * the composition's own accent. Pictures where it has them (`screens`), else its first theme drawn.
+ * A template on its stage: a browser window with a phone over its corner, on a ground washed in
+ * the template's own accent. Pictures where it has them (`screens`), else its first theme drawn.
  * `ground: false` leaves the ground to whatever it sits on (the featured hero has its own).
  */
-export function compositionStage(
+export function templateStage(
   e: string,
   opts: { aspect?: string; ground?: boolean; device?: 'both' | 'desktop' } = {},
 ): SchemaNode {
@@ -99,7 +100,7 @@ export function compositionStage(
       ...(ground ? { bg: 'surface-sunken', borderBottom: '1px solid border' } : {}),
     },
     children: [
-      // The wash: the composition's accent, from the top, in its own theme.
+      // The wash: the template's accent, from the top, in its own theme.
       ...(ground
         ? [
             {
@@ -154,9 +155,9 @@ export function compositionStage(
 }
 
 /** A whole design: its stage, its name and colours, what it is and who for, and how it feels. */
-export function compositionCard(e = 'composition'): SchemaNode {
+export function templateCard(e = 'template'): SchemaNode {
   return card(openExample(`${e}.id`), [
-    compositionStage(e),
+    templateStage(e),
     body([
       {
         type: 'Row',
@@ -171,6 +172,7 @@ export function compositionCard(e = 'composition'): SchemaNode {
       }),
       text([{ $: `${e}.description` }], { fontSize: '200', color: 'text-muted', lines: 2 }),
       tags(`${e}.labels.mood`, { mt: '100' }),
+      text([{ $: includesOf(e) }], { variant: 'footnote', color: 'text-faint', mt: '100', lines: 2 }),
     ]),
   ]);
 }
@@ -331,7 +333,7 @@ function examplePartCard(p: string): SchemaNode {
             children: [
               {
                 type: '$each',
-                props: { items: { $: `slice(${p}.kinds, 0, 2)` }, as: 'kindName' },
+                props: { items: { $: `slice(${p}.recordTypes, 0, 2)` }, as: 'kindName' },
                 children: [tag({ $: 'kindName' }, { bg: 'accent-soft' })],
               },
             ],
@@ -342,8 +344,8 @@ function examplePartCard(p: string): SchemaNode {
   ]);
 }
 
-/** A kind of record: no picture, its fields. */
-export function kindCard(k = 'kind'): SchemaNode {
+/** A record type: no picture, its fields. */
+export function recordTypeCard(k = 'recordType'): SchemaNode {
   return card(openExample(`${k}.exampleId`), [
     body([
       {
@@ -534,4 +536,162 @@ export function packCard(k = 'pack'): SchemaNode {
       },
     ],
   };
+}
+
+/** The square an item without a picture leads with: its icon, in a tone its name picks. */
+const badge = (icon: string, name: string): SchemaNode => ({
+  type: 'Column',
+  props: {
+    tone: { $: `['accent', 'purple', 'teal', 'green', 'orange'][hash(${name}, 5)]` },
+    bg: 'accent-soft',
+    color: 'accent-text',
+    width: '32px',
+    height: '32px',
+    r: '400',
+    ax: 'center',
+    ay: 'center',
+    flexShrink: 0,
+  },
+  children: [{ type: 'we-icon', props: { name: { $: icon } } }],
+});
+
+/** Where an item comes from, at the foot of its card: an icon and a line. */
+const fromLine = (icon: string, line: string): SchemaNode => ({
+  type: 'Row',
+  props: { gap: '200', ay: 'center', mt: 'auto', pt: '200', minWidth: '0' },
+  children: [
+    { type: 'we-icon', props: { name: { $: icon }, size: 'sm', color: 'text-faint' } },
+    text([{ $: line }], { variant: 'footnote', color: 'text-muted', truncate: true }),
+  ],
+});
+
+/** A card with no picture: its icon and name, what it is, and a foot. Opens `onClick` when given. */
+function plainCard(x: string, foot: SchemaNode[], onClick?: SchemaProp): SchemaNode {
+  const inner = body([
+    {
+      type: 'Row',
+      props: { gap: '300', ay: 'center' },
+      children: [badge(`${x}.icon`, `${x}.name`), text([{ $: `${x}.name` }], { fontWeight: 'medium', truncate: true })],
+    },
+    text([{ $: `${x}.description` }], { fontSize: '200', color: 'text-muted', lines: 3 }),
+    ...foot,
+  ]);
+  return onClick
+    ? card(onClick, [inner], { height: '100%' })
+    : {
+        type: 'Column',
+        props: {
+          bg: 'surface',
+          border: '1px solid border',
+          r: '700',
+          overflow: 'hidden',
+          minWidth: '0',
+          height: '100%',
+        },
+        children: [inner],
+      };
+}
+
+/**
+ * A view: a whole page or slot a space can show. WE's own say so; a module's name the module a
+ * space needs on; an example's open the example it is from.
+ */
+export function viewCard(v = 'view'): SchemaNode {
+  return {
+    type: '$if',
+    props: {
+      condition: { $: `${v}.exampleId` },
+      then: plainCard(v, [fromLine(`${v}.fromIcon`, `'From ' + ${v}.example`)], openExample(`${v}.exampleId`)),
+      else: plainCard(v, [
+        fromLine(
+          `${v}.module ? ${v}.module.icon : 'sparkle'`,
+          `${v}.module ? 'Uses ' + ${v}.module.name : 'Built into WE'`,
+        ),
+      ]),
+    },
+  };
+}
+
+/** A module: what it does, and what it brings, as the parts and views it publishes. */
+export function moduleCard(m = 'module'): SchemaNode {
+  return plainCard(m, [
+    {
+      type: 'Row',
+      props: { gap: '200', wrap: true, mt: '100' },
+      children: [
+        {
+          type: '$if',
+          props: {
+            condition: { $: `${m}.parts > 0` },
+            then: tag({ $: `${m}.parts + ' ' + plural(${m}.parts, 'part', 'parts')` }, { bg: 'accent-soft' }),
+          },
+        },
+        {
+          type: '$if',
+          props: {
+            condition: { $: `${m}.views > 0` },
+            then: tag({ $: `${m}.views + ' ' + plural(${m}.views, 'view', 'views')` }, { bg: 'accent-soft' }),
+          },
+        },
+      ],
+    },
+    fromLine(
+      "'check-circle'",
+      `${m}.perSpace ? 'In this app: turn it on in a space’s settings' : 'In this app, wherever it is used'`,
+    ),
+  ]);
+}
+
+/** A flow: its steps in order, the record types it moves, and the example it is from. */
+export function flowCard(w = 'flow'): SchemaNode {
+  return card(openExample(`${w}.exampleId`), [
+    body([
+      {
+        type: 'Row',
+        props: { gap: '300', ay: 'center' },
+        children: [
+          badge("'flow-arrow'", `${w}.name`),
+          text([{ $: `${w}.name` }], { fontWeight: 'medium', truncate: true }),
+        ],
+      },
+      {
+        type: '$if',
+        props: {
+          condition: { $: `${w}.description` },
+          then: text([{ $: `${w}.description` }], { fontSize: '200', color: 'text-muted', lines: 2 }),
+        },
+      },
+      text([{ $: `join(${w}.steps, ' → ')` }], { fontSize: '200', lines: 2 }),
+      {
+        type: 'Row',
+        props: { gap: '100', wrap: true },
+        children: [
+          {
+            type: '$each',
+            props: { items: { $: `slice(${w}.recordTypes, 0, 3)` }, as: 'moves' },
+            children: [tag({ $: 'moves' }, { bg: 'accent-soft' })],
+          },
+        ],
+      },
+      fromLine(`${w}.fromIcon`, `'From ' + ${w}.example`),
+    ]),
+  ]);
+}
+
+/** A space's rules, as a set: how many, and the example they are from. Rules are shown, not enforced, yet. */
+export function rulesCard(r = 'rules'): SchemaNode {
+  return card(openExample(`${r}.exampleId`), [
+    body([
+      {
+        type: 'Row',
+        props: { gap: '300', ay: 'center' },
+        children: [
+          badge("'shield-check'", `${r}.name`),
+          text([{ $: `${r}.name + ' rules'` }], { fontWeight: 'medium', truncate: true }),
+        ],
+      },
+      text([{ $: `${r}.description` }], { fontSize: '200', color: 'text-muted', lines: 2 }),
+      fromLine(`${r}.fromIcon`, `'From ' + ${r}.example`),
+    ]),
+  ]);
 }

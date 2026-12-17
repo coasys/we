@@ -1,5 +1,5 @@
 /**
- * One composition's page: its pictures on a stage (desktop or phone, in each of its themes, page by
+ * One template's page: its pictures on a stage (desktop or phone, in each of its themes, page by
  * page), what to do with it, what it is labelled, what its designer would say about it, and what is
  * inside it.
  *
@@ -9,7 +9,7 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { gatePrompt } from '@we/template-kit';
 
-import { compositionCard, openPart } from './cards';
+import { openPart, templateCard } from './cards';
 import { DETAILS, FACET_LABEL, FACETS, familyName, themesOf } from './library';
 import { browserFrame, phoneFrame, segment, segmented, shot, swatchDisc, tag, textureBox, themedPage } from './pieces';
 
@@ -103,9 +103,9 @@ export const pageBar = (back: { label: string; onClick: SchemaProp }, crumbs: Sc
 const topBar = pageBar(
   { label: 'Back to the examples', onClick: { $invoke: 'navigation.navigate', args: ['~/examples'] } },
   [
-    crumb('Compositions', {
+    crumb('Templates', {
       $invoke: 'navigation.navigate',
-      args: ['~/examples', { query: { show: 'compositions' } }],
+      args: ['~/examples', { query: { show: 'templates' } }],
     }),
     caret,
     crumb({ $: 'example.name' }),
@@ -243,7 +243,7 @@ const phoneRow: SchemaNode = {
   ],
 };
 
-/** The picture on the stage, or the composition drawn in its theme where there is none. */
+/** The picture on the stage, or the template drawn in its theme where there is none. */
 const stageView: SchemaNode = {
   type: 'Column',
   props: { py: '500', px: '400', smUpProps: { py: '700', px: '600', minHeight: '320px' }, ax: 'center', ay: 'center' },
@@ -444,7 +444,7 @@ const side: SchemaNode = {
           props: { gap: '200', ay: 'center', color: 'accent-text' },
           children: [
             { type: 'we-icon', props: { name: 'layout', size: 'sm' } },
-            text(['Composition · Example'], { variant: 'overline' }),
+            text(['Template · Example'], { variant: 'overline' }),
           ],
         },
         text([{ $: 'example.name' }], {
@@ -682,7 +682,7 @@ const inside: SchemaNode = {
   ],
 };
 
-const moreCompositions: SchemaNode = {
+const moreTemplates: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: `count(${DETAILS}) > 1` },
@@ -695,7 +695,7 @@ const moreCompositions: SchemaNode = {
           props: { gap: '200', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'layout', color: 'text-faint' } },
-            text(['More compositions'], { tag: 'h2', fontSize: '400', fontWeight: 'medium' }),
+            text(['More templates'], { tag: 'h2', fontSize: '400', fontWeight: 'medium' }),
           ],
         },
         {
@@ -705,7 +705,7 @@ const moreCompositions: SchemaNode = {
             {
               type: '$each',
               props: { items: { $: `${DETAILS}.filter(other, other.id != example.id)` }, as: 'other' },
-              children: [compositionCard('other')],
+              children: [templateCard('other')],
             },
           ],
         },
@@ -773,7 +773,7 @@ const page: SchemaNode = {
                 },
               ],
             },
-            moreCompositions,
+            moreTemplates,
           ],
         },
       ],

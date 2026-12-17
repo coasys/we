@@ -1,6 +1,6 @@
 /**
  * One part's page: the part drawn at the size it is placed, in any theme the library holds and at a
- * page's or a phone's width, with what it is, what it needs and takes, and the compositions it is in.
+ * page's or a phone's width, with what it is, what it needs and takes, and the templates it is in.
  *
  * Every part has one, a module's and an example's alike, named in the address by its id on the shelf
  * (`?id=vis.treemap`, `?id=hollyhock/post-card`); the width and the theme are in the address too, so a
@@ -9,9 +9,9 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { gatePrompt } from '@we/template-kit';
 
-import { compositionCard, EMPTY_PART } from './cards';
+import { EMPTY_PART, templateCard } from './cards';
 import { askToAdapt, caret, crumb, groupHead, pageBar } from './detail';
-import { DETAILS, LIBRARY } from './library';
+import { DETAILS, withLibrary } from './library';
 import { segment, segmented, swatchDisc, tag, textureBox } from './pieces';
 
 const text = (children: SchemaNode['children'], props: Record<string, SchemaProp> = {}): SchemaNode => ({
@@ -30,7 +30,7 @@ const FIRST = `(part.module ? '' : first(${THEMES}).id)`;
 /** `here` in the address is the theme on screen, so an example's part can be put in it and a link say so. */
 const CHOSEN = `(local.theme == 'here' ? '' : local.theme ? local.theme : ${FIRST})`;
 
-/** The compositions it is in: the example it came from, or every one whose templates use its module. */
+/** The templates it is in: the example it came from, or every one whose templates use its module. */
 const USED_IN = `(part.module ? ${DETAILS}.filter(e, concat(e.bundle.templates).exists(t, part.module.id in (t.meta.requires.modules ?? []))) : ${DETAILS}.filter(e, e.id == part.exampleId))`;
 
 const TO_PARTS = { $invoke: 'navigation.navigate', args: ['~/examples', { query: { show: 'parts' } }] };
@@ -183,17 +183,17 @@ const inputs: SchemaNode = when('count(part.inputs) > 0', {
   ],
 });
 
-const kinds: SchemaNode = when('count(part.kinds) > 0', {
+const recordTypes: SchemaNode = when('count(part.recordTypes) > 0', {
   type: 'Column',
   children: [
-    groupHead('database', 'Reads', 'count(part.kinds)'),
+    groupHead('database', 'Reads', 'count(part.recordTypes)'),
     {
       type: 'Row',
       props: { gap: '200', wrap: true },
       children: [
         {
           type: '$each',
-          props: { items: { $: 'part.kinds' }, as: 'reads' },
+          props: { items: { $: 'part.recordTypes' }, as: 'reads' },
           children: [tag({ $: 'reads' })],
         },
       ],
@@ -239,7 +239,7 @@ const side: SchemaNode = {
       ],
     }),
     askToAdapt({ width: '100%' }, 'Ask the assistant to use it'),
-    kinds,
+    recordTypes,
     inputs,
   ],
 };
@@ -253,7 +253,7 @@ const usedIn: SchemaNode = when(`count(${USED_IN}) > 0`, {
       props: { gap: '200', ay: 'center' },
       children: [
         { type: 'we-icon', props: { name: 'layout', color: 'text-faint' } },
-        text([{ $: "part.module ? 'Compositions that use ' + part.module.name : 'From this composition'" }], {
+        text([{ $: "part.module ? 'Templates that use ' + part.module.name : 'From this template'" }], {
           tag: 'h2',
           fontSize: '400',
           fontWeight: 'medium',
@@ -267,7 +267,7 @@ const usedIn: SchemaNode = when(`count(${USED_IN}) > 0`, {
         {
           type: '$each',
           props: { items: { $: USED_IN }, as: 'user' },
-          children: [compositionCard('user')],
+          children: [templateCard('user')],
         },
       ],
     },
@@ -329,24 +329,20 @@ export const partDetailRoute: SchemaNode = {
     theme: { type: 'string', initial: '', syncParam: 'theme' },
   },
   children: [
-    {
-      type: '$single',
-      props: { item: { $: LIBRARY }, as: 'lib' },
-      children: [
-        {
-          type: '$single',
-          props: { item: { $: 'find(lib.parts, { id: navigation.params.id })' }, as: 'part' },
-          children: [page],
+    withLibrary([
+      {
+        type: '$single',
+        props: { item: { $: 'find(lib.parts, { id: navigation.params.id })' }, as: 'part' },
+        children: [page],
+      },
+      {
+        // The examples' parts arrive a moment after the modules', so nothing is missing until both are read.
+        type: '$if',
+        props: {
+          condition: { $: `count(${DETAILS}) > 0 && !find(lib.parts, { id: navigation.params.id })` },
+          then: { type: 'Column', props: { p: '700' }, children: [notFound] },
         },
-        {
-          // The examples' parts arrive a moment after the modules', so nothing is missing until both are read.
-          type: '$if',
-          props: {
-            condition: { $: `count(${DETAILS}) > 0 && !find(lib.parts, { id: navigation.params.id })` },
-            then: { type: 'Column', props: { p: '700' }, children: [notFound] },
-          },
-        },
-      ],
-    },
+      },
+    ]),
   ],
 };
