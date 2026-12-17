@@ -70,7 +70,9 @@ function fakeExecutor({ up = true } = {}) {
         if (!state.tokens.has(token)) return { error: { code: 401, message: 'Unauthorized access' } };
         return { result: { isInitialized: true, isUnlocked: true, did: 'did:key:test' } };
       case 'hosting.info':
-        return { result: { email: ACCOUNT.email, remainingCredits: 'unlimited', freeAccess: true } };
+        return {
+          result: { did: 'did:key:test', email: ACCOUNT.email, remainingCredits: 'unlimited', freeAccess: true },
+        };
       case 'user.logout':
         state.tokens.delete(token);
         return { result: true };

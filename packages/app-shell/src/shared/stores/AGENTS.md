@@ -441,13 +441,13 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - hostingAccountEmail: string — signed-in index email; empty after sign-out
   - hostingAccountStage: 'signed-out' | 'verify' | 'ready' — the index-account step, not the executor login
   - hostingFreeAccess: boolean — global free hosting; bypasses billing for every hosted user
-  - hostingUsers: HostingUser[] — hosted accounts and their credits, not the index account
+  - hostingUsers: HostingUser[] — hosted accounts and their credits, not the index account; an account is keyed by its DID (id) and its email may be null
   - hostingWallet: string — readable operator balance (HOT to two decimals), with field-by-field fallback
   - hostingHistory: string — readable transaction rows with signed amounts, directions and UTC dates
   - hostingRateRows: HostingRateRow[] — one row per key the executor bills: 'link write' (per link; unsaved means the executor's 0.25 fallback) and each LLM/embedding (per token) or transcription (per word) model by name
   - hostingUnmeteredRates: HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models)
   - hostingRatesUnsaved: boolean — some metered key has no saved rate
-  - hostingEarnings: HostingEarnings | null — incoming HOT on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{email, total, count}] when payers match hosted users, scope note
+  - hostingEarnings: HostingEarnings | null — incoming HOT on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note
   - hostingTransferReview: string — the transfer awaiting typed SEND confirmation; empty when none
   - canManageTrust: boolean — gate the trusted-agents section on this
   - canManageNetwork: boolean — gate the peer-network section on this

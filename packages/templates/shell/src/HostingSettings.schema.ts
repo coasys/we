@@ -157,7 +157,7 @@ const users: SchemaNode = stack(
       props: { items: value('hostingUsers'), as: 'user' },
       children: [
         listRow([
-          { type: 'we-text', props: { overflowWrap: 'anywhere' }, children: [{ $: 'user.email' }] },
+          { type: 'we-text', props: { overflowWrap: 'anywhere' }, children: [{ $: 'user.email ?? user.id' }] },
           hint({ $: "`${user.credits} credits · ${user.freeAccess ? 'Free access' : 'Metered'}`" }),
         ]),
       ],
@@ -656,7 +656,7 @@ const walletCard: SchemaNode = card(
               {
                 type: '$each',
                 props: { items: value('hostingEarnings.perUser'), as: 'payer' },
-                children: [pre({ $: '`${payer.email}: ${payer.total} (${payer.count})`' })],
+                children: [pre({ $: '`${payer.email ?? payer.did}: ${payer.total} (${payer.count})`' })],
               },
             ],
             '100',

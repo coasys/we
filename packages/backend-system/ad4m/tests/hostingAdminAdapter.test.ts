@@ -39,6 +39,7 @@ function stubRuntime() {
         freeAccess: false,
         hotWalletAddress: null,
       },
+      { did: 'did:key:b', remainingCredits: '7', freeAccess: true },
     ]),
     setUserCredits: vi.fn(async () => true),
     setUserFreeAccess: vi.fn(async () => true),
@@ -130,11 +131,12 @@ describe('which RPC each member calls', () => {
     expect(runtime.setHostRates).toHaveBeenCalledWith([{ description: 'store', priceInHOT: 2 }]);
     await expect(port.users()).resolves.toEqual([
       { email: 'a@b.c', id: 'did:key:a', lastSeen: null, credits: '5', freeAccess: false, walletAddress: null },
+      { email: null, id: 'did:key:b', lastSeen: null, credits: '7', freeAccess: true, walletAddress: null },
     ]);
-    await port.setUserCredits('a@b.c', 10);
-    expect(runtime.setUserCredits).toHaveBeenCalledWith('a@b.c', 10);
-    await port.setUserFreeAccess('a@b.c', true);
-    expect(runtime.setUserFreeAccess).toHaveBeenCalledWith('a@b.c', true);
+    await port.setUserCredits('did:key:a', 10);
+    expect(runtime.setUserCredits).toHaveBeenCalledWith('did:key:a', 10);
+    await port.setUserFreeAccess('did:key:a', true);
+    expect(runtime.setUserFreeAccess).toHaveBeenCalledWith('did:key:a', true);
   });
 
   it('reads the wallet and a history page', async () => {

@@ -18,34 +18,34 @@ export interface HostingEarnings {
   /** Newest first as the ledger orders them, at most {@link RECENT_PAYMENTS}. */
   recent: { amount: string; from: string; date: string }[];
   /** One row per hosted user who paid on this page; empty when no entry could be attributed. */
-  perUser: { email: string; total: string; count: number }[];
+  perUser: { did: string; email: string | null; total: string; count: number }[];
   /** Says the total covers the loaded history page only. */
   scope: string;
 }
 
 export function summarizeEarnings(history: HostingHistory, users: HostingUser[]): HostingEarnings {
-  const byWallet = new Map<string, string>();
-  for (const u of users) if (u.walletAddress) byWallet.set(u.walletAddress, u.email);
+  const byWallet = new Map<string, HostingUser>();
+  for (const u of users) if (u.walletAddress) byWallet.set(u.walletAddress, u);
   let sum = 0;
   let count = 0;
   const recent: HostingEarnings['recent'] = [];
-  const perUser = new Map<string, { sum: number; count: number }>();
+  const perUser = new Map<string, { user: HostingUser; sum: number; count: number }>();
   for (const text of history.entries) {
     const facts = historyEntryFacts(parseLedgerEntry(text));
     if (!facts || facts.direction !== 'incoming' || facts.unit.toUpperCase() !== 'HOT') continue;
     sum += facts.amount;
     count++;
-    const email = facts.counterparty ? byWallet.get(facts.counterparty) : undefined;
-    if (email) {
-      const row = perUser.get(email) ?? { sum: 0, count: 0 };
+    const payer = facts.counterparty ? byWallet.get(facts.counterparty) : undefined;
+    if (payer) {
+      const row = perUser.get(payer.id) ?? { user: payer, sum: 0, count: 0 };
       row.sum += facts.amount;
       row.count++;
-      perUser.set(email, row);
+      perUser.set(payer.id, row);
     }
     if (recent.length < RECENT_PAYMENTS)
       recent.push({
         amount: `+${formatHot(facts.amount, facts.unit)}`,
-        from: email ?? (facts.counterparty ? shortKey(facts.counterparty) : 'Unknown payer'),
+        from: payer ? (payer.email ?? payer.id) : facts.counterparty ? shortKey(facts.counterparty) : 'Unknown payer',
         date: facts.date ?? '',
       });
   }
@@ -53,7 +53,12 @@ export function summarizeEarnings(history: HostingHistory, users: HostingUser[])
     total: formatHot(sum),
     count,
     recent,
-    perUser: [...perUser.entries()].map(([email, r]) => ({ email, total: formatHot(r.sum), count: r.count })),
+    perUser: [...perUser.values()].map((r) => ({
+      did: r.user.id,
+      email: r.user.email,
+      total: formatHot(r.sum),
+      count: r.count,
+    })),
     scope:
       history.entries.length > 0
         ? `Loaded wallet entries: ${history.entries.length}.`

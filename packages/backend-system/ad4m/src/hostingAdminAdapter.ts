@@ -62,7 +62,7 @@ export interface HostingRpc {
   setHostRates(rates: { description: string; priceInHOT: number }[]): Promise<boolean>;
   listUsers(): Promise<
     {
-      email: string;
+      email?: string | null;
       did: string;
       lastSeen?: string | null;
       remainingCredits: string;
@@ -70,8 +70,8 @@ export interface HostingRpc {
       hotWalletAddress?: string | null;
     }[]
   >;
-  setUserCredits(email: string, amount: number): Promise<boolean>;
-  setUserFreeAccess(email: string, enabled: boolean): Promise<boolean>;
+  setUserCredits(did: string, amount: number): Promise<boolean>;
+  setUserFreeAccess(did: string, enabled: boolean): Promise<boolean>;
   unytSendHot(recipient: string, amount: string): Promise<string>;
 }
 
@@ -164,9 +164,9 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     hostRates: () => invoke('hostRates', 'runtime.hostRates', [], {}),
     setHostRates: (rates) => invoke('setHostRates', 'runtime.setHostRates', [rates], { rates }),
     listUsers: () => invoke('listUsers', 'user.list', [], {}),
-    setUserCredits: (email, amount) => invoke('setUserCredits', 'user.credits', [email, amount], { email, amount }),
-    setUserFreeAccess: (email, enabled) =>
-      invoke('setUserFreeAccess', 'user.freeAccess', [email, enabled], { email, enabled }),
+    setUserCredits: (did, amount) => invoke('setUserCredits', 'user.credits', [did, amount], { did, amount }),
+    setUserFreeAccess: (did, enabled) =>
+      invoke('setUserFreeAccess', 'user.freeAccess', [did, enabled], { did, enabled }),
     unytSendHot: (recipient, amount) =>
       invoke('unytSendHot', 'runtime.unytSendHot', [recipient, amount], { recipient, amount }),
     multiUserEnabled: () => invoke('multiUserEnabled', 'user.multiUserEnabled', [], {}),
@@ -210,7 +210,7 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     },
     async users(): Promise<HostingUser[]> {
       return (await rpc.listUsers()).map((u) => ({
-        email: u.email,
+        email: u.email ?? null,
         id: u.did,
         lastSeen: u.lastSeen ?? null,
         credits: u.remainingCredits,
@@ -218,11 +218,11 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
         walletAddress: u.hotWalletAddress ?? null,
       }));
     },
-    async setUserCredits(email, amount) {
-      await rpc.setUserCredits(email, amount);
+    async setUserCredits(did, amount) {
+      await rpc.setUserCredits(did, amount);
     },
-    async setUserFreeAccess(email, enabled) {
-      await rpc.setUserFreeAccess(email, enabled);
+    async setUserFreeAccess(did, enabled) {
+      await rpc.setUserFreeAccess(did, enabled);
     },
     async wallet() {
       const [agentKey, ledger] = await Promise.all([rpc.unytAgentKey(), rpc.unytWalletBalance()]);

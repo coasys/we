@@ -41,7 +41,10 @@ export const ACCOUNT_READ_PATIENCE_MS = 5000;
 
 /** The account as the executor keeps it (`HostingUserInfo`), narrowed to what the gate reads. */
 export interface HostingAccount {
-  email?: string;
+  /** The account's DID: its key. */
+  did?: string;
+  /** Absent for an account the operator made without an email. */
+  email?: string | null;
   /** A decimal in HoloFuel, or `unlimited`. */
   remainingCredits: string;
   hotWalletAddress?: string | null;

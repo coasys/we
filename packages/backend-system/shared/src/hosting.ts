@@ -62,7 +62,9 @@ export interface HostingRate {
 
 /** A user of this node with their hosting standing. */
 export interface HostingUser {
-  email: string;
+  /** The email the operator gave the account, or null: an account is keyed by its DID, not its email. */
+  email: string | null;
+  /** The account's DID: the key of its credits and free access. */
   id: string;
   /** ISO 8601, or null when never seen. */
   lastSeen: string | null;
@@ -122,8 +124,10 @@ export interface HostingAdminPort {
   rates(): Promise<HostingRate[]>;
   setRates(rates: HostingRate[]): Promise<void>;
   users(): Promise<HostingUser[]>;
-  setUserCredits(email: string, amount: number): Promise<void>;
-  setUserFreeAccess(email: string, enabled: boolean): Promise<void>;
+  /** Sets the credits of the account with this DID (`HostingUser.id`). */
+  setUserCredits(did: string, amount: number): Promise<void>;
+  /** Sets free access for the account with this DID (`HostingUser.id`). */
+  setUserFreeAccess(did: string, enabled: boolean): Promise<void>;
   wallet(): Promise<HostingWallet>;
   history(page?: number, perPage?: number): Promise<HostingHistory>;
   /** The node's AI models, for the per-model rate editor. */

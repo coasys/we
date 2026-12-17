@@ -1434,13 +1434,14 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingHistory: 'string — readable transaction rows with signed amounts, directions and UTC dates',
       hostingSnapshot:
         'HostingSnapshot | null — installed and bundled DNA, key, joined provision, network, install errors and ledger',
-      hostingUsers: 'HostingUser[] — hosted accounts and their credits, not the index account',
+      hostingUsers:
+        'HostingUser[] — hosted accounts and their credits, not the index account; an account is keyed by its DID (id) and its email may be null',
       hostingRateRows:
         "HostingRateRow[] — one row per key the executor bills: 'link write' (per link; unsaved means the executor's 0.25 fallback) and each LLM/embedding (per token) or transcription (per word) model by name",
       hostingUnmeteredRates: 'HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models)',
       hostingRatesUnsaved: 'boolean — some metered key has no saved rate',
       hostingEarnings:
-        'HostingEarnings | null — incoming HOT on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{email, total, count}] when payers match hosted users, scope note',
+        'HostingEarnings | null — incoming HOT on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note',
       hostingTransferReview: 'string — the transfer awaiting typed SEND confirmation; empty when none',
       hostingPublicUrl:
         'string — current public HTTPS/WSS address, restored after a desktop restart for automatic verification',

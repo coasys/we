@@ -40,11 +40,11 @@ export function reviewTransfer(rawRecipient: string, rawAmount: string, users: H
   let recipient = input;
   let recipientEmail: string | null = null;
   if (input.includes('@')) {
-    const user = users.find((u) => u.email.toLowerCase() === input.toLowerCase());
+    const user = users.find((u) => u.email?.toLowerCase() === input.toLowerCase());
     if (!user) return `No hosted user with the email ${input}.`;
-    if (!user.walletAddress) return `${user.email} has no HOT wallet address on this node.`;
+    if (!user.walletAddress) return `${user.email ?? user.id} has no HOT wallet address on this node.`;
     recipient = user.walletAddress;
-    recipientEmail = user.email;
+    recipientEmail = user.email ?? user.id;
   }
   if (!isAgentKey(recipient)) return 'The recipient is not a Holochain agent key (uhCAk…).';
   return { recipient, recipientEmail, amount };

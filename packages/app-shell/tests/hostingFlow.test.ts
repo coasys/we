@@ -368,8 +368,27 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     const earnings = flow.hostingEarnings()!;
     expect(earnings.total).toBe('2.50 HOT');
     expect(earnings.count).toBe(2);
-    expect(earnings.perUser).toEqual([{ email: 't@example.org', total: '2.00 HOT', count: 1 }]);
+    expect(earnings.perUser).toEqual([{ did: 'did:t', email: 't@example.org', total: '2.00 HOT', count: 1 }]);
     expect(earnings.recent[0]).toMatchObject({ amount: '+2.00 HOT', from: 't@example.org' });
+  });
+  it('labels a payer without an email by its DID, and resolves only users with an email', async () => {
+    const { flow, node } = mount();
+    const wallet = `uhCAk${'d'.repeat(48)}`;
+    vi.mocked(node.users).mockResolvedValue([
+      { email: null, id: 'did:key:z', lastSeen: null, credits: '1', freeAccess: false, walletAddress: wallet },
+    ]);
+    vi.mocked(node.wallet).mockResolvedValue({ agentKey: 'k', balance: null });
+    vi.mocked(node.history).mockResolvedValue({
+      entries: [JSON.stringify({ amount: '3', direction: 'incoming', counterparty: wallet })],
+      readable: '',
+    });
+    await flow.hostingLoad();
+    await flow.hostingLoadWallet();
+    const earnings = flow.hostingEarnings()!;
+    expect(earnings.perUser).toEqual([{ did: 'did:key:z', email: null, total: '3.00 HOT', count: 1 }]);
+    expect(earnings.recent[0]).toMatchObject({ from: 'did:key:z' });
+    await flow.hostingReviewTransfer('nobody@example.org', '2');
+    expect(flow.hostingTransferReview()).toBe('');
   });
   it('maps a proof refusal for an unverified email back to the verify step', async () => {
     const { flow, node, index, credential } = mount();
