@@ -3761,6 +3761,9 @@
     "assistantStore.pointingFound": {
       "wiring": true
     },
+    "assistantStore.providePageReader": {
+      "wiring": true
+    },
     "assistantStore.dismissPointing": {
       "wiring": true
     },
