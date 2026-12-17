@@ -12,7 +12,7 @@ policy as [Policy](../policy/README.md) does.
 
 | Catalog | Version | Functions |
 | --- | --- | --- |
-| [Calendar](#calendar) `calendar` | 0.3.0 | `calendarMonth`, `calendarMonths`, `monthLabel`, `yearLabel`, `calendarFile`, `calendarPlace`, `calendarBoundaries`, `calendarSpan`, `calendarLabel`, `calendarGloss`, `calendarProblems`, `calendarExamples` |
+| [Calendar](#calendar) `calendar` | 0.3.1 | `calendarMonth`, `today`, `calendarWeek`, `calendarMonths`, `monthLabel`, `yearLabel`, `calendarFile`, `calendarPlace`, `calendarBoundaries`, `calendarSpan`, `calendarLabel`, `calendarGloss`, `calendarProblems`, `calendarExamples` |
 | [Reactions](#reactions) `reactions` | 0.1.0 | `signalTally`, `reactors`, `signalTypesByUse` |
 | [Involvements](#involvements) `involvements` | 0.1.0 | `involvement`, `involvementMenu` |
 | [Boards](#boards) `boards` | 0.1.0 | `arrangedBoard`, `entryFor` |
@@ -24,7 +24,7 @@ policy as [Policy](../policy/README.md) does.
 
 ## calendar
 
-**Calendar, version 0.3.0.** A month as rows a template draws, and its labels; and a community’s own calendars — where a moment falls in one, its boundaries over a range, and the words for each.
+**Calendar, version 0.3.1.** A month as rows a template draws, and its labels; and a community’s own calendars — where a moment falls in one, its boundaries over a range, and the words for each.
 
 ### calendarMonth
 
@@ -38,6 +38,28 @@ Answers `{ date, day, inMonth, isToday, weekday }[]`. For example, `calendarMont
 | `offset` | `number` | yes | Months to step from `month`, or from today: negative for back. |
 | `weekStartsOn` | `number` | yes | The weekday a row starts on, 0 Sunday to 6 Saturday. Defaults to 0. |
 | `fixedWeeks` | `boolean` | yes | Six rows whatever the month, so the grid does not change height. Defaults to true. |
+
+### today
+
+Today where the viewer is, as YYYY-MM-DD: the form a date field holds, so `row.dueDate < today()` is overdue. A datetime field is compared by its first ten characters.
+
+Answers `string`. For example, `today({ days: 7 })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `days` | `number` | yes | Days from today: negative for back. Defaults to 0. |
+
+### calendarWeek
+
+The seven days of a week as rows: a week view is an $each over them, each matching the records on its `date`. `label` is the weekday’s short name in the viewer’s language.
+
+Answers `{ date, day, label, isToday, weekday }[]`. For example, `calendarWeek({ offset: local.weekOffset })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `day` | `string` | yes | Any day of the week, as YYYY-MM-DD. Defaults to today. |
+| `offset` | `number` | yes | Weeks to step from it: negative for back. |
+| `weekStartsOn` | `number` | yes | The weekday it starts on, 0 Sunday to 6 Saturday. Defaults to 1, Monday. |
 
 ### calendarMonths
 

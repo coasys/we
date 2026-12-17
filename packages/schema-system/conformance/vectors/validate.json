@@ -2548,7 +2548,7 @@
         },
         {
           "at": ["meta", "requires", "functions", "calendar"],
-          "message": "Asks for \"calendar\" at ^0.2; this host provides 0.3.0, so it would refuse the template."
+          "message": "Asks for \"calendar\" at ^0.2; this host provides 0.3.1, so it would refuse the template."
         },
         {
           "at": ["meta", "requires", "catalogs"],

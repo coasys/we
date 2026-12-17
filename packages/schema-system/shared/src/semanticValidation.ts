@@ -1178,6 +1178,7 @@ function walkNode(
   const props = n.props as Record<string, unknown> | undefined;
   if (props && typeof props === 'object') {
     checkProps(props, path, type, ctx, newState, errors);
+    if (type === 'we-button') checkWordlessButton(n, props, path, errors);
   }
 
   // Check routes
@@ -1737,6 +1738,30 @@ function checkComposerHandshake(
       'is called, and save() is handed out through onReady. Without it this handler never runs, and the ' +
       'composer renders its own save button instead. Use composerModal from @we/template-kit, or wire ' +
       'onReady to a function-typed $localState field and call it with $callLocal.',
+    severity: 'error',
+  });
+}
+
+/**
+ * A button given only a `label` draws with nothing in it: `label` is what a screen reader says, for a
+ * button whose face is an icon. It is the natural first guess for a button's words, and nothing about
+ * the result says why it is blank.
+ */
+function checkWordlessButton(
+  node: Record<string, unknown>,
+  props: Record<string, unknown>,
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (props.label === undefined || props.text !== undefined) return;
+  const children = node.children;
+  if (Array.isArray(children) ? children.length : children !== undefined) return;
+  if (node.slots !== undefined) return;
+  errors.push({
+    path: `${path}.props.label`,
+    message:
+      'This we-button draws blank: `label` is only read aloud, for a button showing just an icon. Put the words it ' +
+      'shows in `text`, or in its children.',
     severity: 'error',
   });
 }

@@ -103,7 +103,7 @@ const MOMENT = (name: string, doc: string): CatalogFunctionOption => ({
 export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
   {
     id: 'calendar',
-    version: '0.3.0',
+    version: '0.3.1',
     title: 'Calendar',
     description:
       'A month as rows a template draws, and its labels; and a community’s own calendars — where a moment falls in one, its boundaries over a range, and the words for each.',
@@ -114,6 +114,36 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
         answers: '{ date, day, inMonth, isToday, weekday }[]',
         doc: 'The days of a month as rows, padded to whole weeks. `isToday` is read from the clock when it is evaluated.',
         example: 'calendarMonth({ offset: local.monthOffset, weekStartsOn: 1 })',
+      },
+      {
+        name: 'today',
+        options: [
+          { name: 'days', type: 'number', optional: true, doc: 'Days from today: negative for back. Defaults to 0.' },
+        ],
+        answers: 'string',
+        doc: 'Today where the viewer is, as YYYY-MM-DD: the form a date field holds, so `row.dueDate < today()` is overdue. A datetime field is compared by its first ten characters.',
+        example: 'today({ days: 7 })',
+      },
+      {
+        name: 'calendarWeek',
+        options: [
+          {
+            name: 'day',
+            type: 'string',
+            optional: true,
+            doc: 'Any day of the week, as YYYY-MM-DD. Defaults to today.',
+          },
+          { name: 'offset', type: 'number', optional: true, doc: 'Weeks to step from it: negative for back.' },
+          {
+            name: 'weekStartsOn',
+            type: 'number',
+            optional: true,
+            doc: 'The weekday it starts on, 0 Sunday to 6 Saturday. Defaults to 1, Monday.',
+          },
+        ],
+        answers: '{ date, day, label, isToday, weekday }[]',
+        doc: 'The seven days of a week as rows: a week view is an $each over them, each matching the records on its `date`. `label` is the weekday’s short name in the viewer’s language.',
+        example: 'calendarWeek({ offset: local.weekOffset })',
       },
       {
         name: 'calendarMonths',

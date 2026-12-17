@@ -5580,6 +5580,235 @@
       "result": "2020"
     },
     {
+      "id": "calendar.today.1",
+      "note": "today, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "today",
+      "options": {
+        "$undefined": true
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": "2026-08-14"
+    },
+    {
+      "id": "calendar.today.2",
+      "note": "today, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "today",
+      "options": {
+        "days": 7
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": "2026-08-21"
+    },
+    {
+      "id": "calendar.today.3",
+      "note": "today, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "today",
+      "options": {
+        "days": -40
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": "2026-07-05"
+    },
+    {
+      "id": "calendar.today.4",
+      "note": "today, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "today",
+      "options": {
+        "days": "not a number"
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": "2026-08-14"
+    },
+    {
+      "id": "calendar.calendarWeek.1",
+      "note": "calendarWeek, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarWeek",
+      "options": {
+        "$undefined": true
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": [
+        {
+          "date": "2026-08-10",
+          "day": 10,
+          "isToday": false,
+          "weekday": 1,
+          "label": "Mon"
+        },
+        {
+          "date": "2026-08-11",
+          "day": 11,
+          "isToday": false,
+          "weekday": 2,
+          "label": "Tue"
+        },
+        {
+          "date": "2026-08-12",
+          "day": 12,
+          "isToday": false,
+          "weekday": 3,
+          "label": "Wed"
+        },
+        {
+          "date": "2026-08-13",
+          "day": 13,
+          "isToday": false,
+          "weekday": 4,
+          "label": "Thu"
+        },
+        {
+          "date": "2026-08-14",
+          "day": 14,
+          "isToday": true,
+          "weekday": 5,
+          "label": "Fri"
+        },
+        {
+          "date": "2026-08-15",
+          "day": 15,
+          "isToday": false,
+          "weekday": 6,
+          "label": "Sat"
+        },
+        {
+          "date": "2026-08-16",
+          "day": 16,
+          "isToday": false,
+          "weekday": 0,
+          "label": "Sun"
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarWeek.2",
+      "note": "calendarWeek, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarWeek",
+      "options": {
+        "day": "2020-03-01"
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": [
+        {
+          "date": "2020-02-24",
+          "day": 24,
+          "isToday": false,
+          "weekday": 1,
+          "label": "Mon"
+        },
+        {
+          "date": "2020-02-25",
+          "day": 25,
+          "isToday": false,
+          "weekday": 2,
+          "label": "Tue"
+        },
+        {
+          "date": "2020-02-26",
+          "day": 26,
+          "isToday": false,
+          "weekday": 3,
+          "label": "Wed"
+        },
+        {
+          "date": "2020-02-27",
+          "day": 27,
+          "isToday": false,
+          "weekday": 4,
+          "label": "Thu"
+        },
+        {
+          "date": "2020-02-28",
+          "day": 28,
+          "isToday": false,
+          "weekday": 5,
+          "label": "Fri"
+        },
+        {
+          "date": "2020-02-29",
+          "day": 29,
+          "isToday": false,
+          "weekday": 6,
+          "label": "Sat"
+        },
+        {
+          "date": "2020-03-01",
+          "day": 1,
+          "isToday": false,
+          "weekday": 0,
+          "label": "Sun"
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarWeek.3",
+      "note": "calendarWeek, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarWeek",
+      "options": {
+        "day": "2020-03-01",
+        "weekStartsOn": 0,
+        "offset": -1
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": [
+        {
+          "date": "2020-02-23",
+          "day": 23,
+          "isToday": false,
+          "weekday": 0,
+          "label": "Sun"
+        },
+        {
+          "date": "2020-02-24",
+          "day": 24,
+          "isToday": false,
+          "weekday": 1,
+          "label": "Mon"
+        },
+        {
+          "date": "2020-02-25",
+          "day": 25,
+          "isToday": false,
+          "weekday": 2,
+          "label": "Tue"
+        },
+        {
+          "date": "2020-02-26",
+          "day": 26,
+          "isToday": false,
+          "weekday": 3,
+          "label": "Wed"
+        },
+        {
+          "date": "2020-02-27",
+          "day": 27,
+          "isToday": false,
+          "weekday": 4,
+          "label": "Thu"
+        },
+        {
+          "date": "2020-02-28",
+          "day": 28,
+          "isToday": false,
+          "weekday": 5,
+          "label": "Fri"
+        },
+        {
+          "date": "2020-02-29",
+          "day": 29,
+          "isToday": false,
+          "weekday": 6,
+          "label": "Sat"
+        }
+      ]
+    },
+    {
       "id": "calendar.calendarFile.1",
       "note": "calendarFile, from the calendar catalog",
       "catalog": "calendar",

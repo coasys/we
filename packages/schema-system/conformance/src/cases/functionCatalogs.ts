@@ -529,6 +529,13 @@ const CASES: FunctionCatalogCase[] = [
   H('calendarMonths', { month: '2020-01-01' }, NOW),
   H('monthLabel', { month: '2020-03-01' }, NOW),
   H('yearLabel', { month: '2020-01-01' }, NOW),
+  H('today', U, NOW),
+  H('today', { days: 7 }, NOW),
+  H('today', { days: -40 }, NOW),
+  H('today', { days: 'not a number' }, NOW),
+  H('calendarWeek', U, NOW),
+  H('calendarWeek', { day: '2020-03-01' }, NOW),
+  H('calendarWeek', { day: '2020-03-01', weekStartsOn: 0, offset: -1 }, NOW),
   H('calendarFile', {
     title: 'Seed swap, Hall; bring jars',
     start: '2026-12-13T10:30:00Z',
