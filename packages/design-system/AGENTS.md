@@ -60,7 +60,7 @@ turn rather than rise, and the spinner keeps turning, since a still spinner look
   Props: variant: 'soft' | 'solid' = 'soft', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-blockquote (DesignSystemElement)
 - we-button (DesignSystemElement)
-  Props: variant: 'solid' | 'soft' | 'outline' | 'ghost' | 'bare' = 'solid', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', text?: string | undefined, label: string = '', expanded?: boolean | undefined, href?: string | undefined, disabled: boolean = false, loading: boolean = false, gradient: boolean = false, square: boolean = false, autofocus: boolean = false
+  Props: variant: 'solid' | 'soft' | 'outline' | 'ghost' | 'bare' = 'solid', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', text?: string | undefined, label: string = '', expanded?: boolean | undefined, pressed?: boolean | undefined, href?: string | undefined, disabled: boolean = false, loading: boolean = false, gradient: boolean = false, square: boolean = false, autofocus: boolean = false
 - we-checkbox (DesignSystemElement)
   Props: checked: boolean = false, disabled: boolean = false, name: string = '', label: string = '', value: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-code (DesignSystemElement)
@@ -446,7 +446,7 @@ inside an `$if` on the same open state, so nothing is read for a row nobody has 
 `open` is the template's to hold, as `selected` is the tree's: the row asks (`openchange`, `{ open }`,
 bound as `onOpenChange`) and the template answers by setting it, so a row's open state can live in the address, in local
 state or anywhere else.
-  Props: value: string = '', label: string = '', open: boolean = false, expandable: boolean = false, heading: boolean = false, selected: boolean = false, tabStop: boolean = false, level: number = 0, scope: boolean = false, faces: TreePerson[] = [], facesUnder: TreePerson[] = [], caretAt: 'start' | 'end' = 'start'
+  Props: value: string = '', label: string = '', open: boolean = false, expandable: boolean = false, heading: boolean = false, selected: boolean = false, pressed?: boolean | undefined, tabStop: boolean = false, level: number = 0, scope: boolean = false, faces: TreePerson[] = [], facesUnder: TreePerson[] = [], caretAt: 'start' | 'end' = 'start'
 - we-typewriter (DesignSystemElement) — A line whose last part types itself, holds, deletes and types the next phrase — "We are building
 a global brain", then "We are building intelligence no one owns".
 

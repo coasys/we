@@ -107,13 +107,16 @@ export interface ShellStore {
    */
   createSpaceOpen: Accessor<boolean>;
   setCreateSpaceOpen: (open: boolean) => void;
-  /** Which starting choice the create-space dialog opens on: one its opener passed, or `''` for the default. */
-  createSpaceStarter: Accessor<string>;
   /**
-   * Open the create-space dialog, on a starting choice when one is given (`weApp.spaces.starterChoices`).
+   * The social DNA entry the create-space dialog opens with ticked, alone: one its opener passed, or
+   * `''` for the store's default.
+   */
+  createSpaceDna: Accessor<string>;
+  /**
+   * Open the create-space dialog, with one entry of `weApp.spaces.socialDna` ticked when one is given.
    * Asking for it makes nothing; the person fills it in.
    */
-  openCreateSpace: (starterId?: string) => void;
+  openCreateSpace: (socialDnaId?: string) => void;
   /**
    * Whether the join-a-space dialog is open.
    *

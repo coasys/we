@@ -824,7 +824,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     foreignSpacePrefill: state('space-admin'),
     sharingOptions: state('space-admin'),
     defaultSharing: state('space-admin'),
-    starterChoices: state('space-admin'),
+    socialDna: state('space-admin'),
+    defaultSocialDna: state('space-admin'),
     enabledModules: WIRING,
     /*
       Reading it is `space-settings`, writing it is still admin-gated below.
@@ -1042,6 +1043,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     undoCanvas: action('content'),
     redoCanvas: action('content'),
     canvasHistory: WIRING,
+    linkToSpaceCanvas: action('content'),
+    linkCallToSpaceCanvas: action('content'),
     anchorOnCanvas: action('content'),
     rerouteOnCanvas: action('content'),
     retargetOnCanvas: action('content'),
@@ -1306,7 +1309,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Where the view up stands, which the policy store reads to know whose settings page is open.
     viewPath: WIRING,
     createSpaceOpen: state('space-admin'),
-    createSpaceStarter: state('space-admin'),
+    createSpaceDna: state('space-admin'),
     // The dialog's own open state, which the dialog closes itself by: chrome's.
     setCreateSpaceOpen: ambient('space-admin'),
     /*
@@ -1670,6 +1673,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     useTemplateInSpace: action('library'),
     useThemeInSpace: action('library'),
     setUpNewSpace: WIRING,
+    socialDnaHere: state('library'),
+    addHere: action('library'),
     openSetUp: ambient('library'),
     closeSetUp: ambient('library'),
     confirmSetUp: action('library'),
@@ -2341,6 +2346,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'pickerBringsLook',
       'useTemplateInSpace',
       'useThemeInSpace',
+      'socialDnaHere',
+      'addHere',
       'openSetUp',
       'closeSetUp',
       'confirmSetUp',
@@ -2359,7 +2366,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
   'weApp.chrome': {
     shellStore: [
       'createSpaceOpen',
-      'createSpaceStarter',
+      'createSpaceDna',
       'setCreateSpaceOpen',
       'joinSpaceOpen',
       'joinSpaceLink',
@@ -2385,6 +2392,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'createCardOnCanvas',
       'undoCanvas',
       'redoCanvas',
+      'linkToSpaceCanvas',
+      'linkCallToSpaceCanvas',
       'anchorOnCanvas',
       'rerouteOnCanvas',
       'retargetOnCanvas',
@@ -2740,7 +2749,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'foreignSpacePrefill',
       'sharingOptions',
       'defaultSharing',
-      'starterChoices',
+      'socialDna',
+      'defaultSocialDna',
       'spaceModuleSettings',
       'agentModuleSettings',
       'interpretationTargets',

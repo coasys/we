@@ -246,8 +246,8 @@ export const transcribeModule = defineModule({
         description: 'Which kinds of thing a call is turned into.',
       },
       /*
-        The interpretation panel's body, so a page can hold it in a drawer of its own (the call's
-        page does) rather than the user docking the panel. Same node as the panel — one UI, two homes.
+        The interpretation panel's body, so a page can hold it as a pane of its own (the call's
+        page does, beside the canvas) rather than the user docking the panel. Same node as the panel — one UI, two homes.
         No `subject`: the panel follows the call the address names, which is the page's call.
       */
       interpretation: {

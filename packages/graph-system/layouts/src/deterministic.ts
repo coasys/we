@@ -416,6 +416,16 @@ export interface ManualLayoutOptions {
   unplacedLabel?: string;
   /** How many cards wide the box of unplaced cards is. Default 4. */
   unplacedColumns?: number;
+  /**
+   * Lay every node with no stored position out in rows on the canvas itself, below the placed content and
+   * level with its left edge, with no box and no caption: a card nobody has placed is simply a card on the
+   * canvas, at a free spot. `unplacedColumns` is how many cards wide a row is.
+   *
+   * Worked out from the placed cards alone, so every reader sees the same spot and nothing is written —
+   * peers never race to place the same card. A card is placed for real by being moved, which stores a
+   * coordinate and takes it out of the rows. Ignored while `unplacedLabel` names a box.
+   */
+  unplacedBelow?: boolean;
 }
 
 /**
@@ -486,6 +496,8 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
   /** One slot of the tray: a node's box and the clear space after it. */
   const pitch = { x: size.width + margin, y: size.height + margin };
   const boxed = typeof options.unplacedLabel === 'string' && options.unplacedLabel !== '';
+  /** Unplaced cards in rows below the content: parked afresh every run, as the box's are. */
+  const below = !boxed && options.unplacedBelow === true;
   /** The box a node fills — its own size where its data names one, the option's otherwise. */
   const sizeOf = (node: LayoutInput['nodes'][number]) => {
     const width = Number(options.widthField ? node.data?.[options.widthField] : undefined);
@@ -589,7 +601,7 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
           would otherwise leave every unplaced card where the tree drew it. Working it out afresh is
           also what makes the box the same on every visit.
         */
-        if (previous && !boxed) {
+        if (previous && !boxed && !below) {
           positions.set(node.id, previous);
           // A position this layout invented is not evidence that it had nothing to do — it is the
           // evidence that it did something, one run ago.
@@ -750,6 +762,26 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
         toPark.length = 0;
       } else {
         boxOrigin = null;
+      }
+
+      if (below && toPark.length) {
+        /*
+          Rows under everything placed, from its left edge: the same spot for every reader, since only
+          the placed cards decide it. A canvas with nothing placed starts at the origin.
+        */
+        const columns = Math.max(1, Math.floor(options.unplacedColumns ?? 4));
+        const left = taken.length ? Math.min(...taken.map((other) => other.left)) : 0;
+        const top = taken.length ? Math.max(...taken.map((other) => other.bottom)) + Math.max(margin, 24) : 0;
+        toPark.forEach((node, index) => {
+          const at = {
+            x: left + (index % columns) * pitch.x + size.width / 2,
+            y: top + Math.floor(index / columns) * pitch.y + size.height / 2,
+          };
+          positions.set(node.id, { ...at, fixed: true });
+          parked.add(node.id);
+          unplaced += 1;
+        });
+        toPark.length = 0;
       }
 
       const visible = input.visible;

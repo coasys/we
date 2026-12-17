@@ -118,6 +118,12 @@ function upsertOne(
 const toggled = (list: string, entry: string, on: string) =>
   `${on} ? (${entry} in ${list} ? ${list} : concat(${list}, [${entry}])) : without(${list}, ${entry})`;
 
+/** A list with several entries turned on or off at once: the missing ones appended in order, or every copy of them removed. */
+const GROUP_TARGETS =
+  'on == true ' +
+  '? concat((record.extractionTargets ?? fallback ?? []), entities.filter(e, !(e in (record.extractionTargets ?? fallback ?? [])))) ' +
+  ': (record.extractionTargets ?? fallback ?? []).filter(e, !(e in entities))';
+
 /**
  * An object of settings with one value written or, absent, withdrawn — and a group left empty gone.
  * The group is taken out by picking every other one: `put` with null would keep it, holding null.
@@ -818,15 +824,21 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
   },
   setCollectionInterpretation: {
     description:
-      'Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.',
+      'Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model, or several at once, in or out of what it looks for. The space’s own collection only whoever administers the space may change.',
     params: {
       collection: { type: 'string', required: true, description: 'The collection.' },
       autoExtract: { type: 'boolean', description: 'Interpreted as it grows, or not; absent leaves it.' },
       entity: { type: 'string', description: 'A model to add or remove; absent leaves the list.' },
-      on: { type: 'boolean', description: 'Whether the model is wanted.' },
+      entities: {
+        type: 'list',
+        description: 'Several models to add or remove in one write, as `on` says; absent leaves the list.',
+      },
+      on: { type: 'boolean', description: 'Whether the model, or each of the models, is wanted.' },
       fallback: { type: 'list', description: 'What the collection looks for while it holds no list of its own.' },
     },
     errors: ADMIN_ONLY_INTERPRETING,
+    // Each press writes the whole list, worked out from the record: two chips pressed before the first write landed would both start from the same list, and the second would put the first back.
+    serial: { $: "'collection interpretation ' + collection" },
     steps: [
       { find: { as: 'record', entity: 'CollectionBlock', where: { id: { $: 'collection' } }, one: true } },
       // The space's own collection is the whole community's: only whoever administers the space may change it.
@@ -845,6 +857,14 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
           },
         },
         when: { $: 'entity' },
+      },
+      {
+        update: {
+          entity: 'CollectionBlock',
+          id: { $: 'collection' },
+          fields: { extractionTargets: { $: GROUP_TARGETS } },
+        },
+        when: { $: 'entities' },
       },
     ],
   },

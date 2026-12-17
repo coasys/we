@@ -236,6 +236,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   const shapeStore = createShapeStore({ reactivity, toasts, sessionStore, datasetStore, platform });
   // It offers a form for every model this space carries, which is the list the rail assembles.
   const recordStore = createRecordStore({
+    interpretation: () => sessionStore.backendPorts()?.interpretation,
     reactivity,
     toasts,
     sessionStore,
@@ -819,7 +820,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     platform,
     prompts,
     files,
-    openCreateSpace: (starterId) => shellStore.openCreateSpace(starterId),
+    openCreateSpace: (socialDnaId) => shellStore.openCreateSpace(socialDnaId),
     // Read only when somebody exports the space on screen.
     spaceFacts: () =>
       spaceFactsOf({

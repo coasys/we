@@ -221,8 +221,19 @@ ad4m-custody --locked`) and cached by commit in `~/.cache/we/ad4m-custody/<commi
   one.
 
 The network names the identity store, not WE: the executor's bootstrap seed carries it, and the
-mainnet seed's store serves the app with no configuration. To use another store, set it in the
-environment, which this app passes on to the executor it starts:
+seed's store serves the app with no configuration. A build belongs to one network, fixed when it is
+built (`WE_NETWORK`): staging builds are "WE Staging" (`appId` `.staging`, its own `userData`, and the
+executor's `~/.ad4m-staging`: `main.js` passes the network of `seed-runtime.json` to the sidecar as
+`--network`), a production release has the plain names, and a development build (`WE_NETWORK` unset:
+`electron:dev`, a package built locally) is "WE Dev" with `.dev` and `~/.ad4m-dev`. The packaged app serves
+its UI on `launcherPort` of `seed-runtime.json`: 9080 production, 9081 staging, 9082 development (the
+address is also the renderer's localStorage origin; a taken port is logged by name). On Linux
+`electron-builder.config.js` sets `desktopName` per network too (`extraMetadata`), so the launcher entry
+and WM_CLASS differ. Custody goes the other way: staging keeps the
+custody folder `coasys/custody` and the plain keychain names of the builds made before the split (they
+were staging builds), and production has `coasys-production/custody` and `production:`-named items. A production build refuses
+another store; a staging build can use one, set in the environment, which this app passes on to the
+executor it starts:
 
 ```bash
 AD4M_IDENTITY_STORE_URL=<store url> AD4M_IDENTITY_STORE_KEYS=<store key> pnpm electron:dev
@@ -249,7 +260,7 @@ fields). How an embedded app receives its AD4M credentials is in
   only in a packaged build.
 - **In a packaged build** each app's `paths.dist` is bundled and served at `http://localhost:<port>`.
   Ports count up from the seed's `electron.basePort` (8080 by default). WE itself is served at
-  `http://localhost:9080`.
+  `http://localhost:<launcherPort>` (9080 production, 9081 staging, 9082 development).
 
 ### Screen sharing
 

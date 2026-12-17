@@ -1233,7 +1233,11 @@
       "group": "space-admin",
       "kind": "state"
     },
-    "spaceStore.starterChoices": {
+    "spaceStore.socialDna": {
+      "group": "space-admin",
+      "kind": "state"
+    },
+    "spaceStore.defaultSocialDna": {
       "group": "space-admin",
       "kind": "state"
     },
@@ -1701,6 +1705,14 @@
     },
     "recordStore.canvasHistory": {
       "wiring": true
+    },
+    "recordStore.linkToSpaceCanvas": {
+      "group": "content",
+      "kind": "action"
+    },
+    "recordStore.linkCallToSpaceCanvas": {
+      "group": "content",
+      "kind": "action"
     },
     "recordStore.anchorOnCanvas": {
       "group": "content",
@@ -2252,7 +2264,7 @@
       "group": "space-admin",
       "kind": "state"
     },
-    "shellStore.createSpaceStarter": {
+    "shellStore.createSpaceDna": {
       "group": "space-admin",
       "kind": "state"
     },
@@ -2838,6 +2850,14 @@
     },
     "bundleStore.setUpNewSpace": {
       "wiring": true
+    },
+    "bundleStore.socialDnaHere": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.addHere": {
+      "group": "library",
+      "kind": "action"
     },
     "bundleStore.openSetUp": {
       "group": "library",

@@ -75,6 +75,21 @@ describe('core.placeCard', () => {
     expect(Object.fromEntries(rows.map((row) => [row.node, [row.x, row.y]]))).toEqual({ a: [10, 10], b: [20, 20] });
   });
 
+  it('adds only what is new when asked, leaving a card already drawn where it is, and counts the additions', async () => {
+    await model('Placement').create(dataset, { node: 'a', x: 1, y: 1 }, onCanvas);
+    const cards = [
+      { node: 'a', nodeType: 'TaskBlock', x: 10, y: 10 },
+      { node: 'b', nodeType: 'TaskBlock', x: 20, y: 20 },
+    ];
+    // The write itself is add-only: a card another peer placed since the caller read is not moved.
+    expect(await run('core.placeCards', { canvas: CANVAS, onlyNew: true, cards })).toEqual({ added: 1 });
+    const rows = await placements();
+    expect(Object.fromEntries(rows.map((row) => [row.node, [row.x, row.y]]))).toEqual({ a: [1, 1], b: [20, 20] });
+    // Run again: nothing is new, nothing is written.
+    expect(await run('core.placeCards', { canvas: CANVAS, onlyNew: true, cards })).toEqual({ added: 0 });
+    expect(await placements()).toHaveLength(2);
+  });
+
   it('styles the cards it is given, and refuses one not on the canvas', async () => {
     await model('Placement').create(dataset, { node: 'a', x: 1, y: 1 }, onCanvas);
     await run('core.styleCards', { canvas: CANVAS, nodes: ['a'], fields: { color: 'accent-500' } });

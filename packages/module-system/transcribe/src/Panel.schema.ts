@@ -274,6 +274,15 @@ const forSubject = (field: 'targets' | 'canChoose' | 'canInterpret' | 'auto') =>
  */
 const CAN_DECIDE = `${forSubject('canChoose').$} && !((${SUBJECT_IS_SPACE}) && !spaceSettings.canAdministerCurrentSpace)`;
 
+/** The models this call may look for, as the store lists them. */
+const INTERPRETATION_TARGETS = forSubject('targets').$;
+
+/** The installed bundles that brought at least one model this call may look for, in install order. */
+const INTERPRETATION_BUNDLES_WITH_TARGETS = `(weApp.bundles.installed ?? []).filter(b, count(${INTERPRETATION_TARGETS}.filter(t, t.entity in b.shapes)) > 0)`;
+
+/** The models no installed bundle brought: the space's own. */
+const INTERPRETATION_OWN_TARGETS = `${INTERPRETATION_TARGETS}.filter(t, !(weApp.bundles.installed ?? []).exists(b, t.entity in b.shapes))`;
+
 /**
  * A message shown for exactly one status.
  *
@@ -1752,7 +1761,7 @@ const proposals: SchemaNode = {
  */
 export const interpretationTargets: SchemaNode = {
   type: 'Column',
-  props: { gap: '200' },
+  props: { gap: '300' },
   children: [
     /*
       Not a failure, and phrased as the one thing a person can act on.
@@ -1792,110 +1801,145 @@ export const interpretationTargets: SchemaNode = {
       },
     },
     /*
-      One chip per model, ticked when this call is looking for it.
+      The chips, a group for each bundle that brought a model, then the space's own.
 
-      A group decision rather than a private one, and it has to be: the same list drives
-      the standing watch, whose registration is one row every peer shares. Two members
-      holding different lists would each remove-then-add over the other's in a loop.
-
-      Changing it applies from here on, because a watch keeps a processed-turn cursor —
-      the panel's help says so, since the answer for the rest of the conversation is the
-      button itself.
+      A group is read from the bundles the space has installed (`weApp.bundles.installed`, each naming
+      the shapes it brought) rather than listed here, so a bundle installed tomorrow gets its group
+      with no change to this panel. A model no bundle brought is the space's own.
     */
     {
-      type: 'Row',
-      props: { gap: '100', wrap: true },
+      type: '$each',
+      props: { items: { $: INTERPRETATION_BUNDLES_WITH_TARGETS }, as: 'bundle' },
       children: [
-        {
-          type: '$each',
-          props: { items: forSubject('targets'), as: 'target' },
-          children: [
-            {
-              type: 'we-button',
-              props: {
-                size: 'sm',
-                gap: '100',
-                /*
-                  On is filled, off is an outline — the state is in the *weight* of the chip.
-
-                  Deliberately not opacity. A faded control is what a disabled one looks like, and an
-                  unselected chip is the opposite of disabled: it is the thing on this row somebody
-                  is most likely to want to press. The same confusion had a card's action buttons
-                  fading along with the card they were anchored to.
-                */
-                variant: { $: "target.selected ? 'soft' : 'outline'" },
-                /*
-                  A pill, because a chip is a chip.
-
-                  They carried the radius every other control in the panel does, which made a row of
-                  them read as a row of small buttons — and what they are is a set of things that
-                  are either in or out. Fully rounded is the shape that says "one of a set" rather
-                  than "press me and something happens".
-                */
-                r: 'pill',
-                // Only where the list is not this agent's to change. Refused visibly rather than in
-                // the store, where it was refused in silence.
-                disabled: { $: `!(${CAN_DECIDE})` },
-                /*
-                  One meaning: this collection's list, and only this collection's.
-
-                  Never the space's default, which is what every *future* collection starts from and
-                  lives in space settings. One control with two blast radii — narrowing this
-                  afternoon's meeting, and changing every meeting to come — told apart by a heading
-                  is the shape this replaced.
-                */
-                onClick: {
-                  $invoke: 'modules.transcribe.toggleInterpretationTarget',
-                  args: [{ $: 'target.entity' }, INTERPRETATION_SUBJECT],
+        targetGroup(
+          {
+            type: 'Row',
+            props: { gap: '100', ay: 'center' },
+            children: [
+              {
+                type: '$if',
+                props: {
+                  condition: { $: 'bundle.icon' },
+                  then: { type: 'we-icon', props: { name: { $: 'bundle.icon' } } },
                 },
               },
-              children: [
-                /*
-                  The model's own icon, joined from its declaration.
-
-                  Not carried on the target itself, and it should not be: the port answers with an
-                  entity name and whether it is on, which is what extraction knows. How a model is
-                  *shown* is the record layer's, and `recordTypes.displays` is where every other
-                  surface reads it — so a space that gives its own model an icon gets it here for
-                  nothing, and a model with none renders no glyph rather than a placeholder.
-                */
-                {
-                  type: '$if',
-                  props: {
-                    condition: { $: 'recordTypes.displays[target.entity].icon' },
-                    then: {
-                      type: 'we-icon',
-                      props: { name: { $: 'recordTypes.displays[target.entity].icon' } },
-                    },
-                  },
-                },
-                { type: 'we-text', props: { variant: 'footnote' }, children: [{ $: 'target.label' }] },
-                /*
-                  And a tick when it is on, after the name.
-
-                  The weight of the chip carries the state too — filled is on, outlined is off — but
-                  weight is a COMPARISON: it means something only once the row holds both kinds, and
-                  a space with one model, or with all of them ticked, gives it nothing to be read
-                  against. A tick says it about each chip on its own.
-
-                  After the name, so the names start at the same place down a wrapped row and the
-                  ticks sit at the ends of the ones that have them.
-                */
-                {
-                  type: '$if',
-                  props: {
-                    condition: { $: 'target.selected' },
-                    then: { type: 'we-icon', props: { name: 'check' } },
-                  },
-                },
-              ],
-            },
-          ],
-        },
+              { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'bundle.name' }] },
+            ],
+          },
+          `${forSubject('targets').$}.filter(t, t.entity in bundle.shapes)`,
+        ),
       ],
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: `count(${INTERPRETATION_OWN_TARGETS}) > 0` },
+        then: targetGroup(
+          { type: 'we-text', props: { variant: 'label' }, children: ['This space'] },
+          INTERPRETATION_OWN_TARGETS,
+        ),
+      },
     },
   ],
 };
+
+/**
+ * One group of chips under a heading with a switch that turns all of them on or off in one write.
+ *
+ * ## Each chip keeps its place
+ *
+ * The rows carry an `id` (the model's name), so `$each` keeps a chip by it and a press changes the
+ * chip in place rather than drawing the row again. The tick has its slot whether or not the chip is
+ * on, and is only hidden when it is off: a tick that came and went widened the chip, and the chips
+ * after it moved on every press.
+ *
+ * ## The state is said in weight
+ *
+ * On is filled, off is an outline — not opacity, which is how a disabled control looks, and an
+ * unselected chip is the one you are most likely to want to press. The tick says it for a chip with
+ * nothing beside it to be compared with.
+ */
+function targetGroup(heading: SchemaNode, items: string): SchemaNode {
+  const entities = `${items}.map(t, t.entity)`;
+  return {
+    type: 'Column',
+    props: { gap: '100' },
+    children: [
+      {
+        type: 'Row',
+        props: { ax: 'between', ay: 'center', gap: '200' },
+        children: [
+          heading,
+          {
+            type: 'we-switch',
+            props: {
+              size: 'sm',
+              label: 'Interpret all',
+              checked: { $: `count(${items}.filter(t, !t.selected)) == 0` },
+              disabled: { $: `!(${CAN_DECIDE})` },
+              // All of the group in one write, for the collection the panel shows.
+              onChange: {
+                $invoke: 'modules.transcribe.toggleInterpretationGroup',
+                args: [{ $: entities }, { $: 'event.detail' }, INTERPRETATION_SUBJECT],
+              },
+            },
+          },
+        ],
+      },
+      {
+        type: 'Row',
+        props: { gap: '100', wrap: true },
+        children: [
+          {
+            type: '$each',
+            props: { items: { $: items }, as: 'target' },
+            children: [
+              {
+                type: 'we-button',
+                props: {
+                  size: 'sm',
+                  gap: '100',
+                  // Always the outline, filled when on: a soft chip has no border, so switching to it
+                  // made the chip two pixels narrower and moved the ones after it.
+                  variant: 'outline',
+                  bg: { $: "target.selected ? 'control-surface' : 'transparent'" },
+                  r: 'pill',
+                  // Refused visibly rather than in the store, where it was refused in silence.
+                  disabled: { $: `!(${CAN_DECIDE})` },
+                  // This collection's list and only this one's, never the space's default.
+                  onClick: {
+                    $invoke: 'modules.transcribe.toggleInterpretationTarget',
+                    args: [{ $: 'target.entity' }, INTERPRETATION_SUBJECT],
+                  },
+                },
+                children: [
+                  // The model's own icon, from `recordTypes.displays` where every surface reads it.
+                  {
+                    type: '$if',
+                    props: {
+                      condition: { $: 'recordTypes.displays[target.entity].icon' },
+                      then: {
+                        type: 'we-icon',
+                        props: { name: { $: 'recordTypes.displays[target.entity].icon' } },
+                      },
+                    },
+                  },
+                  { type: 'we-text', props: { variant: 'footnote' }, children: [{ $: 'target.label' }] },
+                  // After the name, in a slot that is always there so a press moves nothing.
+                  {
+                    type: 'Row',
+                    props: { opacity: { $: 'target.selected ? 1 : 0' } },
+                    children: [{ type: 'we-icon', props: { name: 'check' } }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
 
 /**
  * Whether this stored pass has an exchange worth opening.

@@ -15,14 +15,15 @@
  * ## Two levels, the app's in place of the deployment's
  *
  * The seed carries the deployment's starters under `spaceStarters`, and a bundle carries its app's
- * under `starters` (`Bundle.starters`), in this same format. The create dialog offers the starters of
- * the app in use when that app came in a bundle the seed builds in, otherwise the seed's, then an
- * empty space; the first is chosen unless somebody changes it — see `bundleStarter.ts` in the app
+ * under `starters` (`Bundle.starters`), in this same format. The create dialog lists them as social
+ * DNA beside the bundles themselves: the seed's only when the app in use came in no bundle that
+ * brings one, and the app's ticked until somebody ticks otherwise — see `socialDna.ts` in the app
  * shell. The app's win because a space made inside Coasys is meant to be a Coasys space.
  *
- * A bundle somebody installed has its starters offered too, after the deployment's and never as the
- * default: what one writes is for everyone in the space, so the install prompt names it and only
- * choosing it applies it. An app with starters of its own offers only those. Here because `readBundle` checks a bundle's starters with the rules a seed's get, and the
+ * A design somebody installed is listed too, after the built-in ones and never ticked by default:
+ * what its starter writes is for everyone in the space, so the install prompt names it and only
+ * ticking it applies it. Here because `readBundle` checks a bundle's starters with the rules a seed's
+ * get, and the
  * bundle format lives beside it.
  *
  * ## Records are records

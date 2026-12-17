@@ -124,7 +124,7 @@ export function createShellViews(deps: {
   */
   let isAppPage: (id: string) => boolean = () => false;
   const [createSpaceOpen, setCreateSpaceOpen] = distinctSignal(reactivity, false);
-  const [createSpaceStarter, setCreateSpaceStarter] = distinctSignal(reactivity, '');
+  const [createSpaceDna, setCreateSpaceDna] = distinctSignal(reactivity, '');
   const [joinSpaceOpen, setJoinSpaceOpen] = distinctSignal(reactivity, false);
   // The address the join dialog opens holding, from whoever opened it.
   const [joinSpaceLink, setJoinSpaceLink] = distinctSignal(reactivity, '');
@@ -155,7 +155,7 @@ export function createShellViews(deps: {
     | 'closeView'
     | 'provideAppPages'
     | 'createSpaceOpen'
-    | 'createSpaceStarter'
+    | 'createSpaceDna'
     | 'setCreateSpaceOpen'
     | 'openCreateSpace'
     | 'joinSpaceOpen'
@@ -188,15 +188,15 @@ export function createShellViews(deps: {
       isAppPage = answer;
     },
     createSpaceOpen,
-    createSpaceStarter,
+    createSpaceDna,
     setCreateSpaceOpen: (open: boolean) => {
-      // Opened any other way, the dialog starts on the default: a choice passed once is not kept.
-      setCreateSpaceStarter('');
+      // Opened any other way, the dialog starts on the default: an entry passed once is not kept.
+      setCreateSpaceDna('');
       setCreateSpaceOpen(open);
     },
-    openCreateSpace: (starterId?: string) => {
-      // Only text is a choice. A button wired without `args` hands an action the click.
-      setCreateSpaceStarter(typeof starterId === 'string' ? starterId : '');
+    openCreateSpace: (socialDnaId?: string) => {
+      // Only text is an entry. A button wired without `args` hands an action the click.
+      setCreateSpaceDna(typeof socialDnaId === 'string' ? socialDnaId : '');
       setCreateSpaceOpen(true);
     },
     joinSpaceOpen,

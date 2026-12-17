@@ -45,7 +45,6 @@ import { selectBootSnapshot, writeBootSnapshot } from '../bundles/bootSnapshot';
 import { currentProductName } from '../bundles/brand';
 import { syncBundleOperations } from '../bundles/bundleOperations';
 import { bundlePieces } from '../bundles/bundlePieces';
-import { appBringsStarters, starterIncludes, startingChoiceOf } from '../bundles/bundleStarter';
 import { type BundleGrant, grantOf, whatIsNew } from '../bundles/consent';
 import { bundleIdOf, type SpaceFacts, spaceToBundle } from '../bundles/exportSpace';
 import { liveHostNames } from '../bundles/hostNames';
@@ -61,6 +60,7 @@ import {
 import { installBundleWorkflows } from '../bundles/installWorkflows';
 import { judgeBundle, modulesNamedBy } from '../bundles/judgeBundle';
 import { setUpForApp } from '../bundles/setUpForApp';
+import { appBringsStarters, type SocialDnaEntry, socialDnaOf, starterIncludes } from '../bundles/socialDna';
 import { isUntouchedSpace } from '../bundles/untouchedSpace';
 import { distinctSignal } from '../distinctSignal';
 import { type FileTable, isFileToken, type PickedFile } from '../fileTable';
@@ -220,6 +220,14 @@ export interface BundleStore {
   useThemeInSpace: (themeId: string, spaceId: string) => Promise<void>;
   /** Set a space just made up for an installed design, answering with what did not go in. Host code only. */
   setUpNewSpace: (bundleId: string, spaceId: string) => Promise<string[]>;
+  /**
+   * The social DNAs the space on screen can have — the registry the create dialog lists
+   * (`spaceStore.socialDna`), each marked `installed` where the space is already set up for it, so
+   * the rest get an Add. Empty where the space's rules do not let this agent set it up.
+   */
+  socialDnaHere: Accessor<(SocialDnaEntry & { installed: boolean })[]>;
+  /** Set the space on screen up for a bundle: the set-up picker's path, with that one space ticked. */
+  addHere: (bundleId: string) => Promise<void>;
   openSetUp: (bundleId: string) => void;
   closeSetUp: () => void;
   confirmSetUp: () => Promise<void>;
@@ -365,6 +373,8 @@ export interface BundleSpaceRow {
 /** What it reads and writes of the spaces: which this agent has, and the modules and sections on. */
 export interface BundleSpaces {
   spaces: Accessor<BundleSpaceRow[]>;
+  /** The registry of social DNAs a space can install — what the create dialog lists too. */
+  socialDna: Accessor<SocialDnaEntry[]>;
   /** Each held space's sections, with whether each is on, by dataset id. */
   spaceFeatures: Accessor<Record<string, { views: { id: string; enabled: boolean }[] }>>;
   installedModules: Accessor<string[]>;
@@ -405,7 +415,7 @@ export interface BundleStoreDeps {
    * Read again after a space on screen is set up, so the flows an app brought are in the list the
    * sidebar and the pickers read: the list is read when a space is entered, not when one is written.
    */
-  workflowStore: Pick<WorkflowStore, 'refreshWorkflows' | 'capabilities'>;
+  workflowStore: Pick<WorkflowStore, 'refreshWorkflows' | 'capabilities' | 'list' | 'listLoaded'>;
   /** Where the boot snapshot is kept, and the clock an install is dated by. */
   platform: Pick<PlatformPort, 'storage' | 'now' | 'images'>;
   /** The host's safety prompts, where an app read from a file waits for a person's answer. */
@@ -413,7 +423,7 @@ export interface BundleStoreDeps {
   /** The composition's held files, where the file an app is installed from is taken from. */
   files: Pick<FileTable, 'take'>;
   /** Opens the create-space dialog on a starting choice, for a new space made from an app just installed. */
-  openCreateSpace: (starterId?: string) => void;
+  openCreateSpace: (socialDnaId?: string) => void;
   /** The space on screen, read for an export. Absent: nothing can be exported. */
   spaceFacts?: () => SpaceFacts | null;
 }
@@ -611,7 +621,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
    * switches them on last; the space on screen also has its record types checked, which are loaded
    * for it and for no other.
    */
-  const isSetUpIn = (source: Pick<SetUpSource, 'recordTypes' | 'views' | 'pack'>, spaceId: string) => {
+  const isSetUpIn = (source: Pick<SetUpSource, 'recordTypes' | 'views' | 'workflows' | 'pack'>, spaceId: string) => {
     // Nothing of a pack's says it is all there: adding it writes only what is missing.
     if (source.pack) return false;
     const row = spacesYouMaySetUp().find((r) => r.id === spaceId);
@@ -621,7 +631,12 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     if (!source.views.every((id) => enabled.has(id))) return false;
     if (spaceId !== datasetStore.currentDataset()?.id) return source.views.length > 0;
     const shapes = new Set(shapeStore.spaceDefined().map((shape) => shape.name));
-    return source.recordTypes.every((type) => shapes.has(type.name));
+    if (!source.recordTypes.every((type) => shapes.has(type.name))) return false;
+    // Its flows too, which set-up writes after the types and before the sections: a bundle with neither
+    // types nor sections has nothing else to show it was done. Not judged until the list has been read.
+    if (!source.workflows.length || !deps.workflowStore.listLoaded()) return true;
+    const flows = new Set(deps.workflowStore.list().map((flow) => flow.name));
+    return source.workflows.every((workflow) => flows.has(workflow.name));
   };
 
   const setUpState = (source: SetUpSource): InstalledBundleView['setUp'] => {
@@ -1092,8 +1107,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   ): Promise<void> {
     if (target === 'new') {
       const entry = installedList().find((e) => e.id === bundleId);
-      const choice = entry && startingChoiceOf(entry);
-      if (choice) deps.openCreateSpace(choice);
+      const dna = entry && socialDnaOf(entry);
+      if (dna) deps.openCreateSpace(dna);
       return;
     }
     if (!look || spaces.length !== 1) return;
@@ -1291,6 +1306,28 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     setPickerFor(bundleId);
     setInstallTo('space');
     startChoosing();
+  }
+
+  const socialDnaHere = memo(() => {
+    const here = datasetStore.currentDataset()?.id;
+    if (!here || !spacesYouMaySetUp().some((row) => row.id === here)) return [];
+    // An entry with no bundle behind it (a deployment's starter) is what a new space begins with; there
+    // is nothing to set a space that exists up for.
+    return spaceStore.socialDna().flatMap((entry) => {
+      const source = sources().find((s) => s.id === entry.id);
+      return source ? [{ ...entry, installed: isSetUpIn(source, here) }] : [];
+    });
+  });
+
+  async function addHere(bundleId: string): Promise<void> {
+    openSetUp(bundleId);
+    // `openSetUp` leaves a picker as it is when the bundle is gone, and confirming that one would set up
+    // another app than the one asked for.
+    if (pickerFor() !== bundleId) {
+      toasts.error('That app is no longer available to add here.');
+      return;
+    }
+    await confirmSetUp();
   }
 
   async function confirmSetUp(): Promise<void> {
@@ -1558,6 +1595,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     useTemplateInSpace,
     useThemeInSpace,
     setUpNewSpace,
+    socialDnaHere,
+    addHere,
     openSetUp,
     closeSetUp: () => {
       if (!busy()) setPickerFor(null);

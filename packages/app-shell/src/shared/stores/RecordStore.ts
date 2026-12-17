@@ -31,6 +31,7 @@
  * A surface that offers both should offer the composer for that case and this for the rest — one
  * entry point, two bodies. Folding a document editor into a generated form would serve neither.
  */
+import type { InterpretationPort } from '@we/backend-shared';
 import type { PreviewLayer } from '@we/entities';
 import type { HistoryState } from '@we/history';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
@@ -221,6 +222,21 @@ export interface RecordStore {
    */
   anchorOnCanvas: (canvas: string, payload: unknown) => Promise<void>;
   /**
+   * Put records on a canvas as well as where they are, each at the next free spot, one write. A record
+   * the canvas already draws is left where it is, and one that is still a suggestion nobody has kept is
+   * left off — decided at the write, in the canvas's own dataset, whatever the caller thought. Says what
+   * it did in a toast and answers with how many it put there and how many suggestions it left. The wording
+   * is "link", never "move": a record can sit on several canvases, and nothing is taken off the one it
+   * comes from.
+   */
+  linkToSpaceCanvas: (canvas: string, records: { id: string; entity: string }[]) => Promise<Linked>;
+  /**
+   * {@link linkToSpaceCanvas} for a whole call: every record it extracted and every record placed on its
+   * canvas, read in full at the write — not the rows a screen holds. The kinds an interpretation could
+   * have written are read by the write itself, from the record catalog once it is whole.
+   */
+  linkCallToSpaceCanvas: (canvas: string, call: string) => Promise<Linked>;
+  /**
    * Write the shape of one connection's route on this canvas. Takes the graph's `onEdgeReroute`
    * payload as it arrives.
    *
@@ -286,6 +302,12 @@ export interface RecordStore {
   ) => Promise<string | undefined>;
 }
 
+/** What a link did: cards put on the canvas, and suggestions left off it. */
+export interface Linked {
+  added: number;
+  skipped: number;
+}
+
 export interface RecordStoreDeps {
   reactivity: ReactivityPort;
   toasts: Toasts;
@@ -296,6 +318,8 @@ export interface RecordStoreDeps {
   shapeStore: Pick<ShapeStore, 'spaceDefined' | 'shapesLoaded'>;
   /** How the composition runs declared operations, and the predictions its reads hold. */
   operations: RecordContext['operations'];
+  /** The backend's interpretation port, read when a link is written; none where the backend has none. */
+  interpretation?: () => InterpretationPort | undefined;
 }
 
 export function createRecordStore(deps: RecordStoreDeps): RecordStore {
@@ -316,7 +340,13 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
   const contentHome = (canvas?: string): string | undefined =>
     canvas ? (contentHomes.get()?.forCanvas(canvas) ?? canvas) : contentHomes.get()?.root() || undefined;
 
-  const onCanvas = createRecordCanvas({ ...context, connections, contentHome });
+  const onCanvas = createRecordCanvas({
+    ...context,
+    connections,
+    kinds,
+    contentHome,
+    interpretation: deps.interpretation,
+  });
   const tree = createRecordTree({ ...context, shapeStore: deps.shapeStore, kinds, connections, canvas: onCanvas });
   const drops = createRecordDrops({ ...context, kinds, canvas: onCanvas, contentHome });
 
@@ -382,6 +412,8 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
     undoCanvas: onCanvas.undoCanvas,
     redoCanvas: onCanvas.redoCanvas,
     canvasPreviews: onCanvas.canvasPreviews,
+    linkToSpaceCanvas: onCanvas.linkToSpaceCanvas,
+    linkCallToSpaceCanvas: onCanvas.linkCallToSpaceCanvas,
     anchorOnCanvas: onCanvas.anchorOnCanvas,
     rerouteOnCanvas: onCanvas.rerouteOnCanvas,
     retargetOnCanvas: onCanvas.retargetOnCanvas,

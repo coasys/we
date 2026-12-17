@@ -37,6 +37,7 @@ const ALLOWED_PATHS = [
   'mental-models/',
   'model_query/',
   'rust-executor/',
+  'scripts/build-we.sh',
   'scripts/coasys-spaces.sh',
   'scripts/feed-scale.sh',
   'scripts/perf/record',

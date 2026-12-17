@@ -925,6 +925,15 @@ describe('the declaration', () => {
     expect(stage?.icon).toBeUndefined();
   });
 
+  it('has the `stage` part tell the store while a page draws it, so the floating stage follows what is drawn', () => {
+    // A page that places the part holds the call; one that does not (the call page in its canvas view)
+    // leaves the floating stage up. Both calls are store actions the host can reach from a part.
+    expect((part('stage') as { whileShown?: unknown } | undefined)?.whileShown).toEqual({
+      show: 'stageDrawn',
+      hide: 'stageUndrawn',
+    });
+  });
+
   it('declares the re-ask, so the host can bring an open-but-hidden stage forward', () => {
     /*
       `open` is a flag and `goToCall` sets it — but a stage already open is no change to observe,
