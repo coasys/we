@@ -365,6 +365,7 @@ export {
   type ExampleSummary,
   summariseExample,
 } from './example';
+export { sampleDate, withSampleDates } from './sampleDates';
 export {
   readTemplate,
   sameTemplateContent,
