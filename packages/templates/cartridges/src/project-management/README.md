@@ -58,7 +58,8 @@ are (`target: ''`, not polymorphic), and a value is the DID `identity.memberDids
   first name of exactly one human member, ignoring case. A bot, a name nobody has and a name two members share
   are dropped, and the DIDs of the rest are added, one link each, in place of the staged names. The members
   are those of the suggestion's own space: a suggestion kept after the person has moved to another space is
-  refused, and nothing is dropped. A single-valued URI property keeps its staged value.
+  refused, and nothing is dropped. A URI property of another shape (one value or many) is not a relation of
+  members and keeps its staged value.
 - Why not the `Involvement` records: a bundle cannot ship `InvolvementType` kinds (only a starter's records
   do), interpretation writes the fields and relations of a record and cannot propose an `Involvement`, and the
   board and backlog filters would need a second query and a join per card.

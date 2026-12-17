@@ -222,8 +222,9 @@ A many-valued relation declared `target: ''` with `polymorphic: false` holds **a
   name or the first name of exactly one human member, ignoring case. A bot, no match and an ambiguous match are
   dropped, never guessed. The roster is that of the suggestion's own space (a call kept from another space is
   refused and nothing is dropped). Each relation is rejected first, and its DIDs are added, one link each, only if
-  that rejection succeeded, so a suggestion somebody else settled writes nothing. A single-valued URI property is
-  not a bag of agents and keeps its staged value. Keeping one relation of
+  that rejection succeeded, so a suggestion somebody else settled writes nothing. Only a relation declared
+  `polymorphic: false` holds agents: its manifest entry carries `polymorphic: false`, and an entry read back from a
+  stored shape never does, so a foreign URI property (one value or many) keeps its staged value. Keeping one relation of
   a _new_ record on its own writes nobody (the record does not exist yet), and the adapter shows one value of a
   many-valued relation in a suggestion.
 - **What handing the model the roster would need.** A field on the executor's one-shot request for the members

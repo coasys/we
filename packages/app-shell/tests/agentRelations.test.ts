@@ -100,8 +100,21 @@ describe('a plain link is not a relation of agents', () => {
     expect(agentRelationsOf(link(false), 'Bookmark')).toEqual([]);
   });
 
-  it('a many-valued one with no class is still a bag of agents', () => {
-    expect(agentRelationsOf(link(true), 'Bookmark')).toEqual(['url']);
+  it('a many-valued one with no class is not either: only a relation declared not polymorphic holds agents', () => {
+    expect(agentRelationsOf(link(true), 'Bookmark')).toEqual([]);
+  });
+
+  it('keeping a suggestion of many URLs keeps them all: nothing is dropped or written as people', async () => {
+    const { port, deps, added, reject } = fixture({
+      id: 'b1',
+      kind: 'update',
+      entity: 'Bookmark',
+      values: { url: ['https://coasys.org', 'https://ad4m.dev'] },
+    });
+    deps.entities = () => link(true);
+    expect(await settleNamedPeople({ id: 'ds' } as never, 'b1', undefined, port as never, deps)).toBeUndefined();
+    expect(reject).not.toHaveBeenCalled();
+    expect(added).toEqual([]);
   });
 });
 

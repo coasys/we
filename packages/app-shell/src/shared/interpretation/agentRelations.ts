@@ -60,14 +60,14 @@ export function resolveAgents(value: unknown, people: readonly Person[]): string
 
 /**
  * The relations of an entity that hold agents: a many-valued relation naming no class and not read as
- * whatever it points at, which is how `target: ''` with `polymorphic: false` is declared. A
- * single-valued URI property (a foreign shape's `url`) holds one value, not a bag of members, so it
- * keeps what was staged.
+ * whatever it points at, which is how `target: ''` with `polymorphic: false` is declared. The entry
+ * says `polymorphic: false` only for that declaration: a URI property of a shape read back from storage
+ * (a foreign `url`, one or many) never does, so it keeps what was staged.
  */
 export function agentRelationsOf(entries: readonly EntityManifestEntry[], entity: string): string[] {
   const entry = entries.find((e) => e.name === entity);
   return (entry?.properties ?? [])
-    .filter((p) => p.type === 'uri' && p.isCollection && !p.relatedEntity && !p.polymorphic && !p.reverse)
+    .filter((p) => p.type === 'uri' && p.isCollection && !p.relatedEntity && p.polymorphic === false && !p.reverse)
     .map((p) => p.name);
 }
 
