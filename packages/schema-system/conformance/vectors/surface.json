@@ -2906,6 +2906,14 @@
       "group": "library",
       "kind": "state"
     },
+    "bundleStore.libraryViews": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.libraryModules": {
+      "group": "library",
+      "kind": "state"
+    },
     "bundleStore.packs": {
       "group": "library",
       "kind": "state"

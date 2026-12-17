@@ -64,6 +64,7 @@ import { appBringsStarters, type SocialDnaEntry, socialDnaOf, starterIncludes } 
 import { isUntouchedSpace } from '../bundles/untouchedSpace';
 import { distinctSignal } from '../distinctSignal';
 import { type FileTable, isFileToken, type PickedFile } from '../fileTable';
+import { type LibraryModule, libraryModules, type LibraryView, libraryViews } from '../library/shelves';
 import { type PackView, packViews, SPACE_PACKS } from '../packs/spacePacks';
 import type { PlatformPort } from '../platform/port';
 import { exampleSummaries, loadExamples } from '../registries/examples';
@@ -259,6 +260,13 @@ export interface BundleStore {
    * them beside the examples' parts, and the editor's parts palette offers the same list.
    */
   moduleParts: Accessor<readonly CatalogPart[]>;
+  /**
+   * The views this build ships, WE's own and the modules': the library's Views shelf lists them
+   * beside the examples' and the marketplace's, and a space turns one on by its id.
+   */
+  libraryViews: Accessor<readonly LibraryView[]>;
+  /** The modules a space here can turn on, with how many parts and views each publishes: the Modules shelf. */
+  libraryModules: Accessor<readonly LibraryModule[]>;
   /** The community packs: reactions, roles and ways to decide. Added to a space with `openSetUp`. */
   packs: Accessor<readonly PackView[]>;
   /** Add a community pack to one space, answering what went wrong. Host code only: nothing is asked or said. */
@@ -1613,6 +1621,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       return exampleDetails();
     },
     moduleParts: catalogParts,
+    libraryViews,
+    libraryModules,
     packs,
     addPack,
     installExample,
