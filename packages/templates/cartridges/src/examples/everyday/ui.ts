@@ -203,11 +203,27 @@ export const press = (label: string | Expr, onClick: unknown, props: Props, ...c
 /**
  * A form for a new record in a dialog, opened by `flag`, the local that holds it. `fields` are the ones
  * somebody adding it would know: what is filled in later, by a press or by how it ends, is left out.
+ * `values` are written without being asked: what the place the form opens from already says, such as
+ * a job added to your own list being yours.
  */
-export const adding = (entity: string, flag: string, title: string, fields: string[]): SchemaNode =>
+export const adding = (
+  entity: string,
+  flag: string,
+  title: string,
+  fields: string[],
+  values?: Record<string, unknown> | Expr,
+): SchemaNode =>
   when(`local.${flag}`, {
     type: 'RecordForm',
-    props: { entity, title, fields, modal: true, onSaved: [set(flag, false)], onCancel: [set(flag, false)] },
+    props: {
+      entity,
+      title,
+      fields,
+      ...(values ? { values } : {}),
+      modal: true,
+      onSaved: [set(flag, false)],
+      onCancel: [set(flag, false)],
+    },
   });
 
 export const invoke = (action: string, ...args: unknown[]) => ({ $invoke: action, args });

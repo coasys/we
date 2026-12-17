@@ -317,7 +317,9 @@ export const yourJobs: Block = {
       ),
     ),
     when(`answered(local.jobsStatus) && count(${LISTED}) == 0`, small({ py: '16px' }, 'Nothing on your list.')),
-    adding('TaskBlock', 'adding', 'Add a job', ['title', 'dueDate', 'assignee', 'description']),
+    // Yours, since it is added to your own list: asked for, a job given to somebody else or nobody
+    // was saved and never shown here.
+    adding('TaskBlock', 'adding', 'Add a job', ['title', 'dueDate', 'description'], $(`{ assignee: ${ME} }`)),
   ],
 };
 
