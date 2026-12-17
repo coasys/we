@@ -2846,6 +2846,27 @@ const shellSettings = (scale?: number): Scenario => {
 };
 
 /**
+ * The same Settings, for somebody who arrived on a guest link: `isGuest` on, and the deployment's
+ * `appDownloadUrl` (or none) as `weApp.session` reads it. What a case looks at is the quiet line
+ * above Log out and the question Log out asks.
+ */
+const guestSettings = (scale: number | undefined, appDownloadUrl: string | undefined): Scenario => {
+  const base = shellSettings(scale);
+  return {
+    ...base,
+    stores: {
+      ...base.stores,
+      sessionStore: {
+        ...(base.stores?.sessionStore as Record<string, unknown>),
+        isGuest: true,
+        appDownloadUrl: appDownloadUrl ?? '',
+        logout: () => Promise.resolve(),
+      },
+    },
+  };
+};
+
+/**
  * A space's settings panel, as a window of a given width shows it: on a phone covering the window
  * (`PanelLane`'s `foldEmpty`), on a desktop in its 340px lane beside the space.
  *
@@ -5066,6 +5087,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'rail:app': appRail,
   'assistant:top': assistantTop,
   'shell:settings': shellSettings,
+  'shell:settings-guest': (scale?: number) => guestSettings(scale, 'https://example.org/get-the-app'),
+  'shell:settings-guest-nolink': (scale?: number) => guestSettings(scale, undefined),
   'shell:space-settings': spaceSettingsPanelScenario,
   'shell:landing': shellLanding,
   'coasys:tree-top': coasysTreeTop,

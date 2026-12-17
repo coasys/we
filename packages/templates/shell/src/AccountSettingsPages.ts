@@ -10,7 +10,7 @@
  * card: the words are shown once, and restoring with them is on Devices (`restoreButton`).
  */
 import type { SchemaNode } from '@we/schema-shared';
-import { comingSoon, confirmModal } from '@we/template-kit';
+import { comingSoon, confirmModal, GUEST_GET_APP_SENTENCE, guestGetAppLink, guestGetAppNote } from '@we/template-kit';
 
 import { accountSettings } from './AccountSettings.schema.ts';
 import { hostCredits, hostSection } from './HostSettings.schema.ts';
@@ -236,6 +236,47 @@ export const planPage: SchemaNode = {
 // ─── Log out ────────────────────────────────────────────────────────────────────
 
 /**
+ * The quiet line a guest sees above Log out: where to get the app, with a way to put it away.
+ *
+ * Dismissed for as long as this page is open; a guest session is short, and the line must not be a
+ * thing a person has to hunt for again. Nothing is drawn for anybody who is not a guest.
+ */
+const guestGetAppLine: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'weApp.session.isGuest && !local.guestGetAppDismissed' },
+    then: {
+      type: 'Row',
+      props: { gap: '200', ay: 'start', ax: 'between', width: '100%' },
+      children: [
+        {
+          type: 'Column',
+          props: { gap: '100' },
+          children: [
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-muted' },
+              children: [GUEST_GET_APP_SENTENCE],
+            },
+            guestGetAppLink,
+          ],
+        },
+        {
+          type: 'we-button',
+          props: {
+            variant: 'ghost',
+            size: 'sm',
+            'aria-label': 'Dismiss',
+            onClick: { $setLocal: 'guestGetAppDismissed', value: true },
+          },
+          children: [{ type: 'we-icon', props: { name: 'x', size: 'xs' } }],
+        },
+      ],
+    },
+  },
+};
+
+/**
  * Logging out, as the action at the foot of Settings' nav rather than a page of its own: a page whose
  * only content is the button was a click spent getting to the click.
  *
@@ -254,9 +295,11 @@ export const logOutAction: SchemaNode = {
   type: 'Column',
   $localState: {
     confirmGuestLogout: { type: 'boolean', initial: false },
+    guestGetAppDismissed: { type: 'boolean', initial: false },
     confirmMasterLogout: { type: 'boolean', initial: false },
   },
   children: [
+    guestGetAppLine,
     {
       type: 'we-button',
       props: {
@@ -289,6 +332,7 @@ export const logOutAction: SchemaNode = {
       title: 'Sign out of this guest account?',
       body: 'This identity was created by the invite link you followed. It has no password and no other way back in, so signing out ends it for good — along with anything you have posted from it.',
       detail: 'To keep it, stay signed in on this browser.',
+      children: [guestGetAppNote],
       confirmLabel: 'Sign out anyway',
       cancelLabel: 'Stay signed in',
       confirm: { $invoke: 'weApp.session.logout' },

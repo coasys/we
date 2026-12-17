@@ -126,6 +126,10 @@
       "group": "session",
       "kind": "state"
     },
+    "sessionStore.appDownloadUrl": {
+      "group": "session",
+      "kind": "state"
+    },
     "sessionStore.identityCapabilities": {
       "group": "session",
       "kind": "state"

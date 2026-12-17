@@ -14,6 +14,8 @@ The web target (`@we/app-web`) runs WE in a browser tab. It connects through ad4
 4. For a guest link, `writeGuestBootTarget({spaceId, autoJoin})` tells `startBoot` which space to open. `autoJoin` is true only when no session is stored.
 5. It renders `BaseBoot` with the chosen host and `webPlatform` ([Before a session](../boot/before-session.md)). The browser's connector is `ad4mConnector` ([Backend connector](../platform/backend-connector.md)).
 
+A guest who wants an identity beyond the guest session is pointed to the desktop or phone app, the only place a lasting identity lives; the browser holds no device key. The guest's account is local to one host and cannot move into the app, so the text promises no move. The sign-out questions and Settings show the pointer, and the seed's `appDownloadUrl` (read as `weApp.session.appDownloadUrl`) is its link. Without it the pointer has no link.
+
 </details>
 
 <details><summary>Where in the code</summary>

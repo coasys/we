@@ -33,6 +33,7 @@ export const storeEntries: StoreEntry[] = [
       },
       hostAccount: { type: 'object', properties: ['email', 'remainingCredits', 'walletAddress', 'freeAccess'] },
       isGuest: { type: 'boolean' },
+      appDownloadUrl: { type: 'string' },
       identityCapabilities: {
         type: 'object',
         properties: [
@@ -1240,6 +1241,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'BackendAccountInfo | undefined — this agent\'s account with that node (email, remainingCredits, walletAddress, freeAccess). Check freeAccess before showing a balance: on a free node the credit figure means nothing and "0" reads as an account that has run dry',
       isGuest:
         'boolean — this identity was minted for somebody who arrived on a guest invite link rather than chosen by them. NOT the same question as `host`: an ordinary member of a hosted deployment has a host and is not a guest. Read it where the app explains itself to the person using it — why it is asking for a name, what "log out" would mean for an identity with no other way back',
+      appDownloadUrl:
+        "string — where this deployment's desktop or phone app is downloaded (the seed's `appDownloadUrl`), or '' when the seed names none. Draw a link only when it is non-empty. For a guest who wants an identity beyond this guest session; a guest identity cannot move into the app, so never promise that their posts do",
       identityCapabilities:
         'IdentityCapabilities — what the backend in use can do with the person\'s identity beyond this session, one boolean per part of Settings: password, passkey, masterKey, recoveryWords, keyLog, export, logOutEverywhere, deleteAccount, devices, linkDevice, switchDevice, plan, billing. All false until a backend reports otherwise, and all false on a backend with no identity support. Gate an identity control on its own flag rather than hiding the section — the kit\'s comingSoon fragment draws it greyed out with a "Coming soon" tag until the flag turns true',
       devFeatures:

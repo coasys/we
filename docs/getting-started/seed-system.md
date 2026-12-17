@@ -400,6 +400,15 @@ and everything that reaches it goes with it — the discovery entry in the space
 list, the "listed" switch when creating a space, the marketplace icon and the
 "Browse the marketplace" buttons in space settings.
 
+### `appDownloadUrl`
+
+An `http(s)` address where a person gets this deployment's desktop or phone app. A guest on the web (someone
+who followed a `/join/<spaceId>?host=<hostUrl>` link) is pointed to it in the sign-out question and in
+Settings, because only the app keeps an identity of your own on all your devices; the browser holds no
+key. The guest's account cannot be moved into the app, so the text promises no move. Optional: leave it
+out and the pointer says to get the app and shows no link. `pnpm validate:seed` rejects anything that is
+not an `http(s)` address. Templates read it as `weApp.session.appDownloadUrl` (`''` when unset).
+
 ### `desktop`
 
 What a desktop build is called and installed as. Fixed at build time, so it

@@ -3104,6 +3104,7 @@ export const contextData: ContextData = {
         },
         hostAccount: { type: 'object', properties: ['email', 'remainingCredits', 'walletAddress', 'freeAccess'] },
         isGuest: { type: 'boolean' },
+        appDownloadUrl: { type: 'string' },
         identityCapabilities: {
           type: 'object',
           properties: [
@@ -3165,6 +3166,7 @@ export const contextData: ContextData = {
         host: 'sessionStore',
         hostAccount: 'sessionStore',
         isGuest: 'sessionStore',
+        appDownloadUrl: 'sessionStore',
         identityCapabilities: 'sessionStore',
         devFeatures: 'sessionStore',
         devTools: 'sessionStore',
@@ -3194,6 +3196,7 @@ export const contextData: ContextData = {
       groups: {
         accounts: 'session',
         activeAccount: 'session',
+        appDownloadUrl: 'session',
         bootError: 'session',
         bootState: 'session',
         busy: 'session',

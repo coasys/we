@@ -365,6 +365,14 @@ export interface WeSeedFile {
    */
   marketplaceUrl?: string;
 
+  /**
+   * Where a person gets this deployment's desktop or phone app, e.g. `https://example.org/get-the-app`.
+   * An `http(s)` address. A guest on the web is pointed to it when they want an identity that outlives
+   * the guest session, because only the app keeps one. Absent, the pointer says to get the app and
+   * shows no link.
+   */
+  appDownloadUrl?: string;
+
   /** Embedded applications shown in the shell sidebar */
   apps: Array<{
     /** Unique app identifier (e.g., "flux") */
