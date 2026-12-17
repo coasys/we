@@ -188,7 +188,7 @@ export const made: Block = {
       ),
     ),
     nothing('made', 'Nothing here yet. Put up the first thing you made.'),
-    adding('Creation', 'adding'),
+    adding('Creation', 'adding', 'Show what you made', ['title', 'about', 'photo']),
   ],
 };
 

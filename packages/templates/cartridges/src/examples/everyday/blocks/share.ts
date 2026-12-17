@@ -99,7 +99,7 @@ export const lending: Block = {
                   button(
                     'It’s back',
                     invoke('record.update', 'Lendable', $('thing.id'), $("{ borrower: '', dueBack: '' }")),
-                    { size: 'xs' },
+                    { size: 'sm' },
                   ),
                   when(
                     'thing.dueBack',
@@ -127,7 +127,7 @@ export const lending: Block = {
                       $('thing.id'),
                       $(`{ borrower: ${ME}, dueBack: today({ days: 7 }) }`),
                     ),
-                    { size: 'xs' },
+                    { size: 'sm' },
                   ),
                 ),
               ),
@@ -137,7 +137,7 @@ export const lending: Block = {
       ),
     ),
     nothing('things', 'Nobody has put anything on the shelf yet.'),
-    adding('Lendable', 'adding'),
+    adding('Lendable', 'adding', 'Something to lend', ['title', 'details', 'icon', 'photo']),
   ],
 };
 
@@ -224,6 +224,6 @@ export const rooms: Block = {
       ),
     ),
     nothing('rooms', 'No rooms yet.'),
-    adding('Booking', 'adding'),
+    adding('Booking', 'adding', 'Book a room', ['title', 'room', 'date', 'start', 'end']),
   ],
 };

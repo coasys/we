@@ -119,7 +119,7 @@ export const whatsOn: Block = {
       `answered(local.eventsStatus) && count(${AHEAD}) == 0`,
       small({ py: '16px' }, 'Add the first event and people can say they are coming.'),
     ),
-    adding('EventBlock', 'adding'),
+    adding('EventBlock', 'adding', 'Add an event', ['title', 'startDate', 'endDate', 'location', 'description']),
   ],
 };
 
@@ -127,7 +127,9 @@ const OPTIONS = "sortBy(local.options.filter(o, o.what == what && o.date >= toda
 const CAN = down('can', 'option');
 /** The moment an option would put on the calendar, and the event that is it: the same plan made twice is not. */
 const AT = (o: string) => `(${o}.date + 'T' + (${o}.time ? ${o}.time : '12:00'))`;
-const CHOSEN = (o: string) => `local.events.exists(e, e.title == ${o}.what && time(e.startDate) == time(${AT(o)}))`;
+const IS_IT = (o: string) => `e.title == ${o}.what && time(e.startDate) == time(${AT(o)})`;
+const CHOSEN = (o: string) => `local.events.exists(e, ${IS_IT(o)})`;
+const EVENT_OF = (o: string) => `local.events.find(e, ${IS_IT(o)})`;
 const SETTLED = `${OPTIONS}.exists(o, ${CHOSEN('o')})`;
 /** The most anybody's day has. A tie marks every day that has it. */
 const MOST = `max(concat([1], ${OPTIONS}.map(o, count(${down('can', 'o')}))))`;
@@ -198,6 +200,14 @@ export const findADate: Block = {
                 row(
                   { width: '100%', gap: '8px', ax: 'between', ay: 'center', wrap: true },
                   yes('can', 'option', 'can-come', 'I can', 'I can'),
+                  // Whoever put it on the calendar can take it off, which opens the days again.
+                  when(
+                    `${CHOSEN('option')} && ${EVENT_OF('option')}.author in identity.ownDids`,
+                    button('Change the day', invoke('record.delete', 'EventBlock', $(`${EVENT_OF('option')}.id`)), {
+                      size: 'sm',
+                      variant: 'ghost',
+                    }),
+                  ),
                   when(
                     `!${SETTLED} && count(${CAN}) == ${MOST}`,
                     button(
@@ -214,6 +224,6 @@ export const findADate: Block = {
       ),
     ),
     nothing('options', 'Suggest two or three days, and see who can make each.'),
-    adding('DateOption', 'adding'),
+    adding('DateOption', 'adding', 'Suggest a day', ['what', 'date', 'time']),
   ],
 };

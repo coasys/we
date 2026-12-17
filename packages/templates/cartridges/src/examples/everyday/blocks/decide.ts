@@ -14,6 +14,7 @@ import {
   display,
   each,
   heading,
+  icon,
   invoke,
   line,
   list,
@@ -78,10 +79,22 @@ const answer: SchemaNode = press(
       color: $(`${mine}.stance == stance.id ? stance.tone + '-text' : 'text'`),
       hoverProps: { borderColor: $('stance.tone') },
     },
-    display('28px', { color: 'inherit', lineHeight: '1.1' }, $(`count(${said('proposal', 'stance.id')})`)),
+    row(
+      { width: '100%', ax: 'between', ay: 'center' },
+      display('28px', { color: 'inherit', lineHeight: '1.1' }, $(`count(${said('proposal', 'stance.id')})`)),
+      // What makes it an answer to press rather than a count to read.
+      icon($(`${mine}.stance == stance.id ? 'check-circle' : 'circle'`), {
+        size: '20px',
+        weight: $(`${mine}.stance == stance.id ? 'fill' : 'regular'`),
+        color: $(`${mine}.stance == stance.id ? stance.tone : 'text-faint'`),
+      }),
+    ),
     t({ fontSize: '14px', fontWeight: 'semibold', color: 'inherit', lineHeight: '1.25' }, $('stance.name')),
   ),
 );
+
+/** Everybody has had their chance: it has no closing day, that day has come, or they have all answered. */
+const HEARD = `(!proposal.closes || proposal.closes <= today() || count(${said('proposal')}) >= count(identity.memberDids))`;
 
 /** What an objection says, opened under the answers. */
 const objection: SchemaNode = when(
@@ -130,7 +143,7 @@ export const decision: Block = {
   id: 'decision',
   name: 'Decision card',
   description:
-    'Deciding by consent, a vote where an objection counts. Something put to everybody: what it is, how many have answered, and three answers to press, agree, stand aside or object, with the reasons of anybody who objects. Objecting asks for the reason. It passes when somebody agrees and nobody objects.',
+    'Deciding by consent, a vote where an objection counts. Something put to everybody: what it is, how many have answered, and three answers to press, agree, stand aside or object, with the reasons of anybody who objects. Objecting asks for the reason. It passes when somebody agrees, nobody objects, and everybody has answered or its closing day has come.',
   icon: 'scales',
   queries: {
     open: { entity: 'Proposal', where: { status: 'open' }, order: { createdAt: 'desc' } },
@@ -158,7 +171,7 @@ export const decision: Block = {
               row(
                 { gap: '5px' },
                 small({}, 'Closes'),
-                date('proposal.closes', { weekday: 'long', fontSize: '14px', color: 'text-muted' }),
+                date('proposal.closes', { weekday: 'short', ...DAY_MONTH, fontSize: '14px', color: 'text-muted' }),
               ),
             ),
           ),
@@ -202,7 +215,7 @@ export const decision: Block = {
               { gap: '8px', ax: 'end' },
               closeAs('set aside', 'Set it aside', 'ghost'),
               when(
-                `count(${said('proposal', "'agree'")}) > 0 && count(${said('proposal', "'object'")}) == 0`,
+                `count(${said('proposal', "'agree'")}) > 0 && count(${said('proposal', "'object'")}) == 0 && ${HEARD}`,
                 closeAs('agreed', 'Call it agreed', 'soft'),
               ),
             ),
@@ -211,7 +224,7 @@ export const decision: Block = {
       ),
       nothing('open', 'Nothing is waiting to be decided.'),
     ),
-    adding('Proposal', 'adding'),
+    adding('Proposal', 'adding', 'Put something forward', ['title', 'details', 'closes']),
   ],
 };
 
@@ -251,6 +264,10 @@ export const decided: Block = {
           col(
             { gap: '2px', minWidth: '0', flex: '1' },
             strong($('proposal.title')),
+            when(
+              'proposal.details',
+              t({ fontSize: '15px', color: 'text-muted', maxWidth: '60ch' }, $('proposal.details')),
+            ),
             row(
               { gap: '6px', wrap: true },
               when(

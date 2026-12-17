@@ -104,7 +104,7 @@ export const ideas: Block = {
       ),
     ),
     nothing('ideas', 'Nothing suggested yet. Put up the first one.'),
-    adding('Idea', 'adding'),
+    adding('Idea', 'adding', 'Suggest something', ['title', 'details']),
   ],
 };
 
@@ -189,7 +189,7 @@ export const bringing: Block = {
       ),
     ),
     nothing('things', 'Nothing on the list yet.'),
-    adding('ThingToBring', 'adding'),
+    adding('ThingToBring', 'adding', 'Something we need', ['title', 'group', 'places']),
   ],
 };
 
@@ -320,7 +320,7 @@ export const recommended: Block = {
       ),
     ),
     nothing('picks', 'Nothing here yet. Recommend the first thing.'),
-    adding('Recommendation', 'adding'),
+    adding('Recommendation', 'adding', 'Recommend something', ['title', 'kind', 'photo']),
     when('local.writing', {
       type: 'RecordForm',
       props: {

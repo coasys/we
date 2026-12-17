@@ -180,7 +180,7 @@ export const timetable: Block = {
       ),
     ),
     nothing('items', 'Nothing on the programme yet.'),
-    adding('ProgrammeItem', 'adding'),
+    adding('ProgrammeItem', 'adding', 'Add to the programme', ['title', 'who', 'stage', 'date', 'start', 'end']),
   ],
 };
 
@@ -253,7 +253,7 @@ export const lessons: Block = {
       ),
     ),
     nothing('lessons', 'No lessons yet.'),
-    adding('Lesson', 'adding'),
+    adding('Lesson', 'adding', 'Add a lesson', ['title', 'summary', 'position']),
   ],
 };
 

@@ -133,7 +133,11 @@ export const nextUp: Block = {
               color: 'on-accent',
               mdUpProps: { fontSize: '92px' },
             }),
-            date('ev.startDate', { weekday: 'long', color: 'on-accent', fontWeight: 'semibold', fontSize: '16px' }),
+            col(
+              { ay: 'center' },
+              date('ev.startDate', { weekday: 'long', color: 'on-accent', fontWeight: 'semibold', fontSize: '16px' }),
+              date('ev.startDate', { month: 'long', color: 'on-accent', opacity: 0.85, fontSize: '14px' }),
+            ),
           ),
           row({ width: '1px', bg: 'on-accent', opacity: 0.35, flex: '0 0 auto' }),
           col(
@@ -229,7 +233,7 @@ export const stats: Block = {
         2,
         'count(local.proposals)',
         "plural(count(local.proposals), 'decision open', 'decisions open')",
-        `count(local.proposals.filter(p, !local.stances.exists(s, s.proposal == p.id && s.author in identity.ownDids))) ? \`\${count(local.proposals.filter(p, !local.stances.exists(s, s.proposal == p.id && s.author in identity.ownDids)))} waiting for you\` : 'you have had your say'`,
+        `count(local.proposals.filter(p, !local.stances.exists(s, s.proposal == p.id && s.author in identity.ownDids))) ? \`\${count(local.proposals.filter(p, !local.stances.exists(s, s.proposal == p.id && s.author in identity.ownDids)))} waiting for you\` : count(local.proposals) ? 'you have had your say' : 'nothing waiting'`,
       ),
       stat(
         3,
@@ -313,7 +317,7 @@ export const yourJobs: Block = {
       ),
     ),
     when(`answered(local.jobsStatus) && count(${LISTED}) == 0`, small({ py: '16px' }, 'Nothing on your list.')),
-    adding('TaskBlock', 'adding'),
+    adding('TaskBlock', 'adding', 'Add a job', ['title', 'dueDate', 'assignee', 'description']),
   ],
 };
 
@@ -351,7 +355,7 @@ export const comingUp: Block = {
       ),
     ),
     when(`answered(local.eventsStatus) && count(${UPCOMING}) == 0`, small({ py: '16px' }, 'Nothing is planned yet.')),
-    adding('EventBlock', 'adding'),
+    adding('EventBlock', 'adding', 'Add an event', ['title', 'startDate', 'endDate', 'location', 'description']),
   ],
 };
 
@@ -458,7 +462,7 @@ export const target: Block = {
           row(
             { ay: 'center', gap: '10px' },
             small({}, $('target.unit'), number('max(target.goal - target.raised, 0)'), ' to go'),
-            button('Update', set('changing', $('target.id')), { size: 'xs' }),
+            button('Update', set('changing', $('target.id')), { size: 'sm' }),
           ),
         ),
         meter('target.raised', 'target.goal', $(`\`\${${RAISED}} percent\``)),
@@ -472,7 +476,7 @@ export const target: Block = {
         button('Set one', set('adding', true), { size: 'sm', icon: 'plus' }),
       ),
     ),
-    adding('Target', 'adding'),
+    adding('Target', 'adding', 'Set a target', ['title', 'unit', 'goal', 'raised']),
     when('local.changing', {
       type: 'RecordForm',
       props: {

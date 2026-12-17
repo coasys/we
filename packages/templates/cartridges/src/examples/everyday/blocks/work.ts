@@ -138,7 +138,7 @@ export const projects: Block = {
       `answered(local.projectsStatus) && count(${SHOWN}) == 0`,
       small({ py: '16px' }, $("count(local.projects) ? 'Nothing matches that.' : 'No projects yet.'")),
     ),
-    adding('Project', 'adding'),
+    adding('Project', 'adding', 'New project', ['title', 'area', 'dueDate', 'summary']),
   ],
 };
 
@@ -199,7 +199,7 @@ export const board: Block = {
         ),
       ),
     ),
-    adding('TaskBlock', 'adding'),
+    adding('TaskBlock', 'adding', 'Add a job', ['title', 'dueDate', 'assignee', 'description']),
   ],
 };
 

@@ -1,4 +1,6 @@
 /** Who is doing what, when: a week of chores, shifts that need people, and whose turn is next. */
+import type { SchemaNode } from '@we/schema-shared';
+
 import type { Block } from '../part.ts';
 import {
   $,
@@ -6,6 +8,7 @@ import {
   avatar,
   button,
   card,
+  choice,
   col,
   date,
   dayHead,
@@ -44,14 +47,71 @@ const now = $("day.isToday ? 'accent-soft' : 'transparent'");
 const CHORES = { entity: 'Chore', order: { createdAt: 'asc' as const } };
 const TURNS = { entity: 'Turn', order: { date: 'asc' as const } };
 
+const CLOSE = [set('adding', false), set('chore', ''), set('days', [])];
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** A new chore: what it is, and the days it comes round on, pressed rather than written. */
+const newChore: SchemaNode = {
+  type: 'we-modal',
+  props: { size: 'sm', close: CLOSE },
+  children: [
+    col(
+      { gap: '20px', width: '100%' },
+      display('24px', { tag: 'h2' }, 'Add a chore'),
+      {
+        type: 'we-input',
+        props: {
+          label: 'What needs doing',
+          placeholder: 'Bins out',
+          autofocus: true,
+          width: '100%',
+          value: $('local.chore'),
+          onInput: set('chore', $('event.detail')),
+        },
+      },
+      col(
+        { gap: '8px', width: '100%' },
+        t({ fontSize: '14px', fontWeight: 'medium' }, 'Which days'),
+        row(
+          { gap: '6px', wrap: true },
+          ...WEEKDAYS.map((day) =>
+            choice(
+              `(${day} in local.days)`,
+              // The week, filtered: `+` adds numbers and joins text, and does not join lists.
+              set('days', $(`[${WEEKDAYS.join(', ')}].filter(d, (d in local.days) != (d == ${day}))`)),
+              undefined,
+              t({ fontSize: '14px', color: 'inherit' }, DAY_NAMES[day]),
+            ),
+          ),
+        ),
+      ),
+      row(
+        { gap: '8px', ax: 'end', width: '100%' },
+        button('Cancel', CLOSE, { variant: 'ghost' }),
+        button(
+          'Add it',
+          [invoke('record.create', 'Chore', $('{ title: trim(local.chore), weekdays: local.days }')), ...CLOSE],
+          { variant: 'solid', props: { disabled: $("trim(local.chore) == '' || count(local.days) == 0") } },
+        ),
+      ),
+    ),
+  ],
+};
+
 export const rota: Block = {
   id: 'rota',
   name: 'Weekly rota',
   description:
-    'A week of chores: who has each day, and a gap to press where a turn still needs somebody. Step to the weeks either side.',
+    'A week of chores: who has each day, and a gap to press where a turn still needs somebody. Press your own turn to give it back. Step to the weeks either side.',
   icon: 'calendar-check',
   queries: { chores: CHORES, turns: TURNS },
-  state: { week: { type: 'number', initial: 0 }, adding: { type: 'boolean', initial: false } },
+  state: {
+    week: { type: 'number', initial: 0 },
+    adding: { type: 'boolean', initial: false },
+    chore: { type: 'string', initial: '' },
+    days: { type: 'array', initial: [] },
+  },
   body: [
     heading(
       'Who is on',
@@ -119,7 +179,16 @@ export const rota: Block = {
               { ...cell, bg: now },
               when(
                 turnOn,
-                avatar(`${turnOn}.agent`, '32px'),
+                when(
+                  `${turnOn}.agent in identity.ownDids && day.date >= today()`,
+                  press(
+                    $('`Give back ${chore.title}, ${day.label} ${day.day}`'),
+                    invoke('record.delete', 'Turn', $(`${turnOn}.id`)),
+                    { r: 'full', hoverProps: { opacity: 0.6 } },
+                    avatar(`${turnOn}.agent`, '32px'),
+                  ),
+                  avatar(`${turnOn}.agent`, '32px'),
+                ),
                 when(
                   needed,
                   press(
@@ -148,7 +217,7 @@ export const rota: Block = {
     ),
     nothing('chores', 'No chores yet. Add the first job that comes round every week.'),
     row({ pt: '12px' }, button('Add a chore', set('adding', true), { size: 'sm', icon: 'plus' })),
-    adding('Chore', 'adding'),
+    when('local.adding', newChore),
   ],
 };
 
@@ -224,7 +293,7 @@ export const shifts: Block = {
       ),
     ),
     when(`answered(local.shiftsStatus) && count(${SHIFTS}) == 0`, small({ py: '16px' }, 'No shifts coming up.')),
-    adding('Shift', 'adding'),
+    adding('Shift', 'adding', 'Add a shift', ['title', 'date', 'start', 'end', 'places']),
   ],
 };
 
@@ -236,7 +305,7 @@ export const turns: Block = {
   id: 'whose-turn',
   name: 'Whose turn next',
   description:
-    'For each chore, the next day it falls on and who has it, or that nobody does yet, and a button to take it on.',
+    'For each chore, the next day it falls on and who has it, or that nobody does yet, and a button to take it on, or give it back.',
   icon: 'arrows-clockwise',
   queries: { chores: CHORES, turns: TURNS },
   body: [
@@ -278,7 +347,10 @@ export const turns: Block = {
           ),
           when(
             'next.turn.agent in identity.ownDids',
-            small({}, 'You'),
+            button('Give it back', invoke('record.delete', 'Turn', $('next.turn.id')), {
+              size: 'sm',
+              variant: 'ghost',
+            }),
             button(
               $("next.turn ? 'Take it' : 'I’ll do it'"),
               {

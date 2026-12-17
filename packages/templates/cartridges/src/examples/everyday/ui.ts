@@ -200,11 +200,14 @@ export const choice = (
 export const press = (label: string | Expr, onClick: unknown, props: Props, ...children: SchemaNode[]): SchemaNode =>
   ({ type: 'we-button', props: { variant: 'bare', label, onClick, ...props }, children }) as unknown as SchemaNode;
 
-/** A form for a new record in a dialog, and the button that opens it. `flag` names the local that holds it. */
-export const adding = (entity: string, flag: string): SchemaNode =>
+/**
+ * A form for a new record in a dialog, opened by `flag`, the local that holds it. `fields` are the ones
+ * somebody adding it would know: what is filled in later, by a press or by how it ends, is left out.
+ */
+export const adding = (entity: string, flag: string, title: string, fields: string[]): SchemaNode =>
   when(`local.${flag}`, {
     type: 'RecordForm',
-    props: { entity, modal: true, onSaved: [set(flag, false)], onCancel: [set(flag, false)] },
+    props: { entity, title, fields, modal: true, onSaved: [set(flag, false)], onCancel: [set(flag, false)] },
   });
 
 export const invoke = (action: string, ...args: unknown[]) => ({ $invoke: action, args });
