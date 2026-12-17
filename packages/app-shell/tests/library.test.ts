@@ -10,6 +10,8 @@ import type { BundleRecordType, ExampleEntry, TemplateSchema } from '@we/schema-
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createLibrary, type LibraryDeps } from '../src/shared/library/library';
+import { packViews } from '../src/shared/packs/spacePacks';
+import { stepNeeds } from '../src/shared/workflowViews';
 
 const book: BundleRecordType = {
   name: 'Book',
@@ -169,5 +171,33 @@ describe('the library', () => {
     expect(await lib.readKept('journal/book-list', 'examples')).toBeUndefined();
     // Not a dataset: nothing of the examples is looked for in one.
     expect(await lib.find(['mine'])).toEqual([]);
+    // A part's kinds come from the example it is in, before anybody's library is asked.
+    expect(await lib.installKind('Book', 'journal/book-list')).toBe(true);
+    expect(added).toEqual([{ from: 'journal', types: [book] }]);
+    expect(await lib.installKind('Kiln', 'journal/book-list')).toBe(false);
+  });
+
+  it('brings the kinds of involvement an example’s part names, and no others', async () => {
+    const word = (slug: string) => ({ entity: 'InvolvementType', fields: { slug, name: slug } });
+    const list = { ...part, id: 'rota', $queries: { people: { entity: 'Involvement' } } };
+    const example = {
+      id: 'hall',
+      parts: [{ ...list, children: [{ $: "filter(local.people, { kind: 'on-it' })" }] }],
+      bundle: { id: 'hall', starters: [{ id: 's', records: [word('on-it'), word('going')] }] },
+    } as unknown as ExampleEntry;
+    const asked: unknown[] = [];
+    const lib = make({
+      examples: { summaries: () => [], load: () => Promise.resolve([example]) },
+      addMissing: (starter) => (asked.push(...(starter.records ?? [])), Promise.resolve(starter.records ?? [])),
+    });
+    expect(await lib.bringWords!('hall/rota')).toEqual(['on-it']);
+    expect(asked).toHaveLength(1);
+  });
+
+  it('offers the community packs beside the features’ parts, saying what each does', async () => {
+    const lib = make({ packs: { list: () => packViews(stepNeeds), add: () => Promise.resolve([]) } });
+    const consent = (await lib.find(['features'])).find((block) => block.id === 'pack:consent');
+    expect(consent).toMatchObject({ kind: 'pack', name: 'Consent' });
+    expect(consent?.description).toContain('Steps: Proposed, then Agreed (3 approvals and no objections).');
   });
 });

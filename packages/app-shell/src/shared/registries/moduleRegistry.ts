@@ -924,12 +924,12 @@ export const moduleRegistry = {
   /**
    * Every module-declared entity as a neutral manifest entry, whatever scope it installs into — what a
    * `scope` drill-down is resolved against. Both scopes, because which dataset an entity is installed
-   * into says nothing about where a query naming it runs from.
+   * into says nothing about where a query naming it runs from. `of` narrows it to some modules.
    */
-  entityEntries(schemas: SchemaPort): EntityManifestEntry[] {
+  entityEntries(schemas: SchemaPort, of?: (moduleId: string) => boolean): EntityManifestEntry[] {
     return moduleRegistry.all().flatMap(({ definition }) => {
       const entities = definition.contributes?.entities;
-      return entities
+      return entities && (!of || of(definition.manifest.id))
         ? schemas.entries(entities.manifest, { moduleId: definition.manifest.id, predicates: entities.predicates })
         : [];
     });

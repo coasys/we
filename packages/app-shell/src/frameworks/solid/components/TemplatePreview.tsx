@@ -22,6 +22,7 @@ import { type DrawnBox, drawnBox } from '@shared/drawnBox';
 import { previewPart } from '@shared/previewPart';
 import { resolveParts } from '@shared/registries/moduleParts';
 import { templateBag } from '@shared/registries/templateBag';
+import { sampleBag, type SamplePerson } from '@shared/sampleBag';
 import { componentRegistry } from '@solid/registries/componentRegistry';
 import { templateScope } from '@solid/registries/templateScope';
 import { expandViewSlots, type SchemaNode } from '@we/schema-shared';
@@ -32,8 +33,12 @@ import { StoreRegistryContext } from '../stores/useStore';
 
 /** How wide the part is laid out before it is scaled: about the width of a page's content. */
 const LAYOUT_WIDTH = 720;
-/** How long a drawing is given before one that shows nothing is called empty: its components load as they are drawn. */
-const SETTLES_MS = 800;
+/**
+ * When a drawing is looked at again, in milliseconds from when it is mounted and from when it comes
+ * into view: its components load as they are drawn, and a chart draws only once it can be seen. One
+ * showing nothing at the first look is called empty, and is taken back if a later look finds it drawn.
+ */
+const LOOKS_MS = [800, 2500, 6000];
 
 export interface TemplatePreviewProps {
   /** The whole template the part is in, as it would be. */
@@ -52,6 +57,13 @@ export interface TemplatePreviewProps {
   empty?: string;
   /** A theme to draw it in, by id, rather than the one on screen. */
   theme?: string;
+  /**
+   * The people its example rows are by and about, the first standing for whoever is looking. Without
+   * them a row's author is somebody this space has never met, and is drawn as a pattern with no name.
+   */
+  people?: readonly SamplePerson[];
+  /** With `people`, the name of the space it is drawn as being in. */
+  space?: string;
 }
 
 export function TemplatePreview(props: TemplatePreviewProps) {
@@ -75,13 +87,29 @@ export function TemplatePreview(props: TemplatePreviewProps) {
     if (outer) observer.observe(outer);
     if (inner) observer.observe(inner);
     // What is drawn can change without the size changing: a chart arriving in the box kept for it.
-    const settling = setTimeout(() => {
-      measure();
-      setSettled(true);
-    }, SETTLES_MS);
+    const looks = new Set<ReturnType<typeof setTimeout>>();
+    const look = () => {
+      for (const wait of LOOKS_MS)
+        looks.add(
+          setTimeout(() => {
+            if (settled() && drawn()?.marked) return;
+            measure();
+            setSettled(true);
+          }, wait),
+        );
+    };
+    look();
+    const seen =
+      outer && typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver((entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) look();
+          })
+        : undefined;
+    if (outer) seen?.observe(outer);
     onCleanup(() => {
       observer.disconnect();
-      clearTimeout(settling);
+      seen?.disconnect();
+      looks.forEach(clearTimeout);
     });
   });
 
@@ -93,7 +121,8 @@ export function TemplatePreview(props: TemplatePreviewProps) {
   const pressable = () => Boolean(props.interactive) && !JSON.stringify(props.template).includes('"$invoke"');
 
   const body = createMemo(() => {
-    const bag = templateBag();
+    const lent = templateBag();
+    const bag = lent && props.people?.length ? sampleBag(lent, props.people, props.space) : lent;
     const page = stores?.templateStore?.currentTemplate as SchemaNode | undefined;
     const part = previewPart(props.template, props.node, page);
     if (!bag || !part) return null;

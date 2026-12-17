@@ -140,6 +140,7 @@ describe('every hand-over, made by the composition', () => {
       moduleSettings: () => ({}),
       moduleHostServices: {},
       agreementCheck: () => {},
+      provideDesignSetUp: () => {},
       identityDomain: () => Promise.resolve(null),
       hostSteps: { 'core.updateSpaceMeta': {}, 'core.deletePost': {} },
     } satisfies SpaceStoreLends;

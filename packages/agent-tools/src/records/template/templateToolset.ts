@@ -28,13 +28,17 @@ import {
   buildValidationContext,
   contextData,
   ensureNodeIds,
+  forEachNode,
+  type NameSources,
+  outlineOf,
   type SchemaNode,
   slotViewStarter,
   type TemplateSchema,
   type ValidationContext,
   type ViewDraws,
   withEntities,
-  withRequiredNames,
+  withNames,
+  withRequirements,
 } from '@we/schema-shared';
 
 import {
@@ -51,7 +55,7 @@ import { toolsPreamble } from './chatSystemPrompt';
 import { type ReferenceDoc, referenceDocs, selectReference } from './contextStrategies';
 import { prepareForModel } from './nodeAliases';
 import { roleOfTemplate, starterTemplate, TEMPLATE_ROLES, type TemplateRole } from './starterTemplates';
-import { boundTemplate } from './templateContext';
+import { boundTemplate, outlineLine } from './templateContext';
 import { createTemplateSession, judgeTemplate, templateIssues } from './templateSession';
 
 export const TEMPLATE_READ = 'template_read';
@@ -62,19 +66,20 @@ let catalogue: ValidationContext | undefined;
 
 /**
  * What a template may name: the catalogue this package was built with, and the dataset's own
- * models, which a template may query. `base` is the catalogue alone, whose names are the ones the
+ * models, which a template may query, with the IRIs `names` gives them. `base` is the catalogue alone, whose names are the ones the
  * reference already describes.
  */
-function validation(models: EntityManifestEntry[]) {
+function validation(models: EntityManifestEntry[], names?: Partial<NameSources>) {
   const base = (catalogue ??= buildValidationContext(contextData));
-  return {
+  const widened = withEntities(
     base,
-    context: withEntities(
-      base,
-      models.map((m) => m.name),
-    ),
-  };
+    models.map((m) => m.name),
+  );
+  return { base, context: names ? withNames(widened, names) : widened };
 }
+
+/** The kinds of record WE and its features bring to every space, by name. */
+export const hostEntityNames = (): string[] => [...validation([]).base.entityNames];
 
 /** The template a record holds, and the version a save moves on. Throws for a record it cannot read: the host's mistake. */
 function readRecord(record: RecordInput | undefined): { template: SchemaNode; version: number } {
@@ -230,6 +235,7 @@ export function patchTemplate(
   version: unknown,
   patches: unknown,
   models: EntityManifestEntry[] = [],
+  names?: Partial<NameSources>,
 ): PatchedTemplate {
   const read = readRecord(record);
   if (version === undefined)
@@ -251,7 +257,7 @@ export function patchTemplate(
     schema: tree.schema,
     mint: tree.mint,
     uses: tree.uses,
-    validationContext: validation(models).context,
+    validationContext: validation(models, names).context,
   });
   const batch = session.apply([{ id: TEMPLATE_UPDATE, arguments: { patches } }]);
   const [result] = batch.results;
@@ -265,10 +271,56 @@ export function patchTemplate(
   };
 }
 
-function update({ record, args, models = [], author }: ToolCall) {
+/** The most of what a save put in that its answer lists, in nodes. */
+const IDS_AFTER = 60;
+
+/**
+ * What the nodes an edit was about are called now. A save renumbers every id the model holds, and
+ * reading the template again to find the few it needs costs the whole of it: this says what it
+ * patched and what it put in, which is what the next patch is nearly always about.
+ */
+function idsAfter(
+  before: SchemaNode,
+  after: SchemaNode,
+  patches: unknown,
+  realId: (alias: string) => string | undefined,
+): string {
+  const had = new Set<string>();
+  forEachNode(before, (node) => {
+    if (node.id) had.add(node.id);
+  });
+  const tree = prepareForModel(after);
+  const now = new Map<string, string>();
+  forEachNode(tree.schema, (node) => {
+    const real = node.id && tree.realId(node.id);
+    if (real) now.set(real, node.id!);
+  });
+  const targets = (Array.isArray(patches) ? patches : []).map((p) => (p as { targetId?: unknown } | null)?.targetId);
+  const moved = [...new Set(targets.filter((t): t is string => typeof t === 'string'))].flatMap((alias) => {
+    const real = realId(alias);
+    const is = real && now.get(real);
+    return is ? [is === alias ? `${alias} is still ${alias}` : `${alias} is now ${is}`] : [];
+  });
+  const added = outlineOf(tree.schema, Number.MAX_SAFE_INTEGER).entries.filter((entry) => {
+    const real = entry.id && tree.realId(entry.id);
+    return real && !had.has(real);
+  });
+  return [
+    'Node ids were renumbered by the save.',
+    moved.length ? `What you patched: ${moved.join(', ')}.` : '',
+    added.length
+      ? `What you put in:\n${added.slice(0, IDS_AFTER).map(outlineLine).join('\n')}${added.length > IDS_AFTER ? `\n…and ${added.length - IDS_AFTER} more` : ''}\n`
+      : '',
+    `Patch these by the ids here, with the new version; call ${TEMPLATE_READ} for any other node.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+function update({ record, args, models = [], names, author }: ToolCall) {
   const parsed = readArguments(args);
   if (!parsed) return { text: `Error: The arguments to ${TEMPLATE_UPDATE} must be a JSON object.` };
-  const patched = patchTemplate(record, parsed.version, parsed.patches, models);
+  const patched = patchTemplate(record, parsed.version, parsed.patches, models, names);
   if ('error' in patched) return { text: `Error: ${patched.error}` };
 
   if (parsed.dry_run === true)
@@ -287,7 +339,7 @@ function update({ record, args, models = [], author }: ToolCall) {
     text: [
       `Saved as version ${version + 1}.`,
       patched.note,
-      `Node ids are renumbered by a save: call ${TEMPLATE_READ} again before another edit.`,
+      idsAfter(readRecord(record).template, schema, parsed.patches, patched.realId),
     ]
       .filter(Boolean)
       .join(' '),
@@ -376,7 +428,7 @@ function newSlug(name: string): string {
 const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined;
 
-function create({ record, args, models = [], author }: ToolCall): ToolAnswer {
+function create({ record, args, models = [], names, author }: ToolCall): ToolAnswer {
   const parsed = readArguments(args ?? {});
   if (!parsed) return { text: `Error: The arguments to ${TEMPLATE_CREATE} must be a JSON object.` };
 
@@ -433,16 +485,16 @@ function create({ record, args, models = [], author }: ToolCall): ToolAnswer {
     ...(draws ? { draws } : {}),
   };
   // A fork answers only for what it changed: issues its source already had are not held against it.
-  const { context } = validation(models);
+  const { context } = validation(models, names);
   // Every name it uses listed in its `meta.requires`, filled from the body as every save is.
-  const template = withRequiredNames(
+  const template = withRequirements(
     {
       ...(ensureNodeIds(design) as TemplateSchema),
       id: slug,
       meta,
       ...(author ? { author } : {}),
     },
-    context.names ?? {},
+    { names: context.names, moduleFunctions: context.modules?.functions },
   );
   const baseline = fork ? templateIssues(fork, context) : undefined;
   const verdict = judgeTemplate(template, context, baseline);

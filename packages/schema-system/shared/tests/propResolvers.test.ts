@@ -819,3 +819,29 @@ describe('dispatcher integration — validation tokens', () => {
     expect(submit).not.toHaveBeenCalled();
   });
 });
+
+describe('a list of actions', () => {
+  it('is one handler on a prop not named as an event, read when it is called', () => {
+    const close = vi.fn();
+    const stores = { s: { close, ready: false } };
+    const { close: handler } = resolveProps(
+      {
+        close: [
+          { $if: { condition: { $: 's.ready' }, then: { $invoke: 's.close', args: ['if'] } } },
+          { $invoke: 's.close', args: ['always'] },
+        ],
+      },
+      stores,
+      {},
+    );
+    expect(handler).toBeTypeOf('function');
+    stores.s.ready = true;
+    (handler as () => void)();
+    expect(close.mock.calls).toEqual([['if'], ['always']]);
+  });
+
+  it('leaves a list of values a list', () => {
+    expect(resolveProp([{ label: 'One' }, { $: "'two'" }], {}, {}, noMemo)).toHaveLength(2);
+    expect(resolveProp([], {}, {}, noMemo)).toEqual([]);
+  });
+});

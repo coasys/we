@@ -15,13 +15,11 @@ export interface Member {
   handle: string;
   pronouns: string;
   role: string;
-  plot: number;
   joined: string;
   presence: 'online' | 'away' | 'offline';
   status?: string;
   bio: string;
   grows: string[];
-  stats: { posts: number; replies: number; events: number; swaps: number };
   look: { style?: number; skin?: string; hair?: string };
 }
 export interface Post {
@@ -77,18 +75,6 @@ export interface Message {
   mention?: string;
   unreadFrom?: boolean;
 }
-export interface Notification {
-  id: string;
-  kind: string;
-  actorIds: string[];
-  emoji?: string;
-  at: string;
-  read: boolean;
-  text: string;
-  target: string;
-  snippet?: string;
-  href: string;
-}
 export interface GardenEvent {
   id: string;
   title: string;
@@ -115,15 +101,6 @@ export const space = {
   tagline: 'A community garden collective on Alder Street',
   founded: '2019',
   memberCount: 148,
-  onlineCount: 12,
-  season: {
-    week: 50,
-    label: 'Early winter',
-    sunrise: '07:58',
-    sunset: '15:53',
-    frost: 'Hard frost likely tonight, −4°',
-    sow: ['Garlic (last call)', 'Broad beans under cloth', 'Microgreens indoors'],
-  },
 };
 
 // role: steward | organiser | member | new
@@ -134,13 +111,11 @@ export const members: Member[] = [
     handle: 'iris',
     pronouns: 'she/her',
     role: 'member',
-    plot: 7,
     joined: '2022-04-02',
     presence: 'online',
     status: 'In the polytunnel',
     bio: 'Sweet peas, stubborn tomatoes and a compost heap with opinions. I run the Saturday tea urn.',
     grows: ['Sweet peas', 'Tomatoes', 'Herbs'],
-    stats: { posts: 64, replies: 311, events: 4, swaps: 18 },
     look: { style: 1 },
   },
   {
@@ -149,13 +124,11 @@ export const members: Member[] = [
     handle: 'rosa',
     pronouns: 'she/her',
     role: 'steward',
-    plot: 1,
     joined: '2019-03-14',
     presence: 'online',
     status: 'Checking the frost cloth',
     bio: 'Co-founder. Ex-school-cook, current soil nerd. Ask me about no-dig beds or the time the council tried to pave us over.',
     grows: ['No-dig beds', 'Squash', 'Chillies'],
-    stats: { posts: 212, replies: 1408, events: 31, swaps: 47 },
     look: { style: 2, skin: '#b07850', hair: '#2b211c' },
   },
   {
@@ -164,13 +137,11 @@ export const members: Member[] = [
     handle: 'kofi',
     pronouns: 'he/him',
     role: 'organiser',
-    plot: 3,
     joined: '2019-06-01',
     presence: 'online',
     status: 'Shed duty',
     bio: 'Keeps the tool shed honest. Sharpening, oiling, and gently reminding people to return the loppers.',
     grows: ['Tools', 'Callaloo', 'Okra'],
-    stats: { posts: 98, replies: 520, events: 12, swaps: 9 },
     look: { style: 4, skin: '#5e3c28' },
   },
   {
@@ -179,13 +150,11 @@ export const members: Member[] = [
     handle: 'hana',
     pronouns: 'she/her',
     role: 'organiser',
-    plot: 11,
     joined: '2020-02-20',
     presence: 'away',
     status: 'Sorting seeds',
     bio: 'Seed librarian. Saving open-pollinated varieties one paper envelope at a time.',
     grows: ['Seed saving', 'Shiso', 'Beans'],
-    stats: { posts: 77, replies: 402, events: 9, swaps: 112 },
     look: { style: 5, skin: '#f3d2b8', hair: '#1d1d24' },
   },
   {
@@ -194,12 +163,10 @@ export const members: Member[] = [
     handle: 'theo',
     pronouns: 'he/him',
     role: 'member',
-    plot: 15,
     joined: '2021-05-09',
     presence: 'offline',
     bio: 'Beekeeper. Two hives, eighty thousand housemates.',
     grows: ['Bees', 'Phacelia', 'Lavender'],
-    stats: { posts: 41, replies: 133, events: 3, swaps: 6 },
     look: { style: 0, skin: '#e8b994', hair: '#b67a3d' },
   },
   {
@@ -208,13 +175,11 @@ export const members: Member[] = [
     handle: 'priya',
     pronouns: 'she/her',
     role: 'steward',
-    plot: 4,
     joined: '2019-09-30',
     presence: 'online',
     status: 'Budget spreadsheet',
     bio: 'Treasurer, grant writer, grower of improbable amounts of coriander.',
     grows: ['Coriander', 'Brassicas', 'Grants'],
-    stats: { posts: 58, replies: 289, events: 7, swaps: 14 },
     look: { style: 1, skin: '#d29b72', hair: '#2b211c' },
   },
   {
@@ -223,12 +188,10 @@ export const members: Member[] = [
     handle: 'ines',
     pronouns: 'she/her',
     role: 'member',
-    plot: 9,
     joined: '2023-03-11',
     presence: 'offline',
     bio: 'Illustrator. Draws the garden when she should be weeding it.',
     grows: ['Dahlias', 'Cut flowers'],
-    stats: { posts: 29, replies: 88, events: 1, swaps: 11 },
     look: { style: 3, skin: '#f3d2b8', hair: '#6b2f2a' },
   },
   {
@@ -237,13 +200,11 @@ export const members: Member[] = [
     handle: 'sam',
     pronouns: 'they/them',
     role: 'new',
-    plot: 22,
     joined: '2026-12-02',
     presence: 'online',
     status: 'Learning everything',
     bio: 'Just got plot 22! Total beginner, very enthusiastic, will water anything.',
     grows: ['Beginner'],
-    stats: { posts: 2, replies: 9, events: 0, swaps: 0 },
     look: { style: 0, skin: '#e8b994', hair: '#d9b37a' },
   },
   {
@@ -252,13 +213,11 @@ export const members: Member[] = [
     handle: 'lena',
     pronouns: 'she/her',
     role: 'organiser',
-    plot: 6,
     joined: '2020-07-18',
     presence: 'online',
     status: 'Potluck planning',
     bio: 'Events and gatherings. If there is a long table and soup, I probably organised it.',
     grows: ['Potatoes', 'Events', 'Soup'],
-    stats: { posts: 86, replies: 374, events: 26, swaps: 5 },
     look: { style: 2, skin: '#f3d2b8', hair: '#b67a3d' },
   },
   {
@@ -267,12 +226,10 @@ export const members: Member[] = [
     handle: 'marcus',
     pronouns: 'he/him',
     role: 'member',
-    plot: 18,
     joined: '2021-01-23',
     presence: 'away',
     bio: 'Compost crew lead. Hot composting at 65°C or bust.',
     grows: ['Compost', 'Leeks'],
-    stats: { posts: 37, replies: 160, events: 5, swaps: 3 },
     look: { style: 5, skin: '#8a5a3a', hair: '#1d1d24' },
   },
   {
@@ -281,12 +238,10 @@ export const members: Member[] = [
     handle: 'ada',
     pronouns: 'she/her',
     role: 'member',
-    plot: 12,
     joined: '2022-08-05',
     presence: 'offline',
     bio: 'Runs Little Sprouts, the Saturday kids club. Professional worm-finder.',
     grows: ['Kids club', 'Strawberries'],
-    stats: { posts: 33, replies: 97, events: 14, swaps: 2 },
     look: { style: 1, skin: '#f3d2b8', hair: '#d9b37a' },
   },
   {
@@ -295,13 +250,11 @@ export const members: Member[] = [
     handle: 'jun',
     pronouns: 'he/him',
     role: 'member',
-    plot: 20,
     joined: '2023-06-12',
     presence: 'online',
     status: 'Out with the camera',
     bio: 'Photographs the garden through the year. Grows chillies too hot for anyone.',
     grows: ['Photography', 'Chillies'],
-    stats: { posts: 51, replies: 120, events: 2, swaps: 4 },
     look: { style: 0, skin: '#e8b994', hair: '#1d1d24' },
   },
   {
@@ -310,12 +263,10 @@ export const members: Member[] = [
     handle: 'olu',
     pronouns: 'he/him',
     role: 'member',
-    plot: 16,
     joined: '2022-11-01',
     presence: 'offline',
     bio: 'Builds raised beds out of anything. Currently: old scaffold boards.',
     grows: ['Building', 'Peppers'],
-    stats: { posts: 19, replies: 64, events: 2, swaps: 7 },
     look: { style: 4, skin: '#5e3c28' },
   },
   {
@@ -324,12 +275,10 @@ export const members: Member[] = [
     handle: 'bea',
     pronouns: 'she/her',
     role: 'new',
-    plot: 23,
     joined: '2026-11-26',
     presence: 'offline',
     bio: 'Moved from Malmö in the autumn. Missing my allotment, glad to find this one.',
     grows: ['Rhubarb', 'Berries'],
-    stats: { posts: 1, replies: 4, events: 1, swaps: 0 },
     look: { style: 1, skin: '#f3d2b8', hair: '#d9b37a' },
   },
   {
@@ -338,12 +287,10 @@ export const members: Member[] = [
     handle: 'tomas',
     pronouns: 'he/him',
     role: 'member',
-    plot: 10,
     joined: '2021-04-17',
     presence: 'offline',
     bio: 'Fruit trees and grafting. Patient by necessity.',
     grows: ['Fruit trees', 'Grafting'],
-    stats: { posts: 22, replies: 71, events: 4, swaps: 9 },
     look: { style: 5, skin: '#d29b72', hair: '#4a3122' },
   },
   {
@@ -352,12 +299,10 @@ export const members: Member[] = [
     handle: 'noor',
     pronouns: 'she/her',
     role: 'member',
-    plot: 14,
     joined: '2024-02-08',
     presence: 'away',
     bio: 'Herbalist in training. Za’atar, sumac and a lot of mint in pots.',
     grows: ['Herbs', 'Mint'],
-    stats: { posts: 17, replies: 59, events: 2, swaps: 13 },
     look: { style: 3, skin: '#d29b72', hair: '#2b211c' },
   },
   {
@@ -366,12 +311,10 @@ export const members: Member[] = [
     handle: 'gus',
     pronouns: 'he/him',
     role: 'member',
-    plot: 2,
     joined: '2019-03-14',
     presence: 'offline',
     bio: 'Been growing leeks on this land since before it was a garden. Eighty-one and still the first one in.',
     grows: ['Leeks', 'Onions', 'Stories'],
-    stats: { posts: 12, replies: 230, events: 0, swaps: 21 },
     look: { style: 5, skin: '#f3d2b8', hair: '#9a9a9a' },
   },
 ];
@@ -556,6 +499,15 @@ export const posts: Post[] = [
 // replies form a tree through parentId (null = top level)
 export const replies: Reply[] = [
   {
+    id: 'r-tea',
+    postId: 'p6',
+    // Iris's own answer on Sam's post, one of the short ones `model.ts` adds.
+    parentId: 'p6-r4',
+    authorId: 'gus',
+    at: '2026-12-11T09:20',
+    body: 'Save me a cup. The first winter you mostly learn where the wind goes.',
+  },
+  {
     id: 'r1',
     postId: 'p1',
     parentId: null,
@@ -684,14 +636,7 @@ export const channels: Channel[] = [
   },
 ];
 
-export const dms = [
-  { id: 'dm-rosa', memberIds: ['rosa'], unread: 2 },
-  { id: 'dm-kofi', memberIds: ['kofi'], unread: 0 },
-  { id: 'dm-hana-lena', memberIds: ['hana', 'lena'], unread: 0 },
-  { id: 'dm-sam', memberIds: ['sam'], unread: 0 },
-];
-
-// messages: conversationId = channel id or dm id; replyTo quotes another message
+// messages: conversationId = channel id; replyTo quotes another message
 export const messages: Message[] = [
   {
     id: 'm1',
@@ -816,160 +761,7 @@ export const messages: Message[] = [
     reactions: [{ e: '➕', n: 3 }],
   },
   // DM with Rosa
-  {
-    id: 'd1',
-    conversationId: 'dm-rosa',
-    authorId: 'rosa',
-    at: '2026-12-10T20:14',
-    body: 'Hey, would you be up for co-hosting the solstice tea table with me? Lena’s got food covered.',
-  },
-  {
-    id: 'd2',
-    conversationId: 'dm-rosa',
-    authorId: 'iris',
-    at: '2026-12-10T20:40',
-    body: 'Yes! I can bring the big urn and the spiced apple thing again.',
-  },
-  {
-    id: 'd3',
-    conversationId: 'dm-rosa',
-    authorId: 'rosa',
-    at: '2026-12-10T20:41',
-    body: 'The spiced apple thing is the reason half of them come 😄',
-    reactions: [{ e: '🍎', n: 1 }],
-  },
-  {
-    id: 'd4',
-    conversationId: 'dm-rosa',
-    authorId: 'rosa',
-    at: '2026-12-11T09:58',
-    body: 'Here’s the layout Lena sketched — tea goes by the polytunnel door so it’s out of the wind.',
-    attachments: [{ kind: 'image', scene: 'potluck', seed: 2, alt: 'Sketch of the potluck table layout' }],
-  },
-  {
-    id: 'd5',
-    conversationId: 'dm-rosa',
-    authorId: 'rosa',
-    at: '2026-12-11T09:59',
-    body: 'Can you grab the lantern box from the shed loft on Sunday?',
-  },
 ];
-export const typing: Record<string, string[]> = { 'plot-swaps': ['kofi', 'ada'], 'dm-rosa': ['rosa'] };
-
-// notification kinds: reaction | reply | mention | event | join | poll | role
-export const notifications: Notification[] = [
-  {
-    id: 'n1',
-    kind: 'mention',
-    actorIds: ['rosa'],
-    at: '2026-12-11T10:02',
-    read: false,
-    text: 'mentioned you in',
-    target: '#plot-swaps',
-    snippet: '@Iris the cold frame lid would be perfect for the seedling bench…',
-    href: '#/chat/plot-swaps',
-  },
-  {
-    id: 'n2',
-    kind: 'reply',
-    actorIds: ['gus', 'noor', 'rosa'],
-    at: '2026-12-11T09:20',
-    read: false,
-    text: 'replied to your answer on',
-    target: 'Sam’s welcome post',
-    snippet: 'Gus: “The first winter you mostly learn where the wind goes.”',
-    href: '#/post/p6',
-  },
-  {
-    id: 'n3',
-    kind: 'reaction',
-    actorIds: ['lena', 'ada', 'kofi', 'bea', 'jun', 'hana', 'theo', 'priya'],
-    emoji: '💚',
-    at: '2026-12-11T08:15',
-    read: false,
-    text: 'reacted to your reply on',
-    target: 'Sam’s welcome post',
-    href: '#/post/p6',
-  },
-  {
-    id: 'n4',
-    kind: 'event',
-    actorIds: ['lena'],
-    at: '2026-12-11T07:30',
-    read: false,
-    text: 'Reminder:',
-    target: 'Wreath-making workshop is this Sunday',
-    snippet: 'You’re going · Sun 13 Dec, 10:30 · Polytunnel',
-    href: '#/event/e1',
-  },
-  {
-    id: 'n5',
-    kind: 'poll',
-    actorIds: ['hana'],
-    at: '2026-12-10T21:00',
-    read: true,
-    text: 'Your vote is leading in',
-    target: 'Seed library order for spring',
-    snippet: 'Cherokee Purple tomato · 36%',
-    href: '#/post/p3',
-  },
-  {
-    id: 'n6',
-    kind: 'join',
-    actorIds: ['bea', 'sam'],
-    at: '2026-12-09T12:00',
-    read: true,
-    text: 'joined Hollyhock Commons',
-    target: '',
-    snippet: 'Say hello — both are new to growing here.',
-    href: '#/members',
-  },
-  {
-    id: 'n7',
-    kind: 'reaction',
-    actorIds: ['rosa', 'priya'],
-    emoji: '🙏',
-    at: '2026-12-08T18:40',
-    read: true,
-    text: 'reacted to your post in',
-    target: '#harvest-share',
-    href: '#/chat/harvest-share',
-  },
-  {
-    id: 'n8',
-    kind: 'reply',
-    actorIds: ['tomas'],
-    at: '2026-12-08T09:11',
-    read: true,
-    text: 'replied in',
-    target: '#plot-swaps',
-    snippet: '“I’ll leave a fig cutting on the swap shelf for you.”',
-    href: '#/chat/plot-swaps',
-  },
-  {
-    id: 'n9',
-    kind: 'event',
-    actorIds: ['rosa'],
-    at: '2026-12-03T16:00',
-    read: true,
-    text: 'invited you to co-host',
-    target: 'Winter Solstice Potluck',
-    snippet: '',
-    href: '#/event/e4',
-  },
-  {
-    id: 'n10',
-    kind: 'role',
-    actorIds: ['priya'],
-    at: '2026-11-28T10:00',
-    read: true,
-    text: 'thanked you for',
-    target: 'running the tea urn at the harvest fair',
-    snippet: '“Raised £86 on tea alone.”',
-    href: '#/profile/priya',
-  },
-];
-
 // events: rsvp is MY answer; attendees by answer
 export const events: GardenEvent[] = [
   {

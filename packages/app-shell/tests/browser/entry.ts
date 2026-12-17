@@ -34,6 +34,7 @@ import {
 import { graphModuleFunctions, hostSourceBag } from '@shared/sources';
 import { createLayoutStore, type LayoutStore } from '@shared/stores/LayoutStore';
 import { createShellStore, type ShellStore } from '@shared/stores/ShellStore';
+import { readPage } from '@solid/components/assistant/pageLook';
 import { EdgeLanes } from '@solid/components/EdgeLanes';
 import { PanelHost } from '@solid/components/PanelHost';
 import PanelLane from '@solid/components/PanelLane';
@@ -2230,11 +2231,27 @@ function leaveGuardPath(): string {
   return window.location.pathname;
 }
 
+/** The assistant's reading of a page: `html` drawn in a page-sized box over a plain ground, and read. */
+async function pageLookProbe(html: string) {
+  const page = document.createElement('div');
+  page.style.cssText = 'position:fixed;inset:0;width:900px;height:700px;overflow:auto;background:#fff;color:#111';
+  page.innerHTML = html;
+  document.body.append(page);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  try {
+    const before = page.getAttribute('style');
+    return { ...readPage(page), restored: page.getAttribute('style') === before };
+  } finally {
+    page.remove();
+  }
+}
+
 (window as unknown as Record<string, unknown>).__harness = {
   creditsGateProbe,
   creditsProbeCredit,
   creditsProbeRefuse,
   creditsProbeAsked,
+  pageLookProbe,
   leaveGuardProbe,
   leaveGuardNavigate,
   leaveGuardBack,

@@ -1535,6 +1535,44 @@ const animatedIcons = (): Scenario => ({
 });
 
 /**
+ * A column that becomes a row and a grid that gains columns at a breakpoint, hover styles on both
+ * (a state re-reads every declaration), and a box with a corner each.
+ */
+const tiersTurn = (): Scenario => {
+  const box = (id: string): SchemaNode => ({
+    type: 'Column',
+    props: { id, width: '60px', height: '40px', bg: 'accent' },
+  });
+  return {
+    node: {
+      type: '$surface',
+      children: [
+        {
+          type: 'Column',
+          props: {
+            id: 'stack',
+            gap: '8px',
+            height: '200px',
+            ay: 'center',
+            hoverProps: { bg: 'surface-hover' },
+            mdUpProps: { direction: 'row', ax: 'end', ay: 'start' },
+          },
+          children: [box('a'), box('b')],
+        },
+        {
+          type: 'Grid',
+          props: { id: 'grid', columns: 1, gap: '8px', mdUpProps: { columns: 3 } },
+          children: [box('c'), box('d'), box('e')],
+        },
+        { type: 'Column', props: { id: 'leaf', width: '80px', height: '80px', bg: 'accent', r: '0 100% 0 0' } },
+        { type: 'Column', props: { id: 'sides', p: '10px', px: '20px' } },
+      ],
+    },
+    tables: {},
+  };
+};
+
+/**
  * The shape every call surface is: a square control, a name of unknown length, a square control.
  *
  * A row capped narrower than its contents want, which is what a pill measured to its own contents
@@ -2505,11 +2543,14 @@ const bundleInstallPrompt = (): Scenario => ({
         modulesNotInBuild: ['globe'],
         recordTypes: ['Species', 'Sighting'],
         needsSpace: true,
+        startsSpace: true,
         display: 'ours',
       },
+      installTo: 'space',
+      setInstallTo: () => {},
       spaceChoices: [
         { id: 'levels', name: 'Somerset Levels', avatar: '', chosen: true, done: false, here: true },
-        { id: 'garden', name: 'Garden Club', avatar: '', chosen: false, done: true, here: false },
+        { id: 'garden', name: 'Garden Club', avatar: '', chosen: false, done: true, here: false, kit: '' },
         { id: 'allotment', name: 'Allotment', avatar: '', chosen: false, done: false, here: false },
       ],
       toggleSpace: (id: string) => document.body.setAttribute('data-bundle-toggled', id),
@@ -2700,7 +2741,8 @@ const assistantTop = (): Scenario => ({
   },
 });
 
-const appRail = (): Scenario => {
+/** `extra` spaces beside the two, for a rail taller than its window. */
+const appRail = (extra = 0): Scenario => {
   const space = (id: string, name: string) =>
     railItem({
       id,
@@ -2743,7 +2785,11 @@ const appRail = (): Scenario => {
               id: 'spaces',
               label: 'Spaces',
               reorderable: true,
-              children: [space('s1', 'Garden'), space('s2', 'A space with a name long enough to truncate')],
+              children: [
+                space('s1', 'Garden'),
+                space('s2', 'A space with a name long enough to truncate'),
+                ...Array.from({ length: extra }, (_, i) => space(`x${i}`, `Extra ${i}`)),
+              ],
               after: [menu('Create a space', railItem({ icon: 'plus', label: 'Add a space' }))],
             }),
           ],
@@ -5521,7 +5567,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'settings:devices-enc-mismatch': devicesEncMismatch,
   'settings:devices-ended-holders': devicesEndedHolders,
   'tree:caret-end': treeCaretEnd,
-  'rail:app': appRail,
+  'rail:app': () => appRail(),
+  'rail:full': () => appRail(16),
   'assistant:top': assistantTop,
   'shell:settings': shellSettings,
   'shell:space-settings': spaceSettingsPanelScenario,
@@ -5540,7 +5587,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
     recordTypes: ['Survey'],
   }),
   'bundle:update-nothing-new': bundleUpdatePrompt({ capabilities: [], modules: [], recordTypes: [] }),
-  'bundle:already-installed': bundleUpdatePrompt(null, { version: '1.0.0', unchanged: true }),
+  'bundle:already-installed': bundleUpdatePrompt(null, { version: '1.0.0', unchanged: true, needsSpace: false }),
+  'bundle:installed-usable': bundleUpdatePrompt(null, { version: '1.0.0', unchanged: true }),
   'ds:slider-marks': sliderMarks,
   'security:self-firing-events': selfFiringEvents,
   'space:picture': spacePicture,
@@ -5583,6 +5631,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'graph:library': graphLibrary,
   'ds:gradient-buttons': gradientButtons,
   'ds:crowded-square-row': crowdedSquareRow,
+  'ds:tiers-turn': tiersTurn,
   'ds:pinned-page': pinnedPage(120),
   'ds:pinned-short': pinnedPage(20),
   'ds:pinned-empty': pinnedShortContent,

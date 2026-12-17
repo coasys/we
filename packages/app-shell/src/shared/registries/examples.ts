@@ -5,7 +5,7 @@
  * One loader for the library browser and the assistants alike, so opening the Examples shelf and
  * an assistant's `find_building_blocks` read the same module once between them.
  */
-import type { ExampleEntry, ExampleSummary } from '@we/schema-shared';
+import { type ExampleEntry, type ExampleSummary, withSampleDates } from '@we/schema-shared';
 
 import { servedAssets } from '../bundles/assets';
 import { loadSeedExamples, seedExamples } from './seedExamples.generated';
@@ -17,15 +17,16 @@ let loading: Promise<ExampleEntry[]> | undefined;
 /**
  * An example as it is drawn here: each file it refers to (`asset:sha256-…`) as the URL this
  * deployment serves it at, fetched when something draws it. Its tables stay, so whatever keeps a
- * piece of it can still put the bytes in (see `inlineAssets`).
+ * piece of it can still put the bytes in (see `inlineAssets`). Its sample's dates are worked out from
+ * today, so what is "coming up" in a sample always is.
  */
 export function servedExample(entry: ExampleEntry): ExampleEntry {
   const all = { ...entry.bundle.assets, ...entry.assets };
   return {
     ...entry,
-    parts: servedAssets(entry.parts, all),
+    parts: withSampleDates(servedAssets(entry.parts, all)),
     bundle: servedAssets(entry.bundle, all),
-    sample: servedAssets(entry.sample, all),
+    sample: withSampleDates(servedAssets(entry.sample, all)),
     ...(entry.screens ? { screens: servedAssets(entry.screens, all) } : {}),
   };
 }

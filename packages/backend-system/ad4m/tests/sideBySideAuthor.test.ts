@@ -76,6 +76,17 @@ describe('a side-by-side author, on the model layer', () => {
     expect(rows).toEqual([{ id: 'r3', author: 'did:a' }]);
   });
 
+  it('asks for the author it compares, on a read that names its fields', async () => {
+    const { model, seen } = fakeModel([{ id: 'r1', author: 'did:a' }]);
+    const where = { kind: 'reply', author: 'did:a' };
+    expect(await model.findAll('p', { where, properties: ['title'] })).toHaveLength(1);
+    await model.findAll('p', { where, properties: ['author', 'title'] });
+    expect(seen).toEqual([
+      { where: { kind: { eq: 'reply', author: 'did:a' } }, properties: ['title', 'author'] },
+      { where: { kind: { eq: 'reply', author: 'did:a' } }, properties: ['author', 'title'] },
+    ]);
+  });
+
   it('sends anything else as it came', async () => {
     const { model, seen } = fakeModel([{ id: 'r1', author: 'did:b' }]);
     const bare = { where: { author: 'did:a' } };

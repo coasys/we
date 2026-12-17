@@ -8,6 +8,7 @@ import type { DatasetStore } from './DatasetStore';
 import type { DeviceStore } from './DeviceStore';
 import type { EditorStore } from './EditorStore';
 import type { IdentityStore } from './IdentityStore';
+import type { InboxStore } from './InboxStore';
 import type { InterpretationStore } from './InterpretationStore';
 import type { LayoutStore } from './LayoutStore';
 import type { ModelAdminStore } from './ModelAdminStore';
@@ -80,6 +81,7 @@ export interface Stores extends RendererStores {
   presenceStore: PresenceStore;
   interpretationStore: InterpretationStore;
   bundleStore: BundleStore;
+  inboxStore: InboxStore;
   clockStore: ClockStore;
   workflowStore: WorkflowStore;
   identityStore: IdentityStore;

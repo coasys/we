@@ -65,6 +65,25 @@ export const pollsModule: ModuleDefinition = defineModule({
         label: 'Poll',
         description: 'A poll with its choices, the votes so far, and a vote of your own.',
         inputs: { block: { description: 'the Poll record to show' } },
+        example: {
+          inputs: {
+            block: {
+              id: 'example',
+              question: 'Where shall we hold the winter supper?',
+              options: ['The long hall', 'The yard, with a fire', 'Somebody’s kitchen'],
+              closed: true,
+            },
+          },
+          rows: {
+            votes: [0, 0, 0, 0, 0, 1, 1, 1, 2].map((choice, i) => ({
+              id: `example-${i}`,
+              pollId: 'example',
+              author: `example-${i}`,
+              createdAt: '2026-01-01T12:00:00.000Z',
+              option: ['The long hall', 'The yard, with a fire', 'Somebody’s kitchen'][choice],
+            })),
+          },
+        },
       },
       pollComposer: {
         node: pollComposer,

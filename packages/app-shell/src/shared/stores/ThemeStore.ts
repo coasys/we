@@ -215,11 +215,16 @@ export interface ThemeStore {
   /** Clear the scoped space theme without restoring the personal theme (used when entering a space with no default theme). */
   clearSpaceTheme: () => void;
   /**
-   * Make a theme — a copy of `sourceId` when given — in the agent's library or the space on screen,
+   * Make a theme — a copy of `source` when given, a theme here by its id or a look by its settings — in the agent's library or the space on screen,
    * and put it on screen. Resolves to its id, or empty when it could not be made. Editing it is the
    * editor's: what the host's naming dialog calls next.
    */
-  createTheme: (name: string, icon: string, sourceId?: string, destination?: 'personal' | 'space') => Promise<string>;
+  createTheme: (
+    name: string,
+    icon: string,
+    source?: string | { overrides: ThemeOverrides },
+    destination?: 'personal' | 'space',
+  ) => Promise<string>;
   /**
    * The naming dialog for a new theme or a fork of one, while it is open: the theme forked (empty for
    * a new one) and what the copy starts as. The host draws the dialog, as it draws the template one,
@@ -238,6 +243,12 @@ export interface ThemeStore {
    * bundle wrote. Resolves with the theme's id. Throws if the write fails. Wiring, not template API.
    */
   writeLibraryTheme: (theme: BundleTheme) => Promise<string>;
+  /**
+   * Give a space its own copy of a library theme, by dataset id, answering the copy's id — what the
+   * space and its templates then name. Host code only: a template asks for one to be used in its space
+   * through the bundle store.
+   */
+  copyThemeToSpace: (themeId: string, datasetId: string) => Promise<string>;
   /**
    * Copy a marketplace theme into the current space, so every member gets it — as opposed to
    * installing it for yourself. The counterpart to `templateStore.installToSpace`.
@@ -515,7 +526,16 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
   const { library, choice } = deps.parts;
   const { appearance, templateStore, appTheme } = deps;
   const { allThemes, builtInThemes, installedThemes, setInstalledThemes, spaceThemes, setSpaceThemes } = library;
-  const { themesLoaded, visibleThemeIds, setVisibleThemeIds, themeRecord, wroteTheme, forgetTheme, flow } = library;
+  const {
+    themesLoaded,
+    spaceThemesRead,
+    visibleThemeIds,
+    setVisibleThemeIds,
+    themeRecord,
+    wroteTheme,
+    forgetTheme,
+    flow,
+  } = library;
   const { currentThemeId, setCurrentThemeId, chosenDefaultThemeId, setDefaultTheme } = choice;
 
   /*
@@ -804,7 +824,7 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
 
   effect(() => {
     const theme = documentTheme();
-    if (!themesLoaded() && !canResolveTheme(documentThemeId())) return;
+    if (!(themesLoaded() && spaceThemesRead()) && !canResolveTheme(documentThemeId())) return;
     writeTheme(theme);
   });
 
@@ -1105,9 +1125,10 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
   async function createTheme(
     name: string,
     icon: string,
-    sourceId?: string,
+    from?: string | { overrides: ThemeOverrides },
     destination: 'personal' | 'space' = 'personal',
   ): Promise<string> {
+    const sourceId = typeof from === 'string' ? from : undefined;
     const source = sourceId ? allThemes().find((t) => t.id === sourceId) : null;
     const handle = destination === 'space' ? datasetStore.currentDataset()?.handle : datasetStore.rootDataset()?.handle;
     if (!handle) {
@@ -1124,6 +1145,9 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
         const base: ThemeOverrides = parseOverrides(source.overrides);
         if (source.origin === 'built-in' && sourceId) base.themeName = sourceId;
         initialOverrides = populateMissingOverrides(page, base);
+      } else if (from && typeof from === 'object') {
+        // A look from elsewhere says everything it means; what it leaves out is not this page's to fill.
+        initialOverrides = from.overrides;
       }
       const overridesJson = initialOverrides ? JSON.stringify(initialOverrides) : null;
 
@@ -1434,7 +1458,8 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
   const reportedMissingThemes = new Set<string>();
   effect(() => {
     if (!useTemplateTheme()) return;
-    if (!datasetStore.currentDataset()) return;
+    // Not before the space has said which themes it holds: entering it, its own theme is not missing.
+    if (!datasetStore.currentDataset() || !spaceThemesRead()) return;
     const themes = allThemes();
     if (!themes.length) return;
     const suggested = themeOfTemplate(templateStore.currentTemplate?.meta);

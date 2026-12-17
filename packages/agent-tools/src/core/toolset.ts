@@ -23,6 +23,7 @@
  * which fields, how a file is encoded, what a valid one is — and where it is made stays the host's.
  */
 import type { EntityManifestEntry } from '@we/backend-shared';
+import type { NameSources } from '@we/schema-shared';
 
 export interface AgentTool {
   name: string;
@@ -74,6 +75,11 @@ export interface ToolCall {
   args: unknown;
   /** The dataset's own models, which the record may name. See `TemplateToolsetOptions.models`. */
   models?: EntityManifestEntry[];
+  /**
+   * What the names of the space's own kinds, flows and operations mean: name to IRI. A template lists
+   * every name it uses at its IRI, filled in from these. Absent, only WE's own names are known.
+   */
+  names?: Partial<NameSources>;
   /**
    * Who a write will go out as — the agent's DID. Recorded in what is written, which is how the
    * app tells this agent's own change (applied on every device) from somebody else's (offered).

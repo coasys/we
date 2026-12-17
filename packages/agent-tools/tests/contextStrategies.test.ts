@@ -145,7 +145,7 @@ describe('the lookup strategy', () => {
     const prepared = lookupContext(chatSystemPreamble, schemaContext, { request: 'x', schema });
     const everything = prepared.resolveTool!(
       call('we_reference', {
-        sections: ['patterns', 'plugins', 'panels', 'storePatterns', 'modules', 'operations', 'viewSlots'],
+        sections: ['recipes', 'patterns', 'plugins', 'panels', 'storePatterns', 'modules', 'operations', 'viewSlots'],
       }),
     )!;
     for (const { title, text } of splitReference(schemaContext)) {
