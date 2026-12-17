@@ -104,6 +104,41 @@ export const MODEL_FIELD_TYPES = [
 ] as const;
 export type ModelFieldType = (typeof MODEL_FIELD_TYPES)[number];
 
+/** The arguments of `define_model` and `extend_model` that say what a kind holds. */
+const MODEL_MEMBERS = {
+  properties: {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        name: {
+          type: 'string',
+          description: `Not ${RECORD_BASE_FIELDS.join(', ')}: every record has those already (say "writer" or "creator" rather than "author").`,
+        },
+        type: {
+          type: 'string',
+          enum: MODEL_FIELD_TYPES.slice(0, -1),
+          description: 'paragraph is long text; link is a web address; select is one of `options`.',
+        },
+        required: { type: 'boolean' },
+        options: { type: 'array', items: { type: 'string' }, description: 'For a select.' },
+      },
+      required: ['name', 'type'],
+    },
+  },
+  links: {
+    type: 'array',
+    description:
+      'Links to other kinds: { name: "location", to: "LocationBlock" } for where a record is, ' +
+      '{ name: "photo", to: "ImageBlock" } for a picture, or a kind of this space. many for a list.',
+    items: {
+      type: 'object',
+      properties: { name: { type: 'string' }, to: { type: 'string' }, many: { type: 'boolean' } },
+      required: ['name', 'to'],
+    },
+  },
+};
+
 export interface ModelDefinition {
   name: string;
   description?: string;
@@ -123,8 +158,12 @@ export interface DataToolsetOptions {
    * `define_model` adds is there for the next call of the same conversation.
    */
   models?: EntityManifestEntry[] | (() => EntityManifestEntry[]);
+  /** The kinds the features on in the space bring (a Poll), read and written like WE's own. */
+  featureModels?: () => EntityManifestEntry[];
   /** Define a new kind of record in the space, answering its name. Absent: the tool is not offered. */
   defineModel?: (definition: ModelDefinition) => Promise<string>;
+  /** Add fields and links to a kind the space defined, answering its name. Absent: not offered. */
+  extendModel?: (definition: ModelDefinition) => Promise<string>;
   /**
    * The `ModelRun` this conversation is, where the host keeps one. What the tools create then
    * carries it as `generatedBy`, and what they change on a record that already existed is kept as an
@@ -244,7 +283,11 @@ function shown(value: unknown, relation: boolean): unknown {
 export function createDataToolset(options: DataToolsetOptions): SessionToolset {
   const { dataset } = options;
   const own = () => (typeof options.models === 'function' ? options.models() : (options.models ?? []));
-  const entries = () => [...coreEntries(), ...own()];
+  const features = () => {
+    const held = new Set([...coreEntries(), ...own()].map((e) => e.name));
+    return (options.featureModels?.() ?? []).filter((e) => !held.has(e.name));
+  };
+  const entries = () => [...coreEntries(), ...own(), ...features()];
   const entryOf = (name: string) => entries().find((e) => e.name === name);
 
   const unknownEntity = (name: string) =>
@@ -341,7 +384,7 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
       const lines = [`${name}${declared?.description ? ` — ${declared.description}` : ''}`];
       if (entry.interpretationHint) lines.push(entry.interpretationHint);
       for (const p of entry.properties) {
-        const options = declared?.properties[p.name]?.options;
+        const options = declared?.properties[p.name]?.options ?? p.options?.map((option) => option.value);
         lines.push(
           isRelation(p)
             ? `- ${p.name}: ${p.isCollection ? 'many' : 'one'} ${p.relatedEntity || 'record'}${p.ordered ? ', in order' : ''}${p.reverse ? ' (read from the other end)' : ''}`
@@ -353,7 +396,12 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     const root = await spaceRoot();
     const kinds = entries().map((e) => {
       const description = CORE_MANIFEST.entities[e.name]?.description;
-      return `- ${e.name}${description ? ` — ${description}` : own().some((m) => m.name === e.name) ? ' (this space’s own)' : ''}`;
+      const from = own().some((m) => m.name === e.name)
+        ? ' (this space’s own)'
+        : features().some((m) => m.name === e.name)
+          ? ' (from a feature that is on)'
+          : '';
+      return `- ${e.name}${description ? ` — ${description}` : from}`;
     });
     return {
       text: [
@@ -544,11 +592,11 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     }
   };
 
-  const defineModel = async (args: Record<string, unknown>): Promise<SessionAnswer> => {
-    const name = str(args.name);
-    if (!name || !/^[A-Z][A-Za-z0-9]*$/.test(name))
-      return { text: 'Error: `name` is the kind of record in PascalCase, e.g. "Sighting".' };
-    if (entryOf(name)) return { text: `Error: There is already a kind of record called ${name}.` };
+  /** The fields and links a definition names, or what is wrong with them. */
+  const membersOf = (
+    name: string,
+    args: Record<string, unknown>,
+  ): { definition: ModelDefinition; error?: undefined } | { error: string } => {
     const properties = Array.isArray(args.properties) ? args.properties : [];
     const fields = properties.flatMap((p) =>
       isObject(p) && str(p.name) && (MODEL_FIELD_TYPES as readonly string[]).includes(String(p.type))
@@ -564,31 +612,69 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     );
     if (fields.length !== properties.length)
       return {
-        text:
+        error:
           'Error: `properties` is a list of { name, type } with type one of ' +
           MODEL_FIELD_TYPES.slice(0, -1).join(', ') +
           '.',
       };
     const select = fields.find((f) => f.type === 'select' && !f.options?.length);
-    if (select) return { text: 'Error: ' + select.name + ' is a select: give its `options`.' };
+    if (select) return { error: 'Error: ' + select.name + ' is a select: give its `options`.' };
     const linkArgs = Array.isArray(args.links) ? args.links : [];
     const links = linkArgs.flatMap((l) =>
       isObject(l) && str(l.name) && str(l.to) ? [{ name: str(l.name)!, to: str(l.to)!, many: l.many === true }] : [],
     );
-    if (links.length !== linkArgs.length) return { text: 'Error: `links` is a list of { name, to, many? }.' };
+    if (links.length !== linkArgs.length) return { error: 'Error: `links` is a list of { name, to, many? }.' };
     const unknown = links.find((l) => l.to !== name && !entryOf(l.to));
-    if (unknown) return { text: unknownEntity(unknown.to) };
-    if (!fields.length && !links.length) return { text: 'Error: Give the kind at least one property or link.' };
-    const defined = await options.defineModel!({
-      name,
-      description: str(args.description),
-      properties: fields,
-      ...(links.length ? { links } : {}),
-    });
+    if (unknown) return { error: unknownEntity(unknown.to) };
+    if (!fields.length && !links.length) return { error: 'Error: Give the kind at least one property or link.' };
+    return {
+      definition: {
+        name,
+        description: str(args.description),
+        properties: fields,
+        ...(links.length ? { links } : {}),
+      },
+    };
+  };
+
+  const defineModel = async (args: Record<string, unknown>): Promise<SessionAnswer> => {
+    const name = str(args.name);
+    if (!name || !/^[A-Z][A-Za-z0-9]*$/.test(name))
+      return { text: 'Error: `name` is the kind of record in PascalCase, e.g. "Sighting".' };
+    if (entryOf(name))
+      return {
+        text:
+          `Error: There is already a kind of record called ${name}.` +
+          (options.extendModel && own().some((e) => e.name === name) ? ' Add to it with extend_model.' : ''),
+      };
+    const members = membersOf(name, args);
+    if (members.error !== undefined) return { text: members.error };
+    const defined = await options.defineModel!(members.definition);
     return {
       text: entryOf(defined)
         ? `Defined ${defined}. Records of it can be made now, and a template can query it.`
         : `Defined ${defined}. Records of it can be made once the space has taken it in.`,
+    };
+  };
+
+  const extendModel = async (args: Record<string, unknown>): Promise<SessionAnswer> => {
+    const name = str(args.name) ?? '';
+    if (!own().some((e) => e.name === name))
+      return {
+        text: entryOf(name)
+          ? `Error: ${name} is not one this space defined, so it cannot be added to. Define a kind of the space’s own that links to it.`
+          : unknownEntity(name),
+      };
+    const members = membersOf(name, args);
+    if (members.error !== undefined) return { text: members.error };
+    const { properties, links = [] } = members.definition;
+    try {
+      await options.extendModel!(members.definition);
+    } catch (error) {
+      return { text: `Error: ${name} was not changed: ${error instanceof Error ? error.message : String(error)}` };
+    }
+    return {
+      text: `Added to ${name}: ${[...properties, ...links].map((m) => m.name).join(', ')}. Records made before have nothing in them yet.`,
     };
   };
 
@@ -824,37 +910,7 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
               properties: {
                 name: { type: 'string', description: 'PascalCase, e.g. "Sighting".' },
                 description: { type: 'string' },
-                properties: {
-                  type: 'array',
-                  items: {
-                    type: 'object',
-                    properties: {
-                      name: {
-                        type: 'string',
-                        description: `Not ${RECORD_BASE_FIELDS.join(', ')}: every record has those already (say "writer" or "creator" rather than "author").`,
-                      },
-                      type: {
-                        type: 'string',
-                        enum: MODEL_FIELD_TYPES.slice(0, -1),
-                        description: 'paragraph is long text; link is a web address; select is one of `options`.',
-                      },
-                      required: { type: 'boolean' },
-                      options: { type: 'array', items: { type: 'string' }, description: 'For a select.' },
-                    },
-                    required: ['name', 'type'],
-                  },
-                },
-                links: {
-                  type: 'array',
-                  description:
-                    'Links to other kinds: { name: "location", to: "LocationBlock" } for where a record is, ' +
-                    '{ name: "photo", to: "ImageBlock" } for a picture, or a kind of this space. many for a list.',
-                  items: {
-                    type: 'object',
-                    properties: { name: { type: 'string' }, to: { type: 'string' }, many: { type: 'boolean' } },
-                    required: ['name', 'to'],
-                  },
-                },
+                ...MODEL_MEMBERS,
               },
               required: ['name', 'properties'],
             },
@@ -862,6 +918,28 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
             confirm: (args: Record<string, unknown>) =>
               `Add a new kind of record, ${typeof args.name === 'string' ? args.name : ''}, to this space for everyone in it?`,
             run: defineModel,
+          },
+        ]
+      : []),
+    ...(options.extendModel
+      ? [
+          {
+            name: 'extend_model',
+            description:
+              'Add fields or links to a kind of record this space defined, e.g. a photo, or a tick for staying ' +
+              'anonymous. Adding only: what is there cannot be renamed or removed. The person is asked first.',
+            parameters: {
+              type: 'object',
+              properties: {
+                name: { type: 'string', description: 'The kind, as describe_space lists it.' },
+                ...MODEL_MEMBERS,
+              },
+              required: ['name'],
+            },
+            writes: true,
+            confirm: (args: Record<string, unknown>) =>
+              `Add to what a ${typeof args.name === 'string' ? args.name : 'record'} holds, for everyone in this space?`,
+            run: extendModel,
           },
         ]
       : []),

@@ -260,6 +260,13 @@ function stepView(definition: WorkflowDefinition, name: string, labels: Workflow
 }
 
 /** A workflow as lanes, drawn: what `workflowLanes` answers, and the part of the editor's view that is lanes. */
+/** What entering each state takes, in words: what is said back to whoever wrote the definition. */
+export const stepNeeds = (definition: WorkflowDefinition): { state: string; needs: string[] }[] =>
+  definition.states.map(({ name }) => ({
+    state: name,
+    needs: stepView(definition, name, defaultLabels, new Set()).requires,
+  }));
+
 export interface LanesView {
   rule: WorkflowSequenceRule;
   /** The definition reads back as lanes, so it can be edited as lanes. */

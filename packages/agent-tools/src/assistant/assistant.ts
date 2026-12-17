@@ -128,7 +128,7 @@ export interface AssistantToolsetOptions {
  * held the whole build up; Undo takes a step back. A delete still asks, and so do the space's rules,
  * sharing it, and anything that speaks for the person (a vote).
  */
-const BUILDING = new Set([TEMPLATE_CREATE, 'define_model', THEME_CREATE, FLOW_SAVE]);
+const BUILDING = new Set([TEMPLATE_CREATE, 'define_model', 'extend_model', THEME_CREATE, FLOW_SAVE]);
 
 /** A toolset with the building tools' questions taken away. */
 function withoutBuildingQuestions(toolset: SessionToolset): SessionToolset {
@@ -143,7 +143,9 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
   const { may } = options;
   const toolsets: SessionToolset[] = [];
   if (options.data)
-    toolsets.push(createDataToolset({ ...options.data, ...(may.models ? {} : { defineModel: undefined }) }));
+    toolsets.push(
+      createDataToolset({ ...options.data, ...(may.models ? {} : { defineModel: undefined, extendModel: undefined }) }),
+    );
   // The space's own kinds, as they are at each call: one defined earlier in the reply is a kind a
   // template may query by the next.
   const models = options.data?.models;
@@ -316,7 +318,7 @@ export function assistantSystemPrompt(space: AssistantSpace | undefined, where: 
         ? `- Its look is the Theme record \`${space.themeRecordId}\` (\`theme_read\`, \`theme_update\`).`
         : '- Its look comes from a built-in theme. For a look of its own, make one with `theme_create`, then change it.',
       '- Its records: `describe_space` says what kinds there are; `find_records` and `read_record` read them; ' +
-        '`create_record` adds one; `define_model` adds a new kind. A kind can link to other kinds: to ' +
+        '`create_record` adds one; `define_model` adds a new kind, `extend_model` adds to one of this space’s. A kind can link to other kinds: to ' +
         '`LocationBlock` for where a record is (the globe places it there), to `ImageBlock` for a picture, or to ' +
         'one of its own kinds.',
       space.may.flows

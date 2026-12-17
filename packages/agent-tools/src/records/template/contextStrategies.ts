@@ -111,7 +111,7 @@ const SECTION_TOOLS: { name: string; summary: string; titles: string[] }[] = [
   {
     name: 'we_common_patterns',
     summary: 'Ready-made layout and form template recipes',
-    titles: ['Common Patterns (copy these shapes)'],
+    titles: ['Page Recipes (read these first)', 'Common Patterns (copy these shapes)'],
   },
   {
     name: 'we_design_props',
@@ -269,6 +269,7 @@ const LOOKUP_CORE_TITLES = [
 ];
 
 const LOOKUP_SECTIONS: Record<string, string> = {
+  recipes: 'Page Recipes (read these first)',
   patterns: 'Common Patterns (copy these shapes)',
   plugins: 'Component Plugin Registries',
   panels: 'Panels',
@@ -510,7 +511,9 @@ export function lookupContext(
 
 /** What each lookup section is for, in the words a list of topics shows. */
 const LOOKUP_SUMMARIES: Record<keyof typeof LOOKUP_SECTIONS, string> = {
-  patterns: 'Ready-made shapes to copy: empty states, modals, forms, bylines, page shells',
+  recipes:
+    'The shapes most pages are made of, whole and short: a list people add to, filter and count, sign up, decide',
+  patterns: 'More shapes to copy: empty states, modals, forms, bylines, page shells',
   plugins: 'The named plugins GraphView and the globe accept: seeds, expanders, layouts, layers',
   panels: 'Panels a template declares in meta.panels, and where they sit',
   storePatterns: 'Reading stores, calling actions, and querying and listing records',

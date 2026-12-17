@@ -90,6 +90,7 @@ import { createWorkflowWatches } from './stores/workflow/watches';
 import { createWorkflowStore } from './stores/WorkflowStore';
 import type { Toasts } from './toasts';
 import { wireHost } from './wireHost';
+import { stepNeeds } from './workflowViews';
 
 /** What a host hands the composition: its ports, and its one copy of each piece of host state. */
 export interface StoreCompositionDeps {
@@ -542,6 +543,12 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         const names = new Set(defined.map((entry) => entry.name));
         return [...defined, ...datasetStore.currentDatasetEntities().filter((entry) => !names.has(entry.name))];
       },
+      featureModels: () => {
+        const schemas = sessionStore.backendPorts()?.schemas;
+        if (!schemas) return [];
+        const here = new Set(spaceStore.activeModules());
+        return moduleRegistry.entityEntries(schemas, (moduleId) => here.has(moduleId));
+      },
       names: namesHere,
       templateRecordId: spaceTemplateRecordId,
       // The space's own theme, where its default is one kept in the space.
@@ -626,6 +633,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       : {}),
     operations,
     defineModel: (definition) => shapeStore.defineModel(definition),
+    extendModel: (definition) => shapeStore.extendModel(definition),
     may: (datasetId, action, record) => policyStore.may(datasetId, action, record),
     openRecordRef: (ref) => void spaceStore.openRecordRef(ref),
     createTheme: async ({ name, icon, from }) => {
@@ -687,6 +695,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         })),
       read: (name) => workflowStore.details()[name]?.definition ?? null,
       save: (definition, isNew) => workflowStore.save(definition, isNew),
+      needs: (definition) => stepNeeds(definition),
       remove: (name) => workflowStore.remove(name),
     },
     policy: {

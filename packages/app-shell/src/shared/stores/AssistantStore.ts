@@ -312,6 +312,8 @@ export interface AssistantSpaceContext {
   name: () => string;
   /** The space's models beside WE's: the ones it holds and the ones defined in it, as they are now. */
   models: () => EntityManifestEntry[];
+  /** The kinds of record the features on in the space bring, beside its own. */
+  featureModels?: () => EntityManifestEntry[];
   /** What the names of the space's kinds, flows and operations mean: name to IRI. Absent: WE's only. */
   names?: () => Partial<NameSources>;
   /** The record id of the space's own template, where it has one. */
@@ -355,6 +357,8 @@ export interface AssistantStoreDeps {
   operations: Pick<Operations, 'invoke'>;
   /** Define a new kind of record in the space — the wizard's own save. */
   defineModel: (definition: ModelDefinition) => Promise<string>;
+  /** Add fields and links to a kind the space defined — `extend_model`. */
+  extendModel?: (definition: ModelDefinition) => Promise<string>;
   /** What the space's rules let the person do, asked before each reply. */
   may: (datasetId: string, action: string, record?: Record<string, unknown> | null) => Promise<boolean>;
   /** Open a record reference — `navigation.openRecordRef`. */
@@ -411,6 +415,8 @@ export interface AssistantFlows {
   list(): FlowSummary[];
   read(name: string): WorkflowDefinition | null;
   save(definition: WorkflowDefinition, isNew: boolean): Promise<unknown>;
+  /** What entering each state takes, in words. */
+  needs(definition: WorkflowDefinition): { state: string; needs: string[] }[];
   remove(name: string): Promise<void>;
 }
 
@@ -990,6 +996,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     const flowHost = flows && {
       list: () => Promise.resolve(untrack(() => flows.list())),
       read: (name: string) => Promise.resolve(untrack(() => flows.read(name))),
+      needs: (definition: WorkflowDefinition) => untrack(() => flows.needs(definition)),
       save: async (definition: WorkflowDefinition, isNew: boolean) => {
         const before = isNew ? null : untrack(() => flows.read(definition.name));
         await flows.save(definition, isNew);
@@ -1046,7 +1053,8 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
                 dataset: ds.handle,
                 // Asked at each call: a kind `define_model` adds is one the next call can use.
                 models: modelsNow,
-                defineModel: whileHere({ defineModel: deps.defineModel }, away).defineModel,
+                ...whileHere({ defineModel: deps.defineModel, extendModel: deps.extendModel }, away),
+                ...(space.featureModels ? { featureModels: () => untrack(space.featureModels!) } : {}),
                 // The run that marks what the reply makes is kept with the conversation: only in the space.
                 ...(personalChat ? {} : { run: started.run }),
                 invoker: me,

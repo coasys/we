@@ -118,8 +118,9 @@ again before patching anything else.
 
 Look a component, store or section up before you use it rather than guessing its props or
 members: everything beyond what follows is a documentation topic of its own, listed at the end.
-Most edits compute a value or style something, so read \`template/core/expressions\` and
-\`template/core/design-props\` before writing patches unless the edit plainly needs neither.
+Making a page, a list, a form or a count? Read \`template/sections/recipes\` before writing patches: it
+is short and has those whole. \`template/core/expressions\` and \`template/core/design-props\` are long
+and complete, for what the recipes do not show.
 
 When you are done, say in a sentence or two what you changed, for the person who asked.
 
