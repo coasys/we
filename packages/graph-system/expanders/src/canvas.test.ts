@@ -2365,11 +2365,23 @@ describe('a canvas that groups what each call found', () => {
       found('atZero', 'Linked at zero'),
       { ...found('withX', 'Made by a call, has an x field'), x: 7 },
       { id: 'withOrigin', title: 'Made by hand, has an origin field', origin: 'another' },
+      // A record's own fields named like the marks are not the marks.
+      { id: 'ownsExtracted', title: 'Made by hand, has the mark as a field', canvasExtracted: true },
+      { ...found('ownsPlaced', 'Made by a call, has the mark as a field'), canvasPlaced: true },
     );
 
-    const { nodes } = await feed(rows, { group: undefined, hideWhere: unplacedFromACall });
+    // A model that declares every one of those names, so each reaches the card's data as a field.
+    const { context: ctx } = context(rows as never);
+    const owned = ['title', 'origin', 'x', 'canvasExtracted', 'canvasPlaced'];
+    ctx.models = () =>
+      SHAPES.map((shape) =>
+        shape.name === 'TaskBlock'
+          ? { ...shape, properties: owned.map((name) => ({ name, type: name === 'title' ? 'string' : 'any' })) }
+          : shape,
+      ) as EntityShape[];
+    const { nodes } = await canvasSeed().seed({ ...options, group: undefined, hideWhere: unplacedFromACall }, ctx);
 
-    expect(ids(nodes)).toEqual(['atZero', 'byHand', 'withOrigin'].map(task));
+    expect(ids(nodes)).toEqual(['atZero', 'byHand', 'ownsExtracted', 'withOrigin'].map(task));
   });
 
   it('groups only the records both the clause and its own ids name', async () => {

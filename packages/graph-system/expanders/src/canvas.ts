@@ -943,8 +943,11 @@ export function canvasSeed(): SeedSource {
         at?: Placed,
       ): Record<string, GraphValue> => {
         const typeColor = typeColors.get(entity);
+        // The two marks below are the canvas's alone: a record's own fields of those names are dropped,
+        // so a mark is only ever what the relation or a placement said.
+        const { canvasExtracted: _extracted, canvasPlaced: _placed, ...own } = node.data ?? {};
         return {
-          ...node.data,
+          ...own,
           // Before the canvas's own fields: a count is the record's, and nothing a placement
           // carries is named like one, so the order is only a statement of which layer owns what.
           ...countsOf(row),
