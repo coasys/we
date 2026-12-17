@@ -45,6 +45,8 @@ bundles/examples/hollyhock.example.json
 bundles/examples/shared-ground.example.json
 bundles/examples/arkhive.example.json
 bundles/examples/everyday.example.json
+bundles/examples/larch.example.json
+bundles/examples/slackwater.example.json
 # The examples' larger files, which the same build writes beside them by hash.
 bundles/assets/
 
