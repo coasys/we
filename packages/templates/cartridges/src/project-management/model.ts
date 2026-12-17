@@ -50,6 +50,22 @@ const RELATIONS: Array<[member: string, predicate: string, hint: string]> = [
   ['blocks', 'soa://rel_blocks', 'The nodes that cannot be true while this one is not.'],
 ];
 
+/**
+ * Who has a piece of work or carries a goal: members of the space, by DID, one person each.
+ *
+ * A relation to agents rather than a string. The same DID bag `WeNode.participants` and `mentions` are
+ * (`target: ''`, not polymorphic: the value is an agent, not a record), so a person is named once
+ * however their name is spelled, a rename follows them everywhere, and a filter lists a member once
+ * rather than every distinct string anybody typed. A bot is never one of them: the views list members
+ * whose profile does not say `kind: 'bot'`. A name the model staged is turned into a member's DID by
+ * the host when a person keeps the suggestion (`@we/app-shell`, `interpretation/agentRelations.ts`),
+ * which is why the hint asks for names and not DIDs.
+ */
+const PEOPLE_HINT =
+  'The people who have it, one entry per person, as the transcript names them ("Alice"; the first name is enough). You are not given the members\' DIDs: when the suggestion is kept, the host matches each name to exactly one human member of the space and drops a name that matches nobody or more than one. Many entries only when two people share it. Never a group ("everyone", "all"), and never a bot. Leave empty when nobody was named.';
+
+const PEOPLE = { target: '', cardinality: 'many' as const, polymorphic: false, interpretationHint: PEOPLE_HINT };
+
 export const stateOfAffairShape = shape('StateOfAffair', {
   label: 'Goal',
   icon: 'flag',
@@ -102,11 +118,6 @@ export const stateOfAffairShape = shape('StateOfAffair', {
       predicate: 'soa://priority',
       interpretationHint: 'Leave empty. The team sets it by hand; a bigger number is more important.',
     },
-    assignee: {
-      type: 'string',
-      predicate: 'soa://assignee',
-      interpretationHint: 'Who carries this node, as the transcript names them. Empty when nobody does.',
-    },
     tags: {
       type: 'string',
       predicate: 'soa://tags',
@@ -119,6 +130,8 @@ export const stateOfAffairShape = shape('StateOfAffair', {
     },
   },
   relations: {
+    // Who carries this node. SoA v1's `soa://assignee`, now many-valued and a member's DID.
+    assignees: { ...PEOPLE, predicate: 'soa://assignee' },
     // The tree: containment, the relation the Knowledge tree and the canvas follow. A child is a
     // smaller node or a work item.
     children: {
@@ -145,7 +158,7 @@ export const workItemShape = shape('WorkItem', {
     'One piece of work under a goal. It moves across the Work flow and can link to an issue or pull request on any host.',
   hint: 'A piece of work the speakers say needs doing and is not done yet: "we need to…", "I will…", "someone should…". Small enough for one person to take on in about a day or a few. A goal the team wants to reach is a goal, not a work item.',
   title: 'title',
-  summary: 'owner',
+  summary: 'description',
   extractable: true,
   properties: {
     title: {
@@ -175,10 +188,6 @@ export const workItemShape = shape('WorkItem', {
       options: [...SIZES],
       interpretationHint: '"S" is under a day, "M" is a few days, "L" is a week or more. Empty when not said.',
     },
-    owner: {
-      type: 'string',
-      interpretationHint: 'Who took it on, as the transcript names them. Empty when nobody did.',
-    },
     due: {
       type: 'string',
       control: 'date',
@@ -190,6 +199,9 @@ export const workItemShape = shape('WorkItem', {
       interpretationHint:
         'The full address of the issue or pull request, on any host, when the speakers give one. Empty otherwise.',
     },
+  },
+  relations: {
+    owners: PEOPLE,
   },
 });
 

@@ -71,6 +71,7 @@ import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStor
 import { createPresenceStore } from './stores/PresenceStore';
 import { createProfileStore } from './stores/ProfileStore';
 import { createHostPrompts } from './stores/prompts';
+import { entityNamed, operationRunner } from './stores/records/context';
 import { createRecordStore } from './stores/RecordStore';
 import { createRouteStore } from './stores/RouteStore';
 import { createRuntimeStore } from './stores/RuntimeStore';
@@ -706,6 +707,33 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     sessionStore,
     datasetStore,
     profileStore,
+    // Who a name the model staged for a relation of members is: the members of the space on screen, and
+    // the relations its models declare as holding agents. See `interpretation/agentRelations.ts`.
+    agentRelations: {
+      people: () =>
+        spaceStore.members().map((m) => ({ did: m.did, name: m.name, firstName: m.firstName, kind: m.kind })),
+      entities: () => [
+        ...manifestEntries(CORE_MANIFEST),
+        ...shapeStore
+          .spaceDefined()
+          .flatMap((shape) => (shape.manifest ? manifestEntries(shape.manifest, { parents: CORE_MANIFEST }) : [])),
+        ...datasetStore.currentDatasetEntities(),
+      ],
+      // The write the picker makes (`record.update` → `core.editRecord`): the list it holds, and these.
+      add: async (dataset, entity, id, relation, dids) => {
+        const record = (await entityNamed(entity, dataset).findOne(dataset, { where: { id } } as never)) as Record<
+          string,
+          unknown
+        > | null;
+        if (!record) throw new Error(`${entity} ${id} is gone: its people were not written.`);
+        const held = Array.isArray(record[relation]) ? (record[relation] as string[]) : [];
+        await operationRunner(operations)(
+          'core.editRecord',
+          { entity, id, fields: { [relation]: [...new Set([...held, ...dids])] } },
+          dataset,
+        );
+      },
+    },
     parts: { extraction: spaceParts.extraction },
     platform,
   });

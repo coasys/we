@@ -206,6 +206,27 @@ What a pass cannot do yet is shared by every relation, not special to this one:
 Those are executor capabilities: classes a pass can reference without creating, relation replacement
 staged as a suggestion, and context described as a query. They are not workarounds to build here.
 
+## When a relation holds people
+
+A relation declared `target: ''` with `polymorphic: false` holds **agents**: member DIDs, the bag
+`WeNode.participants` and `mentions` are, and what a bundle's `owners` and `assignees` use. The runner and
+`record.update` write it as a list of ids, like any relation.
+
+- **Setting it by hand.** `agentRelationPicker` in `@we/template-kit` is the menu for it: the space's human
+  members once each from `identity.memberDids` and `identity.profiles`, a bot (`kind: 'bot'`) left out, the viewer
+  marked "(you)", and `record.update` writing the whole list. A member who left and still holds the record stays in
+  the menu, ticked, so they can be removed.
+- **Setting it by conversation.** The interpretation request carries `{ speaker, text }` turns and no roster, so
+  the model can only stage the name it heard, and a name stored where a DID belongs reads back as nobody. The host
+  resolves it when a person keeps the suggestion (`@we/app-shell`, `interpretation/agentRelations.ts`): the whole
+  name or the first name of exactly one human member, ignoring case. A bot, no match and an ambiguous match are
+  dropped, never guessed, and the staged names are rejected before the DIDs are written. Keeping one relation of
+  a _new_ record on its own writes nobody (the record does not exist yet), and the adapter shows one value of a
+  many-valued relation in a suggestion.
+- **What handing the model the roster would need.** A field on the executor's one-shot request for the members
+  (the ad4m repo), and the adapter filling it from `identity.profiles`. It also puts every DID into every prompt,
+  and a model that miscopies one writes a stranger, which the exact match here cannot.
+
 ## Worked examples
 
 | Connection                           | Tier                              | Why                                                                                       |

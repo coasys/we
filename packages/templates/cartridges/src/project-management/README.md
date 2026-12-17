@@ -26,12 +26,40 @@ type can carry, read by the sidebar, the shape page, pickers and kind labels thr
 - **StateOfAffair** (shown as "Goal") is the goal node. Its fields are `title`, `modality` (kept in the data,
   default `intention`, never shown or asked for by a view; the AI extraction writes `intention` for goals),
   `description` (SoA v1's
-  `outcome`), `status`, `confidence`, `priority`, `assignee`, `tags` and `source`, on the `soa://` predicates
-  v1 used. The tree is the existing containment relation (`children`, predicate `we://child`, read backwards as
+  `outcome`), `status`, `confidence`, `priority`, `tags` and `source`, on the `soa://` predicates
+  v1 used, and `assignees`, a many-valued relation to members of the space (see Who has it) under
+  `soa://assignee`. The tree is the existing containment relation (`children`, predicate `we://child`, read backwards as
   `partOf`), ordered and many-valued, so there is no `rel_parent`.
 - **WorkItem** (shown as "Work item") is `title`, `description`, `priority` (urgent, high, medium, low), `rank` (a number, so the
-  backlog orders numerically), `size` (S, M, L), `owner`, `due` and `link`. It sits under a StateOfAffair, in
+  backlog orders numerically), `size` (S, M, L), `due` and `link`, and `owners` (see Who has it). It sits under a StateOfAffair, in
   its `children`.
+
+## Who has it
+
+`WorkItem.owners` and `StateOfAffair.assignees` refer to **members of the space**, by DID: many-valued, so a
+shared item has two people, and never free text. They are the DID bag `WeNode.participants` and `mentions`
+are (`target: ''`, not polymorphic), and a value is the DID `identity.memberDids` lists for the person.
+
+- A filter lists the space's human members once each, by profile name (`identity.memberDids` is one DID per
+  person however many devices they have; a member whose profile has not arrived is left out of the list until it
+  does). A card, the work item page and the goal page draw each owner's name, or "Someone" when no profile has
+  arrived, never a DID.
+- **A bot is never listed or drawn as an owner.** A bot is an agent whose profile says `kind: 'bot'` (the same
+  word the Feed reads for its bot authors).
+- **Setting them.** The work item page's Owner field and the goal page's Carried by field each carry a menu
+  (`agentRelationPicker` in `@we/template-kit`): the space's human members once each, "(you)" on the viewer,
+  no bot, a tick on whoever has it, and a search box. Pressing a member adds or removes their DID with
+  `record.update`, which writes the whole list. A person who has left the space and still holds the item stays
+  in the menu, ticked, so they can be taken off.
+- **Interpretation.** The AI is asked for the name as the transcript gives it ("Alice"; a first name is
+  enough), never a group or a bot, and nothing when nobody was named. It is not handed the members' DIDs (the
+  executor takes `{ speaker, text }` turns and nothing else), so the host resolves the names when a person
+  keeps the suggestion (`@we/app-shell`, `interpretation/agentRelations.ts`): a name is the whole name or the
+  first name of exactly one human member, ignoring case. A bot, a name nobody has and a name two members share
+  are dropped, and the DIDs of the rest are written in place of the staged names.
+- Why not the `Involvement` records: a bundle cannot ship `InvolvementType` kinds (only a starter's records
+  do), interpretation writes the fields and relations of a record and cannot propose an `Involvement`, and the
+  board and backlog filters would need a second query and a join per card.
 
 ## Flow
 
