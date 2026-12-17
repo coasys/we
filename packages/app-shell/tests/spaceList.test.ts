@@ -316,7 +316,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       undefined,
       undefined,
       undefined,
-      'blank',
+      ['blank'],
     );
     // Not on screen yet, so read once: what the space opens with is what that read found.
     expect(spaces.members.mySpaces().find((space) => space.uuid === id)?.defaultTemplateId).toBe('blank-slate-copy');

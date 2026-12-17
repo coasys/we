@@ -5,6 +5,10 @@ builds it in with `seeds/coasys.seed.json`; anybody can install `bundles/coasys.
 file in Settings. That file is a build output, not checked in: `pnpm build` (or the command below)
 writes it.
 
+The bundle's id is `coasys`, but as a Social DNA it is named **Discussions**: that is the name the
+create dialog, Space settings › Vocabulary, the tree and the interpretation groups show. The app,
+its brand and its themes stay Coasys.
+
 | File                                    | What it is                                                                                                                   |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `index.ts`                              | The cartridge: what it brings, the modules it needs, how it shows spaces                                                     |
@@ -97,13 +101,61 @@ click still goes to the page in the main view, and both ask the same mapping (`R
 `space/tree.ts`). Rows that go nowhere, such as a template or a theme being worn, do not drag out.
 
 Calls, channels and boards are places, never cards on a canvas, and the space's canvas does not draw
-them. A call's page holds the stage, with Transcript and Interpretation drawers and a Canvas button
-that goes to `?canvas=call`. That canvas is the call: what was found in it is drawn as cards placed
-under the call record, and it is drawn only while `modules.call.callRecordId` is set, so leaving the
-call leaves nothing behind. On it the people in the call show as pointers (`we-live-cursor` with a
-`badge`), and the floating call window stays over it until you hide it.
+them. A call's page holds one main view and up to two side panes. The main view is the call's media (the stage:
+everyone's video and the call controls) or its canvas, one at a time, never both; the Transcript is on its left
+and the Interpretation on its right, whichever main view shows. The main view is the address's `view`
+parameter (`?view=media` or `?view=canvas`): one button in the bar ("Show canvas" / "Show call") and the
+Canvas row under the call in the tree (`callpart|<id>|canvas`, lit while the canvas shows) swap it, and nothing
+else holds that state. Only somebody in the call has media, so for a call nobody here is in, live or ended,
+the main view is the canvas and the switch is not drawn (a plainer choice than a disabled button that could
+only say why); in the call, with no `view` given, the media shows first. With the canvas up the page does not
+place the stage, so the call's own floating, dockable stage (with its mute and leave) is up in its corner and you still
+see people; switching back puts the stage in the page's middle and the floating one closes, never two copies. The
+floating stage follows what the page draws (the `call.stage` part's `whileShown`), not the address. The side panes are switches too: the bar's
+Transcript and Interpretation buttons (`aria-pressed`) and the tree's rows (`callpart|<id>|<part>`, lit while
+their pane is on) turn the pane on and off on that page. Which are on is the `panes` parameter of the address
+(`?panes=transcript,interpretation`, in that order; `none` for neither), and the last choice is kept on the
+device for a call opened without one. With none given, the Interpretation is on, and the Transcript too while
+the call is live. The tree reads the address only, so a choice kept on the device but not in the address is
+not lit there until the page writes it. The side panes keep a width of their own (a handle on the edge; kept
+on the device) and the main view takes the rest. Each open column has a floor (the main view 340px, a side
+pane 280px) and the page is a row only where the open columns' floors fit in its own width; otherwise, and on
+a phone, the side panes stack under the main view, each 480px tall, and the page scrolls; they have no resize
+handles. A pane's heading stays on one line.
 
-Which canvas is shown is the `canvas` parameter on the address: `space`, `call`, or the id of a made
+The tree starts closed: every row (the space's own in Knowledge, a card, Calls, a call, a bundle, a class)
+is open only when its value is in `local.openRows`, which starts empty. The section titles (Knowledge,
+Space, Social DNA, Look) are not rows and always show their first rows. Opening a row writes the list to
+the device under `we-local:<did>:coasys.tree.open`, so the tree is as the signed-in person left it, and
+another account on the same device starts closed. Pressing a call row opens that call's row too, as it
+opens the call's page. There is no second list of rows closed, and the pane rows under a call are
+switches, not folds, so a pane is turned on or off whether or not the call's row is open.
+
+The canvas is the call's, so a call that has ended has one too: what was found in it is drawn as cards
+placed under the call record. Finds that nobody has placed yet are drawn on it too, in rows below the placed
+cards (the graph's `manual` layout with `unplacedBelow`, a view-level layout that writes nothing, so every
+person sees the same spots), as suggestions in the pending styling, with the Interpretation pane beside the
+canvas to accept or reject them: an accepted card turns from a suggestion to an agreed one where it is, and a
+rejected one goes. The space's canvas is unchanged and still puts them in its "Not placed yet" tray. On the
+call's canvas the people in the call show as pointers (`we-live-cursor` with a `badge`), and the floating
+call window stays over it until you hide it.
+
+The canvas of a call is headed "Canvas", with its shapes filter, undo and redo and Link all to space canvas.
+A made canvas's bar says its title, and the space's own says "Space canvas" with a "root" badge, the wording
+its row in the tree uses.
+
+A card, a selection, or the whole call canvas (Link all to space canvas) can be linked to the
+space's canvas: a placement is added there at the next free spot (`linkToSpaceCanvas`; Link all hands the
+write the call, `linkCallToSpaceCanvas`, which reads the whole call), the call's canvas keeps its own, and
+a record already on the space's canvas stays where it is. A record that is still an unaccepted suggestion
+is never linked: the write checks that when it runs, in the space the canvas belongs to, and the toast says
+how many wait for review. A record deleted since it was selected is neither linked nor counted, and a space with
+no canvas gets a toast saying so.
+
+Records filed in the space by an interpretation need no placement to show in the tree: the Knowledge
+tree draws them (`knowledgeFiled`) as well as the cards placed on the space's canvas.
+
+Which canvas the canvas page shows is the `canvas` parameter on the address: `space`, or the id of a made
 canvas (a `CollectionBlock` of kind `canvas`, listed under Knowledge in the tree). Cards are written to
 the canvas the address names, so where a card was found does not say which canvas it is on: a delete in
 the inspector forgets the undo of the canvas the card was opened from (`cardOn`, or the made canvas

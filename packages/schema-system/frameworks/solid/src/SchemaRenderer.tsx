@@ -23,6 +23,7 @@ import {
   isUndefinedWeElement,
   LOADING,
   localPersistKey,
+  localPersistScope,
   localSyncSpec,
   localWriteMirror,
   markReactive,
@@ -1045,7 +1046,10 @@ function RenderNode(
       // wins over `initial` on mount; writes go through the setter; $resetLocal
       // clears the stored copy (see meta.reset below). Files and functions have
       // no JSON form and are ignored.
-      const persistKey = localPersistKey(field);
+      // The key is the signed-in agent's own (`we-local:<did>:<key>`): two accounts on one device
+      // do not share what a field remembers. Read once at mount, as the stored value is.
+      const persistScope = untrack(() => localPersistScope(stores as Record<string, unknown>));
+      const persistKey = localPersistKey(field, persistScope);
 
       // URL mirroring: view state (content type, sort, filters) syncs with a query
       // parameter through the host's $routeParams binding, so a shared link
@@ -1058,6 +1062,7 @@ function RenderNode(
       const initialValue = resolveLocalInitial(field, atMount, {
         routeParams,
         storage: persistKey ? localStorage : undefined,
+        scope: persistScope,
       });
 
       const [get, set] = createSignal<unknown>(initialValue);
@@ -1070,7 +1075,7 @@ function RenderNode(
         persistKey || (syncSpec && routeParams)
           ? (v) => {
               baseSetter(v);
-              const mirror = localWriteMirror(field, v, declaredInitial);
+              const mirror = localWriteMirror(field, v, declaredInitial, persistScope);
               if (mirror.store) {
                 try {
                   localStorage.setItem(mirror.store.key, mirror.store.json);
@@ -1102,6 +1107,7 @@ function RenderNode(
             resolveLocalInitial(field, declaredInitial, {
               routeParams,
               storage: persistKey ? localStorage : undefined,
+              scope: persistScope,
             }),
           );
         });

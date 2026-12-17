@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -520,6 +520,7 @@
         "href": { "type": "string" },
         "label": { "type": "string" },
         "loading": { "type": "boolean" },
+        "pressed": { "type": "boolean" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
         "square": { "type": "boolean" },
         "text": { "type": "string" },
@@ -1141,6 +1142,7 @@
         "label": { "type": "string" },
         "level": { "type": "number" },
         "open": { "type": "boolean" },
+        "pressed": { "type": "boolean" },
         "scope": { "type": "boolean" },
         "selected": { "type": "boolean" },
         "tabStop": { "type": "boolean" },

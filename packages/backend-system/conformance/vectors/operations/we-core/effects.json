@@ -2260,13 +2260,17 @@
       "id": "effects.core-placeCards",
       "note": "WE’s core.placeCards",
       "operation": {
-        "description": "Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed.",
+        "description": "Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed. With onlyNew a card already placed is left alone. Answers { added }: how many cards had no placement and were given one.",
         "params": {
           "canvas": { "type": "string", "required": true, "description": "The canvas." },
           "cards": {
             "type": "list",
             "required": true,
             "description": "Each { node, nodeType, x, y }: the record, its entity, and where it now sits."
+          },
+          "onlyNew": {
+            "type": "boolean",
+            "description": "Leave a card the canvas already draws where it is, rather than moving it: add the missing ones."
           }
         },
         "steps": [
@@ -2303,7 +2307,8 @@
                         }
                       }
                     ]
-                  }
+                  },
+                  "when": { "$": "!onlyNew" }
                 },
                 {
                   "update": {
@@ -2314,7 +2319,7 @@
                     "fields": { "x": { "$": "card.x" }, "y": { "$": "card.y" } }
                   },
                   "when": {
-                    "$": "first(sortBy(sortBy(all.filter(p, p.node == card.node).filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))"
+                    "$": "!onlyNew && first(sortBy(sortBy(all.filter(p, p.node == card.node).filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))"
                   }
                 },
                 {
@@ -2336,7 +2341,12 @@
               ]
             }
           }
-        ]
+        ],
+        "returns": {
+          "added": {
+            "$": "count(cards.filter(c, !first(sortBy(sortBy(all.filter(p, p.node == c.node).filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))))"
+          }
+        }
       },
       "summary": {
         "entities": { "CollectionBlock": ["add:children"], "Placement": ["create", "deleteDuplicate", "edit"] },
@@ -2866,12 +2876,16 @@
       "id": "effects.core-setCollectionInterpretation",
       "note": "WE’s core.setCollectionInterpretation",
       "operation": {
-        "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
+        "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model, or several at once, in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
         "params": {
           "collection": { "type": "string", "required": true, "description": "The collection." },
           "autoExtract": { "type": "boolean", "description": "Interpreted as it grows, or not; absent leaves it." },
           "entity": { "type": "string", "description": "A model to add or remove; absent leaves the list." },
-          "on": { "type": "boolean", "description": "Whether the model is wanted." },
+          "entities": {
+            "type": "list",
+            "description": "Several models to add or remove in one write, as `on` says; absent leaves the list."
+          },
+          "on": { "type": "boolean", "description": "Whether the model, or each of the models, is wanted." },
           "fallback": {
             "type": "list",
             "description": "What the collection looks for while it holds no list of its own."
@@ -2880,6 +2894,7 @@
         "errors": {
           "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
         },
+        "serial": { "$": "'collection interpretation ' + collection" },
         "steps": [
           {
             "find": {
@@ -2930,6 +2945,18 @@
               }
             },
             "when": { "$": "entity" }
+          },
+          {
+            "update": {
+              "entity": "CollectionBlock",
+              "id": { "$": "collection" },
+              "fields": {
+                "extractionTargets": {
+                  "$": "on == true ? concat((record.extractionTargets ?? fallback ?? []), entities.filter(e, !(e in (record.extractionTargets ?? fallback ?? [])))) : (record.extractionTargets ?? fallback ?? []).filter(e, !(e in entities))"
+                }
+              }
+            },
+            "when": { "$": "entities" }
           }
         ]
       },

@@ -1038,7 +1038,7 @@ export const RENDER_CASES: RenderCase[] = [
   ),
   C(
     'render.local.persist',
-    'a persist field starts from device storage and writes back to it; $resetLocal clears it',
+    "a persist field starts from the signed-in agent's device storage (we-local:<did>:<key>) and writes back to it; $resetLocal clears it; another agent's entry is not read",
     {
       type: 'Column',
       $localState: { density: { type: 'string', initial: 'cosy', persist: 'cards.density' } },
@@ -1049,7 +1049,12 @@ export const RENDER_CASES: RenderCase[] = [
       ],
     },
     {
-      storage: { 'we-local:cards.density': '"roomy"' },
+      data: { $me: { did: 'did:alice' } },
+      storage: {
+        'we-local:did:alice:cards.density': '"roomy"',
+        'we-local:did:bob:cards.density': '"tight"',
+        'we-local:cards.density': '"unscoped"',
+      },
       steps: [
         { op: 'click', target: 'compact' },
         { op: 'click', target: 'reset' },
