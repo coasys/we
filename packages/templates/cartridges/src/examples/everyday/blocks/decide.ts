@@ -97,7 +97,7 @@ const objection: SchemaNode = when(
         value: $('local.why'),
         onInput: set('why', $('arg.detail')),
       },
-    } as SchemaNode,
+    },
     row(
       { gap: '8px', ax: 'end' },
       button('Cancel', set('objecting', ''), { variant: 'ghost', size: 'sm' }),

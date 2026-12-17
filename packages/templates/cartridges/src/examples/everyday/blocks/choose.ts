@@ -332,6 +332,6 @@ export const recommended: Block = {
         onSaved: [set('writing', '')],
         onCancel: [set('writing', '')],
       },
-    } as unknown as SchemaNode),
+    }),
   ],
 };

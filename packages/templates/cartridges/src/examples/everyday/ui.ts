@@ -171,13 +171,18 @@ export const button = (
 export const primary = (label: string | Expr, onClick: unknown, iconName?: string): SchemaNode =>
   button(label, onClick, { variant: 'solid', ...(iconName ? { icon: iconName } : {}) });
 
-/** One of several to choose between: dark while it is the one chosen. */
-export const choice = (chosen: string, onClick: unknown, label: string | Expr, ...children: SchemaNode[]): SchemaNode =>
+/** One of several to choose between: dark while it is the one chosen. `label` only where its words do not say it. */
+export const choice = (
+  chosen: string,
+  onClick: unknown,
+  label: string | Expr | undefined,
+  ...children: SchemaNode[]
+): SchemaNode =>
   ({
     type: 'we-button',
     props: {
       variant: 'outline',
-      label,
+      ...(label ? { label } : {}),
       onClick,
       flex: '0 0 auto',
       height: '34px',

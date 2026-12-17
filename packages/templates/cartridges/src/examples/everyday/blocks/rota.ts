@@ -172,7 +172,7 @@ export const shifts: Block = {
     heading(
       'Shifts to fill',
       $(
-        `sum(${SHIFTS}.map(s, ${short('s')})) ? \`\${sum(${SHIFTS}.map(s, ${short('s')}))} \${plural(sum(${SHIFTS}.map(s, ${short('s')})), 'place', 'places')} left\` : 'Every place is taken'`,
+        `count(${SHIFTS}) == 0 ? 'Say when you need people, and how many' : sum(${SHIFTS}.map(s, ${short('s')})) ? \`\${sum(${SHIFTS}.map(s, ${short('s')}))} \${plural(sum(${SHIFTS}.map(s, ${short('s')})), 'place', 'places')} left\` : 'Every place is taken'`,
       ),
       button('Add a shift', set('adding', true), { size: 'sm', icon: 'plus' }),
     ),

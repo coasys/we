@@ -437,9 +437,11 @@ const RAISED = 'round(target.raised / max(target.goal, 1) * 100)';
 export const target: Block = {
   id: 'target',
   name: 'Progress to a target',
-  description: 'How much has been raised, or done, against what is needed: the figure, a bar, and how far is left.',
+  description:
+    'How much has been raised, or done, against what is needed: the figure, a bar, how far is left, and a press to bring it up to date.',
   icon: 'target',
   queries: { targets: { entity: 'Target' } },
+  state: { adding: { type: 'boolean', initial: false }, changing: { type: 'string', initial: '' } },
   body: [
     each(
       'local.targets',
@@ -453,11 +455,35 @@ export const target: Block = {
             display('44px', { lineHeight: '1', letterSpacing: '-0.04em' }, $('target.unit'), number('target.raised')),
             strong($('target.title')),
           ),
-          small({}, $('target.unit'), number('max(target.goal - target.raised, 0)'), ' to go'),
+          row(
+            { ay: 'center', gap: '10px' },
+            small({}, $('target.unit'), number('max(target.goal - target.raised, 0)'), ' to go'),
+            button('Update', set('changing', $('target.id')), { size: 'xs' }),
+          ),
         ),
         meter('target.raised', 'target.goal', $(`\`\${${RAISED}} percent\``)),
       ),
     ),
-    nothing('targets', 'No target has been set.'),
+    when(
+      'answered(local.targetsStatus) && count(local.targets) == 0',
+      row(
+        { gap: '12px', ay: 'center', wrap: true },
+        small({}, 'No target has been set.'),
+        button('Set one', set('adding', true), { size: 'sm', icon: 'plus' }),
+      ),
+    ),
+    adding('Target', 'adding'),
+    when('local.changing', {
+      type: 'RecordForm',
+      props: {
+        entity: 'Target',
+        record: $('local.changing'),
+        fields: ['raised', 'goal'],
+        title: 'How far have we got?',
+        modal: true,
+        onSaved: [set('changing', '')],
+        onCancel: [set('changing', '')],
+      },
+    }),
   ],
 };

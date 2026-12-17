@@ -92,7 +92,7 @@ export const timetable: Block = {
             choice(
               `pick == ${SHOWN_DAY}`,
               set('day', $('pick')),
-              $('pick'),
+              undefined,
               date('pick', { weekday: 'long', fontSize: '14px', fontWeight: 'semibold', color: 'inherit' }),
             ),
           ),
