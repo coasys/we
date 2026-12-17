@@ -2151,6 +2151,38 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       openItem: '(id: string): goes to what a row is about, in its space',
     },
   },
+  messagesStore: {
+    state: {
+      offered:
+        'boolean — the app in use has Messages (its meta.offersMessages), whether or not the backend can carry them. The way into Messages: where `supported` is false, Messages says why',
+      supported:
+        'boolean — the backend can carry messages at all, whatever the app says. Where the app offers Messages and this is false, say messages are not available on this node rather than showing an empty list',
+      conversations:
+        '{ key, title, members, others, state, lastAt, lastText, lastFromMe, unread }[] — the conversations this person is in, the one with the latest line first. `others` is everybody in it but this person, by DID: a direct conversation (empty `title`) is drawn as `others[0]`. `unread` says a line came since it was last read',
+      requests:
+        '{ key, title, members, others, state, lastAt, lastText, lastFromMe, unread }[] — conversations somebody this person shares no space with started, waiting for accept, decline or block; newest first. Keep them apart from `conversations`',
+      unread:
+        'number — how many conversations have a line this person has not read, for a count on the way into Messages',
+      people: 'string[] — DIDs of everybody this person shares a space with, for a new-message picker',
+      current: "string — the key of the open conversation, or ''",
+      currentConversation: 'the open conversation, shaped as a row of `conversations`, or null',
+      lines:
+        '{ key, from, mine, text, sentAt, edited, deleted, failed, reactions: { emoji, count, mine }[] }[] — the open conversation, oldest first. A deleted line has empty `text`: say it was deleted. `failed` says sending it to somebody failed',
+    },
+    actions: {
+      open: '(key: string): opens a conversation; reading it marks it read',
+      close: '(): closes the open conversation',
+      startDirect: '(did: string): opens the one direct conversation with that person, starting it if there is none',
+      send: '(text: string): says something in the open conversation',
+      edit: '(key: string, text: string): changes a line this person sent',
+      remove: '(key: string): takes back a line this person sent; that something was said stays',
+      react: "(key: string, emoji: string): gives this person's reaction to a line, or takes it back",
+      accept: '(key: string): answers a request yes; it joins the conversations and opens',
+      decline: '(key: string): answers a request no, or leaves a conversation; what else arrives in it is dropped',
+      block: '(key: string): declines, and mutes everywhere the person it is with',
+      refreshPeople: '(): looks again at who this person shares a space with',
+    },
+  },
   identityStore: {
     state: {
       canChange:

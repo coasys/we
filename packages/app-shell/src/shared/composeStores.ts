@@ -69,6 +69,7 @@ import { createHistoryStore } from './stores/HistoryStore';
 import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
 import { createLayoutStore, type LayoutHostState } from './stores/LayoutStore';
+import { createMessagesStore, messagesOffered } from './stores/MessagesStore';
 import { createModelAdminStore } from './stores/ModelAdminStore';
 import { waivedErrors } from './stores/policy/context';
 import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStore';
@@ -533,6 +534,41 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     openRecord: (spaceId, recordId, kind) =>
       spaceStore.navigateToSpace(spaceId, recordView('CollectionBlock', recordId, kind)),
   });
+  /*
+    Conversations with people outside any space, for an app that has Messages and a backend with a
+    letterbox. Each person's copy is kept in their personal space; the letters between copies travel
+    through the backend.
+  */
+  const messagesStore = createMessagesStore({
+    reactivity,
+    offered: () => messagesOffered(templateStore.appTemplate().meta),
+    letterbox: () => sessionStore.backendPorts()?.letterbox,
+    personal: () => {
+      const ds = datasetStore.personalDataset();
+      return ds ? { id: ds.id, handle: ds.handle } : null;
+    },
+    ownDataset: () => datasetStore.rootDataset()?.handle,
+    ownDids: () => sessionStore.ownDids(),
+    mutedDids: () => spaceStore.mutedDids(),
+    setAgentMuted: (did, muted) => spaceStore.setAgentMuted(did, muted),
+    spaces: () => {
+      const records = spaceStore.mySpaces();
+      return datasetStore
+        .datasets()
+        .filter((ds) => records.some((record) => isSpaceSelf(record, ds)))
+        .map((ds) => ds.id);
+    },
+    peopleInMySpaces: async (spaces) => {
+      const lifecycle = sessionStore.lifecycle();
+      if (!lifecycle?.members) return [];
+      const found = await Promise.allSettled(spaces.map((id) => lifecycle.members!(id)));
+      return found.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
+    },
+    markRead: (node, space) =>
+      operations.invoke('core.markRead', { node, space }, { dataset: datasetStore.rootDataset()?.handle }),
+    now: () => new Date().toISOString(),
+    newKey: () => globalThis.crypto.randomUUID(),
+  });
   const assistantStore = createAssistantStore({
     reactivity,
     // The app in use decides first (Coasys's says no), then the deployment; WE's says nothing, and so offers it.
@@ -886,6 +922,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     historyStore,
     identityStore,
     activityStore,
+    messagesStore,
     interpretationStore,
     layoutStore,
     leaveGuards,

@@ -1759,6 +1759,38 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   },
 
   /*
+    The person's conversations with people outside any space. `chrome-only` for Activity's reason, and
+    one more: what is said in them is nobody's business but the people in them, and a space's
+    template is somebody else's code.
+  */
+  messagesStore: {
+    offered: state('chrome-only'),
+    // The store's own gate; a template asks `offered`, and `supported` for why there is nothing.
+    available: WIRING,
+    supported: state('chrome-only'),
+    // Read as the list's status (`STATUS_OF`), never by name.
+    loaded: WIRING,
+    conversations: state('chrome-only'),
+    requests: state('chrome-only'),
+    unread: state('chrome-only'),
+    people: state('chrome-only'),
+    current: state('chrome-only'),
+    currentConversation: state('chrome-only'),
+    lines: state('chrome-only'),
+    open: action('chrome-only'),
+    close: action('chrome-only'),
+    startDirect: action('chrome-only'),
+    send: action('chrome-only'),
+    edit: action('chrome-only'),
+    remove: action('chrome-only'),
+    react: action('chrome-only'),
+    accept: action('chrome-only'),
+    decline: action('chrome-only'),
+    block: action('chrome-only'),
+    refreshPeople: action('chrome-only'),
+  },
+
+  /*
     Reading the identity and asking for a change to it. Neither action is `destructive`: the backend
     runs the change where it keeps the master key, and that is its own confirmation — it shows what
     will be signed and asks for the unlock — so a host dialog in front of it would be a second question.
@@ -2481,6 +2513,30 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
   'weApp.activity': {
     activityStore: ['available', 'items', 'unread', 'markSeen', 'openItem'],
   },
+  'weApp.messages': {
+    messagesStore: [
+      'offered',
+      'supported',
+      'conversations',
+      'requests',
+      'unread',
+      'people',
+      'current',
+      'currentConversation',
+      'lines',
+      'open',
+      'close',
+      'startDirect',
+      'send',
+      'edit',
+      'remove',
+      'react',
+      'accept',
+      'decline',
+      'block',
+      'refreshPeople',
+    ],
+  },
   'weApp.keys': {
     identityStore: [
       'canChange',
@@ -2936,6 +2992,7 @@ export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: strin
       ],
       [['workflows.list', 'workflows.details'], 'workflowStore', 'listRead'],
       [['weApp.activity.items'], 'activityStore', 'loaded'],
+      [['weApp.messages.conversations', 'weApp.messages.requests'], 'messagesStore', 'loaded'],
       [['weApp.keys.status'], 'identityStore', 'statusLoaded'],
       [['weApp.keys.keyLog'], 'identityStore', 'keyLogLoaded'],
       [['weApp.devices.devices'], 'deviceStore', 'devicesLoaded'],

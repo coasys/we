@@ -647,6 +647,8 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     offersAssistant: z.boolean().optional(),
     /** Whether an app has Activity across the person's spaces. See `TemplateMeta.offersActivity`. */
     offersActivity: z.boolean().optional(),
+    /** Whether an app has Messages. See `TemplateMeta.offersMessages`. */
+    offersMessages: z.boolean().optional(),
     /**
      * The panels this interface has, and where each starts. See `TemplatePanel`.
      *

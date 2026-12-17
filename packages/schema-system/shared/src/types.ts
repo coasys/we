@@ -408,6 +408,12 @@ export type TemplateMeta = {
    */
   offersActivity?: boolean;
   /**
+   * For an `'app'`: whether it has Messages, conversations with people outside any space
+   * (`weApp.messages`). Only `true` turns it on, and only where the backend has a letterbox to carry
+   * them. Ignored on a space template or a view.
+   */
+  offersMessages?: boolean;
+  /**
    * The panels this interface has, and where each one starts. See {@link TemplatePanel}.
    *
    * A **suggestion**, resolved live and never written — the same rung `themeId` occupies. A drag

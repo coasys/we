@@ -34,6 +34,7 @@ export const weApp: TemplateSchema = {
     themeId: 'dark',
     frame: { left: 80, narrow: { top: 56 } },
     offersActivity: true,
+    offersMessages: true,
   },
   props: { styles: { display: 'contents' } },
   children: [{ type: '$part', props: { id: 'host.sidebar' } }],
