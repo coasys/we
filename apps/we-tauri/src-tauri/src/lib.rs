@@ -51,17 +51,6 @@ fn with_custody_channel(config: Ad4mConfig, custody_credential: &str) -> Ad4mCon
     }
 }
 
-/// This app's own configuration directory.
-///
-/// No longer where accounts or the registry live — both moved into the data path's container, so
-/// that one `mv` resets everything and every host reads the same list. All that is left here is
-/// the pre-container layout, which `AccountRegistry` migrates out of on first run.
-fn config_dir() -> PathBuf {
-    dirs::config_dir()
-        .expect("Failed to get config directory")
-        .join("we")
-}
-
 /// Where the executor keeps its data this launch.
 ///
 /// Precedence is env → the selected account → the seed default (via the registry, which seeds
@@ -202,11 +191,10 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let custody_credential = Uuid::new_v4().to_string();
 
     let home = dirs::home_dir().expect("Failed to get home directory");
-    let config_dir = config_dir();
     let default_data_path = seed_data_path(&home);
 
     // Where the executor keeps its data — the selected account, env-overridable.
-    let registry = AccountRegistry::new(config_dir.clone(), default_data_path.clone());
+    let registry = AccountRegistry::new(default_data_path.clone());
     // Clear out any account whose setup was abandoned last session before choosing one.
     registry.prune_abandoned();
     let app_data_path = resolve_ad4m_data_path(&registry, &home);
@@ -310,7 +298,6 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let state = AppState {
         executor_port,
         req_credential: req_credential.clone(),
-        config_dir,
         default_data_path,
     };
 
