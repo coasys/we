@@ -24,6 +24,7 @@ export async function check({ call, count, click, screenshot }) {
     problems.push('the sentence is missing');
   if (!(await showing('0 HF'))) problems.push('the balance is not shown');
   if (!(await showing('Choose another host'))) problems.push('there is no way to choose another host');
+  if (!(await showing('Sign out'))) problems.push('there is no way to sign out');
   if (await showing('Your name')) problems.push('the name dialog is up beside the credits screen');
   await screenshot?.('credits-idle');
 

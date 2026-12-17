@@ -71,7 +71,17 @@ describe('the credits gate schema', () => {
     expect(text).toContain('Not now');
     expect(text).toContain('Top up');
     expect(text).toContain('Choose another host');
+    expect(text).toContain('Sign out');
     expect(text).toContain('Wallet address');
+  });
+
+  it('lets a person the host stops sign out, and offers it only then', () => {
+    const json = JSON.stringify(creditsGate);
+    const signOut = json.indexOf('"$invoke":"weApp.session.logout"');
+    expect(signOut).toBeGreaterThan(-1);
+    // The button sits in the branch the host's own gate opens (`required`), not in the one Settings opens.
+    const branch = json.lastIndexOf('"condition"', signOut);
+    expect(json.slice(branch, signOut)).toContain('"$":"weApp.chrome.creditGate.required"');
   });
 
   it('never uses the words the copy rules rule out', () => {

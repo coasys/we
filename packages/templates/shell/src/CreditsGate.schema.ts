@@ -36,7 +36,7 @@ function amountField(): SchemaNode {
  * ## Why it cannot be dismissed
  *
  * Nothing works without credits, so a close button would only lead to a screen of errors. The ways
- * out are to add credits, which closes it by itself, or to choose another host.
+ * out are to add credits, which closes it by itself, to choose another host, or to sign out.
  *
  * ## Opened from Settings
  *
@@ -130,6 +130,23 @@ export const creditsGate: SchemaNode = {
                     color: { $: "weApp.chrome.creditGate.status == 'failed' ? 'danger-text' : 'text-muted'" },
                   },
                   children: [{ $: 'weApp.chrome.creditGate.message' }],
+                },
+              },
+            },
+            {
+              // The host's own gate leaves no way into the app, so the person can still leave the account.
+              type: '$if',
+              props: {
+                condition: { $: 'weApp.chrome.creditGate.required' },
+                then: {
+                  type: 'Row',
+                  children: [
+                    {
+                      type: 'we-button',
+                      props: { size: 'sm', variant: 'ghost', onClick: { $invoke: 'weApp.session.logout' } },
+                      children: ['Sign out'],
+                    },
+                  ],
                 },
               },
             },
