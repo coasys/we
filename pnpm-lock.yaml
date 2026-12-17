@@ -6,6 +6,7 @@ settings:
 
 overrides:
   '@coasys/ad4m': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@671a7b3933bccdcbd5529d4dd8c8f52e469c4333
+  '@coasys/ad4m-connect': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@671a7b3933bccdcbd5529d4dd8c8f52e469c4333
   prettier: 3.9.10
   '@xmldom/xmldom': '>=0.9.12'
   plist: ^3.1.1
@@ -3047,7 +3048,7 @@ packages:
     engines: {node: '>=22.0.0'}
 
   '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@671a7b3933bccdcbd5529d4dd8c8f52e469c4333':
-    resolution: {integrity: sha512-I6CTspV88FaxvogYBbNpL+3YDNfzol6DnTH79Qac3gyDMWUyvU1VWQcPkW+dVNE2Rddk/92KReuFYUlmnisXUg==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@671a7b3933bccdcbd5529d4dd8c8f52e469c4333}
+    resolution: {tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@671a7b3933bccdcbd5529d4dd8c8f52e469c4333}
     version: 0.13.1-staging.29
     engines: {node: '>=22'}
 

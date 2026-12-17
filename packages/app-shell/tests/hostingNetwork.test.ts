@@ -17,14 +17,15 @@ describe('the hosting index of each network', () => {
   it('has its own index per network', () => {
     expect(hostingIndexOf('production')).toBe(PRODUCTION);
     expect(hostingIndexOf('staging')).toBe(STAGING);
-    expect(hostingIndexOf('dev')).toBe(DEV);
-    expect(Object.keys(HOSTING_INDEXES).sort()).toEqual(['dev', 'production', 'staging']);
+    expect(hostingIndexOf('development')).toBe(DEV);
+    expect(Object.keys(HOSTING_INDEXES).sort()).toEqual(['development', 'production', 'staging']);
   });
 
-  it('reads the network a build names, and takes anything else for staging', () => {
+  it('reads the network a build names, and takes anything else for development', () => {
     expect(networkOf('production')).toBe('production');
-    expect(networkOf('dev')).toBe('dev');
-    for (const other of ['staging', '', undefined, null, 'Production']) expect(networkOf(other)).toBe('staging');
+    expect(networkOf('staging')).toBe('staging');
+    expect(networkOf('development')).toBe('development');
+    for (const other of ['dev', '', undefined, null, 'Production']) expect(networkOf(other)).toBe('development');
   });
 });
 
@@ -39,22 +40,22 @@ describe('a build constant picks the index of every client', () => {
   it.each([
     ['production', PRODUCTION],
     ['staging', STAGING],
-    ['dev', DEV],
-    [undefined, STAGING],
+    ['development', DEV],
+    [undefined, DEV],
   ])('a %s build uses %s', async (network, index) => {
     expect(await indexFor(network)).toEqual({ index, client: index });
   });
 });
 
 describe('WE_NETWORK, as the build reads it', () => {
-  it('is staging when unset, and the network asked for otherwise', () => {
-    expect(buildNetwork({})).toBe('staging');
+  it('is development when unset, and the network asked for otherwise', () => {
+    expect(buildNetwork({})).toBe('development');
     expect(buildNetwork({ WE_NETWORK: 'staging' })).toBe('staging');
-    expect(buildNetwork({ WE_NETWORK: 'dev' })).toBe('dev');
+    expect(buildNetwork({ WE_NETWORK: 'development' })).toBe('development');
     expect(buildNetwork({ WE_NETWORK: 'production' })).toBe('production');
   });
 
   it('refuses any other value rather than guess', () => {
-    expect(() => buildNetwork({ WE_NETWORK: 'mainnet' })).toThrow(/dev, staging or production/);
+    expect(() => buildNetwork({ WE_NETWORK: 'mainnet' })).toThrow(/development, staging or production/);
   });
 });

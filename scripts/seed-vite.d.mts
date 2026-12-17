@@ -11,8 +11,8 @@ export function seedBase(
 ): { theme?: { overrides: Record<string, unknown> }; brand?: { name: string; mark?: string } };
 /** Whether a build has developer features: always while serving, in a build only when asked for. */
 export function devFeatures(command: 'serve' | 'build', env?: Record<string, string | undefined>): boolean;
-/** The network a build is for: `WE_NETWORK`, `staging` when unset. Throws on any other value. */
-export function buildNetwork(env?: Record<string, string | undefined>): 'dev' | 'staging' | 'production';
+/** The network a build is for: `WE_NETWORK`, `development` when unset. Throws on any other value. */
+export function buildNetwork(env?: Record<string, string | undefined>): 'development' | 'staging' | 'production';
 /** The same registry redirect, for esbuild (tsup). */
 export function weSeedEsbuild(): { name: string; setup(build: unknown): void };
 export function generatedRegistry(source: string, importer: string): string | null;

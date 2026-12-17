@@ -50,7 +50,7 @@ Operators starting a standalone node without the desktop app can supply TLS conf
 
 ## Credentials and compatibility
 
-The index is the build network's: `https://hosting.coasys.app` in a production build, `https://hosting-staging.coasys.app` in a staging build and `https://hosting-dev.coasys.app` in a dev build (`WE_NETWORK`, staging when unset). The password is held by the
+The index is the build network's: `https://hosting.coasys.app` in a production build, `https://hosting-staging.coasys.app` in a staging build and `https://hosting-dev.coasys.app` in a development build (`WE_NETWORK`, development when unset). The password is held by the
 protected host credential field, never template state. Its bearer token stays in a private closure.
 Sign-out, changing connections, or closing the app discards it. No index session is saved on disk.
 Index requests time out after 30 seconds; the index must allow the desktop webview origin,

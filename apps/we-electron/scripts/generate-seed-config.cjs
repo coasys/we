@@ -142,7 +142,11 @@ function main() {
     // The seed's, on this build's network: a staging app keeps its own executor data folder.
     ad4mDataPath: require('../../../scripts/seed.cjs').ad4mDataPathOf(seed),
     // The network this build belongs to: its custody sidecar's folder and secret-store names.
-    network: require('../../../scripts/seed.cjs').appNetworkOf(),
+    network: require('../../../scripts/seed.cjs').networkOf(),
+    // The port the packaged app serves its UI on, which is also its localStorage origin: one per
+    // network (production 9080, staging 9081, development 9082), so the copies on one machine do not
+    // fight over it. Read by `launcherPort` in electron/main.js.
+    launcherPort: require('../../../scripts/seed.cjs').launcherPortOf(),
     // A development run keeps its config (the account registry) under the product's name, which
     // is the packaged app's, so each network's app has its own.
     productName: require('../../../scripts/seed.cjs').desktopOf(seed).productName,

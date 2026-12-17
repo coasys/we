@@ -17,7 +17,7 @@
  *   `WE_DEV_FEATURES=true`, and `false` otherwise. Every app takes this plugin, so this is the one
  *   place that decides whether a build has developer features. See `devFeatures.ts` in
  *   `@we/module-shared`.
- * - `__WE_NETWORK__` is the network the build belongs to (`WE_NETWORK`: `dev`, `staging`, the default, or
+ * - `__WE_NETWORK__` is the network the build belongs to (`WE_NETWORK`: `development`, the default, `staging` or
  *   `production`). See `buildNetwork`.
  * - The files the seed's examples refer to by hash are served at `<base>we-assets/<name>` while
  *   serving and written there by a build, exactly the ones the shell's generator listed
@@ -269,9 +269,9 @@ function rebuildBundlesOnChange(server, startUp) {
 }
 
 /**
- * The network this build belongs to, `WE_NETWORK`: `dev`, `staging` or `production`. Unset is staging, so a build
+ * The network this build belongs to, `WE_NETWORK`: `development`, `staging` or `production`. Unset is development, so a build
  * nobody labelled (a developer's, a preview's) is never taken for a release. It picks the hosting index
- * (`hosting.coasys.app`, `hosting-staging.coasys.app` or `hosting-dev.coasys.app`); see `hosting/network.ts` in `@we/app-shell`.
+ * (`hosting.coasys.app`, `hosting-staging.coasys.app` or `hosting-dev.coasys.app` for development); see `hosting/network.ts` in `@we/app-shell`.
  */
 export function buildNetwork(env = process.env) {
   return seedFile.networkOf(env);

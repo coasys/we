@@ -263,7 +263,7 @@ describe.skipIf(process.platform === 'win32' || !existsSync(join(here, 'seed-csp
         '--executor-port',
         String(port),
         '--network',
-        expect.stringMatching(/^(staging|production)$/),
+        expect.stringMatching(/^(development|staging|production)$/),
       ]);
       expect(custody.firstLine).toMatch(/^[0-9a-f-]{36}$/);
       expect(Object.keys(custody.env).filter((name) => CUSTODY_VARS.test(name))).toEqual([]);

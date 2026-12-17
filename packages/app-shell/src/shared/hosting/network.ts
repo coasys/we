@@ -2,12 +2,12 @@
  * The network this build belongs to, and the hosting index that goes with it.
  *
  * One network per build, fixed when the build is made (`WE_NETWORK`, see `scripts/seed-vite.mjs`):
- * `production`, `staging` or `dev`, each with its own services (coasys/ops DEPLOYMENT.md, "Services per
- * environment"). There is no switch at run time. A build nobody labelled is staging, so it is never
- * taken for a release.
+ * `production`, `staging` or `development`, each with its own services (coasys/ops DEPLOYMENT.md,
+ * "Services per environment"). There is no switch at run time. A build nobody labelled is a development
+ * build, so it is never taken for a release.
  */
 
-export type BuildNetwork = 'dev' | 'staging' | 'production';
+export type BuildNetwork = 'development' | 'staging' | 'production';
 
 declare const __WE_NETWORK__: string | undefined;
 
@@ -15,12 +15,12 @@ declare const __WE_NETWORK__: string | undefined;
 export const HOSTING_INDEXES: Readonly<Record<BuildNetwork, string>> = Object.freeze({
   production: 'https://hosting.coasys.app',
   staging: 'https://hosting-staging.coasys.app',
-  dev: 'https://hosting-dev.coasys.app',
+  development: 'https://hosting-dev.coasys.app',
 });
 
-/** The network a build constant names; staging for anything it does not name. */
+/** The network a build constant names; development for anything it does not name. */
 export function networkOf(value: unknown): BuildNetwork {
-  return value === 'production' || value === 'dev' ? value : 'staging';
+  return value === 'production' || value === 'staging' ? value : 'development';
 }
 
 /** The hosting index a network uses. */
