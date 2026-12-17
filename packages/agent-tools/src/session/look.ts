@@ -17,6 +17,8 @@ export interface PageLook {
   /** What is on it, a line of the page to a line. */
   outline: string;
   problems: string[];
+  /** How easily it reads: its smallest and its faintest words, with their figures. */
+  reading?: string;
 }
 
 export interface LookToolsetOptions {
@@ -31,7 +33,7 @@ export function createLookToolset(options: LookToolsetOptions): SessionToolset {
         name: LOOK_AT_PAGE,
         description:
           'Look at the space’s page as it is drawn: its words, buttons, fields and pictures from top to bottom (a ' +
-          '`#` marks large type), and what is wrong with it: a button with no words, words too faint to read, ' +
+          '`#` marks large type, `→` where a link goes), its smallest and faintest words, and what is wrong with it: a button with no words, words too faint to read, ' +
           'something too wide, on a phone too, or an empty page. Use it after changing a layout or the look, and ' +
           'before saying it is done: a change that is valid can still draw wrong.',
         parameters: {
@@ -55,6 +57,7 @@ export function createLookToolset(options: LookToolsetOptions): SessionToolset {
         text: [
           `The page at ${page.path}:`,
           page.outline || '(nothing)',
+          ...(page.reading ? ['', page.reading] : []),
           '',
           page.problems.length
             ? `To put right:\n${page.problems.map((p) => `- ${p}`).join('\n')}`

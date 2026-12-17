@@ -4,4 +4,6 @@ export interface PageReading {
   outline: string;
   /** What is wrong with it, each a sentence. */
   problems: string[];
+  /** How easily it reads: its smallest and its faintest words, with their figures. */
+  reading?: string;
 }
