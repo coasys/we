@@ -211,6 +211,25 @@ describe('closing a tenant session while a call waits for its login', () => {
     expect(asked).toEqual(['login:c1', 'login:c2']);
     expect(host.calls).toEqual(['usage']);
   });
+
+  it('calls the host on an open session only before close(), never after it', async () => {
+    const host = fakeHost();
+    const { signer } = fakeSigner();
+    const tenant = createAd4mHostPort(local, { connect: host.connect, signer }).tenant(HOST);
+    await tenant.usage();
+    host.calls.length = 0;
+
+    // close() lands in the first microtask after the call starts: the call either reaches the host before
+    // it, or not at all.
+    let callsAtClose = -1;
+    const pending = tenant.importFile(new Uint8Array(2));
+    queueMicrotask(() => {
+      callsAtClose = host.calls.length;
+      tenant.close();
+    });
+    await Promise.allSettled([pending]);
+    expect(host.calls).toHaveLength(callsAtClose);
+  });
 });
 
 describe('the operator half of the host port', () => {
