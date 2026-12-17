@@ -23,6 +23,7 @@ import { datasetIdFor, type Fixture } from '@we/template-fixtures';
 import { render } from 'solid-js/web';
 
 import { bareNode, type ExternalTemplate } from './bare';
+import { ad4mSemtreeConnector, useAd4mSemtree } from './platform/ad4mSemtreeConnector';
 import { inMemoryConnector, requestedFixture, startRoute, useExternalFixture } from './platform/inMemoryConnector';
 import { mossConnector, useMossScope } from './platform/mossConnector';
 import { previewPlatform } from './platform/previewPlatform';
@@ -197,13 +198,17 @@ if (bare) {
     document.getElementById('root')!,
   );
   (window as unknown as Record<string, unknown>).__wePreview = { templateId: externalTemplate.id, path, bare: true };
-} else if (useMossScope()) {
+} else if (useMossScope() || useAd4mSemtree()) {
   // `?backend=scope&scope=moss` (experiment, SEMTREE-VIEW.md): the scope backend, one space whose
   // polls come from a Moss tool, drawn by the template compiled from a semtree VIEW.
   const preview = () => (window as unknown as { __wePreview?: { datasetId: string; path: string } }).__wePreview;
   render(
     () => (
-      <PlatformProvider seed={previewSeed} platform={previewPlatform} backend={mossConnector}>
+      <PlatformProvider
+        seed={previewSeed}
+        platform={previewPlatform}
+        backend={useAd4mSemtree() ? ad4mSemtreeConnector : mossConnector}
+      >
         <BootController>
           <PreviewBootstrap datasetId={() => preview()?.datasetId ?? ''} route={() => preview()?.path ?? '/'} />
           <TemplateProvider />

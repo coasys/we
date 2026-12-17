@@ -61,6 +61,8 @@ export default defineConfig({
       // Experiment (SEMTREE-VIEW.md): the Moss adapter from a local ad4m-spec checkout, not a package.
       '@msgpack/msgpack': path.join(ROOT, 'node_modules/.pnpm/@msgpack+msgpack@2.8.0/node_modules/@msgpack/msgpack'),
       'js-base64': path.join(ROOT, 'node_modules/.pnpm/js-base64@3.9.3/node_modules/js-base64/base64.mjs'),
+      '@coasys/ad4m': path.resolve(import.meta.dirname, '../../packages/app-shell/node_modules/@coasys/ad4m'),
+      '@ad4m-spec-local/ad4m': path.join(MOSS_DIR, 'packages/adapter-ad4m/src/index.ts'),
       '@ad4m-spec-local/moss': path.join(MOSS_DIR, 'packages/scope-moss-semtree/src/index.ts'),
     },
   },

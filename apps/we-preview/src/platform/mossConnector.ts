@@ -43,7 +43,18 @@ export function useMossScope(): boolean {
 }
 
 /** One scope over two: the Moss tool's shapes to `moss`, the rest to `local`. */
-export function splitScope(local: Scope, moss: Scope, mossShapes: Set<string>): Scope {
+export interface SplitRoute {
+  /** an instance id that lives in the remote scope */
+  isRemoteId: (id: string) => boolean;
+  /** a live handle the remote scope minted */
+  isRemoteHandle: (h: string) => boolean;
+}
+const MOSS_ROUTE: SplitRoute = {
+  isRemoteId: (id) => id.startsWith('moss:'),
+  isRemoteHandle: (h) => h.startsWith('moss-live-'),
+};
+
+export function splitScope(local: Scope, moss: Scope, mossShapes: Set<string>, r: SplitRoute = MOSS_ROUTE): Scope {
   const isMossPattern = (p: unknown) =>
     typeof p === 'string' && mossShapes.has(/^\/([A-Z_][A-Z0-9_]*)/.exec(p)?.[1] ?? '');
   const child = (tree: Tree, sym: string) => tree.children?.find((c) => c.symbol === sym);
@@ -56,18 +67,18 @@ export function splitScope(local: Scope, moss: Scope, mossShapes: Set<string>): 
       return typeof name === 'string' && mossShapes.has(name.toUpperCase());
     }
     const inst = child(op, 'INSTANCE')?.value;
-    return typeof inst === 'string' && inst.startsWith('moss:');
+    return typeof inst === 'string' && r.isRemoteId(inst);
   };
   const route = (sig: Tree): Scope => {
     if (sig.symbol === 'ASK') {
       if (child(sig, 'CAN')) {
         const id = child(child(sig, 'CAN')!, 'INSTANCE')?.value;
-        return typeof id === 'string' && id.startsWith('moss:') ? moss : local;
+        return typeof id === 'string' && r.isRemoteId(id) ? moss : local;
       }
       return isMossPattern(child(sig, 'PATTERN')?.value) ? moss : local;
     }
     if (sig.symbol === 'EMIT') return (sig.children ?? []).some(mossOp) ? moss : local;
-    if (sig.symbol === 'CANCEL') return String(child(sig, 'HANDLE')?.value).startsWith('moss-live-') ? moss : local;
+    if (sig.symbol === 'CANCEL') return r.isRemoteHandle(String(child(sig, 'HANDLE')?.value)) ? moss : local;
     return local;
   };
   return {
@@ -85,7 +96,7 @@ export function splitScope(local: Scope, moss: Scope, mossShapes: Set<string>): 
       }
       return route(sig).send(sig);
     },
-    on: (handle, l) => (handle.startsWith('moss-live-') ? moss : local).on(handle, l),
+    on: (handle, l) => (r.isRemoteHandle(handle) ? moss : local).on(handle, l),
   };
 }
 
@@ -99,9 +110,13 @@ const FIXTURE: Fixture = {
 
 // The view, compiled to WE's template format and registered as a bundled template is — at import,
 // before the shell reads the registry.
-const VIEW = compileSemtreeView(POLLS_VIEW);
-const TEMPLATE_ID = String(VIEW.template.id);
-if (useMossScope()) (templateRegistry as Record<string, unknown>)[TEMPLATE_ID] = VIEW.template;
+export const VIEW = compileSemtreeView(POLLS_VIEW);
+export const TEMPLATE_ID = String(VIEW.template.id);
+const useAd4mView = () => {
+  const p = new URLSearchParams(window.location.search);
+  return p.get('backend') === 'scope' && p.get('scope') === 'ad4m';
+};
+if (useMossScope() || useAd4mView()) (templateRegistry as Record<string, unknown>)[TEMPLATE_ID] = VIEW.template;
 
 export const mossConnector: BackendConnector = {
   async initialize(ctx): Promise<BackendInitResult> {

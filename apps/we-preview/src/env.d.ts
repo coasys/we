@@ -47,3 +47,16 @@ declare module '@msgpack/msgpack' {
 declare module 'js-base64' {
   export function toUint8Array(s: string): Uint8Array;
 }
+
+// REAL-MOSS-DEMO.md: adapter-ad4m from the local ad4m-spec checkout, and the host's Ad4mClient.
+declare module '@ad4m-spec-local/ad4m' {
+  export const createAd4mScope: (o: {
+    perspective: unknown;
+    agent: string;
+    address?: string;
+  }) => import('@ad4m-spec/core').Scope;
+}
+declare module '@coasys/ad4m' {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  export const Ad4mClient: new (url: string, token: string) => any;
+}
