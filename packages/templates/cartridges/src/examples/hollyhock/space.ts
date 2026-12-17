@@ -39,7 +39,8 @@ const OPEN_PAGE = {
   $if: {
     condition: $("page.segment == 'notifications'"),
     then: openNotices,
-    else: go($('`~/${page.segment}`')),
+    // Its own front, not the post or event last open there.
+    else: go($('`~/${page.segment}`'), '{}'),
   },
 };
 
