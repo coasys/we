@@ -208,6 +208,11 @@ export function ruleWords(rule: ConsensusRule, labels: WorkflowLabels = defaultL
   if ('allOf' in rule) return rule.allOf.map((part) => ruleWords(part, labels)).join(' and ');
   if ('anyOf' in rule) return rule.anyOf.map((part) => ruleWords(part, labels)).join(', or ');
   const who = whoWords(rule.of, labels);
+  if (who === 'anybody') {
+    if ('atLeast' in rule) return `${rule.atLeast} approval${rule.atLeast === 1 ? '' : 's'}`;
+    if ('majority' in rule) return 'more for than against';
+    if ('noVeto' in rule) return 'no objections';
+  }
   if ('atLeast' in rule) return `${rule.atLeast} approval${rule.atLeast === 1 ? '' : 's'} from ${who}`;
   if ('ratio' in rule) return `${Math.round(rule.ratio * 100)}% of ${who} agreeing`;
   if ('majority' in rule) return `more of ${who} for than against`;

@@ -133,9 +133,24 @@ function scrollsSideways(el: Element, root: Element): boolean {
   return false;
 }
 
-function read(root: Element): { items: Item[]; problems: Map<string, string[]> } {
+/** Where a link goes, as the page's own address says it; empty for anything that is not one. */
+function goesTo(el: Element): string {
+  const href = el instanceof HTMLAnchorElement ? el.getAttribute('href') : null;
+  return href && !href.startsWith('javascript:') ? href : '';
+}
+
+/** Words measured, for the smallest and the faintest of them. */
+interface Measured {
+  button?: boolean;
+  words: string;
+  size: number;
+  ratio: number | null;
+}
+
+function read(root: Element): { items: Item[]; problems: Map<string, string[]>; measured: Measured[] } {
   const frame = root.getBoundingClientRect();
   const items: Item[] = [];
+  const measured: Measured[] = [];
   const problems = new Map<string, string[]>();
   const note = (problem: string, what: string) => {
     const said = problems.get(problem) ?? [];
@@ -167,6 +182,7 @@ function read(root: Element): { items: Item[]; problems: Map<string, string[]> }
       const off = (el as { disabled?: boolean }).disabled === true;
       const face = words && !off ? deepestWords(el) : null;
       const ratio = face ? contrastOf(face) : null;
+      if (face) measured.push({ button: true, words, size: parseFloat(getComputedStyle(face).fontSize), ratio });
       if (ratio !== null && ratio < 3) note('faint', `the button ${quoted(words)} (${ratio.toFixed(1)}:1)`);
       return;
     }
@@ -191,6 +207,8 @@ function read(root: Element): { items: Item[]; problems: Map<string, string[]> }
       return;
     }
 
+    const link = seen ? goesTo(el) : '';
+    const first = items.length;
     for (const node of inside(el)) {
       if (node instanceof Element) {
         visit(node);
@@ -207,21 +225,24 @@ function read(root: Element): { items: Item[]; problems: Map<string, string[]> }
       items.push({ what, box: drawn });
       check(el, quoted(words), drawn);
       const ratio = contrastOf(el);
+      measured.push({ words, size, ratio });
       if (ratio !== null && ratio < 3) note('faint', `${quoted(words)} (${ratio.toFixed(1)}:1)`);
       if (drawn.left - frame.left < 6 && frame.width > 300 && style.textAlign !== 'center') note('edge', quoted(words));
       if (el.scrollWidth > el.clientWidth + 2 && style.overflowX === 'hidden' && el.clientWidth > 0)
         note('cut', quoted(words));
     }
+    // Said on the last thing inside it, so a card that is a link still reads as what is on it.
+    if (link && items.length > first) items[items.length - 1].what += ` → ${link}`;
   };
   visit(root);
-  return { items, problems };
+  return { items, problems, measured };
 }
 
 /** The innermost element holding an element's words, whose colour they are drawn in. */
 function deepestWords(el: Element): Element | null {
   for (const node of inside(el)) {
-    if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
-      return el instanceof HTMLSlotElement ? (node.parentElement ?? el) : el;
+    // Words given to a slot are drawn in the slot's colour, over what the slot is in.
+    if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) return el;
     if (node instanceof Element && !SKIPPED.has(node.tagName)) {
       const found = deepestWords(node);
       if (found) return found;
@@ -262,9 +283,59 @@ const SAID: Record<string, (what: string[]) => string> = {
   broken: (w) => `A picture that did not load: ${listed(w)}.`,
 };
 
+/** The smallest and the faintest words on the page: what "hard to read" is checked against. */
+function readingOf(all: Measured[]): string {
+  const said = [
+    readingLine(
+      'words',
+      all.filter((m) => !m.button),
+    ),
+    readingLine(
+      'buttons',
+      all.filter((m) => m.button),
+    ),
+  ];
+  return said.filter(Boolean).join('\n');
+}
+
+function readingLine(what: string, measured: Measured[]): string {
+  if (!measured.length) return '';
+  const smallest = measured.reduce((a, b) => (b.size < a.size ? b : a));
+  const against = measured.filter((m): m is Measured & { ratio: number } => m.ratio !== null);
+  const faintest = against.length ? against.reduce((a, b) => (b.ratio < a.ratio ? b : a)) : null;
+  return [
+    `Smallest ${what}: ${Math.round(smallest.size)}px, ${quoted(smallest.words)}.`,
+    faintest
+      ? `Faintest ${what}: ${faintest.ratio.toFixed(1)}:1, ${quoted(faintest.words)} (4.5:1 is comfortable for small words).`
+      : '',
+    against.length < measured.length ? 'Any over a picture or a gradient could not be measured.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** The styles that narrow the page to a phone, and the ones put back after. */
+const NARROW = { width: `${PHONE}px`, maxWidth: `${PHONE}px`, flex: 'none' };
+const widthOf = ({ width, maxWidth, flex }: CSSStyleDeclaration) => ({ width, maxWidth, flex });
+
+/**
+ * Read the page as a phone lays it out. Held narrow for a few frames first: a template may choose what
+ * it draws by the width it is given, which is answered a frame after the width changes.
+ */
+export async function readOnPhone(root: HTMLElement): Promise<PageReading> {
+  const before = widthOf(root.style);
+  Object.assign(root.style, NARROW);
+  try {
+    for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    return readPage(root);
+  } finally {
+    Object.assign(root.style, before);
+  }
+}
+
 /** Read the page drawn in `root`, at its own width and again at a phone's. */
 export function readPage(root: HTMLElement): PageReading {
-  const { items, problems } = read(root);
+  const { items, problems, measured } = read(root);
   const frame = root.getBoundingClientRect();
   const said = [...problems].map(([kind, what]) => SAID[kind]?.(what) ?? '').filter(Boolean);
   if (!items.length) said.unshift('The page is empty: nothing on it draws anything.');
@@ -281,8 +352,8 @@ export function readPage(root: HTMLElement): PageReading {
     the browser next paints reads the phone's layout without anybody seeing it.
   */
   if (frame.width > PHONE + 100) {
-    const before = { width: root.style.width, maxWidth: root.style.maxWidth, flex: root.style.flex };
-    Object.assign(root.style, { width: `${PHONE}px`, maxWidth: `${PHONE}px`, flex: 'none' });
+    const before = widthOf(root.style);
+    Object.assign(root.style, NARROW);
     try {
       for (const kind of ['wide', 'cut']) {
         const what = read(root).problems.get(kind);
@@ -292,5 +363,6 @@ export function readPage(root: HTMLElement): PageReading {
       Object.assign(root.style, before);
     }
   }
-  return { outline: outlineOf(items, frame.top), problems: said };
+  const reading = readingOf(measured);
+  return { outline: outlineOf(items, frame.top), problems: said, ...(reading ? { reading } : {}) };
 }

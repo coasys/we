@@ -47,6 +47,11 @@ const moduleItem = (p: string) =>
   `theme: null, example: '', exampleId: '', labels: { archetype: [], community: [], mood: [], density: '' }, ` +
   `from: ${p}.module.name, fromIcon: ${p}.module.icon, group: ${p}.control ? '${CONTROLS}' : ${p}.module.name, people: [], module: ${p}.module, inputs: ${p}.inputs }`;
 
+/** The community packs, as shelf items. Like a module's part, none carries an example's labels. */
+const PACKS =
+  `weApp.bundles.packs.map(k, { id: k.id, name: k.name, description: k.description, icon: k.icon, group: k.group, lines: k.lines, steps: k.steps, otherwise: k.otherwise, cannot: k.cannot, ` +
+  `labels: { archetype: [], community: [], mood: [], density: '' }, from: 'Community packs' })`;
+
 /**
  * A font stack's first family, as a person reads it: `'UNK Press', Georgia, serif` is "UNK Press".
  * The default face where a theme names none.
@@ -76,10 +81,11 @@ export const LIBRARY = `{
       name: f, type: k.manifest.entities[k.name].properties[f].type ?? 'text'
     }),
     ${fromExample('e')}
-  })))
+  }))),
+  packs: ${PACKS}
 }`.replace(/\s*\n\s*/g, ' ');
 
-export const SHELVES = ['compositions', 'themes', 'parts', 'kinds'] as const;
+export const SHELVES = ['compositions', 'themes', 'parts', 'packs', 'kinds'] as const;
 export type Shelf = (typeof SHELVES)[number];
 
 export const FACETS = ['archetype', 'community', 'mood', 'density', 'from'] as const;
@@ -116,7 +122,7 @@ export function matches(x: string, except?: Facet): string {
 export const shown = (shelf: Shelf) => `lib.${shelf}.filter(x, ${matches('x')})`;
 
 /** Everything the open source shows, before any chip: what a chip's count is a count of. */
-export const IN_VIEW = `(local.show == 'all' ? concat(lib.compositions, lib.themes, lib.parts, lib.kinds) : local.show == 'compositions' ? lib.compositions : local.show == 'themes' ? lib.themes : local.show == 'parts' ? lib.parts : lib.kinds)`;
+export const IN_VIEW = `(local.show == 'all' ? concat(lib.compositions, lib.themes, lib.parts, lib.packs, lib.kinds) : local.show == 'compositions' ? lib.compositions : local.show == 'themes' ? lib.themes : local.show == 'parts' ? lib.parts : local.show == 'packs' ? lib.packs : lib.kinds)`;
 
 /** How many of everything in view pass the chips and the search. */
 export const SHOWN_COUNT = `count(${IN_VIEW}.filter(x, ${matches('x')}))`;
@@ -142,5 +148,5 @@ export const FILTERED = `${FACETS.map((f) => `count(local.${f}) > 0`).join(' || 
  * examples are read whole, and from the summaries until then.
  */
 export const EXAMPLES_TOTAL =
-  `count(${MODULE_PARTS}.filter(p, p.schema)) + (count(${DETAILS}) > 0 ? count(${DETAILS}) + sum(${DETAILS}.map(e, count(${themesOf('e')}) + count(e.parts) + count(concat(e.bundle.recordTypes)))) : ` +
+  `count(${MODULE_PARTS}.filter(p, p.schema)) + count(weApp.bundles.packs) + (count(${DETAILS}) > 0 ? count(${DETAILS}) + sum(${DETAILS}.map(e, count(${themesOf('e')}) + count(e.parts) + count(concat(e.bundle.recordTypes)))) : ` +
   'count(weApp.bundles.examples) + sum(weApp.bundles.examples.map(e, count(e.contents.themes) + count(e.contents.parts) + count(e.contents.kinds))))';

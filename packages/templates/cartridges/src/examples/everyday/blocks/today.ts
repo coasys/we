@@ -133,7 +133,11 @@ export const nextUp: Block = {
               color: 'on-accent',
               mdUpProps: { fontSize: '92px' },
             }),
-            date('ev.startDate', { weekday: 'long', color: 'on-accent', fontWeight: 'semibold', fontSize: '16px' }),
+            col(
+              { ay: 'center' },
+              date('ev.startDate', { weekday: 'long', color: 'on-accent', fontWeight: 'semibold', fontSize: '16px' }),
+              date('ev.startDate', { month: 'long', color: 'on-accent', opacity: 0.85, fontSize: '14px' }),
+            ),
           ),
           row({ width: '1px', bg: 'on-accent', opacity: 0.35, flex: '0 0 auto' }),
           col(
@@ -202,7 +206,7 @@ export const stats: Block = {
   id: 'stats',
   name: 'Numbers that matter',
   description:
-    'Four counts in a ruled row, each worked out from the space’s own records, with the one thing worth knowing under it.',
+    'The figures at the top of a front page or dashboard: four counts in a ruled row, each worked out from the space’s own records, with the one thing worth knowing under it.',
   icon: 'number-square-nine',
   queries: {
     jobs: { entity: 'TaskBlock' },
@@ -229,7 +233,7 @@ export const stats: Block = {
         2,
         'count(local.proposals)',
         "plural(count(local.proposals), 'decision open', 'decisions open')",
-        `count(local.proposals.filter(p, !local.stances.exists(s, s.proposal == p.id && s.author in identity.ownDids))) ? \`\${count(local.proposals.filter(p, !local.stances.exists(s, s.proposal == p.id && s.author in identity.ownDids)))} waiting for you\` : 'you have had your say'`,
+        `count(local.proposals.filter(p, !local.stances.exists(s, s.proposal == p.id && s.author in identity.ownDids))) ? \`\${count(local.proposals.filter(p, !local.stances.exists(s, s.proposal == p.id && s.author in identity.ownDids)))} waiting for you\` : count(local.proposals) ? 'you have had your say' : 'nothing waiting'`,
       ),
       stat(
         3,
@@ -313,7 +317,9 @@ export const yourJobs: Block = {
       ),
     ),
     when(`answered(local.jobsStatus) && count(${LISTED}) == 0`, small({ py: '16px' }, 'Nothing on your list.')),
-    adding('TaskBlock', 'adding'),
+    // Yours, since it is added to your own list: asked for, a job given to somebody else or nobody
+    // was saved and never shown here.
+    adding('TaskBlock', 'adding', 'Add a job', ['title', 'dueDate', 'description'], $(`{ assignee: ${ME} }`)),
   ],
 };
 
@@ -351,7 +357,7 @@ export const comingUp: Block = {
       ),
     ),
     when(`answered(local.eventsStatus) && count(${UPCOMING}) == 0`, small({ py: '16px' }, 'Nothing is planned yet.')),
-    adding('EventBlock', 'adding'),
+    adding('EventBlock', 'adding', 'Add an event', ['title', 'startDate', 'endDate', 'location', 'description']),
   ],
 };
 
@@ -437,9 +443,11 @@ const RAISED = 'round(target.raised / max(target.goal, 1) * 100)';
 export const target: Block = {
   id: 'target',
   name: 'Progress to a target',
-  description: 'How much has been raised, or done, against what is needed: the figure, a bar, and how far is left.',
+  description:
+    'How much has been raised, or done, against what is needed: the figure, a bar, how far is left, and a press to bring it up to date.',
   icon: 'target',
   queries: { targets: { entity: 'Target' } },
+  state: { adding: { type: 'boolean', initial: false }, changing: { type: 'string', initial: '' } },
   body: [
     each(
       'local.targets',
@@ -453,11 +461,35 @@ export const target: Block = {
             display('44px', { lineHeight: '1', letterSpacing: '-0.04em' }, $('target.unit'), number('target.raised')),
             strong($('target.title')),
           ),
-          small({}, $('target.unit'), number('max(target.goal - target.raised, 0)'), ' to go'),
+          row(
+            { ay: 'center', gap: '10px' },
+            small({}, $('target.unit'), number('max(target.goal - target.raised, 0)'), ' to go'),
+            button('Update', set('changing', $('target.id')), { size: 'sm' }),
+          ),
         ),
         meter('target.raised', 'target.goal', $(`\`\${${RAISED}} percent\``)),
       ),
     ),
-    nothing('targets', 'No target has been set.'),
+    when(
+      'answered(local.targetsStatus) && count(local.targets) == 0',
+      row(
+        { gap: '12px', ay: 'center', wrap: true },
+        small({}, 'No target has been set.'),
+        button('Set one', set('adding', true), { size: 'sm', icon: 'plus' }),
+      ),
+    ),
+    adding('Target', 'adding', 'Set a target', ['title', 'unit', 'goal', 'raised']),
+    when('local.changing', {
+      type: 'RecordForm',
+      props: {
+        entity: 'Target',
+        record: $('local.changing'),
+        fields: ['raised', 'goal'],
+        title: 'How far have we got?',
+        modal: true,
+        onSaved: [set('changing', '')],
+        onCancel: [set('changing', '')],
+      },
+    }),
   ],
 };

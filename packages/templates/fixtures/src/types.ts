@@ -244,4 +244,6 @@ export interface FixtureRun {
   workflow: string;
   record: string;
   at: string;
+  /** Votes on a move out of there, by member. A move the rule then allows is made. */
+  votes?: { to: string; for?: string[]; against?: string[]; aside?: string[] };
 }

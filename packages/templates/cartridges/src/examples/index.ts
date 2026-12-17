@@ -11,11 +11,13 @@ import { everyday } from './everyday/index.ts';
 import type { Example } from './example.ts';
 import { fieldNotes } from './field-notes/index.ts';
 import { hollyhock } from './hollyhock/index.ts';
+import { larch } from './larch/index.ts';
 import { sharedGround } from './shared-ground/index.ts';
+import { slackwater } from './slackwater/index.ts';
 
 export type { Example, ExampleLabels } from './example.ts';
 
-export const examples: Example[] = [everyday, fieldNotes, sharedGround, hollyhock, arkhive];
+export const examples: Example[] = [everyday, fieldNotes, sharedGround, hollyhock, arkhive, slackwater, larch];
 
 /** An example as the catalog holds it. */
 export function toExampleEntry(example: Example): ExampleEntry {

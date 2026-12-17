@@ -165,7 +165,7 @@ const kitChoice: SchemaNode = {
  * Only spaces this agent runs are listed: a space's record types and sections are its community's,
  * so nobody else's is offered.
  */
-export function spaceChecklist(intro: SchemaNode['children']): SchemaNode {
+export function spaceChecklist(intro: SchemaNode['children'], { pack = false } = {}): SchemaNode {
   return {
     type: 'Column',
     props: { gap: '200' },
@@ -221,8 +221,8 @@ export function spaceChecklist(intro: SchemaNode['children']): SchemaNode {
           },
         },
       },
-      lookChoice,
-      kitChoice,
+      // A community pack brings no look, and its records are what was asked for rather than an extra.
+      ...(pack ? [] : [lookChoice, kitChoice]),
     ],
   };
 }

@@ -23,6 +23,7 @@ import {
   type FeaturePart,
   type Keepable,
   type KeptThing,
+  themeLook,
 } from '@we/agent-tools';
 import type { Policy, WorkflowDefinition } from '@we/backend-shared';
 import {
@@ -44,10 +45,13 @@ import {
   type ExampleEntry,
   type ExampleSummary,
   readBundle,
+  type SpaceStarter,
+  type SpaceStarterRecord,
   type TemplateSchema,
 } from '@we/schema-shared';
 
 import { inlineAssets } from '../bundles/assets';
+import type { PackView } from '../packs/spacePacks';
 import type { CatalogPart } from '../registries/partCatalog';
 
 /** What a listing brings, as its `kind` field says it and as a shelf asks for it. */
@@ -87,6 +91,10 @@ export interface LibraryDeps {
   /** Read the library again once something is kept in it, so its lists show it. */
   changed?: () => void;
   now: () => number;
+  /** The community packs, and adding one to the space on screen, answering what went wrong. Absent: none are offered. */
+  packs?: { list: () => readonly PackView[]; add: (id: string) => Promise<string[]> };
+  /** Add a starter's records to the space on screen, those it lacks; answers the ones added. */
+  addMissing?: (starter: SpaceStarter) => Promise<SpaceStarterRecord[]>;
   /** The parts the features here publish, and turning a feature on in the space on screen. Absent: none are offered. */
   features?: {
     parts: () => CatalogPart[];
@@ -136,11 +144,12 @@ export function examplePieces(example: ExampleEntry): BuildingBlock[] {
         t.meta?.role === 'view' ? 'view' : 'template',
       ),
     ),
-    ...example.parts.map((p) =>
-      block(p.id, p.meta?.name ?? p.id, p.meta?.description ?? `From ${example.name}`, 'part'),
-    ),
+    ...example.parts.map((p) => ({
+      ...block(p.id, p.meta?.name ?? p.id, p.meta?.description ?? `From ${example.name}`, 'part'),
+      ...(p.meta?.kinds?.length ? { kinds: p.meta.kinds } : {}),
+    })),
     ...[...(bundle.theme ? [bundle.theme] : []), ...(bundle.themes ?? [])].map((t) =>
-      block(`theme:${t.id}`, t.name, `A look from ${example.name}`, 'theme'),
+      block(`theme:${t.id}`, t.name, `${themeLook(t.overrides)}. A look from ${example.name}`, 'theme'),
     ),
     ...(bundle.recordTypes ?? []).map((t) =>
       block(`kind:${t.name}`, t.name, t.description ?? `A kind of record from ${example.name}`, 'kind'),
@@ -159,13 +168,27 @@ export function createLibrary(deps: LibraryDeps) {
   async function listIn(source: BlockSource): Promise<BuildingBlock[]> {
     if (source === 'examples') return (await allExamples().catch(() => [])).flatMap(examplePieces);
     if (source === 'features')
-      return (deps.features?.parts() ?? []).map((part) => ({
-        id: part.id,
-        name: part.name,
-        description: `${part.description}${part.description ? ' ' : ''}From ${part.module.name}.`,
-        kind: 'part',
-        source,
-      }));
+      return [
+        ...(deps.features?.parts() ?? []).map((part): BuildingBlock => ({
+          id: part.id,
+          name: part.name,
+          description: `${part.description}${part.description ? ' ' : ''}From ${part.module.name}.`,
+          kind: 'part',
+          source,
+        })),
+        ...(deps.packs?.list() ?? []).map((pack): BuildingBlock => ({
+          id: pack.id,
+          name: pack.name,
+          description: [
+            pack.description,
+            pack.steps.length
+              ? `Steps: ${pack.steps.map((s) => `${s.name}${s.detail ? ` (${s.detail})` : ''}`).join(', then ')}.`
+              : `Adds ${pack.lines.map((line) => line.name).join(', ')}.`,
+          ].join(' '),
+          kind: 'pack',
+          source,
+        })),
+      ];
     const dataset = where(source);
     if (!dataset) return [];
     const read = (entity: Listable) => entity.findAll(dataset).catch(() => [] as Row[]);
@@ -366,8 +389,44 @@ export function createLibrary(deps: LibraryDeps) {
     addKinds: (from: string, types: KeptThing['recordTypes']) =>
       deps.addRecordTypes(from, types as unknown as BundleRecordType[]),
 
-    /** Put a kind of record the library keeps into the space on screen. False where none is kept by that name. */
-    async installKind(name: string): Promise<boolean> {
+    /** Add a community pack to the space on screen; answers what went wrong. */
+    addPack: deps.packs ? (id: string) => deps.packs!.add(id) : undefined,
+
+    /**
+     * Add the kinds of involvement and the reactions an example's part names, from what a space made
+     * from the example starts with: a sign-up counts people down as `on-it`, and nobody can be without it.
+     */
+    bringWords: deps.addMissing
+      ? async (part: string): Promise<string[]> => {
+          const at = splitPieceId(part);
+          const example = at && (await exampleOf(at.example));
+          const named = JSON.stringify(example?.parts.find((p) => p.id === at!.piece) ?? '');
+          const records = (example?.bundle.starters ?? [])
+            .flatMap((starter) => starter.records ?? [])
+            .filter(
+              ({ entity, fields }) =>
+                (entity === 'InvolvementType' || entity === 'SignalType') &&
+                typeof fields?.slug === 'string' &&
+                named.includes(`'${fields.slug}'`),
+            );
+          if (!records.length) return [];
+          const added = await deps.addMissing!({ id: `${at!.example}-words`, records });
+          return added.map((record) => str(record.fields?.name));
+        }
+      : undefined,
+
+    /**
+     * Put a kind of record into the space on screen: from the example `part` is in, where one is
+     * named and has it, else one the library keeps. False where there is none by that name.
+     */
+    async installKind(name: string, part?: string): Promise<boolean> {
+      const example = part ? await exampleOf(splitPieceId(part)?.example ?? '') : undefined;
+      const declared = example?.bundle.recordTypes?.find((t) => t.name === name);
+      if (example && declared) {
+        const problems = await deps.addRecordTypes(example.bundle.id, [declared]);
+        if (problems.length) throw new Error(problems.join('; '));
+        return true;
+      }
       const library = deps.library();
       if (!library) return false;
       const listings = await (BundleListing as unknown as Listable).findAll(library);

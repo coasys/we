@@ -171,13 +171,18 @@ export const button = (
 export const primary = (label: string | Expr, onClick: unknown, iconName?: string): SchemaNode =>
   button(label, onClick, { variant: 'solid', ...(iconName ? { icon: iconName } : {}) });
 
-/** One of several to choose between: dark while it is the one chosen. */
-export const choice = (chosen: string, onClick: unknown, label: string | Expr, ...children: SchemaNode[]): SchemaNode =>
+/** One of several to choose between: dark while it is the one chosen. `label` only where its words do not say it. */
+export const choice = (
+  chosen: string,
+  onClick: unknown,
+  label: string | Expr | undefined,
+  ...children: SchemaNode[]
+): SchemaNode =>
   ({
     type: 'we-button',
     props: {
       variant: 'outline',
-      label,
+      ...(label ? { label } : {}),
       onClick,
       flex: '0 0 auto',
       height: '34px',
@@ -195,11 +200,30 @@ export const choice = (chosen: string, onClick: unknown, label: string | Expr, .
 export const press = (label: string | Expr, onClick: unknown, props: Props, ...children: SchemaNode[]): SchemaNode =>
   ({ type: 'we-button', props: { variant: 'bare', label, onClick, ...props }, children }) as unknown as SchemaNode;
 
-/** A form for a new record in a dialog, and the button that opens it. `flag` names the local that holds it. */
-export const adding = (entity: string, flag: string): SchemaNode =>
+/**
+ * A form for a new record in a dialog, opened by `flag`, the local that holds it. `fields` are the ones
+ * somebody adding it would know: what is filled in later, by a press or by how it ends, is left out.
+ * `values` are written without being asked: what the place the form opens from already says, such as
+ * a job added to your own list being yours.
+ */
+export const adding = (
+  entity: string,
+  flag: string,
+  title: string,
+  fields: string[],
+  values?: Record<string, unknown> | Expr,
+): SchemaNode =>
   when(`local.${flag}`, {
     type: 'RecordForm',
-    props: { entity, modal: true, onSaved: [set(flag, false)], onCancel: [set(flag, false)] },
+    props: {
+      entity,
+      title,
+      fields,
+      ...(values ? { values } : {}),
+      modal: true,
+      onSaved: [set(flag, false)],
+      onCancel: [set(flag, false)],
+    },
   });
 
 export const invoke = (action: string, ...args: unknown[]) => ({ $invoke: action, args });

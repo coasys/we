@@ -2,6 +2,7 @@
 import type { Block } from '../part.ts';
 import {
   $,
+  adding,
   avatar,
   button,
   col,
@@ -34,7 +35,7 @@ export const hero: Block = {
   id: 'hero',
   name: 'Welcome banner',
   description:
-    'A front page’s opening: the space’s name, what it is in a line set large, and two things to do next, beside a quilt of patches in the theme’s colours. The quilt is the space’s own cover once it has one.',
+    'A front page’s opening: the space’s name, what it is in a line set large, and buttons to the space’s first two other pages, beside a quilt of patches in the theme’s colours. The quilt is the space’s own cover once it has one.',
   icon: 'flag-banner',
   body: [
     col(
@@ -59,22 +60,19 @@ export const hero: Block = {
         ),
         row(
           { gap: '12px', wrap: true },
-          button('See what’s on', invoke('navigation.navigate', '~/today'), {
-            props: {
-              bg: 'on-accent',
-              color: 'accent',
-              border: '1px solid transparent',
-              hoverProps: { opacity: 0.9 },
-            },
-          }),
-          button('Find a job to do', invoke('navigation.navigate', '~/rota'), {
-            props: {
-              bg: 'transparent',
-              color: 'on-accent',
-              border: '1px solid currentColor',
-              hoverProps: { opacity: 0.85 },
-            },
-          }),
+          // The space's own pages, so the buttons lead somewhere wherever the banner is put.
+          each(
+            "slice(navigation.viewNav.filter(p, p.segment != (navigation.templateSegments[0] ?? '')), 0, 2)",
+            'page',
+            button($('page.label'), invoke('navigation.navigate', $('`~/${page.segment}`')), {
+              props: {
+                bg: $("index == 0 ? 'on-accent' : 'transparent'"),
+                color: $("index == 0 ? 'accent' : 'on-accent'"),
+                border: $("index == 0 ? '1px solid transparent' : '1px solid currentColor'"),
+                hoverProps: { opacity: 0.9 },
+              },
+            }),
+          ),
         ),
       ),
       col(
@@ -143,11 +141,16 @@ export const made: Block = {
   id: 'made-here',
   name: 'Made here',
   description:
-    'A gallery of what members have made, each with its picture or, without one, a small quilt of its own, and who made it.',
+    'A photo gallery people add to: what members have made, each with its picture or, without one, a small quilt of its own, what they say about it and who made it.',
   icon: 'images-square',
-  queries: { made: { ...numbered('made'), include: { children: true } } },
+  queries: { made: { entity: 'Creation', order: { createdAt: 'desc' }, include: { photo: true } } },
+  state: { adding: { type: 'boolean', initial: false } },
   body: [
-    heading('Made here lately'),
+    heading(
+      'Made here lately',
+      undefined,
+      button('Show something you made', set('adding', true), { size: 'sm', icon: 'plus' }),
+    ),
     grid(
       { width: '100%', columns: 2, gap: '16px', mdUpProps: { columns: 4 } },
       each(
@@ -158,11 +161,11 @@ export const made: Block = {
           col(
             { width: '100%', aspectRatio: '1 / 1', r: 'surface', overflow: 'hidden' },
             when(
-              'first(piece.children.filter(c, c.src))',
+              'piece.photo.src',
               {
                 type: 'we-image',
                 props: {
-                  src: $('first(piece.children.filter(c, c.src)).src'),
+                  src: $('piece.photo.src'),
                   alt: $('piece.title'),
                   fit: 'cover',
                   width: '100%',
@@ -175,11 +178,17 @@ export const made: Block = {
               ),
             ),
           ),
-          col({}, strong($('piece.title')), small({}, $(nameOf('piece.author')))),
+          col(
+            {},
+            strong($('piece.title')),
+            when('piece.about', small({ lines: 2 }, $('piece.about'))),
+            small({}, $(nameOf('piece.author'))),
+          ),
         ),
       ),
     ),
     nothing('made', 'Nothing here yet. Put up the first thing you made.'),
+    adding('Creation', 'adding', 'Show what you made', ['title', 'about', 'photo']),
   ],
 };
 

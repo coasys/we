@@ -77,4 +77,17 @@ describe('starterMissingFrom', () => {
     );
     expect(written).toEqual([{ name: 'About the board', home: 'there' }]);
   });
+
+  it('adds roles only when they were asked for, and never who holds one', () => {
+    const starter: SpaceStarter = {
+      id: 'pack',
+      records: [
+        { entity: 'Role', $id: 'host', fields: { name: 'Host', slug: 'host' } },
+        { entity: 'RoleGrant', fields: { role: '$host', agent: 'someone' } },
+      ],
+    };
+    expect(starterMissingFrom(starter, []).starter.records).toEqual([]);
+    const added = starterMissingFrom(starter, [], { roles: true }).starter.records;
+    expect(added?.map((r) => r.entity)).toEqual(['Role']);
+  });
 });
