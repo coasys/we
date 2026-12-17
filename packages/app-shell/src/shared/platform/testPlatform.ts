@@ -99,6 +99,8 @@ export interface TestPlatform extends PlatformPort {
   setFrames(origins: readonly string[]): void;
   /** Every text put on the clipboard, oldest first. */
   readonly copied: string[];
+  /** Put text on the clipboard as if somebody else had copied it, or make a read fail. Adds the read. */
+  setClipboard(text: string | Error): void;
   /**
    * Every theme written to the root, every element brought into view or given focus, every message
    * posted to a frame.
@@ -127,6 +129,8 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
   let frameOrigins: readonly string[] = [];
   const asked: TestPlatform['asked'] = { themes: [], revealed: [], posted: [], focused: [] };
   const copied: string[] = [];
+  // No clipboard read until a test gives one (`setClipboard`), as on the web.
+  let clipboard: string | Error | undefined;
   const drawn: TestPlatform['drawn'] = {
     properties: new Map(),
     attributes: new Map(),
@@ -247,6 +251,12 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
       copied.push(text);
       return Promise.resolve(true);
     },
+    // A getter, so the method exists only once a clipboard has been given — as on the web, which has none.
+    get readClipboardText() {
+      if (clipboard === undefined) return undefined;
+      const held = clipboard;
+      return () => (held instanceof Error ? Promise.reject(held) : Promise.resolve(held));
+    },
     timers: {
       setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
       clearTimeout: (id) => globalThis.clearTimeout(id as ReturnType<typeof setTimeout>),
@@ -291,6 +301,9 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
       frameOrigins = [...origins];
     },
     copied,
+    setClipboard: (value) => {
+      clipboard = value;
+    },
     asked,
   };
 }

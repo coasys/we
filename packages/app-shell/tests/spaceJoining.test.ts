@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   datasetAnswersTo,
+  isSpaceLink,
   joinErrorMessage,
   joinTargetOf,
   sharedIdOf,
@@ -26,6 +27,32 @@ describe('sharedIdOf', () => {
 
   it('answers empty for empty input', () => {
     expect(sharedIdOf('   ')).toBe('');
+  });
+});
+
+describe('isSpaceLink', () => {
+  it('accepts a web link with a /space/<id> segment and a backend URI', () => {
+    expect(isSpaceLink('https://coasys.app/space/Qm123')).toBe(true);
+    expect(isSpaceLink('  http://localhost:3002/space/Qm123/feed\n')).toBe(true);
+    expect(isSpaceLink('neighbourhood://Qm123')).toBe(true);
+  });
+
+  it('refuses plain words, a bare id, and web pages that are not a space', () => {
+    expect(isSpaceLink('')).toBe(false);
+    expect(isSpaceLink('hello')).toBe(false);
+    expect(isSpaceLink('Qm123')).toBe(false);
+    expect(isSpaceLink('meet at the cafe://now')).toBe(false);
+    expect(isSpaceLink('https://coasys.app/')).toBe(false);
+    expect(isSpaceLink('https://coasys.app/space/')).toBe(false);
+    expect(isSpaceLink('https://example.com/join/Qm123')).toBe(false);
+    expect(isSpaceLink('neighbourhood://')).toBe(false);
+  });
+});
+
+describe('joining from the public web link', () => {
+  it('reduces https://coasys.app/space/<id> to the id', () => {
+    expect(sharedIdOf('https://coasys.app/space/Qm123')).toBe('Qm123');
+    expect(joinTargetOf('https://coasys.app/space/Qm123')).toBe('Qm123');
   });
 });
 

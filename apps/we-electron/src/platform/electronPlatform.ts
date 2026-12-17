@@ -32,6 +32,9 @@ export const electronPlatform = createDesktopPlatform({
     onOpenSettings: (listener) => window.electron.executor?.onOpenSettings?.(listener) ?? (() => {}),
   },
   saveFile: (file) => window.electron.saveFile(file),
+  // The renderer's own `navigator.clipboard.readText()` is refused here (the session grants media
+  // permissions only), so the main process reads it. An older main process has no such channel.
+  readClipboardText: () => window.electron.readClipboardText?.() ?? Promise.resolve(''),
   /*
     Only reached on a machine whose OS has no picker of its own — the main process asks, and it only
     asks where Electron did not use the system picker. See `askRendererForScreenSource` there.

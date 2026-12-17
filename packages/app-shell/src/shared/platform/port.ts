@@ -198,6 +198,12 @@ export interface PlatformPort {
   focus: PlatformFocus;
   /** Put text on the clipboard. Answers whether it got there. Called inside the gesture that asked. */
   copyText(text: string): Promise<boolean>;
+  /**
+   * The text on the clipboard, read without asking anybody. Present only where a read is silent —
+   * the desktop hosts. Absent on the web, where the browser shows a permission prompt for a clipboard
+   * read, which is not worth a dialog opening. A caller treats a rejection like an absence.
+   */
+  readClipboardText?(): Promise<string>;
   timers: PlatformTimers;
   /** Wall-clock milliseconds since the epoch, as Date.now(). */
   now(): number;

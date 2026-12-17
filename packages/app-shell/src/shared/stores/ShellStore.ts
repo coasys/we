@@ -29,7 +29,7 @@ export interface ShellStoreDeps {
    * picker, have none, and a missing `screenSources` reads as "no capability".
    */
   platform: Pick<PlatformAdapter, 'screenSources' | 'executor'> &
-    Pick<PlatformPort, 'location' | 'document' | 'timers'>;
+    Pick<PlatformPort, 'location' | 'document' | 'timers' | 'readClipboardText'>;
   /** The host's safety prompts, where the screen picker's and the delete prompt's state is held. */
   prompts: Pick<HostPrompts, 'cell'>;
 }

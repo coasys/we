@@ -25,6 +25,8 @@ declare global {
       restartExecutor: () => Promise<void>;
       chooseFile: (options: { save: boolean; defaultName?: string }) => Promise<string | null>;
       saveFile: (file: { name: string; type: string; bytes: Uint8Array }) => Promise<boolean>;
+      // The system clipboard's text, read by the main process; absent in an older one.
+      readClipboardText?: () => Promise<string>;
       // The custody sidecar's window and public state; absent where there is no custody service.
       custody?: Ad4mCustodyHost;
       // The executor this app runs, for the app before a session; absent in an older main process.

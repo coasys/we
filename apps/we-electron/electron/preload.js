@@ -84,6 +84,9 @@ contextBridge.exposeInMainWorld('electron', {
   // Every download in the app: the main process asks where, and writes it. See `save-file` in main.js.
   saveFile: (file) => ipcRenderer.invoke('save-file', file),
 
+  // The clipboard's text, for the join dialog to offer an invite link somebody has just copied.
+  readClipboardText: () => ipcRenderer.invoke('clipboard-read-text'),
+
   /*
     The custody sidecar: open its window on a change to the identity, which resolves with how the
     change ended, read its public state, and have it delete the master key of an identity this
