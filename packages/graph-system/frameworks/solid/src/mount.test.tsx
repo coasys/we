@@ -1368,6 +1368,61 @@ describe('a contain deferred behind a seed refresh', () => {
     expect(layouts.some((t) => t.layout === 'force' && t.swapping === true)).toBe(true);
     expect(layouts.filter((t) => t.fit === 'contain')).toHaveLength(0);
   });
+
+  it('still contains when a tree re-order lands while that refresh is in flight', async () => {
+    /*
+      Toggling Sized starts the seed refresh and asks for a contain in the same flush — `sizeBy` is a
+      refresh option, and `reframeOn` changes with it. A reader who then changes the tree's order is
+      re-tuning the same layout, which does not ask for the camera. That re-tune must not retire the
+      contain still waiting on the refresh: retiring it leaves the resized cards off screen.
+    */
+    type Props = Parameters<typeof GraphView>[0];
+    const layouts: Record<string, unknown>[] = [];
+    const releases: (() => void)[] = [];
+    let holding = false;
+    const host: NonNullable<Props['host']> = {
+      query: () =>
+        holding
+          ? new Promise<Record<string, unknown>[]>((resolve) => releases.push(() => resolve([])))
+          : Promise.resolve([]),
+      trace: (event, detail) => {
+        if (event === 'layout') layouts.push(detail ?? {});
+      },
+      defaultDataset: () => 'ds',
+      models: () => [{ name: 'Placement', properties: [], relations: [] }],
+    };
+    const [seeds, setSeeds] = createSignal<Props['seeds']>({
+      source: 'canvas',
+      options: { canvas: 'b1', pending: [] as string[] },
+    });
+    const [layout, setLayout] = createSignal<Props['layout']>({
+      type: 'forest',
+      options: { sortBy: 'createdAt' },
+    });
+    const [reframe, setReframe] = createSignal('sm');
+    const el = document.createElement('div');
+    document.body.append(el);
+    dispose = render(() => <GraphView seeds={seeds()} layout={layout()} reframeOn={reframe()} host={host} />, el);
+    await until(() => layouts.some((t) => t.layout === 'forest'));
+
+    holding = true;
+    setSeeds({ source: 'canvas', options: { canvas: 'b1', pending: ['p1'] } });
+    await until(() => releases.length > 0);
+    expect(releases).toHaveLength(1);
+
+    // The sizing toggle's contain waits on the refresh, then the order changes before it settles.
+    setReframe('sm+sized');
+    await until(() => false, 2);
+    setLayout({ type: 'forest', options: { sortBy: 'weight' } });
+    await until(() => layouts.some((t) => t.layout === 'forest' && t.fit === false));
+
+    holding = false;
+    releases.forEach((release) => release());
+    await until(() => layouts.some((t) => t.fit === 'contain'));
+    await until(() => false, 2);
+
+    expect(layouts.filter((t) => t.fit === 'contain')).toHaveLength(1);
+  });
 });
 
 /*

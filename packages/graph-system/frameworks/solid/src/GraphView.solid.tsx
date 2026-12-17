@@ -1479,8 +1479,13 @@ export function GraphView(props: GraphViewProps) {
         `seedRefresh`. The relayout the refresh itself runs on landing moves the cards; what is owed
         here is only the camera, which contains rather than fits, so it does not zoom in on a small
         graph either way.
+
+        Only a request that moves the camera takes a new number. A re-tune of the same layout — the
+        tree re-ordered while that refresh is still in flight — lays the cards out again and must
+        leave the waiting contain standing. Taking a number here would retire it, and the resized
+        cards would stay off screen.
       */
-      const request = ++layoutRequest;
+      const request = fit === false ? layoutRequest : ++layoutRequest;
       const relayout = () => {
         if (!disposed && request === layoutRequest) engine.relayout({ fit, travel: layoutTravel() });
       };
