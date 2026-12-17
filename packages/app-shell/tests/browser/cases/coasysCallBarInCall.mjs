@@ -1,7 +1,7 @@
 /**
  * The bar of a call this agent is in, showing its media (the stage): Live, the switch to the canvas
- * ("Show canvas"), and the side-pane switches. Mute and leave are the stage's own controls, so the bar has
- * none while the stage is up. One press of the view switch flips the main view, and the switch's label flips
+ * ("Show canvas"), and the side-pane switches. Mute and leave are the stage's own controls (on the page, or
+ * in the floating stage while the canvas shows), so the bar has none. One press of the view switch flips the main view, and the switch's label flips
  * with it.
  */
 import { barName, barOrder } from './coasysCallBarWayIn.mjs';

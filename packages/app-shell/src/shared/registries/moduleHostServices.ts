@@ -84,8 +84,6 @@ export interface ModuleHostServices {
    * Forwarded to a module as `showCallOnScreen`; see there for when it writes.
    */
   showCallOnScreen?: (recordId: string, datasetUri: string | null) => void;
-  /** The call whose own page is on screen, if any. Forwarded as `callPageOnScreen`. */
-  callPageOnScreen?: () => string | null;
   /** Go to a call's own page, switching space if need be. Forwarded as `showCallPage`. */
   showCallPage?: (recordId: string, datasetUri: string | null) => void;
   /**
@@ -774,7 +772,6 @@ export function createModuleStoreDeps(
     spaceRoot: tracked(() => services.spaceRoot?.() ?? ''),
     callOnScreen: tracked(() => services.callOnScreen?.() ?? null),
     showCallOnScreen: (recordId, datasetUri) => services.showCallOnScreen?.(recordId, datasetUri),
-    callPageOnScreen: tracked(() => services.callPageOnScreen?.() ?? null),
     showCallPage: (recordId, datasetUri) => services.showCallPage?.(recordId, datasetUri),
     showPart: (part) => services.showPart?.(part) ?? false,
     datasetRefKey: tracked(() => services.datasetRefKey?.() ?? ''),

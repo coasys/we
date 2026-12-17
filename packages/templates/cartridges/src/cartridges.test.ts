@@ -231,8 +231,8 @@ describe('the Coasys cartridge', () => {
     expect(JSON.stringify(aside)).not.toContain('navigation.navigate');
     expect(JSON.stringify(aside)).not.toContain('shell.launchModule');
     const tips = findAll(aside, (n) => n.type === 'we-tooltip').map((n) => (n.props as { content: unknown }).content);
-    // Mute and leave first (drawn only with the canvas up), then the three switches' own.
-    expect(tips.slice(2).map((tip) => (typeof tip === 'string' ? tip : (tip as { $: string }).$))).toEqual([
+    // Only the three switches' own: mute and leave are the floating stage's, not the bar's.
+    expect(tips.map((tip) => (typeof tip === 'string' ? tip : (tip as { $: string }).$))).toEqual([
       'Transcript',
       expect.stringContaining('Show call'),
       'Interpretation',
@@ -272,21 +272,32 @@ describe('the Coasys cartridge', () => {
     expect(run(button.props.onClick.value.$, roots(true, 'canvas'))).toBe('media');
   });
 
-  it('keeps mute and leave in the bar while the canvas covers the stage, and only then', () => {
-    const controls = findNode(
-      { children: callBarAside("'call-1'") },
-      (n) => n.type === '$if' && JSON.stringify(n.props).includes('modules.call.leave'),
-    ) as { props: { condition: { $: string } } };
-    const shown = (callRecordId: string, view: string) =>
-      run(controls.props.condition.$, { modules: { call: { callRecordId } }, local: { view } });
-    expect(shown('call-1', 'canvas')).toBe(true);
-    expect(shown('call-1', '')).toBe(false);
-    expect(shown('call-1', 'media')).toBe(false);
-    // Not in this call, there is nothing to mute or leave.
-    expect(shown('other', 'canvas')).toBe(false);
-    const json = JSON.stringify(controls);
-    expect(json).toContain('modules.call.toggleAudio');
-    expect(json).toContain('Leave the call');
+  /*
+    With the canvas up the page places no stage, so the call's floating stage (the call module's panel, which
+    steps aside only while a page draws the `call.stage` part) is up in its corner with its own mute and
+    leave. The bar carries none of its own: two sets of the same controls would be two places to mean one thing.
+  */
+  it('leaves mute and leave to the floating stage: the bar has none in either view', () => {
+    const json = JSON.stringify({ children: callBarAside("'call-1'") });
+    expect(json).not.toContain('modules.call.toggleAudio');
+    expect(json).not.toContain('modules.call.leave');
+    expect(json).not.toContain('Leave the call');
+  });
+
+  it('places the stage part only in the media view, so the floating stage is the one copy in the canvas view', () => {
+    const stages = findAll(callPage, (n) => n.type === '$part' && (n.props as { id?: string }).id === 'call.stage');
+    expect(stages).toHaveLength(2);
+    // Each sits in the `else` of the canvas gate: the part is not drawn where `CANVAS_SHOWN` holds.
+    const gates = findAll(
+      callPage,
+      (n) => n.type === '$if' && (n.props as { condition?: { $?: string } } | undefined)?.condition?.$ === CANVAS_SHOWN,
+    );
+    expect(gates).toHaveLength(2);
+    for (const gate of gates) {
+      const props = gate.props as { then: unknown; else: unknown };
+      expect(JSON.stringify(props.then)).not.toContain('call.stage');
+      expect(JSON.stringify(props.else)).toContain('call.stage');
+    }
   });
 
   it('keeps the panes and the view in the address, the panes on the device, and draws transcript, main view, interpretation', () => {

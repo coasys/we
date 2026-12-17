@@ -5213,9 +5213,15 @@ export const contextData: ContextData = {
           doc: 'Whether the spotlight has the stage to itself, with everyone else hidden.',
         },
         {
+          name: 'stageDrawn',
+          kind: 'action',
+          doc: 'The stage is drawn on a page: close the floating one.',
+          ambient: true,
+        },
+        {
           name: 'stageOnPage',
           kind: 'state',
-          doc: "Whether this call's own page is on screen. The page shows the stage, so the floating one is closed.",
+          doc: 'Whether a page is drawing the stage (the call page, in its media view). The page shows the stage, so the floating one is closed.',
         },
         {
           name: 'stageOverflow',
@@ -5231,6 +5237,12 @@ export const contextData: ContextData = {
           name: 'stageTemplate',
           kind: 'state',
           doc: "The stage grid's column tracks while somebody has the spotlight; undefined otherwise.",
+        },
+        {
+          name: 'stageUndrawn',
+          kind: 'action',
+          doc: 'One drawing of the stage on a page was taken down.',
+          ambient: true,
         },
         {
           name: 'startCall',

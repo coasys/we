@@ -57,7 +57,7 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - pictureStyle — A tile picture's 16:9 box styles.
   - problem — Why the call could not start or a device could not be reached, as a sentence to show, or null.
   - solo — Whether the spotlight has the stage to itself, with everyone else hidden.
-  - stageOnPage — Whether this call's own page is on screen. The page shows the stage, so the floating one is closed.
+  - stageOnPage — Whether a page is drawing the stage (the call page, in its media view). The page shows the stage, so the floating one is closed.
   - stageOverflow — The stage grid overflow styles: it scrolls only along the strip, and only when the strip overflows.
   - stageRows — The stage grid's row tracks while somebody has the spotlight; undefined otherwise.
   - stageTemplate — The stage grid's column tracks while somebody has the spotlight; undefined otherwise.
@@ -92,6 +92,8 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - setDevice — Use a different microphone or camera; an empty id means whatever the system offers.
   - setNewCallsUseSfu — Make this space's new calls start on the SFU (true) or as a mesh (false). Running calls are not touched.
   - setStageBox — Report the stage grid's measured { width, height }.
+  - stageDrawn — The stage is drawn on a page: close the floating one.
+  - stageUndrawn — One drawing of the stage on a page was taken down.
   - startCall — Start a new call in the space on screen, optionally about the record whose id is given; resolves once joined.
   - switchTopology — Switch this call to 'mesh' or 'sfu' for everyone in it, for this call only. Everyone reconnects at once.
   - toggleAudio — Mute or unmute this agent’s microphone.

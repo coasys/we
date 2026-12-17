@@ -496,67 +496,8 @@ const viewSwitch = (callId: string): SchemaNode => ({
 });
 
 /**
- * The call's controls while the canvas fills the page and the stage with its own controls is not drawn:
- * mute and leave, beside the bar's switches. The rest (camera, sharing) are one press of the view switch away.
- */
-const callControls = (callId: string): SchemaNode => ({
-  type: '$if',
-  props: {
-    condition: { $: `(${inCall(callId)}) && ${canvasOn(callId)}` },
-    then: {
-      type: 'Row',
-      props: { gap: '100', ay: 'center' },
-      children: [
-        {
-          type: 'we-tooltip',
-          props: { content: { $: "modules.call.media.audioEnabled ? 'Mute' : 'Unmute'" }, placement: 'bottom' },
-          children: [
-            {
-              type: 'we-button',
-              props: {
-                variant: 'ghost',
-                size: 'md',
-                square: true,
-                label: { $: "modules.call.media.audioEnabled ? 'Mute' : 'Unmute'" },
-                pressed: { $: '!modules.call.media.audioEnabled' },
-                onClick: { $invoke: 'modules.call.toggleAudio' },
-              },
-              children: [
-                {
-                  type: 'we-icon',
-                  props: { name: { $: "modules.call.media.audioEnabled ? 'microphone' : 'microphone-slash'" } },
-                },
-              ],
-            },
-          ],
-        },
-        {
-          type: 'we-tooltip',
-          props: { content: 'Leave the call', placement: 'bottom' },
-          children: [
-            {
-              type: 'we-button',
-              props: {
-                variant: 'solid',
-                tone: 'danger',
-                size: 'md',
-                square: true,
-                label: 'Leave the call',
-                onClick: { $invoke: 'modules.call.leave' },
-              },
-              children: [{ type: 'we-icon', props: { name: 'phone-x' } }],
-            },
-          ],
-        },
-      ],
-    },
-  },
-});
-
-/**
- * The end of a call's bar: the way into the call, Live while it runs, mute and leave while the canvas
- * covers the stage, and the switches — Transcript, the main view (media or canvas), Interpretation, in the
- * order the page draws them (`callPage`).
+ * The end of a call's bar: the way into the call, Live while it runs, and the switches — Transcript, the
+ * main view (media or canvas), Interpretation, in the order the page draws them (`callPage`).
  *
  * The way in is for somebody not in the call: Join while it runs, Pick it back up once it has ended.
  * Somebody in it has the call's own controls instead. The button and the badge are `sm` so they
@@ -565,8 +506,9 @@ const callControls = (callId: string): SchemaNode => ({
  *
  * The switches turn the side panes on and off and swap the main view on this page and navigate nowhere
  * (`togglePane`, `viewSwitch`); the tree's rows under the call are the same switches. The main view's is
- * for somebody in the call, the only one with media; the stage with its controls is gone while the canvas
- * shows, so mute and leave are in the bar then (`callControls`). The Interpretation switch says what its pane holds: a badge
+ * for somebody in the call, the only one with media; while the canvas shows, the page does not place the stage, so
+ * the call's floating, dockable stage — with its own mute and leave — is up in its corner instead, and the bar
+ * carries no call controls of its own. The Interpretation switch says what its pane holds: a badge
  * counting the suggestions waiting on somebody, and none at zero, and a spinner in place of its glyph
  * while a pass runs, as the rail's button has. The badge sits beside the glyph rather than over it, so
  * the button gives up being square while it has one rather than covering its own icon.
@@ -596,7 +538,6 @@ export const callBarAside = (callId: string): SchemaNode[] => {
         then: { type: 'we-badge', props: { tone: 'success', size: 'sm' }, children: [liveDot, 'Live'] },
       },
     },
-    callControls(callId),
     paneSwitch('transcript', 'Transcript', { type: 'we-icon', props: { name: 'waveform' } }, { tip: 'Transcript' }),
     viewSwitch(callId),
     {
@@ -815,9 +756,10 @@ const transcriptBody: SchemaNode[] = [
  * The space template's page for a call's record (`meta.recordViews`), so wherever a call is linked —
  * the tree, a message, a search — it opens here rather than as a generic record. Starting or joining
  * a call lands here, full page. Somebody in the call has its media first — everyone's video and the
- * controls, the one copy on screen (the floating stage steps aside while this page shows it) — and a switch
- * (the bar's button, the tree's Canvas row under the call) to the canvas in its place; the canvas covers
- * the stage then, so mute and leave are in the bar. A call nobody here is in, live or ended, has no media
+ * controls, the one copy on screen (the floating stage steps aside while this page draws it) — and a switch
+ * (the bar's button, the tree's Canvas row under the call) to the canvas in its place; the page stops placing
+ * the stage then, so the floating one, with its mute and leave, shows in its corner and you still see people
+ * while you work on the canvas. A call nobody here is in, live or ended, has no media
  * and shows its canvas, with no switch.
  *
  * The transcript and the interpretation are switches too (the bar's buttons, the tree's rows): on to begin

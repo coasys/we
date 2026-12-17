@@ -6,8 +6,9 @@
  * 700px: the main view fills the page between the side panes with at least 340px, a side pane gets at least
  * 280px, the headings stay on one line, and the page stacks (the main view first, the side panes under it)
  * only where the three do not fit in a row. A row of slivers, with "CANVAS" one letter per line, is the
- * failure. The bar's switch swaps the main view, in place, and mute and leave stay in the bar when the
- * canvas is up.
+ * failure. The bar's switch swaps the main view, in place; with the canvas up the page places no stage
+ * (the call's floating stage, with its own mute and leave, is up in its corner instead) and the bar has no mute
+ * or leave of its own.
  *
  * `WE_BROWSER_SHOTS=<dir>` also writes a picture.
  */
@@ -155,13 +156,13 @@ export async function check({ evaluate, screenshot }) {
   await screenshot(`call-panes-stage-canvas-${width}`);
   layout(await measure(), 'canvas', 'stage', 'canvas');
 
-  // With the canvas up, mute and leave are in the bar, and the switch says how to go back.
+  // With the canvas up the switch says how to go back, and the bar has no mute or leave: the floating stage has them.
   const labels = await evaluate(() =>
     [...document.querySelectorAll('we-button')].map((b) => b.getAttribute('label') || b.label || ''),
   );
-  for (const want of ['Show call', 'Leave the call']) {
-    if (!labels.includes(want)) problems.push(`canvas: no "${want}" in the bar (${JSON.stringify(labels)})`);
+  if (!labels.includes('Show call')) problems.push(`canvas: no "Show call" in the bar (${JSON.stringify(labels)})`);
+  for (const l of labels) {
+    if (/^(Mute|Unmute|Leave)/.test(l)) problems.push(`canvas: the bar carries "${l}", which the floating stage has`);
   }
-  if (!labels.some((l) => l === 'Mute' || l === 'Unmute')) problems.push('canvas: no mute in the bar');
   return problems;
 }

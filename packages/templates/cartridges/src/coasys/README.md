@@ -108,8 +108,10 @@ parameter (`?view=media` or `?view=canvas`): one button in the bar ("Show canvas
 Canvas row under the call in the tree (`callpart|<id>|canvas`, lit while the canvas shows) swap it, and nothing
 else holds that state. Only somebody in the call has media, so for a call nobody here is in, live or ended,
 the main view is the canvas and the switch is not drawn (a plainer choice than a disabled button that could
-only say why); in the call, with no `view` given, the media shows first. With the canvas up the stage's
-controls are not on the page, so mute and leave are in the bar then. The side panes are switches too: the bar's
+only say why); in the call, with no `view` given, the media shows first. With the canvas up the page does not
+place the stage, so the call's own floating, dockable stage (with its mute and leave) is up in its corner and you still
+see people; switching back puts the stage in the page's middle and the floating one closes, never two copies. The
+floating stage follows what the page draws (the `call.stage` part's `whileShown`), not the address. The side panes are switches too: the bar's
 Transcript and Interpretation buttons (`aria-pressed`) and the tree's rows (`callpart|<id>|<part>`, lit while
 their pane is on) turn the pane on and off on that page. Which are on is the `panes` parameter of the address
 (`?panes=transcript,interpretation`, in that order; `none` for neither), and the last choice is kept on the

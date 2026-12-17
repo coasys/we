@@ -263,6 +263,24 @@ const chatPanels: TemplatePanel[] = [
   },
 ];
 
+/*
+  The call's floating stage, placed: it is up wherever the call's own page is not drawing the video
+  (off the page, and over the call page's canvas view), so where it opens is where people are seen
+  while somebody works. The module's own bid is the middle of the right edge, which on the call page
+  is the Interpretation pane's controls. The bottom-left corner, small, is the foot of the space's
+  sidebar: nothing there is a control a canvas or a side pane needs, and the box is the sidebar's
+  width (280px less its margin) so it stays off the Transcript's composer. A suggestion: wherever it is
+  dragged or docked is remembered and wins. `open: false` places it without opening it, which the
+  module decides (`stageOpen`).
+*/
+const callPanel: TemplatePanel = {
+  id: 'call',
+  module: 'call',
+  snap: 'bottom-left',
+  box: { width: 264 },
+  open: false,
+};
+
 export const coasysApp: TemplateSchema & { id: string } = {
   schemaVersion: 2,
   id: 'coasys-app',
@@ -274,7 +292,7 @@ export const coasysApp: TemplateSchema & { id: string } = {
     role: 'app',
     // On a phone the rail is the bar across the top (`menuToggle`), and the page sits below it.
     frame: { left: 72, narrow: { top: BAR } },
-    panels: chatPanels,
+    panels: [...chatPanels, callPanel],
     // What the Coasys team has not taken on yet, kept as it was in whichever deployment draws this
     // app: the space's assistant, cursors that start on arrival, and the trails behind them.
     offersAssistant: false,

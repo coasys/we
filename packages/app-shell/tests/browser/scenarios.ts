@@ -3372,7 +3372,7 @@ const coasysBar = (): Scenario => {
 
 /**
  * A running call's bar: Live and the switches at its end (the side panes and, for somebody in the call, the
- * main view; with the canvas up, mute and leave too), in Glow. `panes` and `view` are the call page's own
+ * main view), in Glow. `panes` and `view` are the call page's own
  * locals, so the bar is drawn inside them here. `inCall` puts this agent in the call.
  */
 const coasysCallBar = (live = true, inCall = false, view = ''): Scenario => {
@@ -5031,7 +5031,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:bar': coasysBar,
   'coasys:call-bar': () => coasysCallBar(),
   'coasys:call-bar-ended': () => coasysCallBar(false),
-  // In the call, the media showing, and with the canvas up (mute and leave in the bar).
+  // In the call, the media showing, and with the canvas up (the same bar: mute and leave are the floating stage's).
   'coasys:call-bar-in-call': () => coasysCallBar(true, true),
   'coasys:call-bar-in-call-canvas': () => coasysCallBar(true, true, 'canvas'),
   'coasys:call-panes': () => coasysCallPanes(),

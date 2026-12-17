@@ -154,11 +154,31 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
     // The media is the main view in the canvas's place, never beside it: one press of the bar's switch.
     await showMainView(alice.page, 'media');
     assert.equal(await alice.page.locator('.we-graph').count(), 0, 'the canvas is not drawn beside the media');
+    // One copy of the call's controls (the page's stage), never the page's and the floating stage's both.
+    assert.equal(
+      await alice.page.getByRole('button', { name: 'Leave the call', exact: true }).count(),
+      1,
+      'the media view has one stage',
+    );
     for (const w of [1280, 1760]) await shoot(alice.page, `call-media-${w}`, w);
-    // And back: the canvas in a live call, with mute and leave kept in the bar.
+    // And back: the canvas in a live call. The page places no stage then, so the call's floating, dockable one
+    // is up in its corner with its own mute and leave (the bar has none): still one copy of the call.
     await showMainView(alice.page, 'canvas');
-    assert.ok(await canvasButton(alice.page, 'Leave the call').isVisible(), 'leave is in the bar over the canvas');
+    const leave = alice.page.getByRole('button', { name: 'Leave the call', exact: true });
+    await leave.first().waitFor({ timeout: 30_000 });
+    assert.equal(await leave.count(), 1, 'the canvas view has the floating stage, and only it');
+    // It floats over the canvas's corner without covering the Interpretation pane's own controls.
+    const stageLeave = await leave.first().boundingBox();
+    const paneAccept = await alice.page.getByRole('button', { name: 'Accept', exact: true }).last().boundingBox();
+    const overlaps = (a, b) =>
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    assert.ok(!overlaps(stageLeave, paneAccept), "the floating stage does not cover the Interpretation pane's Accept");
     for (const w of [1280, 1760]) await shoot(alice.page, `call-canvas-${w}`, w);
+    // And back to the media: the stage is in the page again and the floating one is closed.
+    await showMainView(alice.page, 'media');
+    await alice.page.waitForTimeout(500);
+    assert.equal(await leave.count(), 1, 'back on the media view there is one stage again');
+    await showMainView(alice.page, 'canvas');
     // The steps after this one work on the canvas in the side-by-side window.
     await alice.page.setViewportSize({ width: 1760, height: 860 });
     await alice.page.waitForTimeout(800);
