@@ -48,7 +48,7 @@ operation, never a script.
 | `describe_perspective` | Executor | `perspective`, `classes?: string[]`, `bundle?: string`, `compact?: boolean` | The classes asked for. Compact: names, properties and relations only, no SHACL text. | 1 |
 | `instance_transcript` | Executor | `perspective`, `subject`, `since?`, `until?`, `limit?`, `cursor?`, `compact?` | One page of entries and the next `cursor`. | 3 |
 | `get_parents` | Executor | `perspective`, `subject`, `predicate?` | The sources that link to `subject` (by `we://child` by default). | 9 |
-| `flow_move` | Executor | `perspective`, `flow`, `subject`, `to` | The new state, or the proposal it opened, or the reason it was refused. Starts the run when the subject has none. | 5 |
+| `move_record` | WE data toolset, backed by the executor's flows | `workflow`, `record`, `to` | moved, waiting, not-allowed, unmet, stalled or slow. Starts the run when the record has none. | 5 |
 | `describe_space` | WE data toolset | `perspective` | The root, the main canvas, the calls, the installed bundles and their views, the operations. | 2 |
 | `find_records`, `read_record`, `create_record`, `update_record`, `delete_record` | WE data toolset | As today | As today | — |
 | `create_records` | WE data toolset | `records: { ref, kind, fields, parent?: ref or id, via?: relation }[]` | The id of each `ref`. One transaction. | 4 |
@@ -56,12 +56,22 @@ operation, never a script.
 | `list_operations`, `run_operation` | WE data toolset | As today: `name`, `args` | The operation's result and its effect summary | 7 |
 | `canvas_arrange` | WE data toolset | `canvas`, `root`, `layout: 'tree'` | The cards moved. Only `root`'s descendants move. | New |
 
-`flow_move` is the executor's because the executor already holds flow state (`flow_actions`,
-`flow_proposal_accept`). WE's `workflows.move` (`packages/backend-system/ad4m/src/workflowPort.ts`)
-makes the same sequence of calls through the SDK, and can call the executor's move when it exists.
+`move_record` exists in the data toolset today. The host gives it the move
+(`DataToolsetOptions.moveRecord`). In WE that is `workflows.move`
+(`packages/backend-system/ad4m/src/workflowPort.ts`), which calls the executor's flows through the SDK.
+In the executor, the host gives it the executor's own flow engine (`flow_actions`,
+`flow_proposal_accept`). Both are checked against the workflow vectors.
 
 Tools that need nothing beyond WE's existing operations reach them through `run_operation`:
-`core.placeCard`, `core.placeCards`, `core.composeCard` and `core.styleCards` cover gap 7.
+
+- `core.placeCard`, `core.placeCards`, `core.composeCard` and `core.styleCards` cover gap 7.
+- `core.moveUnder` moves a record to another parent: `holder`, `relation`, `record`, `from`, `to`.
+  It removes the old link and adds the new one in one write
+  (`packages/entities/src/manifest/operations/records.ts`). Today the record always goes to the end of
+  the new parent's list (`move` in `packages/entities/src/operations/run.ts`). The proposal adds an
+  optional `index` to `core.moveUnder`, and an `at` to the `unlink … moveTo` step, for ordered
+  relations such as `CollectionBlock.children`. A bot never writes a containment link by hand: the
+  backend's containment predicate (`ad4m://has_child`) is the backend adapter's to choose.
 
 ### The one change the executor's sandbox needs
 
@@ -121,18 +131,20 @@ above. Scripts against the SDK are removed from the skill.
    written by hand for containment draw a second line, and the space owner removes them.
 3. **The bundle host** (executor): the generic registration and dispatch of the bundle's toolsets, and
    the read op with the write-list commit (or the rerun loop, if that is chosen). Then
-   `describe_space`, `list_operations`, `run_operation` and `write_post` reach every bot.
-4. **New WE tools:** `create_records`, `canvas_arrange` with the "Arrange children" button, and
-   structured `marks`. Each ships in an `agent-tools` release, and the executor takes it by a version
-   bump.
-5. **`flow_move`** (executor), checked against the workflow vectors in
-   `packages/backend-system/conformance/vectors/workflows`.
+   `describe_space`, `list_operations`, `run_operation` (and so `core.moveUnder`) and `write_post`
+   reach every bot.
+4. **New WE tools:** `create_records`, `canvas_arrange` with the "Arrange children" button, structured
+   `marks`, and `index` on `core.moveUnder`. Each ships in an `agent-tools` release, and the executor
+   takes it by a version bump.
+5. **`move_record` in the executor:** the executor gives the data toolset its flow engine as the move,
+   checked against the workflow vectors in `packages/backend-system/conformance/vectors/workflows`.
 6. **Bots:** the skill text for Sovereign and OpenClaw bots, and the harness's provider subsets.
 
 ## Not checked
 
 - That the goal tree's child link is a declared, typed relation. The canvas seed draws only those.
 - That the sandbox can await a host op in the middle of a call.
+- How the AD4M backend stores the order of an ordered relation, which `index` on `core.moveUnder` writes.
 - Where an installed bundle keeps its operations, so that the executor can register them under the
   bundle's id (`packages/app-shell/src/shared/bundles/bundleOperations.ts` reads them from the install
   record).
