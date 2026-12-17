@@ -241,8 +241,8 @@ function read(root: Element): { items: Item[]; problems: Map<string, string[]>; 
 /** The innermost element holding an element's words, whose colour they are drawn in. */
 function deepestWords(el: Element): Element | null {
   for (const node of inside(el)) {
-    if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
-      return el instanceof HTMLSlotElement ? (node.parentElement ?? el) : el;
+    // Words given to a slot are drawn in the slot's colour, over what the slot is in.
+    if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) return el;
     if (node instanceof Element && !SKIPPED.has(node.tagName)) {
       const found = deepestWords(node);
       if (found) return found;

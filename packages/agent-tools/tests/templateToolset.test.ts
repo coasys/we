@@ -283,6 +283,20 @@ describe('the template documentation', () => {
     expect(await templateToolset.docs.read('template/core/expressions')).toContain('## Prop-level Dynamic Logic');
   });
 
+  it('cuts expressions into queries, state and each catalog of functions, losing none of it', async () => {
+    const read = async (path: string) => (await templateToolset.docs.read(`template/${path}`))!;
+    const expressions = await read('core/expressions');
+    expect(expressions.length).toBeLessThan(40_000);
+    // A function of a catalog is named there, and described in the catalog's own topic.
+    expect(expressions).toContain('template/functions/calendar');
+    expect(expressions).toContain('calendarMonth');
+    expect(expressions).not.toContain('calendarMonth(options)');
+    expect(await read('functions/calendar')).toContain('calendarMonth(options)');
+    expect(await read('core/queries')).toMatch(/^Query \(data retrieval\):/);
+    expect(await read('core/state')).toContain('$localState');
+    expect(await read('core/state')).toContain('Form validation');
+  });
+
   /*
     A host serves this topic as it is, and a host may offer the edit tools without the one that
     creates. Told about a tool it does not have, an agent calls it and gets an unknown-tool error.

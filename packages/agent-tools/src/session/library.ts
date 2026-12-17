@@ -58,6 +58,8 @@ export interface BuildingBlock {
   description: string;
   kind: BlockKind;
   source: BlockSource;
+  /** The kinds of record a part reads, which use_part puts into a space that lacks them. */
+  kinds?: string[];
 }
 
 /** A feature's part, as `use_part` hands it over. */
@@ -467,8 +469,10 @@ async function useKept(host: LibraryHost, args: Record<string, unknown>): Promis
 /** A word without its ending, so "votes" and "voting" find "vote". Short words are left alone. */
 const stem = (word: string) => (word.length > 4 ? word.replace(/(ings?|ers?|ed|es|s|e)$/, '') : word);
 
-const oneLine = (b: BuildingBlock) =>
-  `- ${b.id} (${b.kind}, ${b.source === 'mine' ? 'theirs' : b.source}): ${b.name}${b.description ? ` — ${b.description}` : ''}`;
+const oneLine = (b: BuildingBlock, here: ReadonlySet<string>) => {
+  const adds = (b.kinds ?? []).filter((kind) => !here.has(kind));
+  return `- ${b.id} (${b.kind}, ${b.source === 'mine' ? 'theirs' : b.source}): ${b.name}${b.description ? ` — ${b.description}` : ''}${adds.length ? ` Adds to the space: ${adds.join(', ')}.` : ''}`;
+};
 
 /** Everything there is, by kind and source, as names: what to ask for when a search finds nothing. */
 function namesOf(blocks: BuildingBlock[]): string {
@@ -488,13 +492,15 @@ async function findBlocks(host: LibraryHost, args: Record<string, unknown>): Pro
     ? [args.from as BlockSource]
     : [...BLOCK_SOURCES];
   const words = wordsOf(args.about).map(stem);
+  const here = new Set(host.kinds());
   const all = (await host.find(from))
     .filter((b) => !kind || b.kind === kind)
     .sort((x, y) => BLOCK_SOURCES.indexOf(x.source) - BLOCK_SOURCES.indexOf(y.source));
   const where = from.map((s) => SOURCE_NAME[s]).join(' or ');
   if (!all.length) return { text: `Nothing ${typeof kind === 'string' ? `of kind ${kind} ` : ''}in ${where}.` };
   // Everything, when it is short enough to read with what each is; otherwise the names alone.
-  if (!words.length) return { text: all.length <= SEARCH_LIMIT ? all.map(oneLine).join('\n') : namesOf(all) };
+  if (!words.length)
+    return { text: all.length <= SEARCH_LIMIT ? all.map((b) => oneLine(b, here)).join('\n') : namesOf(all) };
   const found = all
     .map((b) => {
       const name = b.name.toLowerCase();
@@ -506,7 +512,7 @@ async function findBlocks(host: LibraryHost, args: Record<string, unknown>): Pro
     // Theirs before anybody else's, then the closest match.
     .sort((x, y) => Number(y.b.source === 'mine') - Number(x.b.source === 'mine') || y.score - x.score)
     .slice(0, SEARCH_LIMIT)
-    .map(({ b }) => oneLine(b));
+    .map(({ b }) => oneLine(b, here));
   if (found.length) return { text: found.join('\n') };
   return { text: `Nothing matches that in ${where}. What there is:\n${namesOf(all)}` };
 }
@@ -558,7 +564,7 @@ const wordsOf = (value: unknown) =>
     .filter((w) => w.length > 2);
 
 async function findExamples(host: LibraryHost, args: Record<string, unknown>): Promise<SessionAnswer> {
-  const about = wordsOf(args.about);
+  const about = wordsOf(args.about).map(stem);
   const label = (name: 'archetype' | 'community' | 'mood') => text(args[name])?.toLowerCase();
   const wanted = { archetype: label('archetype'), community: label('community'), mood: label('mood') };
   const density = text(args.density);
@@ -573,7 +579,9 @@ async function findExamples(host: LibraryHost, args: Record<string, unknown>): P
       const hay = [e.name, e.description, ...e.labels.archetype, ...e.labels.community, ...e.labels.mood]
         .join(' ')
         .toLowerCase();
-      return { e, score: about.filter((w) => hay.includes(w)).length };
+      // What is inside it counts too, for less: a festival is found by its programme.
+      const inside = [...e.contents.views, ...e.contents.parts, ...e.contents.kinds].join(' ').toLowerCase();
+      return { e, score: about.reduce((n, w) => n + (hay.includes(w) ? 2 : inside.includes(w) ? 1 : 0), 0) };
     })
     .filter(({ score }) => !about.length || score > 0)
     .sort((x, y) => y.score - x.score)

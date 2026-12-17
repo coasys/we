@@ -24,7 +24,18 @@ export async function check({ call }) {
   expect(sound.outline.includes('[field "Find something"]'), 'a field is not named');
   expect(sound.restored, 'the page is left narrowed');
 
+  // A button's words are judged by the button's own colours, not by the page's round it.
+  const dark = await call(
+    'pageLookProbe',
+    '<div style="background:#111;color:#111;padding:300px 40px"><we-button variant="outline" bg="#ffffff" color="#222222">Read me</we-button></div>',
+  );
+  expect(!dark.problems.some((p) => /Read me/.test(p)), `a clear button is called faint: ${dark.problems.join(' ')}`);
+
   const planted = [
+    [
+      '<p style="padding:300px 40px"><we-button variant="outline" bg="#ffffff" color="#eeeeee">Pale words</we-button></p>',
+      /Hard to read.*Pale words/,
+    ],
     [
       '<p style="padding:300px 40px">Words<we-button label="Borrow"></we-button></p>',
       /nothing in it: one called "Borrow"/,

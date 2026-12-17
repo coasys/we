@@ -205,6 +205,25 @@ describe('the library tools', () => {
     );
   });
 
+  it('say which kinds of record a part would add to the space', async () => {
+    const { tools } = library({
+      find: () =>
+        Promise.resolve([
+          {
+            id: 'e/vote',
+            name: 'Vote',
+            description: 'Ideas.',
+            kind: 'part',
+            source: 'examples',
+            kinds: ['Book', 'Idea'],
+          },
+        ]),
+    });
+    expect((await tools.call(FIND_BUILDING_BLOCKS, {})).text).toBe(
+      '- e/vote (part, examples): Vote — Ideas. Adds to the space: Idea.',
+    );
+  });
+
   it('hand over a part to insert, putting in a kind of record the library keeps', async () => {
     const lifted = liftPart(bookClub, 'list');
     if ('error' in lifted) throw new Error(lifted.error);
@@ -286,6 +305,8 @@ describe('the examples', () => {
     );
     expect((await tools.call(FIND_EXAMPLES, { density: 'dense' })).text).toBe('No example matches that.');
     expect((await tools.call(FIND_EXAMPLES, { about: 'archival essays' })).text).toContain('views: Issue');
+    // By what is inside it, where nothing about the whole says so.
+    expect((await tools.call(FIND_EXAMPLES, { about: 'cards' })).text).toContain('- field-notes');
   });
 
   it('read back with their note, and their pieces named as use_part and use_kept take them', async () => {

@@ -119,8 +119,8 @@ again before patching anything else.
 Look a component, store or section up before you use it rather than guessing its props or
 members: everything beyond what follows is a documentation topic of its own, listed at the end.
 Making a page, a list, a form or a count? Read \`template/sections/recipes\` before writing patches: it
-is short and has those whole. \`template/core/expressions\` and \`template/core/design-props\` are long
-and complete, for what the recipes do not show.
+is short and has those whole. \`template/core/expressions\`, \`template/core/queries\` and
+\`template/core/design-props\` are longer and complete, for what the recipes do not show.
 
 When you are done, say in a sentence or two what you changed, for the person who asked.
 

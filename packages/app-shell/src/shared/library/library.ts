@@ -144,9 +144,10 @@ export function examplePieces(example: ExampleEntry): BuildingBlock[] {
         t.meta?.role === 'view' ? 'view' : 'template',
       ),
     ),
-    ...example.parts.map((p) =>
-      block(p.id, p.meta?.name ?? p.id, p.meta?.description ?? `From ${example.name}`, 'part'),
-    ),
+    ...example.parts.map((p) => ({
+      ...block(p.id, p.meta?.name ?? p.id, p.meta?.description ?? `From ${example.name}`, 'part'),
+      ...(p.meta?.kinds?.length ? { kinds: p.meta.kinds } : {}),
+    })),
     ...[...(bundle.theme ? [bundle.theme] : []), ...(bundle.themes ?? [])].map((t) =>
       block(`theme:${t.id}`, t.name, `${themeLook(t.overrides)}. A look from ${example.name}`, 'theme'),
     ),
