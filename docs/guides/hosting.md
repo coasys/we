@@ -56,9 +56,9 @@ Sign-out, changing connections, or closing the app discards it. No index session
 Index requests time out after 30 seconds; the index must allow the desktop webview origin,
 GET/POST/PUT/DELETE (PUT publishes the directory listing) and `Content-Type`/`Authorization` headers (cookies are omitted).
 
-The repository pin is AD4M `33da2c095ad9aa4bb49b45c8e9426ce861e76124` (the pkg.pr.new build of
-[AD4M #2224](https://github.com/coasys/ad4m/pull/2224), set in `package.json`); its exported runtime
-bundle contains the Unyt methods. The adapter nevertheless checks **the actual client's methods**,
+The repository pin is AD4M `dev` at `4129caaa7` (set in `package.json`), which includes
+[AD4M #2224](https://github.com/coasys/ad4m/pull/2224); its exported runtime bundle contains the
+Unyt methods. The adapter nevertheless checks **the actual client's methods**,
 not its declared type. If a method is missing it returns a clear update-client message in the
 relevant step, never a JavaScript “is not a function” crash. An older desktop bundle therefore needs
 updating before its missing paid-hosting actions can work.
@@ -70,8 +70,8 @@ explanation of a refusal to turn hosting on (`explainRefusal`), such as an older
 refusal.
 
 Payment-link testing additionally needs an executor with [AD4M #2224](https://github.com/coasys/ad4m/pull/2224),
-restoring `hosting.requestPayment`. Build the executor from that PR's head, `33da2c0`, the same
-commit as the client pin, so client and executor RPCs match. This UI change does not prove a real
+restoring `hosting.requestPayment`. Build the executor from the commit of the client pin, so client
+and executor RPCs match. This UI change does not prove a real
 paid transaction. No reset button is shown: origin/dev exposes no Unyt
 reset RPC, and `unytReinstallDna` is not a reset.
 
