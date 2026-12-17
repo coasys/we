@@ -4,10 +4,13 @@
  * counted from what it holds.
  */
 import {
+  appBringsStarters,
   defaultSocialDna,
+  type InstalledDesign,
   leadingStarter,
   socialDnaEntry,
   socialDnaList,
+  socialDnaOf,
   starterIncludes,
 } from '@shared/bundles/socialDna';
 import { seedBundlePieces } from '@shared/registries/seedBundles';
@@ -117,6 +120,65 @@ describe('the social DNA registry', () => {
     ]);
   });
 
+  const design = (more: Partial<InstalledDesign> = {}): InstalledDesign => ({
+    id: 'commons',
+    name: 'Commons',
+    icon: 'plant',
+    spaceTemplates: ['commons--commons'],
+    recordTypes: [],
+    ...more,
+  });
+
+  it('lists a design this agent installed after the deployment’s own, and never ticks it', () => {
+    const installed = [design({ starters: [{ id: 'kit', name: 'Commons kit' }] })];
+    const list = socialDnaList({ app: inApp(), builtIn, seed: [seedStarter], installed });
+    expect(list.map((entry) => entry.id)).toEqual(['coasys', 'plain', 'project-management', 'seed', 'commons']);
+    expect(list.at(-1)).toMatchObject({ name: 'Commons', icon: 'plant', bundleId: 'commons' });
+    expect(list.at(-1)?.starter?.id).toBe('commons:kit');
+    expect(defaultSocialDna({ app: inApp(), builtIn, seed: [seedStarter], installed }, list)).toEqual(['seed']);
+    expect(socialDnaOf(installed[0])).toBe('commons');
+  });
+
+  it('leaves the template and theme a design’s kit names by their bundle ids to the copies the space gets', () => {
+    const kit = { id: 'kit', settings: { defaultTemplateId: 'own', defaultThemeId: 'look', autoInterpret: true } };
+    const list = socialDnaList({
+      app: inApp(),
+      builtIn,
+      seed: [seedStarter],
+      installed: [design({ starters: [kit] })],
+    });
+    expect(list.find((entry) => entry.id === 'commons')?.starter?.settings).toEqual({ autoInterpret: true });
+  });
+
+  it('starts a design with no kit as this deployment starts a space, less the template, which is the design’s', () => {
+    const seed: SpaceStarter = {
+      id: 'seed',
+      template: 'blank',
+      policy: 'community',
+      settings: { defaultThemeId: 'dark', autoInterpret: true },
+      records: [{ entity: 'SignalType' }],
+    };
+    const list = socialDnaList({ app: inApp(), builtIn, seed: [seed], installed: [design()] });
+    expect(list.find((entry) => entry.id === 'commons')?.starter).toEqual({
+      id: 'commons:commons',
+      name: 'Commons',
+      description: '',
+      icon: 'plant',
+      policy: 'community',
+      settings: { autoInterpret: true },
+      records: [{ entity: 'SignalType' }],
+    });
+  });
+
+  it('leaves installed designs out where the app in use brings its own kit, and any with no interface', () => {
+    expect(ids({ app: inApp('coasys'), builtIn, seed: [seedStarter], installed: [design()] })).not.toContain('commons');
+    expect(appBringsStarters({ app: inApp('coasys'), builtIn })).toBe(true);
+    expect(appBringsStarters({ app: inApp('plain'), builtIn })).toBe(false);
+    const bare = design({ spaceTemplates: undefined });
+    expect(ids({ app: inApp(), builtIn, seed: [seedStarter], installed: [bare] })).not.toContain('commons');
+    expect(socialDnaOf(bare)).toBeUndefined();
+  });
+
   it('hands a template an entry without what installing it does', () => {
     const [first] = socialDnaList({ app: inApp(), builtIn, seed: undefined });
     const seen = socialDnaEntry(first);
@@ -204,6 +266,12 @@ describe('what a starter includes', () => {
       ],
     };
     expect(starterIncludes(starter)).toBe('a board');
+  });
+
+  it('names topics and kinds of connection in words', () => {
+    expect(
+      starterIncludes({ id: 'k', records: [{ entity: 'Topic' }, { entity: 'Topic' }, { entity: 'RelationshipType' }] }),
+    ).toBe('2 topics · 1 kind of connection');
   });
 
   it('names an entity it has no word for by the entity', () => {

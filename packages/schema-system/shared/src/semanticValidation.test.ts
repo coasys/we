@@ -465,6 +465,17 @@ describe('breakpoint tiers', () => {
     DS prop, so it validated; and an unwritten variable renders as the base value, which is exactly
     what a breakpoint that has not been crossed looks like.
   */
+  it('refuses a key in a tier or state bag that nothing reads', () => {
+    const one = (type: string, bag: string, inner: Record<string, string | number>) =>
+      messages({ type, props: { [bag]: inner } }, 'error');
+    expect(one('Grid', 'mdUpProps', { columns: 3, gap: '400' })).toEqual([]);
+    expect(one('Row', 'mdUpProps', { direction: 'column', ax: 'center' })).toEqual([]);
+    expect(one('Row', 'mdUpProps', { columns: 2 })[0]).toContain('belongs to Grid');
+    expect(one('Grid', 'hoverProps', { columns: 2 })[0]).toContain('by breakpoint and not by state');
+    expect(one('Row', 'hoverProps', { direction: 'column' })[0]).toContain('by breakpoint and not by state');
+    expect(one('Row', 'mdUpProps', { widht: '10px' })[0]).toContain('did you mean "width"');
+  });
+
   it('refuses an offset in a tier or state bag, and says what to use instead', () => {
     for (const bag of ['mdUpProps', 'hoverProps']) {
       const errors = messages({ type: 'Column', props: { [bag]: { left: '300px' } } }, 'error');
@@ -619,6 +630,28 @@ describe('radius values', () => {
       },
     };
     expect(messages(node, 'error')).toEqual([]);
+  });
+});
+
+describe('a token worked out by an expression', () => {
+  const errorsOf = (props: SchemaNode['props']) =>
+    messages({ type: 'Column', props, $localState: { at: { type: 'string', initial: '13:30' } } }, 'error');
+
+  it('is judged by what the expression can answer, not by every string in it', () => {
+    expect(errorsOf({ top: { $: "`${split(local.at, ':')[0] * 60}px`" } })).toEqual([]);
+    expect(errorsOf({ r: { $: "local.at == 'noon' ? 'pill' : 'surface'" } })).toEqual([]);
+    expect(errorsOf({ r: { $: "['0 100% 0 0', '50%'][hash('curve ' + local.at, 2)]" } })).toEqual([]);
+  });
+
+  it('is still caught in an arm, after ??, and in a list or lookup it picks from', () => {
+    for (const r of [
+      "local.at ? 'card' : '400'",
+      "local.at ?? 'card'",
+      "['card', '400'][0]",
+      "{ a: 'card' }[local.at]",
+    ]) {
+      expect(errorsOf({ r: { $: r } }), r).toHaveLength(1);
+    }
   });
 });
 

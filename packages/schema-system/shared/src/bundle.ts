@@ -275,8 +275,8 @@ export interface Bundle {
   /**
    * What a space made while in this app can start with, its first chosen unless somebody changes it —
    * in the shape a seed's `spaceStarters` take. `defaultTemplateId` and `defaultThemeId` may name the
-   * bundle's own pieces by their ids here. Only a bundle the seed builds in has its starters offered;
-   * see `spaceStarter.ts`.
+   * bundle's own pieces by their ids here. An installed bundle's are offered beside the
+   * deployment's, never as the default; see `spaceStarter.ts`.
    */
   starters?: SpaceStarter[];
   /**

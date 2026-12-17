@@ -28,7 +28,14 @@ function initialShellView(platform: Pick<PlatformPort, 'location'>): string {
  * page where its brand names one; `schema-tests` is drawn only in a build that has the harness. An
  * app's pages are the rest, which the template store answers for — see `provideAppPages`.
  */
-export const HOST_VIEWS: ReadonlySet<string> = new Set(['about', 'settings', 'profile', 'marketplace', 'schema-tests']);
+export const HOST_VIEWS: ReadonlySet<string> = new Set([
+  'about',
+  'settings',
+  'profile',
+  'marketplace',
+  'inbox',
+  'schema-tests',
+]);
 
 /**
  * The space-settings panel's sections, the first being where it opens when nothing, or something it
@@ -117,6 +124,7 @@ export function createShellViews(deps: {
   */
   let isAppPage: (id: string) => boolean = () => false;
   const [createSpaceOpen, setCreateSpaceOpen] = distinctSignal(reactivity, false);
+  const [createSpaceDna, setCreateSpaceDna] = distinctSignal(reactivity, '');
   const [joinSpaceOpen, setJoinSpaceOpen] = distinctSignal(reactivity, false);
   // The address the join dialog opens holding, from whoever opened it.
   const [joinSpaceLink, setJoinSpaceLink] = distinctSignal(reactivity, '');
@@ -147,6 +155,7 @@ export function createShellViews(deps: {
     | 'closeView'
     | 'provideAppPages'
     | 'createSpaceOpen'
+    | 'createSpaceDna'
     | 'setCreateSpaceOpen'
     | 'openCreateSpace'
     | 'joinSpaceOpen'
@@ -179,8 +188,17 @@ export function createShellViews(deps: {
       isAppPage = answer;
     },
     createSpaceOpen,
-    setCreateSpaceOpen,
-    openCreateSpace: () => setCreateSpaceOpen(true),
+    createSpaceDna,
+    setCreateSpaceOpen: (open: boolean) => {
+      // Opened any other way, the dialog starts on the default: an entry passed once is not kept.
+      setCreateSpaceDna('');
+      setCreateSpaceOpen(open);
+    },
+    openCreateSpace: (socialDnaId?: string) => {
+      // Only text is an entry. A button wired without `args` hands an action the click.
+      setCreateSpaceDna(typeof socialDnaId === 'string' ? socialDnaId : '');
+      setCreateSpaceOpen(true);
+    },
     joinSpaceOpen,
     joinSpaceLink,
     setJoinSpaceOpen,

@@ -1,13 +1,10 @@
 /**
- * Generated pictures for the sample: portraits, garden "photographs" and the space's decorations.
+ * Generated pictures for the sample: portraits, garden "photographs", and the garden's own cover and
+ * picture.
  *
- * Portraits and photographs stand in for what members upload, so they are fixed colours, written as
- * `data:` URLs into the records (`agent.avatar`, `ImageBlock.src`, `LinkBlock.thumbnail`) the way an
- * upload would arrive. A theme must not recolour a photograph.
- *
- * The decorations — the space banner, its crest, the empty-state drawings — are the space's own
- * marks and follow the theme: they are inline SVG drawn through `we-html`, whose fills name role
- * variables (`var(--we-role-accent)`), so Paper and Dusk repaint them like any other component.
+ * They all stand in for what members upload, so they are fixed colours, written as `data:` URLs into
+ * the records (`agent.avatar`, `ImageBlock.src`, `Space.coverImage`) the way an upload would arrive.
+ * A theme must not recolour a photograph, and nothing the template draws depends on any of them.
  */
 
 /** A seeded generator, as the mock's: the same seed draws the same picture on every load. */
@@ -286,40 +283,32 @@ export function photo(name: string, seed = 1, w = 800, h = 520): string {
   );
 }
 
-// ------------------------------------------------------------------------------------- decorations
+// ------------------------------------------------------------------------------------- the space's own pictures
 
 /**
- * The space's banner: hollyhock stalks on the accent's tint, each stalk's blossoms in a role colour.
- * Inline SVG for `we-html`, so the fills are the theme's.
+ * The garden's own cover: hollyhock stalks in a row, as a picture somebody uploaded to their space.
+ * A picture is fixed colours, so it is the same under every theme.
  */
-export function bannerSvg(seed = 3): string {
+export function gardenBanner(seed = 3): string {
   const r = rng(seed);
-  const w = 480;
-  const h = 120;
-  let s = `<rect width="${w}" height="${h}" fill="var(--we-role-accent-soft)"/><path d="M0 ${n(h * 0.78)} Q ${n(w * 0.3)} ${n(h * 0.68)} ${n(w * 0.6)} ${n(h * 0.78)} T ${w} ${n(h * 0.74)} V${h} H0z" fill="var(--we-role-accent)" opacity=".18"/>`;
+  const w = 960;
+  const h = 240;
+  let s = `<rect width="${w}" height="${h}" fill="#e2f0e3"/><path d="M0 ${n(h * 0.78)} Q ${n(w * 0.3)} ${n(h * 0.68)} ${n(w * 0.6)} ${n(h * 0.78)} T ${w} ${n(h * 0.74)} V${h} H0z" fill="#b9d9bf"/>`;
   for (let i = 0; i < 13; i++) {
-    const x = 18 + i * 36 + r() * 10;
+    const x = 36 + i * 72 + r() * 20;
     const top = h * (0.18 + r() * 0.35);
-    const tone = ['--we-role-pink', '--we-role-accent', '--we-role-orange', '--we-role-purple'][i % 4];
-    s += `<path d="M${n(x)} ${h} V${n(top)}" stroke="var(--we-role-accent)" stroke-opacity=".45" stroke-width="2"/>`;
+    const tone = ['#e0709a', '#2f7d54', '#ee8b4a', '#9a72cf'][i % 4];
+    s += `<path d="M${n(x)} ${h} V${n(top)}" stroke="#2f7d54" stroke-opacity=".5" stroke-width="4"/>`;
     for (let k = 0; k < 4; k++)
-      s += `<circle cx="${n(x + (k % 2 ? 5 : -5))}" cy="${n(top + k * 13)}" r="${n(6 - k * 0.6)}" fill="var(${tone})" opacity="${n(0.75 - k * 0.1)}"/>`;
+      s += `<circle cx="${n(x + (k % 2 ? 10 : -10))}" cy="${n(top + k * 26)}" r="${n(12 - k * 1.2)}" fill="${tone}" opacity="${n(0.8 - k * 0.1)}"/>`;
   }
-  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" style="display:block">${s}</svg>`;
+  return svgUrl(
+    `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${s}</svg>`,
+  );
 }
 
-/** The space's crest: a hollyhock stalk on the accent. */
-export const CREST_SVG = `<svg viewBox="0 0 48 48" width="100%" height="100%" style="display:block"><rect width="48" height="48" fill="var(--we-role-accent)"/><path d="M24 40V14" stroke="var(--we-role-on-accent)" stroke-width="2.2" stroke-linecap="round"/><g fill="var(--we-role-on-accent)"><circle cx="24" cy="12" r="4"/><circle cx="19" cy="19" r="4.4" opacity=".92"/><circle cx="29" cy="24" r="4.6" opacity=".85"/><circle cx="19" cy="30" r="4.2" opacity=".78"/></g><circle cx="19" cy="19" r="1.3" fill="var(--we-role-accent)"/><circle cx="29" cy="24" r="1.3" fill="var(--we-role-accent)"/></svg>`;
-
-const EMPTY_MOTIFS: Record<string, string> = {
-  sprout: `<path d="M60 92V62" stroke="var(--we-role-accent)" stroke-width="3" stroke-linecap="round"/><path d="M60 66c0-12-9-18-21-18 0 12 9 18 21 18z" fill="var(--we-role-accent)" opacity=".5"/><path d="M60 60c0-10 7-17 20-17 0 12-8 17-20 17z" fill="var(--we-role-accent)" opacity=".8"/>`,
-  bell: `<path d="M42 78V62a18 18 0 0 1 36 0v16l5 6H37z" fill="var(--we-role-accent)" opacity=".7"/><circle cx="60" cy="88" r="5" fill="var(--we-role-accent)"/>`,
-  search: `<circle cx="56" cy="62" r="17" fill="none" stroke="var(--we-role-accent)" stroke-width="5"/><path d="m69 75 12 12" stroke="var(--we-role-accent)" stroke-width="6" stroke-linecap="round"/>`,
-  chat: `<path d="M36 44h48a6 6 0 0 1 6 6v26a6 6 0 0 1-6 6H58l-12 10V82h-10a6 6 0 0 1-6-6V50a6 6 0 0 1 6-6z" fill="var(--we-role-accent)" opacity=".7"/><circle cx="48" cy="63" r="3" fill="var(--we-role-on-accent)"/><circle cx="60" cy="63" r="3" fill="var(--we-role-on-accent)"/><circle cx="72" cy="63" r="3" fill="var(--we-role-on-accent)"/>`,
-  calendar: `<rect x="36" y="44" width="48" height="44" rx="7" fill="var(--we-role-accent)" opacity=".7"/><rect x="36" y="44" width="48" height="12" rx="6" fill="var(--we-role-accent)"/><circle cx="60" cy="72" r="6" fill="var(--we-role-on-accent)"/>`,
-};
-
-/** An empty state's drawing: a motif on the accent's tint over a faint ground shadow. */
-export function emptyArt(kind: keyof typeof EMPTY_MOTIFS = 'sprout'): string {
-  return `<svg viewBox="0 0 120 110" width="120" height="110" style="display:block"><ellipse cx="60" cy="96" rx="44" ry="8" fill="var(--we-role-text)" opacity=".06"/><circle cx="60" cy="62" r="42" fill="var(--we-role-accent-soft)"/>${EMPTY_MOTIFS[kind]}</svg>`;
-}
+/** The garden's own picture: one hollyhock stalk. */
+export const gardenCrest = (): string =>
+  svgUrl(
+    `<svg viewBox="0 0 48 48" width="192" height="192" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="48" fill="#2f7d54"/><path d="M24 40V14" stroke="#f4faf4" stroke-width="2.2" stroke-linecap="round"/><g fill="#f4faf4"><circle cx="24" cy="12" r="4"/><circle cx="19" cy="19" r="4.4" opacity=".92"/><circle cx="29" cy="24" r="4.6" opacity=".85"/><circle cx="19" cy="30" r="4.2" opacity=".78"/></g></svg>`,
+  );

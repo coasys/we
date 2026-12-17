@@ -296,6 +296,22 @@ export function registerNamedThemes(lookup: NamedThemeLookup): () => void {
   };
 }
 
+let presetComponentVars: Record<string, string> | undefined;
+/**
+ * Every component variable a built-in theme writes, with no value: what a theme starts from before it
+ * writes its own. One applied inside another otherwise kept the overrides of the theme around it, and a
+ * space in a light theme drew its headings in the dark app's lilac. Only the built-ins' are known here,
+ * so an override in a theme somebody wrote still reaches a theme inside it that does not set the same.
+ */
+function clearedComponentVars(): Record<string, string> {
+  if (!presetComponentVars) {
+    const written: Record<string, string> = {};
+    for (const preset of Object.values(THEME_PRESETS)) writeComponentOverrides(preset.parameters, written);
+    presetComponentVars = Object.fromEntries(Object.keys(written).map((name) => [name, 'initial']));
+  }
+  return presetComponentVars;
+}
+
 /** A named theme's settings: a built-in preset's, else whatever the app registered. */
 function namedThemeParameters(name: string): ThemeOverrides | undefined {
   if (isThemeName(name)) return THEME_PRESETS[name].parameters;
@@ -428,6 +444,7 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
   // Type roles and component overrides: plain variables, read by chains where components draw.
   Object.assign(style, BODY_TYPE);
   writeTypeStyles(theme, style);
+  Object.assign(style, clearedComponentVars());
   writeComponentOverrides(theme, style);
 
   /*

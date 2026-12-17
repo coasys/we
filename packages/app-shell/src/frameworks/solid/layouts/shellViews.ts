@@ -15,7 +15,13 @@
  * separate chunk rather than part of the main bundle. Gating a static import behind a boolean does
  * not do that, however true the boolean is — see `schemaTestsView`.
  */
-import { landingPageTemplate, marketplaceTemplate, profileTemplate, settingsTemplate } from '@shared/schemas';
+import {
+  inboxTemplate,
+  landingPageTemplate,
+  marketplaceTemplate,
+  profileTemplate,
+  settingsTemplate,
+} from '@shared/schemas';
 import type { RouteStore } from '@shared/stores/RouteStore';
 import type { Stores } from '@shared/stores/storeBag';
 import type { TemplateSchema } from '@we/schema-shared';
@@ -31,6 +37,7 @@ export type ShellViewEntry = {
 /** Views held in the main bundle. Ordinary chrome — every build can open all of them. */
 const shellViews: Record<string, ShellViewEntry> = {
   about: { schema: landingPageTemplate },
+  inbox: { schema: inboxTemplate },
   marketplace: { schema: marketplaceTemplate },
   profile: { schema: profileTemplate },
   settings: { schema: settingsTemplate },

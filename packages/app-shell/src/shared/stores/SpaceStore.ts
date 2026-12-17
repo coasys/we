@@ -15,7 +15,7 @@ import type { SocialDnaEntry } from '@shared/bundles/socialDna';
 import type { AgentProfileSummary } from '@we/backend-shared';
 import type { EntityWriteCheck, FileData, IdentityDomain, MutedAgent, Space } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
-import type { ResolvedView, SlotView, SpaceGate } from '@we/schema-shared';
+import type { ResolvedView, SlotView, SpaceGate, SpaceStarter, StarterAdditions } from '@we/schema-shared';
 
 import type { CanAgreement } from '../canAt';
 import type { FirstScreen } from '../firstScreen';
@@ -420,6 +420,24 @@ export interface SpaceStore {
    * community's decision: every member sees it.
    */
   setViewEnabled: (viewId: string, enabled: boolean, spaceUuid?: string) => Promise<void>;
+  /** Turn on for a whole space the modules an app put into it needs, by dataset id — host code only. */
+  enableModules: (moduleIds: readonly string[], spaceUuid: string) => Promise<void>;
+  /**
+   * The records of an app's starting kit a space does not have, and adding them, by dataset id — host
+   * code only. Never its settings, rules or roles, which are the community's once a space exists.
+   */
+  missingFromKit: (
+    starter: SpaceStarter,
+    spaceUuid: string,
+    options?: StarterAdditions,
+  ) => Promise<SpaceStarter | null>;
+  addKit: (starter: SpaceStarter, spaceUuid: string, options?: StarterAdditions) => Promise<void>;
+  /**
+   * What everybody opens a space to, by dataset id: its template, its theme and the sections it shows,
+   * in order, every other section switched off. For host code setting a space up; each part is the
+   * operation a template would invoke.
+   */
+  setSpaceLook: (look: { template?: string; theme?: string; views?: string[] }, spaceUuid: string) => Promise<void>;
   /** Set the whole section order at once, by dataset id — `core.reorderViews`, for host code as above. */
   reorderViews: (viewIds: string[], spaceUuid?: string) => Promise<void>;
   /** Show or hide a section for this agent in one space. Private to this agent. */
@@ -543,6 +561,8 @@ export interface SpaceStoreLends {
    * it after the policy store's own (`composeWriteCheck`) and registers the one check every backend asks.
    */
   agreementCheck: EntityWriteCheck;
+  /** Takes how a new space is set up for an installed design: the bundle store's, composed after this one. */
+  provideDesignSetUp: (setUp: (bundleId: string, spaceId: string) => Promise<string[]>) => unknown;
   /** How a dataset's identity domain is found, for the operations that derive ids within it. */
   identityDomain: (dataset: unknown) => Promise<IdentityDomain>;
   /**
@@ -798,6 +818,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
         ...taskWorkflow.moduleHostServices,
       },
       agreementCheck: taskWorkflow.agreementCheck,
+      provideDesignSetUp: spaces.provideDesignSetUp,
       identityDomain: spaces.identityDomain,
       // Each operation's host work is one part's: the part holding what the work reads.
       hostSteps: {

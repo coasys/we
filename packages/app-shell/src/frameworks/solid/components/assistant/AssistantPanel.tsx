@@ -728,8 +728,11 @@ export function AssistantCentred(props: { children?: JSX.Element }) {
     onCleanup(() => watching.disconnect());
   });
 
+  // The answer, not each time it is asked: a save in the middle of the hand-over asks again, and an
+  // effect run twice would start it over from a box the cover has already left.
+  const centredNow = createMemo(() => assistant.assistantCentred());
   createEffect(
-    on(assistant.assistantCentred, (centred) => {
+    on(centredNow, (centred) => {
       if (centred) {
         remember();
         setLeaving(null);

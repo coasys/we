@@ -20,7 +20,20 @@ export const firstThemeOf = (e: string) => `first(${themesOf(e)})`;
  * from (`from`, the example's name), which the From chips and the Parts shelf's groups read.
  */
 const fromExample = (e: string) =>
-  `example: ${e}.name, exampleId: ${e}.id, labels: ${e}.labels, from: ${e}.name, fromIcon: ${e}.icon ?? 'sparkle', module: null, inputs: []`;
+  `example: ${e}.name, exampleId: ${e}.id, labels: ${e}.labels, from: ${e}.name, fromIcon: ${e}.icon ?? 'sparkle', group: ${e}.name, people: ${e}.sample.agents, module: null, inputs: []`;
+
+/** Where the buttons, meters and statuses are listed, whichever module each is from. */
+export const CONTROLS = 'Controls';
+
+/**
+ * What a person calls each of WE's own kinds of record; a community's own are named as it named them.
+ * One with no word here that somebody would look for (an involvement, a setting) is left out.
+ */
+const KIND_WORDS =
+  "{ CollectionBlock: 'Posts', EventBlock: 'Events', TaskBlock: 'Tasks', ImageBlock: 'Pictures', AudioBlock: 'Recordings', " +
+  "VideoBlock: 'Films', TextBlock: 'Words', LinkBlock: 'Links', LocationBlock: 'Places', Signal: 'Reactions', " +
+  "SignalType: '', Involvement: '', InvolvementType: '', RoleGrant: 'Roles', Introduction: 'Members' }";
+const kindWords = (kinds: string) => `distinct(concat(${kinds}).map(k, ${KIND_WORDS}[k] ?? k).filter(k, k))`;
 
 /** The parts the modules here publish: the same list the editor's parts palette offers. */
 export const MODULE_PARTS = 'weApp.bundles.moduleParts';
@@ -30,9 +43,14 @@ export const MODULE_PARTS = 'weApp.bundles.moduleParts';
  * passes it by, and it shows whenever none is pressed. Drawn in the theme on screen.
  */
 const moduleItem = (p: string) =>
-  `{ id: ${p}.id, partId: ${p}.id, name: ${p}.name, description: ${p}.description, kinds: [], schema: ${p}.schema, ` +
+  `{ id: ${p}.id, partId: ${p}.id, name: ${p}.name, description: ${p}.description, kinds: [], schema: ${p}.picture, ` +
   `theme: null, example: '', exampleId: '', labels: { archetype: [], community: [], mood: [], density: '' }, ` +
-  `from: ${p}.module.name, fromIcon: ${p}.module.icon, module: ${p}.module, inputs: ${p}.inputs }`;
+  `from: ${p}.module.name, fromIcon: ${p}.module.icon, group: ${p}.control ? '${CONTROLS}' : ${p}.module.name, people: [], module: ${p}.module, inputs: ${p}.inputs }`;
+
+/** The community packs, as shelf items. Like a module's part, none carries an example's labels. */
+const PACKS =
+  `weApp.bundles.packs.map(k, { id: k.id, name: k.name, description: k.description, icon: k.icon, group: k.group, lines: k.lines, steps: k.steps, otherwise: k.otherwise, cannot: k.cannot, ` +
+  `labels: { archetype: [], community: [], mood: [], density: '' }, from: 'Community packs' })`;
 
 /**
  * A font stack's first family, as a person reads it: `'UNK Press', Georgia, serif` is "UNK Press".
@@ -55,7 +73,7 @@ export const LIBRARY = `{
   }))),
   parts: concat(flat(${DETAILS}.map(e, e.parts.map(p, {
     id: e.id + '/' + p.id, partId: p.id, name: p.meta.name, description: p.meta.description,
-    kinds: p.meta.kinds ?? [], schema: p, theme: ${firstThemeOf('e')}.overrides, ${fromExample('e')}
+    kinds: ${kindWords('p.meta.kinds')}, schema: p, theme: ${firstThemeOf('e')}.overrides, ${fromExample('e')}
   }))), ${MODULE_PARTS}.filter(p, p.schema).map(p, ${moduleItem('p')})),
   kinds: flat(${DETAILS}.map(e, concat(e.bundle.recordTypes).map(k, {
     id: e.id + '/' + k.name, name: k.name, icon: k.icon ?? 'database', description: k.description ?? '',
@@ -63,10 +81,11 @@ export const LIBRARY = `{
       name: f, type: k.manifest.entities[k.name].properties[f].type ?? 'text'
     }),
     ${fromExample('e')}
-  })))
+  }))),
+  packs: ${PACKS}
 }`.replace(/\s*\n\s*/g, ' ');
 
-export const SHELVES = ['compositions', 'themes', 'parts', 'kinds'] as const;
+export const SHELVES = ['compositions', 'themes', 'parts', 'packs', 'kinds'] as const;
 export type Shelf = (typeof SHELVES)[number];
 
 export const FACETS = ['archetype', 'community', 'mood', 'density', 'from'] as const;
@@ -103,7 +122,7 @@ export function matches(x: string, except?: Facet): string {
 export const shown = (shelf: Shelf) => `lib.${shelf}.filter(x, ${matches('x')})`;
 
 /** Everything the open source shows, before any chip: what a chip's count is a count of. */
-export const IN_VIEW = `(local.show == 'all' ? concat(lib.compositions, lib.themes, lib.parts, lib.kinds) : local.show == 'compositions' ? lib.compositions : local.show == 'themes' ? lib.themes : local.show == 'parts' ? lib.parts : lib.kinds)`;
+export const IN_VIEW = `(local.show == 'all' ? concat(lib.compositions, lib.themes, lib.parts, lib.packs, lib.kinds) : local.show == 'compositions' ? lib.compositions : local.show == 'themes' ? lib.themes : local.show == 'parts' ? lib.parts : local.show == 'packs' ? lib.packs : lib.kinds)`;
 
 /** How many of everything in view pass the chips and the search. */
 export const SHOWN_COUNT = `count(${IN_VIEW}.filter(x, ${matches('x')}))`;
@@ -129,5 +148,5 @@ export const FILTERED = `${FACETS.map((f) => `count(local.${f}) > 0`).join(' || 
  * examples are read whole, and from the summaries until then.
  */
 export const EXAMPLES_TOTAL =
-  `count(${MODULE_PARTS}.filter(p, p.schema)) + (count(${DETAILS}) > 0 ? count(${DETAILS}) + sum(${DETAILS}.map(e, count(${themesOf('e')}) + count(e.parts) + count(concat(e.bundle.recordTypes)))) : ` +
+  `count(${MODULE_PARTS}.filter(p, p.schema)) + count(weApp.bundles.packs) + (count(${DETAILS}) > 0 ? count(${DETAILS}) + sum(${DETAILS}.map(e, count(${themesOf('e')}) + count(e.parts) + count(concat(e.bundle.recordTypes)))) : ` +
   'count(weApp.bundles.examples) + sum(weApp.bundles.examples.map(e, count(e.contents.themes) + count(e.contents.parts) + count(e.contents.kinds))))';

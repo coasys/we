@@ -90,6 +90,17 @@ function useTiling(props: GridProps): { ref?: (el: HTMLElement) => void; style?:
   return { ref, style };
 }
 
+type Tracks = Pick<GridProps, 'template' | 'columns' | 'minChildWidth' | 'rows'>;
+
+/** The columns a grid's props come to, or undefined where they name none. */
+const columnsOf = ({ template, columns, minChildWidth }: Tracks): string | undefined =>
+  template ??
+  (minChildWidth
+    ? `repeat(auto-fill, minmax(${minChildWidth}, 1fr))`
+    : columns !== undefined
+      ? `repeat(${columns}, 1fr)`
+      : undefined);
+
 const render = createLayoutComponent<GridProps>({
   defaults: { display: 'grid', gap: '400' },
   ownKeys: ['template', 'columns', 'minChildWidth', 'rows', 'childAspect', 'onArrange', 'onMeasure'],
@@ -104,19 +115,14 @@ const render = createLayoutComponent<GridProps>({
   finalizeStyle: (style, props) => {
     // `childAspect` is deliberately absent from this chain: it is solved against the measured box,
     // so its tracks are written by the hook above, which applies last.
-    const gridTemplate = props.template
-      ? props.template
-      : props.minChildWidth
-        ? `repeat(auto-fill, minmax(${props.minChildWidth}, 1fr))`
-        : props.childAspect !== undefined
-          ? undefined
-          : `repeat(${props.columns ?? 1}, 1fr)`;
+    const gridTemplate = columnsOf(props) ?? (props.childAspect === undefined ? 'repeat(1, 1fr)' : undefined);
     return {
       ...style,
       ...(gridTemplate !== undefined && { 'grid-template-columns': gridTemplate }),
       ...(props.rows !== undefined && { 'grid-template-rows': props.rows }),
     };
   },
+  tierStyle: (bag) => ({ 'grid-template-columns': columnsOf(bag), 'grid-template-rows': bag.rows }),
 });
 
 /** @superclass DesignSystemElement */

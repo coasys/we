@@ -60,6 +60,7 @@ export const captureModule: ModuleDefinition = defineModule({
     parts: {
       bar: {
         node: bar,
+        control: true,
         label: 'Capture bar',
         description:
           'Hold to speak, tap for a photo or film, or attach a file: each lands as its block once sent, waiting on this device until then.',
@@ -71,6 +72,7 @@ export const captureModule: ModuleDefinition = defineModule({
       },
       item: {
         node: item,
+        control: true,
         label: 'Outbox item',
         description: 'One capture waiting to be sent: its name, where it is, and Send or Discard when it needs a say.',
         inputs: { row: { description: 'an item from modules.capture.items' } },

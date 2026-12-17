@@ -39,6 +39,7 @@ export function referenceSections(context: AssembledContext) {
     modules: context.modules?.length ? formatModules(context.modules) : '',
     operations: formatOperations(context.operations ?? []),
     storePatterns: fragments.storePatterns.trim(),
+    recipes: fragments.recipes.trim(),
     patterns: fragments.patterns.trim(),
     routing: fragments.routing.trim(),
     panels: fragments.panels.trim(),
@@ -74,6 +75,7 @@ export function assembleReference(context: AssembledContext): string {
     // Ready-made shapes. After the stores and their patterns — a recipe names both, so it only reads
     // once the vocabulary underneath it has been introduced — and before the rules, which are the
     // short prohibitions a reader should meet last.
+    s.recipes,
     s.patterns,
     s.routing,
     // Panels. After routing, because a section's own layout is read against the routes it renders at,

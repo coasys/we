@@ -26,14 +26,22 @@ describe('typeStyles', () => {
     expect(style['--we-type-overline-line-height']).toBe('var(--we-line-height-snug)');
   });
 
-  it('writes nothing for a role it does not set', () => {
+  // A theme may be applied inside another, whose headings would otherwise show through it.
+  it('clears what it does not set', () => {
     const style = themeParametersToStyle({ typeStyles: { heading: { weight: 'semibold' } } });
     expect(style['--we-type-heading-weight']).toBe('var(--we-font-weight-semibold)');
-    expect(Object.keys(style).filter((k) => k.startsWith('--we-type-body'))).toEqual([]);
+    expect(style['--we-type-heading-color']).toBe('initial');
+    expect(style['--we-type-body-family']).toBe('initial');
   });
 });
 
 describe('components', () => {
+  it('clears what a built-in theme sets and this one does not', () => {
+    const name = '--we-theme-text--heading-md-text';
+    expect(themeParametersToStyle({ themeName: 'dark' })[name]).toBe('var(--we-role-accent-text)');
+    expect(themeParametersToStyle({ polarity: 'light' })[name]).toBe('initial');
+  });
+
   it('writes the family keys under the component’s name', () => {
     const style = themeParametersToStyle({
       components: { button: { radius: 'pill', padding: '200 400', fill: 'surfaceRaised', borderWidth: '1.5px' } },

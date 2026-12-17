@@ -14,7 +14,7 @@
  */
 import { componentRegistry } from '@solid/registries/componentRegistry';
 import type { RecordFormProps } from '@we/components/solid';
-import type { SchemaNode } from '@we/schema-shared';
+import type { LocalStateField, SchemaNode } from '@we/schema-shared';
 import { RenderSchema, useEnclosingBag } from '@we/schema-solid';
 import { heldRecordForm, recordFormLocals } from '@we/template-kit';
 import { createMemo, type JSX, Show, untrack } from 'solid-js';
@@ -23,10 +23,13 @@ import { createMemo, type JSX, Show, untrack } from 'solid-js';
 const RELATIONSHIP = 'Relationship';
 
 type Bag = {
-  ops?: { core?: { createRecord?: unknown; connectRecords?: unknown } };
+  ops?: { core?: { createRecord?: unknown; connectRecords?: unknown; editRecord?: unknown } };
   /** A contract member reaches a bag as its store's accessor; a test's bag may hold the list itself. */
-  recordTypes?: { creatable?: Kind[] | (() => Kind[] | undefined) };
+  recordTypes?: { creatable?: Kind[] | (() => Kind[] | undefined); declared?: Declared[] | (() => Declared[]) };
 };
+
+/** A kind as the space declares it: what its links point at. */
+type Declared = { name: string; relations?: Record<string, { target?: string }> };
 
 /** One kind the space makes, and how. */
 type Kind = { value: string; via: string };
@@ -37,6 +40,14 @@ const kindsIn = (held: Bag): Kind[] => {
   const kinds = typeof creatable === 'function' ? creatable() : creatable;
   return Array.isArray(kinds) ? kinds : [];
 };
+
+/** Every link of a kind that points at something, to read a record being changed with what it names. */
+function linksOf(held: Bag | null, entity: unknown): Record<string, true> {
+  const declared = held?.recordTypes?.declared;
+  const kinds = typeof declared === 'function' ? declared() : declared;
+  const relations = (Array.isArray(kinds) ? kinds : []).find((kind) => kind.name === entity)?.relations ?? {};
+  return Object.fromEntries(Object.keys(relations).flatMap((name) => (relations[name].target ? [[name, true]] : [])));
+}
 
 /** A pass's bag: whatever the template renders against, which is always an object. */
 const isBag = (value: unknown): value is Bag => !!value && typeof value === 'object';
@@ -55,6 +66,14 @@ function targetOf(props: RecordFormProps, firstKind: string | undefined): Record
     ...(props.at ? { at: props.at } : {}),
     ...(props.link ? { link: props.link } : {}),
     ...(props.home ? { home: props.home } : {}),
+    ...(props.record ? { record: props.record } : {}),
+    // Read once, as the form opens: a list the page works out again must not empty what was typed.
+    ...untrack(() => ({
+      ...(props.fields ? { fields: [...props.fields] } : {}),
+      ...(props.values ? { values: { ...props.values } } : {}),
+      ...(props.title ? { title: props.title } : {}),
+      ...(props.saveLabel ? { saveLabel: props.saveLabel } : {}),
+    })),
   };
 }
 
@@ -68,7 +87,8 @@ export function drawRecordForm(props: RecordFormProps): JSX.Element {
   /** Whether this template may make what the form is for. Read from its own bag: absent is refused. */
   const writable = () => {
     const core = bag()?.ops?.core;
-    return typeof (props.link ? core?.connectRecords : core?.createRecord) === 'function';
+    const write = props.link ? core?.connectRecords : props.record ? core?.editRecord : core?.createRecord;
+    return typeof write === 'function';
   };
 
   /*
@@ -91,8 +111,39 @@ export function drawRecordForm(props: RecordFormProps): JSX.Element {
   });
 
   const node = (target: string): SchemaNode => {
+    const making = JSON.parse(target) as Record<string, unknown> & { entity?: string; record?: string };
+    if (!making.record) return form({ type: 'object', initial: making });
+    // A record being changed is read first, with what it links to, and the form opens as it stands.
+    return {
+      type: 'Column',
+      props: { width: '100%' },
+      $localState: { changing: { type: 'object', initial: making } },
+      $queries: {
+        stands: {
+          entity: String(making.entity),
+          where: { id: String(making.record) },
+          include: untrack(() => linksOf(bag(), making.entity)),
+          subscribe: false,
+        },
+      },
+      children: [
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'count(local.stands)' },
+            then: form({
+              type: 'object',
+              initial: { $: 'merge(local.changing, { values: first(local.stands) })' },
+            }),
+          },
+        },
+      ],
+    };
+  };
+
+  const form = (opening: LocalStateField): SchemaNode => {
     const locals = recordFormLocals();
-    locals.recordForm = { type: 'object', initial: JSON.parse(target) as Record<string, unknown> };
+    locals.recordForm = opening;
     return {
       type: 'Column',
       props: { width: '100%' },
@@ -103,6 +154,7 @@ export function drawRecordForm(props: RecordFormProps): JSX.Element {
           nested: untrack(() => props.nested !== false),
           entityPicker: untrack(() => !props.entity && !props.link),
           onCreated: [{ $invoke: 'recordFormHost.saved', args: [{ $: 'result' }] }],
+          onEdited: [{ $invoke: 'recordFormHost.saved', args: [{ $: 'local.recordForm.record' }] }],
           onCancel: [{ $invoke: 'recordFormHost.cancelled' }],
         }),
       ],

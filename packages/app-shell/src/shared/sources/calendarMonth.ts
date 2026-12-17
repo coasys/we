@@ -198,3 +198,49 @@ export function calendarMonths(options: CalendarMonthOptions = {}): CalendarMont
     isShown: month === anchor.getMonth(),
   }));
 }
+
+/**
+ * Today's date where the viewer is, as `YYYY-MM-DD`, or the day `days` away from it.
+ *
+ * In the form a date field is kept in, so "overdue" is `row.dueDate < today()` and "this week" is the
+ * same comparison with `today({ days: 7 })`. Read from the clock when it is evaluated, as `isToday` is.
+ */
+export function today(options: { days?: number } = {}): string {
+  const now = new Date();
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + Math.trunc(Number(options.days ?? 0) || 0));
+  return iso(day.getFullYear(), day.getMonth(), day.getDate());
+}
+
+/** One day of a week, as a column heading needs it. */
+export interface CalendarWeekDay {
+  /** `YYYY-MM-DD` — the key a template matches records against. */
+  date: string;
+  day: number;
+  isToday: boolean;
+  weekday: number;
+  /** The weekday's short name in the viewer's language, e.g. "Tue". */
+  label: string;
+}
+
+/** The seven days of a week, `offset` weeks from the one `day` (or today) falls in. */
+export function calendarWeek(
+  options: { day?: string; offset?: number; weekStartsOn?: number } = {},
+): CalendarWeekDay[] {
+  const parsed = options.day ? dayOf(options.day) : new Date();
+  const base = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const weekStart = (((options.weekStartsOn ?? 1) % 7) + 7) % 7;
+  const back = (base.getDay() - weekStart + 7) % 7;
+  const first = base.getDate() - back + 7 * Math.trunc(Number(options.offset ?? 0) || 0);
+  const now = today();
+  return Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(base.getFullYear(), base.getMonth(), first + index);
+    const date = iso(day.getFullYear(), day.getMonth(), day.getDate());
+    return {
+      date,
+      day: day.getDate(),
+      isToday: date === now,
+      weekday: day.getDay(),
+      label: day.toLocaleString(undefined, { weekday: 'short' }),
+    };
+  });
+}

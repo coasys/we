@@ -447,7 +447,7 @@ export interface LiveDecoration {
    *
    * The producer's to say, since it is a choice about how its marks look rather than something the
    * host can infer: a cursor may have one, a pin on a record has nowhere it came from. The live
-   * module says so from its `trails` setting, which a deployment can turn off.
+   * module says so from its `trails` setting, which a deployment can turn on.
    */
   trail?: boolean;
   /**
