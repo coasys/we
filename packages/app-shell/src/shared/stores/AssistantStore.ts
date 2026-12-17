@@ -359,6 +359,8 @@ export interface AssistantStoreDeps {
   defineModel: (definition: ModelDefinition) => Promise<string>;
   /** Add fields and links to a kind the space defined — `extend_model`. */
   extendModel?: (definition: ModelDefinition) => Promise<string>;
+  /** The people in the space on screen, by id and name, for a field that holds a person. */
+  people?: () => { id: string; name: string }[];
   /** What the space's rules let the person do, asked before each reply. */
   may: (datasetId: string, action: string, record?: Record<string, unknown> | null) => Promise<boolean>;
   /** Open a record reference — `navigation.openRecordRef`. */
@@ -1054,6 +1056,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
                 // Asked at each call: a kind `define_model` adds is one the next call can use.
                 models: modelsNow,
                 ...whileHere({ defineModel: deps.defineModel, extendModel: deps.extendModel }, away),
+                ...(deps.people ? { people: () => untrack(deps.people!) } : {}),
                 ...(space.featureModels ? { featureModels: () => untrack(space.featureModels!) } : {}),
                 // The run that marks what the reply makes is kept with the conversation: only in the space.
                 ...(personalChat ? {} : { run: started.run }),

@@ -23,7 +23,9 @@
 import type { ExampleEntry, ExampleSummary, SchemaNode, TemplateSchema } from '@we/schema-shared';
 
 import type { SessionAnswer, SessionToolset } from '../core/conversation';
+import { withoutFiles } from '../core/withoutFiles';
 import { insertablePart, liftPart, partTemplate, sampleRows } from '../records/template/parts';
+import { themeLook } from './themeLook';
 
 export const KEEP_PART = 'keep_part';
 export const USE_PART = 'use_part';
@@ -34,7 +36,7 @@ export const FIND_EXAMPLES = 'find_examples';
 export const READ_EXAMPLE = 'read_example';
 
 /** What the library, the marketplace and the examples hold, by kind. */
-export const BLOCK_KINDS = ['part', 'view', 'template', 'theme', 'kind', 'flow', 'rules'] as const;
+export const BLOCK_KINDS = ['part', 'view', 'template', 'theme', 'kind', 'flow', 'rules', 'pack'] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 /** Where a block is from: the person's own library, the marketplace, the features here, or WE's examples. */
 export const BLOCK_SOURCES = ['mine', 'marketplace', 'features', 'examples'] as const;
@@ -91,10 +93,23 @@ export interface LibraryHost {
   /** A part by its id, from where it was found. */
   readPart(id: string, source: BlockSource): Promise<TemplateSchema | undefined>;
   /**
-   * Put a kind of record the library keeps into the space, by name; answers whether one was found.
-   * Absent: a missing kind is left for the model to define.
+   * Put a kind of record a part needs into the space, by name: from the example the part is in
+   * (`part`, its id), else one the library keeps; answers whether one was found. Absent: a missing
+   * kind is left for the model to define.
    */
-  installKind?: (name: string) => Promise<boolean>;
+  installKind?: (name: string, part?: string) => Promise<boolean>;
+  /**
+   * Add the kinds of involvement and the reactions an example's part is written against, where the
+   * space has none by that name; answers what was added. Absent: the part is handed over as it is.
+   */
+  bringWords?: (part: string) => Promise<string[]>;
+  /** Add a community pack to the space, by its id; answers what went wrong. Absent: packs are not offered. */
+  addPack?: (id: string) => Promise<string[]>;
+  /**
+   * Hold a part's node for this conversation, to be placed by name (`{ "use": id }`) rather than
+   * copied out by the model. Absent: the node is handed over as JSON.
+   */
+  hold?: (id: string, node: SchemaNode) => void;
   /** Keep a kind, flow, the rules or the look of the space in the library; answers what was kept. Absent: not offered. */
   keep?: (what: Keepable, name: string | undefined) => Promise<string>;
   /** A kept kind of record, flow or set of rules, by its listing's id: what it brings. Absent: `use_kept` is not offered. */
@@ -115,6 +130,9 @@ export interface KeptThing {
   workflows: unknown[];
   policy?: unknown;
 }
+
+/** What a community pack's id begins with. */
+const PACK = 'pack:';
 
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
 
@@ -149,9 +167,8 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
     {
       name: USE_PART,
       description:
-        'A part `find_building_blocks` found, as a node to insert into the template with your patch tool. Says ' +
-        'which kinds of record it needs that are missing here, and puts in any the library keeps; a feature’s part ' +
-        'has its feature turned on in the space.',
+        'A part `find_building_blocks` found, ready to insert into the template with your patch tool. Puts in the ' +
+        'kinds of record it needs where it can, says what it reads, and turns on a feature’s part’s feature.',
       parameters: {
         type: 'object',
         properties: {
@@ -168,8 +185,9 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
         'Look through what the person has kept in their library ("mine"), what the marketplace offers, the parts ' +
         'the features here bring (polls, charts, graphs, calls) and the pieces of WE’s examples, before making ' +
         'something new: parts of layouts, views, templates, themes, kinds of record, flows, rules. Answers id, ' +
-        'name, kind and where each is from, theirs first and then the closest match. With nothing given, or nothing matching, ' +
-        'answers the names of everything there is.',
+        'name, kind and where each is from, theirs first and then the closest match. A theme says how it looks; a pack ' +
+        'is reactions, roles or a way to decide (consent, a vote), added with use_kept. With nothing given, or nothing ' +
+        'matching, answers the names of everything there is.',
       parameters: {
         type: 'object',
         properties: {
@@ -217,9 +235,9 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
     tools.push({
       name: USE_KEPT,
       description:
-        'Use a kind of record, flow or set of rules from the person’s library or the marketplace (an id ' +
-        '`find_building_blocks` gave) in this space. Kinds of record it brings are put in; a flow or rules come ' +
-        'back as JSON for you to save with flow_save or policy_update, which check them and ask the person.',
+        'Use a kind of record, flow, set of rules or pack (an id `find_building_blocks` gave) in this space. Kinds of ' +
+        'record it brings are put in, and a pack is added whole; a flow or rules come back as JSON for you to save ' +
+        'with flow_save or policy_update, which check them and ask the person.',
       parameters: {
         type: 'object',
         properties: { id: { type: 'string' }, source: { type: 'string', enum: [...BLOCK_SOURCES] } },
@@ -227,6 +245,8 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
       },
       writes: true,
       confirm: (args) => {
+        if (text(args.id)?.startsWith(PACK))
+          return 'Add this pack’s reactions, roles and ways to decide to this space, for everyone in it?';
         const from = sourceOf(args.source);
         return `Use this from ${from === 'mine' ? 'your library' : SOURCE_NAME[from]} in this space? Any kinds of record it brings are added.`;
       },
@@ -347,19 +367,27 @@ async function usePart(host: LibraryHost, args: Record<string, unknown>): Promis
   const installed: string[] = [];
   const lacking: string[] = [];
   for (const kind of missing) {
-    if (host.installKind && (await host.installKind(kind).catch(() => false))) installed.push(kind);
+    if (host.installKind && (await host.installKind(kind, source === 'examples' ? id : undefined).catch(() => false)))
+      installed.push(kind);
     else lacking.push(kind);
   }
   const node = insertablePart(part);
+  host.hold?.(id, node);
+  const words = source === 'examples' ? await host.bringWords?.(id).catch(() => []) : undefined;
   return {
     text: [
-      `"${part.meta.name}", as a node to insert (with a patch: { targetId: <the parent>, insert: { children: { node } } }):`,
-      JSON.stringify(node),
+      host.hold
+        ? `"${part.meta.name}" is ready. Put it in by name, without copying it out: where a patch or a new view takes a node, write ${JSON.stringify({ use: id })} (a patch: { targetId: <the parent>, insert: { children: ${JSON.stringify({ use: id })} } }). Once it is in, template_read shows its nodes to change, its words among them.`
+        : `"${part.meta.name}", as a node to insert (with a patch: { targetId: <the parent>, insert: { children: { node } } }):\n${JSON.stringify(node)}`,
+      part.meta.description ? `What it is: ${part.meta.description}` : '',
       installed.length
-        ? `Put the kinds of record ${installed.join(', ')} into the space from their library first.`
+        ? `The space has the kinds of record it needs now: ${installed.join(', ')} ${installed.length === 1 ? 'was' : 'were'} put in.`
         : '',
+      words?.length ? `Added what it counts people by: ${words.join(', ')}.` : '',
+      readsOf(part),
+      examplesOf(part),
       lacking.length
-        ? `It reads ${lacking.join(', ')}, which this space does not have and their library does not keep: define ${lacking.length === 1 ? 'it' : 'them'} with the fields it reads before inserting, or it draws empty.`
+        ? `It reads ${lacking.join(', ')}, which this space does not have and nothing here keeps: define ${lacking.length === 1 ? 'it' : 'them'} with the fields it reads before inserting, or it draws empty.`
         : '',
     ]
       .filter(Boolean)
@@ -367,10 +395,52 @@ async function usePart(host: LibraryHost, args: Record<string, unknown>): Promis
   };
 }
 
+/** What a part draws, query by query: the records to make for it to show something. */
+function readsOf(part: TemplateSchema): string {
+  const queries = Object.entries((part as { $queries?: Record<string, unknown> }).$queries ?? {}).flatMap(
+    ([name, query]) => {
+      const { entity, where } = (query ?? {}) as { entity?: unknown; where?: unknown };
+      if (typeof entity !== 'string') return [];
+      return [`${name} = ${entity}${where ? ` where ${JSON.stringify(where)}` : ''}`];
+    },
+  );
+  return queries.length
+    ? `It draws the space’s own records, and is empty until there are some: ${queries.join('; ')}.`
+    : '';
+}
+
+/** One example row of each thing a part draws, so the records made for it have the same shape. */
+function examplesOf(part: TemplateSchema): string {
+  const sample = (part.meta as { sample?: Record<string, unknown> } | undefined)?.sample;
+  const rows = Object.entries(sample ?? {}).flatMap(([name, list]) => {
+    const row = Array.isArray(list) ? (list[0] as Record<string, unknown> | undefined) : undefined;
+    if (!row || typeof row !== 'object') return [];
+    const { id: _id, author: _author, createdAt: _createdAt, ...fields } = row;
+    const said = JSON.stringify(withoutFiles(fields));
+    return said.length > 2 && said.length < 600 ? [`${name}: ${said}`] : [];
+  });
+  return rows.length
+    ? `An example row of each (a date written "@…" is counted from today; write a real one): ${rows.join('; ')}.`
+    : '';
+}
+
+async function usePack(host: LibraryHost, id: string): Promise<SessionAnswer> {
+  if (!host.addPack) return { text: 'Error: Packs cannot be added here.' };
+  const pack = (await host.find(['features'])).find((b) => b.id === id);
+  if (!pack) return { text: `Error: There is no pack ${id}. find_building_blocks with kind "pack" lists them.` };
+  const problems = await host.addPack(id);
+  return {
+    text: problems.length
+      ? `Error: "${pack.name}" was not added: ${problems.join('; ')}`
+      : `Added "${pack.name}" to the space: ${pack.description} What was there already was left as it was.`,
+  };
+}
+
 async function useKept(host: LibraryHost, args: Record<string, unknown>): Promise<SessionAnswer> {
   const id = text(args.id);
   const source = sourceOf(args.source);
   if (!id) return { text: 'Error: Give the `id` find_building_blocks answered.' };
+  if (id.startsWith(PACK)) return usePack(host, id);
   const kept = await host.readKept!(id, source);
   if (!kept) return { text: `Error: There is no kind of record, flow or rules ${id} in ${SOURCE_NAME[source]}.` };
   const here = new Set(host.kinds());
@@ -549,7 +619,10 @@ async function readExample(host: LibraryHost, args: Record<string, unknown>): Pr
       bundle.recordTypes?.length
         ? `Kinds of record, for use_kept with source "examples": ${bundle.recordTypes.map((t) => `${t.name} (${piece(`kind:${t.name}`)})`).join(', ')}`
         : '',
-      ...themes.map((t) => `Theme ${t.name} (${piece(`theme:${t.id}`)}): ${JSON.stringify(t.overrides)}`),
+      ...themes.map(
+        (t) =>
+          `Theme ${t.name} (${piece(`theme:${t.id}`)}; ${themeLook(t.overrides)}): ${JSON.stringify(withoutFiles(t.overrides))}`,
+      ),
     ]
       .filter(Boolean)
       .join('\n'),

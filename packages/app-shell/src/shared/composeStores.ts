@@ -21,7 +21,7 @@
  * composes the sequence and registers it with SessionStore — which runs it on boot when the agent is
  * already unlocked, and again after login().
  */
-import { manifestEntries, trace } from '@we/backend-shared';
+import { displayName, manifestEntries, trace } from '@we/backend-shared';
 import { createEditorSession } from '@we/editor/session';
 import { bindPredictions, createPredictions } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
@@ -44,6 +44,7 @@ import { createOperations } from './invokeOperation';
 import { createLeaveGuards } from './leaveGuards';
 import { createLibrary } from './library/library';
 import type { LiveTemplates } from './liveTemplate';
+import { packViews } from './packs/spacePacks';
 import type { PlatformPort } from './platform/port';
 import type { PlatformAdapter } from './platform/types';
 import { recordView } from './recordNavigation';
@@ -480,6 +481,18 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     },
     now: () => Date.now(),
     examples: { summaries: () => [...exampleSummaries], load: loadExamples },
+    // The bundle store is made below; it is asked only in a reply.
+    packs: {
+      list: packViews(stepNeeds),
+      add: (id) => bundleStore.addPack(id, datasetStore.currentDataset()?.id ?? ''),
+    },
+    addMissing: async (starter) => {
+      const space = datasetStore.currentDataset()?.id;
+      const missing = space ? await spaceStore.missingFromKit(starter, space) : null;
+      if (!space || !missing?.records?.length) return [];
+      await spaceStore.addKit(starter, space);
+      return missing.records;
+    },
     features: {
       parts: catalogParts,
       turnOn: async (moduleId) => {
@@ -649,6 +662,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       if (id) await setSpaceTheme(id);
       return id;
     },
+    people: () => spaceStore.members().map((member) => ({ id: member.did, name: member.name || displayName(member) })),
     ui: assistantScreenActions({ shellStore, editorStore, spaceStore, layout: layoutEditing }),
     pointTargets: () => assistantPointTargets(),
     page: {

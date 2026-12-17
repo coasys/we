@@ -215,8 +215,10 @@ describe('the library tools', () => {
       installKind,
     });
     const answer = await tools.call(USE_PART, { id: 'p1', source: 'mine' });
-    expect(installKind).toHaveBeenCalledWith('Book');
-    expect(answer.text).toContain('Put the kinds of record Book into the space');
+    expect(installKind).toHaveBeenCalledWith('Book', undefined);
+    expect(answer.text).toContain('Book was put in');
+    // What to make for it to draw anything.
+    expect(answer.text).toMatch(/is empty until there are some: \w+ = Book/);
     expect(answer.text).toContain('"$queries"');
   });
 
@@ -250,7 +252,18 @@ describe('the examples', () => {
     bundle: {
       id: 'field-notes',
       templates: [{ id: 'issue', meta: { name: 'Issue', role: 'view' } }],
-      themes: [{ id: 'paper', name: 'Paper', overrides: { colors: { surface: '#f4efe6' } } }],
+      themes: [
+        {
+          id: 'paper',
+          name: 'Paper',
+          overrides: {
+            polarity: 'light',
+            accentHue: 28,
+            headingFontFamily: "'Young Serif', Georgia, serif",
+            fontFaces: [{ family: 'Young Serif', src: `data:font/woff2;base64,${'A'.repeat(90_000)}` }],
+          },
+        },
+      ],
       recordTypes: [{ name: 'Essay' }],
     },
     sample: { route: '/', agents: [], records: [] },
@@ -280,7 +293,12 @@ describe('the examples', () => {
     expect(text).toContain('Wide margins, one essay at a time.');
     expect(text).toContain('Essay card (field-notes/essay-card)');
     expect(text).toContain('Essay (field-notes/kind:Essay)');
-    expect(text).toContain('Theme Paper (field-notes/theme:paper): {"colors":{"surface":"#f4efe6"}}');
+    expect(text).toContain(
+      'Theme Paper (field-notes/theme:paper; light, rust accent, serif headings in Young Serif): {"polarity":"light"',
+    );
+    // Its font is said to be there, and not spelled out: it was nine tenths of the answer.
+    expect(text).toContain('a file, kept as it is: font/woff2, 88 KB');
+    expect(text.length).toBeLessThan(2000);
   });
 
   it('are a place find_building_blocks looks, after the person’s own and the marketplace', async () => {
@@ -394,5 +412,33 @@ describe('the features’ parts', () => {
     expect(poll).toContain('{"type":"$part","props":{"id":"polls.pollCard","inputs":{"block":"…"}}}');
     const bars = (await tools.call(USE_PART, { id: 'vis.bars', source: 'features' })).text;
     expect(bars).toContain('"values":[{"week":1},{"week":2}]');
+  });
+});
+
+describe('a community pack', () => {
+  const consent = {
+    id: 'pack:consent',
+    name: 'Consent',
+    description: 'Agreed when nobody objects.',
+    kind: 'pack',
+    source: 'features',
+  };
+  const packs = (problems: string[] = []) => {
+    const addPack = vi.fn(() => Promise.resolve(problems));
+    const reading = { readKept: () => Promise.resolve(undefined), addKinds: () => Promise.resolve([]) };
+    return { addPack, ...library({ find: () => Promise.resolve([consent] as never), addPack, ...reading }) };
+  };
+
+  it('is found, and added whole', async () => {
+    const { tools, addPack } = packs();
+    expect((await tools.call(FIND_BUILDING_BLOCKS, { kind: 'pack', about: 'objects' })).text).toContain('pack:consent');
+    expect((await tools.call(USE_KEPT, { id: 'pack:consent', source: 'features' })).text).toMatch(/^Added "Consent"/);
+    expect(addPack).toHaveBeenCalledWith('pack:consent');
+  });
+
+  it('says why one was not added', async () => {
+    const { tools } = packs(['You may not add to this space']);
+    const answer = await tools.call(USE_KEPT, { id: 'pack:consent', source: 'features' });
+    expect(answer.text).toBe('Error: "Consent" was not added: You may not add to this space');
   });
 });

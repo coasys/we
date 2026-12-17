@@ -35,7 +35,11 @@ export function createThemeCreateToolset(options: ThemeCreateOptions): SessionTo
           properties: {
             name: { type: 'string', description: 'What the theme is called, as the person will see it.' },
             icon: { type: 'string', description: 'A Phosphor icon name, e.g. "leaf".' },
-            from: { type: 'string', description: 'The id of a theme to start from. Absent: the theme on screen.' },
+            from: {
+              type: 'string',
+              description:
+                'The id of a theme to start from. Absent: the theme on screen, dark where that is dark. Name one for a light look.',
+            },
           },
           required: ['name'],
         },

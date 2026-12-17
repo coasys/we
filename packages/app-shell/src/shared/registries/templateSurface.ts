@@ -1682,6 +1682,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     exampleDetails: state('library'),
     moduleParts: state('library'),
     packs: state('library'),
+    addPack: WIRING,
     installExample: action('library'),
   },
 

@@ -224,3 +224,61 @@ describe('the conversation itself', () => {
     expect(ASSISTANT_MAX_MODEL_CALLS).toBeGreaterThan(8);
   });
 });
+
+describe('links, through a real backend', () => {
+  it('sets a place on a record as it is made, and changes it', async () => {
+    const tools = assistantToolsets({ data: { dataset, invoker: 'did:test:me', invoke: runOperation }, may: all });
+    const call = (name: string, args: Record<string, unknown>) =>
+      tools.find((t) => t.tools.some((tool) => tool.name === name))!.call(name, args);
+    const place = async (name: string) => (await model('LocationBlock').create(dataset, { name })).id;
+    const [hall, park] = [await place('Hall'), await place('Park')];
+    const made = await call('create_record', { entity: 'EventBlock', fields: { title: 'Fair', location: hall } });
+    const id = made.wrote![0].id;
+    const read = async () => (await call('read_record', { entity: 'EventBlock', id })).text;
+    expect(await read()).toContain(hall);
+
+    const changed = await call('update_record', { entity: 'EventBlock', id, fields: { location: park } });
+    expect(await read()).toContain(park);
+    // Kept as its id, so Undo can write it back.
+    expect(changed.wrote![0].before).toEqual({ location: hall });
+
+    const wrong = await call('update_record', { entity: 'EventBlock', id, fields: { location: [park] } });
+    expect(wrong.text).toContain('links to one record: give its id');
+    const task = await call('create_record', { entity: 'TaskBlock', fields: { title: 'Chairs', partOf: hall } });
+    expect(task.text).toContain('is read from the other end');
+  });
+});
+
+describe('a part put in by name', () => {
+  const part = { type: 'Column', schemaVersion: 1, meta: { name: 'Rota', role: 'part' }, children: ['Rota'] };
+  const tools = () =>
+    assistantToolsets({
+      data: { dataset, invoker: 'did:test:me', invoke: runOperation },
+      records: {
+        ...host,
+        create: (_entity, properties) => (written.push(JSON.stringify(properties)), Promise.resolve('new')),
+      },
+      library: {
+        readPart: () => Promise.resolve(part),
+        find: () => Promise.resolve([]),
+        keepPart: () => Promise.resolve(''),
+      } as never,
+      may: all,
+    });
+  let written: string[];
+  beforeEach(() => void (written = []));
+
+  it('is asked for before it is placed, and its JSON is not sent to the model', async () => {
+    const offered = tools();
+    const of = (name: string) => offered.find((t) => t.tools.some((tool) => tool.name === name))!;
+    const view = { name: 'Rota', role: 'view', schema: { type: 'Column', children: [{ use: 'everyday/rota' }] } };
+    expect((await of('template_create').call('template_create', view)).text).toBe(
+      'Error: Call use_part for everyday/rota first, then put it in by name.',
+    );
+    const answer = await of('use_part').call('use_part', { id: 'everyday/rota', source: 'examples' });
+    expect(answer.text).toContain('{"use":"everyday/rota"}');
+    expect(answer.text).not.toContain('"type":"Column"');
+    const created = await of('template_create').call('template_create', view);
+    expect(created.text).not.toContain('Call use_part');
+  });
+});
