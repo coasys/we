@@ -71,12 +71,12 @@ import toolLibraryBundle from '../../../../bundles/tool-library.bundle.json';
 // By path: the app shell does not depend on `@we/messages`, and a scenario only needs its reader.
 import { lineContent } from '../../../module-system/messages/src/index.ts';
 import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
-import { callEditing, canvasPane } from '../../../templates/cartridges/src/coasys/space/canvas.ts';
+import { callCanvasPane, callEditing, canvasPane } from '../../../templates/cartridges/src/coasys/space/canvas.ts';
 import { treeSection } from '../../../templates/cartridges/src/coasys/space/tree.ts';
 import {
   callBarAside,
-  callDrawer,
-  DRAWER_STATE,
+  callPage,
+  PANES_STATE,
   spaceRoutes,
 } from '../../../templates/cartridges/src/coasys/space/views.ts';
 import {
@@ -3329,15 +3329,15 @@ const coasysBar = (): Scenario => {
 };
 
 /**
- * A running call's bar: Live, the Interpretation drawer's button and the transcript export at its end,
- * in Glow. The drawer's state is the call page's own local, so the bar is drawn inside one here.
+ * A running call's bar: Live and the three pane switches at its end, in Glow. The panes are the call
+ * page's own local, so the bar is drawn inside one here.
  */
 const coasysCallBar = (live = true): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
   return {
     node: {
       type: 'Column',
-      $localState: { drawer: { type: 'string', initial: '' } },
+      $localState: { panes: { type: 'string', initial: '' } },
       theme: glow,
       props: { width: '900px', bg: 'page' },
       children: [
@@ -3364,11 +3364,14 @@ const coasysCallBar = (live = true): Scenario => {
 };
 
 /**
- * The call page's transcript drawer beside a stage, in Glow: the page's own drawer state (open on the
- * transcript, its width kept on the device), the drawer from the template, and the Feed module's view
- * for the part the drawer holds, over forty lines so it has to scroll.
+ * The call page, as the bundle carries it, with its three panes: the transcript (the Feed module's view over
+ * forty lines, so it has to scroll), the call's canvas (its graph drawn by the host-free view, over four
+ * cards: two placed and two fresh finds, the fresh ones in the pending styling), and the interpretation (a
+ * stand-in panel; the real one is the transcribe module's). `panes` is the page's `panes` local to begin
+ * with ('' is the call's own default); `inCall` puts this agent in the call, so the page draws the stage too.
+ * Test data only.
  */
-const coasysCallDrawer = (): Scenario => {
+const coasysCallPanes = (panes = '', live = false, inCall = false): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
   const feed = feedViewPage();
   const lines = Array.from({ length: 40 }, (_, i) => {
@@ -3391,19 +3394,68 @@ const coasysCallDrawer = (): Scenario => {
     };
   });
   const feedModule = (feed.stores as { modules: { feed: Record<string, unknown> } }).modules.feed;
+  const card = (id: string, title: string, data: Record<string, unknown>) => ({
+    id: `we-graph://entity/space-1/GoalBlock/${id}`,
+    kind: 'record',
+    type: 'GoalBlock',
+    label: title,
+    data,
+  });
+  const canvasGraph = findFirst(callCanvasPane, 'GraphView')!;
+  const graph: SchemaNode = {
+    ...canvasGraph,
+    type: 'PlainGraphView',
+    props: {
+      ...(canvasGraph.props as Record<string, unknown>),
+      seeds: {
+        literal: true,
+        nodes: [
+          card('a', 'Ship the beta', { x: 40, y: 40, canvasWidth: 200, canvasHeight: 140 }),
+          card('b', 'Write the guide', { x: 320, y: 40, canvasWidth: 200, canvasHeight: 140 }),
+          card('c', 'Test with a friend', { pending: true }),
+          card('d', 'Who owns the budget?', { pending: true }),
+        ],
+        edges: [],
+      },
+      focus: undefined,
+      presence: undefined,
+    },
+  };
+  const swap = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(swap);
+    if (!node || typeof node !== 'object') return node;
+    const n = node as SchemaNode;
+    if (n === canvasGraph) return graph;
+    return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, swap(v)]));
+  };
+  const page = withParts(swap(callPage), {
+    'feed.callFeed': feedView,
+    'call.stage': { type: 'Column', props: { flex: '1' }, children: ['The stage'] },
+    'call.renameCallButton': { type: 'we-text', children: [''] },
+    'transcribe.interpretation': {
+      type: 'Column',
+      props: { flex: '1', minHeight: '0', p: '300', gap: '200' },
+      children: [{ type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Interpretation (stand-in)'] }],
+    },
+  }) as SchemaNode;
   return {
+    // In a surface, as the app's own page is: the stacked layout reads its tier.
     node: {
       type: 'Column',
-      $localState: { ...DRAWER_STATE, drawer: { type: 'string', initial: 'transcript' } },
       theme: glow,
-      props: { width: '1280px', height: '600px', bg: 'page' },
+      props: { width: '100%', height: '640px', bg: 'page' },
       children: [
         {
-          type: 'Row',
-          props: { flex: '1', minHeight: '0' },
+          type: '$surface',
           children: [
-            { type: 'Column', props: { flex: '1', minWidth: '0' }, children: ['The stage'] },
-            withParts(callDrawer("'call-1'", 'true'), { 'feed.callFeed': feedView }) as SchemaNode,
+            {
+              ...page,
+              $localState: {
+                ...PANES_STATE,
+                // The address and the device are the host's; the harness starts the page where the case says.
+                panes: { type: 'string', initial: panes },
+              },
+            },
           ],
         },
       ],
@@ -3413,15 +3465,41 @@ const coasysCallDrawer = (): Scenario => {
       ...feed.stores,
       modules: {
         ...(feed.stores as { modules: Record<string, unknown> }).modules,
+        call: { callRecordId: inCall ? 'call-1' : '', liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [] },
         feed: { ...feedModule, feedRows: lines },
         transcribe: {
+          callId: '',
+          passRunning: false,
+          proposalsFor: { 'call-1': [{ id: 'p1' }, { id: 'p2' }] },
           exportTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id),
         },
       },
-      spaceStore: { activeModules: ['call', 'transcribe', 'feed'] },
-      routeStore: { params: {}, templateSegments: [], setParam: () => {}, navigate: () => {} },
+      spaceStore: {
+        activeModules: ['call', 'transcribe', 'feed'],
+        spacePath: '/space/s1',
+        currentSpace: { root: 'root' },
+      },
+      routeStore: {
+        params: { id: 'call-1', call: 'call-1', kind: 'call' },
+        templateSegments: ['record'],
+        setParam: () => {},
+        navigate: () => {},
+      },
     },
   };
+};
+
+/** The first node of `type` in a tree. */
+const findFirst = (node: unknown, type: string): SchemaNode | undefined => {
+  if (!node || typeof node !== 'object') return undefined;
+  if (Array.isArray(node)) return node.map((n) => findFirst(n, type)).find(Boolean);
+  const n = node as SchemaNode;
+  if (n.type === type) return n;
+  for (const value of Object.values(n)) {
+    const found = findFirst(value, type);
+    if (found) return found;
+  }
+  return undefined;
 };
 
 /** The Coasys spec map: the page as the bundle carries it, in the theme it is seen in. */
@@ -4732,9 +4810,14 @@ const callUxStores = (params: Record<string, string>): Scenario['stores'] => ({
   modules: { call: { callRecordId: '' }, transcribe: { unconfirmedIds: [] } },
 });
 
-/** The Coasys tree with a finished call and the records its interpretation filed in the space. */
-const callUxTree = (): Scenario => {
+/**
+ * The Coasys tree with a finished call and the records its interpretation filed in the space. With
+ * `panes`, the call's page is the one open and the address names the panes that are on.
+ */
+const callUxTree = (panes?: string): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const stores = callUxStores(panes === undefined ? {} : { id: 'call-1', call: 'call-1', kind: 'call', panes });
+  if (panes !== undefined) (stores as Record<string, Record<string, unknown>>).routeStore.templateSegments = ['record'];
   return {
     node: {
       type: 'Column',
@@ -4746,7 +4829,7 @@ const callUxTree = (): Scenario => {
     relations: {
       CollectionBlock: { children: { type: 'hasMany', target: 'GoalBlock', foreignKey: 'parentId' } },
     },
-    stores: callUxStores({}),
+    stores,
   };
 };
 
@@ -4768,9 +4851,18 @@ const canvasBar = (kind: 'space' | 'made' | 'call'): Scenario => {
     }
     return undefined;
   })(canvasPane)!;
+  // A call's canvas is a pane of the call's page: its header, with the graph under it left out.
+  const callHeader = (function drop(node: unknown): unknown {
+    if (Array.isArray(node)) return node.map(drop).filter((n) => n !== null);
+    if (!node || typeof node !== 'object') return node;
+    const n = node as SchemaNode;
+    if (n.type === 'GraphView') return null;
+    return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, drop(v)]));
+  })(callCanvasPane) as SchemaNode;
   const params: Record<string, string> =
-    kind === 'call' ? { canvas: 'call', call: 'call-1' } : kind === 'made' ? { canvas: 'canvas-plan' } : {};
+    kind === 'call' ? { id: 'call-1', call: 'call-1' } : kind === 'made' ? { canvas: 'canvas-plan' } : {};
   const stores = callUxStores(params) as Record<string, Record<string, unknown>>;
+  if (kind === 'call') (stores.routeStore as Record<string, unknown>).templateSegments = ['record'];
   stores.recordStore = {
     ...stores.recordStore,
     // Linking a whole call hands the write the call, never rows; it reads the call itself.
@@ -4783,9 +4875,9 @@ const canvasBar = (kind: 'space' | 'made' | 'call'): Scenario => {
       type: 'Column',
       theme: glow,
       props: { width: '100%', bg: 'page' },
-      $localState: canvasPane.$localState,
-      $queries: canvasPane.$queries,
-      children: [bar],
+      $localState: kind === 'call' ? callHeader.$localState : canvasPane.$localState,
+      $queries: kind === 'call' ? callHeader.$queries : canvasPane.$queries,
+      children: [kind === 'call' ? callHeader : bar],
     },
     tables: CALL_UX_TABLES,
     relations: {
@@ -4811,7 +4903,7 @@ const canvasBar = (kind: 'space' | 'made' | 'call'): Scenario => {
 const linkOne = (): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
   const at = (id: string) => `we-graph://entity/space-1/GoalBlock/${id}`;
-  const stores = callUxStores({ canvas: 'call', call: 'call-1' }) as Record<string, Record<string, unknown>>;
+  const stores = callUxStores({ call: 'call-1' }) as Record<string, Record<string, unknown>>;
   let toasts: HTMLElement | undefined;
   stores.recordStore = {
     ...stores.recordStore,
@@ -4863,7 +4955,8 @@ const linkOne = (): Scenario => {
 
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:call-ux-link-one': linkOne,
-  'coasys:call-ux-tree': callUxTree,
+  'coasys:call-ux-tree': () => callUxTree(),
+  'coasys:call-ux-tree-panes': () => callUxTree('transcript,interpretation'),
   'coasys:call-ux-bar-space': () => canvasBar('space'),
   'coasys:call-ux-bar-made': () => canvasBar('made'),
   'coasys:call-ux-bar-call': () => canvasBar('call'),
@@ -4878,7 +4971,11 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:bar': coasysBar,
   'coasys:call-bar': () => coasysCallBar(),
   'coasys:call-bar-ended': () => coasysCallBar(false),
-  'coasys:call-drawer': coasysCallDrawer,
+  'coasys:call-panes': () => coasysCallPanes(),
+  'coasys:call-panes-all': () => coasysCallPanes('transcript,canvas,interpretation', true),
+  // In the call: its stage is a column too, so the page's row has four.
+  'coasys:call-panes-stage': () => coasysCallPanes('transcript,canvas,interpretation', true, true),
+  'coasys:call-panes-transcript': () => coasysCallPanes('transcript'),
   'coasys:calls-page': coasysCallsPage,
   'coasys:flows-page': () => coasysFlowsPage(),
   'coasys:flows-record': () => coasysFlowsPage('r2'),

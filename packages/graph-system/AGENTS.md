@@ -169,7 +169,8 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - heightField: string — The same, for height.
   - margin: number — Clear space around a parked card. Default 24 with `size`.
   - unplacedLabel: string — Gather every card with no stored position in a box to the right of the placed cards, captioned with this and a count ("Not placed yet · 12"). The box is worked out from the placed cards, so it is in the same place on every visit; without it, unplaced cards are parked in the view and move with the camera. A card dragged out of the box is placed where it is dropped.
-  - unplacedColumns: number — How many cards wide that box is. Default 4.
+  - unplacedBelow: boolean — Lay every card with no stored position out on the canvas in rows below the placed cards, level with their left edge, with no box or caption. The spot is worked out from the placed cards alone, so every reader sees the same one and nothing is written; a card moved by hand is placed where it is dropped. Ignored while `unplacedLabel` is set.
+  - unplacedColumns: number — How many cards wide that box, or each row of `unplacedBelow`, is. Default 4.
   - Example: `{ "type": "manual", "options": { "size": { "width": 180, "height": 135 }, "unplacedLabel": "Not placed yet" } }`
 
 **style**

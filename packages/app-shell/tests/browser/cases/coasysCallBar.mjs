@@ -1,12 +1,12 @@
 /**
- * A running call's bar: the Live badge beside Join, and the transcript export (the reader is not in the call, so the bar carries it).
+ * A running call's bar: the Live badge beside Join, and a switch for each pane of the call's page.
  *
  * The badge was `md`, a size bigger than the `sm` Join pill beside it, which is what the eye compares
  * it with. An md badge also had no gap, so its dot touched the word. Measured rather than asserted from
  * props, because both are arithmetic a browser does: a badge's height is its size's component height
  * plus the theme's offset.
  */
-export const name = "a call's bar: Live as tall as Join, and one export";
+export const name = "a call's bar: Live as tall as Join, and switches for the panes";
 export const scenario = 'coasys:call-bar';
 export const widths = [900];
 
@@ -37,37 +37,38 @@ export async function check({ evaluate, partStyle, screenshot }) {
   const gap = await partStyle('we-badge', 'column-gap');
   if (!gap || gap === '0px' || gap === 'normal') problems.push(`no gap between the dot and Live (${gap})`);
 
-  // Not in the call, there is no drawer to hold the export, so the bar has it, once (in the call it is the drawer's).
+  // The bar has no export of its own: the transcript pane's header carries it.
   const exports = await evaluate(
     () =>
       [...document.querySelectorAll('we-button')].filter(
         (b) => b.getAttribute('label') === 'Export the transcript' || b.label === 'Export the transcript',
       ).length,
   );
-  if (exports !== 1) problems.push(`the bar has ${exports} Export button(s), wanted one for a reader not in the call`);
+  if (exports !== 0) problems.push(`the bar has ${exports} Export button(s), wanted none`);
 
-  // The Interpretation button opens the call page's own drawer, and shuts it on a second press.
-  const drawer = await evaluate(async () => {
+  // The Interpretation switch is on while its pane is (a live call shows all three), and a press turns it off and on.
+  const flipped = await evaluate(async () => {
     const find = () =>
-      [...document.querySelectorAll('we-button')].find(
-        (b) => b.getAttribute('label') === 'Interpretation' || b.label === 'Interpretation',
+      [...document.querySelectorAll('we-button')].find((b) =>
+        (b.getAttribute('label') || b.label || '').startsWith('Interpretation'),
       );
     const button = find();
     if (!button) return 'no button';
-    const before = button.expanded;
+    const read = () => [find().pressed, find().shadowRoot?.querySelector('button')?.getAttribute('aria-pressed')];
+    const before = read();
     button.click();
-    await new Promise((r) => setTimeout(r, 50));
-    const open = find()?.expanded;
-    find()?.click();
-    await new Promise((r) => setTimeout(r, 50));
-    return { before, open, shut: find()?.expanded };
+    await new Promise((r) => setTimeout(r, 100));
+    const off = read();
+    find().click();
+    await new Promise((r) => setTimeout(r, 100));
+    return { before, off, on: read() };
   });
-  if (drawer === 'no button') {
-    problems.push('no Interpretation button');
-  } else if (drawer.before !== false || drawer.open !== true || drawer.shut !== false) {
-    problems.push(
-      `the Interpretation drawer went ${drawer.before} → ${drawer.open} → ${drawer.shut}, not false → true → false`,
-    );
+  if (flipped === 'no button') {
+    problems.push('no Interpretation switch');
+  } else if (
+    JSON.stringify(flipped) !== JSON.stringify({ before: [true, 'true'], off: [false, 'false'], on: [true, 'true'] })
+  ) {
+    problems.push(`the Interpretation switch went ${JSON.stringify(flipped)}`);
   }
 
   return problems;

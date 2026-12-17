@@ -75,7 +75,7 @@ Five consumers, and none of them can import the constants from the module that w
 | `CardsView/CallsList`                 | a finished meeting, with its findings                 |
 | `CardsView/Header`                    | starts a call, which creates the collection           |
 | `views/RecordPage`                    | one call's own page, at `/record/CollectionBlock/:id` |
-| Coasys call page's drawer             | the Feed on the call, with Export in its own header   |
+| Coasys call page's Transcript pane    | the Feed on the call, with Export in its own header   |
 | `@we/module-graph`'s fragments        | styles a call node on a graph                         |
 | `modules.transcribe.exportTranscript` | writes a `.txt` with real speaker names               |
 

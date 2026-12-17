@@ -1,7 +1,7 @@
 /**
  * The bar of the canvas page says which canvas is open, and a call's canvas can be linked to the space's.
  *
- * - A call's canvas: "Garden club › Weekly sync › Canvas", and a Link all to space canvas button.
+ * - A call's canvas, a pane of the call's page: its "Canvas" header, and a Link all to space canvas button.
  * - A made canvas: its title.
  * - The space's canvas: "Space canvas" and a "root" badge, and no Link all.
  *
@@ -26,8 +26,7 @@ export async function check({ evaluate, screenshot }) {
       (b) => b.label || b.getAttribute('label') || (b.textContent ?? '').trim(),
     ),
   );
-  if (!/Garden club\s*(›\s*)?Weekly sync\s*(›\s*)?Canvas/.test(text))
-    problems.push(`the call canvas's path is not shown: "${text}"`);
+  if (!/\bCanvas\b/i.test(text)) problems.push(`the call canvas's header is not shown: "${text}"`);
   if (!buttons.includes('Link all to space canvas')) problems.push(`no Link all button: ${buttons.join(' | ')}`);
   const linked = await evaluate(async () => {
     const b = [...document.querySelectorAll('we-button')].find(

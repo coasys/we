@@ -1,9 +1,9 @@
 /**
  * V2 — Call → transcript → interpretation. With the social DNA package installed and its classes chosen
  * as what new calls look for, Alice starts a call; what is said lands in the call page's Transcript
- * drawer; interpretation makes records of the package's classes, linked to the call, that show on "This
- * call", the canvas of the call she is in, and in the Feed; Alice accepts one; she leaves, and the call
- * stops showing as live.
+ * pane; interpretation makes records of the package's classes, linked to the call, that are drawn on the
+ * call's canvas (not in a tray) with the Interpretation pane beside it, and in the Feed; Alice accepts one
+ * from the pane and one from the inspector; she leaves, and the call stops showing as live.
  */
 import assert from 'node:assert/strict';
 
@@ -15,13 +15,14 @@ import {
   canvasButton,
   dropPointOnCanvas,
   fitView,
+  acceptInPane,
   openCallPage,
-  openDrawer,
   pathStripReads,
   pointOnCard,
   shoot,
   showCanvas,
   showFeed,
+  showPane,
   showThisCall,
 } from './canvas.mjs';
 import { SLOW, STUB, until, vertical, world } from './context.mjs';
@@ -73,9 +74,9 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
       await watchCall(alice, perspective, callId);
       await typeIntoCall(alice, perspective, callId, lines);
     }
-    // The call's page holds the stage; what is said is in the Transcript drawer, opened from the header.
+    // The call's page holds the stage; what is said is in the Transcript pane, switched on from the header.
     await openCallPage(alice.page);
-    await openDrawer(alice.page, 'Transcript');
+    await showPane(alice.page, 'Transcript');
     if (STUB) {
       for (const line of lines) await alice.page.getByText(line).first().waitFor({ timeout: SLOW });
       return;
@@ -112,12 +113,42 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
     if (STUB) assert.ok(joined.every(Boolean), 'every interpreted record is linked to the call');
   });
 
-  v.step('the found records show on "This call", the canvas of the call Alice is in', async () => {
+  v.step("the found records are drawn on the call's canvas, with the Interpretation pane beside it", async () => {
     const titles = STUB ? expectedRecords().map((r) => r.title) : [[...found.values()].flat()[0].title];
+    // Four columns (the stage and three panes) need about 1340px of the page, which beside the sidebar and the
+    // tree is a window of about 1700px: wider, they sit side by side; narrower, the page stacks them.
+    await alice.page.setViewportSize({ width: 1760, height: 860 });
     await showThisCall(alice.page);
-    // In the canvas's own element: the Interpretation drawer lists the same titles.
+    await showPane(alice.page, 'Interpretation');
+    // In the canvas's own element: the Interpretation pane lists the same titles.
     const canvas = alice.page.locator('.we-graph').first();
     for (const title of titles) await canvas.getByText(title).first().waitFor({ timeout: SLOW });
+    // Drawn on the canvas, where a find waits for its answer, rather than put away in a tray.
+    assert.equal(
+      await alice.page.getByText('Not placed yet').count(),
+      0,
+      'the finds are on the canvas, not in a "Not placed yet" tray',
+    );
+    // Beside the canvas: the pane's Accept lies to the right of the canvas's edge, not over it.
+    const edge = await canvas.boundingBox();
+    const accept = await alice.page.getByRole('button', { name: 'Accept', exact: true }).last().boundingBox();
+    assert.ok(accept.x >= edge.x + edge.width - 1, 'the Interpretation pane is beside the canvas');
+    // Never squeezed: the canvas keeps room to work in, and no pane heading is wrapped one letter to a line.
+    // (The graph is inside the pane's 1px left border, so a 400px pane draws a graph of 399.)
+    assert.ok(edge.width >= 395, `the canvas is at least 400px wide (${Math.round(edge.width)}px)`);
+    await shoot(alice.page, 'call-panes', 1760);
+    // The same page in a 1280px window: the columns do not fit in a row there, so the panes stack, each as
+    // wide as the page rather than a sliver.
+    await alice.page.setViewportSize({ width: 1280, height: 860 });
+    await alice.page.waitForTimeout(800);
+    await shoot(alice.page, 'call-panes-1280');
+    const narrow = await alice.page.locator('.we-graph').first().boundingBox();
+    assert.ok(narrow.width >= 600, `the stacked canvas is as wide as the page (${Math.round(narrow.width)}px)`);
+    const heading = await alice.page.getByText('Canvas', { exact: true }).first().boundingBox();
+    assert.ok(heading.height < 40, `the Canvas heading is on one line (${Math.round(heading.height)}px high)`);
+    // The steps after this one work on the canvas in the side-by-side window.
+    await alice.page.setViewportSize({ width: 1760, height: 860 });
+    await alice.page.waitForTimeout(800);
   });
 
   v.step(
@@ -179,6 +210,56 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
     await acceptInInspector(alice, perspective, { ...record, type });
   });
 
+  v.step('Alice accepts a find from the pane beside the canvas, and its card stays where it is', async () => {
+    if (!STUB) return;
+    const pick = expectedRecords()[2];
+    const record = { ...found.get(pick.cls).find((r) => r.title === pick.title), type: pick.cls };
+    const card = alice.page
+      .locator(`.we-graph__node--card[data-type="${record.type}"]`)
+      .filter({ hasText: record.title })
+      .locator('.we-graph__card')
+      .first();
+    // The step before ended on the space canvas, where the inspector is: back to the call's page.
+    await showFeed(alice.page);
+    await alice.page.locator('.we-graph').first().waitFor({ state: 'detached', timeout: 30_000 });
+    await openCallPage(alice.page);
+    await showThisCall(alice.page);
+    await showPane(alice.page, 'Interpretation');
+    // The window is narrow, so the panes are stacked and the canvas is below the stage: frame the cards
+    // (which also scrolls the canvas into view) before asking whether one is visible.
+    await fitView(alice.page);
+    await alice.page.waitForTimeout(800);
+    await card.waitFor({ timeout: SLOW });
+    // Where the card is on the canvas, not on the page: a stacked page scrolls to the Accept button.
+    const onCanvas = async () => {
+      const [box, canvas] = await Promise.all([
+        card.boundingBox(),
+        alice.page.locator('.we-graph').first().boundingBox(),
+      ]);
+      return box && canvas ? { x: box.x - canvas.x, y: box.y - canvas.y } : null;
+    };
+    const before = await onCanvas();
+    assert.ok(before, 'the card is on the canvas');
+    assert.ok(
+      (await alice.ports.interpretation.proposals(perspective)).some((p) => p.id === record.id),
+      'it is pending',
+    );
+    await acceptInPane(alice.page, record.title);
+    await until(
+      async () => (await alice.ports.interpretation.proposals(perspective)).map((p) => p.id),
+      (ids) => !ids.includes(record.id),
+      { timeout: 60_000, what: `"${record.title}" accepted from the pane` },
+    );
+    await alice.page.waitForTimeout(800);
+    const after = await onCanvas();
+    assert.ok(after, 'the card is still on the canvas');
+    assert.ok(
+      Math.abs(after.x - before.x) < 2 && Math.abs(after.y - before.y) < 2,
+      `the card stayed in place (${JSON.stringify(before)} → ${JSON.stringify(after)})`,
+    );
+    await shoot(alice.page, 'accepted-in-place');
+  });
+
   // What follows is the call's canvas and the space's: the call's rows in the tree, a card linked to the
   // space canvas, all of them linked, and the space canvas drawing them with the connection between two.
   const recordOf = (pick) => ({
@@ -218,29 +299,42 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
     },
   );
 
-  v.step('the call row opens into Transcript, Interpretation and Canvas, and Canvas is the call canvas', async () => {
+  v.step('the call row opens into Transcript, Canvas and Interpretation, switches for the panes', async () => {
     const row = treeRow(alice.page, 'Call Live');
     await row.waitFor({ timeout: 60_000 });
     if ((await row.getAttribute('aria-expanded')) !== 'true') await row.locator('[part="caret"]').click();
-    for (const part of ['Transcript', 'Interpretation', 'Canvas']) {
+    for (const part of ['Transcript', 'Canvas', 'Interpretation']) {
       await treeRow(alice.page, part).first().waitFor({ timeout: 30_000 });
     }
     await shoot(alice.page, 'call-rows');
-    await treeRow(alice.page, 'Canvas').first().click();
-    await alice.page.waitForURL(/[?&]canvas=call\b/, { timeout: 30_000 });
-    assert.ok(
-      await pathStripReads(alice.page, [SPACE, 'Call', 'Canvas']),
-      `the path strip reads "${SPACE} › Call › Canvas"`,
+    // On the call's page with its canvas showing, the Canvas row says it is on. Pressing it turns the pane
+    // off, which the address keeps, and pressing it again turns it back on with its cards.
+    const canvasRow = treeRow(alice.page, 'Canvas').first();
+    await until(
+      () => canvasRow.getAttribute('aria-checked'),
+      (v) => v === 'true',
+      {
+        timeout: 30_000,
+        what: 'the Canvas row to say the canvas is on',
+      },
     );
-    await shoot(alice.page, 'call-canvas-path');
+    await canvasRow.click();
+    await alice.page.waitForURL(/[?&]panes=[^&]*/, { timeout: 30_000 });
+    assert.ok(!/panes=[^&]*canvas/.test(alice.page.url()), 'the address no longer names the canvas');
+    await alice.page.locator('.we-graph').first().waitFor({ state: 'detached', timeout: 30_000 });
+    await canvasRow.click();
+    await alice.page.waitForURL(/panes=[^&]*canvas/, { timeout: 30_000 });
+    await showThisCall(alice.page);
+    await shoot(alice.page, 'call-rows-toggled');
   });
 
-  v.step('Alice accepts the other finds, so every card can be linked', async () => {
+  v.step('Alice accepts the other find, so every card can be linked', async () => {
     if (!STUB) return;
-    // The first is accepted above; a find nobody has agreed is not linked. They are on the call's canvas,
+    // The first and the third are accepted above (from the inspector and from the pane); a find nobody has
+    // agreed is not linked. They are on the call's canvas,
     // which the page above shows. A card can lie under the sidebar, so the view is fitted to all of them first,
     // with the canvas's own button.
-    for (const card of space().cards.slice(1)) {
+    for (const card of space().cards.slice(1, 2)) {
       await fitView(alice.page);
       await acceptInInspector(alice, perspective, card, { open: null });
     }

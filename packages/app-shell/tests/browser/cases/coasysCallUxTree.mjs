@@ -1,7 +1,8 @@
 /**
  * The Coasys tree with a finished call, and the records its interpretation filed.
  *
- * - The call row opens into Transcript, Interpretation and Canvas.
+ * - The call row opens into Transcript, Canvas and Interpretation: switches for the panes of its page,
+ *   none lit while the call's page is not open.
  * - The tree under the root lists the filed records (none is placed on the space's canvas) and the
  *   connections between them.
  * - The root row says "Space canvas".
@@ -40,10 +41,13 @@ export async function check({ evaluate, screenshot }) {
   await evaluate(() => new Promise((r) => setTimeout(r, 500)));
   await screenshot('call-ux-tree-open');
   const open = await labels();
-  for (const part of ['transcript', 'interpretation', 'canvas']) {
-    if (!open.some((l) => l.startsWith(`callpart|call-1|${part}`)))
-      problems.push(`no ${part} row under the call: ${open.join(' ; ')}`);
-  }
+  const partRows = open.filter((l) => l.startsWith('callpart|call-1|')).map((l) => l.split('=')[0].split('|')[2]);
+  if (partRows.join(',') !== 'transcript,canvas,interpretation')
+    problems.push(`the rows under the call are ${partRows.join(',')}, not transcript,canvas,interpretation`);
+  const lit = await evaluate(() =>
+    [...document.querySelectorAll('we-tree-item')].filter((i) => i.value?.startsWith('callpart|') && i.pressed),
+  );
+  if (lit.length) problems.push(`${lit.length} pane rows are lit though the call's page is not open`);
   for (const t of ['Ship the beta', 'Write the guide', 'Test with a friend']) {
     if (!(await text()).includes(t)) problems.push(`"${t}" is not in the tree: ${open.join(' ; ')}`);
   }

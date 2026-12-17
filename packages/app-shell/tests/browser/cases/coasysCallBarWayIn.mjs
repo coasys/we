@@ -1,10 +1,9 @@
 /**
- * The way into a running call, in the call page's bar: Join, immediately left of Live, the transcript
- * download (here, where the reader is not in the call and so has no drawer) and the
- * Interpretation button. The call's Canvas
- * button ends the bar: a call has a canvas whether or not you are in it, so it is there before you join.
+ * The way into a running call, in the call page's bar: Join, immediately left of Live, then the switches
+ * for the panes in the order the page draws them: Transcript, Canvas, Interpretation. A call has a canvas
+ * whether or not you are in it, so its switch is there before you join.
  */
-export const name = "a running call's bar: Join, left of Live and Interpretation";
+export const name = "a running call's bar: Join, left of Live and the pane switches";
 export const scenario = 'coasys:call-bar';
 export const widths = [900];
 
@@ -31,8 +30,10 @@ export async function wayIn({ evaluate, screenshot }, shot, label, want) {
         : text.startsWith('Interpretation')
           ? 'Interpretation'
           : text === 'Canvas'
-            ? 'canvas'
-            : 'export',
+            ? 'Canvas'
+            : text === 'Transcript'
+              ? 'Transcript'
+              : 'other',
     );
   return JSON.stringify(after) === JSON.stringify(want)
     ? []
@@ -40,4 +41,4 @@ export async function wayIn({ evaluate, screenshot }, shot, label, want) {
 }
 
 export const check = (api) =>
-  wayIn(api, 'coasys-call-bar-live', 'Join', ['Live', 'export', 'Interpretation', 'canvas']);
+  wayIn(api, 'coasys-call-bar-live', 'Join', ['Live', 'Transcript', 'Canvas', 'Interpretation']);

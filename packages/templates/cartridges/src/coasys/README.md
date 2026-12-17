@@ -88,16 +88,33 @@ click still goes to the page in the main view, and both ask the same mapping (`R
 `space/tree.ts`). Rows that go nowhere, such as a template or a theme being worn, do not drag out.
 
 Calls, channels and boards are places, never cards on a canvas, and the space's canvas does not draw
-them. A call's page holds the stage, with Transcript and Interpretation drawers and a Canvas button.
-In the tree a call opens into three rows, Transcript, Interpretation and Canvas (`callpart|<id>|<part>`):
-the first two open the call's page with that drawer open (`?drawer=`), the third its canvas. The canvas
-is `?canvas=call&call=<id>`, so a call that has ended has one too. That canvas is the call: what was
-found in it is drawn as cards placed under the call record. On it the people in the call show as
-pointers (`we-live-cursor` with a `badge`), and the floating call window stays over it until you hide it.
+them. A call's page holds the stage and three panes side by side, in this order: Transcript, Canvas and
+Interpretation. Each is a switch: the bar's three buttons (`aria-pressed`) and, in the tree, the three rows
+a call opens into (`callpart|<id>|<part>`, lit while their pane is on) turn the pane on and off on that page,
+and never go anywhere else. Which panes are on is the `panes` parameter of the address
+(`?panes=transcript,canvas,interpretation`, in that order), and the last choice is kept on the device for a
+call opened without one. With none given, Canvas and Interpretation are on, and Transcript too while the
+call is live; one pane always stays on. The tree reads the address only, so a choice kept on the device but
+not in the address is not lit there until the page writes it. The side panes keep a width of their own (a
+handle on the edge; kept on the device) and the canvas takes the rest. Every open column has a floor (the
+stage 300px, a side pane 320px, the canvas 400px) and the page is a row only where the open columns' floors
+fit in its own width; otherwise, and on a phone, the panes stack in the same order, each 480px tall, and the
+page scrolls; they have no resize handles. A pane's heading stays on one line.
 
-The bar of a canvas always says which one is open: `<space> › <call> › Canvas` for a call's, the title
-for a made one, and "Space canvas" with a "root" badge for the space's own, the wording its row in the
-tree uses. A card, a selection, or the whole call canvas (Link all to space canvas) can be linked to the
+The canvas is the call's, so a call that has ended has one too: what was found in it is drawn as cards
+placed under the call record. Finds that nobody has placed yet are drawn on it too, in rows below the placed
+cards (the graph's `manual` layout with `unplacedBelow`, a view-level layout that writes nothing, so every
+person sees the same spots), as suggestions in the pending styling, with the Interpretation pane beside the
+canvas to accept or reject them: an accepted card turns from a suggestion to an agreed one where it is, and a
+rejected one goes. The space's canvas is unchanged and still puts them in its "Not placed yet" tray. On the
+call's canvas the people in the call show as pointers (`we-live-cursor` with a `badge`), and the floating
+call window stays over it until you hide it.
+
+The canvas of a call is headed "Canvas", with its shapes filter, undo and redo and Link all to space canvas.
+A made canvas's bar says its title, and the space's own says "Space canvas" with a "root" badge, the wording
+its row in the tree uses.
+
+A card, a selection, or the whole call canvas (Link all to space canvas) can be linked to the
 space's canvas: a placement is added there at the next free spot (`linkToSpaceCanvas`; Link all hands the
 write the call, `linkCallToSpaceCanvas`, which reads the whole call), the call's canvas keeps its own, and
 a record already on the space's canvas stays where it is. A record that is still an unaccepted suggestion
@@ -108,7 +125,7 @@ no canvas gets a toast saying so.
 Records filed in the space by an interpretation need no placement to show in the tree: the Knowledge
 tree draws them (`knowledgeFiled`) as well as the cards placed on the space's canvas.
 
-Which canvas is shown is the `canvas` parameter on the address: `space`, `call`, or the id of a made
+Which canvas the canvas page shows is the `canvas` parameter on the address: `space`, or the id of a made
 canvas (a `CollectionBlock` of kind `canvas`, listed under Knowledge in the tree). Cards are written to
 the canvas the address names, so where a card was found does not say which canvas it is on: a delete in
 the inspector forgets the undo of the canvas the card was opened from (`cardOn`, or the made canvas
