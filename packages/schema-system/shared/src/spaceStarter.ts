@@ -237,6 +237,29 @@ export interface StarterTarget extends StarterContext {
   spaceId: string;
   /** Records already there that the starter's may refer to, by `$id` — see {@link starterMissingFrom}. */
   known?: ReadonlyMap<string, string>;
+  /** Filled with the id of each record written, by `$id`, for a second writing to refer to. */
+  wrote?: Map<string, string>;
+}
+
+/**
+ * A starter's records as two writings: those of a kind the space has, and those that wait for the app's
+ * own kinds to be added. A record that names one that waits, waits too.
+ */
+export function splitStarter(
+  starter: SpaceStarter,
+  has: (entity: string) => boolean,
+): { now: SpaceStarter; later: SpaceStarterRecord[] } {
+  const waiting = new Set<string>();
+  const names = (value: unknown): boolean =>
+    Array.isArray(value) ? value.some(names) : waiting.has(referenceName(value) ?? '');
+  const now: SpaceStarterRecord[] = [];
+  const later: SpaceStarterRecord[] = [];
+  for (const record of starter.records ?? []) {
+    const waits = !has(record.entity) || names(record.in) || Object.values(record.fields ?? {}).some(names);
+    if (waits && record.$id) waiting.add(record.$id);
+    (waits ? later : now).push(record);
+  }
+  return { now: { ...starter, records: now }, later };
 }
 
 /**
@@ -299,7 +322,10 @@ export async function applyStarterRecords(
     }
     try {
       const id = await writer.create(record.entity, fields, parentId);
-      if (record.$id) ids.set(record.$id, id);
+      if (record.$id) {
+        ids.set(record.$id, id);
+        target.wrote?.set(record.$id, id);
+      }
       written.push({ id, entity: record.entity, fields });
     } catch (error) {
       report(`space starter: could not write ${record.entity}`, error);
