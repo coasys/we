@@ -32,7 +32,7 @@ import { mergeNameSources, sameTemplateContent } from '@we/schema-shared';
 import { assistantTraceAvailable, createAssistantTrace } from './assistant/assistantTrace';
 import { assistantPointTargets, assistantScreenActions, type LayoutEditing } from './assistant/screenActions';
 import type { BackendConnector } from './backend/types';
-import { liveHostNames, spaceTypeNames } from './bundles/hostNames';
+import { liveHostNames, spaceFlowNames, spaceTypeNames } from './bundles/hostNames';
 import { spaceFactsOf } from './bundles/spaceFacts';
 import { createAppClocks, provideAppClocks } from './clocks';
 import type { Credential } from './credential';
@@ -49,6 +49,7 @@ import type { PlatformAdapter } from './platform/types';
 import { recordView } from './recordNavigation';
 import { exampleSummaries, loadExamples } from './registries/examples';
 import { moduleRegistry } from './registries/moduleRegistry';
+import { catalogParts } from './registries/partCatalog';
 import { decideSafeMode } from './safeMode';
 import { getSeed } from './seedRegistry';
 import { isSpaceSelf, relationId } from './spaceSync';
@@ -279,6 +280,17 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   const safe = decideSafeMode(platform);
   const themeParts = createThemeParts({ reactivity, platform, toasts, sessionStore, datasetStore, safe });
   const appearance = createAppearance({ reactivity, datasetStore });
+  /*
+    What the names a template may use mean here. The space's own types after the host's: a space cannot
+    hold a type under one of WE's names. Only called once a template is saved or the assistant works on
+    one, by when the workflow store below is built.
+  */
+  const namesHere = () =>
+    mergeNameSources(
+      liveHostNames((id) => moduleRegistry.has(id)),
+      spaceTypeNames(shapeStore.spaceDefined()),
+      spaceFlowNames(workflowStore.list()),
+    );
   const { store: templateStore, appTheme } = createTemplateStore({
     reactivity,
     platform,
@@ -291,12 +303,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     routeStore,
     safe,
     prompts,
-    // The space's own types after the host's: a space cannot hold a type under one of WE's names.
-    names: () =>
-      mergeNameSources(
-        liveHostNames((id) => moduleRegistry.has(id)),
-        spaceTypeNames(shapeStore.spaceDefined()),
-      ),
+    names: namesHere,
   });
   const { store: themeStore, editing: themeEditing } = createThemeStore({
     reactivity,
@@ -472,6 +479,18 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     },
     now: () => Date.now(),
     examples: { summaries: () => [...exampleSummaries], load: loadExamples },
+    features: {
+      parts: catalogParts,
+      turnOn: async (moduleId) => {
+        const dataset = datasetStore.currentDataset();
+        if (!dataset || spaceStore.enabledModules().includes(moduleId)) return undefined;
+        const name = moduleRegistry.get(moduleId)?.definition.manifest.name ?? moduleId;
+        if (!policyStore.canAdministerCurrentSpace())
+          return `${name} is turned off in this space, so this draws a note saying so until whoever runs the space turns it on.`;
+        await spaceStore.enableModules([moduleId], dataset.id);
+        return undefined;
+      },
+    },
   });
   /*
     What happened across every space, for an app that has an inbox. Off it reads and watches nothing,
@@ -523,6 +542,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         const names = new Set(defined.map((entry) => entry.name));
         return [...defined, ...datasetStore.currentDatasetEntities().filter((entry) => !names.has(entry.name))];
       },
+      names: namesHere,
       templateRecordId: spaceTemplateRecordId,
       // The space's own theme, where its default is one kept in the space.
       themeRecordId: () => {

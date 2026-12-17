@@ -89,6 +89,7 @@ import type {
 import { type DatasetProxy, getEntity } from '@we/entities';
 import type { DockEdge } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
+import type { NameSources } from '@we/schema-shared';
 
 import {
   appendRequest,
@@ -302,6 +303,8 @@ export interface AssistantSpaceContext {
   name: () => string;
   /** The space's models beside WE's: the ones it holds and the ones defined in it, as they are now. */
   models: () => EntityManifestEntry[];
+  /** What the names of the space's kinds, flows and operations mean: name to IRI. Absent: WE's only. */
+  names?: () => Partial<NameSources>;
   /** The record id of the space's own template, where it has one. */
   templateRecordId: () => string | undefined;
   /** The record id of the space's own theme, where it has one. */
@@ -1025,6 +1028,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
                 invoke: (name, args, options) => deps.operations.invoke(name, args, options),
               },
               records: recordHost(ds.handle),
+              ...(space.names ? { names: () => untrack(space.names!) } : {}),
             }
           : {}),
         where: { personal: personalChat },

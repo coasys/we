@@ -12,13 +12,15 @@
  *
  * The examples are the third place to look: WE's own designs, built into the app as files rather
  * than records. Their pieces are listed under `<example>/<piece>` — a part or view by its id, a theme
- * as `theme:<id>`, a kind of record as `kind:<name>` — and read back from the example they are in.
+ * as `theme:<id>`, a kind of record as `kind:<name>` — and read back from the example they are in. The
+ * features' parts are the fourth: named, not stored, and placed rather than copied.
  */
 import {
   type BlockKind,
   type BlockSource,
   type BuildingBlock,
   examplePieceId,
+  type FeaturePart,
   type Keepable,
   type KeptThing,
 } from '@we/agent-tools';
@@ -46,6 +48,7 @@ import {
 } from '@we/schema-shared';
 
 import { inlineAssets } from '../bundles/assets';
+import type { CatalogPart } from '../registries/partCatalog';
 
 /** What a listing brings, as its `kind` field says it and as a shelf asks for it. */
 export const LISTING_KINDS: Record<Exclude<Keepable, 'theme'>, string> = {
@@ -84,6 +87,12 @@ export interface LibraryDeps {
   /** Read the library again once something is kept in it, so its lists show it. */
   changed?: () => void;
   now: () => number;
+  /** The parts the features here publish, and turning a feature on in the space on screen. Absent: none are offered. */
+  features?: {
+    parts: () => CatalogPart[];
+    /** Turn a feature on here; answers why it could not be, or nothing. */
+    turnOn: (moduleId: string) => Promise<string | undefined>;
+  };
   /** WE's examples, as their cards need them, and each whole, read on demand. Absent: none are offered. */
   examples?: { summaries: () => ExampleSummary[]; load: () => Promise<ExampleEntry[]> };
 }
@@ -149,6 +158,14 @@ export function createLibrary(deps: LibraryDeps) {
 
   async function listIn(source: BlockSource): Promise<BuildingBlock[]> {
     if (source === 'examples') return (await allExamples().catch(() => [])).flatMap(examplePieces);
+    if (source === 'features')
+      return (deps.features?.parts() ?? []).map((part) => ({
+        id: part.id,
+        name: part.name,
+        description: `${part.description}${part.description ? ' ' : ''}From ${part.module.name}.`,
+        kind: 'part',
+        source,
+      }));
     const dataset = where(source);
     if (!dataset) return [];
     const read = (entity: Listable) => entity.findAll(dataset).catch(() => [] as Row[]);
@@ -266,6 +283,23 @@ export function createLibrary(deps: LibraryDeps) {
     async find(from: BlockSource[]): Promise<BuildingBlock[]> {
       return (await Promise.all(from.map(listIn))).flat();
     },
+
+    /** A feature's part, its feature turned on in the space first. */
+    featurePart: deps.features
+      ? async (id: string): Promise<FeaturePart | undefined> => {
+          const part = deps.features!.parts().find((p) => p.id === id);
+          if (!part) return undefined;
+          const off = await deps.features!.turnOn(part.module.id);
+          return {
+            id,
+            name: part.name,
+            feature: part.module.name,
+            inputs: part.inputs,
+            schema: part.schema,
+            ...(off ? { off } : {}),
+          };
+        }
+      : undefined,
 
     /** A part, by its record's id. */
     async readPart(id: string, source: BlockSource): Promise<TemplateSchema | undefined> {

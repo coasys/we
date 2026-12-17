@@ -349,3 +349,48 @@ describe('using a kind, flow or rules they kept', () => {
     expect(answer.text).toBe('Error: The kinds of record could not be put in: Shelf clashes');
   });
 });
+
+describe('the features’ parts', () => {
+  const parts = {
+    find: () =>
+      Promise.resolve([
+        { id: 'polls.pollCard', name: 'Poll', description: 'Votes so far', kind: 'part', source: 'features' },
+        { id: 'vis.bars', name: 'Bars', description: 'Counts a week', kind: 'part', source: 'features' },
+      ] as never),
+    featurePart: (id: string) =>
+      Promise.resolve(
+        id === 'polls.pollCard'
+          ? {
+              id,
+              name: 'Poll',
+              feature: 'Polls',
+              inputs: [{ name: 'block', description: 'the Poll to show' }],
+              schema: null,
+            }
+          : {
+              id,
+              name: 'Bars',
+              feature: 'Charts',
+              inputs: [],
+              schema: {
+                type: 'VisChart',
+                props: { spec: { data: { values: [1, 2, 3, 4, 5].map((n) => ({ week: n })) } } },
+              },
+            },
+      ),
+  };
+
+  it('are found by any form of a word, and their names are listed when nothing matches', async () => {
+    const { tools } = library(parts);
+    expect((await tools.call(FIND_BUILDING_BLOCKS, { about: 'voting' })).text).toContain('polls.pollCard');
+    expect((await tools.call(FIND_BUILDING_BLOCKS, { about: 'kiln' })).text).toContain('Bars (vis.bars)');
+  });
+
+  it('are placed by name with their inputs, or copied with two sample rows to bind', async () => {
+    const { tools } = library(parts);
+    const poll = (await tools.call(USE_PART, { id: 'polls.pollCard', source: 'features' })).text;
+    expect(poll).toContain('{"type":"$part","props":{"id":"polls.pollCard","inputs":{"block":"…"}}}');
+    const bars = (await tools.call(USE_PART, { id: 'vis.bars', source: 'features' })).text;
+    expect(bars).toContain('"values":[{"week":1},{"week":2}]');
+  });
+});

@@ -10,7 +10,7 @@
  * the same agent: the eval measures what ships.
  */
 import type { ConversationReply, ConversationRequest, ConversationTurn, EntityManifestEntry } from '@we/backend-shared';
-import { findNodeById } from '@we/schema-shared';
+import { findNodeById, type NameSources } from '@we/schema-shared';
 
 import {
   type AgentConversationOptions,
@@ -21,7 +21,13 @@ import {
   type SessionToolset,
 } from '../core/conversation';
 import type { RecordToolset } from '../core/toolset';
-import { patchTemplate, TEMPLATE_UPDATE, templateToolset, templateTree } from '../records/template/templateToolset';
+import {
+  hostEntityNames,
+  patchTemplate,
+  TEMPLATE_UPDATE,
+  templateToolset,
+  templateTree,
+} from '../records/template/templateToolset';
 import { TEMPLATE_CREATE } from '../records/template/templateToolset';
 import { themeToolset } from '../records/theme/themeToolset';
 import { type ChoiceLayoutHost, type ChoicesToolsetOptions, createChoicesToolset } from '../session/choices';
@@ -80,6 +86,8 @@ export interface AssistantToolsetOptions {
   records?: RecordHost;
   /** The space's own template, which a layout card changes. Absent: no layout cards. */
   templateRecordId?: string;
+  /** What the space's own kinds, flows and operations are called by, name to IRI. See `ToolCall.names`. */
+  names?: () => Partial<NameSources>;
   /** Who writes go out as, recorded in what the record toolsets write. */
   author?: string;
   /** The space's flows, through the host. Absent, or not `may.flows`: not offered. */
@@ -140,14 +148,14 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
   let layout: ChoiceLayoutHost | undefined;
   // A Template or Theme record is the space's: with no space there is none to read or change.
   if (options.records && options.data) {
-    const bound = { author: options.author, models: ownModels };
+    const bound = { author: options.author, models: ownModels, names: options.names };
     const documented: RecordToolset[] = [];
     if (may.template) {
       const templateTools = bindRecordToolset(templateToolset, options.records, bound);
       toolsets.push(templateTools);
       documented.push(templateToolset);
       if (options.templateRecordId)
-        layout = layoutCards(options.records, options.templateRecordId, templateTools, ownModels);
+        layout = layoutCards(options.records, options.templateRecordId, templateTools, ownModels, options.names);
     }
     if (may.theme) {
       toolsets.push(bindRecordToolset(themeToolset, options.records, bound));
@@ -178,7 +186,8 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
           const record = templateRecordId ? await records.read('Template', templateRecordId) : undefined;
           return record ? templateTree(record) : undefined;
         },
-        kinds: () => ownModels().map((m) => m.name),
+        // WE's own beside the space's: a part reading posts reads a kind every space has.
+        kinds: () => [...hostEntityNames(), ...ownModels().map((m) => m.name)],
         // Keeping something of the space is for someone who may change it.
         ...(may.models && may.flows && options.library.keep ? {} : { keep: undefined }),
         ...(may.models ? {} : { readKept: undefined, addKinds: undefined }),
@@ -198,10 +207,11 @@ function layoutCards(
   recordId: string,
   templateTools: SessionToolset,
   models: () => EntityManifestEntry[],
+  names?: () => Partial<NameSources>,
 ): ChoiceLayoutHost {
   return {
     async check(version, patches, show) {
-      const patched = patchTemplate(await records.read('Template', recordId), version, patches, models());
+      const patched = patchTemplate(await records.read('Template', recordId), version, patches, models(), names?.());
       if ('error' in patched) return { error: patched.error };
       const first = (patches[0] as { targetId?: unknown } | undefined)?.targetId;
       const alias = show ?? (typeof first === 'string' ? first : '');

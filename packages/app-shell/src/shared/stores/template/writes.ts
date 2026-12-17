@@ -20,7 +20,7 @@ import {
   TemplateVersion,
 } from '@we/entities';
 import type { NameSources, TemplateSchema } from '@we/schema-shared';
-import { ensureNodeIds, withRequiredNames } from '@we/schema-shared';
+import { ensureNodeIds, withRequirements } from '@we/schema-shared';
 
 import { hostProvides } from '../../hostProvides';
 import { SPACE_TIER } from '../../registries/templateSurface';
@@ -95,7 +95,7 @@ export interface TemplateWritesDeps extends TemplateContext {
   /**
    * What the names a template may use mean here: WE's, the modules', the installed apps' operations and
    * the space's own types. Every save, fork and export fills the template's `meta.requires` lists from
-   * its body with these (`withRequiredNames`), so nobody keeps them by hand.
+   * its body with these (`withRequirements`), so nobody keeps them by hand.
    */
   names?: () => Partial<NameSources>;
 }
@@ -103,7 +103,7 @@ export interface TemplateWritesDeps extends TemplateContext {
 export function createTemplateWrites(deps: TemplateWritesDeps) {
   /** The template with every name it uses listed in `meta.requires`, where it writes one. */
   const listed = <T extends TemplateSchema>(template: T): T =>
-    deps.names ? withRequiredNames(template, deps.names()) : template;
+    deps.names ? withRequirements(template, { names: deps.names() }) : template;
   const { reactivity, toasts, platform, routeStore, library, screen, app } = deps;
   const { untrack } = reactivity;
   const session = deps.sessionStore;
@@ -816,6 +816,9 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
 
   /** See the interface. The same record and dataset `persistTemplate` writes. */
   function storedAt(template: TemplateSchema): StoredTemplate | undefined {
+    // The records are kept in a plain map, filled just before this list is set, so a reader asking
+    // again when the record changes (a new version of it) has the list to follow.
+    allTemplates();
     const record = recordOfTemplate(template);
     const dataset = (template._fromSpace ? datasetStore.currentDataset() : datasetStore.rootDataset())?.handle;
     return record && dataset

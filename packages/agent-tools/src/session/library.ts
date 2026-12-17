@@ -12,6 +12,9 @@
  * aliased tree (`n12`) — through the host, so "keep this card" and "use my post card here" mean the
  * same in either.
  *
+ * The features' own parts (a poll, a chart, the call's controls) are the fourth place: placed by name
+ * rather than copied, so they stay the feature's own, and the feature is turned on in the space first.
+ *
  * Nothing here changes a template. `use_part` answers the part as a node to insert, and the model
  * inserts it with its own patch tool, so the insert is checked, saved and undone as every edit is.
  * Keeping writes only to the person's own library, and asks first: a part keeps example rows of what
@@ -33,13 +36,14 @@ export const READ_EXAMPLE = 'read_example';
 /** What the library, the marketplace and the examples hold, by kind. */
 export const BLOCK_KINDS = ['part', 'view', 'template', 'theme', 'kind', 'flow', 'rules'] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
-/** Where a block is from: the person's own library, the marketplace, or WE's examples. */
-export const BLOCK_SOURCES = ['mine', 'marketplace', 'examples'] as const;
+/** Where a block is from: the person's own library, the marketplace, the features here, or WE's examples. */
+export const BLOCK_SOURCES = ['mine', 'marketplace', 'features', 'examples'] as const;
 export type BlockSource = (typeof BLOCK_SOURCES)[number];
 
 const SOURCE_NAME: Record<BlockSource, string> = {
   mine: 'their library',
   marketplace: 'the marketplace',
+  features: 'the features here',
   examples: 'the examples',
 };
 const sourceOf = (value: unknown): BlockSource =>
@@ -52,6 +56,20 @@ export interface BuildingBlock {
   description: string;
   kind: BlockKind;
   source: BlockSource;
+}
+
+/** A feature's part, as `use_part` hands it over. */
+export interface FeaturePart {
+  id: string;
+  name: string;
+  /** The feature it belongs to, by the name people see. */
+  feature: string;
+  /** What a placement binds. */
+  inputs: { name: string; description: string }[];
+  /** The part opened. A part that takes no inputs shows its own sample rows, so a copy is what gets changed. */
+  schema: SchemaNode | null;
+  /** Why it would not draw in this space, when turning the feature on was not possible. */
+  off?: string;
 }
 
 /** What a space keeps of its own that can go into the library. */
@@ -68,6 +86,8 @@ export interface LibraryHost {
   keepPart(part: TemplateSchema): Promise<string>;
   /** What the library and the marketplace hold, Mine first. */
   find(from: BlockSource[]): Promise<BuildingBlock[]>;
+  /** A feature's part by its id, its feature turned on in the space first. Absent: features' parts are not offered. */
+  featurePart?: (id: string) => Promise<FeaturePart | undefined>;
   /** A part by its id, from where it was found. */
   readPart(id: string, source: BlockSource): Promise<TemplateSchema | undefined>;
   /**
@@ -129,9 +149,9 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
     {
       name: USE_PART,
       description:
-        'A part from the person’s library or the marketplace (an id `find_building_blocks` gave), as a node to ' +
-        'insert into the template with your patch tool. Says which kinds of record it needs that are missing here, ' +
-        'and puts in any the library keeps.',
+        'A part `find_building_blocks` found, as a node to insert into the template with your patch tool. Says ' +
+        'which kinds of record it needs that are missing here, and puts in any the library keeps; a feature’s part ' +
+        'has its feature turned on in the space.',
       parameters: {
         type: 'object',
         properties: {
@@ -140,14 +160,16 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
         },
         required: ['id', 'source'],
       },
-      writes: !!host.installKind,
+      writes: !!host.installKind || !!host.featurePart,
     },
     {
       name: FIND_BUILDING_BLOCKS,
       description:
-        'Look through what the person has kept in their library ("mine"), what the marketplace offers and the ' +
-        'pieces of WE’s examples, before making something new: parts of layouts, views, templates, themes, kinds ' +
-        'of record, flows, rules. Answers id, name, kind and where each is from, theirs first.',
+        'Look through what the person has kept in their library ("mine"), what the marketplace offers, the parts ' +
+        'the features here bring (polls, charts, graphs, calls) and the pieces of WE’s examples, before making ' +
+        'something new: parts of layouts, views, templates, themes, kinds of record, flows, rules. Answers id, ' +
+        'name, kind and where each is from, theirs first and then the closest match. With nothing given, or nothing matching, ' +
+        'answers the names of everything there is.',
       parameters: {
         type: 'object',
         properties: {
@@ -312,6 +334,10 @@ async function usePart(host: LibraryHost, args: Record<string, unknown>): Promis
   const id = text(args.id);
   const source = sourceOf(args.source);
   if (!id) return { text: 'Error: Give the part’s `id`, as find_building_blocks answered it.' };
+  if (source === 'features') {
+    const feature = await host.featurePart?.(id);
+    return feature ? placeFeaturePart(feature) : { text: `Error: No feature here has a part ${id}.` };
+  }
   const part = await host.readPart(id, source);
   if (!part) return { text: `Error: There is no part ${id} in ${SOURCE_NAME[source]}.` };
   if (part.meta?.role !== 'part') return { text: `Error: ${id} is not a part; only parts are put into a layout.` };
@@ -368,6 +394,22 @@ async function useKept(host: LibraryHost, args: Record<string, unknown>): Promis
   return { text: lines.join('\n') };
 }
 
+/** A word without its ending, so "votes" and "voting" find "vote". Short words are left alone. */
+const stem = (word: string) => (word.length > 4 ? word.replace(/(ings?|ers?|ed|es|s|e)$/, '') : word);
+
+const oneLine = (b: BuildingBlock) =>
+  `- ${b.id} (${b.kind}, ${b.source === 'mine' ? 'theirs' : b.source}): ${b.name}${b.description ? ` — ${b.description}` : ''}`;
+
+/** Everything there is, by kind and source, as names: what to ask for when a search finds nothing. */
+function namesOf(blocks: BuildingBlock[]): string {
+  const groups = new Map<string, string[]>();
+  for (const b of blocks) {
+    const group = `${b.kind}, ${b.source === 'mine' ? 'theirs' : b.source}`;
+    groups.set(group, [...(groups.get(group) ?? []), `${b.name} (${b.id})`]);
+  }
+  return [...groups].map(([group, names]) => `${group}: ${names.join('; ')}`).join('\n');
+}
+
 async function findBlocks(host: LibraryHost, args: Record<string, unknown>): Promise<SessionAnswer> {
   const kind = args.kind;
   if (kind !== undefined && !BLOCK_KINDS.includes(kind as BlockKind))
@@ -375,34 +417,66 @@ async function findBlocks(host: LibraryHost, args: Record<string, unknown>): Pro
   const from: BlockSource[] = BLOCK_SOURCES.includes(args.from as BlockSource)
     ? [args.from as BlockSource]
     : [...BLOCK_SOURCES];
-  const words = (text(args.about) ?? '')
-    .toLowerCase()
-    .split(/\W+/)
-    .filter((w) => w.length > 2);
-  const found = (await host.find(from))
+  const words = wordsOf(args.about).map(stem);
+  const all = (await host.find(from))
     .filter((b) => !kind || b.kind === kind)
+    .sort((x, y) => BLOCK_SOURCES.indexOf(x.source) - BLOCK_SOURCES.indexOf(y.source));
+  const where = from.map((s) => SOURCE_NAME[s]).join(' or ');
+  if (!all.length) return { text: `Nothing ${typeof kind === 'string' ? `of kind ${kind} ` : ''}in ${where}.` };
+  // Everything, when it is short enough to read with what each is; otherwise the names alone.
+  if (!words.length) return { text: all.length <= SEARCH_LIMIT ? all.map(oneLine).join('\n') : namesOf(all) };
+  const found = all
     .map((b) => {
-      const hay = `${b.name} ${b.description}`.toLowerCase();
-      return { b, score: words.filter((w) => hay.includes(w)).length };
+      const name = b.name.toLowerCase();
+      const about = b.description.toLowerCase();
+      const score = words.reduce((n, w) => n + (name.includes(w) ? 2 : about.includes(w) ? 1 : 0), 0);
+      return { b, score };
     })
-    .filter(({ score }) => !words.length || score > 0)
-    .sort((x, y) =>
-      x.b.source === y.b.source
-        ? y.score - x.score
-        : BLOCK_SOURCES.indexOf(x.b.source) - BLOCK_SOURCES.indexOf(y.b.source),
-    )
-    .slice(0, 20)
-    .map(({ b }) => b);
-  if (!found.length)
-    return {
-      text: `Nothing ${typeof kind === 'string' ? `of kind ${kind} ` : ''}${words.length ? 'matching that ' : ''}in ${from.map((s) => SOURCE_NAME[s]).join(' or ')}.`,
-    };
+    .filter(({ score }) => score > 0)
+    // Theirs before anybody else's, then the closest match.
+    .sort((x, y) => Number(y.b.source === 'mine') - Number(x.b.source === 'mine') || y.score - x.score)
+    .slice(0, SEARCH_LIMIT)
+    .map(({ b }) => oneLine(b));
+  if (found.length) return { text: found.join('\n') };
+  return { text: `Nothing matches that in ${where}. What there is:\n${namesOf(all)}` };
+}
+
+/** How many blocks a search answers with. */
+const SEARCH_LIMIT = 20;
+
+/** Lists of plain rows cut to the first two, so a chart's copy shows its shape and not a year of days. */
+function fewRows<T>(value: T): T {
+  if (Array.isArray(value)) {
+    const rows = value as unknown[];
+    const plain = rows.every((r) => r && typeof r === 'object' && !Array.isArray(r) && !('type' in r) && !('$' in r));
+    return (rows.length > 4 && plain ? rows.slice(0, 2) : rows.map(fewRows)) as T;
+  }
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, fewRows(entry)])) as T;
+}
+
+/** A feature's part, as a node: placed by name where it takes inputs, as a copy to bind where it shows samples. */
+function placeFeaturePart(part: FeaturePart): SessionAnswer {
+  const place = {
+    type: '$part',
+    props: {
+      id: part.id,
+      ...(part.inputs.length ? { inputs: Object.fromEntries(part.inputs.map((i) => [i.name, '…'])) } : {}),
+    },
+  };
   return {
-    text: found
-      .map(
-        (b) =>
-          `- ${b.id} (${b.kind}, ${b.source === 'mine' ? 'theirs' : b.source}): ${b.name}${b.description ? ` — ${b.description}` : ''}`,
-      )
+    text: [
+      `"${part.name}", from ${part.feature}. Insert it by name (a patch: { targetId: <the parent>, insert: { children: { node } } }):`,
+      JSON.stringify(place),
+      part.inputs.length
+        ? `Give each input an expression or a value: ${part.inputs.map((i) => `${i.name}${i.description ? ` (${i.description})` : ''}`).join('; ')}.`
+        : '',
+      !part.inputs.length && part.schema && JSON.stringify(part.schema).includes('"values"')
+        ? `Placed by name it draws its own sample rows. To draw the space's, insert this copy instead, with each \`values\` an expression over rows with the same fields, and its words your own (long lists of rows are cut to two here): ${JSON.stringify(fewRows(part.schema))}`
+        : '',
+      part.off ?? '',
+    ]
+      .filter(Boolean)
       .join('\n'),
   };
 }

@@ -82,6 +82,8 @@ export {
   requiredNames,
   unlistedNames,
   withRequiredNames,
+  withRequirements,
+  keptRequirements,
   WE_APP_CONTRACT_OF,
   WE_APP_CONTRACTS,
   WE_APP_NAMESPACES,

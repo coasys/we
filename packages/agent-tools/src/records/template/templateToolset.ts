@@ -28,13 +28,15 @@ import {
   buildValidationContext,
   contextData,
   ensureNodeIds,
+  type NameSources,
   type SchemaNode,
   slotViewStarter,
   type TemplateSchema,
   type ValidationContext,
   type ViewDraws,
   withEntities,
-  withRequiredNames,
+  withNames,
+  withRequirements,
 } from '@we/schema-shared';
 
 import {
@@ -62,19 +64,20 @@ let catalogue: ValidationContext | undefined;
 
 /**
  * What a template may name: the catalogue this package was built with, and the dataset's own
- * models, which a template may query. `base` is the catalogue alone, whose names are the ones the
+ * models, which a template may query, with the IRIs `names` gives them. `base` is the catalogue alone, whose names are the ones the
  * reference already describes.
  */
-function validation(models: EntityManifestEntry[]) {
+function validation(models: EntityManifestEntry[], names?: Partial<NameSources>) {
   const base = (catalogue ??= buildValidationContext(contextData));
-  return {
+  const widened = withEntities(
     base,
-    context: withEntities(
-      base,
-      models.map((m) => m.name),
-    ),
-  };
+    models.map((m) => m.name),
+  );
+  return { base, context: names ? withNames(widened, names) : widened };
 }
+
+/** The kinds of record WE and its features bring to every space, by name. */
+export const hostEntityNames = (): string[] => [...validation([]).base.entityNames];
 
 /** The template a record holds, and the version a save moves on. Throws for a record it cannot read: the host's mistake. */
 function readRecord(record: RecordInput | undefined): { template: SchemaNode; version: number } {
@@ -230,6 +233,7 @@ export function patchTemplate(
   version: unknown,
   patches: unknown,
   models: EntityManifestEntry[] = [],
+  names?: Partial<NameSources>,
 ): PatchedTemplate {
   const read = readRecord(record);
   if (version === undefined)
@@ -251,7 +255,7 @@ export function patchTemplate(
     schema: tree.schema,
     mint: tree.mint,
     uses: tree.uses,
-    validationContext: validation(models).context,
+    validationContext: validation(models, names).context,
   });
   const batch = session.apply([{ id: TEMPLATE_UPDATE, arguments: { patches } }]);
   const [result] = batch.results;
@@ -265,10 +269,10 @@ export function patchTemplate(
   };
 }
 
-function update({ record, args, models = [], author }: ToolCall) {
+function update({ record, args, models = [], names, author }: ToolCall) {
   const parsed = readArguments(args);
   if (!parsed) return { text: `Error: The arguments to ${TEMPLATE_UPDATE} must be a JSON object.` };
-  const patched = patchTemplate(record, parsed.version, parsed.patches, models);
+  const patched = patchTemplate(record, parsed.version, parsed.patches, models, names);
   if ('error' in patched) return { text: `Error: ${patched.error}` };
 
   if (parsed.dry_run === true)
@@ -376,7 +380,7 @@ function newSlug(name: string): string {
 const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined;
 
-function create({ record, args, models = [], author }: ToolCall): ToolAnswer {
+function create({ record, args, models = [], names, author }: ToolCall): ToolAnswer {
   const parsed = readArguments(args ?? {});
   if (!parsed) return { text: `Error: The arguments to ${TEMPLATE_CREATE} must be a JSON object.` };
 
@@ -433,16 +437,16 @@ function create({ record, args, models = [], author }: ToolCall): ToolAnswer {
     ...(draws ? { draws } : {}),
   };
   // A fork answers only for what it changed: issues its source already had are not held against it.
-  const { context } = validation(models);
+  const { context } = validation(models, names);
   // Every name it uses listed in its `meta.requires`, filled from the body as every save is.
-  const template = withRequiredNames(
+  const template = withRequirements(
     {
       ...(ensureNodeIds(design) as TemplateSchema),
       id: slug,
       meta,
       ...(author ? { author } : {}),
     },
-    context.names ?? {},
+    { names: context.names, moduleFunctions: context.modules?.functions },
   );
   const baseline = fork ? templateIssues(fork, context) : undefined;
   const verdict = judgeTemplate(template, context, baseline);
