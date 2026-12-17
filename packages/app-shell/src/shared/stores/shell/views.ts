@@ -39,7 +39,8 @@ export const HOST_VIEWS: ReadonlySet<string> = new Set([
 
 /**
  * The space-settings panel's sections, the first being where it opens when nothing, or something it
- * does not have, is asked for.
+ * does not have, is asked for. They are the tabbed panel's names; WE's hub reads each as the area
+ * that holds it (`SpaceHub.schema.ts`), and `about`, the default, as the hub itself.
  */
 export const SPACE_SETTINGS_SECTIONS: readonly string[] = [
   'about',
@@ -48,6 +49,7 @@ export const SPACE_SETTINGS_SECTIONS: readonly string[] = [
   'features',
   'vocabulary',
   'workflows',
+  'status',
 ];
 
 /**

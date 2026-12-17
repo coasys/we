@@ -11,13 +11,13 @@ import { appBag, chromeBag } from '@shared/registries/templateBag';
 import { chromeComponentRegistry } from '@solid/registries/componentRegistry';
 import type { SchemaNode } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
-import { spaceSettingsPanel } from '@we/template-shell';
+import { spaceHubPanel } from '@we/template-shell';
 import { createMemo } from 'solid-js';
 
 import { useStore } from '../stores/useStore';
 
 /** What a space's settings open in when the app brings no panel of its own. */
-export const WE_SPACE_PANEL: SchemaNode = spaceSettingsPanel;
+export const WE_SPACE_PANEL: SchemaNode = spaceHubPanel;
 
 export function SpacePanel() {
   const templateStore = useStore('templateStore');

@@ -118,7 +118,7 @@ const pageHeader: SchemaNode = {
  * A dataset with no Space record has nothing to configure yet — initializing it happens inside it,
  * where the gate can prefill from the foreign app's own model.
  */
-const notAWeSpaceNotice: SchemaNode = {
+export const notAWeSpaceNotice: SchemaNode = {
   type: 'Column',
   props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
@@ -328,7 +328,7 @@ const locationEditor: SchemaNode = {
  * What everyone in the space sees. Offered only where `space.canAdminister` says so — which is
  * an affordance, not a boundary: a shared space is a neighbourhood every member can write to.
  */
-const communitySection: SchemaNode = {
+export const communitySection: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'space.canAdminister' },
@@ -460,7 +460,7 @@ const moduleStatus: SchemaNode = {
  */
 const INVITE = 'weApp.spaces.spaceInvites[space.id]';
 
-const shareSection: SchemaNode = {
+export const shareSection: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: `${INVITE}.shareLink` },
@@ -600,7 +600,7 @@ const shareSection: SchemaNode = {
                 then: {
                   type: 'we-button',
                   props: {
-                    variant: 'secondary',
+                    variant: 'soft',
                     size: 'sm',
                     onClick: { $invoke: 'weApp.spaces.shareSpace', args: [{ $: 'space.id' }] },
                   },
@@ -626,7 +626,7 @@ const shareSection: SchemaNode = {
  * has overridden needs a way back, and a picker with no such entry silently makes the override
  * permanent.
  */
-const personalAppearanceSection: SchemaNode = {
+export const personalAppearanceSection: SchemaNode = {
   type: 'Column',
   props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
@@ -754,7 +754,7 @@ const moduleRow: SchemaNode = {
   ],
 };
 
-const modulesSection: SchemaNode = {
+export const modulesSection: SchemaNode = {
   type: 'Column',
   props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
@@ -850,7 +850,7 @@ const MINE = 'find(spaceSettings.myModuleSettings, { group: setting.group, key: 
  * community that has switched recording off cannot be overruled from the personal column, and a
  * control that took the press and sprang back would read as broken rather than as a rule.
  */
-const moduleSettingsSection: SchemaNode = {
+export const moduleSettingsSection: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'count(weApp.spaces.spaceModuleSettings)' },
@@ -980,7 +980,7 @@ const moduleSettingsSection: SchemaNode = {
  * Only the space's creator can change it: the executor refuses anyone else's write, and the
  * call store shows that refusal.
  */
-const callSettingsSection: SchemaNode = {
+export const callSettingsSection: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'modules.call.callConfigSupported && space.canAdminister' },
@@ -1043,7 +1043,7 @@ const callSettingsSection: SchemaNode = {
  * that is easy to miss — a standing watch spends an LLM call on whichever member's node wins the
  * election, and writes what it finds into everyone's copy of the space.
  */
-const autoInterpretSection: SchemaNode = {
+export const autoInterpretSection: SchemaNode = {
   type: 'Column',
   props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
@@ -1111,7 +1111,7 @@ const autoInterpretSection: SchemaNode = {
  * fractal back on lets it grow again. Said plainly, because a setting that sounded like it
  * restructured a year of conversation is one nobody would touch.
  */
-const threadModeSection: SchemaNode = {
+export const threadModeSection: SchemaNode = {
   type: 'Column',
   props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
@@ -1175,7 +1175,7 @@ const threadModeSection: SchemaNode = {
  * Administer-only, like the switches above: what a space extracts is written into everyone's copy
  * and spends whichever member's node runs the pass.
  */
-const interpretationTargetsSection: SchemaNode = {
+export const interpretationTargetsSection: SchemaNode = {
   type: 'Column',
   props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
@@ -1272,7 +1272,7 @@ const interpretationTargetsSection: SchemaNode = {
  * `readOnlyWhen` names a condition under which the group is visible but not editable, so the heading
  * can say so once instead of every card repeating it.
  */
-const groupHeading = (label: string, description: string, editableWhen?: SchemaProp): SchemaNode => ({
+export const groupHeading = (label: string, description: string, editableWhen?: SchemaProp): SchemaNode => ({
   type: 'Column',
   props: { gap: '100', pt: '200', borderTop: '1px solid border' },
   children: [
@@ -1296,7 +1296,7 @@ const groupHeading = (label: string, description: string, editableWhen?: SchemaP
  * there is nothing to separate from, so a rule and a bold label would be drawing a boundary around
  * the only thing present.
  */
-const audienceNote = (text: string, editableWhen?: SchemaProp): SchemaNode => ({
+export const audienceNote = (text: string, editableWhen?: SchemaProp): SchemaNode => ({
   type: 'we-text',
   props: { variant: 'footnote', color: 'text-faint' },
   children: [
@@ -1334,7 +1334,7 @@ const TABS = [
  * hold follows. The hold names the surface it is drawn on, because the panel stays mounted under the
  * page: whether the held space is read takes that surface being in sight, which the store answers.
  */
-const statusWatch = (surface: 'page' | 'panel'): SchemaNode => ({
+export const statusWatch = (surface: 'page' | 'panel'): SchemaNode => ({
   type: 'WhileDrawn',
   props: {
     onDrawn: { $invoke: 'weApp.spaces.watchSpaceStatus', args: [{ $: 'space.id' }, surface] },
@@ -1445,7 +1445,7 @@ const phoneless = (fill: boolean | undefined, node: SchemaNode): SchemaNode =>
  * state rather than the address — the panel has no address of its own, and a link to a workflow
  * opens a template's page, not this.
  */
-const workflowsSection: SchemaNode = {
+export const workflowsSection: SchemaNode = {
   type: 'Column',
   // On a card, as every other tab's contents are: the page's sunken chips would vanish on chrome.
   props: { width: '100%', p: '400', bg: 'surface', r: '300', border: '1px solid border' },

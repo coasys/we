@@ -236,6 +236,8 @@ const SOLID_TESTS = [
   'tests/localAiProgressRender.test.tsx',
   // Renders a space's settings panel and resizes it: when its Status section holds the store's watch.
   'tests/spaceStatusVisibility.test.tsx',
+  // WE's space panel through the real renderer: tiles, Back, and the old tab names.
+  'tests/spaceHub.test.tsx',
 ];
 
 export default defineConfig({
