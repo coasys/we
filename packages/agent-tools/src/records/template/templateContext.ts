@@ -295,7 +295,20 @@ export function boundTemplate(
 
   const find = (needle: string): string => {
     const match = needle.toLowerCase();
-    const hits = root.filter((entry) => `${entry.type} ${entry.clue}`.toLowerCase().includes(match));
+    // Its own words and reads, expressions and queries among them, and not what is inside it.
+    const own = (id: string) => {
+      const {
+        children: inner,
+        routes: _routes,
+        slots: _slots,
+        $defs: _defs,
+        ...rest
+      } = (byId.get(id) ?? {}) as Record<string, unknown>;
+      const said = Array.isArray(inner) ? inner.filter((c) => typeof c === 'string' || (c as { $?: unknown })?.$) : [];
+      return JSON.stringify([rest, said]);
+    };
+    const named = root.filter((entry) => `${entry.type} ${entry.clue}`.toLowerCase().includes(match));
+    const hits = named.length ? named : root.filter((entry) => own(entry.id).toLowerCase().includes(match));
     if (!hits.length) return `Nothing in the template matches "${needle}".`;
     return [`Nodes matching "${needle}":`, ...hits.slice(0, 40).map(line)].join('\n');
   };

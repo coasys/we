@@ -82,6 +82,10 @@ export interface PatchOptions {
   mint?: () => string;
 }
 
+/** Something the renderer could draw: a node names what it is, as a type, a shared shape or a route. */
+const isNodeLike = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && ['type', '$ref', 'path'].some((key) => key in value);
+
 export type SchemaPatch = {
   targetId: string;
   node?: Record<string, unknown>;
@@ -189,6 +193,16 @@ export function applySchemaPatches(
             error: `Insert patch for targetId "${patch.targetId}" must specify children or routes.`,
           };
         }
+        // `{ children: <node> }` is what a reader of `{ children: { node } }` writes half the time. The node
+        // is plain from its own keys, and taking it as an empty wrapper saved an empty box as a success.
+        const given: unknown = insertSpec.node ?? (isNodeLike(insertSpec) ? insertSpec : undefined);
+        if (!isNodeLike(given)) {
+          return {
+            schema,
+            splits,
+            error: `Insert patch for targetId "${patch.targetId}" has no node to insert: write { insert: { ${arrayKey}: { node: { type, props, children } } } }.`,
+          };
+        }
         const position = insertSpec.after
           ? { after: insertSpec.after }
           : insertSpec.before
@@ -197,7 +211,7 @@ export function applySchemaPatches(
         // Strip positioning keys that the AI sometimes misplaces inside the node body.
         // These are patch directives, not valid SchemaNode fields — leaving them on the
         // node causes zSchemaNode.strict() to reject the schema with "Unrecognized key".
-        const cleanNode = { ...(insertSpec.node as Record<string, unknown>) };
+        const cleanNode = { ...given };
         delete cleanNode.after;
         delete cleanNode.before;
         const nodeToInsert = cleanNode as SchemaNode;

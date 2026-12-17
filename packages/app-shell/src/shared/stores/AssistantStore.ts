@@ -257,7 +257,7 @@ export interface AssistantStore {
    * Lend the reading of the page as it is drawn, which only what draws it can do. Returns the
    * disposer. Without one the assistant is not offered `look_at_page`.
    */
-  providePageReader: (read: () => PageReading | null) => () => void;
+  providePageReader: (read: (phone: boolean) => PageReading | null | Promise<PageReading | null>) => () => void;
   /** Options the running reply is waiting on the person to pick from, or null. */
   pendingChoice: Accessor<AssistantChoice | null>;
   /** Show an option while the person considers it — a theme on the whole screen — or stop (null). */
@@ -810,16 +810,16 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     });
   }
 
-  let pageReader: (() => PageReading | null) | undefined;
+  let pageReader: ((phone: boolean) => PageReading | null | Promise<PageReading | null>) | undefined;
 
   /** The page in words, once what was just changed has had time to draw and read its records. */
-  async function look(path?: string): Promise<PageLook> {
+  async function look(path?: string, phone = false): Promise<PageLook> {
     const page = deps.page;
     if (path && page && path !== untrack(page.path)) page.go(path);
     await new Promise<void>((resolve) => {
       timers.setTimeout(() => resolve(), LOOK_SETTLE_MS);
     });
-    const reading = pageReader?.();
+    const reading = await pageReader?.(phone);
     if (!reading) throw new Error('No page of the space is on their screen to look at.');
     return { path: page ? untrack(page.path) : '/', ...reading };
   }
@@ -1076,7 +1076,12 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
         ...(ui ? { ui } : {}),
         ...(ds && deps.library ? { library: whileHere(deps.library, away) } : {}),
         ...(pageReader
-          ? { look: { look: (path?: string) => (away() ? Promise.reject(new Error(AWAY)) : look(path)) } }
+          ? {
+              look: {
+                look: (path?: string, phone?: boolean) =>
+                  away() ? Promise.reject(new Error(AWAY)) : look(path, phone),
+              },
+            }
           : {}),
         point: {
           targets: untrack(() => deps.pointTargets?.() ?? []),

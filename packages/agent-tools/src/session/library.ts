@@ -377,7 +377,7 @@ async function usePart(host: LibraryHost, args: Record<string, unknown>): Promis
   return {
     text: [
       host.hold
-        ? `"${part.meta.name}" is ready. Put it in by name, without copying it out: where a patch or a new view takes a node, write ${JSON.stringify({ use: id })} (a patch: { targetId: <the parent>, insert: { children: ${JSON.stringify({ use: id })} } }). Once it is in, template_read shows its nodes to change, its words among them.`
+        ? `"${part.meta.name}" is ready. Put it in by name, without copying it out: where a patch or a new view takes a node, write ${JSON.stringify({ use: id })} (a patch: { targetId: <the parent>, insert: { children: { node: ${JSON.stringify({ use: id })} } } }). Once it is in, template_read shows its nodes to change, its words among them.`
         : `"${part.meta.name}", as a node to insert (with a patch: { targetId: <the parent>, insert: { children: { node } } }):\n${JSON.stringify(node)}`,
       part.meta.description ? `What it is: ${part.meta.description}` : '',
       installed.length

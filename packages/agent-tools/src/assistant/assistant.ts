@@ -37,7 +37,7 @@ import {
   OFFER_CHOICES,
 } from '../session/choices';
 import { createDocsToolset } from '../session/docs';
-import { createLibraryToolset, type LibraryHost } from '../session/library';
+import { BLOCK_SOURCES, createLibraryToolset, type LibraryHost, USE_PART } from '../session/library';
 import { createLookToolset, type LookToolsetOptions } from '../session/look';
 import { createPointToolset, type PointToolsetOptions } from '../session/point';
 import { createUiToolset, type UiToolsetOptions } from '../session/ui';
@@ -143,6 +143,14 @@ function withoutBuildingQuestions(toolset: SessionToolset): SessionToolset {
   };
 }
 
+/** The parts a tool's arguments put in by name. */
+function usesIn(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(usesIn);
+  if (!value || typeof value !== 'object') return [];
+  const { use, ...rest } = value as Record<string, unknown>;
+  return typeof use === 'string' && !Object.keys(rest).length ? [use] : Object.values(value).flatMap(usesIn);
+}
+
 /** The tools whose arguments hold nodes, where a part may be put in by name. */
 const PLACES_PARTS = new Set([TEMPLATE_UPDATE, TEMPLATE_CREATE, OFFER_CHOICES]);
 
@@ -151,11 +159,17 @@ const PLACES_PARTS = new Set([TEMPLATE_UPDATE, TEMPLATE_CREATE, OFFER_CHOICES]);
  * handed over. A part is a few thousand tokens of JSON: copied out by the model it was slow, and each
  * one was a chance to get it wrong.
  */
-function withPartsByName(toolset: SessionToolset, held: ReadonlyMap<string, SchemaNode>): SessionToolset {
+function withPartsByName(
+  toolset: SessionToolset,
+  held: ReadonlyMap<string, SchemaNode>,
+  /** Asks for a part not handed over in this reply, such as one from an earlier one. */
+  fetch: (id: string) => Promise<void>,
+): SessionToolset {
   return {
     tools: toolset.tools,
-    call(name, args) {
+    async call(name, args) {
       if (!PLACES_PARTS.has(name)) return toolset.call(name, args);
+      for (const id of usesIn(args)) if (!held.has(id)) await fetch(id);
       const missing: string[] = [];
       const put = (value: unknown): unknown => {
         if (Array.isArray(value)) return value.map(put);
@@ -170,7 +184,7 @@ function withPartsByName(toolset: SessionToolset, held: ReadonlyMap<string, Sche
       };
       const placed = put(args) as Record<string, unknown>;
       return missing.length
-        ? Promise.resolve({ text: `Error: Call use_part for ${missing.join(', ')} first, then put it in by name.` })
+        ? { text: `Error: There is no part ${missing.join(', ')}. Use an id as find_building_blocks answers it.` }
         : toolset.call(name, placed);
     },
   };
@@ -182,6 +196,7 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
   const toolsets: SessionToolset[] = [];
   /** The parts `use_part` has handed over, for the rest of this reply to put in by name. */
   const held = new Map<string, SchemaNode>();
+  let library: SessionToolset | undefined;
   if (options.data)
     toolsets.push(
       createDataToolset({ ...options.data, ...(may.models ? {} : { defineModel: undefined, extendModel: undefined }) }),
@@ -226,7 +241,7 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
   if (options.library && options.records && options.data) {
     const { records, templateRecordId } = options;
     toolsets.push(
-      createLibraryToolset({
+      (library = createLibraryToolset({
         ...options.library,
         hold: (id, node) => void held.set(id, node),
         tree: async () => {
@@ -239,11 +254,17 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
         ...(may.models && may.flows && options.library.keep ? {} : { keep: undefined }),
         ...(may.models ? {} : { readKept: undefined, addKinds: undefined, bringWords: undefined }),
         ...(may.models && may.flows ? {} : { addPack: undefined }),
-      }),
+      })),
     );
   }
   toolsets.push(...(options.session ?? []));
-  return toolsets.map((toolset) => withPartsByName(withoutBuildingQuestions(toolset), held));
+  const fetch = async (id: string) => {
+    for (const source of BLOCK_SOURCES) {
+      if (held.has(id)) return;
+      await library?.call(USE_PART, { id, source });
+    }
+  };
+  return toolsets.map((toolset) => withPartsByName(withoutBuildingQuestions(toolset), held, fetch));
 }
 
 /**
@@ -394,6 +415,13 @@ export function assistantSystemPrompt(space: AssistantSpace | undefined, where: 
   ].join('\n\n');
 }
 
+/** The day, which a model has no other way to know: "next Thursday" is a date only from today. */
+const todayIs = (now: Date): string => {
+  const day = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const iso = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  return `Today is ${day} (${iso}).`;
+};
+
 /** What the person can be helped with outside any space: getting to one, and their own things. */
 function outsideSpacePrompt(): string {
   return [
@@ -432,7 +460,7 @@ export interface AssistantRunOptions extends AssistantToolsetOptions {
 export function runAssistant(options: AssistantRunOptions): Promise<AgentConversationResult> {
   return runAgentConversation({
     converse: options.converse,
-    system: assistantSystemPrompt(options.space, options.where),
+    system: `${assistantSystemPrompt(options.space, options.where)}\n\n${todayIs(new Date())}`,
     turns: options.turns,
     toolsets: assistantToolsets({ ...options, templateRecordId: options.space?.templateRecordId }),
     mayWrite: true,

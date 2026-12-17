@@ -226,7 +226,7 @@ export function judgeTemplate(
   const top = (issues: TemplateVerdict['issues']) =>
     issues
       .slice(0, 5)
-      .map((e) => `[${e.severity}] ${e.message}`)
+      .map((e) => `[${e.severity}] ${e.path ? `${e.path}: ` : ''}${e.message}`)
       .join('; ');
 
   const structural = validateStructure(rendered);

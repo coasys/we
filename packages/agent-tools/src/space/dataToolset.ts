@@ -555,6 +555,16 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     };
   };
 
+  /** What a new kind of involvement or reaction is named by in a template, which is worked out as it is made. */
+  const slugOf = async (name: string, id: string): Promise<string> => {
+    const [row] =
+      (await model(name)
+        ?.findAll(dataset, { where: { id } })
+        .catch(() => [])) ?? [];
+    const slug = (row as { slug?: unknown } | undefined)?.slug;
+    return typeof slug === 'string' && slug ? ` Its slug is \`${slug}\`, which is the \`kind\` a template names.` : '';
+  };
+
   /** A record whose creation has rules, made by the operation that holds them. */
   const createThrough = async (
     name: string,
@@ -569,7 +579,7 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
       // An operation answers with the id of what it made, or with the record.
       const id = typeof made === 'string' ? made : (made as { id?: unknown } | undefined)?.id;
       return typeof id === 'string'
-        ? { text: `Made a ${name}: ${id}.`, wrote: [{ entity: name, id, change: 'created' }] }
+        ? { text: `Made a ${name}: ${id}.${await slugOf(name, id)}`, wrote: [{ entity: name, id, change: 'created' }] }
         : { text: `Made a ${name}.` };
     } catch (error) {
       if (isOperationError(error)) return { text: `Error: The ${name} was not made: ${error.message}` };

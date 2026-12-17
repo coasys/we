@@ -141,6 +141,7 @@ function goesTo(el: Element): string {
 
 /** Words measured, for the smallest and the faintest of them. */
 interface Measured {
+  button?: boolean;
   words: string;
   size: number;
   ratio: number | null;
@@ -181,6 +182,7 @@ function read(root: Element): { items: Item[]; problems: Map<string, string[]>; 
       const off = (el as { disabled?: boolean }).disabled === true;
       const face = words && !off ? deepestWords(el) : null;
       const ratio = face ? contrastOf(face) : null;
+      if (face) measured.push({ button: true, words, size: parseFloat(getComputedStyle(face).fontSize), ratio });
       if (ratio !== null && ratio < 3) note('faint', `the button ${quoted(words)} (${ratio.toFixed(1)}:1)`);
       return;
     }
@@ -282,20 +284,53 @@ const SAID: Record<string, (what: string[]) => string> = {
 };
 
 /** The smallest and the faintest words on the page: what "hard to read" is checked against. */
-function readingOf(measured: Measured[]): string {
+function readingOf(all: Measured[]): string {
+  const said = [
+    readingLine(
+      'words',
+      all.filter((m) => !m.button),
+    ),
+    readingLine(
+      'buttons',
+      all.filter((m) => m.button),
+    ),
+  ];
+  return said.filter(Boolean).join('\n');
+}
+
+function readingLine(what: string, measured: Measured[]): string {
   if (!measured.length) return '';
   const smallest = measured.reduce((a, b) => (b.size < a.size ? b : a));
   const against = measured.filter((m): m is Measured & { ratio: number } => m.ratio !== null);
   const faintest = against.length ? against.reduce((a, b) => (b.ratio < a.ratio ? b : a)) : null;
   return [
-    `Smallest words: ${Math.round(smallest.size)}px, ${quoted(smallest.words)}.`,
+    `Smallest ${what}: ${Math.round(smallest.size)}px, ${quoted(smallest.words)}.`,
     faintest
-      ? `Faintest: ${faintest.ratio.toFixed(1)}:1, ${quoted(faintest.words)} (4.5:1 is comfortable for small words).`
+      ? `Faintest ${what}: ${faintest.ratio.toFixed(1)}:1, ${quoted(faintest.words)} (4.5:1 is comfortable for small words).`
       : '',
-    against.length < measured.length ? 'Words over a picture or a gradient could not be measured.' : '',
+    against.length < measured.length ? 'Any over a picture or a gradient could not be measured.' : '',
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+/** The styles that narrow the page to a phone, and the ones put back after. */
+const NARROW = { width: `${PHONE}px`, maxWidth: `${PHONE}px`, flex: 'none' };
+const widthOf = ({ width, maxWidth, flex }: CSSStyleDeclaration) => ({ width, maxWidth, flex });
+
+/**
+ * Read the page as a phone lays it out. Held narrow for a few frames first: a template may choose what
+ * it draws by the width it is given, which is answered a frame after the width changes.
+ */
+export async function readOnPhone(root: HTMLElement): Promise<PageReading> {
+  const before = widthOf(root.style);
+  Object.assign(root.style, NARROW);
+  try {
+    for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    return readPage(root);
+  } finally {
+    Object.assign(root.style, before);
+  }
 }
 
 /** Read the page drawn in `root`, at its own width and again at a phone's. */
@@ -317,8 +352,8 @@ export function readPage(root: HTMLElement): PageReading {
     the browser next paints reads the phone's layout without anybody seeing it.
   */
   if (frame.width > PHONE + 100) {
-    const before = { width: root.style.width, maxWidth: root.style.maxWidth, flex: root.style.flex };
-    Object.assign(root.style, { width: `${PHONE}px`, maxWidth: `${PHONE}px`, flex: 'none' });
+    const before = widthOf(root.style);
+    Object.assign(root.style, NARROW);
     try {
       for (const kind of ['wide', 'cut']) {
         const what = read(root).problems.get(kind);

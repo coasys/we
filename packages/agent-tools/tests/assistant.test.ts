@@ -16,7 +16,7 @@ import {
   assistantToolsets,
   runAssistant,
 } from '../src/assistant/assistant';
-import type { RecordHost } from '../src/core/conversation';
+import type { RecordHost, SessionToolset } from '../src/core/conversation';
 
 type Row = Record<string, unknown> & { id: string };
 type Model = { create(dataset: unknown, data: Record<string, unknown>): Promise<Row> };
@@ -268,17 +268,32 @@ describe('a part put in by name', () => {
   let written: string[];
   beforeEach(() => void (written = []));
 
-  it('is asked for before it is placed, and its JSON is not sent to the model', async () => {
+  const id = 'everyday/rota';
+  const view = { name: 'Rota', role: 'view', schema: { type: 'Column', children: [{ use: id }] } };
+  const creator = (offered: SessionToolset[]) =>
+    offered.find((t) => t.tools.some((tool) => tool.name === 'template_create'))!;
+
+  it('is placed without being asked for again, so one found in an earlier reply still works', async () => {
+    expect((await creator(tools()).call('template_create', view)).text).not.toContain('There is no part');
+  });
+
+  it('says which one there is not', async () => {
+    const offered = assistantToolsets({
+      data: { dataset, invoker: 'did:test:me', invoke: runOperation },
+      records: host,
+      library: { readPart: () => Promise.resolve(undefined), find: () => Promise.resolve([]) } as never,
+      may: all,
+    });
+    expect((await creator(offered).call('template_create', view)).text).toContain(`There is no part ${id}`);
+  });
+
+  it('is handed over by name, and its JSON is not sent to the model', async () => {
     const offered = tools();
     const of = (name: string) => offered.find((t) => t.tools.some((tool) => tool.name === name))!;
-    const view = { name: 'Rota', role: 'view', schema: { type: 'Column', children: [{ use: 'everyday/rota' }] } };
-    expect((await of('template_create').call('template_create', view)).text).toBe(
-      'Error: Call use_part for everyday/rota first, then put it in by name.',
-    );
     const answer = await of('use_part').call('use_part', { id: 'everyday/rota', source: 'examples' });
     expect(answer.text).toContain('{"use":"everyday/rota"}');
     expect(answer.text).not.toContain('"type":"Column"');
     const created = await of('template_create').call('template_create', view);
-    expect(created.text).not.toContain('Call use_part');
+    expect(created.text).not.toContain('There is no part');
   });
 });
