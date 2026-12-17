@@ -275,7 +275,7 @@ The sidebar is three trees, each named by its `we-tree` label: **Knowledge** (it
 space itself and opens the space's canvas, `showCanvas()` in `canvas.mjs`; a call's canvas is the main
 view of the call's page, which shows either that or the call's media: the bar's "Show canvas" switch or the
 Canvas row under the call in the Calls group, `showCallCanvas()` / `showThisCall()` / `showMainView()`, for any call, ended or
-not (a call nobody is in has only its canvas); a call's finds are drawn there and not on the space's canvas until `linkToSpaceCanvas()`; `showPane()` switches Transcript or Interpretation on), **This space** (the Feed, the
+not (a call nobody is in has only its canvas); a call's finds are drawn there and not on the space's canvas until `linkAllToSpaceCanvas()`; `showPane()` switches Transcript or Interpretation on), **This space** (the Feed, the
 Calls, then the views placed there; the default of `treeRow()`) and **Social DNA** (one row for each
 installed bundle and one for "This space", each holding the headings Shapes, Flows and Views, with
 the shapes and flows as rows under them). `treeRow(page, name, tree)` takes the tree's name as its

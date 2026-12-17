@@ -134,7 +134,7 @@ vertical('V4 decide flow: two approvals', (v) => {
     'Bob agrees, and the run moves on with two approvals',
     async () => {
       await openSpacePath(bob.page, shared);
-      await openOnCanvas(bob.page, question.title, { type: CLASS });
+      await openOnCanvas(bob.page, question.title, { type: CLASS, open: showCallCanvas });
       await openInspectorWorkflows(bob.page);
       await bob.page.getByRole('button', { name: 'Agree', exact: true }).first().click({ timeout: 120_000 });
       await untilItem(

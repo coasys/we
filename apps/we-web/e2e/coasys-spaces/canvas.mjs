@@ -119,23 +119,14 @@ export async function showCallCanvas(page, name = /^Call\b/) {
 }
 
 /**
- * Links one card of the call's canvas to the space canvas, as a person does: a press on the card selects
- * it, then the card's "Link to space canvas". Waits for the toast that says it is done. Only on a call's
- * canvas, which is where the card is drawn until it is linked.
+ * Links every kept card of the call's canvas to the space canvas, as a person does with the canvas's
+ * "Link all to space canvas" button. Waits for the toast that says how many were linked. Only on a call's
+ * canvas, which is where the cards are drawn until they are linked. A suggestion is never linked.
  */
-export async function linkToSpaceCanvas(page, title, { type } = {}) {
-  const typed = type ? `[data-type="${cssAttr(type)}"]` : '';
-  const card = page
-    .locator(`.we-graph__node--card${typed}`)
-    .filter({ has: page.getByText(title, { exact: true }) })
-    .locator('.we-graph__card')
-    .first();
-  await card.waitFor({ timeout: SLOW });
-  await fitView(page);
-  const { x, y } = await pointOnCard(page, card, title);
-  await page.mouse.click(x, y);
-  await canvasButton(page, 'Link to space canvas').click();
-  await page.getByText('Linked 1 card to the space canvas.', { exact: true }).first().waitFor({ timeout: 30_000 });
+export async function linkAllToSpaceCanvas(page, count) {
+  await canvasButton(page, 'Link all to space canvas').click();
+  const linked = count === 1 ? 'Linked 1 card to the space canvas.' : `Linked ${count} cards to the space canvas.`;
+  await page.getByText(linked, { exact: true }).first().waitFor({ timeout: 30_000 });
 }
 
 /** The canvas's "Fit to view" button: a card can lie under the sidebar until the view is framed on them all. */

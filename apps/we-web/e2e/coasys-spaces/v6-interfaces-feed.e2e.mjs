@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { getEntityForDataset } from '@we/backend-ad4m';
 
 import { createSpace } from '../steps/space.mjs';
-import { acceptInPane, feedPositions, linkToSpaceCanvas, showCallCanvas, showCanvas, showFeed } from './canvas.mjs';
+import { acceptInPane, feedPositions, linkAllToSpaceCanvas, showCallCanvas, showCanvas, showFeed } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical } from './context.mjs';
 import { DNA, installDnaThroughUi, spacePerspective } from './dna.mjs';
 import { callThatFinds, enableTargets, expectedRecords, FEED_BUG, openSpacePath, openSpaceSettings } from './steps.mjs';
@@ -81,10 +81,8 @@ vertical('V6 interfaces: the Feed, page and canvas, a theme', (v) => {
     // Kept and linked from the call's canvas, each find is drawn here, as a person's own card is. A find
     // nobody has kept is a suggestion, and a suggestion is never linked, so each is accepted first.
     await showCallCanvas(page);
-    for (const title of titles) {
-      await acceptInPane(page, title);
-      await linkToSpaceCanvas(page, title);
-    }
+    for (const title of titles) await acceptInPane(page, title);
+    await linkAllToSpaceCanvas(page, titles.length);
     await showCanvas(page);
     await canvas.waitFor({ timeout: SLOW });
     for (const title of titles) await canvas.getByText(title, { exact: true }).first().waitFor({ timeout: SLOW });
