@@ -5048,6 +5048,7 @@ export const contextData: ContextData = {
     'AssistantCentred',
     'AssistantPanel',
     'AssistantSpotlight',
+    'CreateSpaceDialog',
     'CredentialField',
     'EditingBar',
     'EditorCodePanel',

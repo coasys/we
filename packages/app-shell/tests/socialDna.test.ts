@@ -179,12 +179,38 @@ describe('the social DNA registry', () => {
     expect(socialDnaOf(bare)).toBeUndefined();
   });
 
+  it('says which entries a space starts as: the ones that give it a template', () => {
+    const looks: SpaceStarter = { id: 'looks', name: 'Looks', settings: { defaultTemplateId: 'room' } };
+    const carries: SpaceStarter = {
+      id: 'carries',
+      name: 'Carries',
+      template: 'own',
+    };
+    const design: InstalledDesign = {
+      id: 'design',
+      name: 'Design',
+      icon: 'package',
+      spaceTemplates: ['t'],
+      recordTypes: [],
+    };
+    const startsAs = Object.fromEntries(
+      socialDnaList({ app: inApp(), builtIn, seed: [seedStarter, looks, carries], installed: [design] }).map(
+        (entry) => [entry.id, entry.startsAs],
+      ),
+    );
+    // A kit — records, record types, workflows — is added to whatever the space looks like.
+    expect(startsAs).toMatchObject({ coasys: false, plain: false, 'project-management': false, seed: false });
+    // A starter naming a template, or carrying one, and an installed design (whose template the space
+    // gets a copy of) each give the space its look.
+    expect(startsAs).toMatchObject({ looks: true, carries: true, design: true });
+  });
+
   it('hands a template an entry without what installing it does', () => {
     const [first] = socialDnaList({ app: inApp(), builtIn, seed: undefined });
     const seen = socialDnaEntry(first);
     expect(seen).not.toHaveProperty('starter');
     expect(seen).not.toHaveProperty('bundleId');
-    expect(Object.keys(seen).sort()).toEqual(['description', 'icon', 'id', 'includes', 'name']);
+    expect(Object.keys(seen).sort()).toEqual(['description', 'icon', 'id', 'includes', 'name', 'startsAs']);
   });
 
   it('is made of the manifests the seed builds in, none of them left out or given another description', () => {

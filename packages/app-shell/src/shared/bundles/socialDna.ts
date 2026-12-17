@@ -53,6 +53,12 @@ export interface SocialDnaEntry {
   icon: string;
   /** What it brings, counted from its records and shapes — "3 task states · 1 reaction · 2 record types". */
   includes: string;
+  /**
+   * Whether it gives a space what it looks like — a template of its own — and so is one of the
+   * choices a space starts as, rather than a kit added to whatever it looks like. A space starts as
+   * one at most: the dialog offers these as one choice and the rest as checkboxes.
+   */
+  startsAs: boolean;
 }
 
 /** An entry with what installing it does. A template never handles these: it reads `SocialDnaEntry`. */
@@ -89,6 +95,7 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
       ]
         .filter(Boolean)
         .join(' · '),
+      startsAs: !!starter && givesLook(starter),
       bundleId: bundle.bundleId,
       ...(starter ? { starter } : {}),
     };
@@ -102,6 +109,7 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
         description: starter.description ?? '',
         icon: starter.icon ?? 'package',
         includes: starterIncludes(starter),
+        startsAs: givesLook(starter),
         starter,
       }));
   const designs: SocialDna[] = appBrings
@@ -121,12 +129,19 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
             ]
               .filter(Boolean)
               .join(' · '),
+            // Its template and theme are copied for the space, whatever its starter says.
+            startsAs: true,
             bundleId: design.id,
             starter,
           },
         ];
       });
   return [...bundles, ...own, ...designs];
+}
+
+/** Whether a starter gives a space a template of its own: one it carries, or one it names. */
+function givesLook(starter: SpaceStarter): boolean {
+  return starter.template !== undefined || typeof starter.settings?.defaultTemplateId === 'string';
 }
 
 /** Whether the app in use brings starters of its own, which take the place of the deployment's and of every installed design's. */
