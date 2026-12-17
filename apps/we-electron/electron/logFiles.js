@@ -57,7 +57,8 @@ export function createLogFiles({
         archive.pipe(output);
         const add = async (directory, prefix, matches) => {
           try {
-            if (!(await lstat(directory)).isDirectory() || (await lstat(directory)).isSymbolicLink()) return;
+            const stat = await lstat(directory);
+            if (!stat.isDirectory() || stat.isSymbolicLink()) return;
           } catch (error) {
             if (error.code === 'ENOENT') return;
             throw error;

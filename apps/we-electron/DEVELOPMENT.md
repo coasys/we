@@ -354,7 +354,8 @@ If the build fails, check:
 Each run starts `ad4m.log` with `executor log: <dataPath>/logs/executor-0.log`.
 The host file records startup/custody and captured stdout/stderr; Rust's `--log-dir` writes the
 actual executor log in `logs/executor-0.log`, keeping rotated runs 1–4. Runtime's log viewer reads
-that Rust log, not `ad4m.log`.
+that Rust log, not `ad4m.log`. Direct stdout/stderr (including dependency prints and early
+panics) is only in `ad4m.log`; the ZIP includes both files.
 
 Startup settings can show/hide the live log: 200, 1000 or 2000 lines, text/level filtering and a
 follow-tail control. Scrolling up pauses following without stopping collection. Polling is every
@@ -379,7 +380,10 @@ a remote runtime never opens the local executor's logs.
 
 Startup log presets write `log_config` through the existing runtime config port (or the Tauri
 settings adapter). **Default** removes overrides; **Network debug** sets kitsune2 and holochain_p2p
-to debug, iroh to info. These persistent presets require an executor restart, not an app UI reload;
+to debug, iroh to info. Default has no bare fallback level, so unlisted targets (including
+kitsune2 and iroh) are off at every level. Language `console.log` maps to rust_executor debug
+and is hidden by the default rust_executor=info. Network debug enables those network targets
+but leaves language `console.log` hidden; **Debug everything** exposes it too. These persistent presets require an executor restart, not an app UI reload;
 a remotely served executor must be restarted on its host if runtime restart refuses. An inherited
 RUST_LOG environment filter takes precedence over log_config, so restarting alone does not override
 that launch environment; remove/change RUST_LOG on the executor host or use the live override.

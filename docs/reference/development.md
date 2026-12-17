@@ -88,7 +88,8 @@ belongs, so it is resolved rather than walked around again.
 ### Reading desktop executor logs
 
 Electron keeps two different logs: `ad4m.log` holds host/startup output and starts with a pointer
-to the Rust log; `logs/executor-0.log` holds the executor records. Runtime startup settings can
+to the Rust log; `logs/executor-0.log` holds the executor records. The viewer shows only that Rust
+log; direct stdout/stderr (including early panics) stays in `ad4m.log`. ZIP export includes both. Runtime startup settings can
 show a bounded live tail, filter it locally and follow new lines until the reader scrolls up.
 The open panel polls every two seconds only in a visible window; closing it cancels queued reads.
 The runtime-admin chrome surface classifies viewer lifecycle/status reads as ambient and file
@@ -99,7 +100,10 @@ foreground settings errors. Level filtering reads Rust record headers, not words
 Electron alone offers managed-launch-scoped Open log folder and native-dialog ZIP export through the
 host adapter, not arbitrary renderer paths. Menu/tray file-action failures are logged and shown
 in a native error dialog; canceling an export stays silent. Default/network presets save log_config for the next
-executor start. Debug everything instead uses the operator runtime.setLogFilter live override
+executor start. Default has no bare fallback level: unlisted targets such as kitsune2/iroh are
+off, and language console.log (rust_executor debug) is hidden. Network debug enables kitsune2
+and holochain_p2p at debug and iroh at info, but leaves language console.log hidden.
+Debug everything exposes language console.log too, and instead uses the operator runtime.setLogFilter live override
 for 1800 seconds, with UTC expiry/status and immediate explicit revert, without a restart or
 config write. Debug and Revert writes are serialized per backend; optional status reads never block
 startup discovery or tail polls, and their errors appear beside the filter controls even with the

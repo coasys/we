@@ -781,7 +781,7 @@ export const executorSettings: SchemaNode = {
           type: 'we-text',
           props: { variant: 'footnote', color: 'text-muted' },
           children: [
-            'Default and Network debug are saved for the next executor start. Restart the executor to apply. A live override below does not change these saved settings. An inherited RUST_LOG takes precedence over startup presets.',
+            'Default has no fallback level: unlisted targets (including kitsune2 and iroh) are off, and language console.log (debug) is hidden. Network debug enables kitsune2/holochain_p2p at debug and iroh at info; Debug everything also exposes language console.log. Default and Network debug are saved for the next executor start. Restart the executor to apply. A live override below does not change these saved settings. An inherited RUST_LOG takes precedence over startup presets.',
           ],
         },
         {
@@ -845,6 +845,13 @@ export const executorSettings: SchemaNode = {
               ],
             },
           },
+        },
+        {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted' },
+          children: [
+            'The viewer shows only Rust logs from executor-0.log. Direct stdout/stderr (including early panics) remains in ad4m.log. Export logs ZIP includes both.',
+          ],
         },
         {
           type: '$if',
