@@ -23,6 +23,11 @@ const mossOwnPackages = {
   },
 };
 
+// Experiment (REAL-MOSS-DEMO.md): run as a Moss dev tool. Moss frames the page and the bridge evals
+// Moss's applet-iframe script, so the frame-ancestors / eval policy is off for that run only.
+const WEAVE_ROLE = process.env.VITE_WEAVE_ROLE;
+const ROOT = path.resolve(import.meta.dirname, '../..');
+
 export default defineConfig({
   assetsInclude: ['**/*.glb'],
   // The web app's policy, so a template that the preview draws and the app refuses cannot pass here.
@@ -30,7 +35,7 @@ export default defineConfig({
     mossOwnPackages,
     weSeed(),
     solidPlugin(),
-    contentSecurityPolicy({ host: 'web', seedFile: seedPath() }),
+    ...(WEAVE_ROLE ? [] : [contentSecurityPolicy({ host: 'web', seedFile: seedPath() })]),
     rewriteKnockoutGlobalEval(),
     cesiumAssets(),
     globeLayerAssets(),
@@ -54,6 +59,8 @@ export default defineConfig({
       '@shared': path.resolve(import.meta.dirname, '../../packages/app-shell/src/shared'),
       '@solid': path.resolve(import.meta.dirname, '../../packages/app-shell/src/frameworks/solid'),
       // Experiment (SEMTREE-VIEW.md): the Moss adapter from a local ad4m-spec checkout, not a package.
+      '@msgpack/msgpack': path.join(ROOT, 'node_modules/.pnpm/@msgpack+msgpack@2.8.0/node_modules/@msgpack/msgpack'),
+      'js-base64': path.join(ROOT, 'node_modules/.pnpm/js-base64@3.9.3/node_modules/js-base64/base64.mjs'),
       '@ad4m-spec-local/moss': path.join(MOSS_DIR, 'packages/scope-moss-semtree/src/index.ts'),
     },
   },

@@ -26,7 +26,15 @@ import { bareNode, type ExternalTemplate } from './bare';
 import { inMemoryConnector, requestedFixture, startRoute, useExternalFixture } from './platform/inMemoryConnector';
 import { mossConnector, useMossScope } from './platform/mossConnector';
 import { previewPlatform } from './platform/previewPlatform';
+import { connectWeave, WEAVE_ROLE } from './platform/weaveBridge';
 import { PreviewBootstrap } from './PreviewBootstrap';
+
+// Experiment (REAL-MOSS-DEMO.md): as a Moss tool, connect to Moss before anything touches the URL.
+if (WEAVE_ROLE) await connectWeave();
+if (WEAVE_ROLE === 'poll-tool') {
+  await (await import('./pollTool')).startPollTool(document.getElementById('root')!);
+  throw new Error('poll tool started'); // stop: this server is only the poll tool
+}
 
 const params = new URLSearchParams(window.location.search);
 

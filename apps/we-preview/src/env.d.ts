@@ -15,5 +15,35 @@
 // Experiment (SEMTREE-VIEW.md): the Moss adapter from a local ad4m-spec checkout (vite.config.ts alias).
 declare module '@ad4m-spec-local/moss' {
   export const InProcessSemTreeHost: unknown;
-  export const createMossSemtreeScope: unknown;
+  // REAL-MOSS-DEMO.md: typed loosely on purpose; the contract is @theweave/api's SemTreeServices.
+  export type SemTreeServices = {
+    registerDefinitions(defs: unknown): Promise<void>;
+    publishTree(tree: unknown, topic?: string): Promise<void>;
+    subscribeByPattern(pattern: string, topic?: string): Promise<string>;
+    unsubscribe(id: string): Promise<void>;
+    onSemTreeData(cb: (e: unknown) => void): () => void;
+  };
+  export type MossRec = {
+    id: string;
+    shape: string;
+    source: string;
+    version: number;
+    fields: Map<string, { values: unknown[] }>;
+  };
+  export const createMossSemtreeScope: (o: {
+    services: SemTreeServices;
+    appletId: string;
+    agent: string;
+    topic: string;
+  }) => import('@ad4m-spec/core').Scope & {
+    pool: Map<string, MossRec>;
+    ops: Map<string, unknown>;
+    invocations: { id: string; name: string; instance: string; by: string; outcome: string }[];
+  };
+}
+declare module '@msgpack/msgpack' {
+  export function decode(b: Uint8Array): unknown;
+}
+declare module 'js-base64' {
+  export function toUint8Array(s: string): Uint8Array;
 }

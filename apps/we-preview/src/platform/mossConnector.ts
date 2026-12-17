@@ -32,9 +32,12 @@ import { CORE_MANIFEST } from '@we/entities/manifest';
 import { applyFixture, type Fixture } from '@we/template-fixtures';
 import { createSignal } from 'solid-js';
 
+import { connectWeave, WEAVE_ROLE } from './weaveBridge';
+
 export const MOSS_AGENT = 'did:preview:me';
 
 export function useMossScope(): boolean {
+  if (WEAVE_ROLE === 'we') return true;
   const p = new URLSearchParams(window.location.search);
   return p.get('backend') === 'scope' && p.get('scope') === 'moss';
 }
@@ -103,13 +106,25 @@ if (useMossScope()) (templateRegistry as Record<string, unknown>)[TEMPLATE_ID] =
 export const mossConnector: BackendConnector = {
   async initialize(ctx): Promise<BackendInitResult> {
     const moss = await import('@ad4m-spec-local/moss');
-    const group = await startMossPollGroup(moss as never, MOSS_AGENT);
+    let agent = MOSS_AGENT;
+    let group: { we: unknown };
+    if (WEAVE_ROLE === 'we') {
+      // Inside real Moss (REAL-MOSS-DEMO.md): WE's Moss scope sits on Moss's own semtree bus. The polls,
+      // the operations and the INVOKE receipts come from the poll tool, a separate Moss tool.
+      const weave = await connectWeave();
+      agent = weave.agent;
+      group = {
+        we: moss.createMossSemtreeScope({ services: weave.semTrees, appletId: weave.appletId, agent, topic: 'group' }),
+      };
+    } else {
+      group = await startMossPollGroup(moss as never, MOSS_AGENT);
+    }
     (window as unknown as Record<string, unknown>).__moss = group;
 
     const view = VIEW;
     const templateId = TEMPLATE_ID;
 
-    const home = createMemoryHome({ agent: MOSS_AGENT, neighbourhoods: createNeighbourhoodRegistry() });
+    const home = createMemoryHome({ agent, neighbourhoods: createNeighbourhoodRegistry() });
     const spaces = new Map<string, Scope>();
     const ports = createScopeBackendPorts(ctx, {
       home: home.scope,
