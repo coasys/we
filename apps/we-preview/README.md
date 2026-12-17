@@ -94,6 +94,15 @@ Worth knowing before pointing it at shell design work rather than at templates:
   optional `runtime` port and this host omits `AccountHost`, so RuntimeSettings, LanguageSettings,
   HostSettings and AccountSettings show their capability-gated empty states. Both omissions are
   supported states, feature-detected member by member — the same shape the web host has.
+- **"Earn with it" lists in memory.** `createInMemoryBackendPorts` builds the optional `hosting` port
+  only when asked (`hosting: true`), and this host asks. Publishing, updating and withdrawing a listing
+  move through the real states, and the listing is gone on reload. Nothing reaches an index.
+- **"Find a host" reads a static list.** `previewSeed.platformApiUrl` is this preview's own origin,
+  so the host list is read from `public/v1/index/hosts`: three test hosts on `example.org`, in the
+  shape the platform's `GET /v1/index/hosts` answers (`readHostEntry` in `@we/app-shell` is the
+  parser). Edit that file to show other hosts, or an empty list.
+  Both pages are in Settings, which opens as a dialog, so `?route=` does not reach them: open
+  Settings, then Devices ("Find a host") and This device ("Earn with it").
 - **Join and publish are simulated** against `inmemory://` URIs. Useful rather than limiting: those
   flows become screenshottable.
 - **The agent starts unlocked.** A locked agent is the port's honest default and what the

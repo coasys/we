@@ -99,6 +99,8 @@ export const inMemoryConnector: BackendConnector = {
         })),
       ],
       presence,
+      // "Earn with it" needs a hosting port; the preview offers one so that page can be shot.
+      hosting: true,
     });
 
     const dataset = await ports.lifecycle.get(datasetId);

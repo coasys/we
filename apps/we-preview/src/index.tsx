@@ -147,6 +147,8 @@ const previewSeed: WeSeedFile = {
   modules: requestedFixture().modules ?? [],
   apps: [],
   ad4m: undefined,
+  // This preview's own origin: "Find a host" reads `/v1/index/hosts` from `public/`, with no network.
+  platformApiUrl: window.location.origin,
   host: {
     ...(rootSeed as unknown as WeSeedFile).host,
     ui: { ...(rootSeed as unknown as WeSeedFile).host?.ui, app: 'we-app' },

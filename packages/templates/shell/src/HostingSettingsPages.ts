@@ -233,15 +233,21 @@ export const findHostSection: SchemaNode = {
 
 // ─── Earn with it ───────────────────────────────────────────────────────────────
 
+/** A labelled field of the listing: `we-input` draws no label of its own, so `we-form-field` holds it. */
 const field = (label: string, name: string, placeholder: string, multiline = false): SchemaNode => ({
-  type: multiline ? 'we-textarea' : 'we-input',
-  props: {
-    label,
-    placeholder,
-    ...(multiline ? { rows: 3 } : {}),
-    value: { $: `weApp.hosting.draft.${name}` },
-    onInput: { $invoke: 'weApp.hosting.setDraftField', args: [name, { $: 'event.detail' }] },
-  },
+  type: 'we-form-field',
+  props: { label },
+  children: [
+    {
+      type: multiline ? 'we-textarea' : 'we-input',
+      props: {
+        placeholder,
+        ...(multiline ? { rows: 3 } : {}),
+        value: { $: `weApp.hosting.draft.${name}` },
+        onInput: { $invoke: 'weApp.hosting.setDraftField', args: [name, { $: 'event.detail' }] },
+      },
+    },
+  ],
 });
 
 const listingState: SchemaNode = {
@@ -262,6 +268,7 @@ const listingState: SchemaNode = {
         ],
       },
       muted([{ $: 'weApp.hosting.listing.line' }]),
+      muted([{ $: 'weApp.hosting.listing.address' }]),
       {
         type: '$if',
         props: {
