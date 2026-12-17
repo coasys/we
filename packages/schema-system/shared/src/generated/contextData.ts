@@ -4326,6 +4326,7 @@ export const contextData: ContextData = {
         examples: { type: 'array' },
         exampleDetails: { type: 'array' },
         moduleParts: { type: 'array' },
+        packs: { type: 'array' },
       },
       actions: [
         'installFromFile',
@@ -4377,6 +4378,7 @@ export const contextData: ContextData = {
         examples: 'bundleStore',
         exampleDetails: 'bundleStore',
         moduleParts: 'bundleStore',
+        packs: 'bundleStore',
         installExample: 'bundleStore',
       },
       groups: {
@@ -4399,6 +4401,7 @@ export const contextData: ContextData = {
         marketplaceLoading: 'library',
         moduleParts: 'library',
         openSetUp: 'library',
+        packs: 'library',
         pendingInstall: 'library',
         pickerBringsLook: 'library',
         publishSpace: 'library',

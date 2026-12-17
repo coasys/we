@@ -348,6 +348,15 @@ export async function applyStarterRecords(
   return landmarks;
 }
 
+/** What may be added to a space that exists, beyond what a kit always may. */
+export interface StarterAdditions {
+  /**
+   * The roles too. For a set somebody chose for its roles: each is a name with nobody in it, which
+   * allows nothing until the space's own rules say so. Who holds one is never added.
+   */
+  roles?: boolean;
+}
+
 /** Never added to a space that exists: who may do what there is its community's, not a kit's. */
 const NOT_ADDED: ReadonlySet<string> = new Set(['Role', 'RoleGrant', 'Policy']);
 
@@ -379,6 +388,7 @@ export function starterRecordKey(entity: string, fields: Record<string, unknown>
 export function starterMissingFrom(
   starter: SpaceStarter,
   existing: readonly { id: string; entity: string; fields: Record<string, unknown> }[],
+  { roles = false }: StarterAdditions = {},
 ): { starter: SpaceStarter; known: Map<string, string> } {
   const there = new Map<string, string>();
   for (const record of existing) {
@@ -394,7 +404,8 @@ export function starterMissingFrom(
     const found = key ? there.get(key) : undefined;
     const container = referenceName(record.in);
     const inside = container !== null && left.has(container);
-    if (!found && !inside && key && !NOT_ADDED.has(record.entity)) {
+    const may = !NOT_ADDED.has(record.entity) || (roles && record.entity === 'Role');
+    if (!found && !inside && key && may) {
       records.push(record);
       continue;
     }

@@ -1681,6 +1681,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     examples: state('library'),
     exampleDetails: state('library'),
     moduleParts: state('library'),
+    packs: state('library'),
     installExample: action('library'),
   },
 
@@ -2350,6 +2351,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'examples',
       'exampleDetails',
       'moduleParts',
+      'packs',
       'installExample',
     ],
   },

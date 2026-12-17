@@ -399,6 +399,7 @@ export {
   type SpaceStarterRecord,
   STARTER_KEYS,
   type StarterContext,
+  type StarterAdditions,
   starterMissingFrom,
   starterProblems,
   starterRecordKey,

@@ -38,6 +38,7 @@ import {
   applyStarterRecords,
   linkSpaceRelations,
   type SpaceStarter,
+  type StarterAdditions,
   starterMissingFrom,
   starterSettings,
 } from '@we/schema-shared';
@@ -784,7 +785,7 @@ export function createSpaceList(deps: SpaceListDeps) {
   }
 
   /** The part of a kit a space does not have yet, read from what it holds — see `starterMissingFrom`. */
-  async function kitMissing(starter: SpaceStarter, spaceUuid: string) {
+  async function kitMissing(starter: SpaceStarter, spaceUuid: string, options?: StarterAdditions) {
     const handle = datasetStore.datasets().find((dataset) => dataset.id === spaceUuid)?.handle;
     if (!handle) return null;
     const existing: { id: string; entity: string; fields: Record<string, unknown> }[] = [];
@@ -802,17 +803,21 @@ export function createSpaceList(deps: SpaceListDeps) {
         for (const row of await Model.findAll(handle, where ? { where } : {}))
           existing.push({ id: row.id, entity, fields: row as unknown as Record<string, unknown> });
     }
-    return { handle, ...starterMissingFrom(starter, existing) };
+    return { handle, ...starterMissingFrom(starter, existing, options) };
   }
 
   /** What {@link addKit} would write into a space, to say before it does. */
-  async function missingFromKit(starter: SpaceStarter, spaceUuid: string): Promise<SpaceStarter | null> {
-    return (await kitMissing(starter, spaceUuid))?.starter ?? null;
+  async function missingFromKit(
+    starter: SpaceStarter,
+    spaceUuid: string,
+    options?: StarterAdditions,
+  ): Promise<SpaceStarter | null> {
+    return (await kitMissing(starter, spaceUuid, options))?.starter ?? null;
   }
 
   /** Add to a space people already use the records of a kit it does not have. Read again at the press. */
-  async function addKit(starter: SpaceStarter, spaceUuid: string): Promise<void> {
-    const missing = await kitMissing(starter, spaceUuid);
+  async function addKit(starter: SpaceStarter, spaceUuid: string, options?: StarterAdditions): Promise<void> {
+    const missing = await kitMissing(starter, spaceUuid, options);
     if (!missing?.starter.records?.length) return;
     const space = await Space.findOne(missing.handle);
     if (!space) return;

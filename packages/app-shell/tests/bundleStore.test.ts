@@ -170,7 +170,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             setSpaceLook: async (look, id) => void inSpace.push(`${id}:look:${JSON.stringify(look)}`),
             navigateToSpace: async (id, view) => void went.push(`${id}/${view ?? ''}`),
             missingFromKit: async (kit, id) => options.lacks?.(kit, id) ?? null,
-            addKit: async (kit, id) => void inSpace.push(`${id}:kit:${kit.id}`),
+            addKit: async (kit, id, adds) => void inSpace.push(`${id}:kit:${kit.id}${adds?.roles ? ':roles' : ''}`),
           },
         });
       }),
@@ -248,6 +248,45 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     // The Work flow is written, and the list the sidebar reads is asked again, after it.
     expect(installs.map((flow) => flow.name)).toEqual(['Work']);
     expect(refreshes).toEqual(['list']);
+  });
+
+  it('adds a community pack to the space ticked: its records with their roles, and its way to decide', async () => {
+    const installs: WorkflowDefinition[] = [];
+    const options = {
+      spaces: [{ id: 'space-1', name: 'Garden', avatar: '', kind: 'personal' } as BundleSpaceRow],
+      onScreen: 'space-1',
+      mayInstall: { 'space-1': { offered: true, now: true } },
+      lacks: (kit: SpaceStarter) => kit,
+      installs,
+    };
+    const store = mount(options);
+    store.openSetUp('pack:stewards');
+    expect(store.setUpPicker()).toMatchObject({ name: 'Stewards', pack: true });
+    expect(store.spaceChoices()).toMatchObject([{ id: 'space-1', chosen: true, done: false }]);
+    await store.confirmSetUp();
+    expect(inSpace).toEqual(['space-1:kit:pack:stewards:roles']);
+    expect(toasts).toEqual(['Added “Stewards” to “Garden”']);
+
+    store.openSetUp('pack:consent');
+    store.setMakeLook(true);
+    expect(store.makeLook()).toBe(false);
+    await store.confirmSetUp();
+    expect(installs).toHaveLength(1);
+    // Asked for by name, so a pack never opens the space in anything or moves the person.
+    expect(went).toEqual([]);
+  });
+
+  it('adds a pack to no space whose rules refuse it', async () => {
+    const store = mount({
+      spaces: [{ id: 'space-1', name: 'Garden', avatar: '', kind: 'personal' }],
+      onScreen: 'space-1',
+      mayInstall: { 'space-1': { offered: true, now: false } },
+      lacks: (kit) => kit,
+    });
+    store.openSetUp('pack:stewards');
+    await store.confirmSetUp();
+    expect(inSpace).toEqual([]);
+    expect(toasts[0]).toContain('Garden');
   });
 
   it('offers what an app starts with to a space that lacks it, and adds it only when ticked', async () => {
