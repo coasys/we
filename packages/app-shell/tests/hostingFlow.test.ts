@@ -1,11 +1,16 @@
-import type { HostingAdminPort, HostingSnapshot } from '@we/backend-shared';
+import type { HostingAdminPort, HostingLedgerPort, HostingSnapshot } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createCredential } from '../src/shared/credential';
 import { HostingIndexClient, HostingIndexError } from '../src/shared/hosting/indexClient';
 import * as reachability from '../src/shared/hosting/reachability';
-import { createHosting, deriveWizardStep, EMAIL_UNVERIFIED_MESSAGE } from '../src/shared/stores/runtime/hosting';
+import {
+  createHosting,
+  deriveWizardStep,
+  EMAIL_UNVERIFIED_MESSAGE,
+  NO_LEDGER,
+} from '../src/shared/stores/runtime/hosting';
 import { reactivityPorts } from './support/engines';
 
 const snapshot: HostingSnapshot = {
@@ -21,19 +26,31 @@ const snapshot: HostingSnapshot = {
   balance: null,
   balanceError: null,
 };
-function port(): HostingAdminPort & {
-  hostingEnabled: () => Promise<boolean>;
-  setHostingEnabled: (on: boolean) => Promise<void>;
-} {
+/**
+ * A node that hosts and charges: the hosting members, and its ledger's members both under `ledger` and
+ * beside them, so a test can reach either as the same mock.
+ */
+function port(): HostingAdminPort &
+  HostingLedgerPort & {
+    hostingEnabled: () => Promise<boolean>;
+    setHostingEnabled: (on: boolean) => Promise<void>;
+  } {
   let on = false;
+  const ledger = {
+    snapshot: vi.fn(async () => snapshot),
+    agentKey: vi.fn(async () => 'node-key'),
+    join: vi.fn(async () => ({ agentKey: 'node-key', networkHash: 'hash', networkSeed: 'test', reinstalling: false })),
+    wallet: vi.fn(async (): Promise<Awaited<ReturnType<HostingLedgerPort['wallet']>>> => {
+      throw new Error('Ledger not installed');
+    }),
+    history: vi.fn(async () => ({ entries: [] as string[], readable: '[]' })),
+    send: vi.fn(async () => 'uhCkkProposal'),
+  };
   return {
     hostingEnabled: vi.fn(async () => on),
     setHostingEnabled: vi.fn(async (v: boolean) => {
       on = v;
     }),
-    snapshot: vi.fn(async () => snapshot),
-    agentKey: vi.fn(async () => 'node-key'),
-    join: vi.fn(async () => ({ agentKey: 'node-key', networkHash: 'hash', networkSeed: 'test', reinstalling: false })),
     freeAccess: vi.fn(async () => false),
     setFreeAccess: vi.fn(async () => {}),
     rates: vi.fn(async () => []),
@@ -41,12 +58,9 @@ function port(): HostingAdminPort & {
     users: vi.fn(async () => []),
     setUserCredits: vi.fn(async () => {}),
     setUserFreeAccess: vi.fn(async () => {}),
-    wallet: vi.fn(async () => {
-      throw new Error('Ledger not installed');
-    }),
-    history: vi.fn(async () => ({ entries: [], readable: '[]' })),
     models: vi.fn(async () => [{ name: 'Qwen', kind: 'LLM' }]),
-    sendHot: vi.fn(async () => 'uhCkkProposal'),
+    ledger,
+    ...ledger,
   };
 }
 const terms = { version: 'beta-v1', text: 'Beta terms verbatim.' };
@@ -219,6 +233,22 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingJoin('yes');
     expect(flow.hostingError()).toMatch('Type REPLACE');
   });
+  it('reads a node with no ledger, and says why a paid step cannot run there', async () => {
+    const { flow, node, index, credential, setActive } = mount();
+    const { ledger: _ledger, snapshot: _s, agentKey: _k, join: _j, wallet: _w, history: _h, send: _x, ...free } = node;
+    setActive(free);
+    await flow.hostingLoad();
+    expect(flow.hostingRateRows()).toBeDefined();
+    expect(node.snapshot).not.toHaveBeenCalled();
+    vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+    credential.set('password');
+    await flow.hostingLogin(session.email);
+    await flow.hostingJoin();
+    expect(flow.hostingError()).toBe(NO_LEDGER);
+    expect(index.requestProof).not.toHaveBeenCalled();
+    await flow.hostingLoadWallet();
+    expect(flow.hostingError()).toBe(NO_LEDGER);
+  });
   it('shows proof errors without installing, and clears a failed login password', async () => {
     const { flow, node, index, credential } = mount();
     vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
@@ -303,7 +333,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     const { flow, node } = mount();
     const key = `uhCAk${'a'.repeat(48)}`;
     await flow.hostingConfirmTransfer('SEND');
-    expect(node.sendHot).not.toHaveBeenCalled();
+    expect(node.send).not.toHaveBeenCalled();
     expect(flow.hostingError()).toMatch('Review the transfer first');
     await flow.hostingReviewTransfer(key, '0');
     expect(flow.hostingTransferReview()).toBe('');
@@ -312,12 +342,12 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingReviewTransfer(key, '1.5');
     expect(flow.hostingTransferReview()).toContain('Send 1.5 HOT');
     await flow.hostingConfirmTransfer('send');
-    expect(node.sendHot).not.toHaveBeenCalled();
+    expect(node.send).not.toHaveBeenCalled();
     await flow.hostingConfirmTransfer('SEND');
-    expect(node.sendHot).toHaveBeenCalledWith(key, '1.5');
+    expect(node.send).toHaveBeenCalledWith(key, '1.5');
     expect(flow.hostingTransferReview()).toBe('');
     await flow.hostingConfirmTransfer('SEND');
-    expect(node.sendHot).toHaveBeenCalledTimes(1);
+    expect(node.send).toHaveBeenCalledTimes(1);
   });
   it('resolves a hosted user email to their wallet address and drops the review on port change', async () => {
     const { flow, node, setActive } = mount();
@@ -346,7 +376,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingLoad();
     expect(flow.hostingTransferReview()).toBe('');
     await flow.hostingConfirmTransfer('SEND');
-    expect(node.sendHot).not.toHaveBeenCalled();
+    expect(node.send).not.toHaveBeenCalled();
   });
   it('summarizes earnings from incoming history entries', async () => {
     const { flow, node } = mount();
@@ -605,7 +635,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingReviewTransfer(key, '0');
     expect(flow.hostingTransferReview()).toBe('');
     await flow.hostingConfirmTransfer('SEND');
-    expect(node.sendHot).not.toHaveBeenCalled();
+    expect(node.send).not.toHaveBeenCalled();
   });
   it('walks the wizard: off, mode, account, verify, join, prices, dashboard, with edits', async () => {
     const { flow, node, index, credential, setActive } = mount();

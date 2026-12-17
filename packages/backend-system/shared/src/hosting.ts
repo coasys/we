@@ -1,19 +1,22 @@
+import type { ExecutorConfig } from './runtimeAdmin';
+
 /**
- * Hosting administration — what the operator of a hosting node sees and sets: the node's own
- * wallet in the hosting network, the price list, who may use the node for free, and each user's
- * credits.
+ * Hosting administration — what the operator of a hosting node sees and sets: whether it hosts other
+ * people, the price list, who may use the node for free, each user's credits, and the node's own
+ * listener and mail settings. Paid hosting is settled on a ledger the node joins, which is a port of
+ * its own ({@link HostingLedgerPort}): a backend that hosts only for free omits it.
  *
  * Reached as `RuntimeAdminPort.hosting`, and offered only to a
  * connection that administers its node, holds the operator credential, and runs on the node's own
- * machine (the executor additionally requires its actual admin credential for joining). Anywhere else the
- * member is absent and the shell hides the section, the same way as every other optional member.
+ * machine. Anywhere else the member is absent and the shell hides the section, the same way as every
+ * other optional member.
  *
  * Values arrive as the shell shows them. Amounts stay strings, because a ledger counts in units a
  * float cannot hold exactly. Ledger and history are open JSON on the backend side, so they come
  * as indented text (`readable`) next to the few fields this contract can name.
  */
 
-/** One snapshot of the node's place in the hosting network, read in a single call. */
+/** One snapshot of the node's place in the ledger's network, read in a single call. */
 export interface HostingSnapshot {
   /** A provision from the hosting index is stored. */
   joined: boolean;
@@ -75,8 +78,8 @@ export interface HostingUser {
 }
 
 /**
- * An AI model this node can bill. The executor's host rates are keyed by the model's `name`
- * (per token for LLM and embedding models, per word for transcription); `kind` is its model type.
+ * An AI model this node can bill. A rate for a model is keyed by its `name` (per token for language
+ * and embedding models, per word for transcription); `kind` is its model type.
  */
 export interface HostingModel {
   name: string;
@@ -97,27 +100,32 @@ export interface HostingHistory {
   readable: string;
 }
 
+/**
+ * The node's own HTTPS/WSS listener and outgoing mail, as the operator sets them, applied by a
+ * restart. Ports and paths are as a person typed them; the backend checks them when it writes.
+ */
+export interface HostingServerSettings {
+  tlsEnabled: boolean;
+  tlsCertPath: string;
+  tlsKeyPath: string;
+  tlsPort: string;
+  smtpEnabled: boolean;
+  smtpHost: string;
+  smtpPort: string;
+  smtpUser: string;
+  smtpFrom: string;
+  /** A file holding the mail password: the password itself never enters the settings. */
+  smtpPasswordFile: string;
+}
+
 export interface HostingAdminPort {
-  /**
-   * Whether this node hosts other people: the executor's multi-user switch (`user.multiUserEnabled`).
-   * Off, nobody but the operator can sign up or log in.
-   */
+  /** Whether this node hosts other people. Off, nobody but the operator can sign up or log in. */
   hostingEnabled(): Promise<boolean>;
   /**
-   * Turns hosting on or off (`user.setMultiUserEnabled`). Turning it on is refused by the executor
-   * unless it has an admin credential. The owner's custody channel may remain open while hosting;
-   * older executors may still refuse this combination, with the reason in the rejection.
+   * Turns hosting on or off. A backend may refuse, with the reason in the rejection: one that needs
+   * an admin credential to host refuses without it.
    */
   setHostingEnabled(enabled: boolean): Promise<void>;
-  snapshot(): Promise<HostingSnapshot>;
-  /** Creates the node key if needed, without requiring an installed ledger. */
-  agentKey(): Promise<string>;
-  /**
-   * Join the hosting network with the provision the hosting index answered (opaque, passed on as
-   * it came). `replace` removes an installed network of another or unknown hash, losing its local
-   * history; without it such a join is refused.
-   */
-  join(provision: Record<string, unknown>, replace?: boolean): Promise<HostingJoinResult>;
   /** Whether every user of this node is hosted for free. */
   freeAccess(): Promise<boolean>;
   setFreeAccess(enabled: boolean): Promise<void>;
@@ -128,13 +136,46 @@ export interface HostingAdminPort {
   setUserCredits(did: string, amount: number): Promise<void>;
   /** Sets free access for the account with this DID (`HostingUser.id`). */
   setUserFreeAccess(did: string, enabled: boolean): Promise<void>;
-  wallet(): Promise<HostingWallet>;
-  history(page?: number, perPage?: number): Promise<HostingHistory>;
   /** The node's AI models, for the per-model rate editor. */
   models(): Promise<HostingModel[]>;
   /**
-   * Sends HOT from the node's wallet to a Holochain agent key (`uhCAk…`). `amount` is a positive
-   * plain decimal. Resolves to the proposal hash. Needs the executor's admin credential.
+   * The ledger paid hosting is settled on. Absent: this node hosts for free and cannot charge.
+   * See {@link HostingLedgerPort}.
    */
-  sendHot(recipient: string, amount: string): Promise<string>;
+  ledger?: HostingLedgerPort;
+  /**
+   * The listener and mail settings, as this backend's config file holds them (read with
+   * `RuntimeAdminPort.executorConfig`); defaults where it says nothing. Absent with the next member:
+   * the operator sets these outside the app.
+   */
+  serverSettingsFrom?(config: ExecutorConfig): HostingServerSettings;
+  /**
+   * The config entries that write `settings` over `config`, keeping everything else it holds, for
+   * `RuntimeAdminPort.setExecutorConfig`. Throws a reason a person can read for settings it cannot
+   * write, such as a port out of range or TLS without its files.
+   */
+  serverSettingsWrite?(config: ExecutorConfig, settings: HostingServerSettings): Record<string, unknown>;
+}
+
+/**
+ * The ledger a paid host is settled on, as a network the node joins with a provision from the
+ * hosting index: the node's key and wallet there, its history, and transfers out of it.
+ */
+export interface HostingLedgerPort {
+  snapshot(): Promise<HostingSnapshot>;
+  /** Creates the node key if needed, without requiring an installed ledger. */
+  agentKey(): Promise<string>;
+  /**
+   * Join the ledger's network with the provision the hosting index answered (opaque, passed on as
+   * it came). `replace` removes an installed network of another or unknown hash, losing its local
+   * history; without it such a join is refused.
+   */
+  join(provision: Record<string, unknown>, replace?: boolean): Promise<HostingJoinResult>;
+  wallet(): Promise<HostingWallet>;
+  history(page?: number, perPage?: number): Promise<HostingHistory>;
+  /**
+   * Sends `amount`, a positive plain decimal, from the node's wallet to another key on the ledger.
+   * Resolves to the transfer's id. A backend may require an admin credential.
+   */
+  send(recipient: string, amount: string): Promise<string>;
 }

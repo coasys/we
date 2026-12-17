@@ -2,6 +2,7 @@
 import type {
   HostingAdminPort,
   HostingHistory,
+  HostingLedgerPort,
   HostingModel,
   HostingRate,
   HostingSnapshot,
@@ -126,6 +127,15 @@ export interface HostingDeps {
   timers: PlatformTimers;
   credential?: Credential;
   index?: HostingIndexClient;
+}
+
+/** What a step that needs the ledger says on a node that has none. */
+export const NO_LEDGER = 'This node cannot charge for hosting: it has no ledger to join. It can still host for free.';
+
+/** The node's ledger, or the reason a paid step cannot run without one. */
+function ledgerOf(port: HostingAdminPort): HostingLedgerPort {
+  if (!port.ledger) throw new Error(NO_LEDGER);
+  return port.ledger;
 }
 
 export function createHosting(deps: HostingDeps): HostingMembers {
@@ -292,7 +302,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       // Independent reads: an unjoined wallet must not hide host rates or the signup form.
       const account = session;
       const answers = await Promise.allSettled([
-        port.snapshot(),
+        // A node with no ledger hosts for free only: nothing to read of a wallet.
+        port.ledger ? port.ledger.snapshot() : Promise.resolve(null),
         port.freeAccess(),
         port.rates(),
         port.users(),
@@ -538,15 +549,16 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         if (confirmation && confirmation !== 'REPLACE')
           throw new Error('Type REPLACE to replace the installed network.');
         const s = account();
-        const key = await port.agentKey();
+        const ledger = ledgerOf(port);
+        const key = await ledger.agentKey();
         if (!current()) return;
-        if (!key) throw new Error('This executor did not return a Unyt agent key.');
+        if (!key) throw new Error('This node did not return its key on the ledger.');
         const provision = await index.requestProof(s, key);
         if (!current()) return;
         setProgress('Installing HoloFuel…');
-        await port.join(provision, confirmation === 'REPLACE');
+        await ledger.join(provision, confirmation === 'REPLACE');
         if (!current()) return;
-        const next = await port.snapshot();
+        const next = await ledger.snapshot();
         if (current()) setSnapshot(next);
         if (current())
           setProgress('Join accepted. Installation continues in the executor. Refresh to check its status.');
@@ -596,7 +608,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       }),
     hostingLoadWallet: () =>
       run('Reading wallet…', async (port, current) => {
-        const results = await Promise.allSettled([port.wallet(), port.history()]);
+        const ledger = ledgerOf(port);
+        const results = await Promise.allSettled([ledger.wallet(), ledger.history()]);
         if (!current()) return;
         if (results[0].status === 'fulfilled') setWallet(formatHostingWallet(results[0].value));
         if (results[1].status === 'fulfilled') {
@@ -640,7 +653,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           throw new Error(`Type ${TRANSFER_CONFIRMATION} to send ${review.amount} HOT.`);
         // One send per review: a second click cannot repeat it.
         setTransfer(null);
-        const proposal = await port.sendHot(review.recipient, review.amount);
+        const proposal = await ledgerOf(port).send(review.recipient, review.amount);
         if (current())
           setProgress(
             `Transfer proposed (${proposal}). It completes when the recipient's node accepts it; refresh the wallet to see it.`,

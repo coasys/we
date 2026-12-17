@@ -72,6 +72,8 @@ import coasysBundle from '../../../../bundles/coasys.bundle.json';
 import fieldGuideBundle from '../../../../bundles/field-guide.bundle.json';
 import projectManagementBundle from '../../../../bundles/project-management.bundle.json';
 import toolLibraryBundle from '../../../../bundles/tool-library.bundle.json';
+// By path: the config translation alone, without the SDK the package index brings.
+import { serverSettingsFrom, serverSettingsWrite } from '../../../backend-system/ad4m/src/hostingServerConfig';
 // By path: the app shell does not depend on `@we/messages`, and a scenario only needs its reader.
 import { lineContent } from '../../../module-system/messages/src/index.ts';
 import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
@@ -5034,9 +5036,6 @@ const hostingBlocked = (legacyRefusal = true): Scenario => {
         'RPC 403: Refusing the custody channel with multi-user mode: the channel gives a master key to the process that started the executor.',
       );
     },
-    snapshot: unexpected,
-    agentKey: unexpected,
-    join: unexpected,
     freeAccess: unexpected,
     setFreeAccess: unexpected,
     rates: unexpected,
@@ -5044,10 +5043,15 @@ const hostingBlocked = (legacyRefusal = true): Scenario => {
     users: unexpected,
     setUserCredits: unexpected,
     setUserFreeAccess: unexpected,
-    wallet: unexpected,
-    history: unexpected,
     models: unexpected,
-    sendHot: unexpected,
+    ledger: {
+      snapshot: unexpected,
+      agentKey: unexpected,
+      join: unexpected,
+      wallet: unexpected,
+      history: unexpected,
+      send: unexpected,
+    },
   };
   const flow = createHosting({ reactivity: solidReactivity, desktop: true, timers: globalThis, port: () => port });
   const runtimeStore: Record<string, unknown> = { ...flow };
@@ -5178,6 +5182,8 @@ const hostingServerSettings = (): Scenario => {
   };
   const port: RuntimeAdminPort = {
     onThisMachine: true,
+    // The AD4M reading of the file, so the write the case checks is the one a real node gets.
+    hosting: { serverSettingsFrom, serverSettingsWrite } as unknown as HostingAdminPort,
     executorConfig: async () => config,
     setExecutorConfig: async (set) => {
       document.body.setAttribute('data-hosting-config-write', JSON.stringify(set));

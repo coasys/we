@@ -1,17 +1,18 @@
 /**
- * The hosting node's own HTTPS/WSS listener and SMTP account, written into the executor's config file
- * (`multi_user_config.tls_config` / `.smtp_config`) and applied by a restart. Part of `RuntimeStore`.
+ * The hosting node's own HTTPS/WSS listener and SMTP account, written into the node's config file and
+ * applied by a restart. Part of `RuntimeStore`. Where in the file they live is the backend's to say
+ * (`HostingAdminPort.serverSettingsFrom` / `serverSettingsWrite`); this store reads and writes the
+ * file through the generic `executorConfig` / `setExecutorConfig`.
  *
  * The SMTP password never enters this store's signals, the template bag, storage or logs: it is read
  * from the host credential, cleared before any await, and handed to the host, which writes it to an
- * owner-only file and returns that file's path for `smtp_config.password_file`. The executor refuses
- * an inline `smtp_config.password`.
+ * owner-only file and returns that file's path, which is all the settings carry.
  *
  * A restart on Electron reloads the window, so the reachability re-check after it cannot be awaited.
  * Only a resume intent (public URL, time, config file path, nothing secret) goes to storage; the
  * next composition picks it up once the runtime port is back and it names the same config file.
  */
-import type { ExecutorConfig, RuntimeAdminPort } from '@we/backend-shared';
+import type { ExecutorConfig, HostingAdminPort, HostingServerSettings, RuntimeAdminPort } from '@we/backend-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import type { Credential } from '../../credential';
@@ -21,18 +22,8 @@ import type { PlatformStorage, PlatformTimers } from '../../platform/port';
 import type { ExecutorHost } from '../../platform/types';
 import type { RuntimeStore } from '../RuntimeStore';
 
-export interface HostingServerFields {
-  tlsEnabled: boolean;
-  tlsCertPath: string;
-  tlsKeyPath: string;
-  tlsPort: string;
-  smtpEnabled: boolean;
-  smtpHost: string;
-  smtpPort: string;
-  smtpUser: string;
-  smtpFrom: string;
-  smtpPasswordFile: string;
-}
+/** The form, as the backend reads and writes it. */
+export type HostingServerFields = HostingServerSettings;
 
 export type HostingServerMembers = Pick<
   RuntimeStore,
@@ -58,7 +49,6 @@ export const DEFAULT_SMTP_PORT = 587;
 export const HOSTING_RESUME_KEY = 'we.hosting.serverRestartResume';
 /** A resume intent older than this is dropped: the restart it belonged to is long over. */
 export const HOSTING_RESUME_TTL_MS = 5 * 60_000;
-const MULTI_USER_KEY = 'multi_user_config';
 
 export const DEFAULT_SERVER_FIELDS: HostingServerFields = {
   tlsEnabled: false,
@@ -75,86 +65,7 @@ export const DEFAULT_SERVER_FIELDS: HostingServerFields = {
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v);
-const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-/** The `multi_user_config` object the file holds, or null. */
-export function multiUserFrom(config: ExecutorConfig | null): Json | null {
-  const entry = config?.entries.find((e) => e.key === MULTI_USER_KEY);
-  return isObject(entry?.value) ? entry.value : null;
-}
-
-/** Fields from the file's `multi_user_config`; defaults where it says nothing. */
-export function fieldsFromConfig(multiUser: Json | null): HostingServerFields {
-  const tls = isObject(multiUser?.tls_config) ? multiUser.tls_config : null;
-  const smtp = isObject(multiUser?.smtp_config) ? multiUser.smtp_config : null;
-  return {
-    tlsEnabled: tls?.enabled === true,
-    tlsCertPath: str(tls?.cert_file_path),
-    tlsKeyPath: str(tls?.key_file_path),
-    tlsPort: typeof tls?.tls_port === 'number' ? String(tls.tls_port) : String(DEFAULT_TLS_PORT),
-    smtpEnabled: smtp?.enabled === true,
-    smtpHost: str(smtp?.host),
-    smtpPort: typeof smtp?.port === 'number' ? String(smtp.port) : String(DEFAULT_SMTP_PORT),
-    smtpUser: str(smtp?.username),
-    smtpFrom: str(smtp?.from_address),
-    smtpPasswordFile: str(smtp?.password_file),
-  };
-}
-
-function parsePort(label: string, raw: string): number {
-  const text = raw.trim();
-  const n = Number(text);
-  if (!/^\d+$/.test(text) || !Number.isInteger(n) || n < 1 || n > 65535)
-    throw new Error(`${label} must be a whole number from 1 to 65535.`);
-  return n;
-}
-
-/**
- * The new `multi_user_config`: the fresh file value with only TLS/SMTP replaced. `enabled` and any key
- * this app does not know are kept as the file has them. Throws a readable reason for invalid input.
- * Never writes an inline password, and removes one should the file somehow hold it.
- */
-export function mergeMultiUser(fresh: Json | null, f: HostingServerFields, passwordFile: string): Json {
-  const base: Json = fresh ? { ...fresh } : { enabled: false };
-  if (typeof base.enabled !== 'boolean') base.enabled = false;
-  const oldTls = isObject(base.tls_config) ? base.tls_config : {};
-  const oldSmtp = isObject(base.smtp_config) ? base.smtp_config : {};
-  const tlsPort = parsePort('TLS port', f.tlsPort || String(DEFAULT_TLS_PORT));
-  const smtpPort = parsePort('SMTP port', f.smtpPort || String(DEFAULT_SMTP_PORT));
-  if (f.tlsEnabled && (!f.tlsCertPath.trim() || !f.tlsKeyPath.trim()))
-    throw new Error('Choose the TLS certificate and key files.');
-  if (f.smtpEnabled) {
-    if (!f.smtpHost.trim() || !f.smtpUser.trim() || !f.smtpFrom.trim())
-      throw new Error('Enter the SMTP host, user name and sender address.');
-    if (!passwordFile) throw new Error('Enter the SMTP password or choose a password file.');
-  }
-  // Only write a section that is on or already present: an absent section stays absent.
-  if (f.tlsEnabled || isObject(base.tls_config)) {
-    base.tls_config = {
-      ...oldTls,
-      enabled: f.tlsEnabled,
-      cert_file_path: f.tlsCertPath.trim(),
-      key_file_path: f.tlsKeyPath.trim(),
-      tls_port: tlsPort,
-    };
-  }
-  if (f.smtpEnabled || isObject(base.smtp_config)) {
-    const smtp: Json = {
-      ...oldSmtp,
-      enabled: f.smtpEnabled,
-      host: f.smtpHost.trim(),
-      port: smtpPort,
-      username: f.smtpUser.trim(),
-      from_address: f.smtpFrom.trim(),
-    };
-    delete smtp.password;
-    if (passwordFile) smtp.password_file = passwordFile;
-    else delete smtp.password_file;
-    base.smtp_config = smtp;
-  }
-  return base;
-}
 
 export interface ResumeIntent {
   publicUrl: string;
@@ -223,8 +134,18 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
 
   const canConfigure = r.memo(() => {
     const port = deps.runtime();
-    return deps.desktop && !!port?.executorConfig && !!port.setExecutorConfig && port.onThisMachine !== false;
+    return (
+      deps.desktop &&
+      !!port?.executorConfig &&
+      !!port.setExecutorConfig &&
+      !!port.hosting?.serverSettingsFrom &&
+      !!port.hosting.serverSettingsWrite &&
+      port.onThisMachine !== false
+    );
   });
+  /** The backend's reading of its config file; there whenever `canConfigure` is. */
+  const settingsOf = (port: RuntimeAdminPort) =>
+    port.hosting as Required<Pick<HostingAdminPort, 'serverSettingsFrom' | 'serverSettingsWrite'>>;
   const canChoose = r.memo(() => canConfigure() && !!deps.executorHost()?.chooseFile);
   const canSavePassword = r.memo(() => canConfigure() && !!deps.executorHost()?.saveHostingSmtpPassword);
   const canRestart = r.memo(() => canConfigure() && !!deps.executorHost()?.restart);
@@ -256,7 +177,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
     await guarded(async (port, current) => {
       const config = await readConfig(port);
       if (!current()) return;
-      setFields(fieldsFromConfig(multiUserFrom(config)));
+      setFields(settingsOf(port).serverSettingsFrom(config));
       setConfigFile(config.file ?? '');
       setRestartPending(config.restartPending);
     });
@@ -276,7 +197,10 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       if (!current()) return;
       if (!fresh.file) throw new Error('This node has no configuration file to save connection settings.');
       let passwordFile = form.smtpPasswordFile.trim();
-      mergeMultiUser(multiUserFrom(fresh), form, password ? '/pending-smtp-secret' : passwordFile);
+      settingsOf(port).serverSettingsWrite(fresh, {
+        ...form,
+        smtpPasswordFile: password ? '/pending-smtp-secret' : passwordFile,
+      });
       if (password) {
         const host = deps.executorHost();
         if (!host?.saveHostingSmtpPassword)
@@ -287,13 +211,13 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
         setFields({ ...r.untrack(fields), smtpPasswordFile: passwordFile });
       }
       setStatus('Writing the connection settings…');
-      const merged = mergeMultiUser(multiUserFrom(fresh), { ...form, smtpPasswordFile: passwordFile }, passwordFile);
-      const written = await port.setExecutorConfig!({ [MULTI_USER_KEY]: merged });
+      const set = settingsOf(port).serverSettingsWrite(fresh, { ...form, smtpPasswordFile: passwordFile });
+      const written = await port.setExecutorConfig!(set);
       if (!current()) return;
-      const refused = written.refused.find((x) => x.key === MULTI_USER_KEY) ?? written.refused[0];
+      const refused = written.refused.find((x) => x.key in set) ?? written.refused[0];
       if (refused)
         throw new Error(
-          `The executor refused the server settings (${refused.reason}${refused.detail ? `: ${refused.detail}` : ''}). Review this refusal before restarting.`,
+          `The node refused the server settings (${refused.reason}${refused.detail ? `: ${refused.detail}` : ''}). Review this refusal before restarting.`,
         );
       setConfigFile(fresh.file);
       // Every config write waits for the next start, whatever the backend flag says.

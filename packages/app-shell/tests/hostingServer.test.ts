@@ -1,3 +1,4 @@
+import { serverSettingsFrom, serverSettingsWrite } from '@we/backend-ad4m';
 import type { ExecutorConfig, RuntimeAdminPort } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -5,13 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCredential } from '../src/shared/credential';
 import type { PlatformStorage } from '../src/shared/platform/port';
 import type { ExecutorHost } from '../src/shared/platform/types';
-import {
-  createHostingServer,
-  DEFAULT_SERVER_FIELDS,
-  fieldsFromConfig,
-  HOSTING_RESUME_KEY,
-  mergeMultiUser,
-} from '../src/shared/stores/runtime/hostingServer';
+import { createHostingServer, HOSTING_RESUME_KEY } from '../src/shared/stores/runtime/hostingServer';
 import { reactivityPorts } from './support/engines';
 
 const FILE = '/data/ad4m/executor-config.json';
@@ -46,6 +41,8 @@ function runtimePort(multiUser: unknown, opts: { refuse?: boolean; file?: string
       value = set.multi_user_config;
       return { restartPending: true, refused: [] };
     }),
+    // The AD4M reading of the file, so the writes below are the ones a real node gets.
+    hosting: { serverSettingsFrom, serverSettingsWrite },
   } as unknown as RuntimeAdminPort;
   return { port, writes, set: (v: unknown) => (value = v) };
 }
@@ -54,57 +51,6 @@ const cleanups: (() => void)[] = [];
 afterEach(() => {
   while (cleanups.length) cleanups.pop()!();
   vi.restoreAllMocks();
-});
-
-describe('mergeMultiUser', () => {
-  it('keeps enabled and unknown keys, nests tls_port and never writes an inline password', () => {
-    const merged = mergeMultiUser(
-      { enabled: true, future_key: 1, smtp_config: { password: 'leak', extra: 'x' } },
-      {
-        ...DEFAULT_SERVER_FIELDS,
-        tlsEnabled: true,
-        tlsCertPath: '/c.pem',
-        tlsKeyPath: '/k.pem',
-        smtpEnabled: true,
-        smtpHost: 'smtp.example',
-        smtpUser: 'u',
-        smtpFrom: 'a@b',
-      },
-      '/pw',
-    );
-    expect(merged).toEqual({
-      enabled: true,
-      future_key: 1,
-      tls_config: { enabled: true, cert_file_path: '/c.pem', key_file_path: '/k.pem', tls_port: 12001 },
-      smtp_config: {
-        extra: 'x',
-        enabled: true,
-        host: 'smtp.example',
-        port: 587,
-        username: 'u',
-        from_address: 'a@b',
-        password_file: '/pw',
-      },
-    });
-  });
-  it('rejects bad ports, missing files and SMTP without a password file', () => {
-    expect(() => mergeMultiUser(null, { ...DEFAULT_SERVER_FIELDS, tlsPort: '70000' }, '')).toThrow(/TLS port/);
-    expect(() => mergeMultiUser(null, { ...DEFAULT_SERVER_FIELDS, tlsEnabled: true }, '')).toThrow(/certificate/);
-    expect(() =>
-      mergeMultiUser(
-        null,
-        { ...DEFAULT_SERVER_FIELDS, smtpEnabled: true, smtpHost: 'h', smtpUser: 'u', smtpFrom: 'f' },
-        '',
-      ),
-    ).toThrow(/password/);
-  });
-  it('leaves absent sections absent when off', () => {
-    expect(mergeMultiUser(null, DEFAULT_SERVER_FIELDS, '')).toEqual({ enabled: false });
-  });
-  it('reads fields with defaults', () => {
-    expect(fieldsFromConfig(null)).toEqual(DEFAULT_SERVER_FIELDS);
-    expect(fieldsFromConfig({ tls_config: { enabled: true, tls_port: 443 } }).tlsPort).toBe('443');
-  });
 });
 
 describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {

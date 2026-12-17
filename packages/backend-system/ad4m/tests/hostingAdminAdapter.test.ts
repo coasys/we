@@ -80,7 +80,7 @@ describe('who is offered hosting', () => {
 describe('which RPC each member calls', () => {
   it('reads a snapshot from runtime.unytStatus', async () => {
     const runtime = stubRuntime();
-    const snap = await createAd4mHostingAdmin({ runtime }).snapshot();
+    const snap = await createAd4mHostingAdmin({ runtime }).ledger!.snapshot();
     expect(runtime.unytStatus).toHaveBeenCalledOnce();
     expect(snap).toMatchObject({
       joined: true,
@@ -102,7 +102,7 @@ describe('which RPC each member calls', () => {
       ledger: null,
       ledgerError: 'not running',
     });
-    const snap = await createAd4mHostingAdmin({ runtime }).snapshot();
+    const snap = await createAd4mHostingAdmin({ runtime }).ledger!.snapshot();
     expect(snap.balance).toBeNull();
     expect(snap.balanceError).toBe('not running');
   });
@@ -111,7 +111,7 @@ describe('which RPC each member calls', () => {
     const runtime = stubRuntime();
     const port = createAd4mHostingAdmin({ runtime });
     const provision = { proof: 'x', config: { a: 1 } };
-    await expect(port.join(provision, true)).resolves.toEqual({
+    await expect(port.ledger!.join(provision, true)).resolves.toEqual({
       agentKey: 'k',
       networkSeed: 's',
       networkHash: 'd',
@@ -142,8 +142,8 @@ describe('which RPC each member calls', () => {
   it('reads the wallet and a history page', async () => {
     const runtime = stubRuntime();
     const port = createAd4mHostingAdmin({ runtime });
-    await expect(port.wallet()).resolves.toMatchObject({ agentKey: 'uhCAk', balance: { amount: '7' } });
-    const history = await port.history(2, 20);
+    await expect(port.ledger!.wallet()).resolves.toMatchObject({ agentKey: 'uhCAk', balance: { amount: '7' } });
+    const history = await port.ledger!.history(2, 20);
     expect(runtime.unytWalletHistory).toHaveBeenCalledWith(2, 20);
     expect(history.entries).toHaveLength(2);
     expect(history.readable).toContain('"id": 1');
@@ -160,7 +160,7 @@ describe('which RPC each member calls', () => {
 
   it('sends HOT through runtime.unytSendHot with the amount as given', async () => {
     const runtime = stubRuntime();
-    await expect(createAd4mHostingAdmin({ runtime }).sendHot('uhCAkR', '1.5')).resolves.toBe('uhCkkProposalHash');
+    await expect(createAd4mHostingAdmin({ runtime }).ledger!.send('uhCAkR', '1.5')).resolves.toBe('uhCkkProposalHash');
     expect(runtime.unytSendHot).toHaveBeenCalledWith('uhCAkR', '1.5');
   });
 });
@@ -197,7 +197,7 @@ describe('an SDK that predates a method', () => {
   it('sends runtime.unytStatus raw through client.call', async () => {
     const status = await stubRuntime().unytStatus();
     const { client, call } = oldClient({ 'runtime.unytStatus': status });
-    await expect(createAd4mHostingAdmin(client).snapshot()).resolves.toMatchObject({ joined: true, peers: 3 });
+    await expect(createAd4mHostingAdmin(client).ledger!.snapshot()).resolves.toMatchObject({ joined: true, peers: 3 });
     expect(call).toHaveBeenCalledWith('runtime.unytStatus', {});
   });
 
@@ -207,11 +207,11 @@ describe('an SDK that predates a method', () => {
       'runtime.unytSendHot': 'hash',
     });
     const port = createAd4mHostingAdmin(client);
-    await port.join({ proof: 'p' });
+    await port.ledger!.join({ proof: 'p' });
     expect(call).toHaveBeenCalledWith('runtime.unytJoin', { provision: { proof: 'p' } });
-    await port.join({ proof: 'p' }, true);
+    await port.ledger!.join({ proof: 'p' }, true);
     expect(call).toHaveBeenCalledWith('runtime.unytJoin', { provision: { proof: 'p' }, replace: true });
-    await expect(port.sendHot('uhCAkR', '2')).resolves.toBe('hash');
+    await expect(port.ledger!.send('uhCAkR', '2')).resolves.toBe('hash');
     expect(call).toHaveBeenCalledWith('runtime.unytSendHot', { recipient: 'uhCAkR', amount: '2' });
   });
 
@@ -229,13 +229,13 @@ describe('an SDK that predates a method', () => {
 
   it('still prefers the SDK method where it exists', async () => {
     const { client, call } = oldClient();
-    await expect(createAd4mHostingAdmin(client).agentKey()).resolves.toBe('typed');
+    await expect(createAd4mHostingAdmin(client).ledger!.agentKey()).resolves.toBe('typed');
     expect(call).not.toHaveBeenCalled();
   });
 
   it('rejects with a clear error naming the method when there is no generic call either', async () => {
     const port = createAd4mHostingAdmin({ runtime: {} });
-    const error = await port.snapshot().catch((e: unknown) => e);
+    const error = await port.ledger!.snapshot().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(HostingRpcUnavailableError);
     expect((error as HostingRpcUnavailableError).method).toBe('runtime.unytStatus');
     expect((error as Error).message).toMatch(/runtime\.unytStatus/);
@@ -249,7 +249,7 @@ describe('hosting missing-method diagnostics', () => {
     const error = new Error('Unknown type: runtime.unytStatus');
     const fail = vi.fn().mockRejectedValue(error);
     const client = generic ? { call: fail } : { runtime: { unytStatus: fail } };
-    await expect(createAd4mHostingAdmin(client).snapshot()).rejects.toBe(error);
+    await expect(createAd4mHostingAdmin(client).ledger!.snapshot()).rejects.toBe(error);
     expect(missingExecutorMethods().map((entry) => entry.method)).toContain('runtime.unytStatus');
   });
 });

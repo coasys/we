@@ -484,7 +484,7 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - hostingCopyAgentInstructions(publicUrl: string): copies a non-secret setup prompt for an AI agent using the current TLS port, URL and certificate/key presence
   - hostingServerSet(field: keyof hostingServerFields, value: string | boolean): edits the TLS/SMTP form; nothing is written until hostingSaveServerSettings
   - hostingChooseServerFile(kind: 'cert' | 'key' | 'smtp-password'): asks the host for a file path and puts it in the form; only when hostingCanChooseServerFile
-  - hostingSaveServerSettings(): writes TLS and SMTP into multi_user_config, keeping the hosting switch and other keys. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServerError and nothing is applied
+  - hostingSaveServerSettings(): writes TLS and SMTP into the node’s config file, keeping the hosting switch and every other setting. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServerError and nothing is applied
   - hostingRestartServer(publicUrl: string): restarts the executor so saved server settings apply, then re-checks HTTPS and WSS at publicUrl (on desktop after the window reloads). Success shows only through hostingReachabilityVerified
   - hostingSetEnabled(enabled: boolean): sets the executor multi-user switch; operator credential required
   - hostingWizardContinue(): confirms the current mode/prices decision and collapses the edit

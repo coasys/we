@@ -15,7 +15,7 @@
  * (`user.multiUserEnabled` / `user.setMultiUserEnabled`): hosting other people on this node means
  * letting them sign up. Enabling it is refused by the executor without an admin credential.
  *
- * `sendHot` wraps `runtime.unytSendHot`; the executor accepts it only with the admin credential on
+ * The ledger is the Unyt cell (`runtime.unyt*`). Its `send` wraps `runtime.unytSendHot`; the executor accepts it only with the admin credential on
  * this machine, and the app shell gates it behind a review and a typed confirmation. `models`
  * reads `ai.getModels`, because AI host rates are keyed by model name. Not here on purpose: any
  * reset — origin/dev has no reset RPC for the Unyt cell. `unytReinstallDna` is a reinstall of the
@@ -25,12 +25,14 @@ import type {
   HostingAdminPort,
   HostingBalance,
   HostingHistory,
+  HostingLedgerPort,
   HostingModel,
   HostingRate,
   HostingSnapshot,
   HostingUser,
 } from '@we/backend-shared';
 
+import { serverSettingsFrom, serverSettingsWrite } from './hostingServerConfig';
 import { recordMissingMethod } from './missingMethods';
 import { toReadableJson } from './readableJson';
 
@@ -172,11 +174,8 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     multiUserEnabled: () => invoke('multiUserEnabled', 'user.multiUserEnabled', [], {}),
     setMultiUserEnabled: (enabled) => invoke('setMultiUserEnabled', 'user.setMultiUserEnabled', [enabled], { enabled }),
   };
-  return {
-    hostingEnabled: () => rpc.multiUserEnabled(),
-    async setHostingEnabled(enabled) {
-      await rpc.setMultiUserEnabled(enabled);
-    },
+  // The Unyt cell: HoloFuel, which paid hosting is settled in.
+  const ledger: HostingLedgerPort = {
     agentKey: () => rpc.unytAgentKey(),
     async snapshot(): Promise<HostingSnapshot> {
       const s = await rpc.unytStatus();
@@ -198,6 +197,25 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
       const r = await rpc.unytJoin(provision, replace);
       return { agentKey: r.agentKey, networkSeed: r.networkSeed, networkHash: r.dnaHash, reinstalling: r.reinstalling };
     },
+    async wallet() {
+      const [agentKey, balance] = await Promise.all([rpc.unytAgentKey(), rpc.unytWalletBalance()]);
+      return { agentKey: agentKey || null, balance: toHostingBalance(balance) };
+    },
+    async history(page, perPage) {
+      return toHostingHistory(await rpc.unytWalletHistory(page, perPage));
+    },
+    // HOT to a Holochain agent key (`uhCAk…`).
+    send: (recipient, amount) => rpc.unytSendHot(recipient, amount),
+  };
+
+  return {
+    hostingEnabled: () => rpc.multiUserEnabled(),
+    async setHostingEnabled(enabled) {
+      await rpc.setMultiUserEnabled(enabled);
+    },
+    ledger,
+    serverSettingsFrom,
+    serverSettingsWrite,
     freeAccess: () => rpc.freeHostingEnabled(),
     async setFreeAccess(enabled) {
       await rpc.setFreeHostingEnabled(enabled);
@@ -224,13 +242,6 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     async setUserFreeAccess(did, enabled) {
       await rpc.setUserFreeAccess(did, enabled);
     },
-    async wallet() {
-      const [agentKey, ledger] = await Promise.all([rpc.unytAgentKey(), rpc.unytWalletBalance()]);
-      return { agentKey: agentKey || null, balance: toHostingBalance(ledger) };
-    },
-    async history(page, perPage) {
-      return toHostingHistory(await rpc.unytWalletHistory(page, perPage));
-    },
     async models(): Promise<HostingModel[]> {
       try {
         const models =
@@ -245,6 +256,5 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
         throw error;
       }
     },
-    sendHot: (recipient, amount) => rpc.unytSendHot(recipient, amount),
   };
 }

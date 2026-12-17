@@ -63,6 +63,7 @@ export {
 } from './lifecycleAdapter';
 export { createAd4mModelAdmin } from './modelAdminAdapter';
 export { createAd4mHostingAdmin } from './hostingAdminAdapter';
+export { serverSettingsFrom, serverSettingsWrite } from './hostingServerConfig';
 export { type Ad4mRuntimeOptions, createAd4mRuntimeAdmin } from './runtimeAdminAdapter';
 export {
   type Ad4mConnectionOptions,

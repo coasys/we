@@ -1554,7 +1554,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingCopyAgentInstructions:
         '(publicUrl: string): copies a non-secret setup prompt for an AI agent using the current TLS port, URL and certificate/key presence',
       hostingSaveServerSettings:
-        '(): writes TLS and SMTP into multi_user_config, keeping the hosting switch and other keys. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServerError and nothing is applied',
+        '(): writes TLS and SMTP into the node’s config file, keeping the hosting switch and every other setting. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServerError and nothing is applied',
       hostingRestartServer:
         '(publicUrl: string): restarts the executor so saved server settings apply, then re-checks HTTPS and WSS at publicUrl (on desktop after the window reloads). Success shows only through hostingReachabilityVerified',
 
