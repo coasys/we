@@ -85,6 +85,7 @@ describe('readHostingStatus', () => {
         reason: null,
         publishedAt: 1,
         ratesHash: 'ab',
+        indexUrl: 'https://api.example/v1/index',
       },
       indexError: 'the index did not answer',
     });
