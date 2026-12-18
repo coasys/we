@@ -447,7 +447,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
   }
 
   /** Re-check reachability with hosting.ts's probe; bounded retries for a node still starting. */
-  async function reverify(publicUrl: string, current: () => boolean): Promise<void> {
+  async function reverify(publicUrl: string, current: () => boolean, resumed = false): Promise<void> {
     for (let attempt = 1; attempt <= retry.attempts; attempt++) {
       let waited = 0;
       while (r.untrack(deps.hostingBusy) && waited < retry.busyWaitMs) {
@@ -458,7 +458,10 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       // Verify saves the address it is asked about, and the field is editable again while a
       // retry waits — the old address is owed another attempt only while it is still the one
       // the field names, never after the operator cleared or replaced it.
-      if (deps.publicUrl && deps.publicUrl().trim() !== publicUrl) {
+      // After a reload the field may still be empty or hold an older saved address: the first
+      // resumed attempt carries the validated same-node intent once (Verify then puts it in the
+      // field), and every later attempt is held to the field as above.
+      if (!(resumed && attempt === 1) && deps.publicUrl && deps.publicUrl().trim() !== publicUrl) {
         setStatus('Restarted.');
         return;
       }
@@ -557,7 +560,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
         setRestartPending(config.restartPending);
         setBusy(true);
         try {
-          await reverify(intent.publicUrl, current);
+          await reverify(intent.publicUrl, current, true);
         } finally {
           if (current()) setBusy(false);
         }

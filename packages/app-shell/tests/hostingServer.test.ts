@@ -281,6 +281,24 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     expect(storage.data.has(HOSTING_RESUME_KEY)).toBe(false);
   });
 
+  for (const saved of ['', 'https://older.example']) {
+    it(`resumes the intent once after reload when the remembered URL is ${saved ? 'older' : 'empty'}`, async () => {
+      const storage = memoryStorage();
+      storage.setItem(HOSTING_RESUME_KEY, JSON.stringify({ publicUrl: 'https://h', at: 1000, file: FILE }));
+      const node = runtimePort({ enabled: true });
+      const { verify, setActive } = mount(
+        undefined,
+        { restart: vi.fn() },
+        { storage, now: () => 2000, publicUrl: saved, verifyOk: () => true },
+      );
+      setActive(node.port);
+      await until(() => verify.mock.calls.length > 0);
+      expect(verify).toHaveBeenCalledTimes(1);
+      expect(verify).toHaveBeenCalledWith('https://h');
+      expect(storage.data.has(HOSTING_RESUME_KEY)).toBe(false);
+    });
+  }
+
   it('drops an expired or foreign-file intent without probing', async () => {
     const storage = memoryStorage();
     storage.setItem(HOSTING_RESUME_KEY, JSON.stringify({ publicUrl: 'https://h', at: 0, file: FILE }));
