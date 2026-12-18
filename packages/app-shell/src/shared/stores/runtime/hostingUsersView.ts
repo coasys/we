@@ -71,7 +71,7 @@ export function hostingUserRows(users: HostingUser[], earnings: HostingEarnings 
       const row: HostingUserRow = {
         id: user.id,
         name: user.email ?? shortDid(user.id),
-        lastSeen: at !== null ? ago(now - at) : (user.lastSeen ?? 'Never'),
+        lastSeen: at !== null && Number.isFinite(now) ? ago(now - at) : (user.lastSeen ?? 'Never'),
         online,
         standing: user.freeAccess ? 'Free access' : `Metered · ${user.credits} credits`,
         credits: user.credits,

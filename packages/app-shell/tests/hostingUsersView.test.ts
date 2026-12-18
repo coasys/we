@@ -42,6 +42,12 @@ describe('hostingUserRows', () => {
     expect(rows[1].lastSeen).toBe('3 h ago');
   });
 
+  it('without a clock shows nobody online and the stored timestamp, not an age', () => {
+    const seen = iso(1000);
+    const [row] = hostingUserRows([user('a', seen)], null, Number.NaN);
+    expect(row).toMatchObject({ online: false, lastSeen: seen });
+  });
+
   it('attributes paid totals from earnings and leaves others empty', () => {
     const earnings: HostingEarnings = {
       total: '3.00 HF',
