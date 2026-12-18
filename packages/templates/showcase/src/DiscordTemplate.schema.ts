@@ -258,7 +258,7 @@ export const discordTemplate: TemplateSchema = {
         'core.withdrawSignal': 'we://operations/withdrawSignal',
       },
       catalogs: { core: '^1' },
-      contracts: { navigation: '^0.5', presence: '^0.1', identity: '^0.5', 'space-settings': '^0.6' },
+      contracts: { navigation: '^0.5', presence: '^0.2', identity: '^0.5', 'space-settings': '^0.6' },
     },
   },
   type: 'Row',

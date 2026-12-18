@@ -337,7 +337,7 @@ export const hollyhockSpace: TemplateSchema & { id: string } = {
     icon: 'flower',
     requires: {
       catalogs: { core: '^1' },
-      contracts: { navigation: '^0.5', identity: '^0.5', presence: '^0.1', 'space-settings': '^0.6' },
+      contracts: { navigation: '^0.5', identity: '^0.5', presence: '^0.2', 'space-settings': '^0.6' },
     },
     // What is opened by its own address, from outside the space or from a link, is drawn as it is here.
     recordViews: {

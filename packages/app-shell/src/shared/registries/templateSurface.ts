@@ -1627,6 +1627,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     online: state('presence'),
     onlineHere: state('presence'),
     available: state('presence'),
+    availability: state('presence'),
     focusDepth: WIRING,
     setFocusDepth: WIRING,
     setAvailability: action('presence'),
@@ -2186,7 +2187,16 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     ],
   },
   presence: {
-    presenceStore: ['available', 'peers', 'online', 'onlineHere', 'setAvailability', 'setActivity', 'clearActivity'],
+    presenceStore: [
+      'available',
+      'peers',
+      'online',
+      'onlineHere',
+      'availability',
+      'setAvailability',
+      'setActivity',
+      'clearActivity',
+    ],
   },
   identity: {
     profileStore: ['ownProfile', 'profiles', 'updateOwnProfile', 'setOwnProfileImage', 'updateOwnLocation'],

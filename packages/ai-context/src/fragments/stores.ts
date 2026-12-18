@@ -963,6 +963,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'PresentAgent[] — every peer known in the current space, offline included, each joined to its cached profile (did, name, avatar, tone, focus, activities, availability). Sorted by liveness',
       online: 'PresentAgent[] — peers in the current space who are not offline — the "who is here" list',
       onlineHere: "PresentAgent[] — peers at this agent's exact route path, for a per-page presence strip",
+      availability:
+        "'available' | 'busy' | 'away' | 'invisible' — what this agent publishes about itself, 'available' until they set otherwise. What a person's own presence dot reads",
     },
     actions: {
       setAvailability:

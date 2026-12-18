@@ -641,7 +641,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'presence',
     namespace: 'presence',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Presence',
     description:
       'Who else is in the space on screen right now, and what this person says about themselves to them. Nothing here is stored: it is said while the person is present and gone when they are not.',
@@ -682,6 +682,15 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         events: ['roster'],
       },
       {
+        path: 'presence.availability',
+        kind: 'state',
+        group: 'presence',
+        shape: "'available' | 'busy' | 'away' | 'invisible'",
+        description:
+          'What this person says about their own availability, as it is published to others: available until they say otherwise. What their own presence dot reads.',
+        events: ['self'],
+      },
+      {
         path: 'presence.setAvailability',
         kind: 'action',
         group: 'presence',
@@ -716,6 +725,11 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         changes: ['presence.available', 'presence.peers', 'presence.online', 'presence.onlineHere'],
         description:
           'Somebody arrived, left, moved, or changed what they say about themselves — this person included, so their own move to another page, which changes who shares it, is one too.',
+      },
+      {
+        name: 'self',
+        changes: ['presence.availability'],
+        description: 'This person changed what they say about their own availability.',
       },
     ],
   },
