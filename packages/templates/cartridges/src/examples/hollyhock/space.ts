@@ -335,6 +335,12 @@ export const hollyhockSpace: TemplateSchema & { id: string } = {
     name: 'Hollyhock',
     description: 'A community’s social space: a feed, chat, events and the people in it.',
     icon: 'flower',
+    // The space's own sidebar and the page beside it.
+    thumbnail: [
+      { x: 8, y: 9, width: 34, height: 82, rx: 4 },
+      { x: 47, y: 9, width: 95, height: 20, rx: 4 },
+      { x: 47, y: 34, width: 95, height: 57, rx: 4 },
+    ],
     requires: {
       catalogs: { core: '^1' },
       contracts: { navigation: '^0.5', identity: '^0.5', presence: '^0.2', 'space-settings': '^0.6' },

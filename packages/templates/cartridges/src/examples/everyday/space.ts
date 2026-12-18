@@ -75,6 +75,14 @@ export const everydaySpace: TemplateSchema & { id: string } = {
     name: 'Everyday',
     description: 'A hub for a group that runs something together.',
     icon: 'house-line',
+    // One bar across the top, cards, and a wide row.
+    thumbnail: [
+      { x: 8, y: 9, width: 134, height: 14, rx: 4 },
+      { x: 8, y: 29, width: 42, height: 28, rx: 4 },
+      { x: 54, y: 29, width: 42, height: 28, rx: 4 },
+      { x: 100, y: 29, width: 42, height: 28, rx: 4 },
+      { x: 8, y: 61, width: 134, height: 30, rx: 4 },
+    ],
     requires: {
       catalogs: { core: '^1' },
       contracts: { navigation: '^0.5', identity: '^0.5', 'space-settings': '^0.6' },

@@ -3429,6 +3429,12 @@ export const workshopTemplate: TemplateSchema = {
     name: 'Workshop',
     description: 'A call, its transcript, and what came out of it — as a canvas, a task list and a record.',
     icon: 'compass-tool',
+    // The bar along the top, the call's panel and the canvas.
+    thumbnail: [
+      { x: 35, y: 9, width: 80, height: 12, rx: 4 },
+      { x: 8, y: 26, width: 40, height: 65, rx: 4 },
+      { x: 52, y: 26, width: 90, height: 65, rx: 4 },
+    ],
     /*
       This interface is built around three modules and says so. It reads `modules.call.*` and
       `modules.transcribe.*` throughout, places both transcribe panels in `panels` below, puts a

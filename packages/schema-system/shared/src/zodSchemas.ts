@@ -536,6 +536,21 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     themeId: z.string().optional(),
     /** The themes this template is designed for, its default first. See `TemplateMeta.themeIds`. */
     themeIds: z.array(z.string()).optional(),
+    /** A sketch of the template's layout, drawn where templates are chosen. See `TemplateMeta.thumbnail`. */
+    thumbnail: z
+      .array(
+        z
+          .object({
+            x: z.number(),
+            y: z.number(),
+            width: z.number().nonnegative(),
+            height: z.number().nonnegative(),
+            rx: z.number().nonnegative().optional(),
+            fill: z.string().optional(),
+          })
+          .strict(),
+      )
+      .optional(),
     /** What a view can be handed. See `TemplateMeta.draws`. */
     draws: z
       .array(

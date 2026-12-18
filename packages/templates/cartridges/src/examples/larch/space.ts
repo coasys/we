@@ -51,6 +51,14 @@ export const larchSpace: TemplateSchema & { id: string } = {
     name: 'Larch House',
     description: 'A house that decides together.',
     icon: 'buildings',
+    // The bar, the house, and the question beside it.
+    thumbnail: [
+      { x: 8, y: 9, width: 134, height: 12, rx: 4 },
+      { x: 8, y: 26, width: 62, height: 65, rx: 4 },
+      { x: 76, y: 26, width: 66, height: 14, rx: 4 },
+      { x: 76, y: 45, width: 66, height: 10, rx: 4 },
+      { x: 76, y: 60, width: 40, height: 10, rx: 4 },
+    ],
     requires: {
       catalogs: { core: '^1' },
       contracts: { navigation: '^0.5', identity: '^0.5', 'space-settings': '^0.6' },

@@ -8,6 +8,7 @@ export type {
   SubjectType,
   ViewDraws,
   TemplateMeta,
+  TemplateThumbnailBox,
   PanelFrame,
   TemplatePanel,
   TemplateSchema,

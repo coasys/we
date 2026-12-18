@@ -47,6 +47,13 @@ export const slackwaterSpace: TemplateSchema & { id: string } = {
     name: 'Slackwater',
     description: 'A festival on an island, timed by its tide.',
     icon: 'waves',
+    // The line over the sea, the tide, and two columns.
+    thumbnail: [
+      { x: 8, y: 9, width: 134, height: 12, rx: 4 },
+      { x: 8, y: 26, width: 134, height: 22, rx: 4 },
+      { x: 8, y: 53, width: 64, height: 38, rx: 4 },
+      { x: 78, y: 53, width: 64, height: 38, rx: 4 },
+    ],
     requires: {
       catalogs: { core: '^1' },
       contracts: { navigation: '^0.5', identity: '^0.5', 'space-settings': '^0.6' },
