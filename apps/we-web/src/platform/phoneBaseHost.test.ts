@@ -247,6 +247,34 @@ describe('the phone host', () => {
     await expect(host.hosts!.add('nope')).rejects.toThrow('That isn’t an address');
   });
 
+  it('adds a host by its address as a host the key logs in to, and says in words why not', async () => {
+    const list = listOf();
+    const host = phoneBaseHost({ plugin: plugin(), hosts: list, nav: nav() });
+    const row = await host.hosted!.addByAddress('Host.Example:12000/team');
+    expect(row).toMatchObject({
+      id: 'https://host.example:12000/team',
+      kind: 'key-host',
+      label: 'host.example:12000/team',
+    });
+    await expect(host.hosted!.addByAddress('http://host.example')).rejects.toThrow(
+      'Use an address that starts with https://.',
+    );
+    await expect(host.hosted!.addByAddress('')).rejects.toThrow('Enter a host address.');
+    // The phone signs in with its key: no email and password flow here.
+    expect(host.hosted!.signIn).toBeUndefined();
+  });
+
+  it('reads the hosting index through the fetch it was given', async () => {
+    const host = phoneBaseHost({
+      plugin: plugin(),
+      hosts: listOf(),
+      nav: nav(),
+      index: 'https://index.test',
+      directory: { fetch: (async () => new Response('[]')) as never, timers: { setTimeout, clearTimeout } },
+    });
+    expect(await host.hosted!.directory()).toEqual({ state: 'listed', hosts: [] });
+  });
+
   it('imports nothing of AD4M Connect', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/platform/phoneBaseHost.ts'), 'utf8');
     expect(source).not.toMatch(/ad4m-connect|ad4mConnector|webBaseHost|CONNECT/);

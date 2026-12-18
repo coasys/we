@@ -52,6 +52,8 @@ contextBridge.exposeInMainWorld('electron', {
   // Start the executor over (a new port and credential) and reload the window.
   restartExecutor: () => ipcRenderer.invoke('executor-restart'),
   chooseFile: (options) => ipcRenderer.invoke('executor-choose-file', options),
+  // Writes the SMTP password to a fixed file in the account's data folder; resolves to its path.
+  saveHostingSmtpPassword: (password) => ipcRenderer.invoke('executor-save-smtp-password', password),
 
   /*
     The executor this app runs, as the app before a session reads it: starting, ready, or failed and

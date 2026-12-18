@@ -40,6 +40,7 @@ function servers(list: { address: string; name: string }[]): DesktopServers & { 
   return {
     chosen,
     list: async () => ({ servers: list, serving: null }),
+    add: async (server) => void list.push(server),
     choose: async (address) => void chosen.push(address),
   };
 }
@@ -147,9 +148,69 @@ describe('the desktop host', () => {
     });
     expect(await host.connections()).toEqual([
       THIS_COMPUTER_CONNECTION,
-      { id: 'server:https://one.example', kind: 'server', label: 'Test server', detail: 'https://one.example' },
-      { id: 'server:https://two.example', kind: 'server', label: 'https://two.example', detail: 'https://two.example' },
+      {
+        id: 'server:https://one.example',
+        kind: 'server',
+        label: 'Test server',
+        detail: 'https://one.example',
+        address: 'https://one.example',
+      },
+      {
+        id: 'server:https://two.example',
+        kind: 'server',
+        label: 'https://two.example',
+        detail: 'https://two.example',
+        address: 'https://two.example',
+      },
     ]);
+  });
+
+  it('adds a host by its address to the account as a server, and lists it', async () => {
+    const record = servers([]);
+    const host = desktopBaseHost({ readCustody, readAgent: unlocked, local, servers: record });
+    const row = await host.hosted!.addByAddress('Host.Example');
+    expect(row).toEqual({
+      id: 'server:https://host.example',
+      kind: 'server',
+      label: 'host.example',
+      detail: 'https://host.example',
+      address: 'https://host.example',
+    });
+    expect((await host.connections()).map((c) => c.id)).toEqual(['this-device', 'server:https://host.example']);
+    await expect(host.hosted!.addByAddress('http://host.example')).rejects.toThrow(
+      'Use an address that starts with https://.',
+    );
+  });
+
+  it('adds a host with a path under the origin the desktop server list stores', async () => {
+    const host = desktopBaseHost({ readCustody, readAgent: unlocked, local, servers: servers([]) });
+    const row = await host.hosted!.addByAddress('https://host.example/team');
+    expect(row.id).toBe('server:https://host.example');
+    expect((await host.connections()).map((c) => c.id)).toContain(row.id);
+  });
+
+  it('offers no address entry where the shell takes no server from the base app', () => {
+    expect(desktopBaseHost({ readCustody, readAgent: unlocked, local }).hosted).toBeUndefined();
+  });
+
+  it('reads the hosting index through its own fetch', async () => {
+    const fetched: string[] = [];
+    const host = desktopBaseHost({
+      readCustody,
+      readAgent: unlocked,
+      local,
+      servers: servers([]),
+      index: 'https://index.test',
+      directory: {
+        fetch: (async (url: string) => {
+          fetched.push(url);
+          return new Response('[]');
+        }) as never,
+        timers: { setTimeout, clearTimeout },
+      },
+    });
+    expect(await host.hosted!.directory()).toEqual({ state: 'listed', hosts: [] });
+    expect(fetched).toEqual(['https://index.test/hosts']);
   });
 
   /*

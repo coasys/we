@@ -1,7 +1,7 @@
 # Builds, deploys and releases
 
-WE depends on two ad4m packages: `@coasys/ad4m` (the SDK) and `@coasys/ad4m-connect` (the connection
-UI, which bundles its own copy of the SDK). This document explains which ad4m each WE build uses,
+WE depends on one ad4m package: `@coasys/ad4m` (the SDK; WE's own Coasys Connect page builds the
+client from it). This document explains which ad4m each WE build uses,
 where each build goes, and how a release is made.
 
 ## Two pipelines
@@ -37,7 +37,7 @@ is the confirmation.
 
 ## What the pin is
 
-The root `pnpm.overrides` entries for `@coasys/ad4m` and `@coasys/ad4m-connect`. Nothing else declares
+The root `pnpm.overrides` entry for `@coasys/ad4m`. Nothing else declares
 a version: workspace packages say `"*"`, and the override decides what every one of them installs.
 The pin is one of two kinds:
 
@@ -101,18 +101,18 @@ against — the kind of pin, and its commit. The page logs the same line to the 
 ad4m's build calls the same scripts a person does (`pnpm build:web`, `build:electron`, the Capacitor
 sync and Gradle). Everything it supplies comes through the environment:
 
-| Variable                                             | What it replaces                                                                                                            |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `AD4M_EXECUTOR`                                      | The executor: packaged into the desktop app, and run by the live tests                                                      |
-| `AD4M_CUSTODY`                                       | A prebuilt `ad4m-custody` for the desktop app, in place of building the pinned commit's                                     |
-| `AD4M_CHECKOUT`                                      | Build the custody crates from this ad4m checkout (desktop, and Android's `ad4m-phone-custody`)                              |
-| `CARGO_TARGET_DIR`                                   | Where those crates are compiled                                                                                             |
-| `WE_SEED`                                            | Which deployment is built (`seeds/coasys.seed.json` for the Coasys apps)                                                    |
-| `WE_NETWORK`                                         | `development` (unset too), `staging` or `production`: the one network the build belongs to, which names the app (see below) |
-| `WE_DEV_FEATURES`                                    | `true` compiles in developer features                                                                                       |
-| `WE_RELEASE_*`, `WE_VERSION_CODE`, `WE_VERSION_NAME` | The Android release's signing key and version ([we-mobile](../../apps/we-mobile/README.md#build))                           |
+| Variable                                             | What it replaces                                                                                                                                        |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AD4M_EXECUTOR`                                      | The executor: packaged into the desktop app, and run by the live tests                                                                                  |
+| `AD4M_CUSTODY`                                       | A prebuilt `ad4m-custody` for the desktop app, in place of building the pinned commit's                                                                 |
+| `AD4M_CHECKOUT`                                      | Build the custody crates from this ad4m checkout (desktop, and Android's `ad4m-phone-custody`)                                                          |
+| `CARGO_TARGET_DIR`                                   | Where those crates are compiled                                                                                                                         |
+| `WE_SEED`                                            | Which deployment is built (`seeds/coasys.seed.json` for the Coasys apps)                                                                                |
+| `WE_NETWORK`                                         | `development` (unset too), `staging` or `production`: the one network the build belongs to, which names the app and picks the hosting index (see below) |
+| `WE_DEV_FEATURES`                                    | `true` compiles in developer features                                                                                                                   |
+| `WE_RELEASE_*`, `WE_VERSION_CODE`, `WE_VERSION_NAME` | The Android release's signing key and version ([we-mobile](../../apps/we-mobile/README.md#build))                                                       |
 
-`WE_NETWORK` is the one input for the app's identity, and ad4m's `scripts/build-we.sh` sets it from the
+`WE_NETWORK` is the one input for the app's identity and for the hosting index, and ad4m's `scripts/build-we.sh` sets it from the
 network of the seed its executor compiles in, so the app and its executor cannot disagree. A production app
 keeps the seed's names; a staging app is another app on the same machine: product name + " Staging",
 application id + `.staging` (Electron `appId`, Tauri identifier, Android `applicationId`),
@@ -129,7 +129,14 @@ networks share no data folder, custody folder or secret-store item; they run the
 services (ports, the OS keychain itself) side by side. There is no switch in the app: a build uses the identity store of its network and
 refuses the other's (ad4m `runtime_service::Network`).
 
-Its `link:` overrides for `@coasys/ad4m` and `@coasys/ad4m-connect` change what the lockfile must
+Each network also has its own hosting index, which the seed names (`hostingIndex`). The Coasys app's are
+`https://hosting.coasys.app` (production), `https://hosting-staging.coasys.app` (staging) and
+`https://hosting-dev.coasys.app` (development).
+`scripts/seed.cjs` (`networkOf`) is the one reader of `WE_NETWORK`, and `__WE_NETWORK__` (`buildNetwork` in
+`scripts/seed-vite.mjs`) hands its value to the client, which picks the index
+(`packages/app-shell/src/shared/hosting/network.ts`).
+
+Its `link:` override for `@coasys/ad4m` changes what the lockfile must
 record, so its install is not a frozen one.
 
 ## Which server each deploy can be used with
@@ -297,9 +304,7 @@ The bot runs it with `--if-newer` (a target it cannot move to yet ends the run q
 
 It refuses:
 
-- a target not published for **both** packages: a snapshot not there yet, or a version published for
-  one and not the other, or for both from different commits. The app's client is the SDK inside
-  ad4m-connect, so an SDK from one commit and a connect from another is a combination nobody tested.
+- a target that is not published: a snapshot not there yet, or a version npm does not list.
 - a target older than the current pin, unless given `--allow-older`: one whose commit adds nothing to
   the pin's, or a version published before the pinned one. The second catches a version from another
   branch, which carries a few commits of its own and so looks newer by commit however old it is.
@@ -434,7 +439,6 @@ seed. Nothing checks that build against the pin; the command says so each time i
 | A PR needing an ad4m change pins its snapshot | The preview, CI and the live tests then all test the change the PR needs, through the ordinary build. There is no paired build, no description block, and no from-source workflow to keep. |
 | The merge gate reads the pin                  | Whether a PR waits on ad4m can be asked of GitHub — is the pinned commit on ad4m `dev` yet — rather than of the author. A branch in another repo still never decides what WE builds.       |
 | The pin cannot move backwards                 | A PR started on an older ad4m would otherwise quietly undo ad4m changes `dev` already has.                                                                                                 |
-| Core and connect from one commit              | The app's client comes from ad4m-connect's bundled SDK. A connect from another commit leaves the running client different from the SDK WE typechecks against.                              |
 | Integrity in the lockfile                     | pnpm records none for a tarball URL. Without it, changed bytes at the same URL would install silently.                                                                                     |
 | Bump through a PR                             | CI and a preview check every new ad4m before it reaches `dev`.                                                                                                                             |
 | Check capabilities with a script              | WE's declaration of what ad4m can do goes stale silently. One command at each bump catches that, and shows new capabilities too.                                                           |

@@ -13,7 +13,7 @@ import { answerFileHolds } from '@we/design-utils';
 import { solidReactivity } from '@we/reactivity-solid';
 import { onCleanup, type ParentProps } from 'solid-js';
 
-import { credential } from '../credential';
+import { credential, smtpCredential } from '../credential';
 import { firstScreen } from '../firstScreen';
 import { startAppBridge } from '../services/appBridge';
 import { layoutHost, spaceHost } from '../stores/hostState';
@@ -31,6 +31,7 @@ export function BootController(props: ParentProps) {
     toasts: toastService,
     firstScreen,
     credential,
+    smtpCredential,
     liveTemplates: solidLiveTemplates,
     layoutHost,
     spaceHost,

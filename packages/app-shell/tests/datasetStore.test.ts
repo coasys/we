@@ -7,7 +7,7 @@
 import type { DatasetChangeHandlers, DatasetRef } from '@we/backend-shared';
 import { registerEntity } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { provideSeed } from '../src/shared/seedRegistry';
@@ -78,7 +78,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
   const toasts: string[] = [];
 
-  function mount(b: ReturnType<typeof backend>): DatasetStore {
+  function mount(
+    b: ReturnType<typeof backend>,
+    creditRefusal: (error: unknown, key: string, retry: () => void | Promise<void>) => boolean = () => false,
+  ): DatasetStore {
     let store!: DatasetStore;
     const [bootState] = reactivity.signal<BootState>('ready');
     disposers.push(
@@ -95,6 +98,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             me: () => undefined,
             ownDids: () => [],
             ephemeralPort: () => null,
+            creditRefusal,
           },
         }));
       }),
@@ -315,5 +319,73 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(await store.updateAgentSettings({ datasetOrder: ['b'] })).toBe(false);
     expect(store.agentSettings()?.datasetOrder).toEqual(['a', 'b']);
     expect(toasts).toEqual(['That setting could not be saved']);
+  });
+
+  describe('on a host that refuses for credits', () => {
+    const refusal = () => new Error('Insufficient compute credits');
+
+    /** What `hostedAccount.refused` does: stay quiet for the refusal, keep one retry per key. */
+    function holding() {
+      const kept = new Map<string, () => void | Promise<void>>();
+      return {
+        kept,
+        refused: (error: unknown, key: string, retry: () => void | Promise<void>) => {
+          if (!(error instanceof Error) || !error.message.includes('Insufficient compute credits')) return false;
+          kept.set(key, retry);
+          return true;
+        },
+      };
+    }
+
+    it('says nothing of its own about the root, the personal space or the test space, and makes them once the gate is down', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      // The root's settings record, as a backend registers the model: made, then read back.
+      registerEntity('AgentSettings', {
+        create: async () => ({}),
+        findOne: async () => ({ datasetOrder: [] }),
+      } as never);
+      const b = backend([]);
+      // A new personal space gets the space schema installed, which the shared fake does not offer.
+      Object.assign(b.schemas, { installSpace: async () => {} });
+      let charged = true;
+      const create = b.lifecycle.create;
+      b.lifecycle.create = async (name: string) => {
+        if (charged) throw refusal();
+        return create(name);
+      };
+      const held = holding();
+      const store = mount(b, held.refused);
+
+      await store.initSystemDatasets();
+
+      expect(error).not.toHaveBeenCalled();
+      expect(toasts).toEqual([]);
+      expect(store.rootDataset()).toBeNull();
+      // Three refusals, one retry: they are the same work.
+      expect([...held.kept.keys()]).toEqual(['dataset:system']);
+
+      charged = false;
+      await held.kept.get('dataset:system')!();
+      expect(await store.whenPersonalDataset()).toMatchObject({ name: 'we-personal' });
+      expect(store.rootDataset()?.name).toBe('we-root');
+      expect(store.personalDataset()?.name).toBe('we-personal');
+      expect(store.testDataset()?.name).toBe('we-test');
+      expect(error).not.toHaveBeenCalled();
+    });
+
+    it('still logs a failure that is not a credit refusal', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const b = backend([]);
+      b.lifecycle.create = async () => {
+        throw new Error('disk full');
+      };
+      const held = holding();
+      const store = mount(b, held.refused);
+
+      await store.initSystemDatasets();
+
+      expect(error).toHaveBeenCalled();
+      expect(held.kept.size).toBe(0);
+    });
   });
 });
