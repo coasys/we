@@ -111,7 +111,7 @@ them:
    policy, roles and grants, which roles fill an app's slots, and set the dataset up for apps. A dataset with no versions is governed
    by it.
 2. Take the versions oldest first, by `createdAt`, then by id.
-3. Read each leniently ([A valid policy](format.md#a-valid-policy)). A version that is not a policy
+3. Read each, closing what is not well formed ([A valid policy](format.md#a-valid-policy)). A version that is not a policy
    is skipped.
 4. A version comes into force only if **the policy in force when it was written** allowed its author
    `Policy.edit`, judged with the roles its author **held when it was written**. A version is never

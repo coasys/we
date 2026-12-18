@@ -1,9 +1,9 @@
 /**
- * The four kinds of card on the Examples shelves, and the stage a composition is shown on.
+ * The five kinds of card on the Examples shelves, and the stage a composition is shown on.
  *
  * A composition is shown by its pictures where it has them and drawn in its first theme where it
  * does not; a theme is drawn in itself; a part is drawn live from its template and the example rows
- * kept with it; a kind of record is its fields.
+ * kept with it; a community pack is what it holds; a kind of record is its fields.
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
@@ -16,11 +16,23 @@ const text = (children: SchemaNode['children'], props: Record<string, SchemaProp
   children,
 });
 
+/** Ask which spaces a community pack goes into. */
+export const addPack = (id: string) => ({ $invoke: 'weApp.bundles.openSetUp', args: [{ $: id }] });
+
 /** Open a composition's page, on a theme of it where one is named. */
 export const openExample = (id: string, theme?: string) => ({
   $invoke: 'navigation.navigate',
   args: ['~/examples/composition', { $: `{ query: { id: ${id}${theme ? `, theme: ${theme}` : ''} } }` }],
 });
+
+/** Open a part's own page. The parts are named by their id on the shelf, a module's and an example's alike. */
+export const openPart = (id: string) => ({
+  $invoke: 'navigation.navigate',
+  args: ['~/examples/part', { $: `{ query: { id: ${id} } }` }],
+});
+
+/** What a drawing with nothing to draw says: it reads records, and the library is in no space. */
+export const EMPTY_PART = 'Drawn from the records of the space it is placed in.';
 
 /** The card every shelf shares: a surface that lifts under the pointer and opens what it shows. */
 function card(onClick: SchemaProp, children: SchemaNode[], props: Record<string, SchemaProp> = {}): SchemaNode {
@@ -219,39 +231,85 @@ export function themeCard(t = 'theme'): SchemaNode {
   ]);
 }
 
-/** A part drawn live, from its template and the rows kept with it, in the theme of its example. */
-export function partCard(p = 'part'): SchemaNode {
-  return card(openExample(`${p}.exampleId`), [
+/** A part drawn live on its card: laid out at a page's width, cut to what it draws, and scaled down. */
+const partPicture = (p: string): SchemaNode => ({
+  type: 'Column',
+  props: {
+    aspectRatio: '4 / 3',
+    bg: 'surface-sunken',
+    borderBottom: '1px solid border',
+    overflow: 'hidden',
+    ax: 'center',
+    ay: 'center',
+    p: '500',
+    position: 'relative',
+  },
+  children: [
     {
       type: 'Column',
+      theme: { $: `${p}.theme` },
       props: {
-        aspectRatio: '4 / 3',
-        bg: 'surface-sunken',
-        borderBottom: '1px solid border',
+        width: '100%',
+        maxHeight: '100%',
+        bg: 'page',
+        r: '300',
         overflow: 'hidden',
-        ax: 'center',
-        ay: 'center',
-        p: '500',
-        position: 'relative',
+        shadow: 'lg',
+        pointerEvents: 'none',
+        // A part draws to its own edge; the page it goes on has a margin, so the picture does too.
+        p: '12px',
+        transition: 'transform 300',
       },
       children: [
         {
-          type: 'Column',
-          theme: { $: `${p}.theme` },
+          type: 'TemplateRecordPreview',
           props: {
-            width: '100%',
-            maxHeight: '100%',
-            bg: 'page',
-            r: '300',
-            overflow: 'hidden',
-            shadow: 'lg',
-            pointerEvents: 'none',
-            transition: 'transform 300',
+            schema: { $: `${p}.schema` },
+            people: { $: `${p}.people` },
+            space: { $: `${p}.from` },
+            maxHeight: 130,
+            fitContent: true,
+            samplesOnly: true,
+            empty: EMPTY_PART,
           },
-          children: [{ type: 'TemplateRecordPreview', props: { schema: { $: `${p}.schema` }, maxHeight: 150 } }],
         },
       ],
     },
+  ],
+});
+
+/**
+ * A part on its shelf, opening its own page. An example's part says which example it is from; a
+ * module's says which module it uses, since a space needs that module on to draw it.
+ */
+export function partCard(p = 'part'): SchemaNode {
+  return {
+    type: '$if',
+    props: { condition: { $: `${p}.module` }, then: modulePartCard(p), else: examplePartCard(p) },
+  };
+}
+
+function modulePartCard(p: string): SchemaNode {
+  return card(openPart(`${p}.id`), [
+    partPicture(p),
+    body([
+      text([{ $: `${p}.name` }], { fontWeight: 'medium', truncate: true }),
+      text([{ $: `${p}.description` }], { fontSize: '200', color: 'text-muted', lines: 2 }),
+      {
+        type: 'Row',
+        props: { gap: '200', ay: 'center', mt: '100', minWidth: '0' },
+        children: [
+          { type: 'we-icon', props: { name: { $: `${p}.module.icon` }, size: 'sm', color: 'text-faint' } },
+          text([{ $: `'Uses ' + ${p}.module.name` }], { variant: 'footnote', color: 'text-muted', truncate: true }),
+        ],
+      },
+    ]),
+  ]);
+}
+
+function examplePartCard(p: string): SchemaNode {
+  return card(openPart(`${p}.id`), [
+    partPicture(p),
     body([
       text([{ $: `${p}.name` }], { fontWeight: 'medium', truncate: true }),
       text([{ $: `${p}.description` }], { fontSize: '200', color: 'text-muted', lines: 2 }),
@@ -369,4 +427,111 @@ export function kindCard(k = 'kind'): SchemaNode {
       }),
     ]),
   ]);
+}
+
+/**
+ * A community pack: its reactions, parts and roles by name, its way to decide as numbered steps with
+ * what each takes, and the button that asks which spaces it goes into.
+ */
+export function packCard(k = 'pack'): SchemaNode {
+  const line = (mark: SchemaNode, entry: string, detail: string): SchemaNode => ({
+    type: 'Row',
+    props: { gap: '300', ay: 'start' },
+    children: [
+      {
+        type: 'Column',
+        props: { width: '20px', height: '20px', ax: 'center', ay: 'center', flexShrink: 0 },
+        children: [mark],
+      },
+      {
+        type: 'Column',
+        props: { gap: '0', minWidth: '0' },
+        children: [
+          text([{ $: `${entry}.name` }], { fontSize: '200' }),
+          {
+            type: '$if',
+            props: {
+              condition: { $: detail },
+              then: text([{ $: detail }], { fontSize: '100', color: 'text-muted' }),
+            },
+          },
+        ],
+      },
+    ],
+  });
+  return {
+    type: 'Column',
+    props: { bg: 'surface', border: '1px solid border', r: '600', p: '500', gap: '400', height: '100%' },
+    children: [
+      {
+        type: 'Row',
+        props: { gap: '300', ay: 'center' },
+        children: [
+          {
+            type: 'Column',
+            props: {
+              bg: 'accent-soft',
+              color: 'accent-text',
+              width: '36px',
+              height: '36px',
+              r: '400',
+              ax: 'center',
+              ay: 'center',
+              flexShrink: 0,
+            },
+            children: [{ type: 'we-icon', props: { name: { $: `${k}.icon` } } }],
+          },
+          text([{ $: `${k}.name` }], { tag: 'h3', fontWeight: 'medium' }),
+        ],
+      },
+      text([{ $: `${k}.description` }], { fontSize: '200', color: 'text-muted' }),
+      {
+        type: 'Column',
+        props: { gap: '300', flex: '1' },
+        children: [
+          {
+            type: '$each',
+            props: { items: { $: `${k}.lines` }, as: 'line' },
+            children: [
+              line({ type: 'we-icon', props: { name: { $: 'line.icon' }, size: 'sm' } }, 'line', 'line.detail'),
+            ],
+          },
+          {
+            type: '$each',
+            props: { items: { $: `${k}.steps` }, as: 'step' },
+            children: [
+              line(
+                text([{ $: 'index + 1' }], {
+                  fontSize: '100',
+                  color: 'text-muted',
+                  fontVariantNumeric: 'tabular-nums',
+                }),
+                'step',
+                'step.detail',
+              ),
+            ],
+          },
+          {
+            type: '$if',
+            props: {
+              condition: { $: `${k}.otherwise` },
+              then: text([{ $: `'Or: ' + ${k}.otherwise` }], { fontSize: '100', color: 'text-muted', pl: '32px' }),
+            },
+          },
+        ],
+      },
+      {
+        type: '$if',
+        props: {
+          condition: { $: `${k}.cannot` },
+          then: text([{ $: `${k}.cannot` }], { fontSize: '100', color: 'text-muted' }),
+          else: {
+            type: 'we-button',
+            props: { variant: 'soft', size: 'sm', onClick: addPack(`${k}.id`) },
+            children: [{ type: 'we-icon', props: { name: 'plus', slot: 'start' } }, 'Add to a space'],
+          },
+        },
+      },
+    ],
+  };
 }

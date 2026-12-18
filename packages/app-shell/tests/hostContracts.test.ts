@@ -123,4 +123,14 @@ describe('a read status for every state member', () => {
     // The flag itself is not in the bag, under any name.
     expect(bag.recordTypes).not.toHaveProperty('entitiesLoaded');
   });
+
+  it('reads the status a store keeps, so a failed read says so', () => {
+    const failed = { state: 'error', why: 'node unreachable' };
+    const bag = buildTemplateBag(
+      { workflowStore: { list: () => [], details: () => ({}), listRead: () => failed, listLoaded: () => true } },
+      { grants: CHROME_TIER },
+    ) as Record<string, Record<string, unknown>>;
+    expect(bag.workflows.listStatus).toEqual(failed);
+    expect(bag.workflows.detailsStatus).toEqual(failed);
+  });
 });

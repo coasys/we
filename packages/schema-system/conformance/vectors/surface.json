@@ -1233,7 +1233,11 @@
       "group": "space-admin",
       "kind": "state"
     },
-    "spaceStore.starterChoices": {
+    "spaceStore.socialDna": {
+      "group": "space-admin",
+      "kind": "state"
+    },
+    "spaceStore.defaultSocialDna": {
       "group": "space-admin",
       "kind": "state"
     },
@@ -1281,6 +1285,12 @@
       "group": "space-admin",
       "kind": "action"
     },
+    "spaceStore.missingFromKit": {
+      "wiring": true
+    },
+    "spaceStore.addKit": {
+      "wiring": true
+    },
     "spaceStore.removeSpace": {
       "group": "space-admin",
       "kind": "action",
@@ -1306,6 +1316,12 @@
       "wiring": true
     },
     "spaceStore.reorderViews": {
+      "wiring": true
+    },
+    "spaceStore.enableModules": {
+      "wiring": true
+    },
+    "spaceStore.setSpaceLook": {
       "wiring": true
     },
     "spaceStore.installedModules": {
@@ -1597,6 +1613,9 @@
     "shapeStore.defineModel": {
       "wiring": true
     },
+    "shapeStore.extendModel": {
+      "wiring": true
+    },
     "shapeStore.deleteRecordType": {
       "group": "space-settings",
       "kind": "action",
@@ -1686,6 +1705,14 @@
     },
     "recordStore.canvasHistory": {
       "wiring": true
+    },
+    "recordStore.linkToSpaceCanvas": {
+      "group": "content",
+      "kind": "action"
+    },
+    "recordStore.linkCallToSpaceCanvas": {
+      "group": "content",
+      "kind": "action"
     },
     "recordStore.anchorOnCanvas": {
       "group": "content",
@@ -1896,6 +1923,9 @@
       "kind": "action"
     },
     "themeStore.writeLibraryTheme": {
+      "wiring": true
+    },
+    "themeStore.copyThemeToSpace": {
       "wiring": true
     },
     "themeStore.installToSpace": {
@@ -2231,6 +2261,10 @@
       "wiring": true
     },
     "shellStore.createSpaceOpen": {
+      "group": "space-admin",
+      "kind": "state"
+    },
+    "shellStore.createSpaceDna": {
       "group": "space-admin",
       "kind": "state"
     },
@@ -2771,6 +2805,60 @@
       "kind": "action",
       "ambient": true
     },
+    "bundleStore.installTo": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.setInstallTo": {
+      "group": "library",
+      "kind": "action",
+      "ambient": true
+    },
+    "bundleStore.makeLook": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.setMakeLook": {
+      "group": "library",
+      "kind": "action",
+      "ambient": true
+    },
+    "bundleStore.kitAdds": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.addKit": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.setAddKit": {
+      "group": "library",
+      "kind": "action",
+      "ambient": true
+    },
+    "bundleStore.pickerBringsLook": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.useTemplateInSpace": {
+      "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.useThemeInSpace": {
+      "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.setUpNewSpace": {
+      "wiring": true
+    },
+    "bundleStore.socialDnaHere": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.addHere": {
+      "group": "library",
+      "kind": "action"
+    },
     "bundleStore.openSetUp": {
       "group": "library",
       "kind": "action",
@@ -2813,6 +2901,17 @@
     "bundleStore.exampleDetails": {
       "group": "library",
       "kind": "state"
+    },
+    "bundleStore.moduleParts": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.packs": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.addPack": {
+      "wiring": true
     },
     "bundleStore.installExample": {
       "group": "library",
@@ -2906,6 +3005,44 @@
       "group": "view-state",
       "kind": "action",
       "ambient": true
+    },
+    "clockStore.setView": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "clockStore.zoomView": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "clockStore.panView": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "inboxStore.available": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "inboxStore.loaded": {
+      "wiring": true
+    },
+    "inboxStore.items": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "inboxStore.unread": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "inboxStore.markSeen": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "inboxStore.openItem": {
+      "group": "chrome-only",
+      "kind": "action"
     },
     "identityStore.available": {
       "wiring": true
@@ -3382,6 +3519,9 @@
       "group": "content",
       "kind": "state"
     },
+    "workflowStore.listRead": {
+      "wiring": true
+    },
     "workflowStore.listLoaded": {
       "wiring": true
     },
@@ -3659,6 +3799,9 @@
     "assistantStore.pointingFound": {
       "wiring": true
     },
+    "assistantStore.providePageReader": {
+      "wiring": true
+    },
     "assistantStore.dismissPointing": {
       "wiring": true
     },
@@ -3755,7 +3898,20 @@
         "closePanel"
       ],
       "shellStore": ["scrollToId"],
-      "clockStore": ["clocks", "play", "pause", "toggle", "seek", "seekProgress", "setSpeed", "setLoop", "configure"],
+      "clockStore": [
+        "clocks",
+        "play",
+        "pause",
+        "toggle",
+        "seek",
+        "seekProgress",
+        "setSpeed",
+        "setLoop",
+        "configure",
+        "setView",
+        "zoomView",
+        "panView"
+      ],
       "spaceStore": ["reactionOrders", "holdReactionOrder"]
     },
     "session": {
@@ -4053,6 +4209,10 @@
       "group": "content",
       "chosen": []
     },
+    "core.reviseRecord": {
+      "group": "content",
+      "chosen": ["any"]
+    },
     "core.setAgentMuted": {
       "group": "space-settings",
       "chosen": [],
@@ -4094,6 +4254,10 @@
       "chosen": []
     },
     "core.setSlotView": {
+      "group": "space-settings",
+      "chosen": []
+    },
+    "core.setSpaceCalendar": {
       "group": "space-settings",
       "chosen": []
     },

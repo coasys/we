@@ -145,9 +145,9 @@ express "James says Sarah owns this and Alice disagrees".
    person, deliberately, occasionally?** → reify. A declared relation is one link; a `Relationship`
    is an expression plus six or seven. Irrelevant at hand-drawn volume, ruinous at
    every-message-links-to-its-author volume.
-5. **Both directions matter equally and neither end owns the other?** → reify. WE's declared
-   relations are one-directional — the manifest emits no `reverseOf` and the query IR only walks
-   forward — so a symmetric relation declared on one side is a lie about which side is which.
+5. **Both directions matter equally and neither end owns the other?** → reify. A declared relation
+   has one owning end. The other end can read it back (`reverseOf`) but never write it, so a symmetric
+   relation declared on one side is a lie about which side is which.
 
 ## Promotion, and its cost
 

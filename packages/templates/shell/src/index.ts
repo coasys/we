@@ -14,6 +14,7 @@ export { destructivePrompt } from './DestructivePrompt.schema';
 export { joinPrompt } from './JoinPrompt.schema';
 export { leavePrompt } from './LeavePrompt.schema';
 export { bundlePrompt } from './BundlePrompt.schema';
+export { inboxTemplate } from './Inbox.schema';
 export { installPrompt } from './InstallPrompt.schema';
 export { namePrompt } from './NamePrompt.schema';
 export { landingPageTemplate } from './about';

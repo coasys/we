@@ -87,9 +87,13 @@ vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
       await page.keyboard.press('Tab');
       const at = await focused();
       if (!at) break;
-      assert.equal(at.scrolled, 0, `focusing "${at.name}" scrolled a box`);
       assert.equal(at.ring, 'solid', `"${at.name}" shows that it has focus`);
-      await until(focused, (now) => now?.inView, { timeout: 10_000, what: `"${at.name}" in view` });
+      // Both waited for: the browser may scroll a box to the card, which the graph takes back a frame
+      // later, when the scroll event reaches it.
+      await until(focused, (now) => now?.inView && now.scrolled === 0, {
+        timeout: 10_000,
+        what: `"${at.name}" in view, with no box left scrolled`,
+      });
       reached.push(at.name);
     }
     for (const name of names) {

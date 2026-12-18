@@ -44,6 +44,7 @@ const zTypeStyle = z
     letterSpacing: z.string().optional(),
     lineHeight: z.string().optional(),
     textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
+    stretch: z.string().optional(),
     color: z.string().optional(),
   })
   .strict();
@@ -126,6 +127,7 @@ const themeParameterShape = {
           src: z.string(),
           weight: z.string().optional(),
           style: z.enum(['normal', 'italic']).optional(),
+          stretch: z.string().optional(),
           unicodeRange: z.string().optional(),
         })
         .strict(),
@@ -643,6 +645,8 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     settings: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
     /** Whether an app offers the space's assistant. See `TemplateMeta.offersAssistant`. */
     offersAssistant: z.boolean().optional(),
+    /** Whether an app has an inbox across the person's spaces. See `TemplateMeta.offersInbox`. */
+    offersInbox: z.boolean().optional(),
     /**
      * The panels this interface has, and where each starts. See `TemplatePanel`.
      *

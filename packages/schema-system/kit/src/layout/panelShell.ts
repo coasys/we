@@ -84,7 +84,8 @@ function named(
  */
 export function panelHeader(opts: PanelHeaderOptions): SchemaNode {
   // `flex: '1'` on the name so an `aside` sits at the right-hand edge rather than beside the word.
-  const title = named(PANEL_TITLE_PROPS, opts.title, opts.help);
+  // One line, ellipsed where it cannot fit: a panel's name that wraps goes one letter per line in a narrow panel.
+  const title = named({ ...PANEL_TITLE_PROPS, truncate: true }, opts.title, opts.help);
 
   return {
     type: 'Row',

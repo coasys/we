@@ -23,7 +23,7 @@ Available data models for $query and store data:
 
 A `json` field holds a structured value — a list or an object, read and written as one, never as
 text to parse — and is not a queryable value. The space settings among them (`Space.enabledViews`,
-`Space.moduleSettings`, …) are read through the spaceStore members that resolve them. `TextBlock.marks` is the
+`Space.moduleSettings`, …) are read through the members that resolve them (`navigation.viewNav`, `spaceSettings.myModuleSettings`). `TextBlock.marks` is the
 one worth knowing: it holds inline structure over `text` as standoff annotations — a list of
 `{ start, end, type, ...data }` ranges, offsets in Unicode **code points** — with types `strong`,
 `em`, `underline`, `strike`, `code`, `link` (`href`), `nodeLink` and `mention` (`did`). A block
@@ -340,6 +340,7 @@ Space extends WeNode:
   - enabledModules: json [we://enabled_modules]
   - enabledViews: json [we://enabled_views]
   - slotViews: json [we://slot_views]
+  - calendars: json [we://calendars]
   - placedViews: json [we://placed_views]
   - extractionTargets: json [we://extraction_targets]
   - autoInterpret: boolean = true [we://auto_interpret]
@@ -527,13 +528,13 @@ person. onSuccess reads what it returns as result. A refusal reaches onRefused w
 (said for the person) and result.why (notFound, not-permitted, a check the operation names, …), and
 the person is told in a toast either way.
 
-An operation that writes is a write for the rule above: it runs only when somebody asked for it.
+An operation that writes runs only when somebody asked for it: from a handler, never on load.
 One that deletes or takes records out of a relation is confirmed by the host first, as
 record.delete is — do not put a confirmation of your own in front of it. A template reaches an
 operation only where it could make the same writes one at a time. One that writes a record of a
 type chosen when it is called (any record type, any block type) is judged on each call by the
 record it is handed: the same call may delete a post and be refused a task state, failing with
-result.code notGranted.
+result.why notGranted.
 
 To show what an operation would write while somebody is still choosing (a colour under the
 pointer, a value while a slider moves), PREVIEW it: the same call with { "preview": "<key>" } as
@@ -704,9 +705,9 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: adds to CollectionBlock.children; creates a Placement; deletes duplicates of a Placement; edits a Placement (may write many records in one call)
 
-- ops.core.placeCards — Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed.
-  Params: canvas: string (required) — The canvas.; cards: list (required) — Each { node, nodeType, x, y }: the record, its entity, and where it now sits.
-  Returns: nothing
+- ops.core.placeCards — Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed. With onlyNew a card already placed is left alone. Answers { added }: how many cards had no placement and were given one.
+  Params: canvas: string (required) — The canvas.; cards: list (required) — Each { node, nodeType, x, y }: the record, its entity, and where it now sits.; onlyNew: boolean — Leave a card the canvas already draws where it is, rather than moving it: add the missing ones.
+  Returns: a value, read in onSuccess as result
   Writes: adds to CollectionBlock.children; creates a Placement; deletes duplicates of a Placement; edits a Placement (may write many records in one call)
 
 - ops.core.placeView — Put a view in the space’s Space list at a position, or move it there if it is already listed — for every member. Without a position it goes last.
@@ -774,13 +775,18 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: edits a Relationship
 
+- ops.core.reviseRecord — Change one record of any type as `editRecord` does, and make the records filled in with it: a picture swapped for a new one, a lesson added to a course.
+  Params: entity: string (required) — Its entity.; id: string (required) — The record.; fields: object (required) — The fields to write, as `editRecord` takes them.; relations: list — The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }.
+  Returns: nothing
+  Writes: adds to any relation of any record type; creates any record type; edits any record type (may write many records in one call)
+
 - ops.core.setAgentMuted — Mute an account for the invoker everywhere, or unmute it: one record per account while muted, none after.
   Params: did: string (required) — The account.; muted: boolean (required) — The state wanted.; description: string — Why, for the invoker’s own list.
   Returns: nothing
   Writes: creates a MutedAgent; deletes a MutedAgent (may write many records in one call, destructive)
 
-- ops.core.setCollectionInterpretation — Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.
-  Params: collection: string (required) — The collection.; autoExtract: boolean — Interpreted as it grows, or not; absent leaves it.; entity: string — A model to add or remove; absent leaves the list.; on: boolean — Whether the model is wanted.; fallback: list — What the collection looks for while it holds no list of its own.
+- ops.core.setCollectionInterpretation — Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model, or several at once, in or out of what it looks for. The space’s own collection only whoever administers the space may change.
+  Params: collection: string (required) — The collection.; autoExtract: boolean — Interpreted as it grows, or not; absent leaves it.; entity: string — A model to add or remove; absent leaves the list.; entities: list — Several models to add or remove in one write, as `on` says; absent leaves the list.; on: boolean — Whether the model, or each of the models, is wanted.; fallback: list — What the collection looks for while it holds no list of its own.
   Returns: nothing
   Writes: edits a CollectionBlock
 
@@ -821,6 +827,11 @@ An app installed at runtime brings its own, which this list does not show.
 
 - ops.core.setSlotView — Choose the view a view slot shows in this space when a reader has chosen none, for every member; an empty view goes back to the template’s own.
   Params: space: string (required) — The space record’s id.; slot: string (required) — The slot’s id, or `<slot>:<Entity>[:<kind>]` for a slot that takes any record.; view: string (required) — The view’s id; empty clears the choice.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
+
+- ops.core.setSpaceCalendar — Keep a calendar in this space under its id, replacing the one kept there; no calendar removes it. Templates read the space’s calendars as spaceSettings.currentSpace.calendars.
+  Params: space: string (required) — The space record’s id.; id: string (required) — The calendar’s id: what a template names it by.; calendar: object — The calendar document (format, id, name, epoch, units, …). Absent: remove the calendar kept under id.
   Returns: a value, read in onSuccess as result
   Writes: edits a Space
 
@@ -985,7 +996,7 @@ const space = await Space.create(perspective, {
   uuid: crypto.randomUUID(),
   name: 'My Space',
   description: 'A description',
-  visibility: 'public',
+  discovery: 'listed',
 });
 ```
 
@@ -1021,12 +1032,12 @@ await space.delete();
 
 **HasMany relations**
 ```ts
-await space.addLocations(locationBlock);     // add<RelationName>(instance)
-const locs = await space.getLocations();     // get<RelationName>()
-await space.removeLocations(locationBlock);  // remove<RelationName>(instance)
+await space.addTaskStates(taskState);        // add<RelationName>(instance or id)
+await space.removeTaskStates(taskState);     // remove<RelationName>(instance or id)
+await space.setTaskStates([first, second]);  // set<RelationName>(list) — replaces the whole relation
 ```
 
-Accessor names derive from the `@HasMany` property name: e.g. `locations` → `addLocations` / `getLocations` / `removeLocations`.
+Accessor names derive from the to-many relation's name in the manifest, for the relations its `methodRelations` lists: e.g. `taskStates` → `addTaskStates` / `removeTaskStates` / `setTaskStates`. There is no `get` accessor: the property holds the ids, and `include` (below) loads the records.
 
 **Anti-pattern — do not use:**
 ```ts
@@ -1044,7 +1055,7 @@ const space = await Space.create(perspective, { uuid: crypto.randomUUID(), name:
 
 ### Include / Projection Patterns
 
-Relations declared with `@HasMany` or `@HasOne` can be eagerly loaded or counted
+Relations declared in an entity's manifest can be eagerly loaded or counted
 in the same query using the `include` option on `findAll` / `findOne`.
 
 **Eager-load a relation (full instances)**
@@ -1096,7 +1107,7 @@ include: {
     from: 'signals',
     where: {
       signalTypeId: { $: "find(local.signalTypes, { slug: 'like' }).id" },
-      author: { $: 'me.did' },
+      author: { $: 'identity.ownDids' },
     },
     limit: 1,
   },

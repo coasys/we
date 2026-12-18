@@ -81,6 +81,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     for (const member of [
       'creatable', // the catalog
       'anchorOnCanvas', // the canvas
+      'linkToSpaceCanvas', // the canvas, linking a call's cards to the space's
       'arrangeOnTree', // the tree
       'dropOnCanvas', // drops
       'provideContentHomes',

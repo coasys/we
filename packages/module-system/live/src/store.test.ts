@@ -314,9 +314,9 @@ describe('a deployment that does not start cursors on arrival', () => {
   });
 });
 
-describe('a deployment without trails', () => {
+describe('a deployment that says nothing of trails', () => {
   it('draws each cursor with no trail, and nothing for this agent’s own pointer', () => {
-    const { store, wire, view } = setup({ settings: { trails: false } });
+    const { store, wire, view } = setup();
     store.toggleCursors();
     wire.agent(ANA).channel('live').publish({ v: LIVE_PROTOCOL_VERSION, seq: 1, kind: 'cursor', at: WORLD });
     view.move({ ...WORLD, x: 30 });
@@ -565,15 +565,15 @@ describe('receiving a peer’s cursor', () => {
     // Eased, because a cursor arrives in steps and is drawn as continuous movement; keyed by did, so
     // there is an element for the transition to run on.
     expect(mark.ease).toBe(true);
-    // With a trail where the deployment says nothing: trails are on unless it turns them off.
-    expect(mark.trail).toBe(true);
+    // No trail where the deployment says nothing: trails are off unless it turns them on.
+    expect(mark.trail).toBe(false);
     expect(mark.node.type).toBe('we-live-cursor');
   });
 });
 
 describe('this agent’s own pointer', () => {
   it('draws only its trail, and only while the pointer is shared', () => {
-    const { store, view } = setup();
+    const { store, view } = setup({ settings: { trails: true } });
     view.move(WORLD);
     // Not shared: nothing of this agent's own is drawn.
     expect(view.decorations()).toEqual([]);

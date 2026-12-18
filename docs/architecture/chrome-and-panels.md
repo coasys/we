@@ -7,18 +7,18 @@ the app — a panel that floats and a panel that displaces look identical until 
 
 ## The vocabulary
 
-| Term               | What it is                                                                                                                                                                                               |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Sidebar**        | The strip on the **left** — spaces, profile, settings, logout. 80px collapsed, widens on hover to show labels. `SIDEBAR_PX`, `SHELL_SIDEBAR_WIDTH`, `Sidebar.schema.ts`.                                 |
-| **Module rail**    | The strip on the **right** — module launchers, space settings, the template and theme pickers. 56px, icon-only, never widens. `CHROME_RAIL_PX`, `CHROME_RAIL_WIDTH`, `ChromeRail.schema.ts`.             |
-| **Call bar**       | The bar centred at the **top**, contributed by `@we/module-call`, present only during a call or when one is running to join.                                                                             |
-| **Chrome**         | All of the above, plus the editor's editing bar: app furniture that persists across spaces and templates and positions itself. The sidebar and rail are drawn from the **app template**; see below.      |
-| **Panel**          | A surface a module opens — the call's video stage, notes, the transcript, the editor's four panels. Also called a **dock** in the code, which is the registry's word for the same thing.                 |
-| **Lane**           | Panels along an axis. At a window edge, a band at a given distance inboard, divided along the edge's length: `band` says which, `order` says where in it — see below. In a template, a `$panels` outlet. |
-| **Group / seat**   | Panels sharing one place in a lane, as tabs — one showing.                                                                                                                                               |
-| **Content region** | The window, minus the bands the app's chrome holds (`meta.frame`), minus every **displacing** panel. What a template is laid out inside.                                                                 |
-| **Inset**          | How much one edge of the content region has given up, in pixels. Published as `--we-chrome-<edge>`.                                                                                                      |
-| **Band**           | How far the module rail has dropped to clear something. Published as `--we-panel-chrome-top`.                                                                                                            |
+| Term               | What it is                                                                                                                                                                                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sidebar**        | The strip on the **left** — spaces, profile, settings, logout. 80px collapsed, widens on hover to show labels. `SIDEBAR_PX`, `SHELL_SIDEBAR_WIDTH`, `Sidebar.schema.ts`.                                                                                   |
+| **Module rail**    | An optional strip on the **right** that an app may place — module launchers, space settings, the template and theme pickers. WE's own app does not place it. 56px, icon-only, never widens. `CHROME_RAIL_PX`, `CHROME_RAIL_WIDTH`, `ChromeRail.schema.ts`. |
+| **Call bar**       | The bar centred at the **top**, contributed by `@we/module-call`, present only during a call or when one is running to join.                                                                                                                               |
+| **Chrome**         | All of the above, plus the editor's editing bar: app furniture that persists across spaces and templates and positions itself. The sidebar and rail are drawn from the **app template**; see below.                                                        |
+| **Panel**          | A surface a module opens — the call's video stage, notes, the transcript, the editor's four panels. Also called a **dock** in the code, which is the registry's word for the same thing.                                                                   |
+| **Lane**           | Panels along an axis. At a window edge, a band at a given distance inboard, divided along the edge's length: `band` says which, `order` says where in it — see below. In a template, a `$panels` outlet.                                                   |
+| **Group / seat**   | Panels sharing one place in a lane, as tabs — one showing.                                                                                                                                                                                                 |
+| **Content region** | The window, minus the bands the app's chrome holds (`meta.frame`), minus every **displacing** panel. What a template is laid out inside.                                                                                                                   |
+| **Inset**          | How much one edge of the content region has given up, in pixels. Published as `--we-chrome-<edge>`.                                                                                                                                                        |
+| **Band**           | How far the module rail has dropped to clear something. Published as `--we-panel-chrome-top`.                                                                                                                                                              |
 
 Both strips are built from the same `railShell` fragment, which is why "rail" alone is ambiguous.
 Reserve **rail** for the right-hand one and **sidebar** for the left, as the code does.
@@ -26,14 +26,17 @@ Reserve **rail** for the right-hand one and **sidebar** for the left, as the cod
 ## The app template, and the bands its chrome holds
 
 The sidebar and the rail are not drawn by the shell directly: they are **host parts** an **app
-template** places (`meta.role: 'app'`, `host.sidebar`, `host.rail`). WE's own app
-(`templates/shell/src/WeApp.schema.ts`) is today's arrangement written as data. An agent may choose
-an app of their own — in Settings → Apps & templates, or in the template picker's App section, which sits
-above the templates and offers to edit or fork each — and edit it where it is drawn: the editor bar's
+template** may place (`meta.role: 'app'`, `host.sidebar`, `host.rail`). WE's own app
+(`templates/shell/src/WeApp.schema.ts`) places only the sidebar. The assistant, opened from the top of
+the sidebar, opens a panel or changes a look when asked, and a space's settings are behind the cog
+beside it. The rail is still WE's part, for an app that wants a button per module panel on screen.
+
+An agent may choose an app of their own in Settings → Apps & templates (or, in an app that places the
+rail, in the template picker's App section, which offers to edit or fork each) and edit it where it is drawn: the editor bar's
 **Page | App** switch says which of the two the session edits, one at a time, and WE's app — built
 in — is forked from the bar the inspector shows while it is the target. An app of your own is
 deleted in Settings → Apps & templates, which puts you back in WE's if it was the one you were in. An app
-can also arrive in a bundle — built in by the seed, or installed from a file — with templates, a
+can also arrive in a bundle — built in by the seed, or installed from a file or the marketplace — with templates, a
 theme and record types of its own; see `apps-as-data.md`. Safe
 mode always draws WE's. The sign-in screen is the app's to take whole, recompose from WE's parts
 (`host.signIn.form`, `host.signIn.accounts`) or redraw, as its chrome is; see `apps-as-data.md`.
@@ -52,12 +55,13 @@ The geometry does not assume a sidebar. The app declares how much of each edge i
 `meta.frame: { left, right, top, bottom }`, and that is the frame (`AppFrame` in `kernels/dockLayout.ts`,
 held by `shared/registries/appFrame.ts`) everything measures against: the content region, panel
 docking, floating clearance, the rail's band, and `--we-sidebar-width` / `--we-chrome-rail-width`.
-WE's app declares `{ left: 80, right: 56 }`, which is what `SIDEBAR_PX` and `CHROME_RAIL_PX` were. An
+WE's app declares `{ left: 80 }`, its collapsed sidebar, and nothing on the right, so a panel docks
+against the window's edge there. An app that places the rail declares `right: 56` as well. An
 app with a top bar declares `top`, and the content and the panels clear it; an app with no rail
 declares no `right`, and nothing keeps clear of a rail that is not there.
 
 A window narrower than `sm` (`weApp.layout.narrowWindow`) can have its own bands: `meta.frame.narrow`,
-the same four edges, replaces the frame there. On a phone WE's rail and the Coasys app's are a bar
+the same four edges, replaces the frame there. On a phone WE's sidebar and the Coasys app's are a bar
 across the top (railShell's `compact`), so both declare `narrow: { top: 56, … }` with no `left`, and
 the page starts under the bar rather than beside a column.
 
@@ -190,7 +194,7 @@ that never said `order` starts sharing. Below the narrow width a floating lane i
 is what its full-bleed sheets always were.
 
 Which tab shows, and which floating panel paints over which, are the same question: **the most
-recently touched.** Every panel carries a monotonic `activatedAt` (beside the placements, not in
+recently touched.** Every panel has an `activation`, a counter that only goes up (beside the placements, not in
 them, so a click pins nothing); `layerOrder` sorts it into a rank, which the shell store draws as a
 step on the `sticky` band, and a seat shows its most recently touched member. The kernel answers in
 geometry throughout — pixels as numbers, paint order as a rank — and the shell store formats them as
@@ -199,7 +203,7 @@ maximising all touch. Chrome stays above every step — `chromeLayering.test.ts`
 
 ### Floors, and folding
 
-A panel says where usable stops: `DockContribution.min` for a module, `min` on a `meta.panels`
+A panel says where usable stops: `PanelBid.min` for a module, `min` on a `meta.panels`
 entry for a section — the one place a declaration writes pixels, because a floor is a fact about
 the content. `floorOf` resolves it per axis over the host's defaults, and every division, drag and
 divider honours it. A panel can be **folded** to its titlebar: its content is hidden rather than
@@ -278,12 +282,12 @@ The module rail depends on it. A launcher's action is usually a toggle, so a but
 stacked out of sight used to close a panel nobody could see. `moduleLaunchers` rows carry
 `concealed` (the rail lights on `active && !concealed`), and `launchModule` reveals a concealed panel
 instead of calling the module; a press that opens a panel reveals it too, so a panel reopening into a
-stack comes back in front. Which dock a launcher is about is `moduleRegistry.dockOfLauncher`: the dock
-named by its `key`, or the module's first.
+stack comes back in front. A panel's row carries its own dock id; a launcher that is not a panel
+is never concealed.
 
 ### Putting every panel away
 
-Every panel can be put away at once — the eye toggle above the rail's gear, or Cmd/Ctrl+\ — and the
+Every panel can be put away at once — Cmd/Ctrl+\, or the eye toggle in an app that places the rail — and the
 same happens on its own while a shell overlay (settings, profile, about) is up. An overlay is drawn
 inside the content region with every panel layered above it, so a settings page opened from a space
 used to come up squeezed between that space's sidebars with its floating cards on top, reading as part
@@ -369,7 +373,8 @@ makes the declaration a suggestion a drag can overrule.
 The three-rung chain has one user slot. `saveLayout(name)` snapshots everything it holds for the
 interface on screen — placements, which tab of each seat is showing, which panels are closed —
 under a name, scoped to the template as placements are; `applyLayout` puts it back wholesale.
-Offered at the top of the template picker beside "Reset layout".
+Offered at the top of the template picker beside "Reset layout", so on screen only in an app that
+places the rail, where the picker is.
 
 ## Who moves for whom
 
@@ -410,16 +415,25 @@ nobody publishes simply stops moving, quietly and for good.
 
 A module never positions its own chrome or its own panel. It says what it has and the host places it:
 
-- `docks` — a panel, with the edge and size it would like. The host owns where it actually goes,
-  because only the host can see the other panels.
-- `slots` — chrome contributed at a named anchor. `launcher` puts an icon in the module rail.
-- `close` — a key on its store naming the action that dismisses the panel. The host puts the button
-  on the titlebar, last, after the position menu — so every panel closes in the same place at the
-  same size, which they did not when each drew its own inside its own content.
-- `chromeReserve` — a store accessor returning the box its fixed chrome currently occupies
-  (`{ top, width }`), so floating panels can clear it and the rail can dodge it. Report the
-  **collapsed** height: chrome that grows as somebody opens a disclosure would otherwise shove a
-  panel down the screen mid-read.
+- `panels` — a surface the host places, frames and remembers. Each has a `name`, a `title` and a
+  `node`, and a `bid`: the edge and size it would like the first time it opens, and the smallest
+  size it is usable at (`min`). The host owns where it actually goes, because only the host can see
+  the other panels. A panel with an `icon` gets a launcher.
+- `launchers` — a launcher for something that is not a panel.
+- `slots` — chrome that overlays, contributed at a named anchor: one of the host's (`overlay`,
+  `banner`, `dock-left`, …) or one another module opened with `anchors`.
+- `reserve` — a key on its store returning the box its fixed chrome currently occupies
+  (`ChromeReserve`: `{ top, bottom, width }`), so floating panels can clear it and the rail can dodge
+  it. Report the **collapsed** height: chrome that grows as somebody opens a disclosure would
+  otherwise shove a panel down the screen mid-read.
+
+**The host owns whether a panel is open**, and puts the close button on its titlebar, last, after the
+position menu. Only a module for which being open is a fact about itself, as the call's stage is,
+names the store keys `open`, `show` and `close` on the panel; one that names `open` must name `close`
+too, or the titlebar cannot dismiss it.
+
+The contract is `ModuleContributions` in `packages/module-system/shared/src/module.ts`;
+[Writing a module](../guides/writing-a-module.md) shows it in use.
 
 ## A panel names itself, once, at the top
 

@@ -45,6 +45,36 @@ async function anyVisible(locator) {
   return false;
 }
 
+/**
+ * One of the sidebar's three trees, as its `we-tree` host: 'Knowledge' (the space and what it holds),
+ * 'This space' (the Feed, the calls and the views placed there; the default) and 'Social DNA' (each
+ * bundle's Shapes, Flows and Views). The `role=tree` element is in the host's shadow root and its rows
+ * are slotted children, so they are not DOM descendants of it: rows are found from the host.
+ */
+export const spaceTree = (page, tree = 'This space') =>
+  page.locator('we-tree').filter({ has: page.getByRole('tree', { name: tree, exact: true }) });
+
+/** A row of one of the sidebar's trees (the Space list unless `tree` names another). */
+export const treeRow = (page, name, tree = 'This space') => spaceTree(page, tree).getByRole('treeitem', { name });
+
+/**
+ * Opens a row of a sidebar tree, as a person does: the tree starts with every row closed, and a row
+ * stays open for that person once opened. Waits for the row, and presses its caret only if it is closed,
+ * so a row left open by an earlier step is not closed again. `row` is a locator.
+ */
+export async function expandRow(row) {
+  await row.first().waitFor({ timeout: 60_000 });
+  if ((await row.first().getAttribute('aria-expanded')) !== 'true') await row.first().locator('[part="caret"]').click();
+  await until(
+    () => row.first().getAttribute('aria-expanded'),
+    (open) => open === 'true',
+    { timeout: 30_000, what: 'the row to open' },
+  );
+}
+
+/** The Calls group, open: the calls are its rows. */
+export const openCalls = (page) => expandRow(treeRow(page, /^Calls\b/));
+
 /** Answers the first-run name prompt, which is per account and covers the page until answered. */
 export async function dismissNamePrompt(page, name = 'Dev') {
   // Exact: a role name matches by substring otherwise, and "Space name..." is a textbox too.

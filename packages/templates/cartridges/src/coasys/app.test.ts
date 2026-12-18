@@ -34,3 +34,25 @@ describe('the Coasys rail', () => {
     }
   });
 });
+
+describe('the Coasys app’s placement of the call’s floating stage', () => {
+  /*
+    The stage is up over the call page's canvas view (the page draws none there), so where it opens must not be
+    the module's own bid — the middle of the right edge, over the Interpretation pane's controls. A small card
+    in the bottom-left corner, the foot of the sidebar, is the declaration. Placing without opening: the call
+    module owns whether the stage is up.
+  */
+  it('opens it small in the bottom-left corner, placing it without opening it', () => {
+    const panels = (coasysApp.meta?.panels ?? []) as Array<{
+      id: string;
+      module?: string;
+      snap?: string;
+      box?: { width?: number };
+      open?: boolean;
+    }>;
+    const stage = panels.find((p) => p.module === 'call');
+    expect(stage).toMatchObject({ snap: 'bottom-left', open: false });
+    // Under the sidebar's width (280px), so it does not reach the Transcript's composer.
+    expect(stage?.box?.width).toBeLessThanOrEqual(272);
+  });
+});

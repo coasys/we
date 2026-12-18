@@ -112,4 +112,10 @@ describe('whether the host asks before a destructive action', () => {
   it('asks before any other destructive action', () => {
     expect(asksBeforeDestructive('weApp.bundles.removeBundle', ['b'])).toBe(true);
   });
+
+  it('is not asked about putting somebody on a record, or taking them off', () => {
+    expect(asksBeforeDestructive('ops.core.setInvolvement', [{ node: 'n', agent: 'a', kind: 'on-it', on: true }])).toBe(
+      false,
+    );
+  });
 });

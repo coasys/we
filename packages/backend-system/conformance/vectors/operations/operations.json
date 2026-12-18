@@ -1,10 +1,10 @@
 {
   "$schema": "./operations.schema.json",
   "family": "operations",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "spec": {
     "name": "operations",
-    "version": "1.5"
+    "version": "1.6"
   },
   "about": "The operations format’s rules as cases, over a few neutral entities and operations written for the suite. For each case, on a fresh dataset holding entities: seed dataset, register the manifest and calls, invoke operation under policy (as a workflow’s completion when the case has completion: its args read from this and receipt, its reads and writes held to the closed list), observe, and compare { outcome, records } with the case’s.",
   "compare": {
@@ -7592,6 +7592,9 @@
           "item": "urn:example:task",
           "title": "Renamed"
         },
+        "agreed": {
+          "atLeast": 2
+        },
         "receipt": {
           "workflow": "vectorsRenameOnceAgreed",
           "record": "urn:example:task",
@@ -7627,6 +7630,104 @@
             "id": "urn:example:task",
             "kind": "task",
             "title": "Renamed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "completion-agreed-by-fewer",
+      "note": "run as the completion of a move that took less agreement than it needs, an operation needing agreement fails as needsAgreement, and nothing lands",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "renameOnceAgreed": {
+            "description": "Titles an item once two agree to it: run only as the completion of its agreement.",
+            "params": {
+              "item": {
+                "type": "string",
+                "required": true
+              },
+              "title": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "update": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "item"
+                  },
+                  "fields": {
+                    "title": {
+                      "$": "title"
+                    }
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "title"
+            },
+            "agreement": {
+              "count": 2,
+              "on": {
+                "param": "item",
+                "entity": "Item"
+              }
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:task",
+          "fields": {
+            "kind": "task",
+            "title": "Ship it"
+          }
+        }
+      ],
+      "operation": "renameOnceAgreed",
+      "args": {},
+      "completion": {
+        "record": "urn:example:task",
+        "entity": "Item",
+        "args": {
+          "item": {
+            "$": "this.id"
+          },
+          "title": "Renamed"
+        },
+        "agreed": {
+          "atLeast": 1
+        }
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000e9",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "static",
+          "code": "needsAgreement"
+        }
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:task",
+            "kind": "task",
+            "title": "Ship it"
           }
         ]
       }

@@ -368,11 +368,13 @@ export type { ConsensusRule, HoldersOf, Tally, VoteValue, Who } from './consensu
 export { consensusHolds, isPlainCount, isWho, mapWho, ruleProblems, whosOf } from './consensus';
 export {
   AGREED,
+  agreementCovered,
   agreementProblems,
   agreementRule,
   agreementWorkflow,
   agreementWorkflowName,
   PROPOSED,
+  ruleCovers,
 } from './agreement';
 export type { CallPort, CallSessionOptions } from './call';
 export {

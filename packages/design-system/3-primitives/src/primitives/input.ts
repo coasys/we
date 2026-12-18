@@ -319,14 +319,17 @@ export default class Input extends DesignSystemElement {
 
   handleKeyDown(e: KeyboardEvent) {
     e.stopPropagation();
-    this.dispatchEvent(
+    const unprevented = this.dispatchEvent(
       new CustomEvent('keydown', {
         // `isComposing` rides along: an Enter that is still composing is the IME's, not a send.
-        detail: { key: e.key, code: e.code, isComposing: e.isComposing },
+        detail: { key: e.key, code: e.code, shiftKey: e.shiftKey, isComposing: e.isComposing },
         bubbles: true,
         composed: true,
+        cancelable: true,
       }),
     );
+    // A dialog that keeps Tab inside itself prevents this event, and means the press it stands for.
+    if (!unprevented) e.preventDefault();
   }
 
   handleBeforeInput(e: InputEvent) {

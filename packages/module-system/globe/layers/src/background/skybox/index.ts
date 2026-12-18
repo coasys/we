@@ -36,7 +36,7 @@ export interface SkyboxLayerOptions {
    * notice a change. A commit landing on `dev` altered what every installed copy of the globe
    * rendered, and anyone able to push to that branch could alter it deliberately.
    *
-   * Move it forward on purpose when the textures change, in the same commit that changes them.
+   * Move it forward on purpose when the textures change, as `SKYBOX_CDN_BASE` describes.
    */
   cdnBaseUrl?: string;
 
@@ -47,12 +47,6 @@ export interface SkyboxLayerOptions {
   brightness?: number;
 }
 
-/**
- * Skybox Layer
- *
- * Displays a skybox with star textures in the background.
- * Supports multiple texture sets and custom textures.
- */
 /**
  * The pinned skybox asset base. See `SkyboxLayerOptions.cdnBaseUrl` for why it is pinned at all.
  *
@@ -67,8 +61,9 @@ export interface SkyboxLayerOptions {
  *     curl -o /dev/null -w '%{http_code}' \
  *       "https://cdn.jsdelivr.net/gh/coasys/we@<sha>/packages/module-system/globe/layers/src/background/skybox/assets/tycho2-1k/nx.jpg"
  *
- * Move it forward in the same commit that changes the textures, and switch it to a release tag once
- * there is one — a tag is the same immutability and says more to a reader.
+ * Moving it takes two commits, since a commit cannot name its own SHA: push the new textures first,
+ * then point this at that commit. A release tag would do as well once there is one, being just as
+ * immutable and saying more to a reader.
  */
 export const SKYBOX_CDN_BASE =
   'https://cdn.jsdelivr.net/gh/coasys/we@2e624fafd56762e9c8bbce119f9ac2877124bc0a/packages/module-system/globe/layers/src/background/skybox/assets';
@@ -81,6 +76,12 @@ function loadFace(url: string): Promise<HTMLImageElement> {
   return image.decode().then(() => image);
 }
 
+/**
+ * Skybox Layer
+ *
+ * Displays a skybox with star textures in the background.
+ * Supports multiple texture sets and custom textures.
+ */
 export const skyboxLayer: LayerKind<SkyboxLayerOptions> = {
   ...SKYBOX,
   renderers: {

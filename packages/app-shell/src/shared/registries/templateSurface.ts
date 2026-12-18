@@ -824,7 +824,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     foreignSpacePrefill: state('space-admin'),
     sharingOptions: state('space-admin'),
     defaultSharing: state('space-admin'),
-    starterChoices: state('space-admin'),
+    socialDna: state('space-admin'),
+    defaultSocialDna: state('space-admin'),
     enabledModules: WIRING,
     /*
       Reading it is `space-settings`, writing it is still admin-gated below.
@@ -861,6 +862,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     createSpace: action('space-admin'),
     shareSpace: action('space-admin'),
     initializeAsWeSpace: action('space-admin'),
+    // Host code only, given a kit the host read from an app it installed.
+    missingFromKit: WIRING,
+    addKit: WIRING,
     removeSpace: destructive('space-admin'),
     /*
       The host's half of setting the space's picture: what the record stores for the one chosen.
@@ -890,6 +894,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     setViewEnabled: WIRING,
     reorderViews: WIRING,
+    // Setting a space up for an app: its modules turned on, and what everybody opens the space to.
+    enableModules: WIRING,
+    setSpaceLook: WIRING,
 
     // ── agent: this agent's own preferences, private to them ──
     installedModules: WIRING,
@@ -993,6 +1000,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     addRecordTypes: WIRING,
     // The assistant's `define_model`: an agent's call, made through the host, never a template's.
     defineModel: WIRING,
+    extendModel: WIRING,
     // Destructive in the "expensive to reverse" sense: the record goes, and although data and SDNA
     // remain, re-creating the model needs its definition re-authored.
     deleteRecordType: destructive('space-settings'),
@@ -1035,6 +1043,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     undoCanvas: action('content'),
     redoCanvas: action('content'),
     canvasHistory: WIRING,
+    linkToSpaceCanvas: action('content'),
+    linkCallToSpaceCanvas: action('content'),
     anchorOnCanvas: action('content'),
     rerouteOnCanvas: action('content'),
     retargetOnCanvas: action('content'),
@@ -1136,6 +1146,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     deleteTheme: destructive('library'),
     installFromMarketplace: action('library'),
     writeLibraryTheme: WIRING,
+    copyThemeToSpace: WIRING,
     // Into the space rather than into your account, which is why it sits a tier below its neighbour.
     installToSpace: action('space-settings'),
     deleteMarketplaceTheme: destructive('library'),
@@ -1298,6 +1309,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Where the view up stands, which the policy store reads to know whose settings page is open.
     viewPath: WIRING,
     createSpaceOpen: state('space-admin'),
+    createSpaceDna: state('space-admin'),
     // The dialog's own open state, which the dialog closes itself by: chrome's.
     setCreateSpaceOpen: ambient('space-admin'),
     /*
@@ -1649,6 +1661,20 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     confirmInstall: action('library'),
     cancelInstall: ambient('library'),
     toggleSpace: ambient('library'),
+    installTo: state('library'),
+    setInstallTo: ambient('library'),
+    makeLook: state('library'),
+    setMakeLook: ambient('library'),
+    kitAdds: state('library'),
+    addKit: state('library'),
+    setAddKit: ambient('library'),
+    pickerBringsLook: state('library'),
+    // Each names the space it changes, which only a surface holding every space may.
+    useTemplateInSpace: action('library'),
+    useThemeInSpace: action('library'),
+    setUpNewSpace: WIRING,
+    socialDnaHere: state('library'),
+    addHere: action('library'),
     openSetUp: ambient('library'),
     closeSetUp: ambient('library'),
     confirmSetUp: action('library'),
@@ -1659,6 +1685,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     marketplaceLoading: state('library'),
     examples: state('library'),
     exampleDetails: state('library'),
+    moduleParts: state('library'),
+    packs: state('library'),
+    addPack: WIRING,
     installExample: action('library'),
   },
 
@@ -1706,6 +1735,23 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setSpeed: ambient('view-state'),
     setLoop: ambient('view-state'),
     configure: ambient('view-state'),
+    setView: ambient('view-state'),
+    zoomView: ambient('view-state'),
+    panView: ambient('view-state'),
+  },
+
+  /*
+    What happened to the person in every space they are in. `chrome-only`: a space's template sees only
+    the space it is in, and this is all of them at once — what was said to somebody, where, by whom.
+  */
+  inboxStore: {
+    available: state('chrome-only'),
+    // Read as the list's status (`STATUS_OF`), never by name.
+    loaded: WIRING,
+    items: state('chrome-only'),
+    unread: state('chrome-only'),
+    markSeen: action('chrome-only'),
+    openItem: action('chrome-only'),
   },
 
   /*
@@ -1862,6 +1908,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     capabilities: state('content'),
     list: state('content'),
     // Read as its members' status (`STATUS_OF`), never by name.
+    listRead: WIRING,
     listLoaded: WIRING,
     runs: state('content'),
     byRecord: state('content'),
@@ -1990,6 +2037,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     runAction: WIRING,
     pointing: WIRING,
     pointingFound: WIRING,
+    providePageReader: WIRING,
     dismissPointing: WIRING,
     pendingChoice: WIRING,
     previewChoice: WIRING,
@@ -2074,7 +2122,20 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'closePanel',
     ],
     shellStore: ['scrollToId'],
-    clockStore: ['clocks', 'play', 'pause', 'toggle', 'seek', 'seekProgress', 'setSpeed', 'setLoop', 'configure'],
+    clockStore: [
+      'clocks',
+      'play',
+      'pause',
+      'toggle',
+      'seek',
+      'seekProgress',
+      'setSpeed',
+      'setLoop',
+      'configure',
+      'setView',
+      'zoomView',
+      'panView',
+    ],
     spaceStore: ['reactionOrders', 'holdReactionOrder'],
   },
   session: {
@@ -2277,6 +2338,18 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'confirmInstall',
       'cancelInstall',
       'toggleSpace',
+      'installTo',
+      'setInstallTo',
+      'makeLook',
+      'setMakeLook',
+      'kitAdds',
+      'addKit',
+      'setAddKit',
+      'pickerBringsLook',
+      'useTemplateInSpace',
+      'useThemeInSpace',
+      'socialDnaHere',
+      'addHere',
       'openSetUp',
       'closeSetUp',
       'confirmSetUp',
@@ -2287,12 +2360,15 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'marketplaceLoading',
       'examples',
       'exampleDetails',
+      'moduleParts',
+      'packs',
       'installExample',
     ],
   },
   'weApp.chrome': {
     shellStore: [
       'createSpaceOpen',
+      'createSpaceDna',
       'setCreateSpaceOpen',
       'joinSpaceOpen',
       'joinSpaceLink',
@@ -2318,6 +2394,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'createCardOnCanvas',
       'undoCanvas',
       'redoCanvas',
+      'linkToSpaceCanvas',
+      'linkCallToSpaceCanvas',
       'anchorOnCanvas',
       'rerouteOnCanvas',
       'retargetOnCanvas',
@@ -2396,6 +2474,9 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'closeThemePanel',
       'toggleVisualPanel',
     ],
+  },
+  'weApp.inbox': {
+    inboxStore: ['available', 'items', 'unread', 'markSeen', 'openItem'],
   },
   'weApp.keys': {
     identityStore: [
@@ -2672,7 +2753,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'foreignSpacePrefill',
       'sharingOptions',
       'defaultSharing',
-      'starterChoices',
+      'socialDna',
+      'defaultSocialDna',
       'spaceModuleSettings',
       'agentModuleSettings',
       'interpretationTargets',
@@ -2816,8 +2898,10 @@ export const DATASET_NAMES: ReadonlyMap<string, string> = new Map([
  * Where WE learns that a state member has answered: the store flag behind its read status.
  *
  * Every state member a template reaches has a status beside it (`recordTypes.declaredStatus`, see
- * `ReadStatus`). A member listed here reads `loading` until its flag turns true; every other one is
- * one WE answers at once and reads `ready`. The flags themselves are wiring: no template names them.
+ * `ReadStatus`). A member listed here reads `loading` until its flag turns true, or whatever status the
+ * flag holds where the store keeps one: a store that catches a failed read reports it that way, so the
+ * member reads `error` rather than `ready` and empty. Every other member is one WE answers at once and
+ * reads `ready`. The flags themselves are wiring: no template names them.
  * A neutral member listed here is one its contract marks `loads`, and the test says so.
  */
 export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: string]> = new Map(
@@ -2848,7 +2932,8 @@ export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: strin
         'recordStore',
         'entitiesLoaded',
       ],
-      [['workflows.list', 'workflows.details'], 'workflowStore', 'listLoaded'],
+      [['workflows.list', 'workflows.details'], 'workflowStore', 'listRead'],
+      [['weApp.inbox.items'], 'inboxStore', 'loaded'],
       [['weApp.keys.status'], 'identityStore', 'statusLoaded'],
       [['weApp.keys.keyLog'], 'identityStore', 'keyLogLoaded'],
       [['weApp.devices.devices'], 'deviceStore', 'devicesLoaded'],
@@ -2864,7 +2949,9 @@ function statusReader(path: string, stores: Record<string, unknown>): () => Read
   const [store, flag] = source;
   return () => {
     const value = (stores[store] as Record<string, unknown> | undefined)?.[flag];
-    return (typeof value === 'function' ? (value as () => unknown)() : value) ? READY : LOADING;
+    const flagged = typeof value === 'function' ? (value as () => unknown)() : value;
+    if (flagged && typeof flagged === 'object' && 'state' in flagged) return flagged as ReadStatus;
+    return flagged ? READY : LOADING;
   };
 }
 

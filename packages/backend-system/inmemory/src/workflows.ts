@@ -111,7 +111,14 @@ export const IN_MEMORY_WORKFLOW_CAPABILITIES: WorkflowCapabilities = {
   contention: 'first',
 };
 
-export function createInMemoryWorkflowPort(selfId: () => string | undefined): WorkflowPort {
+/** The port, and a way for a seeded space to hold other members' votes. */
+export interface InMemoryWorkflowPort extends WorkflowPort {
+  /** Does one thing on the port as `did`: who is acting is read as the call is made. */
+  as<T>(did: string, act: (port: WorkflowPort) => T): T;
+}
+
+export function createInMemoryWorkflowPort(selfId: () => string | undefined): InMemoryWorkflowPort {
+  let acting: string | undefined;
   const stores = new WeakMap<object, WorkflowStore>();
   // A tick rather than the clock: two writes in the same millisecond must still have an order.
   let tick = 0;
@@ -128,7 +135,7 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
   };
 
   const me = (): string => {
-    const did = selfId();
+    const did = acting ?? selfId();
     if (!did) throw new Error('workflows: no agent is signed in');
     return did;
   };
@@ -452,6 +459,7 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
             ...(subject !== undefined && entity ? { record: subject, entity } : {}),
             args: completion.args ?? {},
             receipt,
+            agreed: rule,
             ...(item.opened?.params ? { params: item.opened.params } : {}),
           },
         });
@@ -476,7 +484,7 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
     return { outcome: 'moved', state: to, moves: [move], ...(completed ? { completed } : {}) };
   }
 
-  return {
+  const port: WorkflowPort = {
     capabilities: IN_MEMORY_WORKFLOW_CAPABILITIES,
 
     // eslint-disable-next-line @typescript-eslint/require-await -- Kept async so anything thrown on the way (a handle that is not an object, an unknown workflow, no agent, a listener) reaches the caller as a rejection, as the port promises.
@@ -485,7 +493,9 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
       for (const state of definition.states) {
         const completion = completionOf(state);
         if (completion && typeof completion.call === 'string')
-          problems.push(...completionProblems(completion, getOperation).map((p) => `"${state.name}": ${p}`));
+          problems.push(
+            ...completionProblems(completion, getOperation, consensusOf(state)).map((p) => `"${state.name}": ${p}`),
+          );
       }
       if (problems.length) throw new Error(`workflows: ${problems.join(' ')}`);
       const store = storeFor(dataset);
@@ -692,6 +702,18 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
     async history(dataset, workflow, record) {
       const item = itemsOf(storeFor(dataset), workflow).get(record);
       return item ? structuredClone(item.history) : [];
+    },
+  };
+
+  return {
+    ...port,
+    as(did, act) {
+      acting = did;
+      try {
+        return act(port);
+      } finally {
+        acting = undefined;
+      }
     },
   };
 }

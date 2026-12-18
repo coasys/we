@@ -2117,28 +2117,33 @@ export const callModule = defineModule({
     parts: {
       anchoredCallButton: {
         node: anchoredCallButton,
+        control: true,
         label: 'Call about this',
         description: 'Joins the call about the record it sits beside, or starts one.',
         inputs: { node: { description: 'the record the call is about — anything with an id' } },
       },
       continueCallButton: {
         node: continueCallButton,
+        control: true,
         label: 'Continue call',
         description: 'Picks a past call on screen back up, joining anyone already in it.',
       },
       renameCallButton: {
         node: renameCallButton,
         subject: CALL_ON_SCREEN,
+        control: true,
         label: 'Name this call',
         description: "A pencil that edits the call's title and description.",
       },
       deviceSettings: {
         node: deviceSettings,
+        control: true,
         label: 'Camera and microphone',
         description: 'Chooses which camera and microphone the call uses.',
       },
       startCallButton: {
         node: startCallButton,
+        control: true,
         label: 'Start call',
         description: 'Starts a call in the space on screen, or goes to the one running.',
       },
@@ -2146,11 +2151,14 @@ export const callModule = defineModule({
         node: stage,
         label: 'Call stage',
         description:
-          "The call itself: everyone's video and the controls. A page that places it (the call's own page) " +
-          'holds the call; the floating stage steps aside while that page is on screen.',
+          "The call itself: everyone's video and the controls. A page that places it (the call's own page, in its " +
+          'media view) holds the call; the floating stage steps aside while one is drawn.',
+        // The page is what holds the call, so the floating stage follows what a page draws, not an address.
+        whileShown: { show: 'stageDrawn', hide: 'stageUndrawn' },
       },
       tile: {
         node: tile,
+        control: true,
         label: 'Participant tile',
         description: 'One person in the call: their video, or their face when it is off.',
         inputs: { tile: { description: 'the participant to show — one of modules.call.tiles' } },

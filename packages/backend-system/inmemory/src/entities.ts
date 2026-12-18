@@ -376,7 +376,7 @@ function selectInIncludes(include: Record<string, unknown>): Record<string, unkn
   return Object.fromEntries(
     Object.entries(include).map(([key, spec]) => {
       if (!spec || typeof spec !== 'object' || key.startsWith('$')) return [key, spec];
-      const { properties, include: nested, ...rest } = spec as Record<string, unknown>;
+      const { properties, include: nested, polymorphic: _, ...rest } = spec as Record<string, unknown>;
       return [
         key,
         {
@@ -468,6 +468,16 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
   const declaredHere = (name: string) => Boolean(manifest.entities[name] ?? CORE_MANIFEST.entities[name]);
 
   /**
+   * The relations an entity declares, as this dataset knows it. A reply is a core record compiled with
+   * the core, and what it answers may be a kind only this space declares: its class says what it has.
+   */
+  const relationSpecsOf = (dataset: DatasetEntry, name: string): EntitySchema['relations'] =>
+    declaredHere(name)
+      ? resolved(name).relations
+      : ((getEntityForDataset(name, dataset) as { relationSpecs?: EntitySchema['relations'] } | undefined)
+          ?.relationSpecs ?? {});
+
+  /**
    * The parent named by id and relation, as the entity and relation holding it — what both a write
    * under a parent and a read under one need. Null when no record has that id, or its entity declares
    * no such relation (or only reads it backwards).
@@ -487,7 +497,7 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
     for (const entityName of byName ? [parent.entity!] : Object.keys(dataset.tables)) {
       const row = (dataset.tables[entityName] as AnyRow[] | undefined)?.find((r) => r.id === parent.id);
       if (!row) continue;
-      const spec = declaredHere(entityName) ? resolved(entityName).relations[parent.relation] : undefined;
+      const spec = relationSpecsOf(dataset, entityName)[parent.relation];
       return spec && !spec.reverseOf ? { entity: entityName, relation: parent.relation, row } : null;
     }
     return null;
@@ -537,39 +547,39 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
   const engineRelations: NonNullable<InMemoryDataset['relations']> = {};
   const relationsByEntity: Record<string, RelationInfo[]> = {};
 
-  for (const name of Object.keys(manifest.entities)) {
-    const entity = resolved(name);
-    const infos: RelationInfo[] = [];
-    engineRelations[name] = {};
-    for (const [relName, spec] of Object.entries(entity.relations)) {
-      const cardinality = spec.cardinality === 'one' ? 'one' : 'many';
-      const info: RelationInfo = {
-        name: relName,
-        target: spec.target || '',
-        cardinality,
-        foreignKey: cardinality === 'one' ? relName : manyForeignKey(name, relName),
-      };
-      infos.push(info);
-      // Registered even when untyped (no declared target). It used to be omitted, on the grounds
-      // that there is nothing to *hydrate* against — true, and it also took `scope` down with it,
-      // because a drill-down needs only the foreign key and resolves through this same map. The
-      // engine fails a drill-down closed, so an unregistered relation meant "this container has no
-      // children" rather than an error, and `CollectionBlock.children` — untyped by design, since a
-      // collection holds any block type — is the relation every showcase template drills through.
-      //
-      // An `include` over one reads every table, each member tagged with the entity it came from —
-      // see `resolveRelation` in the shared query engine.
-      engineRelations[name][relName] = {
-        target: info.target,
-        cardinality,
-        foreignKey: info.foreignKey,
+  const relationInfo = (name: string, relName: string, spec: EntitySchema['relations'][string]): RelationInfo => {
+    const cardinality = spec.cardinality === 'one' ? 'one' : 'many';
+    return {
+      name: relName,
+      target: spec.target || '',
+      cardinality,
+      foreignKey: cardinality === 'one' ? relName : manyForeignKey(name, relName),
+    };
+  };
+  // Registered even when untyped (no declared target). It used to be omitted, on the grounds
+  // that there is nothing to *hydrate* against — true, and it also took `scope` down with it,
+  // because a drill-down needs only the foreign key and resolves through this same map. The
+  // engine fails a drill-down closed, so an unregistered relation meant "this container has no
+  // children" rather than an error, and `CollectionBlock.children` — untyped by design, since a
+  // collection holds any block type — is the relation every showcase template drills through.
+  //
+  // An `include` over one reads every table, each member tagged with the entity it came from —
+  // see `resolveRelation` in the shared query engine.
+  const engineRelationsOf = (name: string, specs: EntitySchema['relations']): Record<string, InMemoryRelation> =>
+    Object.fromEntries(
+      Object.entries(specs).map(([relName, spec]) => {
+        const { target, cardinality, foreignKey } = relationInfo(name, relName, spec);
         // The write path already records the ids in the order they were assigned, on the parent row
         // under the relation's own name; without this the engine re-derived membership from the
         // foreign key and handed back whichever order the child table happened to be in.
-        ...(spec.ordered ? { ordered: true } : {}),
-      } satisfies InMemoryRelation;
-    }
-    relationsByEntity[name] = infos;
+        return [relName, { target, cardinality, foreignKey, ...(spec.ordered ? { ordered: true } : {}) }];
+      }),
+    );
+
+  for (const name of Object.keys(manifest.entities)) {
+    const { relations } = resolved(name);
+    relationsByEntity[name] = Object.entries(relations).map(([relName, spec]) => relationInfo(name, relName, spec));
+    engineRelations[name] = engineRelationsOf(name, relations);
   }
 
   /*
@@ -739,6 +749,8 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
 
     class Entity {
       static entityName = name;
+      /** What this entity declares, for a compile of another manifest that meets one of its records. */
+      static relationSpecs = entity.relations;
 
       constructor() {
         Object.assign(this, defaults());
@@ -920,7 +932,16 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
               'Surfacing it beats answering a different question than the one asked.',
           );
         }
-        const data: InMemoryDataset = { tables: dataset.tables as Record<string, Row[]>, relations: engineRelations };
+        // An anchor compiled elsewhere is not in this compile's map, and the engine fails a drill-down
+        // it cannot resolve closed: a record with replies would read as one with none.
+        const { anchor } = (scope ?? {}) as { anchor?: string };
+        const data: InMemoryDataset = {
+          tables: dataset.tables as Record<string, Row[]>,
+          relations:
+            anchor && !engineRelations[anchor]
+              ? { ...engineRelations, [anchor]: engineRelationsOf(anchor, relationSpecsOf(dataset, anchor)) }
+              : engineRelations,
+        };
         return executeQueryIR(ir, data);
       }
 

@@ -44,12 +44,14 @@ import { extractComponentProps } from './extractors/typescript.js';
 import { designSystemProps } from './fragments/design-system-props.js';
 import { panels } from './fragments/panels.js';
 import { patterns } from './fragments/patterns.js';
+import { recipes } from './fragments/recipes.js';
 import { routing } from './fragments/routing.js';
 import { rules } from './fragments/rules.js';
 import { schemaOperators } from './fragments/schema-operators.js';
 import { storePatterns } from './fragments/store-patterns.js';
 import { actionsNeedingArgs, generateStoresText, storeEntries } from './fragments/stores.js';
 import { layoutFiles } from './layout.js';
+import type { ComponentEntry } from './types.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // From src/generate.ts: up to ai-context/, up to packages/, up to repo root
@@ -204,6 +206,9 @@ function readContextConfig(pkg: unknown): { name?: string; context?: ContextConf
   return out;
 }
 
+const exportedBy = (name: string | undefined, entries: ComponentEntry[]) =>
+  entries.map((entry) => ({ ...entry, package: name }));
+
 async function discoverFragments(): Promise<ContextFragment[]> {
   const fragments: ContextFragment[] = [];
 
@@ -231,10 +236,10 @@ async function discoverFragments(): Promise<ContextFragment[]> {
         fragments.push({ primitives: extractPrimitives(src) });
         break;
       case 'components':
-        fragments.push({ components: extractComponentProps(src, 'components') });
+        fragments.push({ components: exportedBy(pkg.name, extractComponentProps(src, 'components')) });
         break;
       case 'widgets':
-        fragments.push({ components: extractComponentProps(src, 'widgets') });
+        fragments.push({ components: exportedBy(pkg.name, extractComponentProps(src, 'widgets')) });
         break;
       case 'tokens':
         fragments.push({ tokens: extractTokens(src) });
@@ -421,6 +426,7 @@ async function main() {
       // the reference lists exactly the members the validator accepts.
       stores: generateStoresText(contextData.storeEntries ?? [], undescribedMembers),
       storePatterns,
+      recipes,
       patterns,
       rules,
     },
@@ -457,7 +463,15 @@ async function main() {
   const contextJsonPath = resolve(packageRoot, 'context.json');
   const contextJson: ContextData = {
     primitives: context.primitives,
-    components: context.components,
+    // Without the heading and the shapes, which only the reference prints.
+    components: context.components.map(({ name, description, deprecated, superclass, props, source }) => ({
+      name,
+      description,
+      deprecated,
+      superclass,
+      props,
+      source,
+    })),
     models: context.models,
     tokens: context.tokens,
     storeEntries: context.storeEntries,

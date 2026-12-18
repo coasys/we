@@ -18,11 +18,22 @@ host's own: a signal graph, a struct updated each frame, a server round trip. Th
 template can rely on, never how a host is built.
 
 > **Why contracts.** Without them a template can name anything its first host happens to hold, and
-> every member becomes part of the contract by accident. Eleven coarse contracts are few enough for
+> every member becomes part of the contract by accident. A dozen or so coarse contracts are few enough for
 > another host to implement on purpose and to test against, and coarse enough that a template's
 > needs are a short list. A read over records joins a contract only where the host adds meaning
 > every template would otherwise repeat — an order, a normalising, the subset still offered, how a
 > kind is drawn — never where a `$query` already answers it.
+
+## Reuses, restricts, adds
+
+**Reuses:** [JSON](https://www.rfc-editor.org/rfc/rfc8259), for the values a member answers. From the
+family: how a template reads a value and calls an action is [Templates](../template/README.md)', and a
+member over data another spec defines means what that spec says ([Members](#members)).
+
+**Restricts:** nothing.
+
+**Adds:** the contracts themselves, their members' read status and change events, what providing one
+requires, and how a host offers contracts of its own.
 
 ## Contents
 
@@ -68,8 +79,8 @@ A member has a **name**, a **kind**, a **capability group**, and either a **shap
 
 - **The name** is what a template writes: the contract's **namespace** and the member, read as
   `{ "$": "navigation.params.id" }` or called as `{ "$invoke": "navigation.navigate" }`. Each contract
-  has one namespace, the camelCase of its id where they differ: `navigation`, `viewState`, `layout`,
-  `presence`, `identity`, `spaceSettings`, `appearance`, `vocabulary`, `recordTypes`, `workflows`, `history`,
+  has one namespace, the camelCase of its id where they differ: `navigation`, `viewState`, `session`,
+  `layout`, `presence`, `identity`, `spaceSettings`, `appearance`, `vocabulary`, `recordTypes`, `workflows`, `history`,
   `shell`.
   A member's name is
   unique across the contracts, and the definitions' tests fail on a repeat. The namespace says nothing about how the host holds the value; another host provides
@@ -460,7 +471,7 @@ for them, and are not compared.
 | Contract         | What its cases show                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `navigation`     | The address read apart, inside a space and out; each form of path `navigate` resolves (`~/`, `?`, `..`, absolute, a query of record ids); `setParam` writing, removing, pushing and writing what is there; Back; going to another space with and without the section on screen, or to one named; following a reference to a record, a space and a person; a space somebody else renamed reaching the list once it is visited; this person's own rename read in the list before the backend answers. Asking to join a space, refused at the host's prompt, which changes nothing; and agreed to, which goes to it.                                                                                                          |
-| `view-state`     | Declared panels closed and put back, opened again with inputs, brought forward and closed by instance; a scroll that is no state; a clock configured, played with and without a range, paused, toggled, sought by milliseconds, by date, to everything and by fraction, and its speed and loop set. A record's reaction order held; every held order gone when the address changes.                                                                                                                                                                                                                                                                                                                                        |
+| `view-state`     | Declared panels closed and put back, opened again with inputs, brought forward and closed by instance; a scroll that is no state; a clock configured, played with and without a range, paused, toggled, sought by milliseconds, by date, to everything and by fraction, and its speed and loop set; a range in view set by dates in either order, cleared, zoomed from the playing range and around a moment, and panned by a span. A record's reaction order held; every held order gone when the address changes.                                                                                                                                                                                                        |
 | `layout`         | The arrangement as declared; a declared panel closed and put back; lanes toggled, folded, unfolded and folded again; a reset, and a reset of nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `presence`       | The roster of a shared space and of a personal one; availability, and invisible; activities said, replaced and withdrawn by id and by type; moving page.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `identity`       | Profiles, members, mutes and read markers as the world gives them; an unnamed person's assembled name; members and read markers following the space on screen while the mute list stays; this person's own read marker moved before the backend answers. A node read, through the contract; this person's own words, picture set and taken away, and where they are, each changed.                                                                                                                                                                                                                                                                                                                                         |

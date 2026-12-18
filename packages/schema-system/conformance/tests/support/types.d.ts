@@ -9,6 +9,7 @@ declare module 'solid-js' {
     interface IntrinsicElements {
       'x-probe': { 'attr:data-type': string; ref?: unknown; children?: JSX.Element };
       'x-probe-slot': { 'attr:data-name': string; children?: JSX.Element };
+      'x-probe-page': { children?: JSX.Element };
       'x-probe-panel': { 'attr:data-id': string; children?: JSX.Element };
     }
   }

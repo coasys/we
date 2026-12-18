@@ -11,6 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import type { DesignSystemProps } from '@we/design-types';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -18,6 +19,7 @@ import {
   BASE_TYPOGRAPHY_SPECS,
   buildLayoutStyles,
   buildStateFragmentStyles,
+  buildTierFragmentStyles,
   composeTransform,
   declCSS,
   designSystemKeys,
@@ -144,6 +146,14 @@ describe('mergeProps', () => {
     const merged = mergeProps({ p: '400', px: '600' }, {});
     expect(merged.px).toBe('600');
     expect(merged.py).toBe('400');
+  });
+
+  it('a prop naming fewer sides beats one naming more, all the way to the declaration', () => {
+    const drawn = (props: Record<string, unknown>) => buildLayoutStyles(mergeProps(props, {}), 'column');
+    expect(drawn({ p: '10px', px: '20px' }).padding).toBe('10px 20px 10px 20px');
+    expect(drawn({ m: '1px', my: '2px', mt: '3px' }).margin).toBe('3px 1px 2px 1px');
+    expect(drawn({ r: '8px', rt: '0' })['border-radius']).toBe('0 0 8px 8px');
+    expect(drawn({ r: '0 100% 0 0' })['border-radius']).toBe('0 100% 0 0');
   });
 
   it('margin and radius follow the same rule', () => {
@@ -394,10 +404,39 @@ describe('what the state and tier axes cover', () => {
     expect(covered.has('transform')).toBe(true);
   });
 
+  it('turns a box round at a breakpoint, its axes with it', () => {
+    const { style, direction } = buildTierFragmentStyles({ direction: 'row', gap: '300' }, { ay: 'center' }, 'column');
+    expect(direction).toBe('row');
+    expect(style['flex-direction']).toBe('row');
+    // `ay` is down whichever way the box runs: the cross axis of a row, the main one of a column.
+    expect(style['align-items']).toBe('center');
+    expect(style['justify-content']).toBe('normal');
+    expect(buildTierFragmentStyles({ gap: '300' }, { ay: 'center' }, 'column').style).toEqual({
+      gap: 'var(--we-space-300)',
+    });
+  });
+
+  it('covers a grid’s tracks', () => {
+    expect(covered.has('grid-template-columns')).toBe(true);
+    expect(covered.has('grid-template-rows')).toBe(true);
+  });
+
   it('covers the rest of the box a breakpoint usually changes', () => {
     for (const cssProp of ['width', 'height', 'z-index', 'padding', 'gap', 'font-size']) {
       expect(covered.has(cssProp)).toBe(true);
     }
+  });
+});
+
+describe('corners', () => {
+  it('takes each corner in turn, tokens among them, as border-radius does', () => {
+    const corners = (props: DesignSystemProps) => buildLayoutStyles(props, 'row')['border-radius'];
+    expect(corners({ r: '12px' })).toBe('12px 12px 12px 12px');
+    expect(corners({ r: '0 100% 0 0' })).toBe('0 100% 0 0');
+    expect(corners({ r: '0 50%' })).toBe('0 50% 0 50%');
+    expect(corners({ r: '400 400 0 0' })).toBe('var(--we-radius-400) var(--we-radius-400) 0 0');
+    // A function holds its own spaces, and a side written apart still wins.
+    expect(corners({ r: 'min(1px, 2px)', rtl: '0' })).toBe('0 min(1px, 2px) min(1px, 2px) min(1px, 2px)');
   });
 });
 

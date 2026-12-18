@@ -94,6 +94,93 @@ const signalTypesSection: SchemaNode = sectionCard({
   ],
 });
 
+/**
+ * The social DNAs this space can have, the registry the create dialog lists: one with its description,
+ * marked when the space already has it, an Add for the rest. Pressing Add runs the set-up "Set up a
+ * space…" runs, for this space. Not shown where the space's rules do not let this agent set it up.
+ */
+export const bundlesSection: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'count(weApp.bundles.socialDnaHere) > 0' },
+    then: sectionCard({
+      title: 'Social DNA',
+      description: 'Shapes, flows and views you can add to this space.',
+      children: [
+        {
+          type: '$each',
+          props: { items: { $: 'weApp.bundles.socialDnaHere' }, as: 'dna' },
+          children: [
+            {
+              type: 'Row',
+              props: { ay: 'center', ax: 'between', gap: '300', py: '200' },
+              children: [
+                {
+                  type: 'Row',
+                  props: { gap: '300', ay: 'center', flex: '1', minWidth: '0' },
+                  children: [
+                    { type: 'we-icon', props: { name: { $: 'dna.icon' } } },
+                    {
+                      type: 'Column',
+                      props: { gap: '100', flex: '1', minWidth: '0' },
+                      children: [
+                        { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'dna.name' }] },
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: 'dna.description' },
+                            then: {
+                              type: 'we-text',
+                              props: { variant: 'footnote', color: 'text-muted' },
+                              children: [{ $: 'dna.description' }],
+                            },
+                          },
+                        },
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: 'dna.includes' },
+                            then: {
+                              type: 'we-text',
+                              props: { variant: 'footnote', color: 'text-faint' },
+                              children: [{ $: 'dna.includes' }],
+                            },
+                          },
+                        },
+                      ],
+                    },
+                  ],
+                },
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: 'dna.installed' },
+                    then: { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['Added'] },
+                    else: {
+                      type: 'we-button',
+                      props: {
+                        variant: 'soft',
+                        size: 'sm',
+                        disabled: { $: 'weApp.bundles.busy' },
+                        label: { $: "'Add ' + dna.name + ' to this space'" },
+                        onClick: { $invoke: 'weApp.bundles.addHere', args: [{ $: 'dna.id' }] },
+                      },
+                      children: [
+                        { type: 'we-icon', props: { name: 'plus' } },
+                        { type: 'we-text', children: ['Add'] },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+  },
+};
+
 export const spaceVocabularySection: SchemaNode = {
   type: '$if',
   props: {
@@ -119,6 +206,7 @@ export const spaceVocabularySection: SchemaNode = {
         editInvolvementTypeSlug: { type: 'string', initial: '' },
       },
       children: [
+        bundlesSection,
         signalTypesSection,
         relationshipTypesSection,
         taskStatesSection,

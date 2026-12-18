@@ -28,6 +28,20 @@ describe('a panel header', () => {
     expect(props).toMatchObject(PANEL_TITLE_PROPS);
   });
 
+  it('keeps its name on one line, with an ellipsis, so a narrow panel never wraps it per letter', () => {
+    const plain = panelHeader({ title: 'Canvas', aside: { type: 'Row' } }).children?.[0] as {
+      props: Record<string, unknown>;
+    };
+    expect(plain.props.truncate).toBe(true);
+    const helped = panelHeader({ title: 'Canvas', help: 'What it is.' }).children?.[0] as {
+      children: { props: Record<string, unknown> }[];
+    };
+    expect(helped.children[0].props.truncate).toBe(true);
+    // A section's label inside a panel may still wrap: only the panel's name is held to a line.
+    const section = sectionLabel({ label: 'Things to interpret' }).children?.[0] as { props: Record<string, unknown> };
+    expect(section.props.truncate).toBeUndefined();
+  });
+
   it('takes an expression, because a panel can be about more than one thing', () => {
     /*
       The transcript is "Transcript" or "Past call" depending on the address, which is why the title

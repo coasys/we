@@ -528,6 +528,49 @@ describe('manual layout with a box for unplaced cards', () => {
     expect(result.regions).toBeUndefined();
     expect(result.positions.get('a')!.x).toBeGreaterThanOrEqual(visible.x);
   });
+
+  describe('unplacedBelow', () => {
+    const below = (extra: Record<string, unknown> = {}) =>
+      manualLayout({ size: card, margin: 48, unplacedBelow: true, unplacedColumns: 2, ...extra });
+
+    it('lays unplaced cards in rows under the placed ones, with no box and no caption', () => {
+      const result = below().init(
+        input([node('p1', { x: 0, y: 0 }), node('p2', { x: 400, y: 100 }), node('a'), node('b'), node('c')]),
+      );
+      const bottom = 100 + card.height / 2;
+      const [a, b, c] = ['a', 'b', 'c'].map((id) => result.positions.get(id)!);
+
+      expect(result.regions).toBeUndefined();
+      // Level with the placed content's left edge, clear of its bottom edge, two to a row.
+      expect(a.x - card.width / 2).toBe(-card.width / 2);
+      expect(a.y - card.height / 2).toBeGreaterThan(bottom);
+      expect(b.y).toBe(a.y);
+      expect(b.x).toBeGreaterThan(a.x);
+      expect(c.y).toBeGreaterThan(a.y);
+      expect(c.x).toBe(a.x);
+    });
+
+    it('is the same spot wherever the reader is looking', () => {
+      const nodes = () => [node('placed', { x: 0, y: 0 }), node('a')];
+      const here = below().init(input(nodes(), [], { visible: { x: 0, y: 0, width: 800, height: 600 } }));
+      const there = below().init(input(nodes(), [], { visible: { x: 9000, y: 9000, width: 800, height: 600 } }));
+
+      expect(there.positions.get('a')).toEqual(here.positions.get('a'));
+    });
+
+    it('lets go of a card once it has a coordinate of its own', () => {
+      const result = below().init(input([node('placed', { x: 0, y: 0 }), node('a', { x: 900, y: 900 }), node('b')]));
+
+      expect(result.positions.get('a')).toMatchObject({ x: 900, y: 900 });
+      // `b` takes the first slot, directly under what is placed (`a` is placed now, so below it).
+      expect(result.positions.get('b')!.y).toBeGreaterThan(900);
+    });
+
+    it('starts at the origin on a canvas with nothing placed', () => {
+      const result = below().init(input([node('a')]));
+      expect(result.positions.get('a')).toMatchObject({ x: card.width / 2, y: card.height / 2 });
+    });
+  });
 });
 
 describe('pinning across deterministic layouts', () => {

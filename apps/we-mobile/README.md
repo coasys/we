@@ -1,7 +1,10 @@
 # Coasys phone app (`apps/we-mobile`)
 
-WE on a phone: `org.coasys.app`, shown as "Coasys" (a debug build: `org.coasys.app.debug`, "Coasys
-Dev"). A Capacitor 8 shell around WE's web build for the
+To build and run the app, go to [Build](#build) and [Run it on an emulator, or a phone over USB](#run-it-on-an-emulator-or-a-phone-over-usb).
+The sections before them describe how the phone connects and how it keeps its keys and identity.
+
+WE on a phone: `org.coasys.app`, shown as "Coasys" (a staging build: `org.coasys.app.staging`,
+"Coasys Staging"; a development build: `org.coasys.app.dev`, "Coasys Dev"; a debug build adds `.debug` and " Debug"). A Capacitor 8 shell around WE's web build for the
 Coasys seed (`apps/we-web/dist`), copied unchanged. It runs in the platform WebView and reaches its
 executor with the WebView's own `WebSocket` and `fetch`, the same way it does in a browser. Nothing
 is replaced or patched in.
@@ -24,7 +27,10 @@ master key ("Rotate master key").
 ## The app's id and name
 
 Both come from the seed: `mobile.appId` and `mobile.productName` in `we-seed.json`, or in the seed
-`WE_SEED` names (see `docs/getting-started/seed-system.md`). Build WE for the web, `pnpm build:web`
+`WE_SEED` names (see `docs/getting-started/seed-system.md`). A development build (`WE_NETWORK` unset or
+`development`) is another app: `productName` + " Dev" and `appId` + `.dev`; a staging build (`WE_NETWORK=staging`)
+has " Staging" and `.staging`. The id is the Android `applicationId`, so all three networks' apps install
+side by side; `WE_NETWORK=production` gives the plain names. Build WE for the web, `pnpm build:web`
 here and `cap sync` with the same `WE_SEED`.
 
 - `capacitor.config.ts` reads them, and `cap sync` writes them into the Android project.
@@ -470,8 +476,9 @@ cd android && ./gradlew :app:testDebugUnitTest assembleDebug
 
 The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Every debug build is
 signed with the checked-in `android/app/debug.keystore`, so a new APK installs over an older one and
-keeps its data. A debug build is its own app, the seed's id with `.debug` (`org.coasys.app.debug`),
-named "Coasys Dev": it installs beside the release app and never over it.
+keeps its data. A debug build is its own app, the network's id with `.debug` (`org.coasys.app.dev.debug`
+by default, `org.coasys.app.staging.debug` with `WE_NETWORK=staging`, `org.coasys.app.debug` with `WE_NETWORK=production`): it installs beside the release
+app and never over it.
 
 **A debug APK must never reach a real person.** Its key is in the repository, so anyone can sign an
 update with it, and Android hands an update the app's data and user ID: that update could unseal the
@@ -513,7 +520,7 @@ fails.)
 
 ```sh
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n org.coasys.app.debug/org.coasys.app.MainActivity
+adb shell am start -n org.coasys.app.dev.debug/org.coasys.app.MainActivity
 ```
 
 The emulator needs a system image whose WebView is at least the floor (below). An Android 11 image
@@ -528,9 +535,13 @@ how; `node scripts/ad4m-executor.mjs --path` names the pinned binary. Run it mul
 adb reverse tcp:12600 tcp:12600
 ```
 
-and in the app choose **Connect to Remote Node**, type `http://127.0.0.1:12600` in the URL field,
-**Connect**, then register with a test email and password. This works the same on an emulator and
-on a phone plugged in over USB.
+The phone signs in with its device key, so the app needs an identity before it can connect, and the
+executor has to know that identity. Build with WebView debugging on (`WE_MOBILE_INSPECTABLE=1`,
+below), join the identity, and set `we-phone/key-host` to `http://127.0.0.1:12600` with
+`scripts/cdp-eval.mjs`: the commands are at the end of
+[The device key and key login](#the-device-key-and-key-login). Use that setting rather than Settings →
+Devices, which accepts only `https` hosts. This works the same on an emulator and on a phone plugged in
+over USB.
 
 Two things make that work, and both are debug-only or loopback-only:
 
@@ -540,7 +551,7 @@ Two things make that work, and both are debug-only or loopback-only:
 - `android/app/src/debug/res/xml/network_security_config.xml` allows cleartext to `127.0.0.1` and
   `localhost` in debug builds. A release build uses `src/main`'s, which allows none.
 
-For a key login, forward the executor's own port to the same port (`adb reverse tcp:P tcp:P`): the
+Forward the executor's own port to the same port (`adb reverse tcp:P tcp:P`): the
 signed statement names the origin the phone dials, and an executor with no `--public-origin`
 accepts only its own loopback origins on its own API port. The offer link names the identity store
 by its URL, so forward the store's port the same way.
@@ -555,8 +566,9 @@ node scripts/cdp-eval.mjs "location.href"
 node scripts/cdp-eval.mjs --page error.html "document.body.innerText"
 ```
 
-The script drives the debug build, `org.coasys.app.debug`; `--app org.coasys.app` drives a release
-build.
+The script drives the debug build of the network's app (`org.coasys.app.dev.debug` by default,
+`org.coasys.app.staging.debug` with `WE_NETWORK=staging`, `org.coasys.app.debug` with `WE_NETWORK=production`); `--app org.coasys.app.staging` drives a
+staging release build.
 
 ## The WebView floor
 

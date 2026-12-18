@@ -64,6 +64,20 @@ describe('every graph plugin is documented, and every documented plugin exists',
     }
   });
 
+  it('lists pan-zoom last in every example, since nothing after it sees a background press', () => {
+    const lists = GRAPH_PLUGIN_CATALOG.plugins.flatMap((plugin) => {
+      const written = plugin.example?.match(/^"behaviours": (\[.*\])$/)?.[1];
+      if (!written) return [];
+      const names = (JSON.parse(written) as (string | { type: string })[]).map((entry) =>
+        typeof entry === 'string' ? entry : entry.type,
+      );
+      return names.includes('pan-zoom') ? [{ id: plugin.id, names }] : [];
+    });
+
+    expect(lists.length, 'no example lists pan-zoom, so nothing is checked').toBeGreaterThan(0);
+    for (const { id, names } of lists) expect(names[names.length - 1], id).toBe('pan-zoom');
+  });
+
   it('says what each one is for, and shows one being used', () => {
     /*
       A catalogue entry with no description is a name, and a name is what the props already gave.

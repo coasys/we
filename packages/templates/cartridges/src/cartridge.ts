@@ -33,11 +33,13 @@ import {
   type TemplateSchema,
   withRequiredNames,
   withRequirement,
+  withSampleDates,
 } from '@we/schema-shared';
 import type {
   Fixture,
   FixtureAgent,
   FixtureRecord,
+  FixtureRun,
   FixtureShape,
   FixtureSignalType,
   FixtureTheme,
@@ -83,6 +85,8 @@ export interface Cartridge {
     /** The reactions the sample's signals are instances of — the space's own vocabulary. */
     signalTypes?: FixtureSignalType[];
     records: FixtureRecord[];
+    /** Where the sample's records stand in the cartridge's {@link Cartridge.workflows}. */
+    runs?: FixtureRun[];
     /** Where a preview should land. */
     route: string;
   };
@@ -102,11 +106,14 @@ export function toFixture(cartridge: Cartridge): Fixture {
     signalTypes: cartridge.sample.signalTypes,
     content: [],
     shapes: cartridge.shapes,
-    records: cartridge.sample.records,
+    // Written from the day it is opened on: see `withSampleDates`.
+    records: withSampleDates(cartridge.sample.records),
     templates: [cartridge.spaceTemplate, ...cartridge.views] as Fixture['templates'],
     theme: cartridge.theme,
     modules: cartridge.modules,
     route: cartridge.sample.route,
+    ...(cartridge.workflows?.length ? { workflows: cartridge.workflows } : {}),
+    ...(cartridge.sample.runs?.length ? { runs: cartridge.sample.runs } : {}),
   };
 }
 
@@ -219,11 +226,39 @@ export function withNamesListed(bundle: Bundle): Bundle {
 function bundleOf(cartridge: Cartridge, version: string): Bundle {
   const piece = (id: string) => (id.startsWith(`${cartridge.id}-`) ? id.slice(cartridge.id.length + 1) : id);
   const shellId = piece(cartridge.spaceTemplate.id) === cartridge.id ? 'shell' : piece(cartridge.spaceTemplate.id);
+  // What a cartridge names by a piece's own id has to follow that piece to the id it has in the bundle.
+  const templateIds = new Map([
+    [cartridge.spaceTemplate.id, shellId],
+    ...cartridge.views.map((section): [string, string] => [section.id, piece(section.id)]),
+  ]);
+  const templateRef = <T>(named: T) => (typeof named === 'string' ? (templateIds.get(named) ?? named) : named);
+  const cartridgeThemeIds = new Set([cartridge.theme, ...(cartridge.themes ?? [])].map((t) => t.id));
+  const themeRef = <T>(named: T) => (typeof named === 'string' && cartridgeThemeIds.has(named) ? piece(named) : named);
+  const { recordViews } = cartridge.spaceTemplate.meta;
+  const starters = cartridge.starters?.map((starter) => {
+    const { defaultTemplateId, defaultThemeId } = starter.settings ?? {};
+    return {
+      ...starter,
+      ...(starter.settings
+        ? {
+            settings: {
+              ...starter.settings,
+              ...(defaultTemplateId ? { defaultTemplateId: templateRef(defaultTemplateId) } : {}),
+              ...(defaultThemeId ? { defaultThemeId: themeRef(defaultThemeId) } : {}),
+            },
+          }
+        : {}),
+      ...(starter.template ? { template: templateRef(starter.template) } : {}),
+    };
+  });
   const shell = {
     ...cartridge.spaceTemplate,
     id: shellId,
     meta: {
       ...cartridge.spaceTemplate.meta,
+      ...(recordViews
+        ? { recordViews: Object.fromEntries(Object.entries(recordViews).map(([type, v]) => [type, templateRef(v)])) }
+        : {}),
       requires: cartridge.modules.reduce<NonNullable<TemplateMeta['requires']>>(
         (requires, id) => withRequirement(requires, 'modules', id),
         cartridge.spaceTemplate.meta.requires ?? {},
@@ -280,6 +315,6 @@ function bundleOf(cartridge: Cartridge, version: string): Bundle {
           },
         }
       : {}),
-    ...(cartridge.starters?.length ? { starters: cartridge.starters } : {}),
+    ...(starters?.length ? { starters } : {}),
   };
 }

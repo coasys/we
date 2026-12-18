@@ -15,6 +15,7 @@
     "check:source-consumers": "node scripts/check-source-consumers.mjs",
     "check:we-props": "node scripts/check-we-props.mjs",
     "check:neutral-stores": "node scripts/check-neutral-stores.mjs",
+    "check:docs": "node scripts/check-docs.mjs",
     "validate:schemas": "pnpm --filter @we/schema-shared validate",
     "audit:roles": "pnpm --filter @we/schema-shared role-audit",
     "audit:surfaces": "pnpm --filter @we/schema-shared surface-audit",
@@ -64,8 +65,8 @@
   },
   "pnpm": {
     "overrides": {
-      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@ccef0af17dec152ca3cd46a2c1e6c7109204199a",
-      "@coasys/ad4m-connect": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@ccef0af17dec152ca3cd46a2c1e6c7109204199a",
+      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5d2dc16e9ecbdda0331169549174ab751cd58976",
+      "@coasys/ad4m-connect": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@5d2dc16e9ecbdda0331169549174ab751cd58976",
       "prettier": "3.9.10",
       "@xmldom/xmldom": ">=0.9.12",
       "plist": "^3.1.1",

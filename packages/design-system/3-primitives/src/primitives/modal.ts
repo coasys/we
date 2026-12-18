@@ -4,6 +4,7 @@ import { css, html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 
 import { OverlayElement } from '../shared/overlay-element';
+import { pressedKey } from '../shared/pressed-key';
 import sharedStyles from '../shared/styles';
 import type { ModalSize } from '../types';
 
@@ -251,9 +252,10 @@ export default class Modal extends OverlayElement {
     // is still mounted and still listening, so without this one Escape reached both: it dismissed
     // the question and re-ran the close that had asked it.
     if (!this.isTopmostOverlay()) return;
-    if (e.key === 'Escape') {
+    const { key } = pressedKey(e);
+    if (key === 'Escape') {
       this.close();
-    } else if (e.key === 'Tab') {
+    } else if (key === 'Tab') {
       // The base class's, which walks the composed tree. The one that lived here queried
       // `[part=base]`'s shadow subtree — where a modal's slotted content is not — so it found
       // nothing and returned on every keypress. See `OverlayElement.trapFocus`.

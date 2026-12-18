@@ -319,6 +319,88 @@
       ]
     },
     {
+      "id": "validate.query.unknown-key",
+      "note": "a key the query language does not have is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$each",
+            "props": {
+              "items": {
+                "$query": {
+                  "entity": "TaskBlock",
+                  "wheer": {}
+                }
+              }
+            },
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["a"]
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "items", "$query", "wheer"],
+          "message": "\"wheer\" is not a key of a query (entity, where, order, limit, offset, include, select, scope, subscribe)"
+        }
+      ]
+    },
+    {
+      "id": "validate.query.unknown-operator",
+      "note": "an operator the query language does not have is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$each",
+            "props": {
+              "items": {
+                "$query": {
+                  "entity": "TaskBlock",
+                  "where": {
+                    "state": {
+                      "in": ["open"]
+                    }
+                  }
+                }
+              }
+            },
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["a"]
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "items", "$query", "where", "state", "in"],
+          "message": "\"in\" is not an operator (some, none, contains, startsWith, endsWith, exists, lt, lte, gt, gte, not, eq)"
+        }
+      ]
+    },
+    {
       "id": "validate.if.children",
       "note": "$if draws then or else and never children, so children on it are an error",
       "document": {
@@ -1457,7 +1539,7 @@
         },
         {
           "at": ["meta", "requires", "contracts"],
-          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, record-types, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/recordTypes, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/policy, we://app/profile."
+          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, record-types, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/recordTypes, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/inbox, we://app/policy, we://app/profile."
         }
       ]
     },
@@ -1871,7 +1953,7 @@
       "errors": [
         {
           "at": ["meta", "requires", "modules", "nowhere"],
-          "message": "Requires module \"nowhere\", which this deployment does not ship. This deployment ships: call, transcribe, feed, live, pocket, notes, globe, graph, flux, polls"
+          "message": "Requires module \"nowhere\", which this deployment does not ship. This deployment ships: call, transcribe, feed, live, pocket, notes, globe, graph, vis, flux, capture, polls"
         },
         {
           "at": ["meta", "requires", "catalogs"],
@@ -2024,7 +2106,7 @@
       "errors": [
         {
           "at": ["meta", "requires", "optionalContracts"],
-          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, record-types, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/recordTypes, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/policy, we://app/profile."
+          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, record-types, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/recordTypes, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/inbox, we://app/policy, we://app/profile."
         }
       ]
     },
@@ -2187,7 +2269,7 @@
       "errors": [
         {
           "at": ["meta", "requires", "functions"],
-          "message": "\"weather\" is not a function catalog. The catalogs are: calendar, reactions, involvements, boards, requirements, permissions, records, messages."
+          "message": "\"weather\" is not a function catalog. The catalogs are: calendar, reactions, involvements, boards, requirements, permissions, records, messages, places."
         },
         {
           "at": ["meta", "requires", "catalogs"],
@@ -2463,6 +2545,10 @@
         {
           "at": ["meta", "requires", "functions", "calendar"],
           "message": "Only a contract is met at a depth."
+        },
+        {
+          "at": ["meta", "requires", "functions", "calendar"],
+          "message": "Asks for \"calendar\" at ^0.2; this host provides 0.3.1, so it would refuse the template."
         },
         {
           "at": ["meta", "requires", "catalogs"],

@@ -48,7 +48,8 @@ export function createInMemoryBackend(config: BackendConfig) {
   const dataset: InMemoryDataset = { tables: config.tables, relations: toEngineRelations(config.relations) };
 
   function run(entity: string, opts: QueryOpts): Row[] {
-    const { ir } = compileQuery({ entity, ...opts });
+    const { ir, unsupported } = compileQuery({ entity, ...opts });
+    if (unsupported.length) throw new Error(`${entity}: query refused: ${unsupported.join('; ')}`);
     // Detached from the table: a later mutate() must not change a result a snapshot already holds.
     return structuredClone(executeQueryIR(ir, dataset));
   }
@@ -99,4 +100,4 @@ export {
   type SeededPeer,
 } from './lifecycle';
 export { inMemoryCapabilities, inMemoryQueryAdapter } from './queryAdapter';
-export { createInMemoryWorkflowPort } from './workflows';
+export { createInMemoryWorkflowPort, type InMemoryWorkflowPort } from './workflows';

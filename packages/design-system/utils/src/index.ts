@@ -65,6 +65,7 @@ export const layoutKeys = [
   'maxWidth',
   'maxHeight',
   'aspectRatio',
+  'containerUnits',
   'position',
   'top',
   'right',
@@ -137,6 +138,7 @@ export const typographyKeys = [
   'letterSpacing',
   'textDecoration',
   'textTransform',
+  'fontStretch',
   'whiteSpace',
   'overflowWrap',
 ] as const;
@@ -789,11 +791,17 @@ export function getPaddingValues(props: DesignSystemProps, rest = '0') {
 }
 
 export function getRadiusValues(props: DesignSystemProps, rest = '0') {
+  /*
+    `r` may name each corner in turn, as `border-radius` does: `'surface surface 0 0'`, `'0 100% 0 0'`.
+    Written to all four corners whole, that was sixteen values where CSS takes four, so the
+    declaration was dropped and the box was square.
+  */
+  const [tl, tr = tl, br = tl, bl = tr] = props['r'] ? topLevelParts(props['r']) : [];
   return [
-    tokenVar('radius', props['rtl'] || props['rt'] || props['rl'] || props['r'], rest),
-    tokenVar('radius', props['rtr'] || props['rt'] || props['rr'] || props['r'], rest),
-    tokenVar('radius', props['rbr'] || props['rb'] || props['rr'] || props['r'], rest),
-    tokenVar('radius', props['rbl'] || props['rb'] || props['rl'] || props['r'], rest),
+    tokenVar('radius', props['rtl'] || props['rt'] || props['rl'] || tl, rest),
+    tokenVar('radius', props['rtr'] || props['rt'] || props['rr'] || tr, rest),
+    tokenVar('radius', props['rbr'] || props['rb'] || props['rr'] || br, rest),
+    tokenVar('radius', props['rbl'] || props['rb'] || props['rl'] || bl, rest),
   ].join(' ');
 }
 
@@ -810,37 +818,16 @@ export function mergeProps(
   // Spread primary props over secondary props
   const merged = { ...secondary, ...primary };
 
-  // Ensure generic primary props (m, p, rt etc.) override specific secondary props (mx, pt, rtl etc.)
-  // Margin precedence
-  if (primary.m !== undefined) {
-    if (primary.mx === undefined) merged.mx = primary.m;
-    if (primary.my === undefined) merged.my = primary.m;
-    if (primary.mt === undefined) merged.mt = primary.m;
-    if (primary.mr === undefined) merged.mr = primary.m;
-    if (primary.mb === undefined) merged.mb = primary.m;
-    if (primary.ml === undefined) merged.ml = primary.m;
-  }
-
-  // Padding precedence
-  if (primary.p !== undefined) {
-    if (primary.px === undefined) merged.px = primary.p;
-    if (primary.py === undefined) merged.py = primary.p;
-    if (primary.pt === undefined) merged.pt = primary.p;
-    if (primary.pr === undefined) merged.pr = primary.p;
-    if (primary.pb === undefined) merged.pb = primary.p;
-    if (primary.pl === undefined) merged.pl = primary.p;
-  }
-
-  // Radius precedence
-  if (primary.r !== undefined) {
-    if (primary.rtl === undefined) merged.rtl = primary.r;
-    if (primary.rtr === undefined) merged.rtr = primary.r;
-    if (primary.rbr === undefined) merged.rbr = primary.r;
-    if (primary.rbl === undefined) merged.rbl = primary.r;
-    if (primary.rt === undefined) merged.rt = primary.r;
-    if (primary.rb === undefined) merged.rb = primary.r;
-    if (primary.rl === undefined) merged.rl = primary.r;
-    if (primary.rr === undefined) merged.rr = primary.r;
+  // A generic primary prop (m, p, rt…) overrides the specific secondary ones (mx, pt, rtl…) it covers,
+  // and a primary prop naming fewer sides still beats a primary one naming more: `p` beside `px`.
+  for (const box of BOX_SIDES) {
+    for (const [side, chain] of Object.entries(box)) {
+      for (const [at, key] of chain.entries()) {
+        if (primary[key] !== undefined) continue;
+        const wider = chain.slice(at + 1).find((k) => primary[k] !== undefined);
+        if (wider) merged[key] = wider === 'r' ? cornerOf(primary.r, key === side ? side : undefined) : primary[wider];
+      }
+    }
   }
 
   return merged;
@@ -861,10 +848,19 @@ const BOX_SIDES: readonly Record<string, readonly string[]>[] = [
   },
 ];
 
+const CORNERS: readonly string[] = ['rtl', 'rtr', 'rbr', 'rbl'];
+
+/** What `r` says of one corner, where it may name each in turn (see `getRadiusValues`); all of it otherwise. */
+function cornerOf(r: unknown, corner: string | undefined): unknown {
+  if (typeof r !== 'string' || !corner) return r;
+  const [tl, tr = tl, br = tl, bl = tr] = topLevelParts(r);
+  return [tl, tr, br, bl][CORNERS.indexOf(corner)];
+}
+
 const sideOf = (props: Partial<DesignSystemProps> | undefined, chain: readonly string[]): unknown => {
   for (const key of chain) {
     const value = (props as Record<string, unknown> | undefined)?.[key];
-    if (value) return value;
+    if (value) return key === 'r' ? cornerOf(value, chain[0]) : value;
   }
   return undefined;
 };
@@ -959,6 +955,7 @@ export const HOST_LAYOUT_SPECS: PropSpec[] = [
   ['max-width', 'max-width'],
   ['max-height', 'max-height'],
   ['aspect-ratio', 'aspect-ratio'],
+  ['container-type', 'container-type'],
   ['position', 'position'],
   ['top', 'top'],
   ['right', 'right'],
@@ -1050,6 +1047,7 @@ export const BASE_TYPOGRAPHY_SPECS: PropSpec[] = [
   ['letter-spacing', 'letter-spacing'],
   ['text-decoration', 'text-decoration'],
   ['text-transform', 'text-transform'],
+  ['font-stretch', 'font-stretch'],
   ['white-space', 'white-space'],
   /*
     Text breaks rather than pushing its container off the screen — the design system's answer, not
@@ -1460,6 +1458,7 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.letterSpacing) style['letter-spacing'] = tokenVar('letter-spacing', props.letterSpacing);
   if (props.textDecoration) style['text-decoration'] = props.textDecoration;
   if (props.textTransform) style['text-transform'] = props.textTransform;
+  if (props.fontStretch) style['font-stretch'] = props.fontStretch;
   if (props.whiteSpace) style['white-space'] = props.whiteSpace;
   if (props.overflowWrap) style['overflow-wrap'] = props.overflowWrap;
 
@@ -1482,6 +1481,7 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.maxWidth) style['max-width'] = props.maxWidth;
   if (props.maxHeight) style['max-height'] = props.maxHeight;
   if (props.aspectRatio) style['aspect-ratio'] = props.aspectRatio;
+  if (props.containerUnits) style['container-type'] = 'inline-size';
   const { main, cross } = mapFlexAxes(props, props.reverse ? `${direction}-reverse` : direction);
   if (main !== undefined) style['justify-content'] = main;
   if (cross !== undefined) style['align-items'] = cross;
@@ -1583,6 +1583,9 @@ export const INTERACTIVE_SPECS: PropSpec[] = [
   ...BASE_VISUAL_SPECS,
   ...BASE_LAYOUT_SPECS,
   ...BASE_FLEX_SPECS,
+  // A grid's tracks, for `Grid`: no `we-*` element lays out a grid, so they are in no primitive's table.
+  ['grid-template-columns', 'grid-columns'],
+  ['grid-template-rows', 'grid-rows'],
   ...BASE_TYPOGRAPHY_SPECS,
 ];
 export const CSS_PROP_TO_VAR_SUFFIX = new Map(INTERACTIVE_SPECS.map(([cssProp, varSuffix]) => [cssProp, varSuffix]));
@@ -1636,9 +1639,9 @@ export function toInteractiveVars(prefix: string, computed: CSSStyleObject): CSS
 // which props were actually provided (they're an unconditional structural baseline for
 // a *complete* element style) — for a hover/active/focus *fragment*, that would leak
 // those structural defaults into every state variant even when the caller only meant to
-// vary e.g. `bg`. `direction` isn't part of DesignSystemProps at all (it's a fixed
-// per-component parameter, never user-settable via state props), so flex-direction is
-// always stripped; display/wrap are kept only when actually present in the fragment.
+// vary e.g. `bg`. A state never turns a box round, so flex-direction is always stripped
+// (a breakpoint may: see buildTierFragmentStyles); display/wrap are kept only when
+// actually present in the fragment.
 export function buildStateFragmentStyles(
   stateProps: Partial<DesignSystemProps>,
   direction: 'row' | 'column',
@@ -1648,4 +1651,27 @@ export function buildStateFragmentStyles(
   if (!('display' in stateProps)) delete computed['display'];
   if (!('wrap' in stateProps)) delete computed['flex-wrap'];
   return computed;
+}
+
+/**
+ * The style one breakpoint adds, which may turn the box round: `mdUpProps: { direction: 'row' }` on a
+ * Column is how a stack becomes a row where there is room for one.
+ *
+ * `direction` is which way the box runs beneath this tier. Turning it swaps which of `ax` and `ay`
+ * is the main axis, so both are written again from what the tier says, else the element itself;
+ * left alone, `ay: 'center'` on a column would go on centring along a row.
+ */
+export function buildTierFragmentStyles(
+  bag: Partial<DesignSystemProps>,
+  props: Partial<DesignSystemProps>,
+  direction: 'row' | 'column',
+): { style: CSSStyleObject; direction: 'row' | 'column' } {
+  const turned = bag.direction;
+  if (!turned) return { style: buildStateFragmentStyles(bag, direction), direction };
+  const runs = turned.includes('row') ? 'row' : 'column';
+  const style = buildStateFragmentStyles({ ...bag, ax: bag.ax ?? props.ax, ay: bag.ay ?? props.ay }, runs);
+  return {
+    style: { 'justify-content': 'normal', 'align-items': 'normal', ...style, 'flex-direction': turned },
+    direction: runs,
+  };
 }

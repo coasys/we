@@ -16,6 +16,7 @@ import {
   describeRefusal,
   evaluate,
   flowActionOf,
+  isAction,
   needsRecord,
   type Permission,
   type Policy,
@@ -24,6 +25,7 @@ import {
   PolicyRefusal,
   readPolicy,
   type Refusal,
+  validatePolicy,
   WIRING_EDIT,
 } from '@we/backend-shared';
 import {
@@ -446,6 +448,9 @@ const ACTOR_WORDS = new Set(['member', 'author', 'anyone']);
  * `policy` with who may take one action set to `who` alone: the permission naming exactly that action
  * is replaced, or one is added. Replaced rather than added to, because permissions on one action
  * add up — "only admins may delete" has to take the members' permission away, not sit beside it.
+ *
+ * Who may change the rules replaces every permission saying so: a policy whose own could not be read
+ * has one for its admins beside it (`readPolicy`), and putting it right must not leave them it.
  */
 export function withRule(policy: Policy, rule: PolicyRuleInput): Policy {
   const action = `${rule.what || '*'}.${rule.verb}`;
@@ -454,8 +459,21 @@ export function withRule(policy: Policy, rule: PolicyRuleInput): Policy {
   const permissions =
     at === -1
       ? [...policy.permissions, { action, by }]
-      : policy.permissions.map((p, i) => (i === at ? { action, by } : p));
+      : policy.permissions
+          .map((p, i) => (i === at ? { action, by } : p))
+          .filter((p, i) => i === at || action !== POLICY_EDIT || p.action !== POLICY_EDIT);
   return { ...policy, format: Math.max(policy.format, 1), permissions };
+}
+
+/**
+ * What stops `next` replacing `current`, as {@link validatePolicy} says it. The permissions of
+ * `current` that could not be read (`readPolicy` keeps each as allowing nobody) are passed over where
+ * `next` carries them on: a change to one rule is not refused for another, or with two that cannot be
+ * read neither could be put right by itself. They stay closed until replaced or removed.
+ */
+export function policyChangeProblems(current: Policy, next: Policy): string[] {
+  const closed = current.permissions.filter((permission) => !permission.by.length);
+  return validatePolicy({ ...next, permissions: next.permissions.filter((p) => !closed.includes(p)) });
 }
 
 /**
@@ -633,6 +651,11 @@ function actionWords(action: string): string {
  */
 export function describePolicy(policy: Policy, roles: readonly RoleView[] = []): string[] {
   const sentences = policy.permissions.map((permission) => {
+    // A stored permission that could not be read allows nobody (`readPolicy`).
+    if (!permission.by.length)
+      return isAction(permission.action)
+        ? `A rule that could not be read: nobody may ${actionWords(permission.action)} through it.`
+        : 'A rule that could not be read: until it is removed, no rule about "anything" allows anybody.';
     const who = list(permission.by.map((actor) => actorWords(actor, roles)));
     const except = permission.except?.length
       ? `, except ${list(permission.except.map((actor) => actorWords(actor, roles)))},`

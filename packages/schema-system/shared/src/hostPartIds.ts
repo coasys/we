@@ -24,8 +24,6 @@ export const isHostPartId = (id: string): id is HostPartId => (HOST_PART_IDS as 
  * requirement. A template lists the parts it places in `meta.requires.parts` (`requiresShape.ts`) at a
  * range of these versions; a host provides a part by meeting its requirement, in its own drawing.
  * Adding to what a part must do is a minor version, changing or removing it a major.
- *
- * Mirrored in prose by `docs/spec/host-contracts/parts.md`.
  */
 export const HOST_PARTS: Readonly<Record<HostPartId, { version: string; requirement: string }>> = {
   'host.sidebar': {

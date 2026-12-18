@@ -46,6 +46,33 @@ describe('flows', () => {
     });
   });
 
+  it('says back what entering each state takes, so a rule read another way shows at once', async () => {
+    const asked: WorkflowDefinition[] = [];
+    const toolset = createFlowToolset({
+      list: () => Promise.resolve([]),
+      read: () => Promise.resolve(null),
+      save: () => Promise.resolve(),
+      needs: (definition) => {
+        asked.push(definition);
+        return [
+          { state: 'Proposed', needs: [] },
+          { state: 'Agreed', needs: ['3 approvals from members', 'no objection from members'] },
+        ];
+      },
+    });
+    const rule = { allOf: [{ atLeast: 3 }, { noVeto: true }] };
+    const consent = {
+      name: 'Consent',
+      states: [{ name: 'Proposed' }, { name: 'Agreed', requires: [{ kind: 'approvals', rule }] }],
+      transitions: [{ from: 'Proposed', to: 'Agreed' }],
+    };
+    expect((await toolset.call(FLOW_SAVE, consent)).text).toBe(
+      'Made the flow Consent: Proposed → Agreed. Entering Agreed takes 3 approvals from members, and no objection from members.',
+    );
+    // The rule reaches the host as it was written.
+    expect(asked[0].states[1].requires).toEqual([{ kind: 'approvals', rule }]);
+  });
+
   it('refuses a flow the backend would refuse, saying why', async () => {
     const { saved, toolset } = flowHost();
     const twice = { ...review, states: [{ name: 'Todo' }, { name: 'Todo' }] };

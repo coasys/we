@@ -19,6 +19,7 @@ import * as designSystemProps from '../fragments/design-system-props.js';
 import * as devPatterns from '../fragments/dev-patterns.js';
 import * as panels from '../fragments/panels.js';
 import * as patterns from '../fragments/patterns.js';
+import * as recipes from '../fragments/recipes.js';
 import * as routing from '../fragments/routing.js';
 import * as rules from '../fragments/rules.js';
 import * as storePatterns from '../fragments/store-patterns.js';
@@ -74,6 +75,7 @@ function filesFor(change: Partial<AssembledContext>) {
     designSystemProps: designSystemProps.designSystemProps,
     stores: '## Stores',
     storePatterns: storePatterns.storePatterns,
+    recipes: recipes.recipes,
     patterns: patterns.patterns,
     routing: routing.routing,
     panels: panels.panels,
@@ -183,6 +185,7 @@ describe('the files agents load', () => {
       routing,
       rules,
       'store-patterns': storePatterns,
+      recipes,
       theming,
     };
     const unnamed = Object.entries(fragments).flatMap(([name, fragment]) =>

@@ -157,13 +157,26 @@ either with `record` is not valid.
 
 ## A valid policy
 
+A permission is **well formed** when:
+
+- it has no key but `action`, `by`, `except` and `when`;
+- its `action` is an action or a wildcard, its `by` is a list of actors, and its `except`, where it has
+  one, is a list of actors;
+- every role actor is an object with the one key `role`, a non-empty slug;
+- its `when`, where it has one, is an object with no key but `record` and `change`; `record` is an object
+  whose values are text, numbers or booleans; `change` is an object with no key but `only` and `not`,
+  each a list of text;
+- it has no `change` unless its action is an edit or `*`, nor `record` when its action is
+  `Bundle.install` or `Bundle.uninstall`.
+
+> **Why a key nobody knows is an error.** A condition misspelt is a condition left out, and a permission
+> without its condition allows what it was written to limit.
+
 A policy is **valid** when:
 
 - `format` is a whole number from 1 to the format the reader implements;
-- every permission's `action` is an action or a wildcard, and its `by` is a non-empty list of actors;
-- every role actor names a role by a non-empty slug;
-- no permission has `change` unless its action is an edit or `*`, nor `record` when its action is
-  `Bundle.install` or `Bundle.uninstall`;
+- `frozen`, where it has one, is `true` or `false`;
+- every permission is well formed, and its `by` is not empty;
 - it is `frozen`, and no permission names `Policy.edit`; or it is not, and some permission lets some
   actor take `Policy.edit`.
 
@@ -172,9 +185,24 @@ types are known, it MUST also refuse an action naming a type or a relation the d
 and where its workflows are known, an action naming a workflow or a state it does not have, since
 that can only be a typo.
 
-A reader of a stored policy reads it leniently: a permission that is not well formed is dropped, and
-the rest kept. Dropping a permission can only ever allow less. A document that is not a policy at all
-(no `format`, no `permissions` list) is read as no policy ([The policy in force](judgement.md#the-policy-in-force)).
+A reader of a stored policy reads what it can, and MUST never allow more for what it cannot:
+
+- A permission that is not well formed is **closed**: it keeps its place in the list and still names its
+  action, and allows nobody. No wildcard reaches that action, and another well-formed permission
+  naming it still may allow it. A closed wildcard allows nothing, and takes nothing from the others.
+- While a policy holds a permission whose `action` is neither an action nor a wildcard, no wildcard in
+  it allows anything: what that permission was narrowing cannot be told.
+- A policy that is not `frozen`, and that as read lets no actor take `Policy.edit`, is read as letting
+  `{ "role": "admin" }` take it, so that somebody can put it right.
+- A document that is not a policy at all (no `format`, no `permissions` list) is read as no policy
+  ([The policy in force](judgement.md#the-policy-in-force)).
+
+> **Why closed and not left out.** An action no permission names is one the wildcards reach. With `*`
+> for members and `Task.delete` for leads, leaving out a `Task.delete` that could not be read would let
+> every member delete tasks.
+
+An editor changing one rule of a policy that holds closed permissions MAY save the others as it read
+them, with an empty `by`, which reads as closed again. It MUST NOT leave them out unasked.
 
 A reader SHOULD warn about a policy that keeps `Policy.edit` to roles while more people than that may
 grant roles: anybody who can grant a role can then make themselves a rule-maker.

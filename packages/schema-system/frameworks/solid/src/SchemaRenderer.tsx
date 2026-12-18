@@ -23,6 +23,7 @@ import {
   isUndefinedWeElement,
   LOADING,
   localPersistKey,
+  localPersistScope,
   localSyncSpec,
   localWriteMirror,
   markReactive,
@@ -283,14 +284,13 @@ function routeForBackend(
   options: Record<string, unknown>,
   adapter: QueryAdapter | undefined,
   stores: RendererStores,
-): Record<string, unknown> | null {
+): { options: Record<string, unknown> } | { refused: string } {
   if (!adapter) {
-    reportRoutingRefusal(
+    return reportRoutingRefusal(
       stores,
       `Query on "${entity}" cannot run: this host injected no $queryAdapter, so there is nothing to ` +
         'plan or lower the query for. Every backend supplies one (see RendererDataBindings).',
     );
-    return null;
   }
 
   const routed = routeQuery({ entity, ...options }, adapter);
@@ -304,17 +304,20 @@ function routeForBackend(
     }
   }
 
-  if (routed.ok) return routed.options;
+  if (routed.ok) return { options: routed.options };
 
-  reportRoutingRefusal(stores, routed.error);
-  return null;
+  return reportRoutingRefusal(stores, routed.error);
 }
 
-/** A refused query is user-facing: a toast where the host offers one, the console where it does not. */
-function reportRoutingRefusal(stores: RendererStores, message: string): void {
+/**
+ * A refused query is user-facing: a toast where the host offers one, the console where it does not.
+ * Answers the refusal, so whoever asked can say why it has no rows.
+ */
+function reportRoutingRefusal(stores: RendererStores, message: string): { refused: string } {
   const onError = stores.$onError;
   if (onError) onError(message);
   else console.error('[query-ir]', message);
+  return { refused: message };
 }
 
 /**
@@ -343,7 +346,8 @@ function reportRoutingRefusal(stores: RendererStores, message: string): void {
  * `offset` is refused. Paging a union correctly means fetching `offset + limit` from every entity to
  * find one page, which is a cost to design for when something needs it, not one to pay silently.
  *
- * Returns `false` when nothing was started (already reported), so the caller can clear its rows.
+ * Answers whether it was asked (`QueryStart`). A refusal has already been reported; the caller clears
+ * its rows and says what it is waiting for or why there are none.
  */
 /**
  * Whether this query should follow its answer — resolving an expression if that is what was written.
@@ -401,6 +405,13 @@ function resolveSubscribe(
   return Boolean(deepResolveTokens(authored, stores, context));
 }
 
+/**
+ * What became of asking: `started`, and the callbacks will answer; `waiting`, for something that is
+ * still on its way, and the caller's effect runs again when it lands; or `refused`, with why, and
+ * nothing will ever answer it as it stands.
+ */
+type QueryStart = 'started' | 'waiting' | { refused: string };
+
 function runQuery(request: {
   names: string[];
   union: boolean;
@@ -410,22 +421,23 @@ function runQuery(request: {
   stores: RendererStores;
   onRows: (rows: Record<string, unknown>[]) => void;
   onError: (entity: string, err: unknown) => void;
-}): boolean {
+}): QueryStart {
   const { names, union, dataset, options, stores } = request;
   const getEntity = stores.$getEntity;
   const getEntityForDataset = stores.$getEntityForDataset;
-  if (!getEntity) return false;
+  if (!getEntity) return 'waiting';
 
   if (union && options.offset != null) {
-    reportRoutingRefusal(
+    return reportRoutingRefusal(
       stores,
       `Query on ${names.map((name) => `"${name}"`).join(', ')} cannot take an offset: a query over several ` +
         'entities is ordered and limited as a whole, and paging one is not supported yet.',
     );
-    return false;
   }
 
   const plans: { entity: string; Model: EntityClass; queryOptions: Record<string, unknown> }[] = [];
+  // Why the last entity of a union was refused: the answer when every one of them was.
+  let refusal: { refused: string } | null = null;
   for (const entity of names) {
     // Dataset-scoped model lookup: prefer a dataset-specific dynamic model, fall back to the global
     // registry. The dataset stays opaque here: the host derives whatever key its per-dataset model
@@ -437,19 +449,22 @@ function runQuery(request: {
     } catch {
       // Not known *yet*: the space's own models are still being read. Read inside the caller's
       // effect, so the query is asked again when they have been — see `$modelsPending`.
-      if (stores.$modelsPending?.(dataset)) return false;
-      stores.$onError?.(`Model "${entity}" is not available in this dataset`);
+      if (stores.$modelsPending?.(dataset)) return 'waiting';
+      const missing = `Model "${entity}" is not available in this dataset`;
+      stores.$onError?.(missing);
+      refusal = { refused: missing };
       if (union) continue;
-      return false;
+      return refusal;
     }
     // Every query goes through the neutral IR and the backend's own adapter. Fail loud: a gap renders
     // nothing and reports, rather than handing the backend a dialect its adapter never agreed to read.
-    const queryOptions = routeForBackend(entity, options, stores.$queryAdapter, stores);
-    if (queryOptions === null) {
+    const routed = routeForBackend(entity, options, stores.$queryAdapter, stores);
+    if ('refused' in routed) {
+      refusal = routed;
       if (union) continue;
-      return false;
+      return refusal;
     }
-    plans.push({ entity, Model, queryOptions });
+    plans.push({ entity, Model, queryOptions: routed.options });
   }
 
   // AD4M model instances expose `id` as a prototype getter, not an own enumerable
@@ -498,10 +513,12 @@ function runQuery(request: {
     take(entity, []);
   };
 
-  // Several entities of which none could be asked — or a list that named none — have answered.
+  // Several entities of which none could be asked are refused, as one is. A list that named none has
+  // answered: there is nothing in it.
   if (plans.length === 0) {
+    if (refusal) return refusal;
     request.onRows([]);
-    return true;
+    return 'started';
   }
 
   if (request.subscribe) {
@@ -546,7 +563,7 @@ function runQuery(request: {
         });
     }
   }
-  return true;
+  return 'started';
 }
 
 function createQuerySignal(
@@ -647,7 +664,10 @@ function createQuerySignal(
     };
 
     // Asked again over an answer it already holds: those rows stand until the new ones arrive.
-    if (untrack(status).state === 'ready') setStatus({ state: 'stale' });
+    // After an error there are none, and what went wrong was about the question asked before.
+    const held = untrack(status).state;
+    if (held === 'ready') setStatus({ state: 'stale' });
+    else if (held === 'error') setStatus(LOADING);
     const started = runQuery({
       ...entities,
       dataset: p,
@@ -667,7 +687,11 @@ function createQuerySignal(
         reportQueryError(stores, entity, err);
       },
     });
-    if (!started) setItems(reconcile([]));
+    if (started === 'started') return;
+    setItems(reconcile([]));
+    // A refusal is an answer: reading `loading` would hold a skeleton over a query nothing will ever
+    // answer. One still waiting has not been asked yet, whatever it held before.
+    setStatus(started === 'waiting' ? LOADING : { state: 'error', why: started.refused });
   });
 
   /*
@@ -1022,7 +1046,10 @@ function RenderNode(
       // wins over `initial` on mount; writes go through the setter; $resetLocal
       // clears the stored copy (see meta.reset below). Files and functions have
       // no JSON form and are ignored.
-      const persistKey = localPersistKey(field);
+      // The key is the signed-in agent's own (`we-local:<did>:<key>`): two accounts on one device
+      // do not share what a field remembers. Read once at mount, as the stored value is.
+      const persistScope = untrack(() => localPersistScope(stores as Record<string, unknown>));
+      const persistKey = localPersistKey(field, persistScope);
 
       // URL mirroring: view state (content type, sort, filters) syncs with a query
       // parameter through the host's $routeParams binding, so a shared link
@@ -1035,6 +1062,7 @@ function RenderNode(
       const initialValue = resolveLocalInitial(field, atMount, {
         routeParams,
         storage: persistKey ? localStorage : undefined,
+        scope: persistScope,
       });
 
       const [get, set] = createSignal<unknown>(initialValue);
@@ -1047,7 +1075,7 @@ function RenderNode(
         persistKey || (syncSpec && routeParams)
           ? (v) => {
               baseSetter(v);
-              const mirror = localWriteMirror(field, v, declaredInitial);
+              const mirror = localWriteMirror(field, v, declaredInitial, persistScope);
               if (mirror.store) {
                 try {
                   localStorage.setItem(mirror.store.key, mirror.store.json);
@@ -1079,6 +1107,7 @@ function RenderNode(
             resolveLocalInitial(field, declaredInitial, {
               routeParams,
               storage: persistKey ? localStorage : undefined,
+              scope: persistScope,
             }),
           );
         });
@@ -1491,6 +1520,13 @@ function RenderNode(
             return;
           }
 
+          // A query that waits, as in `createQuerySignal`: asked while its operands have no value, the
+          // pruned `where` would match every record and the first of them would be drawn.
+          if (descriptor.when !== undefined && !deepResolveTokens(descriptor.when, stores, effectiveContext)) {
+            setHasItem(false);
+            return;
+          }
+
           const resolvedParams = deepResolveTokens(descriptor.params, stores, effectiveContext) as Record<
             string,
             unknown
@@ -1543,7 +1579,7 @@ function RenderNode(
               reportQueryError(stores, entity, err);
             },
           });
-          if (!started) setHasItem(false);
+          if (started !== 'started') setHasItem(false);
         });
       }
     } else if (rawItems && typeof rawItems === 'object' && !Array.isArray(rawItems) && '$' in rawItems) {
@@ -1590,10 +1626,11 @@ function RenderNode(
       // resolveProp handles both '$post.author' strings and token objects like { $local: 'selectedPin.id' }
       const resolved = rawDid ? resolveProp(rawDid, stores, effectiveContext) : undefined;
       const did = typeof resolved === 'string' ? resolved : '';
-      if (!did) return;
-
       const identities = stores.$identities;
-      if (!identities) return;
+      if (!did || !identities) {
+        setHasAgent(false);
+        return;
+      }
 
       // `get` reads reactively, so this effect re-runs once a `fetch` lands and the profile appears.
       const cached = identities.get(did);
@@ -1603,6 +1640,8 @@ function RenderNode(
         setAgentStore(reconcile(copyPlain(cached), { merge: true }));
         setHasAgent(true);
       } else {
+        // Nobody is drawn until this person's own profile arrives: the one held is somebody else's.
+        setHasAgent(false);
         identities.fetch(did);
       }
     });

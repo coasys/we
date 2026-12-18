@@ -550,7 +550,7 @@ export const calendarView: TemplateSchema = {
       recordTypes: { EventBlock: 'we://EventBlock' },
       catalogs: { core: '^1' },
       contracts: { identity: '^0.5' },
-      functions: { calendar: '^0.2' },
+      functions: { calendar: '^0.3' },
     },
   },
   type: 'Column',

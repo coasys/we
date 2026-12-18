@@ -99,6 +99,9 @@ A move into a final state that calls an operation ([Definition: completion](defi
    ([Operations: run as a workflow's completion](../operations/execution.md#run-as-a-workflows-completion)).
    If it fails, nothing it wrote lands and the move does not happen; the ask stays recorded, and the
    outcome is `waiting` with `held: { "by": "operation", "error": { "class", "code", "message" } }`.
+   An operation that has come to need more agreement than the state asks for since the workflow was
+   installed fails so, with `needsAgreement`
+   ([Operations: needing agreement](../operations/execution.md#needing-agreement)).
 3. Otherwise the operation's writes and the move land together: the outcome is `moved`, carrying
    `completed: { "call", "result" }`, what the operation returned.
 

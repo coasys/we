@@ -8,6 +8,7 @@ Writing templates, views and fragments: store usage, shapes to copy, routing, pa
 
 Sources, from the repository root:
 
+- `packages/ai-context/src/fragments/recipes.ts`
 - `packages/ai-context/src/fragments/store-patterns.ts`
 - `packages/ai-context/src/fragments/patterns.ts`
 - `packages/ai-context/src/fragments/routing.ts`
@@ -19,14 +20,266 @@ Also read: [`packages/schema-system/AGENTS.md`](../schema-system/AGENTS.md), [`p
 
 ---
 
+## Page Recipes (read these first)
+
+The shapes most pages are made of, whole. Copy one and change the words and names. Only go to
+`core/expressions` or `core/design-props` for something not shown here.
+
+### A list people add to
+
+The query is on the page, so its rows can be counted, filtered and listed without reading them twice.
+A list says something while it is empty, and only once it has been read (`answered`).
+
+```json
+{
+  "type": "Column",
+  "$queries": { "books": { "entity": "Book", "order": { "createdAt": "desc" } } },
+  "$localState": { "adding": { "type": "boolean", "initial": false } },
+  "props": { "width": "100%", "maxWidth": "960px", "mx": "auto", "p": "400", "gap": "400", "mdUpProps": { "p": "700" } },
+  "children": [
+    { "type": "Row", "props": { "ax": "between", "ay": "center", "gap": "300", "wrap": true }, "children": [
+      { "type": "we-text", "props": { "tag": "h1", "variant": "heading-lg" }, "children": ["Books"] },
+      { "type": "we-button", "props": { "variant": "solid", "onClick": { "$setLocal": "adding", "value": true } }, "children": ["Add a book"] }
+    ] },
+    { "type": "Grid", "props": { "width": "100%", "columns": 1, "gap": "300", "mdUpProps": { "columns": 3 } }, "children": [
+      { "type": "$each", "props": { "items": { "$": "local.books" }, "as": "book" }, "children": [
+        { "type": "Column", "props": { "bg": "surface", "border": "1px solid border", "r": "surface", "p": "400", "gap": "200" }, "children": [
+          { "type": "we-text", "props": { "variant": "heading-sm" }, "children": [{ "$": "book.title" }] },
+          { "type": "we-text", "props": { "color": "text-muted" }, "children": [{ "$": "find(identity.profiles, { did: book.author }).name ?? 'A member'" }] }
+        ] }
+      ] }
+    ] },
+    { "type": "$if", "props": {
+      "condition": { "$": "answered(local.booksStatus) && count(local.books) == 0" },
+      "then": { "type": "we-text", "props": { "color": "text-muted" }, "children": ["No books yet. Add the first."] }
+    } },
+    { "type": "$if", "props": {
+      "condition": { "$": "local.adding" },
+      "then": { "type": "RecordForm", "props": { "entity": "Book", "modal": true,
+        "onSaved": [{ "$setLocal": "adding", "value": false }], "onCancel": [{ "$setLocal": "adding", "value": false }] } }
+    } }
+  ]
+}
+```
+
+- Put the space's own kind where this says `Book`, and its fields where it says `title`.
+- **RecordForm draws every field and every link of the kind by itself**: a select as a list, a date as a
+  date picker, a link to `ImageBlock` as a photo to choose, a link to another kind as a list of those
+  records to pick from or make. (`link` on it is for canvases.)
+- `fields` draws only those, in that order. `values` is what it opens holding, and what it was given is
+  saved even where it is not drawn: on a book's own page, `"fields": ["text", "photo"]` with
+  `"values": { "$": "{ book: book.id }" }` asks for the thought and knows the book.
+- `record` is the id of a record to change instead of making one: it opens as the record stands and saves
+  what was changed. `title` and `saveLabel` are its words.
+- Every row has `id`, `author` (who made it) and `createdAt`.
+- The `meta.requires` lists are filled in for you when the template is saved. Leave them out.
+
+### Change a record with a button
+
+```json
+{ "type": "we-button", "props": { "size": "sm", "variant": "outline",
+  "onClick": { "$invoke": "record.update", "args": ["TaskBlock", { "$": "task.id" }, { "$": "{ status: 'done', dueDate: today() }" }] } },
+  "children": ["Mark done"] }
+```
+
+`record.create` takes the kind and its fields; `record.delete` the kind and the id, and asks first. A
+button's words are its children. `label` is only what is read aloud for a button that is just an icon.
+
+### One record on a page of its own, which can be edited
+
+The list's button opens it, `{ "$invoke": "navigation.navigate", "args": ["~/book", { "$": "{ query: { id: book.id } }" }] }`,
+and the page reads the id back from the address.
+
+```json
+{ "type": "Column",
+  "$localState": { "editing": { "type": "boolean", "initial": false } },
+  "$queries": { "found": { "entity": "Book", "where": { "id": { "$": "navigation.params.id" } }, "include": { "photo": true } } },
+  "props": { "width": "100%", "maxWidth": "720px", "mx": "auto", "p": "400", "gap": "300" },
+  "children": [
+    { "type": "$each", "props": { "items": { "$": "local.found" }, "as": "book" }, "children": [
+      { "type": "we-image", "props": { "src": { "$": "book.photo.src" }, "alt": { "$": "book.title" }, "fit": "cover", "width": "100%", "aspectRatio": "3 / 2", "r": "surface" } },
+      { "type": "we-text", "props": { "tag": "h1", "variant": "heading-lg" }, "children": [{ "$": "book.title" }] },
+      { "type": "$if", "props": { "condition": { "$": "book.author in identity.ownDids" },
+        "then": { "type": "we-button", "props": { "variant": "outline", "onClick": { "$setLocal": "editing", "value": true } }, "children": ["Edit"] } } },
+      { "type": "$if", "props": { "condition": { "$": "local.editing" },
+        "then": { "type": "RecordForm", "props": { "entity": "Book", "record": { "$": "book.id" }, "modal": true,
+          "onSaved": [{ "$setLocal": "editing", "value": false }], "onCancel": [{ "$setLocal": "editing", "value": false }] } } } }
+    ] },
+    { "type": "$if", "props": { "condition": { "$": "answered(local.foundStatus) && count(local.found) == 0" },
+      "then": { "type": "we-text", "props": { "color": "text-muted" }, "children": ["That book is not here any more."] } } }
+  ]
+}
+```
+
+### Colour says something
+
+```json
+{ "type": "we-badge", "props": { "tone": { "$": "task.dueDate < today() ? 'danger' : 'success'" } },
+  "children": [{ "$": "task.dueDate < today() ? 'Late' : 'On time'" }] }
+```
+
+### Dates
+
+A `date` field holds `YYYY-MM-DD`, which compares and sorts as text: `task.dueDate < today()`,
+`today({ days: 7 })` for a week from now. `EventBlock.startDate` holds a day and a time, so compare it
+with `iso(time(today()))`. Show one with words, never as it is stored:
+
+```json
+{ "type": "we-timestamp", "props": { "value": { "$": "task.dueDate" }, "weekday": "short", "day": "numeric", "month": "short" } }
+```
+
+`Calendar` draws a month from `events` of `{ date, label }` (`date` may be either form). For a week,
+list `calendarWeek({ weekStartsOn: 1 })`, whose rows are `{ date, day, label, isToday }`:
+
+```json
+{ "type": "Grid", "props": { "width": "100%", "columns": 1, "gap": "200", "mdUpProps": { "columns": 7 } },
+  "$queries": { "bookings": { "entity": "EventBlock" } },
+  "children": [
+    { "type": "$each", "props": { "items": { "$": "calendarWeek({ weekStartsOn: 1 })" }, "as": "day" }, "children": [
+      { "type": "Column", "props": { "gap": "200", "p": "300", "r": "surface", "bg": { "$": "day.isToday ? 'accent-soft' : 'surface'" } }, "children": [
+        { "type": "we-text", "props": { "variant": "label" }, "children": [{ "$": "`${day.label} ${day.day}`" }] },
+        { "type": "$each", "props": { "items": { "$": "local.bookings.filter(b, first(split(b.startDate, 'T')) == day.date)" }, "as": "booking" }, "children": [
+          { "type": "we-text", "props": {}, "children": [{ "$": "booking.title" }] }
+        ] },
+        { "type": "$if", "props": { "condition": { "$": "count(local.bookings.filter(b, first(split(b.startDate, 'T')) == day.date)) == 0" },
+          "then": { "type": "we-text", "props": { "color": "text-faint" }, "children": ["Free"] } } }
+      ] }
+    ] }
+  ]
+}
+```
+
+### Numbers at the top, worked out from the records
+
+```json
+{ "type": "Grid", "props": { "width": "100%", "columns": 2, "gap": "300", "mdUpProps": { "columns": 4 } },
+  "$queries": { "jobs": { "entity": "TaskBlock" } },
+  "children": [
+    { "type": "Column", "props": { "gap": "100" }, "children": [
+      { "type": "we-text", "props": { "variant": "heading-lg" }, "children": [{ "$": "count(local.jobs.filter(j, j.status != 'done' && j.dueDate && j.dueDate < today()))" }] },
+      { "type": "we-text", "props": { "color": "text-muted" }, "children": ["overdue"] }
+    ] }
+  ]
+}
+```
+
+`sum(local.gifts.map(g, g.amount))` adds up. Draw a figure with `we-number`
+(`value`) so thousands are marked, with the currency as text before it, and progress with `we-progress-bar` (`value`, `max`, `label`).
+
+### Filter and search
+
+```json
+{ "type": "Column", "props": { "width": "100%", "gap": "300" },
+  "$queries": { "jobs": { "entity": "TaskBlock" } },
+  "$localState": { "find": { "type": "string", "initial": "" }, "only": { "type": "string", "initial": "" } },
+  "children": [
+    { "type": "we-input", "props": { "placeholder": "Search", "value": { "$": "local.find" }, "onInput": { "$setLocal": "find", "value": { "$": "event.detail" } } } },
+    { "type": "Row", "props": { "gap": "200", "wrap": true }, "children": [
+      { "type": "$each", "props": { "items": { "$": "distinct(local.jobs.map(j, j.status))" }, "as": "status" }, "children": [
+        { "type": "we-button", "props": { "size": "sm", "variant": { "$": "local.only == status ? 'solid' : 'outline'" },
+          "onClick": { "$setLocal": "only", "value": { "$": "local.only == status ? '' : status" } } },
+          "children": [{ "$": "`${status} (${count(local.jobs.filter(j, j.status == status))})`" }] }
+      ] }
+    ] },
+    { "type": "$each", "props": { "items": { "$": "local.jobs.filter(j, (local.only == '' || j.status == local.only) && contains(lower(j.title), lower(local.find)))" }, "as": "job" },
+      "children": [{ "type": "we-text", "props": {}, "children": [{ "$": "job.title" }] }] }
+  ]
+}
+```
+
+### Records of one kind about a record of another
+
+Give the second kind a **link** to the first (`define_model`'s `links`), never a text field holding an
+id. Read both once on the page and pick out the ones for each row; a link holds the other record's id:
+
+```jsonc
+// beside each book, with $queries { books: …, thoughts: { entity: 'Thought' } } on the page
+{ "type": "we-text", "props": {}, "children": [{ "$": "`${count(local.thoughts.filter(t, t.book == book.id))} thoughts`" }] }
+```
+
+A button that makes one sets the link by id:
+
+```jsonc
+{ "$invoke": "record.create", "args": ["Thought", { "$": "{ text: local.thought, book: book.id }" }] }
+```
+
+To read a linked record's own fields, ask for it with the query: `"include": { "photo": true }`, then
+`book.photo.src`. A link that is included is the record, so compare `t.book.id`.
+
+### Who is on it: sign up, take a shift, RSVP
+
+People taking part in a record are `Involvement` records, which any kind can have. Nobody types their
+name: a press adds or removes the person pressing.
+
+```json
+{ "type": "Column", "props": { "gap": "300" },
+  "$queries": { "jobs": { "entity": "TaskBlock" }, "people": { "entity": "Involvement", "where": { "kind": "assignee" } } },
+  "children": [
+    { "type": "$each", "props": { "items": { "$": "local.jobs" }, "as": "job" }, "children": [
+      { "type": "Row", "props": { "gap": "300", "ay": "center", "wrap": true }, "children": [
+        { "type": "we-text", "props": {}, "children": [{ "$": "job.title" }] },
+        { "type": "AvatarStack", "props": { "avatars": { "$": "local.people.filter(i, i.node == job.id).map(i, { image: find(identity.profiles, { did: i.agent }).avatar, hash: i.agent })" } } },
+        { "type": "we-button", "props": { "size": "sm", "onClick": { "$invoke": "ops.core.setOwnInvolvement",
+          "args": [{ "$": "{ node: job.id, kind: 'assignee', on: !(job.id in local.people.filter(i, i.agent in identity.ownDids).map(i, i.node)) }" }] } },
+          "children": [{ "$": "job.id in local.people.filter(i, i.agent in identity.ownDids).map(i, i.node) ? 'Step back' : 'I’ll do it'" }] }
+      ] }
+    ] }
+  ]
+}
+```
+
+**Votes** are the same thing with another `kind`. To put the most wanted first, count beside each record
+and sort on the count:
+
+```jsonc
+// with $queries { ideas: { entity: 'Idea' }, votes: { entity: 'Involvement', where: { kind: 'wants' } } }
+{ "$": "sortBy(local.ideas.map(one, { idea: one, votes: count(local.votes.filter(v, v.node == one.id)) }), 'votes', 'desc')" }
+```
+
+Each row is then `{ idea, votes }`. Give the two names different letters, as here: an inner `filter(i, …)`
+inside `map(i, …)` hides the outer `i`. The examples have this whole as a part, **Suggest and vote**.
+
+`kind` is one the space has: `find_records` with `InvolvementType` lists them, by `slug`, and
+`create_record` adds one. How many places are left is the record's own number less the count of people.
+
+### Deciding together
+
+Make the rule with `flow_save`, then let people move a record through it. Agreeing and objecting are
+votes, and the record moves by itself once the rule is met, so nothing here writes a status.
+
+```jsonc
+// for each proposal, with a flow called Consent whose last step is Agreed
+{ "type": "Row", "props": { "gap": "200" }, "children": [
+  { "type": "we-button", "props": { "onClick": { "$invoke": "workflows.move", "args": ["Consent", { "$": "proposal.id" }, "Agreed"] } }, "children": ["I agree"] },
+  { "type": "we-button", "props": { "variant": "outline", "onClick": { "$invoke": "workflows.reject", "args": ["Consent", { "$": "proposal.id" }, "Agreed"] } }, "children": ["I object"] }
+] }
+```
+
+`workflows.byRecord[proposal.id]` is a list, one row per flow the record is in: `state`, and `asks`, whose
+rows say who is for (`approvers`), who is against (`rejecters`) and what is still needed (`needs`).
+Past decisions are `local.proposals.filter(p, find(workflows.byRecord[p.id], { workflow: 'Consent' }).state == 'Agreed')`.
+A record is in a flow from its first move, or from `workflows.start` with the flow and the record.
+
+### On a phone
+
+Write the phone first: the plain props are the phone's, and `mdUpProps` says what changes on a wide page
+(`"columns": 1` with `"mdUpProps": { "columns": 3 }`, a smaller `p` and `gap`, a smaller heading). Give
+a row of several things `"wrap": true`. Something that must stay wide, a timetable say, goes in a box with
+`"overflowX": "auto"` and `"width": "100%"`, so it scrolls and the page does not.
+
+---
+
 ## Store Usage Patterns
 
-Reading state — an expression naming the store:
-{ "$": "storeName.property" }
+Templates read and call **host contract members**, named in the Stores section, and never the
+host's own stores (`spaceStore`, `templateStore`, …), which the validator refuses.
+
+Reading state — an expression naming the member:
+{ "$": "namespace.member" }
 Example: { "$": "navigation.currentPath" }
 
 Calling actions:
-{ "$invoke": "storeName.method", "args": [...] }
+{ "$invoke": "namespace.action", "args": [...] }
 Example: { "$invoke": "navigation.navigate", "args": ["~/"] } (the template's home; see navigation.navigate for where a path is from)
 
 Feature-module stores:
@@ -61,14 +314,14 @@ Conditional rendering from store:
 {
   "type": "$if",
   "props": {
-    "condition": { "$": "navigation.currentPath == '/'" },
+    "condition": { "$": "!count(navigation.templateSegments)" },
     "then": { "type": "we-text", "children": ["Home"] },
     "else": { "type": "we-text", "children": ["Not home"] }
   }
 }
 
 Deriving options from store:
-{ "$": "templateStore.templates.map(t, { name: t.meta.name, icon: t.meta.icon })" }
+{ "$": "appearance.templateOverrideOptions.map(t, { id: t.value, name: t.label })" }
 
 Querying model data:
 {
@@ -85,7 +338,7 @@ Example — Channel list with conversation count and latest conversation:
     "items": {
       "$query": {
         "entity": "Channel",
-        "dataset": { "$": "currentDataset" },
+        "dataset": "$currentDataset",
         "include": {
           "$conversationCount": { "from": "conversations", "count": true },
           "$latestConversation": { "from": "conversations", "order": { "createdAt": "desc" }, "limit": 1 }
@@ -107,7 +360,7 @@ Example — Nested include (Conversations with their messages):
 {
   "$query": {
     "entity": "Conversation",
-    "dataset": { "$": "currentDataset" },
+    "dataset": "$currentDataset",
     "include": {
       "messages": {
         "order": { "createdAt": "desc" },
@@ -123,13 +376,16 @@ section: no untyped relation nested below another.
 
 Relational drill-down (master-detail navigation across entity relations):
 Use routes + a $query `scope` when you navigate to a detail route and need only that record's children.
-scope.anchor is the parent entity type; scope.via is its HasMany relation (see externalEntities) whose targets
+scope.anchor is the parent entity type; scope.via is its to-many relation (listed with the dataset's own entities) whose targets
 are the query's entity; scope.anchorId is the parent record's id. The adapter resolves the relation to a
 backend handle, so no protocol details live in the template.
-navigation.segments.N extracts the Nth dynamic path segment (segments splits currentPath by "/").
+navigation.templateSegments[N] is the Nth segment of the path inside this template, counted from its own root.
+(navigation.segments counts from the host's root, so inside a space it starts with "space".)
 
 Example — Channel list → Conversation list:
 {
+  "type": "Column",
+  "children": [{ "type": "$routes" }],
   "routes": [
     {
       "path": "/",
@@ -138,7 +394,7 @@ Example — Channel list → Conversation list:
       "children": [{
         "type": "$each",
         "props": {
-          "items": { "$query": { "entity": "Channel", "dataset": { "$": "currentDataset" } } },
+          "items": { "$query": { "entity": "Channel", "dataset": "$currentDataset" } },
           "as": "channel"
         },
         "children": [{
@@ -162,7 +418,7 @@ Example — Channel list → Conversation list:
             "$query": {
               "entity": "Conversation",
               "scope": { "anchor": "Channel", "via": "conversations", "anchorId": { "$": "navigation.params.id" } },
-              "dataset": { "$": "currentDataset" }
+              "dataset": "$currentDataset"
             }
           },
           "as": "convo"
@@ -179,7 +435,7 @@ Notes:
 - Use include when you need related data displayed inline (e.g. a post with its comments, a channel with its conversation count).
 - Use a scope drill-down when you're on a detail route and want only children belonging to the current record.
 - A detail route takes its record's id from the query, never the path: open it with navigate('~/channels', { query: { id } }) and read navigation.params.id. An id is a URI, so in a path it is several segments and the route never matches.
-- dataset must point to the dataset that holds the data. For external apps (e.g. Flux) opened as a WE space, use { "$": "currentDataset" }.
+- dataset must point to the dataset that holds the data. It is a store path written as a string: for an external app (e.g. Flux) opened as a WE space, "$currentDataset". It also tells the validator the entity is another app's; the alternative is to declare the type in meta.requires.recordTypes.
 - The relation name (in include, or scope.via) is the HasMany field name on the parent entity.
 
 Local state (form with validation):
@@ -213,7 +469,14 @@ Local state (form with validation):
         "disabled": { "$": "local.loading" },
         "onClick": [
           { "$touch": "$all" },
-          { "$if": { "condition": { "$": "formValid()" }, "then": { "$invoke": "myStore.submit", "args": [{ "$": "local.name" }] } } }
+          { "$if": { "condition": { "$": "formValid()" }, "then": [
+            { "$setLocal": "loading", "value": true },
+            {
+              "$invoke": "myStore.submit",
+              "args": [{ "$": "local.name" }],
+              "onFinally": [{ "$setLocal": "loading", "value": false }]
+            }
+          ] } }
         ]
       }
     }
@@ -259,7 +522,7 @@ Use literal arrays for fixed/sample data:
 
 Use $query or a store read for dynamic data (more common in production):
 { "type": "$each", "props": { "items": { "$query": { "entity": "TextBlock" } }, "as": "post" }, "children": [...] }
-{ "type": "$each", "props": { "items": { "$": "spaceStore.posts" }, "as": "post" }, "children": [...] }
+{ "type": "$each", "props": { "items": { "$": "recordTypes.creatable" }, "as": "kind" }, "children": [...] }
 
 Per-item customization inside $each:
 To style or highlight specific items, add a data flag to those items and use $if on the flag inside the template. Do NOT use index == N comparisons — they are fragile, repetitive, and break when items are reordered.
@@ -407,7 +670,7 @@ array, a missing model).
 **If the list filters on a search box**, say so instead of claiming the space is empty:
 
 ```json
-{ "$": "local.searchText ? 'No posts match your search.' : "This space doesn't have any posts."" }
+{ "$": "local.searchText ? 'No posts match your search.' : 'This space has no posts.'" }
 ```
 
 ### A list with its empty state — hoist the query so the count is readable
@@ -421,19 +684,26 @@ array, a missing model).
     {
       "type": "$if",
       "props": {
-        "condition": { "$": "count(local.postRows)" },
+        "condition": { "$": "answered(local.postRowsStatus)" },
         "then": {
-          "type": "Grid",
-          "props": { "columns": 1, "gap": "400", "width": "100%" },
-          "children": [
-            {
-              "type": "$each",
-              "props": { "items": { "$": "local.postRows" }, "as": "post" },
-              "children": [{ "type": "Card", "children": ["…"] }]
-            }
-          ]
+          "type": "$if",
+          "props": {
+            "condition": { "$": "count(local.postRows)" },
+            "then": {
+              "type": "Grid",
+              "props": { "columns": 1, "gap": "400", "width": "100%" },
+              "children": [
+                {
+                  "type": "$each",
+                  "props": { "items": { "$": "local.postRows" }, "as": "post" },
+                  "children": [{ "type": "Card", "children": ["…"] }]
+                }
+              ]
+            },
+            "else": { "…": "the empty state above" }
+          }
         },
-        "else": { "…": "the empty state above" }
+        "else": { "type": "we-skeleton", "props": { "height": "140px", "width": "100%" } }
       }
     }
   ]
@@ -442,7 +712,9 @@ array, a missing model).
 
 Hoisting into `$queries` rather than leaving the query on the `$each` is what makes the count
 readable from outside the loop, and it means one subscription answers both branches — so the
-placeholder and the grid can never disagree about how many rows there are.
+placeholder and the grid can never disagree about how many rows there are. `answered(local.postRowsStatus)`
+is false until that query answers: the skeleton holds until then, so the empty state only ever says
+"answered, and empty".
 
 ### Gate / prompt page — an icon, what this is, and what to do about it
 
@@ -487,8 +759,7 @@ Each keeps a gutter between itself and the edge of the screen, so a modal on a p
 edge-to-edge. Do **not** write `"width": "100%"` beside a `"maxWidth"` — that is what `size`
 replaced, and `100%` of a viewport-wide host is the viewport.
 
-Without a size, `[part='base']` shrink-wraps to its widest line of text: a short confirmation comes
-out too narrow to read and a wordy one too wide, from the same rule. `width`/`maxWidth` still
+Without a size it is `md`. `width`/`maxWidth` still
 override `size` for the rare modal that genuinely needs its own number.
 
 ### Confirm dialog
@@ -503,12 +774,12 @@ confirmModal({
   title: 'Archive this workflow?',
   body: 'Its records keep going through it; it is not offered for anything new.',
   confirmLabel: 'Archive',
-  confirm: { $invoke: 'ops.core.setWorkflowArchived', args: [{ workflow: { $: 'workflow.name' }, archived: true }] },
+  confirm: { $invoke: 'ops.core.setWorkflowArchived', args: [{ space: { $: 'spaceSettings.currentSpace.id' }, workflow: { $: 'workflow.name' }, archived: true }] },
 })
 ```
 
 **Never in front of a delete.** The host asks before a destructive action a space template runs
-— `record.delete`, `recordStore.deleteRecords`, `ops.core.deleteRecords` and the rest —
+— `record.delete`, `ops.core.deleteRecords`, `ops.core.deleteRecords` and the rest —
 in its own words, saying what goes with it. It does not ask before a delete of the space's content
 alone (cards, lines, notes, posts): a template may rewrite that content with no question already.
 Call one straight from the button. A dialog of your own
@@ -669,7 +940,7 @@ composed onto a canvas with its place — hands the tree to `onSave` as `arg` in
 (`we-validate-schemas` rejects `onSave` without `onReady`).
 
 **Taking a post back** is `ops.core.deletePost` with the post and its blocks, which needs no
-question: it removes only what the person wrote. It is refused (`result.code` is
+question: it removes only what the person wrote. It is refused (`result.why` is
 `othersBuiltOnIt`) when somebody else has replied to it, is on it, or reacted to something in it —
 then a moderator may delete it with `ops.core.deleteRecords`, which the host asks about. The kit's
 `deletePost` handler does both.
@@ -798,7 +1069,7 @@ resolved once in the store so a template switches on one word. Add branches for 
 
 The `$localState` holding the display is a convenience: `recordTypes.displays['Sighting']` could be
 read in place each time. For a feed of *mixed* types, index by the row instead —
-`recordTypes.displays[row.type]` — and the same card draws every kind of record the space holds.
+`recordTypes.displays[row.__subjectClass]` — and the same card draws every kind of record the space holds.
 
 **A picture held by relation.** A community model carries its photo as a relation to an
 `ImageBlock` rather than as a string, so `display.media` is empty and `display.mediaRelation`
@@ -840,7 +1111,7 @@ unresolved id does not widen it to every image in the space:
       "type": "AvatarStack",
       "props": {
         "avatars": { "$": "identity.memberDids.map(d, { image: find(identity.profiles, { did: d }).avatar, hash: d })" },
-        "max": 5, "size": "sm", "ring": "0 0 0 2px var(--we-ring-color)"
+        "max": 5, "size": "sm"
       }
     },
     {
@@ -967,6 +1238,116 @@ hero, a chapter opener, a landing page. It fills its box, so it goes behind cont
   grabbed and thrown. Only where nothing in front of it needs the clicks.
 - **Reduced motion is handled:** for somebody who asked for less motion it draws one still frame
   and moves only in answer to input. It also stops while off-screen.
+
+### A drawn mark — we-shape
+
+`we-shape` draws paths, circles and rectangles in its own coordinates (`viewBox`, default
+`0 0 100 100`), scaled to its box: a logo mark, a seal, a badge, a corner glyph. Colours are
+roles or palette positions, so the theme reaches it.
+
+```json
+{
+  "type": "we-shape",
+  "props": {
+    "width": "48px",
+    "aspectRatio": "1",
+    "label": "Circle with a dot",
+    "marks": [
+      { "cx": 50, "cy": 50, "r": 48, "stroke": "text", "strokeWidth": 4 },
+      { "cx": 50, "cy": 50, "r": 4, "fill": "text" }
+    ]
+  }
+}
+```
+
+- **A mark is a circle (`r`), a rectangle (`width` + `height`) or a path (`d`).** Unset fill
+  is the element's `color`; a mark with only a stroke is not filled.
+- **Give it a size.** `width` with `aspectRatio` matching the viewBox.
+- **`marks` can be an expression**, so the drawing can follow data — a choice by `hash(name, n)`,
+  a list filtered by a count — but every coordinate is written out: nothing computes geometry.
+- No `label`, and it is decoration, hidden from screen readers.
+
+### Sized in its own width — containerUnits
+
+`containerUnits: true` makes a box the one `cqw` measures inside it. Then a card's corner marks, its
+type and its padding can be written as shares of the card (`"width": "25cqw"`, `"fontSize": "8.4cqw"`)
+and the whole card scales as one piece; a smaller copy nested inside lays itself out by the same
+rule. The box's width must come from outside (a grid track, `width`).
+
+### One at a time, or all at once — Deck
+
+A `Deck` holds a finite set of items (each top-level child is one): a **spread** lays them in a
+grid to scan, a **stack** shows one at a time to swipe, arrow-key or step through, with "n of N".
+It stops at the last item and says `endText` — a deck always ends.
+
+```json
+{
+  "type": "Deck",
+  "props": { "view": "stack", "endText": "That's all of them.", "label": "Your cards" },
+  "children": [
+    { "type": "$each", "props": { "items": { "$": "local.cards" }, "as": "card" }, "children": ["…one item…"] }
+  ]
+}
+```
+
+- Without `view` it has its own Spread / One at a time control; with `view` and `showViewToggle: false`
+  the template owns the switch (a link, a segmented control).
+- `onMove` and `onEnd` receive `{ index, count, atEnd }`. Moving on pauses any recording or film
+  playing in the item left behind.
+- A card face for its items: the kit's `cardFace` (an A-series index card with four corner slots,
+  face down, a header rule for unread) and `stampFrame` (a perforated frame for a card drawn small).
+
+### Write, speak, film or attach — CaptureBar and the capture module
+
+A `CaptureBar` is one bar like a messaging app's composer: a paperclip, a field and one button. Hold
+the button to speak and let go to send, flick up to lock (then the arrow or Cancel), slide left to
+cancel, tap to film; typing turns it into the arrow that sends words. It records nothing: it emits
+events and draws what it is given. The capture module (`modules.capture.*`) is the recorder and the
+offline outbox — wire one to the other, and say with `submit` what record each capture becomes.
+
+```json
+{
+  "type": "CaptureBar",
+  "props": {
+    "placeholder": "Message",
+    "maxMs": 90000,
+    "momentMs": 90000,
+    "recording": { "$": "modules.capture.recording" },
+    "locked": { "$": "modules.capture.locked" },
+    "elapsedMs": { "$": "modules.capture.elapsedMs" },
+    "levels": { "$": "modules.capture.levels" },
+    "notice": { "$": "modules.capture.error" },
+    "onVoiceStart": { "$invoke": "modules.capture.start", "args": [{ "maxMs": 90000, "momentMs": 90000, "submit": { "parent": { "id": { "$": "record.id" }, "relation": "children" } } }] },
+    "onVoiceLock": { "$invoke": "modules.capture.lock" },
+    "onVoiceSend": { "$invoke": "modules.capture.send" },
+    "onVoiceCancel": { "$invoke": "modules.capture.cancel" },
+    "onFiles": { "$invoke": "modules.capture.attach", "args": [{ "$": "event" }, { "submit": { "parent": { "id": { "$": "record.id" }, "relation": "children" } } }] },
+    "onWords": { "$invoke": "record.create", "args": ["TextBlock", { "text": { "$": "event.text" } }] }
+  }
+}
+```
+
+- `kinds` limits what the bar takes: `text`, `voice`, `video`, `photo`, `file` (default all). A comment
+  box that forbids media is `["text"]`; a photo logger is `["photo"]` (the paperclip opens the camera
+  on a phone, a file chooser on a laptop); a voice-only answer is `["voice"]`.
+- `onWords` receives `{ text }`, `onFiles` `{ files, kind }`; the voice events receive nothing. The bar
+  writes no record — the template does, for words directly and for media through `submit`.
+- `submit` (on `start` and `attach`): `entity` and `fields` (default `AudioBlock` for voice,
+  `ImageBlock` for a photo, `FileBlock` for a film or file), `fileField` (where the address goes),
+  `parent`, `topLevel`, or `update: { entity, id, field }` to put the file in a record that exists.
+- Every capture waits in `modules.capture.items` (`status`: draft, queued, uploading, landed, failed;
+  `progress`, `takenAt`, `place` from a photo's EXIF) until it lands, across reloads. An interrupted
+  recording comes back as a draft; `retry(id)` sends it, `discard(id)` lets it go. The module's
+  Outbox panel lists them.
+- Children are drawn before the paperclip and hidden while recording — a switch, a picker.
+- Give `maxMs` to `start` as well as to the bar: the store stops the recording at its length itself,
+  while the bar's own send at the length comes from no press and is refused by the gesture gate.
+- `CapturePad` is the bar's button at any size, drawn by its children: a large sign to hold and speak.
+  It takes `kinds` (`voice`, `video`, `photo`, `file`), `recording`, and the same voice events and
+  `onFiles`. A tap does the first kind that is not `voice`. Never draw a large microphone that is not
+  a pad: people press it.
+- `modules.capture.laps` and `lapProgress` count the moments a recording has filled, for a sign that
+  fills as somebody speaks.
 
 ### Titled section on a card
 
@@ -1121,7 +1502,9 @@ Route objects follow the same structure as schema nodes, with an additional "pat
 
 - The "routes" array MUST be placed on the ROOT template node (or on a route node for nested routing). The router only reads routes from these positions — placing routes on an arbitrary child node means the router will never find them and nothing will render.
 - Use "path: '*'" or "path: '/*'" for catch-all/not-found routes.
-- Use ":paramName" for dynamic route parameters (e.g. "/space/:spaceId").
+- Use ":paramName" for dynamic route parameters (e.g. "/topic/:name"). A record's id is a URI, so it goes in the query and never in a path.
+- Navigate with "~/posts", which starts at the template's own root. "/posts" starts at the host's root, so inside a space it leaves the space.
+- The host mounts a space template under "/space/:spaceId" itself, so write its routes from "/". Only a template whose routes contain the { "path": "$views" } marker writes the "/space/:spaceId" route itself.
 - Use nested "routes" arrays for sub-pages and layouts.
 - Use { "type": "$routes" } in children to indicate where nested routes should render. The $routes outlet can be deeply nested — only the routes array placement matters.
 - EVERY { "type": "$routes" } outlet MUST have a "routes" array defined on the same node or an ancestor node. A $routes outlet without a routes array is invalid and will fail validation.
@@ -1131,8 +1514,8 @@ Route objects follow the same structure as schema nodes, with an additional "pat
 ### Tabs + Routing
 
 IMPORTANT: we-tabs only manages visual selection — clicking a tab does NOT navigate automatically.
-Each we-tab MUST have an onClick with { "$invoke": "navigation.navigate" } to trigger route changes.
-Bind we-tabs selectedKey to the matching route segment so the active tab stays in sync.
+Each we-tab MUST have an onClick with { "$invoke": "navigation.navigate", "args": ["~/posts"] } to trigger route changes.
+Bind we-tabs selectedKey to the matching segment of navigation.templateSegments so the active tab stays in sync.
 (Alternatively, a single onChange on we-tabs can replace per-tab onClick — see onChange pattern below.)
 
 Recommended pattern — header above tabs (routes on ROOT, $routes outlet nested inside):
@@ -1149,10 +1532,10 @@ Recommended pattern — header above tabs (routes on ROOT, $routes outlet nested
     ]},
     {
       "type": "we-tabs",
-      "props": { "selectedKey": { "$": "navigation.segments[0]" } },
+      "props": { "selectedKey": { "$": "navigation.templateSegments[0]" } },
       "children": [
-        { "type": "we-tab", "props": { "key": "posts", "label": "Posts", "onClick": { "$invoke": "navigation.navigate", "args": ["/posts"] } } },
-        { "type": "we-tab", "props": { "key": "articles", "label": "Articles", "onClick": { "$invoke": "navigation.navigate", "args": ["/articles"] } } }
+        { "type": "we-tab", "props": { "key": "posts", "label": "Posts", "onClick": { "$invoke": "navigation.navigate", "args": ["~/posts"] } } },
+        { "type": "we-tab", "props": { "key": "articles", "label": "Articles", "onClick": { "$invoke": "navigation.navigate", "args": ["~/articles"] } } }
       ]
     },
     { "type": "$routes" }
@@ -1189,20 +1572,22 @@ WRONG — two common mistakes that produce empty tabs (validator will catch both
 }
 
 Alternative: single onChange on we-tabs (fires with event.detail.value = selected key):
-{ "onChange": { "$invoke": "navigation.navigate", "args": [{ "$": "`/${arg.detail.value}`" }] } }
+{ "onChange": { "$invoke": "navigation.navigate", "args": [{ "$": "`~/${arg.detail.value}`" }] } }
 This replaces all per-tab onClick handlers but requires an interpolation to build the path.
 
 Nested routing example:
 {
+  "type": "Column",
+  "children": [{ "type": "$routes" }],
   "routes": [
     { "path": "*", "type": "Column", "props": { "ax": "center", "p": "500" }, "children": [{ "type": "we-text", "children": ["Page not found"] }] },
     { "path": "/", "type": "Column", "props": { "ax": "center", "p": "500" }, "children": [{ "type": "we-text", "children": ["Home page"] }] },
     {
-      "path": "/space/:spaceId",
+      "path": "/library",
       "type": "Row",
       "children": [{ "type": "$routes" }],
       "routes": [
-        { "path": "/*", "type": "we-text", "children": ["Space page not found"] },
+        { "path": "/*", "type": "we-text", "children": ["Library page not found"] },
         { "path": "/", "type": "we-text", "children": ["About sub-page"] },
         { "path": "/posts", "type": "Column", "children": [{ "type": "$routes" }],
           "routes": [
@@ -1251,7 +1636,7 @@ word "panel"** — reach for one when a region needs to move, close, float or ou
     "description": "…",
     "icon": "…",
     "panels": [
-      { "id": "transcript", "module": "transcribe", "snap": "left", "order": 0, "size": "sm", "grow": 1 },
+      { "id": "transcript", "module": "transcribe", "dock": "transcript", "snap": "left", "order": 0, "size": "sm", "grow": 1 },
       { "id": "notes", "node": { "type": "Column", "children": ["…"] }, "title": "Notes", "snap": "left", "order": 1, "grow": 0 },
       { "id": "inspector", "node": { "…": "…" }, "snap": "right", "size": "md" }
     ]
@@ -1545,34 +1930,6 @@ otherwise shove a floating panel down the screen mid-read.
 - To make a block of content clickable **without any button appearance**, use `we-button` with `variant: 'bare'` — never a `Column`/`Row` with an `onClick`. `bare` is the appearance-free variant: no background, no hover, no padding, no radius, inherited colour — but still a real `<button>`, so it keeps keyboard activation, the `disabled` prop, and the accessibility role that a clickable `Column` silently loses. Do not use `ghost` for this: ghost's hover background is deliberate, and it paints a rectangle over content that supplies its own affordance. Example: `{ type: 'we-button', props: { variant: 'bare', disabled: { $: 'someStore.busy' }, onClick }, children: [{ type: 'Column', props: { gap: '100', ax: 'center' }, children: [...] }] }`.
 - For card-like layouts, compose from `Column` with DS props (bg, r, border, p, gap). This gives full control over spacing and appearance.
 - When rendering lists of similar items (posts, cards, users, etc.), ALWAYS use `$each` with a single template child — never duplicate the same node structure multiple times. Use literal arrays in `items` for static data, or a store read/`$query` for dynamic data.
-
-### Icon Names (Phosphor Icons)
-
-we-icon uses **Phosphor Icons** (v2.1). Do NOT use Heroicons, Material, or FontAwesome names.
-Phosphor names are lowercase-kebab-case. The `weight` prop controls style: "regular" (default), "bold", "fill", "light", "thin", "duotone".
-
-Common Phosphor icon names (use these, NOT Heroicons equivalents):
-- Navigation: house, arrow-left, arrow-right, caret-left, caret-right, caret-down, caret-up, arrows-clockwise
-- Actions: plus, minus, x, check, pencil-simple, trash, copy, download, upload, share, link, magnifying-glass, funnel, sliders-horizontal
-- Communication: chat-circle, chat-dots, envelope-simple, paper-plane-tilt, bell, megaphone
-- Social: heart, thumbs-up, thumbs-down, star, share-network, users, user, user-plus
-- Media: image, camera, play, pause, stop, microphone, speaker-high, video-camera
-- Files: file, file-text, folder, folder-open, clipboard-text, note
-- UI: list, squares-four, gear, dots-three, dots-three-vertical, warning, info, question, check-circle, x-circle, eye, eye-slash
-- Misc: lightning, rocket, globe, map-pin, calendar, clock, tag, bookmark, flag, lock, shield-check
-
-WRONG icon names (Heroicons/Material — do NOT use):
-- "chat-bubble-left" → use "chat-circle"
-- "chevron-right" → use "caret-right"
-- "cog" / "settings" → use "gear"
-- "trash-can" → use "trash"
-- "magnifying-glass-circle" → use "magnifying-glass"
-- "home" → use "house"
-- "favorite" → use "heart"
-- "delete" → use "trash"
-- "search" → use "magnifying-glass"
-- "close" → use "x"
-- "menu" → use "list"
 - All schemas must be valid JSON with property names and string values in double quotes.
 - The meta property at the root is required: { "meta": { "name": "...", "description": "...", "icon": "..." } }
 - Always set `bg: 'page'` on root-level schema nodes (templates, pages). Without a background, dark mode renders white. Use the role, not `neutral-50`: the role is what a theme redefines, and a theme that wants a page darker than its cards cannot say so through a scale position.
@@ -1611,12 +1968,37 @@ other than an image, audio or video — it is dropped, whether written out or bu
 srcdoc is dropped everywhere, and a lowercase on… prop such as onerror is dropped from a native
 element: handlers are written onError and hold a handler token, never a string.
 
+### Icon Names (Phosphor Icons)
+
+we-icon uses **Phosphor Icons** (v2.1). Do NOT use Heroicons, Material, or FontAwesome names.
+Phosphor names are lowercase-kebab-case. The `weight` prop controls style: "regular" (default), "bold", "fill", "light", "thin", "duotone".
+
+Common Phosphor icon names (use these, NOT Heroicons equivalents):
+- Navigation: house, arrow-left, arrow-right, caret-left, caret-right, caret-down, caret-up, arrows-clockwise
+- Actions: plus, minus, x, check, pencil-simple, trash, copy, download, upload, share, link, magnifying-glass, funnel, sliders-horizontal
+- Communication: chat-circle, chat-dots, envelope-simple, paper-plane-tilt, bell, megaphone
+- Social: heart, thumbs-up, thumbs-down, star, share-network, users, user, user-plus
+- Media: image, camera, play, pause, stop, microphone, speaker-high, video-camera
+- Files: file, file-text, folder, folder-open, clipboard-text, note
+- UI: list, squares-four, gear, dots-three, dots-three-vertical, warning, info, question, check-circle, x-circle, eye, eye-slash
+- Misc: lightning, rocket, globe, map-pin, calendar, clock, tag, bookmark, flag, lock, shield-check
+
+WRONG icon names (Heroicons/Material — do NOT use):
+- "chat-bubble-left" → use "chat-circle"
+- "chevron-right" → use "caret-right"
+- "cog" / "settings" → use "gear"
+- "trash-can" → use "trash"
+- "magnifying-glass-circle" → use "magnifying-glass"
+- "home" → use "house"
+- "favorite" → use "heart"
+- "delete" → use "trash"
+- "search" → use "magnifying-glass"
+- "close" → use "x"
+- "menu" → use "list"
+
 ## Schema Validation
 
-Run `we-validate-schemas` (or `node packages/schema-system/shared/dist/cli/we-validate-schemas.js`) from the monorepo root to validate all `.schema.ts` files.
-For a specific file: `we-validate-schemas packages/app-shell/src/shared/schemas/MyTemplate.schema.ts`
-
-After creating or modifying a `.schema.ts` file, always run validation to catch:
+Validation catches:
 - Unknown component types (typos, missing registry entries)
 - A `$ref` naming no definition in the root's `$defs`, or a definition that contains itself
 - Children on `$if` (it draws `then` or `else`), and a `$slot` in a template (it is module chrome only)
@@ -1631,15 +2013,15 @@ After creating or modifying a `.schema.ts` file, always run validation to catch:
 
 ### Running Schema Validation (no build needed)
 
-During codebase work, use the `pnpm validate` script in `schema-system/shared` — it runs
-the validator directly from TypeScript source via `tsx`, so no build step is required:
+During codebase work, run this from the repository root, as CI does. It runs the validator directly
+from TypeScript source via `tsx`, so no build step is required:
 
 ```sh
-pnpm --filter @we/schema-shared validate
+pnpm validate:schemas
 ```
 
 This validates every `.schema.ts` under `packages/app-shell/src/shared/schemas/`,
-`packages/templates/` (shell, default, views and showcase) and `packages/module-system/`. Route and
+`packages/templates/` and `packages/module-system/`, and the bundles in `bundles/`. Route and
 section files that are not named `.schema.ts` are still covered, because the template that composes
 them is — the walk descends into whatever a validated schema imports.
 

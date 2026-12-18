@@ -1,35 +1,32 @@
 /**
- * What Hollyhock Commons is made of: WE's own kinds wherever WE has one, and three small shapes of
- * the space's own where it has none.
+ * What Hollyhock is made of: WE's own kinds wherever WE has one, and one small shape of the space's
+ * own where it has none. The sample is a community garden; none of the kinds know that.
  *
  * | The mock's record | As WE holds it |
  * | --- | --- |
- * | Member | the person's profile (name, handle, bio, picture) + a `RoleGrant` of one of the space's `Role`s + a `Gardener` (plot, pronouns, status, what they grow, their tallies) |
+ * | Member | the person's profile (name, handle, bio, picture) + a `RoleGrant` of one of the space's `Role`s + an `Introduction` (pronouns, what they are into, what they are up to) |
  * | Topic | a `Topic`, which a post or an event is `about` through a `Relationship` |
  * | Post | a `CollectionBlock` of kind `post`, its body in `textContent`, its media as children: `ImageBlock`s, a `LinkBlock`, a `Poll` (the polls module) or an `EmbedBlock` naming an event |
  * | Pinned | a `SpaceLandmark` named `pinned` |
  * | Reaction | a `Signal` of one of the space's `SignalType`s, one per person — the emoji is the type's icon |
  * | Reply | a `CollectionBlock` of kind `reply` in its parent's `responses` and its subject's `thread` |
- * | Channel / DM | a `CollectionBlock` of kind `channel` / `dm`, its messages its children; a DM's people its `participants` |
+ * | Channel | a `CollectionBlock` of kind `channel` in the space's own collection, its messages its children |
  * | Message | a `CollectionBlock` of kind `message`; an attachment a `FileBlock` or `ImageBlock` child; a mention a `mentions` link; a quoted reply a response to the message it quotes; a thread reply a `reply` in its root's thread |
  * | Event | a `CollectionBlock` of kind `event` composed of an `EventBlock` (when, where — a `LocationBlock`), an `ImageBlock` cover and a `TaskBlock` per thing to bring; hosts and RSVPs are `Involvement`s of the space's `InvolvementType`s |
  * | Event comment | a `reply` in the event's thread |
- * | Notification | a `Notice` — WE has no inbox of its own (see GAPS.md) |
- * | Space season | an `Almanac` |
+ * | Notification | nothing: it is worked out from the replies, mentions and RSVPs above (`notices.ts`) |
  */
 import type { FixtureAgent, FixturePresence, FixtureRecord, FixtureSignalType } from '@we/template-fixtures';
 
 import { shape } from '../../cartridge.ts';
-import { photo, portrait, rng } from './art.ts';
+import { gardenBanner, gardenCrest, photo, portrait, rng } from './art.ts';
 import {
   channels,
-  dms,
   eventComments,
   events,
   type Member,
   members,
   messages,
-  notifications,
   posts,
   type Reaction,
   replies,
@@ -43,63 +40,18 @@ export const ID = 'hollyhock';
 
 // ------------------------------------------------------------------------------------- shapes
 
-export const gardenerShape = shape('Gardener', {
-  icon: 'plant',
-  description: 'A member as the garden knows them: their plot, what they grow, and how they are doing.',
-  hint: 'A member of the garden: the plot they hold, their pronouns, a status line and what they grow.',
+export const introductionShape = shape('Introduction', {
+  icon: 'hand-waving',
+  description:
+    'How a member introduces themselves to this space: their pronouns, what they are into, what they are up to.',
+  hint: 'A member introducing themselves to the space: their pronouns, the things they are into as a comma-separated list, and a status line.',
   title: 'agent',
   summary: 'status',
   properties: {
     agent: { type: 'string', required: true, identity: true },
-    plot: { type: 'number' },
     pronouns: { type: 'string' },
+    interests: { type: 'string' },
     status: { type: 'string' },
-    grows: { type: 'string' },
-    joined: { type: 'string' },
-    posts: { type: 'number', default: 0 },
-    replies: { type: 'number', default: 0 },
-    events: { type: 'number', default: 0 },
-    swaps: { type: 'number', default: 0 },
-  },
-});
-
-export const almanacShape = shape('Almanac', {
-  icon: 'sun-horizon',
-  description: 'The garden’s week: the season, the light, the frost and what to sow now.',
-  hint: 'One week in the garden: its number, the season, sunrise and sunset, a frost warning and what to sow.',
-  title: 'season',
-  summary: 'frost',
-  properties: {
-    week: { type: 'number', required: true },
-    season: { type: 'string' },
-    sunrise: { type: 'string' },
-    sunset: { type: 'string' },
-    frost: { type: 'string' },
-    sow: { type: 'string', control: 'textarea' },
-  },
-});
-
-export const noticeShape = shape('Notice', {
-  icon: 'bell',
-  description: 'Something that happened that a member should hear about.',
-  hint: 'A notification for one member: who did what to which thing, and whether it has been read.',
-  title: 'text',
-  summary: 'snippet',
-  properties: {
-    kind: {
-      type: 'string',
-      options: ['mention', 'reply', 'reaction', 'event', 'join', 'poll', 'role'],
-      default: 'mention',
-    },
-    recipient: { type: 'string' },
-    actors: { type: 'string' },
-    emoji: { type: 'string' },
-    text: { type: 'string', required: true },
-    target: { type: 'string' },
-    snippet: { type: 'string' },
-    page: { type: 'string' },
-    record: { type: 'string' },
-    read: { type: 'boolean', default: false },
   },
 });
 
@@ -190,7 +142,7 @@ const neighbours: FixtureAgent[] = Array.from({ length: space.memberCount - memb
 
 export const agents: FixtureAgent[] = [...memberAgents, ...neighbours];
 
-/** Who is in the garden now. Presence is live, not a record; the preview seeds it beside the sample. */
+/** Who is here now. Presence is live, not a record; the preview seeds it beside the sample. */
 export const presence: FixturePresence[] = members
   .filter((m) => m.presence !== 'offline' && m.id !== 'iris')
   .map((m) => ({ did: did(m.id) }));
@@ -289,16 +241,13 @@ for (const m of members) {
     createdAt: at(`${m.joined}T09:00`),
   });
   add({
-    entity: 'Gardener',
-    id: rid(`gardener-${m.id}`),
+    entity: 'Introduction',
+    id: rid(`intro-${m.id}`),
     fields: {
       agent: did(m.id),
-      plot: m.plot,
       pronouns: m.pronouns,
       ...(m.status ? { status: m.status } : {}),
-      grows: m.grows.join(', '),
-      joined: m.joined,
-      ...m.stats,
+      interests: m.grows.join(', '),
     },
     author: did(m.id),
     createdAt: at(`${m.joined}T09:00`),
@@ -339,22 +288,6 @@ const involve = (node: string, agent: string, kind: string, author = agent) =>
     author,
     relations: { node },
   });
-
-// The space's week.
-add({
-  entity: 'Almanac',
-  id: rid('almanac'),
-  fields: {
-    week: space.season.week,
-    season: space.season.label,
-    sunrise: space.season.sunrise,
-    sunset: space.season.sunset,
-    frost: space.season.frost,
-    sow: space.season.sow.join('\n'),
-  },
-  author: did('rosa'),
-  createdAt: at('2026-12-07T07:00'),
-});
 
 // ---- events (before posts: a post can embed one)
 
@@ -640,60 +573,24 @@ for (const c of channels) {
     }),
   );
 }
-for (const d of dms) {
-  conversationIds.push(
-    add({
-      entity: 'CollectionBlock',
-      id: rid(d.id),
-      fields: { kind: 'dm', mode: 'feed' },
-      author: ME_DID,
-      createdAt: at('2025-05-01T09:00'),
-      relations: { children: said(d.id), participants: [ME_DID, ...d.memberIds.map(did)] },
-    }),
-  );
-}
-
-// ---- notices
-
-const NOTICE_PAGE: Record<string, [page: string, record?: (rest: string) => string]> = {
-  chat: ['chat', (rest) => rid(`channel-${rest}`)],
-  post: ['home', (rest) => rid(rest)],
-  event: ['events', (rest) => rid(rest)],
-  members: ['members'],
-  profile: ['profile', (rest) => rid(`gardener-${rest}`)],
-};
-for (const notice of notifications) {
-  const [route, rest = ''] = notice.href.slice(2).split('/');
-  const [page, record] = NOTICE_PAGE[route];
-  add({
-    entity: 'Notice',
-    id: rid(notice.id),
-    fields: {
-      kind: notice.kind,
-      recipient: ME_DID,
-      actors: notice.actorIds.map(did).join(','),
-      ...(notice.emoji ? { emoji: notice.emoji } : {}),
-      text: notice.text,
-      ...(notice.target ? { target: notice.target } : {}),
-      ...(notice.snippet ? { snippet: notice.snippet } : {}),
-      page,
-      ...(record && rest ? { record: record(rest) } : {}),
-      read: notice.read,
-    },
-    author: did(notice.actorIds[0]),
-    createdAt: at(notice.at),
-  });
-}
-
 // ---- the space's own collection, which everything top-level hangs off
 
 add({
   entity: 'CollectionBlock',
   id: ROOT,
-  fields: { kind: 'space', mode: 'feed', title: space.name },
+  fields: { kind: 'channel', mode: 'feed', title: '' },
   author: did('rosa'),
   createdAt: at('2019-03-14T09:00'),
   relations: { children: [...postIds, ...eventIds, ...conversationIds] },
 });
 
-export { records, ROOT };
+/** The space itself: its name, its own pictures, and the collection everything is filed into. */
+export const sampleSpace = {
+  name: space.name,
+  description: space.tagline,
+  avatar: gardenCrest(),
+  coverImage: gardenBanner(),
+  root: ROOT,
+};
+
+export { records };

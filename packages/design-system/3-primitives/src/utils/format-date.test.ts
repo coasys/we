@@ -52,4 +52,11 @@ describe('formatRelativeTime', () => {
     expect(ago(DAY)).toBe('yesterday');
     expect(ahead(DAY)).toBe('tomorrow');
   });
+
+  it('counts days as dates, not as hours rounded', () => {
+    const morning = new Date(2026, 11, 17, 4);
+    expect(formatRelativeTime(new Date(2027, 0, 7, 20), morning)).toBe('in 21 days');
+    expect(formatRelativeTime(new Date(2026, 11, 15, 3), morning)).toBe('2 days ago');
+    expect(formatRelativeTime(new Date(2026, 11, 18, 20), morning)).toBe('tomorrow');
+  });
 });

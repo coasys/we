@@ -18,9 +18,19 @@ import { type CallSite, type FunctionHost, NO_FUNCTION_HOST } from '@we/module-s
 
 import { arrangedBoard } from './arrangedBoard';
 import { calendarFile } from './calendarFile';
-import { calendarMonth, calendarMonths, monthLabel, yearLabel } from './calendarMonth';
+import { calendarMonth, calendarMonths, calendarWeek, monthLabel, today, yearLabel } from './calendarMonth';
+import {
+  calendarBoundaries,
+  calendarExamples,
+  calendarGloss,
+  calendarLabel,
+  calendarPlace,
+  calendarProblems,
+  calendarSpan,
+} from './calendarSystem';
 import { can, canAt, why } from './can';
 import { entryFor } from './entryFor';
+import { inArea } from './inArea';
 import { involvement } from './involvement';
 import { involvementMenu } from './involvementMenu';
 import { reactors } from './reactors';
@@ -51,7 +61,16 @@ export const catalogFunctions: Readonly<Record<string, Implementation>> = {
   calendarMonths,
   monthLabel,
   yearLabel,
+  today,
+  calendarWeek,
   calendarFile,
+  calendarPlace,
+  calendarBoundaries,
+  calendarSpan,
+  calendarLabel,
+  calendarGloss,
+  calendarProblems,
+  calendarExamples,
   // reactions
   signalTally,
   reactors,
@@ -81,6 +100,8 @@ export const catalogFunctions: Readonly<Record<string, Implementation>> = {
   placeEntry,
   // messages
   t,
+  // places
+  inArea,
 };
 
 /** The graph module's functions, as the host answers them. */

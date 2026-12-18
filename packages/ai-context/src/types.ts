@@ -4,7 +4,6 @@
  */
 export type {
   PrimitiveEntry,
-  ComponentEntry,
   PropEntry,
   EntityEntry,
   EntityFieldEntry,
@@ -20,10 +19,19 @@ export type {
   OperationEntry,
 } from '@we/schema-shared';
 
-import type { ContextData } from '@we/schema-shared';
+import type { ComponentEntry as ContractComponentEntry, ContextData } from '@we/schema-shared';
+
+/** A component as the reference prints it: the validator's entry, and what only a reader needs. */
+export interface ComponentEntry extends ContractComponentEntry {
+  /** The package that exports it, which is the heading it is listed under. */
+  package?: string;
+  /** The fields of each named type its props take, by the name the prop's type uses. */
+  shapes?: Record<string, string>;
+}
 
 /** The full assembled context (extends ContextData with text fragments for AI prompts) */
 export interface AssembledContext extends ContextData {
+  components: ComponentEntry[];
   fragments: {
     schemaOperators: string;
     designSystemProps: string;
@@ -32,6 +40,7 @@ export interface AssembledContext extends ContextData {
     stores: string;
     storePatterns: string;
     /** Ready-made JSON shapes to copy — the recipes behind `@we/template-kit`. */
+    recipes: string;
     patterns: string;
     rules: string;
   };

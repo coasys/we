@@ -17,16 +17,30 @@ export interface LocalSyncSpec {
 }
 
 /**
- * The localStorage key a field persists under — `we-local:<persist>` — or `null` when the field
- * opted out, its type has no JSON form, or this environment has no storage at all.
+ * The localStorage key a field persists under — `we-local:<persist>`, or `we-local:<scope>:<persist>`
+ * for a signed-in agent (`localPersistScope`) — or `null` when the field opted out, its type has no
+ * JSON form, or this environment has no storage at all.
  */
-export function localPersistKey(field: Pick<LocalStateField, 'type' | 'persist'>): string | null {
+export function localPersistKey(field: Pick<LocalStateField, 'type' | 'persist'>, scope?: string): string | null {
   return typeof field.persist === 'string' &&
     field.type !== 'file' &&
     field.type !== 'function' &&
     typeof localStorage !== 'undefined'
-    ? `we-local:${field.persist}`
+    ? `we-local:${scope ? `${scope}:` : ''}${field.persist}`
     : null;
+}
+
+/**
+ * Whose device storage a persisted field belongs to: the DID of `$me` in the host's bag (a value or an
+ * accessor, as a host global is read), or `undefined` before anyone is signed in. Two accounts on one
+ * device then keep their own remembered state; a persist key is still the template's to name, and the
+ * scope is the host's.
+ */
+export function localPersistScope(stores: Record<string, unknown> | undefined): string | undefined {
+  const me = stores?.$me;
+  const value = typeof me === 'function' ? (me as () => unknown)() : me;
+  const did = (value as { did?: unknown } | null | undefined)?.did;
+  return typeof did === 'string' && did ? did : undefined;
 }
 
 /**
@@ -84,9 +98,10 @@ export function localWriteMirror(
   field: Pick<LocalStateField, 'type' | 'persist' | 'syncParam'>,
   value: unknown,
   declaredInitial: unknown,
+  scope?: string,
 ): LocalWriteMirror {
   const mirror: LocalWriteMirror = {};
-  const key = localPersistKey(field);
+  const key = localPersistKey(field, scope);
   if (key) {
     // A value JSON cannot encode (a cycle, a BigInt) is simply not persisted: the in-memory
     // value still applies, as it did when the renderer wrapped the whole write in its try.
@@ -113,10 +128,12 @@ export function resolveLocalInitial(
   bindings: {
     routeParams?: Pick<RouteParamsBinding, 'get'>;
     storage?: Pick<Storage, 'getItem'>;
+    /** The signed-in agent's scope (`localPersistScope`). */
+    scope?: string;
   } = {},
 ): unknown {
   let value = initial;
-  const key = localPersistKey(field);
+  const key = localPersistKey(field, bindings.scope);
   if (key && bindings.storage) {
     try {
       const storedRaw = bindings.storage.getItem(key);

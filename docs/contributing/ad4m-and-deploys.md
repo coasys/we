@@ -1,4 +1,4 @@
-# How WE builds against ad4m, and where it deploys
+# Builds, deploys and releases
 
 WE depends on two ad4m packages: `@coasys/ad4m` (the SDK) and `@coasys/ad4m-connect` (the connection
 UI, which bundles its own copy of the SDK). This document explains which ad4m each WE build uses,
@@ -41,10 +41,13 @@ The root `pnpm.overrides` entries for `@coasys/ad4m` and `@coasys/ad4m-connect`.
 a version: workspace packages say `"*"`, and the override decides what every one of them installs.
 The pin is one of two kinds:
 
-| Kind         | Looks like                                               | Pinned by                                   |
-| ------------ | -------------------------------------------------------- | ------------------------------------------- |
-| **Snapshot** | `https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@<full sha>` | `dev`, and every feature PR                 |
-| **Version**  | `0.13.1-staging.2`                                       | `main` and releases, since it never expires |
+| Kind         | Looks like                                               | Pinned by                                              |
+| ------------ | -------------------------------------------------------- | ------------------------------------------------------ |
+| **Snapshot** | `https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@<full sha>` | `dev` most of the time, and every feature PR           |
+| **Version**  | `0.13.1-staging.2`                                       | `staging`, `main` and releases, since it never expires |
+
+`dev` holds a version for a while around each release, staging or production, until the next bump moves
+it back to a snapshot.
 
 ad4m publishes a snapshot of both packages to pkg.pr.new for every commit on its `dev` and every PR
 head (not from forks), a few minutes after the push, and keeps them for at least a month. A snapshot's
@@ -63,12 +66,13 @@ re-resolves the snapshot can drop it: run `pnpm bump:ad4m <commit>` to put it ba
 
 ## Where WE deploys
 
-|                | Built from      | ad4m used                                           | URL                                         | For                           |
-| -------------- | --------------- | --------------------------------------------------- | ------------------------------------------- | ----------------------------- |
-| **Preview**    | the PR's branch | the PR's pin                                        | `deploy-preview-<N>--coasys-we.netlify.app` | reviewing a PR                |
-| **Dev**        | `dev`           | a snapshot of ad4m `dev`                            | `dev--coasys-we.netlify.app`                | the team, and invited testers |
-| **Production** | `main`          | a published version                                 | `coasys-we.netlify.app`                     | the public                    |
-| **Desktop**    | a release tag   | a published version, and an executor built to match | GitHub releases                             | people running WE locally     |
+|                | Built from      | ad4m used                                               | URL                                         | For                                |
+| -------------- | --------------- | ------------------------------------------------------- | ------------------------------------------- | ---------------------------------- |
+| **Preview**    | the PR's branch | the PR's pin                                            | `deploy-preview-<N>--coasys-we.netlify.app` | reviewing a PR                     |
+| **Dev**        | `dev`           | a snapshot of ad4m `dev`, or a version around a release | `dev--coasys-we.netlify.app`                | the team, and invited testers      |
+| **Staging**    | `staging`       | the version the staging server runs                     | `staging--coasys-we.netlify.app`            | testing against `staging.ad4m.dev` |
+| **Production** | `main`          | a published version                                     | `coasys-we.netlify.app`                     | the public                         |
+| **Desktop**    | a release tag   | a published version, and an executor built to match     | GitHub releases                             | people running WE locally          |
 
 Every web build writes `/build-info.json`: the WE version and branch, and which ad4m it was built
 against — the kind of pin, and its commit. The page logs the same line to the console.
@@ -80,31 +84,50 @@ against — the kind of pin, and its commit. The page logs the same line to the 
    executor scripts, and the module, app-shell, web, e2e and Coasys-seed paths for the calls job); a
    change elsewhere, such as `packages/query`, skips them. Run the workflow by hand from the Actions
    tab, or `pnpm verify:ad4m` locally, for such a change.
-2. WE's own releases come from here: `dev` deploys to `dev--coasys-we.netlify.app`, and a release is
-   made as in [Releasing](#releasing).
+2. WE's own releases come from here: `dev` deploys to `dev--coasys-we.netlify.app`, `staging` is
+   released by hand ([Releasing to staging](#releasing-to-staging)), and a production release is made as
+   in [Releasing](#releasing).
 3. The Coasys app gets it later: ad4m's bump PR moves `we.ref` to `dev`'s head, ad4m's CI builds every
    target from it and runs WE's live tests against the executor it built, and the change ships with
    ad4m's next staging release (a push to ad4m's `staging`), then production with ad4m's `main`.
 
-| Pipeline | Built by        | From                  | Seed                     | Goes to                                                                |
-| -------- | --------------- | --------------------- | ------------------------ | ---------------------------------------------------------------------- |
-| WE       | this repository | the PR, `dev`, `main` | `we-seed.json`           | WE's Netlify site (previews, dev, production) and WE's GitHub releases |
-| Coasys   | ad4m            | `we.ref`              | `seeds/coasys.seed.json` | the Coasys app's own Netlify site and ad4m's GitHub release            |
+| Pipeline | Built by        | From                             | Seed                     | Goes to                                                                         |
+| -------- | --------------- | -------------------------------- | ------------------------ | ------------------------------------------------------------------------------- |
+| WE       | this repository | the PR, `dev`, `staging`, `main` | `we-seed.json`           | WE's Netlify site (previews, dev, staging, production) and WE's GitHub releases |
+| Coasys   | ad4m            | `we.ref`                         | `seeds/coasys.seed.json` | the Coasys app's own Netlify site and ad4m's GitHub release                     |
 
 ## What ad4m's Coasys build sets
 
 ad4m's build calls the same scripts a person does (`pnpm build:web`, `build:electron`, the Capacitor
 sync and Gradle). Everything it supplies comes through the environment:
 
-| Variable                                             | What it replaces                                                                                  |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `AD4M_EXECUTOR`                                      | The executor: packaged into the desktop app, and run by the live tests                            |
-| `AD4M_CUSTODY`                                       | A prebuilt `ad4m-custody` for the desktop app, in place of building the pinned commit's           |
-| `AD4M_CHECKOUT`                                      | Build the custody crates from this ad4m checkout (desktop, and Android's `ad4m-phone-custody`)    |
-| `CARGO_TARGET_DIR`                                   | Where those crates are compiled                                                                   |
-| `WE_SEED`                                            | Which deployment is built (`seeds/coasys.seed.json` for the Coasys apps)                          |
-| `WE_DEV_FEATURES`                                    | `true` compiles in developer features                                                             |
-| `WE_RELEASE_*`, `WE_VERSION_CODE`, `WE_VERSION_NAME` | The Android release's signing key and version ([we-mobile](../../apps/we-mobile/README.md#build)) |
+| Variable                                             | What it replaces                                                                                                            |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `AD4M_EXECUTOR`                                      | The executor: packaged into the desktop app, and run by the live tests                                                      |
+| `AD4M_CUSTODY`                                       | A prebuilt `ad4m-custody` for the desktop app, in place of building the pinned commit's                                     |
+| `AD4M_CHECKOUT`                                      | Build the custody crates from this ad4m checkout (desktop, and Android's `ad4m-phone-custody`)                              |
+| `CARGO_TARGET_DIR`                                   | Where those crates are compiled                                                                                             |
+| `WE_SEED`                                            | Which deployment is built (`seeds/coasys.seed.json` for the Coasys apps)                                                    |
+| `WE_NETWORK`                                         | `development` (unset too), `staging` or `production`: the one network the build belongs to, which names the app (see below) |
+| `WE_DEV_FEATURES`                                    | `true` compiles in developer features                                                                                       |
+| `WE_RELEASE_*`, `WE_VERSION_CODE`, `WE_VERSION_NAME` | The Android release's signing key and version ([we-mobile](../../apps/we-mobile/README.md#build))                           |
+
+`WE_NETWORK` is the one input for the app's identity, and ad4m's `scripts/build-we.sh` sets it from the
+network of the seed its executor compiles in, so the app and its executor cannot disagree. A production app
+keeps the seed's names; a staging app is another app on the same machine: product name + " Staging",
+application id + `.staging` (Electron `appId`, Tauri identifier, Android `applicationId`),
+and its executor's data folder gets `-staging` (`~/.ad4m-staging`); a development build
+(`pnpm dev`, `electron:dev`, `tauri:dev`, a package built locally, WE's own CI) is the same with " Dev", `.dev` and
+`-dev` (`~/.ad4m-dev`), custody in `coasys-dev/custody` with items named `development:…`. The Electron app also
+serves its UI on a port per network (production 9080, staging 9081, development 9082). Its `userData` follows the product name,
+so it is separate too. So is its desktop custody service (`ad4m-custody --network`, which both desktop apps
+pass): a production app keeps its sealed master keys and pending incepts in `coasys-production/custody`
+beside staging's `coasys/custody`, and its keychain / Secret Service items start with `production:`.
+Staging keeps the folder and names of the builds made before the split, which were staging builds, so a
+production app never sees their keys. The apps of the two
+networks share no data folder, custody folder or secret-store item; they run the same machine's other
+services (ports, the OS keychain itself) side by side. There is no switch in the app: a build uses the identity store of its network and
+refuses the other's (ad4m `runtime_service::Network`).
 
 Its `link:` overrides for `@coasys/ad4m` and `@coasys/ad4m-connect` change what the lockfile must
 record, so its install is not a frozen one.
@@ -115,8 +138,8 @@ A deploy works with a server whose executor keeps data in the form that deploy's
 change that form without changing its version number, so compare commits: the deploy's are in its
 `/build-info.json`, and the staging server's is at `https://staging.ad4m.dev/status.json`.
 
-WE's `staging` branch deploys to `staging--coasys-we.netlify.app`. It is released by hand, pinned to the
-ad4m version the staging server runs. Use that one with `staging.ad4m.dev`. `dev` and the previews of
+WE's `staging` branch deploys to `staging--coasys-we.netlify.app`. It is released by hand
+([below](#releasing-to-staging)), pinned to the ad4m version the staging server runs. Use that one with `staging.ad4m.dev`. `dev` and the previews of
 pull requests pin ad4m's `dev`, which can be ahead of it.
 
 **WE opens nothing on a server whose store is older than it writes for**, and the boot screen says so
@@ -125,9 +148,21 @@ date, which would change them for everybody still using the older version. This 
 ad4m#2166; a later change of form needs its own check there. A build from before the check is not
 covered: a preview gets it once its branch has merged `dev`.
 
+## Releasing to staging
+
+`staging` takes `dev` as it is, pinned to the ad4m version the staging server runs, so the two can be
+tested together.
+
+1. In a PR into `dev`, pin that version: `pnpm bump:ad4m staging`, or `pnpm bump:ad4m <version>`.
+2. Branch from `dev` as `release/we-staging-<date>`, and merge `staging` into it.
+3. Open a PR from that branch into `staging`, and merge it with a merge commit. Netlify deploys it.
+
+The staging server has to be running the same ad4m version. Compare its `status.json` with the deploy's
+`/build-info.json`, as above.
+
 ## Releasing
 
-Merging `dev` into `main` is a release. There is no separate staging step.
+Merging `dev` into `main` is a release. A production release does not go through `staging`.
 
 1. On `dev`, pin a published ad4m version: `pnpm bump:ad4m staging` (the newest published from ad4m's
    `staging` branch) or `pnpm bump:ad4m <version>`. A PR into `main` that pins a snapshot cannot
@@ -143,9 +178,9 @@ Merging `dev` into `main` is a release. There is no separate staging step.
    `git tag -a v<version> origin/main -m "WE <version>" && git push origin v<version>`.
 
 The tag starts `.github/workflows/electron-package.yaml`. It checks that the tag matches
-`package.json` and that the pin is a version, builds the ad4m executor from the commit that version
-was published from, packages the desktop app and publishes it as a GitHub release. The first build of
-an executor takes about 45 minutes; later releases on the same pin reuse it. Desktop releases are
+`package.json` and that the pin is a version, fetches the executor ad4m published for the commit that version
+was published from, packages the desktop app and publishes it as a GitHub release. When ad4m published
+no executor for that commit, the run compiles one, which takes about 45 minutes. Desktop releases are
 Linux only until the executor builds on macOS again. The next bump bot run moves `dev` back to a
 snapshot.
 
@@ -283,9 +318,10 @@ branch. So `pnpm bump:ad4m staging` takes the newest version, by publish time, w
 
 ### What `pnpm verify:ad4m` checks
 
-It runs WE's live tests (`pnpm --filter @we/backend-ad4m test:live`) against a real executor. There
-are three files in `packages/backend-system/ad4m/tests/live/`, and any one failing means do not
-merge the bump.
+It runs WE's live tests (`pnpm --filter @we/backend-ad4m test:live`) against a real executor. The
+files are in `packages/backend-system/ad4m/tests/live/`, and any one failing means do not merge the
+bump. Three are described here. Each of the others holds one behaviour or a bug that was fixed, and its
+opening comment says which.
 
 **`capabilities.live.ts`.** WE declares what the ad4m executor can do natively (`ad4mCapabilities`
 in `@we/backend-ad4m`), so it can refuse a query ad4m would answer wrongly instead of showing wrong
@@ -402,7 +438,7 @@ seed. Nothing checks that build against the pin; the command says so each time i
 | Integrity in the lockfile                     | pnpm records none for a tarball URL. Without it, changed bytes at the same URL would install silently.                                                                                     |
 | Bump through a PR                             | CI and a preview check every new ad4m before it reaches `dev`.                                                                                                                             |
 | Check capabilities with a script              | WE's declaration of what ad4m can do goes stale silently. One command at each bump catches that, and shows new capabilities too.                                                           |
-| Desktop executor built from the pin           | The executor inside a release has to match the SDK the app was tested against.                                                                                                             |
+| Desktop executor from the pinned commit       | The executor inside a release has to match the SDK the app was tested against.                                                                                                             |
 
 ## Needs from outside WE
 

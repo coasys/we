@@ -666,6 +666,26 @@
       }
     },
     {
+      "id": "w.or-empty-branch",
+      "note": "pruneUnresolvedWhere: unresolved holes widen, they never narrow",
+      "op": "where",
+      "where": {
+        "OR": [
+          {},
+          {
+            "name": "Bob"
+          }
+        ]
+      },
+      "pruned": {
+        "OR": [
+          {
+            "name": "Bob"
+          }
+        ]
+      }
+    },
+    {
       "id": "w.or-non-branch",
       "note": "pruneUnresolvedWhere: unresolved holes widen, they never narrow",
       "op": "where",
@@ -746,6 +766,18 @@
       },
       "pruned": {
         "$undefined": true
+      }
+    },
+    {
+      "id": "w.not-empty",
+      "note": "pruneUnresolvedWhere: unresolved holes widen, they never narrow",
+      "op": "where",
+      "where": {
+        "NOT": {},
+        "state": "x"
+      },
+      "pruned": {
+        "state": "x"
       }
     },
     {

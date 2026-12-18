@@ -11,8 +11,8 @@ contract, and product meet. These are the rules that keep it navigable.
   shape is identical across desktop hosts).
 - `src/frameworks/solid/` is the app. A future second framework is a sibling
   directory, not edits here.
-- Never import `@coasys/*` outside `src/shared/backend` wiring — data access
-  goes through the ports from `@we/backend-shared`. The renderer, design
+- Never import `@coasys/*` in this package's source
+  ([the rule](../../docs/architecture/package-conventions.md)); data access goes through the ports from `@we/backend-shared`. The renderer, design
   system and modules never see a backend.
 
 ## Stores
@@ -36,7 +36,7 @@ contract, and product meet. These are the rules that keep it navigable.
   a store keeps lives in its factory, never at module level. Store tests take
   `createTestPlatform()` and run without a DOM (the `stores` test project).
 - A store with several jobs is one part per job (`stores/space/`,
-  `stores/shell/`, `stores/layout/`, `stores/policy/`, `stores/records/`, `stores/template/`, `stores/runtime/`, `stores/workflow/`, `stores/interpretation/`), each its own factory with its own test
+  `stores/shell/`, `stores/layout/`, `stores/policy/`, `stores/records/`, `stores/template/`, `stores/theme/`, `stores/runtime/`, `stores/workflow/`, `stores/interpretation/`), each its own factory with its own test
   under every engine (`tests/support/engines.ts`), composed back into the one store templates read. Move a
   job between parts without changing the store's interface. A part takes the parts before it as
   `Pick`s; a need that points at a later part is a `provide*` call the composition makes once that
@@ -108,8 +108,9 @@ record:kernels`; prettier the JSON after, except `dockLayout.json`). See
 
 ## Schemas
 
-- Built-in template schemas live in `src/shared/schemas/` as `.schema.ts`
-  files; validate with `pnpm --filter @we/schema-shared validate` after any
+- Built-in templates live in `packages/templates/`: `shell`, `default`, `views` and
+  `showcase` as `.schema.ts` files, and `cartridges` for the apps that ship as bundles.
+  `src/shared/schemas/` holds only the shell's test harness. Validate with `pnpm --filter @we/schema-shared validate` after any
   change.
 - Developer-only surfaces (the schema test harness) are DEV-gated at their
   registration site, not shipped and hidden.

@@ -19,11 +19,15 @@ export const pollsModule = defineModule({
     name: 'Polls',
     description: 'Ask the space a question and watch the answer arrive.',
     icon: 'chart-bar',
-    requires: { kernels: ['records'] },
+    // What its card reads inside somebody's post: the votes, and who is voting.
+    requires: { groups: ['content', 'identity'] },
   },
   contributes: {
     entities: { manifest: POLLS_MANIFEST },
-    parts: { pollCard, pollComposer },
+    parts: {
+      pollCard: { node: pollCard, label: 'Poll', inputs: { block: { description: 'the Poll record to show' } } },
+      pollComposer: { node: pollComposer, label: 'New poll' },
+    },
     blocks: [{ entity: 'Poll', card: 'pollCard' }],
     views: [pollsView],
     functions: [pollsTallyFunction],
@@ -54,7 +58,7 @@ That writes `packages/module-system/bookmarks/` — a manifest, an entity, a pan
 closes, a part, and a lint test, with no store — and prints the five steps that follow. Or copy a
 bundled module: **pocket** for one with a store over the agent's own data, **notes** for one that
 writes compositions through the `documents` kernels and copies one into a space, **polls** for one that
-uses every kind of contribution, **call** for one built on kernels.
+uses most kinds of contribution, **call** for one built on kernels, with slots and an anchor.
 
 ## Declare what you can, write only what a declaration cannot say
 
@@ -71,11 +75,15 @@ The rule that shapes every good module. Almost everything a module does is expre
 | A decision the community or the agent makes      | `settings`                       | "record calls automatically"     |
 | Overlay chrome that survives navigation          | `slots`                          | the call bar                     |
 | A place other modules can add to                 | `anchors`                        | the call bar's `call-controls`   |
+| A rail button that is not a panel's              | `launchers`                      | an action on the rail            |
+| Room kept clear for fixed chrome                 | `reserve`                        | a bar fixed along one edge       |
+| A whole application, in an iframe                | `embed`                          | an app with its own web address  |
 | A framework component, when nothing else will do | `components`                     | `CesiumGlobe`                    |
 
-What is left for code is small: a write that depends on a read, a device, a peer connection, a
-running algorithm. The polls store is thirty lines, and every line is there because casting a vote
-means _finding the one you cast before_, which a click handler cannot do.
+What is left for code is small: a device, a peer connection, a running algorithm. Even a write that
+depends on a read is a declaration: casting a vote means _finding the one you cast before_, and that is
+the polls module's operation, `polls.vote`. Its store only runs the operation, says which poll a vote is
+being written for, and reports a failure.
 
 ## Entities
 
@@ -100,10 +108,18 @@ export const POLLS_MANIFEST: EntityManifest = {
 };
 ```
 
-Predicates are minted under `we://module/<id>/<property>` for you. **Reuse the core vocabulary freely
-by name** — a property called `name` binds to `we://name`, and generic UI that shows names then works
-on your entity for free. What you may not do is mint a new flat `we://<word>`; the registry refuses
-it, because a predicate mistake orphans data rather than failing.
+Every property is stored under `we://module/<id>/<property>`, whatever its name: a property called
+`title` is your module's own, not the core `we://title`. **To share a core word, bind it**, and anything
+that reads that word across every kind of record then finds yours too:
+
+```ts
+entities: { manifest: POLLS_MANIFEST, predicates: { 'Poll.question': 'we://title' } },
+```
+
+Decide this before anybody stores a record. A predicate is where the data lives, so changing one later
+leaves the old records behind. The registry checks only the `predicates` map, where it refuses another
+module's subtree and unknown schemes. It does not check that a flat `we://<word>` is a real core
+predicate, so copy one from the core entities (`packages/entities/src/manifest/`) rather than inventing it.
 
 `entities: { scope: 'agent' }` installs into the agent's personal space instead of the community's —
 for what a person made or kept. Pair it with `manifest.scope: 'agent'` (the pocket, notes). The
@@ -211,11 +227,17 @@ or into another part.
 ## The store, and what a template may reach
 
 ```ts
-createStore: ({ signal, state, action, kernels, selfId, notify }) => {
-  const records = kernels.records;
+createStore: ({ signal, state, action, operations, notify }) => {
   const [voting, setVoting] = signal('');
   async function vote(pollId: string, option: string) {
-    /* find mine, update or create */
+    setVoting(pollId);
+    try {
+      await operations?.run('polls.vote', { poll: pollId, option });
+    } catch {
+      notify?.('error', 'Could not record your vote.');
+    } finally {
+      setVoting('');
+    }
   }
   return {
     voting: state(voting, 'The id of the poll a vote is being written for, or empty.'),
@@ -300,6 +322,11 @@ kernels are in `packages/module-system/shared/src/kernels.ts`:
 | `languageModel`  | One prompt in, text back, on the node's own model                                                                           |
 | `interpretation` | Turning what was said into typed records                                                                                    |
 | `secrets`        | A `type: 'secret'` setting's value — an API key — reached here and never through `settings()`                               |
+| `clocks`         | Named clocks shared with templates and the globe — the moment something shows, and the playback that moves it               |
+| `files`          | Store a file where file-format fields keep theirs, and get the address to write; a `data:` URI when there is no file store  |
+
+`call` is also a kernel: the medium itself, for a module that carries calls, on a deployment whose
+backend offers one.
 
 Kernels that depend on the backend carry an `available()`; **degrade rather than throw** when one
 answers no. A module must also survive a kernel being absent: a host may legitimately have no
@@ -337,6 +364,12 @@ one of your parts as the card, and the block renders wherever a composition does
 bound as `block`. Mark the entity `blockable` (which obliges a `version`). Without an `input`
 component the block is inserted through the record form rather than typed in place — the honest limit
 of a declaration.
+
+**Inside somebody's post, your card reaches only your own store (`modules.<id>.*`) and `block`.** If it
+queries records or reads who is looking, the manifest names the capability groups it needs:
+`requires: { groups: ['content', 'identity'] }`. It then gets those the template around it also has.
+Without them the card works in your own panel and is empty inside a post. A group the host does not
+know refuses the module at registration.
 
 A **view** is a section a space may enable — a `TemplateSchema` with `meta.role: 'view'` and an `id`.
 It joins the catalogue beside the built-in sections and `Space.enabledViews` gates it exactly the same
@@ -378,17 +411,18 @@ neither refuses an install without it nor keeps it switched on.
 ## Testing
 
 ```ts
-import { buildStore, fakeDeps, fakeRecords, lintModule } from '@we/module-testing';
+import { buildStore, fakeDeps, fakeOperations, lintModule } from '@we/module-testing';
 
-const records = fakeRecords();
-const store = buildStore(pollsModule, fakeDeps({ kernels: { records: records.kernel } }));
+const ops = fakeOperations({ 'polls.vote': () => undefined });
+const store = buildStore(pollsModule, fakeDeps({ operations: ops.access }));
 await store.vote('poll-1', 'tea');
-expect(records.rows).toHaveLength(1);
+expect(ops.calls).toEqual([{ name: 'polls.vote', args: { poll: 'poll-1', option: 'tea' } }]);
 expect(lintModule(pollsModule).problems).toEqual([]);
 ```
 
-A store that runs operations takes `fakeDeps({ operations: fakeOperations({ 'polls.vote': (args) => … }).access })`;
-each answer is what the operation returns, and every call is recorded with its target.
+Each function given to `fakeOperations` answers for the operation it names, and every call is recorded.
+A store that writes through the `records` kernel takes
+`fakeDeps({ kernels: { records: fakeRecords().kernel } })`, whose `rows` are what it wrote.
 
 `buildStore` hands the store only the kernels the manifest names, as the registry does, so a test
 cannot pass while the manifest forgets one. `lintModule` is the registry's own judgement, pure.
@@ -399,10 +433,13 @@ members, parts and entities once the reference is regenerated.
 
 1. `we-seed.json` `modules` — the id, or `{ "id": "polls", "enabled": false }` to ship it for
    communities to opt into rather than switching it on in every existing space.
-2. `packages/app-shell/package.json` (and `packages/ai-context/package.json`) depend on the package.
-3. `pnpm --filter @we/app-shell generate-modules` — the registry is generated; there is no hand list.
-4. `pnpm --filter @we/ai-context generate-context` — the reference documents your module, and the
+2. `packages/app-shell/package.json` depends on the package, and `packages/ai-context/package.json` has it
+   in `devDependencies`.
+3. `pnpm install`, then `pnpm --filter @we/module-<id> build`.
+4. `pnpm --filter @we/app-shell generate-modules` — the registry is generated; there is no hand list.
+5. `pnpm --filter @we/ai-context generate-context` — the reference documents your module, and the
    validator learns its names.
+6. `pnpm validate:schemas` and `pnpm --filter @we/module-<id> test`.
 
 A module from **outside this repository** arrives the same way: publish the package, and a deployment
 names it — `{ "id": "polls", "package": "@acme/we-module-polls" }` — adds the dependency and rebuilds.

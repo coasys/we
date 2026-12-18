@@ -215,6 +215,10 @@ An engine MUST refuse to install a definition, changing nothing, when:
 - the operation an `onComplete` calls is not registered, its args read a name other than `this` and
   `receipt`, or it, or an operation it calls, has a `find` that is neither scoped nor names its
   records by id ([Operations: the closed list](../operations/execution.md#the-closed-list));
+- the operation an `onComplete` calls [needs agreement](../operations/format.md#agreement) and entering
+  the state does not ask for at least as much
+  ([Operations: covering an agreement](../operations/format.md#covering-an-agreement)), or it calls an
+  operation that needs agreement: no workflow is a way round what an operation asks;
 - it has an `operation` that is not an operation's qualified name, or no state's `onComplete` calls
   it; or the engine does not declare the runs level.
 

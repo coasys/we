@@ -217,28 +217,37 @@ export const transcribeModule = defineModule({
       // typing now, not about whichever call is being read — so there is nothing to point elsewhere.
       transcriptComposer: {
         node: transcriptComposer,
+        control: true,
         label: 'Write into the transcript',
         description: 'A box for typing a line into the call’s transcript.',
       },
-      captureMeter: { node: captureMeter, label: 'Microphone level', description: 'How loud your microphone is.' },
+      captureMeter: {
+        node: captureMeter,
+        control: true,
+        label: 'Microphone level',
+        description: 'How loud your microphone is.',
+      },
       captureStatus: {
         node: captureStatus,
+        control: true,
         label: 'Recording status',
         description: 'Whether your microphone is being transcribed, and why not.',
       },
       coverage: {
         node: coverage,
+        control: true,
         label: 'Who is recorded',
         description: 'Who in the call is being transcribed and who is not.',
       },
       interpretationTargets: {
         node: interpretationTargets,
+        control: true,
         label: 'What to interpret',
         description: 'Which kinds of thing a call is turned into.',
       },
       /*
-        The interpretation panel's body, so a page can hold it in a drawer of its own (the call's
-        page does) rather than the user docking the panel. Same node as the panel — one UI, two homes.
+        The interpretation panel's body, so a page can hold it as a pane of its own (the call's
+        page does, beside the canvas) rather than the user docking the panel. Same node as the panel — one UI, two homes.
         No `subject`: the panel follows the call the address names, which is the page's call.
       */
       interpretation: {
@@ -248,6 +257,7 @@ export const transcribeModule = defineModule({
       },
       pendingUtterance: {
         node: pendingUtterance,
+        control: true,
         label: 'Being heard',
         description: 'What has been said and is not in the transcript yet.',
       },

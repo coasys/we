@@ -1,11 +1,15 @@
 # @we/template-conformance
 
-Recorded input → expected-output vectors for WE's template language. Two renderers implement the
-same semantics — the TypeScript one in this repo, the Rust/egui one under `crates/renderer/` — and
-this package is how they prove it: the real TS implementation produces every vector, the committed
-JSON files are the contract, and `vectors.test.ts` re-records in memory and fails on any drift.
+Recorded input → expected-output vectors for WE's template language, so that a second renderer, in any
+language, can prove it behaves as this one does. The TypeScript implementation in this repo produces
+every vector, the committed JSON files are the contract, and `vectors.test.ts` re-records in memory and
+fails on any drift.
 
-There is no Rust here and nothing here changes renderer behaviour. Cases are hand-written
+**Writing another renderer?** Start with
+[`docs/spec/template/conformance.md`](../../../docs/spec/template/conformance.md): what each file
+checks, its exact format, and how to run it. This page is for working on the vectors themselves.
+
+Nothing here changes renderer behaviour. Cases are hand-written
 (`src/cases/*.ts`); vectors are produced, never written by hand.
 
 ## Commands
@@ -24,7 +28,7 @@ real token/theme stylesheets, applies each theme through `applyThemeVars`, and r
 run _before_ `pnpm record` for `style.json`'s computed values to resolve.
 
 Navigation and render vectors mount real Solid on jsdom (a RouteStore over real history; the
-renderer itself), so `pnpm record` is two steps: `tsx src/record.ts` writes nine files, then
+renderer itself), so `pnpm record` is two steps: `tsx src/record.ts` writes the files that need no page, then
 `vitest.config.record.ts` runs `tests/record-navigation.test.tsx`, `tests/record-render.test.tsx`
 and `tests/record-contracts.test.tsx` (excluded from the default projects on purpose), which write
 `vectors/navigation.json`, `vectors/render.json`, `vectors/safety.json` and `vectors/contracts.json`.
@@ -38,13 +42,15 @@ vectors/paths.json          resolvePath(to, current, base) + isRelativePath
 vectors/navigation.json     scripted route-store ops → href, page identity, history depth/index
 vectors/render.json         template + data + events → rendered tree and actions fired, per step
 vectors/query-compile.json  resolveQueryProp / pruneUnresolvedWhere / scopeIsAnchored
-vectors/host-functions.json host source name + options → result
+vectors/function-catalogs.json  a catalog function + options → result
 vectors/style.json          DS props + theme → emitted style + per-prop token & computed value
 vectors/tokens/<theme>.json every --we-* custom property's computed value, per theme (6 files)
 vectors/contracts.json       a world + an address + a host-contract action → state before/after, events
 vectors/validate.json       a document → valid, and each error's path as segments
 vectors/safety.json         a template + its grants + events → tree, actions and confirmations, per step
 vectors/panels.json         panel declarations + an address → panels present; three rungs → a placement
+vectors/rdf.json            a template → the triples it denotes, as canonical N-Quads
+vectors/authorship.json     a signed or unsigned work → how far its authorship can be trusted
 vectors/surface.json        every name a template may reach in WE → its group and flags; the tiers; contract homes
 ```
 
@@ -99,7 +105,7 @@ the node's route spans; `root` = segments the template root spans (2 inside `/sp
 ### navigation.json
 
 `{ id, note, schema, start, steps, expect }`. `schema` is the screen's declared params
-(screen-state.md §4.3) — `{params: {name: {type, identity?, push?}}}`; `id` is the identity param.
+(see [routing](../../../docs/spec/template/routing.md)) — `{params: {name: {type, identity?, push?}}}`; `id` is the identity param.
 `steps` are ops run against a mounted RouteStore over real history:
 `open{href}`, `navigate{to, options?{query, base, replace}}`, `set_param{name, value, push?}`,
 `sync_param{name, value, initial, type, push?, persist?}`, `local_read{name, persist?, initial,
@@ -110,7 +116,9 @@ depth, 0-based position), `resolved` is only on `local_read` (the syncParam prec
 
 `sync_param` mirrors `$localState`'s write path: JSON-encode non-strings, and a value equal to the
 declared `initial` (JSON-compared) removes the param. `local_read` answers the mount-time
-precedence: URL param > `we-local:<persist>` > `initial`.
+precedence: URL param > `we-local:<persist>` > `initial`. In `render.json` a case that gives its host a `$me`
+keeps a persisted field under `we-local:<did>:<persist>` instead (`render.local.persist`); the
+navigation vectors have no agent and keep the bare key.
 
 ### render.json
 
@@ -137,10 +145,10 @@ contract. `actions` are the store methods called during the step, in order: `{ c
 (`resolveQueryProp({$query})`), `where` carries `where` → `pruned` (`pruneUnresolvedWhere`),
 `scope` carries `scope` → `anchored` (`scopeIsAnchored`).
 
-### host-functions.json
+### function-catalogs.json
 
-`{ id, note, fn, options, result }` — `hostSourceBag()[fn](decode(options))`. Host sources take a
-single options object — `options`, not an args list.
+`{ id, note, catalog, fn, options, now?, host?, result }` — a catalog's function called with one options
+object, not an args list. `now` is the clock and `host` the persons, for a function that reads them.
 
 ### style.json
 
@@ -221,7 +229,7 @@ It carries no line numbers, so an edit to `templateSurface.ts` that changes no c
 nothing here. Read this rather than parsing the TypeScript: `tests/vectors.test.ts` re-records it and
 fails when the committed file is stale.
 
-## For Rust implementers
+## For another implementation
 
 Load each file, decode values through the marker table above (all other values
 are already plain JSON). Environments for expressions come from `envs[name]`; roots are the map's

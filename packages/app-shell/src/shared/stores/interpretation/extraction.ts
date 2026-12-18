@@ -255,18 +255,26 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     );
 
   /**
-   * Add or remove one model from what a collection extracts, for everyone in it.
+   * Add or remove models from what a collection extracts, for everyone in it: one, or several in one
+   * write (a group of them switched together).
    *
    * A collection made without a list of its own starts from what it resolves to now — the space's
    * default — so the first toggle pins that, the rule `setModuleEnabled` follows.
    */
-  async function setInterpretationTargetFor(collectionId: string, entity: string, on: boolean): Promise<void> {
+  async function setInterpretationTargetFor(
+    collectionId: string,
+    entity: string | readonly string[],
+    on: boolean,
+  ): Promise<void> {
     const resolved = interpretationTargetsFor(collectionId);
-    const next = on ? [...new Set([...resolved, entity])] : resolved.filter((name) => name !== entity);
+    const named = typeof entity === 'string' ? [entity] : entity;
+    const next = on ? [...new Set([...resolved, ...named])] : resolved.filter((name) => !named.includes(name));
     await writeCollectionSettings(
       collectionId,
       { extractionTargets: next },
-      { entity, on, fallback: resolved },
+      typeof entity === 'string'
+        ? { entity, on, fallback: resolved }
+        : { entities: [...entity], on, fallback: resolved },
       'what this interprets',
     );
   }

@@ -161,6 +161,34 @@ describe('what the call still decides about its own video', () => {
     expect(store.stageOpen()).toBe(false);
   });
 
+  it('steps the floating stage aside only while a page is drawing the stage part', () => {
+    /*
+      The host calls `stageDrawn` as the `stage` part is placed on a page and `stageUndrawn` as it is taken
+      down (the part's `whileShown`). A call page in its canvas view does not place the part, so the floating
+      stage is up there: one copy of the video, in whichever place is drawing it.
+    */
+    const store = makeStore();
+    store.openStage();
+    expect(store.stageOpen()).toBe(true);
+    expect(store.stageOnPage()).toBe(false);
+
+    store.stageDrawn();
+    expect(store.stageOnPage()).toBe(true);
+    expect(store.stageOpen()).toBe(false);
+
+    // Counted: a second drawing keeps it closed until both are gone.
+    store.stageDrawn();
+    store.stageUndrawn();
+    expect(store.stageOpen()).toBe(false);
+    store.stageUndrawn();
+    expect(store.stageOpen()).toBe(true);
+
+    // A stray hide never takes the count below nothing.
+    store.stageUndrawn();
+    store.stageDrawn();
+    expect(store.stageOpen()).toBe(false);
+  });
+
   it('re-asks the host for the stage on every way back to it, even while already open', () => {
     /*
       `stageReveal` is the panel declaration's `reveal` key: a counter the host watches, because

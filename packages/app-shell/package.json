@@ -25,9 +25,6 @@
     "eval:context": "vitest run --config vitest.eval.config.ts eval/context.eval.ts",
     "eval:assistant": "vitest run --config vitest.eval.config.ts eval/assistant"
   },
-  "bin": {
-    "we-seed": "./dist/seed/cli.js"
-  },
   "exports": {
     "./shared": {
       "import": "./dist/shared/index.js",
@@ -41,10 +38,6 @@
     "./solid": {
       "import": "./src/frameworks/solid/index.ts",
       "types": "./src/frameworks/solid/index.ts"
-    },
-    "./seed": {
-      "import": "./dist/seed/index.js",
-      "types": "./dist/seed/index.d.ts"
     }
   },
   "dependencies": {
@@ -56,6 +49,7 @@
     "@we/backend-shared": "workspace:*",
     "@we/block-shared": "workspace:*",
     "@we/block-solid": "workspace:*",
+    "@we/calendar": "workspace:*",
     "@we/clock": "workspace:*",
     "@we/components": "workspace:*",
     "@we/design-utils": "workspace:*",
@@ -68,6 +62,7 @@
     "@we/graph-solid": "workspace:*",
     "@we/history": "workspace:*",
     "@we/module-call": "workspace:*",
+    "@we/module-capture": "workspace:*",
     "@we/module-feed": "workspace:*",
     "@we/module-flux": "workspace:*",
     "@we/module-globe": "workspace:*",
@@ -78,6 +73,7 @@
     "@we/module-polls": "workspace:*",
     "@we/module-shared": "workspace:*",
     "@we/module-transcribe": "workspace:*",
+    "@we/module-vis": "workspace:*",
     "@we/optimism": "workspace:*",
     "@we/primitives": "workspace:*",
     "@we/query": "workspace:*",
@@ -93,6 +89,7 @@
     "@we/template-views": "workspace:*",
     "@we/themes": "workspace:*",
     "@we/tokens": "workspace:*",
+    "@we/vis-solid": "workspace:*",
     "@we/widgets": "workspace:*",
     "lib0": "^0.2.119",
     "solid-js": "^1.9.18",
