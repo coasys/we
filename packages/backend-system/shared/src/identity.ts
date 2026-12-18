@@ -412,8 +412,11 @@ export interface KeyLogNewerFormat {
 /** The start of the reason an identity change is refused for a log in a newer format. */
 export const NEWER_FORMAT_PREFIX = 'newer-format:';
 
+/** The executor's own text of a refusal: the SDK's `RpcError` puts `RPC error <status>: ` before it. */
+export const executorReason = (message: string): string => message.replace(/^RPC error \d+: /, '');
+
 /** Whether a change failed because the identity's log is in a newer format than this build reads. */
-export const isNewerFormatError = (reason: string): boolean => reason.startsWith(NEWER_FORMAT_PREFIX);
+export const isNewerFormatError = (reason: string): boolean => executorReason(reason).startsWith(NEWER_FORMAT_PREFIX);
 
 /** The shared store answering a log behind the backend's own copy. */
 export interface KeyLogStoreBehind {

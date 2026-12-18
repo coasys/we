@@ -3,7 +3,7 @@
  * degrades on an executor that predates them.
  */
 import type { DeviceView, IdentityLog, IdentityStatus, SignedHead } from '@coasys/ad4m';
-import { MasterKeptError, UnlinkUncertainError } from '@we/backend-shared';
+import { isNewerFormatError, MasterKeptError, UnlinkUncertainError } from '@we/backend-shared';
 import { describe, expect, it, vi } from 'vitest';
 
 import { type Ad4mCustodyState, createAd4mIdentityPort, readKeyLog } from './identityPort';
@@ -231,6 +231,37 @@ describe('the AD4M identity port', () => {
     const error = await port.unlinkSelf().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(UnlinkUncertainError);
     expect((error as Error).message).toBe('This computer may already be unlinked. Check again, or try again.');
+  });
+
+  it('says a newer-format refusal as it is, never as an unlink that may have happened', async () => {
+    const forgetUnlinked = vi.fn(async () => {});
+    const c = client({});
+    const port = createAd4mIdentityPort(
+      {
+        identity: {
+          ...c.identity,
+          unlinkSelf: async () => {
+            // As the SDK's `RpcError` words it: its status before the executor's text.
+            throw Object.assign(new Error('RPC error 409: newer-format: event 3 of this identity uses coasys/2'), {
+              status: 409,
+            });
+          },
+        },
+      },
+      { forgetUnlinked } as never,
+    );
+    const error = await port.unlinkSelf().catch((e: unknown) => e);
+    expect(error).not.toBeInstanceOf(UnlinkUncertainError);
+    expect((error as Error).message).toBe('newer-format: event 3 of this identity uses coasys/2');
+    expect(isNewerFormatError((error as Error).message)).toBe(true);
+    // Asked once before the call, not again after it: nothing was unlinked.
+    expect(forgetUnlinked).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads a newer-format reason with or without the SDK status prefix', () => {
+    expect(isNewerFormatError('newer-format: event 3')).toBe(true);
+    expect(isNewerFormatError('RPC error 409: newer-format: event 3')).toBe(true);
+    expect(isNewerFormatError('RPC error 409: conflict: head moved')).toBe(false);
   });
 
   it('passes forks on', () => {

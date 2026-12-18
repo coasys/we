@@ -21,12 +21,14 @@ import {
   type AddServerOutcome,
   type DeviceKeyView,
   type DeviceRequestView,
+  executorReason,
   type IdentityCapabilities,
   type IdentityChange,
   type IdentityChangeOutcome,
   type IdentityCustodyView,
   type IdentityPort,
   type IdentityStatusView,
+  isNewerFormatError,
   type KeyLogEvent,
   type KeyLogHead,
   type KeyLogNewerFormat,
@@ -347,6 +349,8 @@ export function unlinkSelfRefusal(error: unknown): Error {
     return new Error("Your key log doesn't list this computer, so there is nothing to unlink.");
   }
   if (message.includes('key-dead')) return new Error('This computer is already unlinked.');
+  // A log in a newer format is refused before anything is written: nothing was unlinked.
+  if (isNewerFormatError(message)) return new Error(executorReason(message));
   if (message.includes('cannot-retire-key')) {
     return new Error("This computer's key could not be taken out of use, so it was not unlinked.");
   }

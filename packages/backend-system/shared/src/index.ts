@@ -378,6 +378,7 @@ export {
 } from './agreement';
 export type { CallPort, CallSessionOptions } from './call';
 export {
+  executorReason,
   isNewerFormatError,
   MasterKeptError,
   NEWER_FORMAT_PREFIX,
