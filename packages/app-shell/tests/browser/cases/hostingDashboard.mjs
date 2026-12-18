@@ -37,7 +37,7 @@ export async function check({ evaluate, measureText, screenshot, click, type }) 
   for (const t of [
     'tenant@example.org',
     '2 users · 1 online · 1 metered',
-    'Paid to this host on the loaded wallet page: 1.00 HF in 1 payment',
+    'Paid to this host on the loaded wallet page: 1,000.00 HF in 1 payment',
     'Wallet',
     'Review transfer',
   ])

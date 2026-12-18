@@ -40,7 +40,7 @@ export async function check({ evaluate, measureText, screenshot, click, type }) 
   // Hosted users: the online metered user first, then the free one by last seen.
   for (const t of [
     '2 users · 1 online · 1 metered',
-    '● Online · Metered · 25.00 credits · 3 spaces · paid 1.00 HF',
+    '● Online · Metered · 25.00 credits · 3 spaces · paid 1,000.00 HF',
     '○ Last seen 2 days ago · Free access · 1 space',
   ])
     if (!(await measureText(t))) problems.push(`users: ${t} missing`);
@@ -54,16 +54,24 @@ export async function check({ evaluate, measureText, screenshot, click, type }) 
   if (!(await markCard(evaluate, 'Prices', 'prices'))) problems.push('prices card not found');
   else await screenshot('settings-prices', '[data-shot="prices"]');
 
-  // Wallet: balance, in/out and the history, opened.
+  // Wallet, read from Unyt's real shapes: balance, settled in/out, one line per transfer, a row opened.
   await click('text=Show history');
+  await click('we-button:text-is("Details") >> nth=0');
   const wallet = await text();
   for (const t of [
-    '12.50 HF',
-    'In: 1.00 HF (1) · Out: 0.50 HF (1)',
-    '+1.00 HF · from tenant@example.org',
-    '-0.50 HF · to uhCAk',
+    '1,020.00 HF',
+    'In: 1,000.00 HF (1) · Out: 0.50 HF (1)',
+    'Received · +1,000.00 HF',
+    'from tenant@example.org',
+    'Incoming proposal · +20.00 HF',
+    'from uhCAk…qrst',
+    'Sent · -0.50 HF',
+    'to uhCAk…0000',
+    'Ledger type: Accept',
   ])
     if (!wallet.includes(t)) problems.push(`wallet: ${t} missing`);
+  if (/Proposed balance|Fees owed|carry_forward|\{/.test(wallet))
+    problems.push('wallet: raw or empty ledger fields shown');
   if (!(await markCard(evaluate, 'Wallet', 'wallet'))) problems.push('wallet card not found');
   else await screenshot('settings-wallet', '[data-shot="wallet"]');
 

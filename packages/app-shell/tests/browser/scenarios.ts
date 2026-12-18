@@ -80,7 +80,8 @@ import {
   LEDGER_CURRENCY,
   LEDGER_UNIT,
   meteredOperations,
-  toLedgerEntry,
+  toHostingBalance,
+  toHostingHistory,
 } from '../../../backend-system/ad4m/src/hostingLedger';
 import { serverSettingsFrom, serverSettingsWrite } from '../../../backend-system/ad4m/src/hostingServerConfig';
 // By path: the app shell does not depend on `@we/messages`, and a scenario only needs its reader.
@@ -4897,6 +4898,9 @@ const HOSTING_FIXTURE_RATES = [
   { description: 'Local LLM', price: 0.05 },
   { description: 'Speech transcription', price: 0.01 },
 ];
+const HOSTING_FIXTURE_TENANT_KEY = 'uhCAkTenantWalletKeyOfTheHostingFixture0000000000wxyz';
+const HOSTING_FIXTURE_OWN_KEY = 'uhCAkLocalHostingAgentKeyOfTheHostingFixture00000abcd';
+const HOSTING_FIXTURE_PAYOUT = 'uhCAkExampleOperatorPayoutKeyForTheHostingFixture0000';
 /** The clock the fixture's "online" and "last seen" are read against, so screenshots do not drift. */
 const HOSTING_FIXTURE_NOW = Date.parse('2026-12-14T18:30:00Z');
 /** One metered user seen minutes ago and one free user seen two days ago. */
@@ -4907,7 +4911,7 @@ const HOSTING_FIXTURE_USERS = [
     credits: '25.00',
     freeAccess: false,
     lastSeen: '2026-12-14T18:26:00Z',
-    walletAddress: 'uhCAkExampleTenantWalletKey',
+    walletAddress: HOSTING_FIXTURE_TENANT_KEY,
     perspectiveCount: 3,
   },
   {
@@ -4920,24 +4924,66 @@ const HOSTING_FIXTURE_USERS = [
     perspectiveCount: 1,
   },
 ];
-const HOSTING_FIXTURE_PAYOUT = 'uhCAkExampleOperatorPayoutKeyForTheHostingFixture0000';
-const HOSTING_FIXTURE_HISTORY = {
-  entries: [
-    toLedgerEntry({
-      amount: '1.00',
-      direction: 'incoming',
-      timestamp: '2026-12-14T18:05:00Z',
-      sender: 'uhCAkExampleTenantWalletKey',
-    }),
-    toLedgerEntry({
-      amount: '0.50',
-      direction: 'outgoing',
-      timestamp: '2026-12-13T10:15:00Z',
-      counterparty: HOSTING_FIXTURE_PAYOUT,
-    }),
-  ],
-  readable: '',
-};
+/** Holochain timestamps are microseconds since the epoch. */
+const microseconds = (iso: string) => Date.parse(iso) * 1000;
+/**
+ * A page of `get_history` in the shape a real Unyt cell answers (amounts as unit maps, `tx_type`,
+ * nested `history`, µs timestamps): 1,000 HF received from the tenant, 0.50 HF sent to the payout
+ * address (its proposal folds into the accept), and a 20 HF offer from another host still waiting.
+ */
+const HOSTING_FIXTURE_HISTORY = toHostingHistory([
+  {
+    id: 'uhCkkAcceptTenantPayment',
+    tx_type: 'Accept',
+    amount: { '0': 1000 },
+    fee: {},
+    counterparty: HOSTING_FIXTURE_TENANT_KEY,
+    timestamp: microseconds('2026-12-14T18:05:00Z'),
+    creator: HOSTING_FIXTURE_OWN_KEY,
+    history: [{ id: 'uhCkkProposalTenantPayment', tx_type: 'Proposal', amount: { '0': 1000 } }],
+    details: { Accept: {} },
+  },
+  {
+    id: 'uhCkkAcceptPayout',
+    tx_type: 'Accept',
+    amount: { '0': '-0.5' },
+    fee: { '0': '0.01' },
+    counterparty: HOSTING_FIXTURE_PAYOUT,
+    timestamp: microseconds('2026-12-13T10:15:00Z'),
+    creator: HOSTING_FIXTURE_PAYOUT,
+    history: [{ id: 'uhCkkProposalPayout', tx_type: 'Proposal', amount: { '0': '-0.5' } }],
+    details: { Accept: {} },
+  },
+  {
+    id: 'uhCkkProposalPayout',
+    tx_type: 'Proposal',
+    amount: { '0': '-0.5' },
+    fee: {},
+    counterparty: HOSTING_FIXTURE_PAYOUT,
+    timestamp: microseconds('2026-12-13T10:14:00Z'),
+    creator: HOSTING_FIXTURE_OWN_KEY,
+    history: [],
+    details: { Proposal: {} },
+  },
+  {
+    id: 'uhCkkProposalFromAnotherHost',
+    tx_type: 'Proposal',
+    amount: { '0': 20 },
+    fee: {},
+    counterparty: 'uhCAkAnotherHostAgentKeyOfTheHostingFixture000000qrst',
+    timestamp: microseconds('2026-12-14T17:40:00Z'),
+    creator: 'uhCAkAnotherHostAgentKeyOfTheHostingFixture000000qrst',
+    history: [],
+    details: { Proposal: {} },
+  },
+]);
+/** `get_ledger` as a real Unyt cell answers it. */
+const HOSTING_FIXTURE_BALANCE = toHostingBalance({
+  balance: { '0': 1020 },
+  carry_forward_units: {},
+  fees_owed: {},
+  proposed_balance: {},
+});
 /** An AD4M node's own translations: how it reads an address, explains a refusal, guides setup. */
 const AD4M_HOSTING = createAd4mHostingAdmin({ runtime: {} });
 /** The fixtures are an AD4M node's, so its ledger carries the AD4M adapter's names. */
@@ -5040,11 +5086,11 @@ const hostingSettings = (
     hostingSnapshot: {
       installedVersion: joined ? '0.5.0' : null,
       bundledVersion: '0.5.0',
-      agentKey: joined ? 'uhCAkExampleLocalHostingAgentKey' : null,
+      agentKey: joined ? HOSTING_FIXTURE_OWN_KEY : null,
       networkHash: joined ? 'uhC0kExampleUnytNetworkHash' : null,
       networkSeed: 'unyt-mainnet',
       joined,
-      balance: joined ? { amount: '12.50', unit: null, readable: '12.50 HF' } : null,
+      balance: joined ? HOSTING_FIXTURE_BALANCE : null,
       installError: null,
       balanceError: null,
     },
@@ -5072,8 +5118,8 @@ const hostingSettings = (
     hostingWalletView: hostingWalletView(
       joined
         ? {
-            agentKey: 'uhCAkExampleLocalHostingAgentKey',
-            balance: { amount: '12.50', unit: null, readable: '12.50 HF' },
+            agentKey: HOSTING_FIXTURE_OWN_KEY,
+            balance: HOSTING_FIXTURE_BALANCE,
           }
         : null,
       joined ? HOSTING_FIXTURE_HISTORY : null,
@@ -5089,8 +5135,8 @@ const hostingSettings = (
     },
     hostingSetUserFreeAccess: record('user-free'),
     hostingSetUserCredits: record('user-credits'),
-    hostingWallet: joined ? 'Balance: 12.50 HF' : 'No balance yet.',
-    hostingHistory: joined ? '+1.00 HF incoming · 2026-12-14 18:05' : 'No transactions yet.',
+    hostingWallet: joined ? 'Balance: 1,020.00 HF' : 'No balance yet.',
+    hostingHistory: joined ? '3 transfers on the loaded page.' : 'No transactions yet.',
     hostingSetEnabled: (on: boolean) => {
       record('enabled')(on);
       setStep(on ? 'mode' : 'off');
