@@ -87,6 +87,12 @@ export interface ShellStore {
    */
   takePendingPath: () => string | null;
   /**
+   * Whether a path was asked for that the overlay has not taken yet: a control outside an overlay
+   * that is already open (host mode's rail) asking for another page in it. The overlay's router
+   * takes it as soon as it is there.
+   */
+  hasPendingPath?: Accessor<boolean>;
+  /**
    * Report where the open overlay currently is, so a remount can put it back.
    *
    * Called by `ShellRouterRoot` as the overlay navigates. It lives up here rather than in

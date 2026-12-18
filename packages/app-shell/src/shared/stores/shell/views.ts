@@ -171,6 +171,7 @@ export function createShellViews(deps: {
     | 'closeSpaceSettings'
     | 'spaceSettingsFocus'
     | 'takePendingPath'
+    | 'hasPendingPath'
     | 'rememberShellPath'
     | 'viewPath'
     | 'scrollToId'
@@ -228,6 +229,7 @@ export function createShellViews(deps: {
       setSpaceSettingsOpen(false);
     },
     spaceSettingsFocus,
+    hasPendingPath: () => pendingPath() !== null,
     takePendingPath: () => {
       const path = pendingPath();
       setPendingPath(null);

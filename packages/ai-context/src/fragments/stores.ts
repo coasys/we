@@ -731,6 +731,7 @@ export const storeEntries: StoreEntry[] = [
     name: 'shellStore',
     state: {
       activeView: { type: 'string' },
+      viewPath: { type: 'string' },
       createSpaceOpen: { type: 'boolean' },
       createSpaceDna: { type: 'string' },
       joinSpaceOpen: { type: 'boolean' },
@@ -1263,6 +1264,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's spaces in the order they keep them: what a sidebar, a home page or a list of spaces draws. canAdminister is null until that space's rules have been read. A row for joining a space everybody may join comes first while the person has not (kind 'joinable', known by its spaceId, no recordId). Filter it by kind — { $: \"filter(shell.spaces, { kind: ['personal', 'shared'] })\" } for the spaces themselves — or sort it again; never rebuild the order. kind 'foreign' is something held that is not a space yet, or one whose record is still `loading`. navigation.navigateToSpace takes a row's id or spaceId. No row carries a link into its space",
       activeView:
         "string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'",
+      viewPath:
+        "string | null — where inside the open view it stands, as a path with its query ('/users', '/spaces/space?id=…'); null before the view has said. Light a rail item for one page of a view with shell.activeView == 'host' && shell.viewPath == '/users'",
       spaceSettingsOpen:
         "boolean — the panel of the space's settings is open. It is about the space on screen, so it needs no id; bind a gear's active state to it",
       assistantOpen:
@@ -2172,6 +2175,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     state: {
       activeView:
         "string — id of the view open above everything ('about' | 'settings' | 'profile' | 'marketplace' | 'schema-tests', or one of the app’s own pages), or '' while none is. A template reads it as shell.activeView",
+      viewPath:
+        'string | null — the path inside the open view, as its router last reported it or as it was opened at; null before then. A template reads it as shell.viewPath',
       joinSpaceLink:
         "string — the address the join-a-space dialog opens holding, from whoever opened it with openJoinSpace, or ''",
       spaceSettingsOpen:

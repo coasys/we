@@ -3540,7 +3540,10 @@ export const contextData: ContextData = {
           properties: ['step', 'stepErrors', 'busy', 'progress', 'blockReason', 'blockDetails', 'blockRemedy'],
         },
         hostingEnabled: { type: 'boolean' },
-        hostingServer: { type: 'object', properties: ['fields', 'status', 'error', 'busy', 'restartPending', 'can'] },
+        hostingServer: {
+          type: 'object',
+          properties: ['fields', 'fileErrors', 'urlHint', 'status', 'error', 'busy', 'restartPending', 'can'],
+        },
         hostingReachability: { type: 'object', properties: ['publicUrl', 'status', 'verified', 'private', 'outcome'] },
         hostingSnapshot: {
           type: 'object',
@@ -5296,7 +5299,7 @@ export const contextData: ContextData = {
     { name: 'runtimeStore', state: {}, actions: [] },
     { name: 'sessionStore', state: {}, actions: [] },
     { name: 'shapeStore', state: {}, actions: [] },
-    { name: 'shellStore', state: {}, actions: [] },
+    { name: 'shellStore', state: { viewPath: { type: 'string' } }, actions: [], groups: { viewPath: 'navigation' } },
     { name: 'spaceStore', state: {}, actions: [] },
     { name: 'templateStore', state: {}, actions: [] },
     { name: 'themeStore', state: {}, actions: [] },
