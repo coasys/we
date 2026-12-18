@@ -892,6 +892,12 @@ export interface DockRequest {
    */
   min?: DockMin;
   /**
+   * How far full screen reaches: the whole window (the default, and the app's rails hide), or
+   * `'app'` — the app's own ground, between its rails, which stay. For a panel about the app rather
+   * than over it, which should not take away the way to everywhere else while it is wide.
+   */
+  fullScreen?: 'window' | 'app';
+  /**
    * Where the user has put this panel, if they ever have.
    *
    * The module keeps saying what it *wants* — an edge and a `md` — and the host keeps deciding what
@@ -2498,6 +2504,23 @@ export function resolveDock(
       other panels are hidden while it lasts (see `dockGeometry` in the shell store), not lost, and
       come back exactly where they were when it ends.
     */
+    /*
+      Within the app, the box stands clear of `chrome` — the app's frame, passed in for a panel that
+      asks (`fullScreen: 'app'`) — and needs no padding of its own, since nothing is painted over it.
+    */
+    if (request.fullScreen === 'app')
+      return {
+        edge,
+        floating: true,
+        maximised: true,
+        snap: placement.snap,
+        top: px(chrome.top),
+        bottom: px(chrome.bottom),
+        left: px(chrome.left),
+        right: px(chrome.right),
+        padTop: 0,
+        padBottom: 0,
+      };
     return {
       edge,
       floating: true,
@@ -3391,6 +3414,11 @@ export interface DockResolution {
   /** What a card clears, and what a full-screen panel pads its content by. */
   chrome: ContentInset;
   fullScreenChrome: ContentInset;
+  /**
+   * What a panel full screen within the app (`fullScreen: 'app'`) stands clear of: the app's frame,
+   * and the chrome over it. Absent, the window's.
+   */
+  appChrome?: ContentInset;
   touched: Touched;
   titles: Record<string, string>;
   /** The panel landing in place this frame rather than travelling, or `''`. */
@@ -3452,7 +3480,11 @@ export function resolveDocks(input: DockResolution): Record<string, DockGeometry
       request,
       viewport,
       occupiedFor(requests, index, viewport),
-      maximised ? input.fullScreenChrome : input.chrome,
+      maximised
+        ? request.fullScreen === 'app'
+          ? (input.appChrome ?? input.fullScreenChrome)
+          : input.fullScreenChrome
+        : input.chrome,
       seats[request.id],
     );
     const folded = Boolean(placed(request).collapsed);

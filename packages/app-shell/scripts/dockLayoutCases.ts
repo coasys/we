@@ -91,6 +91,8 @@ const noRail: AppFrame = { ...DEFAULT_APP_FRAME, right: 0 };
 const NONE: ContentInset = { left: 0, right: 0, top: 0, bottom: 0 };
 const chrome: ContentInset = { left: 0, right: 56, top: 0, bottom: 74 };
 const fullChrome: ContentInset = { left: 0, right: 0, top: 0, bottom: 0 };
+/** The app's own frame, which a panel full screen within the app (`fullScreen: 'app'`) stands clear of: its sidebar. */
+const appChrome: ContentInset = { left: 72, right: 0, top: 0, bottom: 0 };
 
 const EDGES = ['left', 'right', 'top', 'bottom'] as const;
 const SNAPS: SnapPoint[] = ['top-left', 'top', 'top-right', 'right', 'bottom-right', 'bottom', 'bottom-left', 'left'];
@@ -290,6 +292,11 @@ const scenarios: Scenario[] = [
     touched: { m1: 3 },
   },
   {
+    name: 'a sidebar maximised within the app, beside its sidebar rather than over it',
+    requests: [dock('within', card({ snap: 'right', displace: true, maximised: true }), { fullScreen: 'app' })],
+    touched: {},
+  },
+  {
     name: 'a sidebar and a card in an app with no rail',
     requests: [dock('side', card({ snap: 'right', displace: true })), dock('c', card({ snap: 'top-right' }))],
     touched: {},
@@ -452,6 +459,7 @@ export function dockLayoutScenarios(): DockScenario[] {
     viewport: ref('viewport'),
     chrome: ref('chrome'),
     fullScreenChrome: fullChrome,
+    ...(requests.some((request) => request.fullScreen === 'app') ? { appChrome } : {}),
     touched: ref('touched'),
     titles: ref('titles'),
     settling: '',

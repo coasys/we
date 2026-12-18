@@ -110,6 +110,8 @@ export interface DockEntry {
    * as it does over an edge's frame. Omit for the usual window.
    */
   frame?: PanelFrame;
+  /** How far the panel's full screen reaches — see `DockRequest.fullScreen`. Omit for the window. */
+  fullScreen?: 'window' | 'app';
 }
 
 /** A tab's label for a dock: its title, else its name made readable, else its module. */

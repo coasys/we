@@ -76,6 +76,13 @@ export function registerShellDocks(): void {
     closeAction: { $invoke: 'shell.closeSpaceSettings' },
     node: spacePanel,
     order: 24,
+    /*
+      Unframed, as the assistant is: the hub brings its own top — the space, where in its settings,
+      a way to widen it and a close — rather than a titlebar saying "Space settings" over it.
+    */
+    frame: 'none',
+    // Widened, it is the app's settings page for the space: beside the rail, which stays.
+    fullScreen: 'app',
   });
   slotRegistry.register({
     anchor: 'dock-right',
