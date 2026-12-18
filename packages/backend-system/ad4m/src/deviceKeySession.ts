@@ -168,6 +168,9 @@ export function keepRenewed(options: {
         challenge,
         grant: session.grantId,
       });
+      // Stopped while the challenge or the proof was on its way: its owner may have closed the client,
+      // and a request now would open that client's connection again.
+      if (stopped) return;
       const renewed = await agent.renewSession(proof);
       if (stopped) return;
       expiresAt = renewed.expiresAt;

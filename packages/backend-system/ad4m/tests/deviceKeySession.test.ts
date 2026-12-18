@@ -238,6 +238,34 @@ describe('keepRenewed', () => {
     expect(signed).toEqual([]);
     expect(time.pending()).toEqual([]);
   });
+
+  it('sends no renewal when it is stopped while the proof is being signed', async () => {
+    // The host port stops the renewal and closes the client together: a renewal sent after that
+    // would open the closed client's connection again.
+    const time = manualClock();
+    const { signer: inner } = fakeSigner();
+    let release: () => void = () => {};
+    const signer: KeySigner = {
+      signSession: async (request) => {
+        await new Promise<void>((resolve) => (release = resolve));
+        return inner.signSession(request);
+      },
+    };
+    const { agent, renewals } = fakeAgent(time.now);
+    const renewal = keepRenewed({
+      signer,
+      agent,
+      url: URL_,
+      session: session(time.now()),
+      onToken: () => {},
+      clock: time.clock,
+    });
+    await time.advance(3600_000 - RENEW_BEFORE_MS);
+    renewal.stop();
+    release();
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(renewals).toEqual([]);
+  });
 });
 
 describe('originOf', () => {

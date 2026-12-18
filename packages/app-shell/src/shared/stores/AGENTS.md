@@ -430,8 +430,8 @@ weApp.host (WE's own we://app/host contract, 0.1.0; needs WE):
   - operatorBusy: boolean — a Sign-ups or People call is running
 - Actions:
   - openHost(address?): looks at the host at `address`, or at Coasys cloud when it is empty, and reads the usage. The session is opened on the first call, signed with the person's identity
-  - leave(keepData: boolean, exportFirst: boolean): leaves the host. exportFirst saves everything to a file and leaves only once it is saved; keepData false destroys the data on the host at once and cannot be undone. Resolves true once left
-  - exportData(): saves everything the host keeps for the person to a gzip file they choose. Resolves true once saved
+  - leave(keepData: boolean, exportFirst: boolean): leaves the host. exportFirst saves everything to a file first and stops if that fails. A browser download is not proof of a saved file: after one, leave(true, true) goes on, but leave(false, true) stops and asks the person to check the file and leave without exporting. keepData false destroys the data on the host at once and cannot be undone. Resolves true once left
+  - exportData(): saves everything the host keeps for the person to a gzip file they choose. Resolves true once saved, or once a browser download started (not proof the file reached disk)
   - importData(): asks for a file made by exportData and loads it into new private spaces. Resolves true once loaded
   - setSignup(signup: 'anyone' | 'by_invite' | 'no_one'): sets who may join this host
   - createInvite(note: string): makes an invite that lasts a week; its code is in newInvite
