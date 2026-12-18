@@ -984,7 +984,7 @@ const moduleSettingsSection: SchemaNode = {
 export const callSettingsSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'space.id == datasetStore.currentDataset.id' },
+    condition: { $: 'space.id == weApp.spaces.currentDataset.id' },
     then: {
       type: '$if',
       props: {
