@@ -75,6 +75,8 @@ export type HostingMembers = Pick<
   | 'hostingCancelTransfer'
   | 'hostingConfirmTransfer'
   | 'hostMode'
+  | 'hostingReadEnabled'
+  | 'hostingPayoutSupported'
   | 'hostingDashboard'
 >;
 
@@ -539,6 +541,19 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingTerms: r.memo(() => terms()?.text ?? ''),
     hostingAccount: r.memo((): HostingAccountView => ({ email: email(), stage: stage() })),
     hostingEnabled: enabled,
+    // Only whether the node hosts: what the app needs at start to open as a host. The rest is read
+    // when Settings or the host view opens. A failed read leaves the app as it was.
+    hostingReadEnabled: async () => {
+      const port = deps.port();
+      if (!allowed() || !port) return;
+      try {
+        const on = await port.hostingEnabled();
+        if (deps.port() === port) setEnabled(on);
+      } catch {
+        // Settings reads it again, with the error where it belongs.
+      }
+    },
+    hostingPayoutSupported: r.memo(() => !!deps.port()?.payout?.address),
     hostingSetEnabled: (on) =>
       run(on ? 'Turning hosting on…' : 'Turning hosting off…', async (port, current) => {
         if (on && blockReason()) throw new Error(blockDetails());

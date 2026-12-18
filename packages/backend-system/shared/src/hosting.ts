@@ -222,6 +222,11 @@ export interface HostingAdminPort {
    */
   ledger?: HostingLedgerPort;
   /**
+   * Automatic payout of the node's earnings to the operator's own address. Absent: the node does not
+   * offer it yet (the executor work is in progress), and the app says so rather than pretending.
+   */
+  payout?: HostingPayoutPort;
+  /**
    * The listener and mail settings, as this backend's config file holds them (read with
    * `RuntimeAdminPort.executorConfig`); defaults where it says nothing. Absent with the next member:
    * the operator sets these outside the app.
@@ -279,4 +284,13 @@ export interface HostingLedgerPort {
    * Resolves to the transfer's id. A backend may require an admin credential.
    */
   send(recipient: string, amount: string): Promise<string>;
+}
+
+/**
+ * Automatic payout of a host's earnings. No backend implements it yet: the shape is the app's
+ * question, and the executor's RPC names are still open. Every member may be absent.
+ */
+export interface HostingPayoutPort {
+  /** The payout address the node sends earnings to, or null when none is set. */
+  address?(): Promise<string | null>;
 }

@@ -44,6 +44,8 @@ export interface HostingDashboardView {
   earnedScope: string;
   /** The node's spendable balance, `2.10 HF`; empty when the ledger names no amount. */
   balance: string;
+  /** The same balance as a plain decimal, for a payout's amount; empty when unknown. */
+  balanceAmount: string;
   attention: HostingAttention[];
   /** The last few incoming payments, newest first. */
   recent: HostingEarnings['recent'];
@@ -103,6 +105,7 @@ export function deriveHostingDashboard(s: {
     earned: s.earnings ? s.earnings.total : '',
     earnedScope: s.earnings ? s.earnings.scope : '',
     balance: amount === null ? '' : formatAmount(amount, s.balance?.unit ?? s.unit),
+    balanceAmount: amount ?? '',
     attention: needsAttention(s),
     recent: s.earnings?.recent ?? [],
   };

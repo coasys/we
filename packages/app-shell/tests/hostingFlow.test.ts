@@ -568,6 +568,15 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingSetEnabled(false);
     expect(flow.hostMode()).toBe(false);
   });
+  it('reads only whether the node hosts at start, and reports automatic payout as unsupported', async () => {
+    const { flow, node } = mount();
+    vi.mocked(node.hostingEnabled).mockResolvedValue(true);
+    await flow.hostingReadEnabled();
+    expect(flow.hostMode()).toBe(true);
+    expect(node.users).not.toHaveBeenCalled();
+    expect(node.rates).not.toHaveBeenCalled();
+    expect(flow.hostingPayoutSupported()).toBe(false);
+  });
   it('is never in host mode on a connection that cannot manage hosting', async () => {
     const { flow, node } = mount(false);
     vi.mocked(node.hostingEnabled).mockResolvedValue(true);

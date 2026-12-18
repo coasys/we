@@ -104,6 +104,7 @@ describe('deriveHostingDashboard', () => {
       now: NOW,
     });
     expect(view.balance).toBe('2.10 HF');
+    expect(view.balanceAmount).toBe('2.1');
     expect(view.earned).toBe('3.00 HF');
     expect(view.earnedScope).toBe('Loaded wallet entries: 4.');
   });

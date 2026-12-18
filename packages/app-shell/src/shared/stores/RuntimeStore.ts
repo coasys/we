@@ -121,6 +121,10 @@ export interface RuntimeStore {
   hostingEarnings: Accessor<HostingEarnings | null>;
   /** Hosting is on for this node: the app shows the host dashboard (`host` view) instead of the person's own UI. */
   hostMode: Accessor<boolean>;
+  /** Reads only whether the node hosts; at start, so a host opens on its dashboard. */
+  hostingReadEnabled: () => Promise<void>;
+  /** The node can pay earnings out automatically (`HostingAdminPort.payout`); false until the executor offers it. */
+  hostingPayoutSupported: Accessor<boolean>;
   /** The host dashboard: user counts, who is online, earnings on the loaded page, balance, what needs attention. */
   hostingDashboard: Accessor<HostingDashboardView>;
   /** The pending transfer, described; empty when none awaits confirmation. */
@@ -431,13 +435,14 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   });
 
   // ── Host mode ────────────────────────────────────────────────────────────────
-  // Whether the node hosts is read at start, so a host opens on its dashboard rather than on the
-  // person's spaces. Once: a failed read leaves the app as it was, and Settings reads it again.
+  // Whether the node hosts is read at start (that one read, not the whole hosting state), so a host
+  // opens on its dashboard rather than on the person's spaces. Once: a failed read leaves the app as
+  // it was, and Settings reads it again.
   let hostingRead = false;
   effect(() => {
     if (!hosting.canManageHosting() || hostingRead) return;
     hostingRead = true;
-    untrack(() => void hosting.hostingLoad());
+    untrack(() => void hosting.hostingReadEnabled());
   });
   // Into the dashboard when hosting turns on (at start, or from Settings → Hosting, where setup
   // continues on the dashboard's Node page), and out of it when hosting turns off.

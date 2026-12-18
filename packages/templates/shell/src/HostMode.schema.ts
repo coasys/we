@@ -18,6 +18,7 @@ import { hint, stack, when } from './HostingReachability.schema';
 import {
   button,
   card,
+  field,
   heading,
   hostingLocalState,
   hostingRatesEditor,
@@ -178,9 +179,52 @@ const pricesPage = stack(
   '500',
 );
 
+/**
+ * Sending the earnings on to the operator's own address. Automatic payout needs the executor's
+ * payout support (`weApp.runtime.hostingPayoutSupported`), which no node has yet; until then "Send
+ * now" fills the transfer below with the address and the whole balance, and goes through the same
+ * review and typed SEND confirmation.
+ */
+const payoutCard: SchemaNode = card(
+  'Payout',
+  [
+    when(
+      '!weApp.runtime.hostingPayoutSupported',
+      hint('Automatic payout is not supported by this node yet. Send earnings on by hand below.'),
+    ),
+    field('Payout address (your own agent key)', 'hostPayoutAddress'),
+    row([
+      button('Send now', 'hostingReviewTransfer', [], {
+        variant: 'solid',
+        disabled: {
+          $: 'weApp.runtime.hostingWizard.busy || !local.hostPayoutAddress || !weApp.runtime.hostingDashboard.balanceAmount',
+        },
+        onClick: [
+          { $setLocal: 'hostingTransferTo', value: { $: 'local.hostPayoutAddress' } },
+          { $setLocal: 'hostingTransferAmount', value: { $: 'weApp.runtime.hostingDashboard.balanceAmount' } },
+          { $setLocal: 'hostingTransferConfirm', value: '' },
+          {
+            $invoke: 'weApp.runtime.hostingReviewTransfer',
+            args: [{ $: 'local.hostPayoutAddress' }, { $: 'weApp.runtime.hostingDashboard.balanceAmount' }],
+          },
+        ],
+      }),
+    ]),
+    when(
+      '!weApp.runtime.hostingDashboard.balanceAmount',
+      hint('The wallet balance is not known yet, so there is nothing to send.'),
+    ),
+  ],
+  {
+    blurb:
+      'Sends the whole wallet balance to your address. You review the transfer and type SEND before anything leaves.',
+  },
+);
+
 const walletPage = stack(
   [
     heading('Wallet', 'This computer’s own wallet: what hosted users paid, and sending it on.'),
+    payoutCard,
     hostingWalletCard,
     hostingTransferCard,
   ],
@@ -248,7 +292,7 @@ const header: SchemaNode = {
 };
 
 const page = (children: SchemaNode[]) => ({
-  $localState: hostingLocalState,
+  $localState: { ...hostingLocalState, hostPayoutAddress: { type: 'string' as const, initial: '' } },
   type: 'Column' as const,
   props: { gap: '600', width: '100%' },
   children,

@@ -97,7 +97,7 @@ export function button(
     children: [label],
   };
 }
-function field(label: string | ExpressionToken, name: string, type = 'text', placeholder = ''): SchemaNode {
+export function field(label: string | ExpressionToken, name: string, type = 'text', placeholder = ''): SchemaNode {
   return {
     type: 'we-form-field',
     props: { label },
