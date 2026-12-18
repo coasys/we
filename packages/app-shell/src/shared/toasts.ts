@@ -28,3 +28,18 @@ export interface Toasts {
   /** Take a toast down early, by what `info` or `success` answered with. */
   remove?(id: unknown): void;
 }
+
+/**
+ * The same toasts, with failures held back while `held()` says so: a screen that already says why
+ * nothing works is up, and a toast over it would repeat it in other words, store by store.
+ *
+ * One place for every store, so a store written without the screen in mind still says nothing over
+ * it. `held` is read when a failure is told, outside any reactive owner's tracking.
+ */
+export function holdFailuresWhile(toasts: Toasts, held: () => boolean): Toasts {
+  return {
+    ...toasts,
+    error: (message, duration, action) => (held() ? undefined : toasts.error(message, duration, action)),
+    warning: (message, duration) => (held() ? undefined : toasts.warning(message, duration)),
+  };
+}

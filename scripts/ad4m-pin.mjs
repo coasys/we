@@ -5,7 +5,7 @@
  *   node scripts/ad4m-pin.mjs [--commit] [--from <package.json | ->]
  *   node scripts/ad4m-pin.mjs --check-lockfile [<pnpm-lock.yaml>]
  *
- * The pin is the root `pnpm.overrides` entry for @coasys/ad4m and @coasys/ad4m-connect, and it is
+ * The pin is the root `pnpm.overrides` entry for @coasys/ad4m, and it is
  * one of two kinds:
  *
  * - **A snapshot**: `https://pkg.pr.new/coasys/ad4m/<package>@<commit>`, which ad4m publishes for
@@ -19,10 +19,7 @@
  * — while a version's commit is the `gitHead` npm recorded when it was published.
  *
  * Refused, rather than guessed at: a short sha (the cache key, the concurrency group and GitHub's
- * compare API all take the full one), a URL that is not exactly the snapshot form, the two packages
- * pinned to different commits or versions, and one package pinned by version and the other by
- * snapshot. The app's client comes from the SDK bundled inside ad4m-connect, so core and connect
- * from different ad4m commits is a combination nobody tested.
+ * compare API all take the full one) and a URL that is not exactly the snapshot form.
  *
  * Prints `kind=`, then `commit=` or `version=`, one per line, for a shell to read. With --commit,
  * prints only the commit, resolving a version's from npm. --from reads another package.json (`-`
@@ -37,7 +34,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const PACKAGES = ['@coasys/ad4m', '@coasys/ad4m-connect'];
+export const PACKAGES = ['@coasys/ad4m'];
 export const AD4M_REPO = 'coasys/ad4m';
 export const SNAPSHOT_BASE = `https://pkg.pr.new/${AD4M_REPO}/`;
 const REGISTRY = 'https://registry.npmjs.org';
@@ -73,23 +70,7 @@ function parseOne(name, spec) {
 
 /** The pin the root `pnpm.overrides` hold: `{ kind: 'snapshot', commit }` or `{ kind: 'version', version }`. */
 export function parsePin(overrides) {
-  const [sdk, connect] = PACKAGES.map((name) => parseOne(name, overrides?.[name]));
-  if (sdk.kind !== connect.kind) {
-    throw new PinError(
-      `${PACKAGES[0]} is pinned by ${sdk.kind} and ${PACKAGES[1]} by ${connect.kind}. Pin both the same way.`,
-    );
-  }
-  if (sdk.kind === 'snapshot' && sdk.commit !== connect.commit) {
-    throw new PinError(
-      `${PACKAGES[0]} and ${PACKAGES[1]} are pinned to different ad4m commits (${sdk.commit.slice(0, 9)} and ${connect.commit.slice(0, 9)}). Pin both to one.`,
-    );
-  }
-  if (sdk.kind === 'version' && sdk.version !== connect.version) {
-    throw new PinError(
-      `${PACKAGES[0]} is pinned to ${sdk.version} and ${PACKAGES[1]} to ${connect.version}. Pin both to one version.`,
-    );
-  }
-  return sdk;
+  return parseOne(PACKAGES[0], overrides?.[PACKAGES[0]]);
 }
 
 /** The pin in a package.json's text, or in the repository's own. */

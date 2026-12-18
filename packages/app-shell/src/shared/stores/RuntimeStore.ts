@@ -24,9 +24,18 @@
  *
  * Written against the reactivity port.
  */
-import type { AuthorizedApp, ConsentRequest, InstalledLanguage, UnsupportedCapability } from '@we/backend-shared';
+import type {
+  AuthorizedApp,
+  ConsentRequest,
+  HostingRate,
+  HostingSnapshot,
+  HostingUser,
+  InstalledLanguage,
+  UnsupportedCapability,
+} from '@we/backend-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
+import type { Credential } from '../credential';
 import { distinctSignal } from '../distinctSignal';
 import type { PlatformAdapter } from '../platform/types';
 import type { Toasts } from '../toasts';
@@ -35,11 +44,109 @@ import { createRuntimeAccess } from './runtime/access';
 import { createRuntimeCalls } from './runtime/calls';
 import { createRuntimeConsent } from './runtime/consent';
 import { createExecutorAdmin, type ExecutorConfigRow } from './runtime/executor';
+import type {
+  HostingAccountView,
+  HostingLedgerNames,
+  HostingRatesView,
+  HostingReachabilityView,
+  HostingWizardStep,
+  HostingWizardView,
+} from './runtime/hosting';
+import { createHosting } from './runtime/hosting';
+import type { HostingEarnings } from './runtime/hostingEarnings';
+import { createHostingServer, type HostingServerFields, type HostingServerView } from './runtime/hostingServer';
 import { createNetworkDiagnostics } from './runtime/network';
 import { createRecordUpgrades, type RecordUpgradeRow, type UpgradableDataset } from './runtime/recordUpgrade';
 import type { SessionStore } from './SessionStore';
 
 export interface RuntimeStore {
+  // Local desktop operator hosting. Index credentials never enter these members.
+
+  canManageHosting: Accessor<boolean>;
+  /**
+   * The setup wizard's position and what it currently says: `step` (derived from node + account
+   * state and the operator's confirmations), `stepErrors` per step, `busy`, the `progress` line of
+   * the last action, and the node's refusal to turn hosting on (`blockReason`/`blockDetails`/
+   * `blockRemedy`), which blocks the switch.
+   */
+  hostingWizard: Accessor<HostingWizardView>;
+  /** Reopen a completed step (e.g. 'mode' or 'prices' from the dashboard). */
+  hostingWizardEdit: (step: HostingWizardStep) => void;
+  /** Confirm the 'mode'/'prices' step, or close an edit, and advance. */
+  hostingWizardContinue: () => void;
+  /**
+   * The public address check: `publicUrl` as typed, the `status` line the step shows, whether the
+   * typed URL is the one that last `verified`, whether it is reachable on a `private` network only
+   * (not to be published to the index), and the `outcome` of the last check.
+   */
+  hostingReachability: Accessor<HostingReachabilityView>;
+  hostingPublicUrlChanged: (input: string) => void;
+  hostingVerifyReachability: (input: string) => Promise<void>;
+  hostingUpdateListingUrl: (name?: string, description?: string, location?: string) => Promise<void>;
+  hostingError: Accessor<string>;
+  /** Step where hostingError() belongs, for inline display; null when no error. */
+  hostingErrorStep: Accessor<HostingWizardStep | null>;
+  hostingSnapshot: Accessor<HostingSnapshot | null>;
+  hostingTerms: Accessor<string>;
+  /** The hosting-index account: the address it is under and where verification stands. */
+  hostingAccount: Accessor<HostingAccountView>;
+  /** Whether the node hosts other people; null until read (or when the node cannot tell). */
+  hostingEnabled: Accessor<boolean | null>;
+  hostingSetEnabled: (enabled: boolean) => Promise<void>;
+  hostingFreeAccess: Accessor<boolean>;
+  /** What the node's ledger is called, its unit and how an address on it looks; null on a node with no ledger. */
+  hostingLedger: Accessor<HostingLedgerNames | null>;
+  /** The saved rate table, as the backend lists it; templates read the editor through `hostingRates`. */
+  hostingRawRates: Accessor<HostingRate[]>;
+  /** The rate editor: the metered `rows`, the saved entries nothing meters, whether a row is `unsaved`. */
+  hostingRates: Accessor<HostingRatesView>;
+  hostingUsers: Accessor<HostingUser[]>;
+  hostingWallet: Accessor<string>;
+  hostingHistory: Accessor<string>;
+  /** Re-read everything; the store loads on entry and after each action, a template never calls this. */
+  hostingLoad: () => Promise<void>;
+  hostingSignup: (email: string, accepted: boolean) => Promise<void>;
+  hostingLogin: (email: string) => Promise<void>;
+  hostingVerify: (code: string) => Promise<void>;
+  hostingResend: () => Promise<void>;
+  hostingSignOut: () => void;
+  hostingDelete: (confirmation: string) => Promise<void>;
+  hostingJoin: (replaceConfirmation?: string) => Promise<void>;
+  hostingSetFreeAccess: (enabled: boolean) => Promise<void>;
+  hostingSetRate: (description: string, price: string) => Promise<void>;
+  /** Re-read the wallet and its history; for the host and tests, a template never calls this. */
+  hostingLoadWallet: () => Promise<void>;
+  hostingSaveSuggestedRates: () => Promise<void>;
+  hostingEarnings: Accessor<HostingEarnings | null>;
+  /** The pending transfer, described; empty when none awaits confirmation. */
+  hostingTransferReview: Accessor<string>;
+  hostingReviewTransfer: (recipient: string, amount: string) => Promise<void>;
+  hostingCancelTransfer: () => void;
+  hostingConfirmTransfer: (confirmation: string) => Promise<void>;
+
+  // Hosting server: the executor's HTTPS/WSS listener and SMTP account (`multi_user_config`), applied
+  // by a restart. The SMTP password is read from the host credential, never an argument or a field.
+  /** Copy the node's AI-agent setup instructions; answers whether they made it onto the clipboard. */
+  hostingCopyAgentInstructions: (publicUrl: string) => Promise<boolean>;
+  /** The "copied" tick; kept for the host and tests — the template keeps its own. */
+  hostingAgentInstructionsCopied: Accessor<boolean>;
+  /**
+   * The connection-settings editor: `fields` as typed (defaults: TLS port 12001, SMTP port 587),
+   * the `status`/`error` lines, `busy`, `restartPending`, and `can` — what this host offers of
+   * configure/chooseFile/saveSmtpPassword/restart.
+   */
+  hostingServer: Accessor<HostingServerView>;
+  hostingServerSet: (field: keyof HostingServerFields, value: string | boolean) => void;
+  /** Ask the host for a path: TLS certificate, TLS key, or an SMTP password file. */
+  hostingChooseServerFile: (kind: 'cert' | 'key' | 'smtp-password') => Promise<void>;
+  /**
+   * Write TLS/SMTP into a fresh read of `multi_user_config`, keeping `enabled` and unknown keys. A typed
+   * password goes to the host's owner-only file; none typed keeps the configured `password_file`.
+   */
+  hostingSaveServerSettings: () => Promise<void>;
+  /** Restart the executor, then re-check the public URL (after the window reload, where there is one). */
+  hostingRestartServer: (publicUrl: string) => Promise<void>;
+
   // ── Capability flags (schemas gate sections on these) ────────────────────────
   /** True when this backend exposes any runtime administration at all. */
   canAdminister: Accessor<boolean>;
@@ -197,7 +304,11 @@ export interface RuntimeStoreDeps {
   reactivity: ReactivityPort;
   toasts: Pick<Toasts, 'success' | 'error'>;
   /** The host's hold on the backend it starts, where it starts one, and the clipboard. */
-  platform: Pick<PlatformAdapter, 'executor' | 'copyText'>;
+  platform: Pick<PlatformAdapter, 'executor' | 'copyText' | 'timers'> &
+    Partial<Pick<PlatformAdapter, 'platform' | 'storage' | 'now'>>;
+  credential?: Credential;
+  /** The host field the SMTP password is typed into (`CredentialField purpose="hosting-smtp"`). */
+  smtpCredential?: Credential;
   sessionStore: RuntimeSession;
   shellStore: RuntimeShell;
   /** The host's safety prompts, where the consent dialog's state is held. */
@@ -245,6 +356,30 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   const access = createRuntimeAccess({ reactivity, calls, runtime });
   const executor = createExecutorAdmin({ reactivity, calls, runtime, platform });
   const network = createNetworkDiagnostics({ reactivity, toasts, calls, runtime, platform });
+  const hosting = createHosting({
+    reactivity,
+    port: () => runtime()?.hosting,
+    desktop: platform.platform === 'electron' || platform.platform === 'tauri',
+    timers: platform.timers,
+    credential: deps.credential,
+  });
+  const hostingServer = createHostingServer({
+    reactivity,
+    copyText: platform.copyText,
+    platformName: platform.platform,
+    runtime,
+    desktop: platform.platform === 'electron' || platform.platform === 'tauri',
+    executorHost: () => platform.executor,
+    credential: deps.smtpCredential,
+    storage: platform.storage,
+    timers: platform.timers,
+    now: platform.now,
+    verify: hosting.hostingVerifyReachability,
+    verified: () => hosting.hostingReachability().verified,
+    reachabilityStatus: () => hosting.hostingReachability().status,
+    hostingBusy: () => hosting.hostingWizard().busy,
+    afterWrite: () => void executor.loadExecutorSettings(),
+  });
   const consent = createRuntimeConsent({ reactivity, calls, runtime, prompts, access });
 
   const recordUpgrades = createRecordUpgrades({
@@ -253,6 +388,10 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     port: () => session.backendPorts()?.recordUpgrade,
     datasets: deps.datasets,
   });
+
+  // A boolean, so the loading effect below follows whether the server can be configured and not the
+  // whole view, which changes with every edit and every load (`busy`, `fields`).
+  const canConfigureHostingServer = memo(() => hostingServer.hostingServer().can.configure);
 
   // ── On-demand loading ────────────────────────────────────────────────────────
   // The schema language has no mount hook, and the alternatives are both worse than this: loading
@@ -265,12 +404,16 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     // A new backend is read afresh; the reads themselves are not what the effect follows.
     void session.backendPorts();
     const wanted = {
+      hosting: hosting.canManageHosting(),
+      hostingServer: canConfigureHostingServer(),
       trust: access.canManageTrust(),
       apps: access.canManageApps(),
       languages: access.canManageLanguages(),
       executor: executor.members.canConfigureExecutor(),
     };
     untrack(() => {
+      if (wanted.hosting) void hosting.hostingLoad();
+      if (wanted.hostingServer) void hostingServer.loadHostingServer();
       if (wanted.trust) void access.loadTrustedAgents();
       if (wanted.apps) void access.loadAuthorizedApps();
       if (wanted.languages) void access.loadLanguages();
@@ -280,6 +423,11 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
 
   return {
     ...access,
+    ...hosting,
+    ...(({ loadHostingServer: _load, ...members }) => members)(hostingServer),
+    hostingLoad: async () => {
+      await Promise.all([hosting.hostingLoad(), hostingServer.loadHostingServer()]);
+    },
     ...executor.members,
     ...network,
     ...consent,

@@ -78,6 +78,53 @@ export const storeEntries: StoreEntry[] = [
   {
     name: 'runtimeStore',
     state: {
+      canManageHosting: { type: 'boolean' },
+      hostingEnabled: { type: 'boolean' },
+      hostingWizard: {
+        type: 'object',
+        properties: ['step', 'stepErrors', 'busy', 'progress', 'blockReason', 'blockDetails', 'blockRemedy'],
+      },
+      hostingTerms: { type: 'string' },
+      hostingAccount: { type: 'object', properties: ['email', 'stage'] },
+      hostingFreeAccess: { type: 'boolean' },
+      hostingLedger: { type: 'object', properties: ['currency', 'unit', 'addressHint'] },
+      hostingWallet: { type: 'string' },
+      hostingHistory: { type: 'string' },
+      hostingSnapshot: {
+        type: 'object',
+        properties: [
+          'joined',
+          'installedVersion',
+          'bundledVersion',
+          'agentKey',
+          'networkSeed',
+          'networkHash',
+          'expectedNetworkHash',
+          'peers',
+          'balance',
+          'balanceError',
+          'installError',
+        ],
+      },
+      hostingUsers: {
+        type: 'array',
+        properties: ['id', 'email', 'credits', 'freeAccess', 'lastSeen', 'walletAddress'],
+      },
+      hostingRates: {
+        type: 'object',
+        properties: ['rows', 'unmetered', 'unsaved'],
+      },
+      hostingEarnings: { type: 'object', properties: ['total', 'count', 'recent', 'perUser', 'scope'] },
+      hostingTransferReview: { type: 'string' },
+      hostingReachability: {
+        type: 'object',
+        properties: ['publicUrl', 'status', 'verified', 'private', 'outcome'],
+      },
+      hostingServer: {
+        type: 'object',
+        properties: ['fields', 'status', 'error', 'busy', 'restartPending', 'can'],
+      },
+
       canManageTrust: { type: 'boolean' },
       canManageNetwork: { type: 'boolean' },
       canRestartNetwork: { type: 'boolean' },
@@ -114,6 +161,24 @@ export const storeEntries: StoreEntry[] = [
       consentSecret: { type: 'string' },
     },
     actions: [
+      'hostingSignup',
+      'hostingLogin',
+      'hostingVerify',
+      'hostingResend',
+      'hostingSignOut',
+      'hostingDelete',
+      'hostingJoin',
+      'hostingSetFreeAccess',
+      'hostingSetRate',
+      'hostingSaveSuggestedRates',
+      'hostingReviewTransfer',
+      'hostingCancelTransfer',
+      'hostingConfirmTransfer',
+      'hostingServerSet',
+      'hostingChooseServerFile',
+      'hostingSaveServerSettings',
+      'hostingRestartServer',
+
       'setMcpEnabled',
       'setMcpPort',
       'setLogLevel',
@@ -743,6 +808,12 @@ export const storeEntries: StoreEntry[] = [
       doors: { type: 'object' },
       signInFirst: { type: 'string' },
       connections: { type: 'array', properties: ['id', 'kind', 'label', 'detail', 'icon', 'chosen'] },
+      thisComputer: { type: 'array', properties: ['id', 'kind', 'label', 'detail', 'icon', 'chosen'] },
+      myHosts: { type: 'array', properties: ['id', 'kind', 'label', 'detail', 'icon', 'chosen'] },
+      canAddByAddress: { type: 'boolean' },
+      hostByAddress: { type: 'object', properties: ['value', 'error', 'busy'] },
+      directory: { type: 'object', properties: ['state', 'hosts'] },
+      hostedSignIn: { type: 'object', properties: ['step', 'host', 'email', 'problem', 'passwordReady'] },
       busy: { type: 'boolean' },
       lastOutcome: { type: 'string' },
       error: { type: 'string' },
@@ -759,6 +830,14 @@ export const storeEntries: StoreEntry[] = [
       'showConnections',
       'openPage',
       'closePage',
+      'setByAddress',
+      'useAddress',
+      'findHosts',
+      'pickListed',
+      'setSignInEmail',
+      'submitEmail',
+      'submitPassword',
+      'signInBack',
     ],
   },
   {
@@ -1224,7 +1303,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   },
   sessionStore: {
     state: {
-      client: 'the backend client handle | undefined',
       bootState: "string — 'initialising' | 'login' | 'createAgent' | 'finishing' | 'ready' | 'error'",
       signInStep:
         "string — which step of signing in the screen is on: 'switching' | 'setUpAi' | 'settingUp' | 'starting' | 'preparing' | 'unlock' | 'create' | 'failed' | 'ready'. One answer, in that order of precedence — a sign-in screen draws the step this names rather than working it out from bootState and the account flags",
@@ -1242,6 +1320,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'BackendAccountInfo | undefined — this agent\'s account with that node (email, remainingCredits, walletAddress, freeAccess). Check freeAccess before showing a balance: on a free node the credit figure means nothing and "0" reads as an account that has run dry',
       isGuest:
         'boolean — this identity was minted for somebody who arrived on a guest invite link rather than chosen by them. NOT the same question as `host`: an ordinary member of a hosted deployment has a host and is not a guest. Read it where the app explains itself to the person using it — why it is asking for a name, what "log out" would mean for an identity with no other way back',
+      hosted:
+        "boolean — this session runs on somebody's hosting (a password or a device key), so Settings can show the balance and a Change host button. False on this machine's own node, a desktop's remote node and an operator",
+      billing:
+        '{ free, balance } | null — the live balance of a hosted session, for Settings: `free` is a host that gives this person free access (show "Free on this host", no top-up), `balance` is the text to show. Null when not hosted or the host has not answered',
+      creditGate:
+        "{ balance, walletAddress, unit, status, message, required } | null — the host's own 'Add credits to start' screen's state: set while a hosted session on a paid host has no credits, null otherwise. Host chrome only (weApp.chrome.creditGate); nothing a template draws may read or answer it, since money is asked for there",
       identityCapabilities:
         'IdentityCapabilities — what the backend in use can do with the person\'s identity beyond this session, one boolean per part of Settings: password, passkey, masterKey, recoveryWords, keyLog, export, logOutEverywhere, deleteAccount, devices, linkDevice, switchDevice, plan, billing. All false until a backend reports otherwise, and all false on a backend with no identity support. Gate an identity control on its own flag rather than hiding the section — the kit\'s comingSoon fragment draws it greyed out with a "Coming soon" tag until the flag turns true',
       devFeatures:
@@ -1258,6 +1342,14 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'shows or hides developer affordances for this device. Takes the value a switch emits, so pass `event.detail` bare — wrapping it in another token would resolve at render time and send a constant. Cannot turn them ON in a production build; the build is the ceiling. Gate the control that calls this on devFeatures, NOT on devTools — gating the way to the switch on the switch makes turning it off a one-way door',
     },
     actions: {
+      addCredits:
+        "(): opens the host's own 'Add credits' screen on request, not only when the balance is empty. The screen then offers 'Not now'. The same top-up as the gate; nothing else asks for money",
+      changeHost:
+        '(): leaves this host: forgets the remembered connection, signs out and reloads, so the host choice (your hosts, a directory, an address) shows. Does not clear site data; the spaces stay on the host',
+      dismissCreditGate:
+        "(): closes the 'Add credits' screen when it was opened from Settings; does nothing when the host asked for it. Host chrome only (weApp.chrome.dismissCreditGate)",
+      topUp:
+        '(address: string, amount: string): saves the wallet address when it changed, then asks the host for a payment of that many, in the unit creditGate.unit names. Never rejects: the outcome is in creditGate.status and creditGate.message. Host chrome only (weApp.chrome.topUp)',
       submitSignIn:
         "(action: string, values?: Record<string, unknown>): answers the current sign-in step (session.signIn) with one of its actions' ids and the values of its non-password fields by name. Ends done, or refused with why 'no-step', 'invalid' or 'failed' — handle it in onRefused with result.message. The password is read from the host's own field, never passed",
       unlock:
@@ -1300,6 +1392,32 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   },
   runtimeStore: {
     state: {
+      canManageHosting: 'boolean — desktop local operator only; gate the hosting route and nav on this',
+      hostingEnabled:
+        'boolean | null — whether the node hosts other people; null until read; false means personal use only',
+      hostingWizard:
+        "{ step, stepErrors, busy, progress, blockReason, blockDetails, blockRemedy } — the hosting setup wizard: step 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard' is the current expanded decision; stepErrors Partial<Record<HostingWizardStep, string>> are step-local read or action errors — render only with their step; busy is one hosting action in flight — disable forms until it settles; progress is the current join/account step or last result; blockReason says why the node refused to turn hosting on, when the backend can explain it — it disables hosting until the backend connection changes; blockDetails is the raw refusal for a collapsed Details disclosure only; blockRemedy is what the operator can do about it, in the backend’s words, empty when there is no block",
+      hostingTerms: 'string — exact index beta terms; empty blocks signup',
+      hostingAccount:
+        "{ email, stage } — the hosting-index account: email the signed-in index address (empty after sign-out); stage 'signed-out' | 'verify' | 'ready' — the index-account step, not the node login",
+      hostingFreeAccess: 'boolean — global free hosting; bypasses billing for every hosted user',
+      hostingLedger:
+        '{ currency, unit, addressHint } | null — what the node’s ledger is called, the unit amounts are in and how an address on it looks; name them from here, never by hand. Null on a node that cannot charge',
+      hostingWallet:
+        'string — readable operator balance (two decimals, in the ledger unit), with field-by-field fallback',
+      hostingHistory: 'string — readable transaction rows with signed amounts, directions and UTC dates',
+      hostingSnapshot:
+        'HostingSnapshot | null — installed and bundled DNA, key, joined provision, network, install errors and ledger',
+      hostingUsers:
+        'HostingUser[] — hosted accounts and their credits, not the index account; an account is keyed by its DID (id) and its email may be null',
+      hostingRates:
+        '{ rows, unmetered, unsaved } — the price table: rows is HostingRateRow[] — one row per operation the node bills, as the backend lists them: key, label, unit (what one price buys: per link, per token…), saved (null when unsaved), effective (saved, else what the node bills unsaved), suggested, summary; unmetered is HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models); unsaved is some metered key having no saved rate',
+      hostingEarnings:
+        'HostingEarnings | null — incoming payments on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note',
+      hostingTransferReview: 'string — the transfer awaiting typed SEND confirmation; empty when none',
+      hostingReachability:
+        "{ publicUrl, status, verified, private, outcome } — the public-address check: publicUrl is the current HTTPS/WSS address, restored after a desktop restart for automatic verification; status is the result of the last check (empty before any), shown in the reachability step; verified is the entered URL answering over HTTPS and WSS — it gates continuing past the reachability step; private is the verified URL being reachable on a private network only (loopback, RFC1918, tailnet/local names): it can be probed but must not be published to the index; outcome is 'idle' | 'checking' | 'success' | 'failure' — where the last check stands",
+
       canManageTrust: 'boolean — gate the trusted-agents section on this',
       canManageNetwork: 'boolean — gate the peer-network section on this',
       canRestartNetwork:
@@ -1349,8 +1467,47 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       pendingConsent:
         "ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)",
       consentSecret: 'string — a code an approval returned, to be relayed to the asking app',
+      hostingServer:
+        '{ fields, status, error, busy, restartPending, can } — the node’s TLS/SMTP settings over its config file. fields is { tlsEnabled, tlsCertPath, tlsKeyPath, tlsPort, smtpEnabled, smtpHost, smtpPort, smtpUser, smtpFrom, smtpPasswordFile } — the form, read from the node’s config file when settings open; ports are strings (defaults 12001 and 587); no password field — use the protected credential field. status is the progress of the last server-settings action; error is why the last one failed (validation, a refused write, a failed re-check); busy is a save, file choice, restart or re-check running; restartPending is saved settings that apply at the next node start. can is { configure, chooseFile, saveSmtpPassword, restart }: configure — this desktop can write the node’s TLS/SMTP settings, so gate the section on it; chooseFile — the host can pick certificate, key and password files; saveSmtpPassword — the host can keep a typed SMTP password, and when false ask for a password file (hostingChooseServerFile smtp-password); restart — hostingRestartServer can be offered',
     },
     actions: {
+      hostingSetEnabled: '(enabled: boolean): turns hosting other people on or off; operator credential required',
+      hostingWizardEdit: '(step: HostingWizardStep): reopens a completed decision; ignored when hosting is off',
+      hostingWizardContinue: '(): confirms the current mode/prices decision and collapses the edit',
+      hostingSignup:
+        '(email: string, accepted: boolean): registers with displayed beta terms; reads the protected credential, never a password argument',
+      hostingLogin:
+        '(email: string): signs in with the protected credential; index bearer token stays private in host memory',
+      hostingVerify: '(code: string): verifies the index email code',
+      hostingResend: '(): resends the verification code',
+      hostingSignOut: '(): discards index session and protected password',
+      hostingDelete: '(confirmation: string): requires DELETE; removes index account, not local wallet',
+      hostingJoin:
+        '(replaceConfirmation?: string): requests proof for this node key and joins locally; REPLACE explicitly destroys a foreign network source chain',
+      hostingSetFreeAccess: '(enabled: boolean): sets global free hosting',
+      hostingSetRate:
+        '(key: string, price: string): sets the rate, in the ledger unit, of one metered key from hostingRates.rows; other keys are refused',
+      hostingSaveSuggestedRates: '(): saves suggested defaults for every metered key without a saved rate',
+      hostingReviewTransfer:
+        '(recipient: string, amount: string): checks a transfer (agent key or hosted user email; positive decimal) and holds it for confirmation',
+      hostingCancelTransfer: '(): drops the held transfer',
+      hostingPublicUrlChanged: '(input: string): records an edited public URL and clears the previous verification',
+      hostingVerifyReachability: '(input: string): checks that the public URL answers this node over HTTPS and WSS',
+      hostingUpdateListingUrl:
+        '(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory',
+      hostingConfirmTransfer:
+        "(confirmation: string): sends the held transfer when confirmation is 'SEND'; one send per review",
+      hostingServerSet:
+        '(field: keyof hostingServer.fields, value: string | boolean): edits the TLS/SMTP form; nothing is written until hostingSaveServerSettings',
+      hostingChooseServerFile:
+        "(kind: 'cert' | 'key' | 'smtp-password'): asks the host for a file path and puts it in the form; only when hostingServer.can.chooseFile",
+      hostingCopyAgentInstructions:
+        '(publicUrl: string): copies a non-secret setup prompt for an AI agent using the current TLS port, URL and certificate/key presence; resolves true when the clipboard took it',
+      hostingSaveServerSettings:
+        '(): writes TLS and SMTP into the node’s config file, keeping the hosting switch and every other setting. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServer.error and nothing is applied',
+      hostingRestartServer:
+        '(publicUrl: string): restarts the node so saved server settings apply, then re-checks HTTPS and WSS at publicUrl (on desktop after the window reloads). Success shows only through hostingReachability.verified',
+
       setMcpEnabled: '(enabled: boolean): turns MCP on or off for the backend next start',
       setMcpPort: '(port: number): sets the MCP port. The host refuses one outside 1024-65535',
       setLogLevel:
@@ -2189,10 +2346,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   baseStore: {
     state: {
       stage:
-        "'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)",
+        "'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'sign-in' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `sign-in` for a host's email and password (a browser), `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)",
       page: "'' | 'settings' | 'devices' | 'security' — a page open over the stage. `settings` (the menu) is offered only where `canAddHosts`; `devices` lists the hosts (added and removed there, where `canAddHosts`) and the linked devices; `security` is read-only",
       canAddHosts:
-        'boolean — this device lets the person add hosts before a session (the phone). Where it is false there is no Settings button; the browser keeps AD4M Connect',
+        'boolean — this device keeps a list of hosts the person adds in Settings before a session (the phone). Where it is false there is no Settings button',
       hosts: '{ address, name }[] — the hosts the person added, shown on the devices page',
       hostAddress: 'string — the address typed in the add-host input',
       hostError: 'string — why the last host could not be added, ready to show; empty otherwise',
@@ -2217,7 +2374,19 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       signInFirst:
         "'create-account' | 'sign-in' | '' — on a desktop whose account is not made yet or is locked, no door can run: draw, in place of the doors, a button labelled 'Create account' or 'Sign in' that invokes signIn. Empty once the doors can run, and always on a phone or in a browser",
       connections:
-        "{ id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'connect' (the browser's AD4M Connect screen, which asks where; never on a phone). Coasys cloud and the hosting index are not in it until they exist: a template says so in its own words rather than listing them",
+        "{ id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'hosted' (a host reached by its address: `address` is set; in a browser, picking one without a session opens the sign-in). Hosts listed by the hosting index are not in it until one is picked",
+      thisComputer:
+        "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` of kind 'this-device': the backend this computer runs, or empty where the device runs none. Draw it under 'This computer'",
+      myHosts:
+        "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` other than this computer: hosts used before. Draw them under 'My hosts'",
+      canAddByAddress:
+        "boolean — this device reaches a host by its address and reads the hosting index; offer 'Add a host by address' and 'Find a host' while it is true",
+      hostByAddress:
+        "{ value, error, busy } — 'Add a host by address': value is the address typed, error why it was not taken (ready to show, empty otherwise), busy while an address is being checked",
+      directory:
+        "{ state: 'idle' | 'loading' | 'listed' | 'offline', hosts: { address, label, detail, imageUrl }[] } — the hosting index's list for 'Find a host'. `detail` is the place and price (in the index’s unit), empty for a host that gave neither: show the address then. `offline` when the index does not answer: say so and offer findHosts as 'Try again'",
+      hostedSignIn:
+        "{ step, host, email, problem, passwordReady } | null — the sign-in to a host by email and password, on the base's 'sign-in' stage. `step` 'address' | 'checking' | 'email' | 'password' | 'create' | 'working' | 'signed-in'; `host` the host's name; `email` the address typed in the sign-in; `problem` words ready to show, or empty; `passwordReady` the password field has what the step needs: something typed, or on `create` a matching password of enough length (the password itself is typed in a CredentialField and is never state). Null where the device signs in with its key",
       busy: 'boolean — an identity step or a connection is under way',
       lastOutcome: "'done' | 'cancelled' | 'failed' | '' — how the last identity step ended",
       error: 'string — why the last step, read or connection failed, ready to show; empty otherwise',
@@ -2244,6 +2413,16 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       setHostAddress: '(address): the add-host input’s value',
       addHost: '(): "Add host" — adds the typed address to the hosts; a failure is `hostError`',
       removeHost: '(address): "Remove" — forgets one of the hosts',
+      setByAddress: '(address): the address input’s value',
+      useAddress:
+        '(): "Add host" — takes the typed address and goes on to sign in to that host; a failure is `hostByAddress.error`',
+      findHosts: '(): "Try again" — reads the hosting index again',
+      pickListed: '(address): picks a host of `directory.hosts` and goes on as for a typed address',
+      setSignInEmail: '(email): the sign-in email input’s value',
+      submitEmail: '(create?): "Continue" on the email step; with true, "Create account" for a new one',
+      submitPassword:
+        '(): "Sign in" / "Create account" — uses the password typed once; a wrong one stays on the step with `hostedSignIn.problem`',
+      signInBack: '(): "Back" — one step back in the sign-in; from its first step, to the connection choice',
     },
   },
   deviceStore: {

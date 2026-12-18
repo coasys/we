@@ -53,6 +53,7 @@ import {
   trustedOrigins,
 } from './navigationPolicy.js';
 import { setupSeedServers } from './seed-servers.js';
+import { saveSmtpPassword } from './smtpSecret.js';
 import { closeHides, createTray, setTrayMenu, trayHostPresent } from './tray.js';
 
 // Enable right-click context menu with inspect element in dev mode
@@ -1205,6 +1206,14 @@ handle('executor-choose-file', async (_event, { save, defaultName } = {}) => {
   if (result.canceled) return null;
   return save ? (result.filePath ?? null) : (result.filePaths[0] ?? null);
 });
+
+/*
+  The hosting settings' SMTP password, kept as a file the executor's `smtp_config.password_file`
+  names (its `setConfig` refuses an inline password). The renderer passes only the password; the
+  path is fixed in the current account's data folder, so this is no general file writer. Same
+  window/origin guard as every `handle`. The password is never logged.
+*/
+handle('executor-save-smtp-password', (_event, password) => saveSmtpPassword(resolveAd4mDataPath(), password));
 
 /*
   Restarts run one after another. Two at once — a crash restart and a settings restart or an
