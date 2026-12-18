@@ -58,7 +58,10 @@ export default defineConfig({
     alias: [
       // Resolve @we/app-shell internal aliases
       { find: '@shared', replacement: path.resolve(import.meta.dirname, '../../packages/app-shell/src/shared') },
-      { find: '@solid', replacement: path.resolve(import.meta.dirname, '../../packages/app-shell/src/frameworks/solid') },
+      {
+        find: '@solid',
+        replacement: path.resolve(import.meta.dirname, '../../packages/app-shell/src/frameworks/solid'),
+      },
       // `@we/app-shell/solid` is the package's source, and it reaches the shared code as `@shared`. The
       // package export `@we/app-shell/shared` is its built copy. Both in one page are two instances of every
       // module with state: the seed `BaseApp` provides is not the seed the web host's hosting index reads,
