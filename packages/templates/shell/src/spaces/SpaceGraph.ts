@@ -15,7 +15,9 @@
  * defined. Newest, because it is what someone opening the area is most likely to be asking about; of
  * the community's own types, because WE's own (the posts and replies a record gathers) are what a
  * record connects to rather than where a look at the space begins. A space that has defined none, or
- * has no records of them yet, says how to choose one instead of drawing an arbitrary reply.
+ * has no records of them yet, starts from its newest record of any type a person can make there: an
+ * empty canvas until somebody searches says nothing about the space. Only a space with no records at
+ * all says how to choose one.
  *
  * ## Which space
  *
@@ -48,8 +50,10 @@ const MOST = 40;
 /** The space the panel is open on is the one on screen. */
 const ON_SCREEN = 'space.id == weApp.spaces.currentDataset.id';
 
-/** The newest record of the community's own types, as `{ id, entity }`, or null. */
-const NEWEST = 'count(local.newest) ? { id: local.newest[0].id, entity: local.newest[0].__subjectClass } : null';
+/** A one-row query result as where to start, `{ id, entity }`. */
+const startAt = (rows: string) => `{ id: ${rows}[0].id, entity: ${rows}[0].__subjectClass }`;
+/** The newest record of the community's own types, else of any type, as `{ id, entity }`, or null. */
+const NEWEST = `count(local.newest) ? ${startAt('local.newest')} : (count(local.newestAny) ? ${startAt('local.newestAny')} : null)`;
 /** Where the graph starts: the chosen record, else the newest. */
 const START = `(local.chosen ? local.chosen : (${NEWEST}))`;
 
@@ -171,7 +175,7 @@ const finder: SchemaNode = {
                       props: {
                         width: '8px',
                         height: '8px',
-                        r: 'full',
+                        r: 'pill',
                         flexShrink: '0',
                         bg: { $: kindGlyph('found.__subjectClass') },
                       },
@@ -256,7 +260,7 @@ const key: SchemaNode = {
           type: 'Row',
           props: { gap: '100', ay: 'center' },
           children: [
-            { type: 'Row', props: { width: '8px', height: '8px', r: 'full', bg: { $: kindGlyph('kind') } } },
+            { type: 'Row', props: { width: '8px', height: '8px', r: 'pill', bg: { $: kindGlyph('kind') } } },
             text(
               { $: "kind == 'CollectionBlock' ? 'Posts and replies' : (recordTypes.displays[kind].label ?? kind)" },
               { variant: 'footnote', color: 'text-faint' },
@@ -295,6 +299,14 @@ const drawn: SchemaNode = {
       entity: { $: 'recordTypes.spaceDefined.map(s, s.name)' },
       order: { createdAt: 'desc' },
       limit: 1,
+      when: { $: 'count(recordTypes.spaceDefined) > 0' },
+    },
+    // The same over every type a person can make here, for a space with none of its own records yet.
+    newestAny: {
+      entity: { $: 'recordTypes.creatable.map(k, k.value)' },
+      order: { createdAt: 'desc' },
+      limit: 1,
+      when: { $: 'count(recordTypes.creatable) > 0' },
     },
     typeStyles: KIND_STYLES_QUERY,
   },
