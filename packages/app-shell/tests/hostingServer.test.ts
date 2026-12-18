@@ -327,10 +327,46 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     expect(errs.tlsKeyPath).toMatch(/cannot be read \(permission denied\).*needs read access: \/locked/);
     expect(errs.smtpPasswordFile).toBe('');
     expect(node.writes).toHaveLength(0);
-    // The check itself failed → nothing is claimed; the write's own validation still applies.
-    checkFiles.mockRejectedValue(new Error('IPC down'));
+  });
+
+  it('fails closed when a host that can check files does not vouch for them', async () => {
+    const node = runtimePort({ enabled: true });
+    const checkFiles = vi.fn(async (_files: { path: string; expect?: string }[]): Promise<HostFileCheck[]> => []);
+    const restart = vi.fn();
+    const { s } = mount(node.port, { restart, checkFiles });
+    await s.loadHostingServer();
+    s.hostingServerSet('tlsEnabled', true);
+    s.hostingServerSet('tlsCertPath', '/srv/cert.pem');
+    s.hostingServerSet('tlsKeyPath', '/srv/key.pem');
+
+    // The check rejects: every path it was asked about is unusable, and nothing is written.
+    checkFiles.mockRejectedValueOnce(new Error('IPC down'));
     await s.hostingSaveServerSettings();
-    expect(s.hostingServer().error).not.toContain('IPC down');
+    expect(s.hostingServer().fileErrors.tlsCertPath).toBe(
+      'Certificate file could not be checked (IPC down): /srv/cert.pem',
+    );
+    expect(s.hostingServer().error).toContain('IPC down');
+    expect(node.writes).toHaveLength(0);
+
+    // A short answer: the path it left out is not vouched for.
+    checkFiles.mockResolvedValueOnce([
+      { path: '/srv/cert.pem', exists: true, isFile: true, readable: true, contentOk: true },
+    ]);
+    await s.hostingSaveServerSettings();
+    expect(s.hostingServer().fileErrors.tlsCertPath).toBe('');
+    expect(s.hostingServer().fileErrors.tlsKeyPath).toBe('Private key file could not be checked: /srv/key.pem');
+    expect(node.writes).toHaveLength(0);
+
+    // Opened, then the read failed: the flags say fine, the error and the missing content say not.
+    checkFiles.mockResolvedValueOnce([
+      { path: '/srv/cert.pem', exists: true, isFile: true, readable: true, error: 'EIO: i/o error' },
+      { path: '/srv/key.pem', exists: true, isFile: true, readable: true },
+    ]);
+    await s.hostingSaveServerSettings();
+    expect(s.hostingServer().fileErrors.tlsCertPath).toContain('cannot be read (EIO: i/o error)');
+    expect(s.hostingServer().fileErrors.tlsKeyPath).toContain('could not be checked for its PEM content');
+    expect(node.writes).toHaveLength(0);
+    expect(restart).not.toHaveBeenCalled();
   });
 
   it('checks the password file when set, unless a password is being typed over it', async () => {
@@ -395,6 +431,46 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     expect(s.hostingServer().fileErrors.tlsCertPath).toContain('not found');
   });
 
+  it('drops a file check the form outdated while it ran, and checks the corrected form', async () => {
+    const node = runtimePort({ enabled: true });
+    let s!: ReturnType<typeof mount>['s'];
+    let calls = 0;
+    const checkFiles = vi.fn(async (files: { path: string; expect?: string }[]) => {
+      // The operator corrects the path while the first check is still out.
+      if (calls++ === 0) s.hostingServerSet('tlsCertPath', '/ok/cert.pem');
+      return files.map(({ path }) =>
+        path.startsWith('/ok/')
+          ? { path, exists: true, isFile: true, readable: true, contentOk: true }
+          : { path, exists: false, isFile: false, readable: false },
+      );
+    });
+    ({ s } = mount(node.port, { restart: vi.fn(), checkFiles }));
+    await s.loadHostingServer();
+    s.hostingServerSet('tlsEnabled', true);
+    s.hostingServerSet('tlsCertPath', '/missing.pem');
+    s.hostingServerSet('tlsKeyPath', '/ok/key.pem');
+    expect(await s.checkServerFiles()).toBeNull();
+    expect(checkFiles).toHaveBeenCalledTimes(2);
+    expect(s.hostingServer().fileErrors.tlsCertPath).toBe('');
+  });
+
+  it('refuses the reachability step when the form kept changing through every check', async () => {
+    const node = runtimePort({ enabled: true });
+    let s!: ReturnType<typeof mount>['s'];
+    let calls = 0;
+    const checkFiles = vi.fn(async (files: { path: string; expect?: string }[]) => {
+      s.hostingServerSet('tlsCertPath', `/moving-${calls++}.pem`);
+      return files.map(({ path }) => ({ path, exists: true, isFile: true, readable: true, contentOk: true }));
+    });
+    ({ s } = mount(node.port, { restart: vi.fn(), checkFiles }));
+    await s.loadHostingServer();
+    s.hostingServerSet('tlsEnabled', true);
+    s.hostingServerSet('tlsCertPath', '/a.pem');
+    s.hostingServerSet('tlsKeyPath', '/b.pem');
+    expect(await s.checkServerFiles()).toContain('changed while their files were being checked');
+    expect(checkFiles).toHaveBeenCalledTimes(3);
+  });
+
   it('warns while a portless HTTPS address meets a TLS port that is not 443', async () => {
     const node = runtimePort({ enabled: true });
     const { s } = mount(node.port, { restart: vi.fn() }, { publicUrl: 'https://hosting-test.ad4m.dev' });
@@ -426,6 +502,19 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
       'The node started without TLS: API HTTPS listener on port 12001 not started',
     );
     expect(s.hostingServer().error).toContain('fullchian.pem');
+  });
+
+  it('does not report a restart failure once a Verify during the log read succeeded', async () => {
+    const node = runtimePort({ enabled: true }, { logTail: [] });
+    let ok = false;
+    const { s, verify } = mount(node.port, { restart: vi.fn(async () => {}) }, { verifyOk: () => ok });
+    (node.port as unknown as { executorLogTail: unknown }).executorLogTail = vi.fn(async () => {
+      ok = true;
+      await verify(); // a manual Verify that succeeds while the log tail is read
+      return [];
+    });
+    await s.hostingRestartServer('https://host.example');
+    expect(s.hostingServer().error).toBe('');
   });
 
   it('extracts the last listener failure from a log tail, dropping its level prefix', () => {

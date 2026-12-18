@@ -218,7 +218,12 @@ fn check_one(request: &FileCheckRequest) -> FileCheck {
             Ok(_) => {
                 check.content_ok = Some(String::from_utf8_lossy(&bytes).contains(marker));
             }
-            Err(error) => check.error = Some(error.to_string()),
+            // Opened but the read failed: the executor's read would fail too. Say so in both
+            // fields, so a caller that only looks at `content_ok` still sees a failure.
+            Err(error) => {
+                check.content_ok = Some(false);
+                check.error = Some(error.to_string());
+            }
         }
     }
     check
@@ -230,9 +235,16 @@ fn check_one(request: &FileCheckRequest) -> FileCheck {
 /// its field before a save writes it — where the executor would only report it by silently
 /// starting without the listener. Kept on the Rust side for the same reason `choose_file` is:
 /// a filesystem answer for a filesystem path.
+///
+/// Async, with the checks on the blocking pool: a sync command runs on the main thread, and a
+/// path on a stalled network mount would freeze the window until its metadata or read returns.
 #[tauri::command]
-pub fn check_files(files: Vec<FileCheckRequest>) -> Vec<FileCheck> {
-    files.iter().take(FILE_CHECK_MAX).map(check_one).collect()
+pub async fn check_files(files: Vec<FileCheckRequest>) -> Result<Vec<FileCheck>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        files.iter().take(FILE_CHECK_MAX).map(check_one).collect()
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 fn registry(state: &State<'_, AppState>) -> AccountRegistry {
@@ -280,6 +292,17 @@ mod tests {
         let check = check_one(&request(dir.path("none.pem"), None));
         assert!(!check.exists && !check.is_file && !check.readable);
         assert!(check.error.is_none());
+    }
+
+    /// `/proc/self/mem` opens as a regular file but reading at offset 0 fails (EIO): the open
+    /// succeeds and the read does not, which a check must report as a failure, not as fine.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_read_failing_after_the_open_is_a_failure() {
+        let check = check_one(&request("/proc/self/mem".to_string(), Some("certificate")));
+        assert!(check.exists && check.is_file && check.readable);
+        assert_eq!(check.content_ok, Some(false));
+        assert!(check.error.is_some());
     }
 
     #[test]

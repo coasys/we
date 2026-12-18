@@ -167,7 +167,10 @@ export interface HostFileCheck {
    * a certificate's or a key's bytes are the file's own business and stay there.
    */
   contentOk?: boolean;
-  /** Why a check failed, where the OS gave a reason — "permission denied" and the like. */
+  /**
+   * Why a check failed, where the OS gave a reason — "permission denied" and the like. Set even
+   * when the flags read true (open succeeded, read failed): any `error` means unusable.
+   */
   error?: string;
 }
 
@@ -210,7 +213,10 @@ export interface ExecutorHost {
    *
    * `expect` additionally asks whether the file holds the PEM block its role needs — the answer
    * is `contentOk`, a boolean; the bytes are never returned. Absent where the host has no
-   * filesystem to check (web): a caller then skips the check rather than failing it.
+   * filesystem to check (web): a caller then skips the check rather than failing it. Where it is
+   * present the caller fails closed: a rejection, a short answer, an `error`, or a missing
+   * `contentOk` for an `expect` all count as unusable. A read that fails after the open answers
+   * `contentOk: false` plus `error`.
    */
   checkFiles?(files: { path: string; expect?: 'certificate' | 'private-key' }[]): Promise<HostFileCheck[]>;
   /**

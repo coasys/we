@@ -58,9 +58,9 @@ async function checkOne(path, expect) {
     check.error = err.message;
     return check;
   }
+  const marker = PEM_MARKERS[expect];
   try {
     check.readable = true;
-    const marker = PEM_MARKERS[expect];
     if (marker) {
       const length = Math.min(stats.size, MAX_SCAN_BYTES);
       const buffer = Buffer.alloc(length);
@@ -69,7 +69,10 @@ async function checkOne(path, expect) {
       check.contentOk = buffer.subarray(0, bytesRead).toString('latin1').includes(marker);
     }
   } catch (err) {
+    // Opened but the read failed: the executor's read would fail too. Say so in both fields, so
+    // a caller that only looks at `contentOk` still sees a failure.
     check.error = err.message;
+    if (marker) check.contentOk = false;
   } finally {
     await handle.close().catch(() => {});
   }

@@ -23,6 +23,7 @@ import {
   createHosting,
   deriveWizardStep,
   EMAIL_UNVERIFIED_MESSAGE,
+  HOSTING_PUBLIC_URL_KEY,
   NO_LEDGER,
 } from '../src/shared/stores/runtime/hosting';
 import { reactivityPorts } from './support/engines';
@@ -133,17 +134,60 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
           credential,
           index,
           checkServerFiles,
-          storage: storage && { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => void storage.set(k, v) },
+          storage: storage && {
+            getItem: (k) => storage.get(k) ?? null,
+            setItem: (k, v) => void storage.set(k, v),
+            removeItem: (k) => void storage.delete(k),
+          },
         });
       }),
     );
     return { flow, node, index, credential, setActive };
   }
-  it('keeps the typed public URL across a restart', () => {
+  it('keeps a public URL Verify accepted across a restart, and never stores a draft', async () => {
     // The field came back empty after every node restart: the URL lived only in memory.
     const storage = new Map<string, string>();
-    mount(true, undefined, storage).flow.hostingPublicUrlChanged('https://host.example:12001');
+    const first = mount(true, undefined, storage);
+    await first.flow.hostingSetEnabled(true);
+    first.flow.hostingPublicUrlChanged('https://host.example:12001');
+    expect(storage.size).toBe(0); // a draft stays in memory
+    await first.flow.hostingVerifyReachability('https://host.example:12001');
     expect(mount(true, undefined, storage).flow.hostingReachability().publicUrl).toBe('https://host.example:12001');
+    // A typed address with credentials in it is refused before anything is stored or probed.
+    const second = mount(true, undefined, storage);
+    await second.flow.hostingSetEnabled(true);
+    second.flow.hostingPublicUrlChanged('https://user:secret@host.example/?token=abc');
+    await second.flow.hostingVerifyReachability('https://user:secret@host.example/?token=abc');
+    expect(second.node.checkReachable).not.toHaveBeenCalled();
+    expect(second.flow.hostingReachability().outcome).toBe('failure');
+    expect([...storage.values()].join()).not.toContain('secret');
+  });
+
+  it('stores a bare host name Verify accepted, replacing an older saved address', async () => {
+    const storage = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://old.example']]);
+    const first = mount(true, undefined, storage);
+    await first.flow.hostingSetEnabled(true);
+    first.flow.hostingPublicUrlChanged('host.example');
+    await first.flow.hostingVerifyReachability('host.example');
+    expect(storage.get(HOSTING_PUBLIC_URL_KEY)).toBe('host.example');
+    expect(mount(true, undefined, storage).flow.hostingReachability().publicUrl).toBe('host.example');
+  });
+
+  it('forgets the saved public URL when the operator clears the field', async () => {
+    const storage = new Map<string, string>();
+    const first = mount(true, undefined, storage);
+    await first.flow.hostingSetEnabled(true);
+    await first.flow.hostingVerifyReachability('https://host.example:12001');
+    expect(storage.has(HOSTING_PUBLIC_URL_KEY)).toBe(true);
+    first.flow.hostingPublicUrlChanged('');
+    expect(storage.has(HOSTING_PUBLIC_URL_KEY)).toBe(false);
+    expect(mount(true, undefined, storage).flow.hostingReachability().publicUrl).toBe('');
+  });
+
+  it('clears a stored public URL from before validation that holds credentials', () => {
+    const storage = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://user:secret@host.example/?token=abc']]);
+    expect(mount(true, undefined, storage).flow.hostingReachability().publicUrl).toBe('');
+    expect(storage.has(HOSTING_PUBLIC_URL_KEY)).toBe(false);
   });
 
   it('requires a real successful probe and invalidates on URL change', async () => {
@@ -200,6 +244,21 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(flow.hostingReachability().outcome).toBe('failure');
     expect(flow.hostingReachability().status).toContain('Certificate file not found: /srv/tls/fullchian.pem');
     expect(flow.hostingReachability().verified).toBe(false);
+  });
+  it('refuses to probe when the file check itself fails or cannot settle', async () => {
+    for (const check of [
+      async (): Promise<string | null> => {
+        throw new Error('IPC down');
+      },
+      async () => 'The settings changed while their files were being checked. Verify again.',
+    ]) {
+      const { flow, node } = mount(true, check);
+      await flow.hostingSetEnabled(true);
+      await flow.hostingVerifyReachability('https://host.example');
+      expect(node.checkReachable).not.toHaveBeenCalled();
+      expect(flow.hostingReachability().outcome).toBe('failure');
+      expect(flow.hostingReachability().verified).toBe(false);
+    }
   });
   it('saves only a verified endpoint through the existing index session', async () => {
     const { flow, node, index, credential } = mount();

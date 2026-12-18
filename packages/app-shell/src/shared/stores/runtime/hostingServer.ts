@@ -99,8 +99,10 @@ const PEM_PROBLEM: Record<'certificate' | 'private-key', string> = {
 };
 
 /**
- * One unusable path, in the words the field's error line says. `undefined` when the check says the
- * path is fine — a missing result (a host check that failed wholesale) reports nothing either.
+ * One unusable path, in the words the field's error line says. `undefined` only when the check
+ * positively says the path is fine. A host that can check fails closed: a missing result (the
+ * check failed wholesale or answered short), an `error` beside otherwise-true flags, or a role's
+ * content check that did not answer all count as unusable.
  */
 export function fileProblem(
   label: string,
@@ -108,13 +110,14 @@ export function fileProblem(
   check: HostFileCheck | undefined,
 ): string | undefined {
   const { path, expect } = request;
-  if (!check) return undefined;
+  if (!check) return `${label} could not be checked: ${path}`;
   if (!check.exists)
     return check.error ? `${label} cannot be checked (${check.error}): ${path}` : `${label} not found: ${path}`;
   if (!check.isFile) return `${label} is not a file: ${path}`;
-  if (!check.readable)
+  if (!check.readable || check.error)
     return `${label} cannot be read${check.error ? ` (${check.error})` : ''} — the node runs as your user and needs read access: ${path}`;
   if (expect && check.contentOk === false) return `${label} ${PEM_PROBLEM[expect]}: ${path}`;
+  if (expect && check.contentOk !== true) return `${label} could not be checked for its PEM content: ${path}`;
   return undefined;
 }
 
@@ -204,7 +207,16 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
   const now = deps.now;
   const storage = now ? deps.storage : undefined;
   const retry = deps.retry ?? { attempts: 6, delayMs: 3000, busyWaitMs: 30_000 };
-  const [fields, setFields] = r.signal<HostingServerFields>({ ...DEFAULT_SERVER_FIELDS });
+  const [fields, setFieldsSignal] = r.signal<HostingServerFields>({ ...DEFAULT_SERVER_FIELDS });
+  /**
+   * Bumped on every change to the form (an edit, a chosen file, a load or reset). A file check
+   * reads the form, awaits the host, and must not report on a form that has changed meanwhile.
+   */
+  let formRevision = 0;
+  const setFields = (next: HostingServerFields): void => {
+    formRevision++;
+    setFieldsSignal(next);
+  };
   const [copied, setCopied] = r.signal(false);
   const [busy, setBusy] = r.signal(false);
   const [status, setStatus] = r.signal('');
@@ -293,10 +305,24 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
   /**
    * Check every file the form names, on the machine the executor runs on, and set the per-field
    * errors; answers the same errors so the caller can refuse. A host without `checkFiles` checks
-   * nothing — it cannot look, so it must not pretend — and a check that itself fails reports
-   * nothing: the write's own validation still applies to the fields it covers.
+   * nothing — it cannot look, so it must not pretend. A host that has it fails closed: a check
+   * that rejects or answers short marks every path it did not vouch for as unusable.
    */
-  async function checkFormFiles(includeSmtpFile: boolean): Promise<Record<HostingServerFileField, string>> {
+  async function checkFormFiles(includeSmtpFile: boolean): Promise<Record<HostingServerFileField, string> | null> {
+    // An edit while the host looks makes the answer obsolete: check the new form instead, a few
+    // times at most; a form still changing after that answers null (stale) and sets nothing.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const revision = formRevision;
+      const port = deps.runtime();
+      const errors = await checkFormFilesOnce(includeSmtpFile);
+      if (revision !== formRevision || port !== deps.runtime()) continue;
+      setFileErrors(errors);
+      return errors;
+    }
+    return null;
+  }
+
+  async function checkFormFilesOnce(includeSmtpFile: boolean): Promise<Record<HostingServerFileField, string>> {
     const errors = { ...EMPTY_FILE_ERRORS };
     const host = deps.executorHost();
     const form = r.untrack(fields);
@@ -309,18 +335,21 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
     }
     if (includeSmtpFile && form.smtpPasswordFile.trim())
       requests.push({ field: 'smtpPasswordFile', path: form.smtpPasswordFile.trim() });
-    let results: HostFileCheck[] | undefined;
-    if (host?.checkFiles && requests.length) {
-      try {
-        results = await host.checkFiles(requests.map(({ path, expect }) => ({ path, expect })));
-      } catch {
-        /* a check that cannot run names nothing; the save's own validation still applies */
-      }
+    if (!host?.checkFiles || !requests.length) return errors;
+    let results: (HostFileCheck | undefined)[] = [];
+    let failure = '';
+    try {
+      const answered = await host.checkFiles(requests.map(({ path, expect }) => ({ path, expect })));
+      results = Array.isArray(answered) ? answered : [];
+    } catch (e) {
+      failure = message(e);
     }
     requests.forEach((request, i) => {
-      errors[request.field] = fileProblem(FILE_FIELD_LABELS[request.field], request, results?.[i]) ?? '';
+      const label = FILE_FIELD_LABELS[request.field];
+      errors[request.field] = failure
+        ? `${label} could not be checked (${failure}): ${request.path}`
+        : (fileProblem(label, request, results[i]) ?? '');
     });
-    setFileErrors(errors);
     return errors;
   }
 
@@ -366,8 +395,10 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       // The paths the settings name are checked before a write: an unusable one otherwise only
       // surfaces at the next start, as a listener that never opened. A typed password is what is
       // saved, so the password file is not checked then.
-      const problems = Object.values(await checkFormFiles(!password)).filter(Boolean);
+      const checked = await checkFormFiles(!password);
       if (!current()) return;
+      if (!checked) throw new Error('The settings changed while their files were being checked. Save again.');
+      const problems = Object.values(checked).filter(Boolean);
       if (problems.length) throw new Error(problems.join('\n'));
       let passwordFile = form.smtpPasswordFile.trim();
       settingsOf(port).serverSettingsWrite(fresh, {
@@ -424,8 +455,10 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       if (attempt < retry.attempts) await sleep(retry.delayMs);
       if (!current()) return;
     }
-    setStatus('');
     const tlsProblem = await tlsStartupProblem();
+    // The log read awaited too: a manual Verify may have run meanwhile, and its result wins.
+    if (!current() || r.untrack(deps.verified)) return;
+    setStatus('');
     setError(
       `Restarted, but the public URL did not verify: ${r.untrack(deps.reachabilityStatus)}` +
         (tlsProblem ? ` The node started without TLS: ${tlsProblem}` : ''),
@@ -603,7 +636,10 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
      * reachability step to show where its probe's result would go.
      */
     checkServerFiles: async () => {
-      const problems = Object.values(await checkFormFiles(!deps.credential?.entered())).filter(Boolean);
+      const checked = await checkFormFiles(!deps.credential?.entered());
+      // A form that kept changing during the check has no answer: refuse, as a save does.
+      if (!checked) return 'The settings changed while their files were being checked. Verify again.';
+      const problems = Object.values(checked).filter(Boolean);
       return problems.length ? problems.join('\n') : null;
     },
   };
