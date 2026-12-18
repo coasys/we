@@ -48,6 +48,10 @@ export interface HostingBalance {
   amount: string | null;
   /** The unit the reading names, when it names one; otherwise the ledger's own (`HostingLedgerPort.unit`). */
   unit: string | null;
+  /** Promised but not yet settled (Unyt `proposed_balance`), as a decimal string; absent or null when none. */
+  proposed?: string | null;
+  /** Fees the ledger says are owed (Unyt `fees_owed`), as a decimal string; absent or null when none. */
+  feesOwed?: string | null;
   /** The whole ledger, indented, for a person. Display only. */
   readable: string;
 }
@@ -124,6 +128,17 @@ export interface HostingLedgerEntry {
   date: string | null;
   /** The other side's address on the ledger, when the entry names one. */
   counterparty: string | null;
+  /**
+   * Where the transfer stands: settled, offered and waiting for the other side, or refused. Absent
+   * or null when the entry does not say.
+   */
+  status?: 'completed' | 'pending' | 'rejected' | null;
+  /** The ledger's own name for the entry (Unyt `tx_type`: `Accept`, `Proposal`, …), for details. */
+  kind?: string | null;
+  /** The ledger's id of the entry, for details. */
+  id?: string | null;
+  /** The fee the entry names, without its sign; absent or null when none. */
+  fee?: number | null;
   /** The entry, indented. Display only. */
   readable: string;
 }

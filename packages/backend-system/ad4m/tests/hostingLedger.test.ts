@@ -80,3 +80,69 @@ describe('reading Unyt wallet payloads', () => {
     expect(toHostingBalance(null)).toBeNull();
   });
 });
+
+describe('reading the shapes a real Unyt cell answers', () => {
+  const own = `uhCAk${'o'.repeat(45)}self`;
+  const peer = `uhCAk${'p'.repeat(45)}peer`;
+  // `get_ledger`, as a node answered it.
+  const ledger = { balance: { '0': 1020 }, carry_forward_units: {}, fees_owed: {}, proposed_balance: {} };
+  // One `get_history` entry, as a node answered it.
+  const accept = {
+    id: 'uhCkkAccept',
+    tx_type: 'Accept',
+    amount: { '0': 1000 },
+    fee: {},
+    counterparty: peer,
+    timestamp: 1797590588358123,
+    creator: own,
+    history: [{ id: 'uhCkkProposal', tx_type: 'Proposal', amount: { '0': 1000 } }],
+    details: { Accept: {} },
+  };
+
+  it('reads the balance from the unit map, and names no proposed balance or fees when their maps are empty', () => {
+    const balance = toHostingBalance(ledger)!;
+    expect(balance.amount).toBe('1020');
+    expect(balance.proposed ?? null).toBeNull();
+    expect(balance.feesOwed ?? null).toBeNull();
+  });
+  it('reads string values, the first unit when "0" is absent, and non-empty proposed and fee maps', () => {
+    expect(toHostingBalance({ ...ledger, balance: { '0': '1020.5' } })!.amount).toBe('1020.5');
+    expect(toHostingBalance({ balance: { '3': 7 } })!.amount).toBe('7');
+    const busy = toHostingBalance({ ...ledger, proposed_balance: { '0': '5' }, fees_owed: { '0': 0.1 } })!;
+    expect(busy).toMatchObject({ proposed: '5', feesOwed: '0.1' });
+  });
+  it('reads runtime.unytWalletBalance() as JSON text of the map or as a plain amount, as the Launcher does', () => {
+    expect(toHostingBalance('{"0":"1020"}')!.amount).toBe('1020');
+    expect(toHostingBalance('42.5')!.amount).toBe('42.5');
+    expect(toHostingBalance('')).toBeNull();
+  });
+  it('reads a history entry: unit-map amount, µs timestamp, signed direction, status from tx_type', () => {
+    expect(toLedgerEntry(accept)).toMatchObject({
+      amount: 1000,
+      direction: 'incoming',
+      status: 'completed',
+      kind: 'Accept',
+      id: 'uhCkkAccept',
+      counterparty: peer,
+      date: new Date(1797590588358).toISOString(),
+    });
+    expect(toLedgerEntry({ ...accept, amount: { '0': '-0.5' }, fee: { '0': '0.01' } })).toMatchObject({
+      amount: 0.5,
+      direction: 'outgoing',
+      fee: 0.01,
+    });
+    expect(toLedgerEntry({ ...accept, tx_type: 'Proposal' }).status).toBe('pending');
+    expect(toLedgerEntry({ ...accept, tx_type: 'Reject' }).status).toBe('rejected');
+  });
+  it('folds the steps of one flow into the step that says where it stands, newest first', () => {
+    const proposal = { ...accept, id: 'uhCkkProposal', tx_type: 'Proposal', history: [], timestamp: 1797590000000000 };
+    const older = { ...accept, id: 'uhCkkOld', history: [], timestamp: 1797500000000000, amount: { '0': -3 } };
+    const page = toHostingHistory([proposal, older, accept]);
+    expect(page.entries.map((e) => [e.id, e.status])).toEqual([
+      ['uhCkkAccept', 'completed'],
+      ['uhCkkOld', 'completed'],
+    ]);
+    // The RPC may answer the page as JSON text.
+    expect(toHostingHistory(JSON.stringify([accept])).entries).toHaveLength(1);
+  });
+});
