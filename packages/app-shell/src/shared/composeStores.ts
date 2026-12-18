@@ -517,6 +517,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     offered: () => activityOffered(templateStore.appTemplate().meta),
     whenOpen: () => firstScreen.whenOpen(),
     timers: platform.timers,
+    now: () => platform.now(),
     spaces: () => {
       if (sessionStore.bootState() === 'login') return [];
       const records = spaceStore.mySpaces();

@@ -101,6 +101,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             offered,
             whenOpen: () => Promise.resolve(),
             timers,
+            now: () => Date.now(),
             spaces: () => spaces,
             ownDataset: () => root,
             ownDids: () => [ME],

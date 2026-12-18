@@ -213,6 +213,8 @@ export interface ActivityStoreDeps {
   /** Resolves when work the first screen does not need may start. */
   whenOpen: () => Promise<void>;
   timers: Pick<PlatformTimers, 'setTimeout' | 'clearTimeout'>;
+  /** Wall-clock milliseconds, from the platform: what "today" and a mute's end are measured against. */
+  now: () => number;
   /** The spaces the person is in, once read; none while signed out. */
   spaces: () => ActivitySpace[];
   /** The person's own dataset, where the markers are. */
@@ -437,7 +439,7 @@ function muteEnds(length: Exclude<MuteFor, ''>, now: Date): Date {
 }
 
 export function createActivityStore(deps: ActivityStoreDeps): ActivityStore {
-  const { reactivity, timers } = deps;
+  const { reactivity, timers, now: clock } = deps;
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
 
   const [open, setOpen] = signal(false);
@@ -682,13 +684,13 @@ export function createActivityStore(deps: ActivityStoreDeps): ActivityStore {
   });
 
   /* Now, moved on when the earliest mute for a while ends, so a muted space is heard from again then. */
-  const [now, setNow] = signal(Date.now());
+  const [now, setNow] = signal(clock());
   effect(() => {
     const ends = Object.values(spaceChoices())
       .map((choice) => Date.parse(said(choice.mutedUntil)))
       .filter((at) => Number.isFinite(at) && at > untrack(now));
     if (!ends.length) return;
-    const timer = timers.setTimeout(() => setNow(Date.now()), Math.min(...ends) - Date.now() + 500);
+    const timer = timers.setTimeout(() => setNow(clock()), Math.min(...ends) - clock() + 500);
     onCleanup(() => timers.clearTimeout(timer));
   });
 
@@ -739,16 +741,16 @@ export function createActivityStore(deps: ActivityStoreDeps): ActivityStore {
     happened today is a question the list asks again then, not only when something new arrives.
   */
   const dayOf = (iso: string) => new Date(iso).toDateString();
-  const [today, setToday] = signal(new Date().toDateString());
+  const [today, setToday] = signal(new Date(clock()).toDateString());
   effect(() => {
     if (!available()) return;
     let timer: unknown;
     const arm = () => {
-      const now = new Date();
+      const now = new Date(clock());
       const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
       timer = timers.setTimeout(
         () => {
-          setToday(new Date().toDateString());
+          setToday(new Date(clock()).toDateString());
           arm();
         },
         midnight.getTime() - now.getTime() + 1000,
@@ -935,8 +937,8 @@ export function createActivityStore(deps: ActivityStoreDeps): ActivityStore {
   }
 
   async function muteSpace(spaceId: string, length: MuteFor): Promise<void> {
-    const until = length ? muteEnds(length, new Date()).toISOString() : undefined;
-    setNow(Date.now());
+    const until = length ? muteEnds(length, new Date(clock())).toISOString() : undefined;
+    setNow(clock());
     await deps
       .setSpaceSetting?.(spaceId, NOTIFICATIONS, 'mutedUntil', until)
       ?.catch((error: unknown) => console.error('ActivityStore: could not mute that space', error));
