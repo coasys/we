@@ -435,7 +435,7 @@ export function createHostingPayout(deps: {
       void load();
       const id = deps.timers.setInterval(
         () =>
-          usable().then((port) => {
+          void usable().then((port) => {
             if (!port) return undefined;
             return refresh(port, ++readSeq).catch(() => undefined);
           }),
