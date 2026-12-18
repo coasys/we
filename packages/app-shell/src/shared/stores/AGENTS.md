@@ -419,12 +419,16 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - hostingAccount: { email, stage } — the hosting-index account: email the signed-in index address (empty after sign-out); stage 'signed-out' | 'verify' | 'ready' — the index-account step, not the node login
   - hostingFreeAccess: boolean — global free hosting; bypasses billing for every hosted user
   - hostingLedger: { currency, unit, addressHint } | null — what the node’s ledger is called, the unit amounts are in and how an address on it looks; name them from here, never by hand. Null on a node that cannot charge
-  - hostingRates: { rows, unmetered, unsaved } — the price table: rows is HostingRateRow[] — one row per operation the node bills, as the backend lists them: key, label, unit (what one price buys: per link, per token…), saved (null when unsaved), effective (saved, else what the node bills unsaved), suggested, summary; unmetered is HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models); unsaved is some metered key having no saved rate
+  - hostingRates: { rows, unmetered, unsaved } — the price table: rows is HostingRateRow[] — one row per operation the node bills, as the backend lists them: key, label, unit (what one price buys: per link, per token…), saved (null when unsaved), effective (saved, else what the node bills unsaved), plain (effective as plain decimal text, for an edit field), suggested, summary; unmetered is HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models); unsaved is some metered key having no saved rate
   - hostingUsers: HostingUser[] — hosted accounts and their credits, not the index account; an account is keyed by its DID (id) and its email may be null
   - hostingWallet: string — readable operator balance (two decimals, in the ledger unit), with field-by-field fallback
   - hostingHistory: string — readable transaction rows with signed amounts, directions and UTC dates
   - hostingEarnings: HostingEarnings | null — incoming payments on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note
   - hostingTransferReview: string — the transfer awaiting typed SEND confirmation; empty when none
+  - hostingUserRows: HostingUserRow[] — hosted users for display, online first, then most recently seen: id (DID), name (email, else shortened DID), lastSeen ("3 min ago" | "Never"), online (seen within 10 minutes, the executor’s own window; there is no live presence signal), standing ("Free access" | "Metered · N credits"), credits, freeAccess, paid (what they paid on the loaded wallet page, empty when none is attributed), perspectives ("3 spaces", empty when unknown), walletAddress. No sign-up date: the node does not record one
+  - hostingUsersSummary: { total, online, metered, free } — counts over hostingUserRows
+  - hostingWalletView: { balance, address, incoming, outgoing, entries, scope } — the operator wallet: balance formatted with unit (empty when unreadable; fall back to hostingWallet), address is the node’s own ledger key to receive at, incoming/outgoing are { total, count } over the loaded history page only, entries[{ direction "in"|"out", amount (signed, with unit), counterparty (hosted user email when the address is theirs, else shortened address), date }], scope says what the totals cover
+  - hostingPayoutAddress: string — the operator’s payout address, saved on this device only (the node stores none); prefill the transfer recipient from it
   - canManageTrust: boolean — gate the trusted-agents section on this
   - canManageNetwork: boolean — gate the peer-network section on this
   - canRestartNetwork: boolean — the backend can restart its networking layer, and the restart does something. Gate a restart control on this, not on canManageNetwork
@@ -481,6 +485,9 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - hostingReviewTransfer(recipient: string, amount: string): checks a transfer (agent key or hosted user email; positive decimal) and holds it for confirmation
   - hostingCancelTransfer(): drops the held transfer
   - hostingConfirmTransfer(confirmation: string): sends the held transfer when confirmation is 'SEND'; one send per review
+  - hostingSetUserFreeAccess(did: string, enabled: boolean): gives or ends free access for one hosted user (hostingUserRows[].id), then re-reads the users
+  - hostingSetUserCredits(did: string, amount: string): sets one hosted user’s credits from typed text (a number, zero or more), then re-reads the users
+  - hostingSetPayoutAddress(address: string): saves the payout address on this device; refuses text that is not an address on the ledger; empty removes it
   - loadLanguages(): fetches the installed languages
   - installLanguage(address: string): installs a language by content address, then reloads the list
   - removeLanguage(address: string): removes an installed language. Refuses the backend own system languages

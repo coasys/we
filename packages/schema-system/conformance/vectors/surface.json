@@ -512,6 +512,34 @@
       "kind": "action",
       "destructive": true
     },
+    "runtimeStore.hostingUserRows": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingUsersSummary": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingWalletView": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingPayoutAddress": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingSetUserFreeAccess": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingSetUserCredits": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingSetPayoutAddress": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
     "runtimeStore.canAdminister": {
       "wiring": true
     },

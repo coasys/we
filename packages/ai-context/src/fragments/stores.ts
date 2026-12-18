@@ -108,8 +108,29 @@ export const storeEntries: StoreEntry[] = [
       },
       hostingUsers: {
         type: 'array',
-        properties: ['id', 'email', 'credits', 'freeAccess', 'lastSeen', 'walletAddress'],
+        properties: ['id', 'email', 'credits', 'freeAccess', 'lastSeen', 'walletAddress', 'perspectiveCount'],
       },
+      hostingUserRows: {
+        type: 'array',
+        properties: [
+          'id',
+          'name',
+          'lastSeen',
+          'online',
+          'standing',
+          'credits',
+          'freeAccess',
+          'paid',
+          'perspectives',
+          'walletAddress',
+        ],
+      },
+      hostingUsersSummary: { type: 'object', properties: ['total', 'online', 'metered', 'free'] },
+      hostingWalletView: {
+        type: 'object',
+        properties: ['balance', 'address', 'incoming', 'outgoing', 'entries', 'scope'],
+      },
+      hostingPayoutAddress: { type: 'string' },
       hostingRates: {
         type: 'object',
         properties: ['rows', 'unmetered', 'unsaved'],
@@ -174,6 +195,9 @@ export const storeEntries: StoreEntry[] = [
       'hostingReviewTransfer',
       'hostingCancelTransfer',
       'hostingConfirmTransfer',
+      'hostingSetUserFreeAccess',
+      'hostingSetUserCredits',
+      'hostingSetPayoutAddress',
       'hostingServerSet',
       'hostingChooseServerFile',
       'hostingSaveServerSettings',
@@ -1410,8 +1434,15 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'HostingSnapshot | null — installed and bundled DNA, key, joined provision, network, install errors and ledger',
       hostingUsers:
         'HostingUser[] — hosted accounts and their credits, not the index account; an account is keyed by its DID (id) and its email may be null',
+      hostingUserRows:
+        'HostingUserRow[] — hosted users for display, online first, then most recently seen: id (DID), name (email, else shortened DID), lastSeen ("3 min ago" | "Never"), online (seen within 10 minutes, the executor’s own window; there is no live presence signal), standing ("Free access" | "Metered · N credits"), credits, freeAccess, paid (what they paid on the loaded wallet page, empty when none is attributed), perspectives ("3 spaces", empty when unknown), walletAddress. No sign-up date: the node does not record one',
+      hostingUsersSummary: '{ total, online, metered, free } — counts over hostingUserRows',
+      hostingWalletView:
+        '{ balance, address, incoming, outgoing, entries, scope } — the operator wallet: balance formatted with unit (empty when unreadable; fall back to hostingWallet), address is the node’s own ledger key to receive at, incoming/outgoing are { total, count } over the loaded history page only, entries[{ direction "in"|"out", amount (signed, with unit), counterparty (hosted user email when the address is theirs, else shortened address), date }], scope says what the totals cover',
+      hostingPayoutAddress:
+        'string — the operator’s payout address, saved on this device only (the node stores none); prefill the transfer recipient from it',
       hostingRates:
-        '{ rows, unmetered, unsaved } — the price table: rows is HostingRateRow[] — one row per operation the node bills, as the backend lists them: key, label, unit (what one price buys: per link, per token…), saved (null when unsaved), effective (saved, else what the node bills unsaved), suggested, summary; unmetered is HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models); unsaved is some metered key having no saved rate',
+        '{ rows, unmetered, unsaved } — the price table: rows is HostingRateRow[] — one row per operation the node bills, as the backend lists them: key, label, unit (what one price buys: per link, per token…), saved (null when unsaved), effective (saved, else what the node bills unsaved), plain (effective as plain decimal text, for an edit field), suggested, summary; unmetered is HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models); unsaved is some metered key having no saved rate',
       hostingEarnings:
         'HostingEarnings | null — incoming payments on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note',
       hostingTransferReview: 'string — the transfer awaiting typed SEND confirmation; empty when none',
@@ -1491,6 +1522,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingReviewTransfer:
         '(recipient: string, amount: string): checks a transfer (agent key or hosted user email; positive decimal) and holds it for confirmation',
       hostingCancelTransfer: '(): drops the held transfer',
+      hostingSetUserFreeAccess:
+        '(did: string, enabled: boolean): gives or ends free access for one hosted user (hostingUserRows[].id), then re-reads the users',
+      hostingSetUserCredits:
+        '(did: string, amount: string): sets one hosted user’s credits from typed text (a number, zero or more), then re-reads the users',
+      hostingSetPayoutAddress:
+        '(address: string): saves the payout address on this device; refuses text that is not an address on the ledger; empty removes it',
       hostingPublicUrlChanged: '(input: string): records an edited public URL and clears the previous verification',
       hostingVerifyReachability:
         '(input: string): checks that the public URL answers this node over HTTPS and WSS. First checks the files the server settings name — a TLS certificate, key or password file the node could not read is reported instead of probing',
