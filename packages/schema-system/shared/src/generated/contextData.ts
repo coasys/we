@@ -3592,7 +3592,7 @@ export const contextData: ContextData = {
         hostingUsersSummary: { type: 'object', properties: ['total', 'online', 'metered', 'free'] },
         hostingWalletView: {
           type: 'object',
-          properties: ['balance', 'address', 'incoming', 'outgoing', 'entries', 'scope'],
+          properties: ['balance', 'proposed', 'feesOwed', 'address', 'incoming', 'outgoing', 'entries', 'scope'],
         },
         hostingPayoutAddress: { type: 'string' },
         canManageTrust: { type: 'boolean' },
