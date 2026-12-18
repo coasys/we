@@ -140,6 +140,7 @@ export const hostingLocalState = {
   hostingCreditsFor: { type: 'string' as const, initial: '' },
   hostingCreditsAmount: { type: 'string' as const, initial: '' },
   hostingHistoryOpen: { type: 'boolean' as const, initial: false },
+  hostingHistoryRow: { type: 'string' as const, initial: '' },
   hostingPayout: { type: 'string' as const, initial: '' },
 };
 
@@ -799,16 +800,56 @@ const transferCard: SchemaNode = card(
   },
 );
 
+/** One transfer: what happened, when, how much and with whom; Details opens the rest. */
+const historyRow: SchemaNode = stack(
+  [
+    listRow([
+      stack(
+        [
+          { type: 'we-text', children: [{ $: '`${entry.label} · ${entry.amount}`' }] },
+          hint({
+            $: "`${entry.direction == 'in' ? 'from' : 'to'} ${entry.counterparty}${entry.date ? ' · ' + entry.date : ''}`",
+          }),
+        ],
+        '100',
+      ),
+      when(
+        'count(entry.details)',
+        button({ $: "local.hostingHistoryRow == entry.key ? 'Hide' : 'Details'" }, 'hostingLoadWallet', [], {
+          variant: 'ghost',
+          // Opening a row reads nothing, so it stays usable while the wallet reloads.
+          disabled: false,
+          onClick: {
+            $setLocal: 'hostingHistoryRow',
+            value: { $: "local.hostingHistoryRow == entry.key ? '' : entry.key" },
+          },
+        }),
+      ),
+    ]),
+    when('local.hostingHistoryRow == entry.key', {
+      type: '$each',
+      props: { items: { $: 'entry.details' }, as: 'line' },
+      children: [pre({ $: 'line' })],
+    }),
+  ],
+  '100',
+);
+
 /** The node's own wallet, as the ADAM Launcher's Wallet shows it: balance, receive, in/out, history. */
 const walletCard: SchemaNode = card(
   'Wallet',
   [
-    when('weApp.runtime.hostingWalletView.balance', {
+    {
       type: 'we-text',
-      props: { variant: 'heading-sm' },
-      children: [value('hostingWalletView.balance')],
-    }),
-    when('!weApp.runtime.hostingWalletView.balance', pre(value('hostingWallet'))),
+      props: { variant: 'heading-lg' },
+      children: [
+        {
+          $: "weApp.runtime.hostingWalletView.balance ? weApp.runtime.hostingWalletView.balance : 'No balance yet'",
+        },
+      ],
+    },
+    when('weApp.runtime.hostingWalletView.proposed', body(value('hostingWalletView.proposed'))),
+    when('weApp.runtime.hostingWalletView.feesOwed', body(value('hostingWalletView.feesOwed'))),
     body({
       $: '`In: ${weApp.runtime.hostingWalletView.incoming.total} (${weApp.runtime.hostingWalletView.incoming.count}) · Out: ${weApp.runtime.hostingWalletView.outgoing.total} (${weApp.runtime.hostingWalletView.outgoing.count})`',
     }),
@@ -826,15 +867,11 @@ const walletCard: SchemaNode = card(
       ),
     ),
     disclosure('Show history', 'hostingHistoryOpen', [
-      when('!count(weApp.runtime.hostingWalletView.entries)', pre(value('hostingHistory'))),
+      when('!count(weApp.runtime.hostingWalletView.entries)', hint('No transactions on the loaded page.')),
       {
         type: '$each',
         props: { items: value('hostingWalletView.entries'), as: 'entry' },
-        children: [
-          pre({
-            $: "`${entry.amount} · ${entry.direction == 'in' ? 'from' : 'to'} ${entry.counterparty}${entry.date ? ' · ' + entry.date : ''}`",
-          }),
-        ],
+        children: [historyRow],
       },
     ]),
   ],
