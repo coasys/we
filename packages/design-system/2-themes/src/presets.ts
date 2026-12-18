@@ -258,6 +258,11 @@ export const THEME_PRESETS = {
         overlay: 'oklch(0.12 0.02 258 / 0.72)',
         shadowColor: 'oklch(0.08 0.02 258)',
       },
+      /*
+        A chosen chip or segment says so in the accent's text colour; a chosen row of a tree keeps
+        ordinary text on its tint, since a whole label in the accent reads as a link.
+      */
+      components: { tree: { variants: { selected: { text: 'text' } } } },
       light: {
         polarity: 'light',
         lightnessFloor: '0%',
