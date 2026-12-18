@@ -83,7 +83,10 @@ function fakePort(supported = true): HostingPayoutPort & { [k: string]: ReturnTy
     }),
     status: vi.fn(async () => status),
     log: vi.fn(async () => [run]),
-    payNow: vi.fn(async () => run),
+    payNow: vi.fn(async () => {
+      current = { ...current, addressConfirmed: true };
+      return run;
+    }),
   } as never;
 }
 
@@ -93,7 +96,12 @@ afterEach(() => cleanups.splice(0).forEach((fn) => fn()));
 describe.each(reactivityPorts)('payout under %s', (_, makePort) => {
   function mount(port: HostingPayoutPort | undefined, allowed = true) {
     const r: ReactivityPort = makePort();
-    const timers = { setTimeout: vi.fn(), clearTimeout: vi.fn(), setInterval: vi.fn(() => 7), clearInterval: vi.fn() };
+    const timers = {
+      setTimeout: vi.fn(),
+      clearTimeout: vi.fn(),
+      setInterval: vi.fn((_cb: unknown, _ms: number) => 7),
+      clearInterval: vi.fn(),
+    };
     let made!: ReturnType<typeof createHostingPayout>;
     cleanups.push(
       r.root(() => {
@@ -127,9 +135,115 @@ describe.each(reactivityPorts)('payout under %s', (_, makePort) => {
     await members.hostingPayoutLoad();
     expect(members.hostingPayoutSupported()).toBe(false);
     expect(port.config).not.toHaveBeenCalled();
+    await members.hostingPayoutLoad();
+    expect(port.supported).toHaveBeenCalledTimes(1); // a definitive "no" is kept, not re-asked
     const none = mount(undefined);
     await none.members.hostingPayoutLoad();
     expect(none.members.hostingPayoutSupported()).toBe(false);
+  });
+
+  it('probes again after a failed support check rather than caching "unsupported"', async () => {
+    const port = fakePort();
+    vi.mocked(port.supported).mockRejectedValueOnce(new Error('down'));
+    const { members } = mount(port);
+    expect(await members.hostingPayoutLoad()).toBe(false);
+    expect(members.hostingPayoutSupported()).toBe(false);
+    expect(members.hostingPayout().probeFailed).toBe(true);
+    expect(members.hostingPayout().error).toBe('');
+    expect(await members.hostingPayoutLoad()).toBe(true);
+    expect(members.hostingPayoutSupported()).toBe(true);
+    expect(members.hostingPayout().probeFailed).toBe(false);
+    expect(port.supported).toHaveBeenCalledTimes(2);
+  });
+
+  it('marks the log unread until a read of it succeeds', async () => {
+    const port = fakePort();
+    vi.mocked(port.log).mockRejectedValueOnce(new Error('busy'));
+    const { members } = mount(port);
+    expect(await members.hostingPayoutLoad()).toBe(false);
+    expect(members.hostingPayout().logRead).toBe(false);
+    expect(members.hostingPayout().log).toEqual([]);
+    expect(await members.hostingPayoutLoad()).toBe(true);
+    expect(members.hostingPayout().logRead).toBe(true);
+  });
+
+  it('rolls the switch back to the stored value when the node refuses the change', async () => {
+    const port = fakePort();
+    const { members } = mount(port);
+    await members.hostingPayoutLoad();
+    vi.mocked(port.setConfig).mockRejectedValueOnce(new Error('admin credential required'));
+    expect(await members.hostingPayoutSetEnabled(false)).toBe(false);
+    expect(members.hostingPayout().enabled).toBe(true);
+    expect(members.hostingPayout().error).toBe('admin credential required');
+  });
+
+  it('leaves the stored times out of a save that only changes an amount', async () => {
+    const port = fakePort();
+    const { members } = mount(port);
+    expect(await members.hostingPayoutSetSchedule(null, '1', '', '')).toBe(true);
+    expect(port.setConfig).toHaveBeenCalledWith({ keepBalance: '1' });
+  });
+
+  it('reads the config again after a payout, so a confirmed address shows', async () => {
+    const port = fakePort();
+    const { members } = mount(port);
+    await members.hostingPayoutSetAddress('uhCAkNewAddr1234', '1234');
+    expect(members.hostingPayout().addressConfirmed).toBe(false);
+    expect(await members.hostingPayoutNow()).toBe(true);
+    expect(members.hostingPayout().addressConfirmed).toBe(true);
+  });
+
+  it('reports a committed save and payout apart from a failed refresh behind them', async () => {
+    const port = fakePort();
+    const { members } = mount(port);
+    vi.mocked(port.status).mockRejectedValueOnce(new Error('busy'));
+    vi.mocked(port.log).mockRejectedValueOnce(new Error('busy'));
+    expect(await members.hostingPayoutSetEnabled(false)).toBe(true);
+    expect(members.hostingPayout().progress).toBe('Automatic payout is off.');
+    expect(members.hostingPayout().error).toMatch(/^Saved, but the node could not be read back/);
+    vi.mocked(port.status).mockRejectedValueOnce(new Error('busy'));
+    vi.mocked(port.log).mockRejectedValueOnce(new Error('busy'));
+    expect(await members.hostingPayoutNow()).toBe(true);
+    const view = members.hostingPayout();
+    expect(view.progress).toBe('Paid out 1.6 to uhCAkOwner9f2a.');
+    expect(view.error).toMatch(/^Paid out, but the node could not be read back/);
+    expect(view.log[0].id).toBe('r1'); // the acknowledged run is in the log at once
+    expect(view.logRead).toBe(false); // and a read still has to confirm the rest of it
+  });
+
+  it('drops a read that lands after a newer action refresh', async () => {
+    const armed: HostingPayoutStatus = status;
+    const off: HostingPayoutStatus = { ...status, phase: 'disabled', nextRunAt: null };
+    const port = fakePort();
+    const { members, startPolling, timers } = mount(port);
+    await members.hostingPayoutLoad();
+    startPolling();
+    await new Promise((res) => setTimeout(res, 0)); // let the read it issued land
+    // A poll's status read is still out…
+    let stale!: (s: HostingPayoutStatus) => void;
+    vi.mocked(port.status)
+      .mockImplementationOnce(() => new Promise((res) => (stale = res)))
+      .mockResolvedValue(off);
+    const tick = vi.mocked(timers.setInterval).mock.calls[0][0] as () => Promise<unknown>;
+    const polled = tick();
+    await vi.waitFor(() => expect(port.status).toHaveBeenCalledTimes(3)); // the poll's read is issued
+    // …when a newer write commits and refreshes; the old answer then lands and is dropped.
+    expect(await members.hostingPayoutSetEnabled(false)).toBe(true);
+    stale(armed);
+    await polled;
+    expect(members.hostingPayout().statusText).toBe('Automatic payout is off.');
+  });
+
+  it('reads the config on every poll, so a confirmation on the node arrives', async () => {
+    const port = fakePort();
+    const { members, startPolling, timers } = mount(port);
+    startPolling();
+    await members.hostingPayoutLoad();
+    await new Promise((res) => setTimeout(res, 0)); // the read startPolling issued counts too
+    expect(port.config).toHaveBeenCalledTimes(2);
+    const tick = vi.mocked(timers.setInterval).mock.calls[0][0] as () => Promise<unknown>;
+    await tick();
+    expect(port.config).toHaveBeenCalledTimes(3);
   });
 
   it('saves a new address only with its last four typed back, and says payouts are paused', async () => {

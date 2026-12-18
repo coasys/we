@@ -83,7 +83,9 @@ describe('deriveHostingDashboard', () => {
       balance: { amount: null, unit: null, readable: '' },
       unit: 'HF',
       now: NOW,
+      usersRead: true,
     });
+    expect(view.usersRead).toBe(true);
     expect(view.users).toBe(3);
     expect(view.online).toBe(1);
     expect(view.onlineUsers).toEqual([{ id: 'did:key:z6MkAnna', name: 'anna@x.org', standing: '5 credits' }]);
@@ -102,6 +104,7 @@ describe('deriveHostingDashboard', () => {
       balance: { amount: '2.1', unit: null, readable: '' },
       unit: 'HF',
       now: NOW,
+      usersRead: false,
     });
     expect(view.balance).toBe('2.10 HF');
     expect(view.balanceAmount).toBe('2.1');

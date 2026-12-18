@@ -144,7 +144,10 @@ export function createAd4mDatasetLifecycle(
     (ownDidRead ??= Promise.resolve()
       .then(() => client.agent.me())
       .then((agent) => void (ownDid = agent?.did ?? null))
-      .catch(() => undefined));
+      .catch(() => {
+        // A failed read is not an answer: the next caller tries again rather than hiding nothing.
+        ownDidRead = undefined;
+      }));
 
   /** The user datasets among the SDK's perspectives, as refs in an array of the caller's own. */
   const toRefs = (perspectives: PerspectiveProxy[]): DatasetRef[] =>
@@ -405,15 +408,29 @@ export function createAd4mDatasetLifecycle(
      */
     subscribe(handlers: DatasetChangeHandlers) {
       const live = client.perspective.all();
+      /**
+       * One perspective of a value, its own fields copied the moment it was seen: the SDK changes
+       * its proxies in place, so a later read would see a later state. `owners` is kept beside the
+       * ref rather than folded into it — the filter it feeds needs the agent's DID, which is read
+       * after the baseline is seen.
+       */
+      interface Seen {
+        owners: string[] | null;
+        ref: DatasetRef;
+      }
+      const snapshotOf = (perspectives: PerspectiveProxy[] | undefined): Seen[] | undefined =>
+        perspectives
+          ?.filter((p) => !isBackendBookkeeping(p))
+          .map((p) => ({ owners: p.owners ? [...p.owners] : null, ref: toRef(p) }));
       /** The datasets of the last value, as refs: they keep what was shown, while the SDK changes its proxies in place. */
       let previous: Map<string, DatasetRef> | undefined;
       let release: (() => void) | undefined;
       let released = false;
 
-      function compare(perspectives: PerspectiveProxy[] | undefined): void {
-        if (!perspectives) return;
+      function compare(seen: Seen[] | undefined): void {
+        if (!seen) return;
         const before = previous;
-        const now = new Map(toRefs(perspectives).map((ref) => [ref.id, ref]));
+        const now = new Map(seen.filter((e) => isOwnPerspective(e.owners, ownDid)).map((e) => [e.ref.id, e.ref]));
         previous = now;
         if (!before) return;
         for (const id of before.keys()) if (!now.has(id)) handlers.onRemoved?.(id);
@@ -428,14 +445,23 @@ export function createAd4mDatasetLifecycle(
 
       function follow(baseline: PerspectiveProxy[]): void {
         if (released) return;
-        // Compared at once: the SDK changes its proxies in place, so a deferred comparison would
-        // see a later state. Once the agent's DID is known (the owners filter needs it), the list
-        // is compared again, and a hosted user's perspective heard before then is removed.
-        compare(baseline);
-        release = live.subscribe(({ value }) => compare(value));
-        const known = ownDid;
+        // The owners filter needs the agent's DID: seeding `previous` before it is known would hold
+        // a hosted user's perspective as ours, to be announced removed the moment the DID lands — a
+        // removal event for what only changed visibility. What the proxies say is copied at once;
+        // only the filtering waits, and values heard meanwhile are replayed in order once it can run.
+        const seeded = snapshotOf(baseline);
+        let settled = false;
+        const queued: (Seen[] | undefined)[] = [];
+        release = live.subscribe(({ value }) => {
+          const seen = snapshotOf(value);
+          if (settled) compare(seen);
+          else queued.push(seen);
+        });
         void readOwnDid().then(() => {
-          if (!released && ownDid !== known) compare(live.getSnapshot().value);
+          if (released) return;
+          compare(seeded);
+          settled = true;
+          for (const seen of queued) compare(seen);
         });
       }
 

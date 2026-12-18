@@ -35,6 +35,8 @@ export interface HostingAttention {
 }
 
 export interface HostingDashboardView {
+  /** The hosted-users read answered at least once; until then the counts and empty states are not shown. */
+  usersRead: boolean;
   users: number;
   online: number;
   onlineUsers: HostingDashboardUser[];
@@ -91,10 +93,12 @@ export function deriveHostingDashboard(s: {
   balance: HostingBalance | null;
   unit: string;
   now: number;
+  usersRead: boolean;
 }): HostingDashboardView {
   const online = s.users.filter((u) => isOnline(u.lastSeen, s.now));
   const amount = s.balance?.amount ?? null;
   return {
+    usersRead: s.usersRead,
     users: s.users.length,
     online: online.length,
     onlineUsers: online.map((u) => ({

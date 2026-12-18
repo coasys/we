@@ -129,20 +129,20 @@ export interface RuntimeStore {
   hostingPayoutSupported: Accessor<boolean>;
   /** Automatic payout: settings with times in local time, where it stands, the next run and the log. */
   hostingPayout: Accessor<HostingPayoutView>;
-  /** Reads the payout settings, status and log. */
-  hostingPayoutLoad: () => Promise<void>;
-  /** Saves a new payout address once its last four characters are typed back; pauses payouts until one by hand succeeds. */
-  hostingPayoutSetAddress: (address: string, lastFour: string) => Promise<void>;
-  hostingPayoutSetEnabled: (enabled: boolean) => Promise<void>;
-  /** Saves the daily times (local `HH:MM`, comma-separated) and the amounts; an empty amount keeps its value. */
+  /** Reads the payout settings, status and log. Answers whether the read completed. */
+  hostingPayoutLoad: () => Promise<boolean>;
+  /** Saves a new payout address once its last four characters are typed back; pauses payouts until one by hand succeeds. Answers whether it was saved. */
+  hostingPayoutSetAddress: (address: string, lastFour: string) => Promise<boolean>;
+  hostingPayoutSetEnabled: (enabled: boolean) => Promise<boolean>;
+  /** Saves the daily times (local `HH:MM`, comma-separated) and the amounts; an empty amount keeps its value; a null `timesLocal` keeps the stored times. Answers whether it was saved. */
   hostingPayoutSetSchedule: (
-    timesLocal: string,
+    timesLocal: string | null,
     keepBalance: string,
     minAmount: string,
     maxAmount: string,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   /** Pays out now, past the threshold and the cap; confirms a new address when it succeeds. */
-  hostingPayoutNow: () => Promise<void>;
+  hostingPayoutNow: () => Promise<boolean>;
   /** The host dashboard: user counts, who is online, earnings on the loaded page, balance, what needs attention. */
   hostingDashboard: Accessor<HostingDashboardView>;
   /** The pending transfer, described; empty when none awaits confirmation. */
