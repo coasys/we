@@ -320,6 +320,10 @@
             "params": {
               "description": "What an opened run was asked with (an operation needing agreement): every id it names, at its top or in a list, is on the closed list.",
               "type": "object"
+            },
+            "agreed": {
+              "description": "The rule the move met (a workflow consensus rule, such as { atLeast: 2 }). An operation needing agreement runs only when this asks at least what it does, and fails needsAgreement when it does not or is absent.",
+              "type": "object"
             }
           }
         },

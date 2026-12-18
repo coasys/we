@@ -141,6 +141,7 @@ export default function TemplateProvider() {
   const bundleStore = useStore('bundleStore');
   const workflowStore = useStore('workflowStore');
   const identityStore = useStore('identityStore');
+  const inboxStore = useStore('inboxStore');
   const deviceStore = useStore('deviceStore');
 
   // Set CSS custom properties on :root so position:fixed elements (e.g. CesiumGlobe canvas)
@@ -533,6 +534,7 @@ export default function TemplateProvider() {
     bundleStore,
     workflowStore,
     identityStore,
+    inboxStore,
     deviceStore,
     // Always present, even with no modules registered: a read of `modules.x` resolves through the
     // single-segment path, which indexes the store object without a guard and would throw on a

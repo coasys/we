@@ -275,6 +275,26 @@ export type {
   UnsupportedCapability,
 } from './runtimeAdmin';
 export type {
+  HostingAdminPort,
+  HostingBalance,
+  HostingEndpoint,
+  HostingHistory,
+  HostingJoinResult,
+  HostingLedgerEntry,
+  HostingLedgerPort,
+  HostingMeteredOperation,
+  HostingRate,
+  HostingServerSettings,
+  HostingSnapshot,
+  HostingUser,
+  HostingModel,
+  HostingProbeOptions,
+  HostingRefusal,
+  HostingSetupFacts,
+  HostingWallet,
+} from './hosting';
+export type { CreditAccount, CreditAccountReading, CreditRequestResult, CreditsPort } from './credits';
+export type {
   CreateOptions,
   IncludeExtras,
   IncludeOf,
@@ -368,11 +388,13 @@ export type { ConsensusRule, HoldersOf, Tally, VoteValue, Who } from './consensu
 export { consensusHolds, isPlainCount, isWho, mapWho, ruleProblems, whosOf } from './consensus';
 export {
   AGREED,
+  agreementCovered,
   agreementProblems,
   agreementRule,
   agreementWorkflow,
   agreementWorkflowName,
   PROPOSED,
+  ruleCovers,
 } from './agreement';
 export type { CallPort, CallSessionOptions } from './call';
 export { MasterKeptError, NO_IDENTITY_CAPABILITIES, THIS_COMPUTER_ID, UnlinkUncertainError } from './identity';

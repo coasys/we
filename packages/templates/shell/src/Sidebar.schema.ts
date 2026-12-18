@@ -240,6 +240,28 @@ const rail: SchemaNode = railShell({
       // What the assistant points at it by (`point_at`'s `assistant_button`).
       key: 'assistant',
     },
+    // What happened to the person across their spaces, where the app in use has an inbox.
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'weApp.inbox.available' },
+        then: {
+          ...railItem({
+            icon: 'bell',
+            label: 'Inbox',
+            active: { $: "shell.activeView == 'inbox'" },
+            // Opening it is what says it has been seen, so the dot goes.
+            onClick: andClose([
+              { $invoke: 'weApp.apps.deactivateApp' },
+              { $invoke: 'weApp.inbox.markSeen' },
+              { $invoke: 'shell.openView', args: ['inbox'] },
+            ]),
+            notice: { when: { $: 'weApp.inbox.unread > 0' } },
+          }),
+          key: 'inbox',
+        },
+      },
+    },
     /*
       The library: the marketplace where the seed names one, the person's own things, and the
       examples the app ships. Where there is neither a marketplace nor an example, the overlay is a

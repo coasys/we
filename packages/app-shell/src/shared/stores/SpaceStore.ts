@@ -11,10 +11,11 @@
  * reads the parts here and this surface fronts it, so it is built here and returned in `parts` for the
  * composition to hand on.
  */
+import type { SocialDnaEntry } from '@shared/bundles/socialDna';
 import type { AgentProfileSummary } from '@we/backend-shared';
 import type { EntityWriteCheck, FileData, IdentityDomain, MutedAgent, Space } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
-import type { ResolvedView, SlotView, SpaceGate } from '@we/schema-shared';
+import type { ResolvedView, SlotView, SpaceGate, SpaceStarter, StarterAdditions } from '@we/schema-shared';
 
 import type { CanAgreement } from '../canAt';
 import type { FirstScreen } from '../firstScreen';
@@ -50,15 +51,7 @@ import { createSpaceList, type SpaceListDeps } from './space/spaces';
 import { createSpaceStatus, type SpaceLogView, type SpaceSettingsSurface, type SpaceStatusView } from './space/status';
 import type { SpaceSync } from './space/statusFormat';
 import { createSpaceTaskStates } from './space/taskStates';
-import type {
-  LauncherRow,
-  SpaceFeatures,
-  SpaceInvite,
-  SpaceRow,
-  StarterOption,
-  TaskStateView,
-  ViewSlotRow,
-} from './space/types';
+import type { LauncherRow, SpaceFeatures, SpaceInvite, SpaceRow, TaskStateView, ViewSlotRow } from './space/types';
 import { createSpaceUnread } from './space/unread';
 import { createSpaceVocabulary } from './space/vocabulary';
 import { createSpaceWrites } from './space/writes';
@@ -268,12 +261,17 @@ export interface SpaceStore {
   defaultSharing: Accessor<string>;
 
   /**
-   * What a space made now can start with, the default first: the app's kit when the app in use
-   * brings one, the deployment's own, and nothing. Each says what it writes (`includes`), counted
-   * from its records. Pass a choice's `id` to `createSpace`; a space is the community's, so the
-   * create dialog shows what it starts with rather than letting the app decide silently.
+   * The social DNAs a space can install, from the registry (`bundles/socialDna.ts`): each entry is
+   * what its bundle says about itself, with what it brings counted (`includes`). Nothing filters the
+   * list by what an entry holds. Pass the ticked `id`s to `createSpace`.
    */
-  starterChoices: Accessor<StarterOption[]>;
+  socialDna: Accessor<SocialDnaEntry[]>;
+  /**
+   * The ids of `socialDna` ticked until somebody ticks otherwise: the app in use, a space made in
+   * Coasys being meant to be a Coasys space. A space is the community's, so the create dialog shows
+   * them rather than applying them silently.
+   */
+  defaultSocialDna: Accessor<string[]>;
 
   // Actions
   /**
@@ -294,7 +292,7 @@ export interface SpaceStore {
     location?: LocationData | null,
     sharing?: string,
     server?: string,
-    starter?: string,
+    socialDna?: string[],
   ) => Promise<string | undefined>;
   /**
    * Share a space that is still local — what retries a share that failed. Uses the sharing option
@@ -422,6 +420,24 @@ export interface SpaceStore {
    * community's decision: every member sees it.
    */
   setViewEnabled: (viewId: string, enabled: boolean, spaceUuid?: string) => Promise<void>;
+  /** Turn on for a whole space the modules an app put into it needs, by dataset id — host code only. */
+  enableModules: (moduleIds: readonly string[], spaceUuid: string) => Promise<void>;
+  /**
+   * The records of an app's starting kit a space does not have, and adding them, by dataset id — host
+   * code only. Never its settings, rules or roles, which are the community's once a space exists.
+   */
+  missingFromKit: (
+    starter: SpaceStarter,
+    spaceUuid: string,
+    options?: StarterAdditions,
+  ) => Promise<SpaceStarter | null>;
+  addKit: (starter: SpaceStarter, spaceUuid: string, options?: StarterAdditions) => Promise<void>;
+  /**
+   * What everybody opens a space to, by dataset id: its template, its theme and the sections it shows,
+   * in order, every other section switched off. For host code setting a space up; each part is the
+   * operation a template would invoke.
+   */
+  setSpaceLook: (look: { template?: string; theme?: string; views?: string[] }, spaceUuid: string) => Promise<void>;
   /** Set the whole section order at once, by dataset id — `core.reorderViews`, for host code as above. */
   reorderViews: (viewIds: string[], spaceUuid?: string) => Promise<void>;
   /** Show or hide a section for this agent in one space. Private to this agent. */
@@ -545,6 +561,8 @@ export interface SpaceStoreLends {
    * it after the policy store's own (`composeWriteCheck`) and registers the one check every backend asks.
    */
   agreementCheck: EntityWriteCheck;
+  /** Takes how a new space is set up for an installed design: the bundle store's, composed after this one. */
+  provideDesignSetUp: (setUp: (bundleId: string, spaceId: string) => Promise<string[]>) => unknown;
   /** How a dataset's identity domain is found, for the operations that derive ids within it. */
   identityDomain: (dataset: unknown) => Promise<IdentityDomain>;
   /**
@@ -800,6 +818,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
         ...taskWorkflow.moduleHostServices,
       },
       agreementCheck: taskWorkflow.agreementCheck,
+      provideDesignSetUp: spaces.provideDesignSetUp,
       identityDomain: spaces.identityDomain,
       // Each operation's host work is one part's: the part holding what the work reads.
       hostSteps: {

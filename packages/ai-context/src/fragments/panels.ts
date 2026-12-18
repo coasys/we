@@ -38,7 +38,7 @@ word "panel"** — reach for one when a region needs to move, close, float or ou
     "description": "…",
     "icon": "…",
     "panels": [
-      { "id": "transcript", "module": "transcribe", "snap": "left", "order": 0, "size": "sm", "grow": 1 },
+      { "id": "transcript", "module": "transcribe", "dock": "transcript", "snap": "left", "order": 0, "size": "sm", "grow": 1 },
       { "id": "notes", "node": { "type": "Column", "children": ["…"] }, "title": "Notes", "snap": "left", "order": 1, "grow": 0 },
       { "id": "inspector", "node": { "…": "…" }, "snap": "right", "size": "md" }
     ]

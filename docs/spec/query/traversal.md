@@ -24,6 +24,10 @@ everything that points at a record.
   an anchor.
 - A transitive walk repeats the step from each record reached, to any depth, and reaches each record
   once however many paths lead to it. A walk that leads back to a record already reached stops there.
+- A walk goes through every record on its way, whatever its record type, along the relation that type
+  declares as `via`. So a record of the query's type is reached below one of another type.
+- A bound of `levels` counts every record reached under a record, of any type, not only those the
+  answer holds.
 - The anchors themselves are not in the answer, unless one is reached from another.
 - Of the records reached, the answer holds those of the query's record type that match its `where`.
   `where`, `order`, `limit`, `offset` and `after` apply to the records reached, as they apply to a
@@ -75,3 +79,6 @@ Implemented by: [`queryIR.ts`](../../../packages/query/src/queryIR.ts) (`Scope`)
 [`queryCapabilities.ts`](../../../packages/query/src/queryCapabilities.ts) (`boundedTraversal`).
 Pinned by: `query.traversal.*`; `query-compile.json` (`q.scope`, `q.everything`); the operations
 vectors `find-scope-levels` and `find-scope-transitive`.
+
+**Not yet right in WE's engine.** With `direction: "in"` a walk takes one step, whatever
+`transitive` or `levels` says, and finds nothing through a relation with no declared target.

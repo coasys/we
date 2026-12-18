@@ -9,12 +9,14 @@ import { createInMemoryBackendPorts } from '@we/backend-inmemory';
 import type { WorkflowDefinition } from '@we/backend-shared';
 import { BundleListing, type DatasetProxy } from '@we/entities';
 import type { ReactivityPort, Setter } from '@we/reactivity';
-import { newSigner, signWork, type TemplateSchema } from '@we/schema-shared';
+import { newSigner, signWork, type SpaceStarter, type TemplateSchema } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { SpaceFacts } from '../src/shared/bundles/exportSpace';
+import { socialDnaEntry, socialDnaList } from '../src/shared/bundles/socialDna';
 import { createFileTable, type FileTable } from '../src/shared/fileTable';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
+import { seedBundlePieces } from '../src/shared/registries/seedBundles';
 import { provideSeed } from '../src/shared/seedRegistry';
 import { type BundleSpaceRow, type BundleStore, createBundleStore } from '../src/shared/stores/BundleStore';
 import { createHostPrompts } from '../src/shared/stores/prompts';
@@ -53,7 +55,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
   let toasts: string[];
   let written: string[];
+  let writtenTemplates: TemplateSchema[];
   let refreshes: string[];
+  /** What was written into spaces, and where the person was taken, in order. */
+  let inSpace: string[];
+  let went: string[];
   let settingsWrites: unknown[];
   let platform: TestPlatform;
   let files: FileTable;
@@ -72,8 +78,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       mayInstall?: Record<string, { offered: boolean | null; now: boolean }>;
       /** The space's roles and kinds of involvement, which fill an app's slots of the same name. */
       fillers?: SpaceFillers;
+      /** What of an app's starting kit a space lacks; nothing unless said. */
+      lacks?: (kit: SpaceStarter, spaceId: string) => SpaceStarter | null;
       /** Every workflow installed into a space, as the port was handed it. */
       installs?: WorkflowDefinition[];
+      /** What the space on screen already has: its record types and sections, and the flows it lists (null: not read yet). */
+      has?: { recordTypes: string[]; views: string[]; flows: string[] | null };
     } = {},
   ): BundleStore {
     let store!: BundleStore;
@@ -95,7 +105,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           prompts: createHostPrompts(reactivity),
           files,
           toasts: { success: (message) => toasts.push(message), error: (message) => toasts.push(message) },
-          workflowStore: { refreshWorkflows: async () => void refreshes.push('list') },
+          workflowStore: {
+            refreshWorkflows: async () => void refreshes.push('list'),
+            list: () => (options.has?.flows ?? []).map((name) => ({ name })) as never,
+            listLoaded: () => options.has?.flows != null,
+            capabilities: () => null,
+          },
           policyStore: {
             governance: () => Promise.resolve(null),
             mayOffer: (id, action) =>
@@ -118,6 +133,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             ownDids: () => [DID],
           },
           spaceFacts: () => options.space ?? null,
+          openCreateSpace: (starter) => void went.push(`new:${starter}`),
           datasetStore: {
             marketplaceDataset: () => (options.marketplace ? ({ handle: options.marketplace } as never) : null),
             agentSettings: settings as never,
@@ -131,12 +147,16 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           },
           templateStore: {
             loading,
+            appTemplate: () => ({ meta: {} }) as never,
             allTemplates: library,
             async writeLibraryTemplates(templates) {
               written.push(...templates.map((t) => `template:${t.id}`));
+              writtenTemplates.push(...templates);
               writeLibrary([...reactivity.untrack(library), ...templates]);
             },
-            writeSpaceTemplates: async () => {},
+            async writeSpaceTemplates(templates, _origin, id) {
+              inSpace.push(...templates.map((t) => `${id}:${t.id}:${t.meta.themeId ?? ''}`));
+            },
             setAppTemplate: async () => true,
             async deleteTemplate(id) {
               written.push(`delete:${id}`);
@@ -144,16 +164,30 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           },
           themeStore: {
             installedThemes: () => [],
-            writeLibraryTheme: async (theme) => theme.id,
+            writeLibraryTheme: async (theme) => `library-${theme.id}`,
+            copyThemeToSpace: async (id, space) => `${space}-copy-of-${id}`,
             deleteTheme: async () => {},
           },
-          shapeStore: { spaceDefined: () => [], addRecordTypes: async () => [] },
+          shapeStore: {
+            spaceDefined: () => (options.has?.recordTypes ?? []).map((name) => ({ name })) as never,
+            addRecordTypes: async () => [],
+          },
           spaceStore: {
             spaces,
-            spaceFeatures: () => ({}),
+            socialDna: () =>
+              socialDnaList({ app: undefined, builtIn: seedBundlePieces, seed: undefined }).map(socialDnaEntry),
+            spaceFeatures: () =>
+              options.has
+                ? { [options.onScreen ?? '']: { views: options.has.views.map((id) => ({ id, enabled: true })) } }
+                : {},
             installedModules: () => [],
             setModuleInstalled: async () => {},
-            setViewEnabled: async () => {},
+            setViewEnabled: async (view, _on, id) => void inSpace.push(`${id}:on:${view}`),
+            enableModules: async (ids, id) => void (ids.length && inSpace.push(`${id}:modules:${ids.join()}`)),
+            setSpaceLook: async (look, id) => void inSpace.push(`${id}:look:${JSON.stringify(look)}`),
+            navigateToSpace: async (id, view) => void went.push(`${id}/${view ?? ''}`),
+            missingFromKit: async (kit, id) => options.lacks?.(kit, id) ?? null,
+            addKit: async (kit, id, adds) => void inSpace.push(`${id}:kit:${kit.id}${adds?.roles ? ':roles' : ''}`),
           },
         });
       }),
@@ -174,7 +208,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     reactivity = makePort();
     toasts = [];
     written = [];
+    writtenTemplates = [];
     refreshes = [];
+    inSpace = [];
+    went = [];
     settingsWrites = [];
     platform = createTestPlatform();
     files = createFileTable(platform);
@@ -205,7 +242,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       fileName: 'garden.bundle.json',
       updates: '',
       unchanged: false,
-      needsSpace: false,
+      // A space template is something a space can open in, so the prompt asks where it goes.
+      needsSpace: true,
     });
     expect(store.pendingInstall()?.adds[0]).toContain('Garden shell');
     store.cancelInstall();
@@ -227,6 +265,165 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     // The Work flow is written, and the list the sidebar reads is asked again, after it.
     expect(installs.map((flow) => flow.name)).toEqual(['Work']);
     expect(refreshes).toEqual(['list']);
+  });
+
+  it('adds a community pack to the space ticked: its records with their roles, and its way to decide', async () => {
+    const installs: WorkflowDefinition[] = [];
+    const options = {
+      spaces: [{ id: 'space-1', name: 'Garden', avatar: '', kind: 'personal' } as BundleSpaceRow],
+      onScreen: 'space-1',
+      mayInstall: { 'space-1': { offered: true, now: true } },
+      lacks: (kit: SpaceStarter) => kit,
+      installs,
+    };
+    const store = mount(options);
+    store.openSetUp('pack:stewards');
+    expect(store.setUpPicker()).toMatchObject({ name: 'Stewards', pack: true });
+    expect(store.spaceChoices()).toMatchObject([{ id: 'space-1', chosen: true, done: false }]);
+    await store.confirmSetUp();
+    expect(inSpace).toEqual(['space-1:kit:pack:stewards:roles']);
+    expect(toasts).toEqual(['Added “Stewards” to “Garden”']);
+
+    store.openSetUp('pack:consent');
+    store.setMakeLook(true);
+    expect(store.makeLook()).toBe(false);
+    await store.confirmSetUp();
+    expect(installs).toHaveLength(1);
+    // Asked for by name, so a pack never opens the space in anything or moves the person.
+    expect(went).toEqual([]);
+  });
+
+  it('adds a pack to no space whose rules refuse it', async () => {
+    const store = mount({
+      spaces: [{ id: 'space-1', name: 'Garden', avatar: '', kind: 'personal' }],
+      onScreen: 'space-1',
+      mayInstall: { 'space-1': { offered: true, now: false } },
+      lacks: (kit) => kit,
+    });
+    store.openSetUp('pack:stewards');
+    await store.confirmSetUp();
+    expect(inSpace).toEqual([]);
+    expect(toasts[0]).toContain('Garden');
+  });
+
+  it('offers what an app starts with to a space that lacks it, and adds it only when ticked', async () => {
+    const reaction = (slug: string) => ({ entity: 'SignalType', fields: { slug, name: slug } });
+    const starter = { id: 'garden-start', records: [reaction('love'), reaction('thanks')] };
+    const store = mount({
+      spaces: [{ id: 'space-2', name: 'Allotments', avatar: '', kind: 'personal' }],
+      mayInstall: { 'space-2': { offered: true, now: true } },
+      lacks: (kit) => ({ ...kit, records: kit.records?.slice(1) }),
+    });
+    await store.installFromFile(fileOf({ ...GARDEN, starters: [starter] }));
+    expect(store.kitAdds()).toBe('');
+    store.toggleSpace('space-2');
+    await flush();
+    expect(store.kitAdds()).toBe('1 reaction');
+    // Nothing says the space is unused, so adding for everyone in it is left to the person.
+    expect(store.addKit()).toBe(false);
+    store.setAddKit(true);
+    await store.confirmInstall();
+    expect(inSpace.filter((line) => line.includes(':kit:'))).toEqual(['space-2:kit:garden-start']);
+  });
+
+  it('lets a space already set up be ticked for the kit alone, and suggests it', async () => {
+    const starter = { id: 'garden-start', records: [{ entity: 'Topic', fields: { name: 'News' } }] };
+    const store = mount({
+      spaces: [{ id: 'space-1', name: 'Launch', avatar: '', kind: 'personal' }],
+      // On screen, with every section and record type the app has: none, so it is set up already.
+      onScreen: 'space-1',
+      mayInstall: { 'space-1': { offered: true, now: true } },
+      lacks: (kit) => kit,
+    });
+    await store.installFromFile(fileOf({ ...GARDEN, starters: [starter] }));
+    await flush();
+    expect(store.spaceChoices()[0]).toMatchObject({ done: true, chosen: false, kit: '1 topic' });
+    store.toggleSpace('space-1');
+    await flush();
+    expect(store.addKit()).toBe(true);
+    store.setMakeLook(false);
+    await store.confirmInstall();
+    expect(inSpace).toEqual(['space-1:kit:garden-start']);
+  });
+
+  it('says nothing of a kit the space already has', async () => {
+    const store = mount({
+      spaces: [{ id: 'space-1', name: 'Launch', avatar: '', kind: 'personal' }],
+      onScreen: 'space-1',
+      mayInstall: { 'space-1': { offered: true, now: true } },
+    });
+    await store.installFromFile(fileOf({ ...GARDEN, starters: [{ id: 'garden-start', records: [] }] }));
+    store.setInstallTo('space');
+    await flush();
+    expect(store.kitAdds()).toBe('');
+    store.setAddKit(true);
+    expect(store.addKit()).toBe(false);
+  });
+
+  // The space's own list: the registry the create dialog reads, the ones set up marked, the rest added by
+  // the same set-up "Set up a space…" runs.
+  it('lists every social DNA, marks the ones the space has, and sets the space up for another', async () => {
+    const installs: WorkflowDefinition[] = [];
+    const store = mount({
+      spaces: [{ id: 'space-1', name: 'Launch', avatar: '', kind: 'personal' }],
+      onScreen: 'space-1',
+      mayInstall: { 'space-1': { offered: true, now: true } },
+      installs,
+    });
+    // Every built-in bundle, whatever it holds, and the bundle's own words for it.
+    expect(store.socialDnaHere().map((b) => b.id)).toEqual(seedBundlePieces.map((b) => b.bundleId));
+    const pm = store.socialDnaHere().find((b) => b.id === 'project-management');
+    expect(pm).toMatchObject({ name: 'Project management', installed: false });
+    expect(pm?.description).toBe(seedBundlePieces.find((b) => b.bundleId === 'project-management')?.description);
+    await store.addHere('project-management');
+    expect(installs.map((flow) => flow.name)).toEqual(['Work']);
+    expect(toasts.at(-1)).toContain('set up for “Project management”');
+    expect(store.setUpPicker()).toBeNull();
+  });
+
+  it('adds nothing when the asked-for app is gone, even with another app’s picker open', async () => {
+    const installs: WorkflowDefinition[] = [];
+    const store = mount({
+      spaces: [{ id: 'space-1', name: 'Launch', avatar: '', kind: 'personal' }],
+      onScreen: 'space-1',
+      mayInstall: { 'space-1': { offered: true, now: true } },
+      installs,
+    });
+    store.openSetUp('project-management');
+    await store.addHere('no-such-app');
+    // The open picker is another app's: it is neither confirmed nor closed.
+    expect(installs).toEqual([]);
+    expect(store.setUpPicker()).not.toBeNull();
+    expect(toasts.at(-1)).toBe('That app is no longer available to add here.');
+  });
+
+  // Set-up writes the flows after the types and before the sections, so a space that has the types and
+  // sections but not the flows was cut short, and the bundle is still on its add list.
+  it('keeps a bundle not installed while its flows are missing from the space, and marks it once they are listed', () => {
+    const spaces = [{ id: 'space-1', name: 'Launch', avatar: '', kind: 'personal' as const }];
+    const base = { spaces, onScreen: 'space-1', mayInstall: { 'space-1': { offered: true, now: true } } };
+    const entry = mount(base)
+      .installed()
+      .find((b) => b.id === 'project-management')!;
+    const full = { recordTypes: entry.shapes, views: entry.views };
+    const addable = (flows: string[] | null) =>
+      mount({ ...base, has: { ...full, flows } })
+        .socialDnaHere()
+        .some((b) => b.id === 'project-management' && !b.installed);
+    expect(entry.flows).toEqual(['Work']);
+    expect(addable([])).toBe(true);
+    // Not judged before the list is read: the flows would look missing from every space opened.
+    expect(addable(null)).toBe(false);
+    expect(addable(entry.flows)).toBe(false);
+  });
+
+  it('offers nothing to add where the space’s rules do not let this agent set it up', () => {
+    const store = mount({
+      spaces: [{ id: 'space-1', name: 'Launch', avatar: '', kind: 'personal' }],
+      onScreen: 'space-1',
+      mayInstall: { 'space-1': { offered: false, now: false } },
+    });
+    expect(store.socialDnaHere()).toEqual([]);
   });
 
   it('installs through the template library and the settings, then says so', async () => {
@@ -254,6 +451,32 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(written).toContain('delete:garden--garden-shell');
     expect(fromFiles()).toEqual([]);
     expect(toasts.at(-1)).toBe('“Garden” removed');
+  });
+
+  it('installs the files a bundle carries as their bytes, and refuses one that leaves them out', async () => {
+    const picture = new TextEncoder().encode('a picture, or near enough');
+    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', picture))]
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    const data = btoa(String.fromCharCode(...picture));
+    const withPicture = {
+      ...GARDEN,
+      formatVersion: 4,
+      templates: [{ ...shell('garden-shell', 'Garden shell'), props: { src: `asset:sha256-${hash}` } }],
+      assets: { [hash]: { type: 'image/png', size: picture.length, data } },
+    };
+    const store = mount();
+    await store.installFromFile(fileOf(withPicture));
+    await store.confirmInstall();
+    expect(toasts).toEqual(['“Garden” installed']);
+    // Kept as the bytes, as a picture always was: no reference, no URL of this deployment's.
+    expect((writtenTemplates[0] as { props?: unknown }).props).toEqual({ src: `data:image/png;base64,${data}` });
+
+    // A file somebody shares cannot lean on a deployment's copy of its files.
+    const { data: _left, ...withoutBytes } = withPicture.assets[hash];
+    await store.installFromFile(fileOf({ ...withPicture, assets: { [hash]: withoutBytes } }));
+    expect(store.pendingInstall()).toBeNull();
+    expect(toasts.at(-1)).toContain('This file does not carry its bytes');
   });
 
   it('offers, and sets up, only the spaces whose rules let this agent set them up for an app', async () => {
@@ -295,6 +518,92 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     store.toggleSpace('changed');
     await store.confirmInstall();
     expect(toasts.at(-1)).toContain('rules do not let you set it up for an app');
+  });
+
+  /** A whole design: a template drawn by its own view, in its own theme. */
+  const DESIGN = {
+    ...GARDEN,
+    id: 'commons',
+    name: 'Commons',
+    templates: [
+      { ...shell('commons', 'Commons'), meta: { ...shell('', 'Commons').meta, themeId: 'leaf' } },
+      { ...shell('feed', 'Feed'), meta: { ...shell('', 'Feed').meta, role: 'view', segment: 'home' } },
+    ],
+    theme: { id: 'leaf', name: 'Leaf', overrides: {} },
+  };
+  const ours = {
+    spaces: [{ id: 'ours', name: 'Ours', avatar: '', kind: 'shared' }],
+    mayInstall: { ours: { offered: true, now: true } },
+    onScreen: 'ours',
+  };
+
+  it('makes a design a space’s look when asked: its copy of the template and theme, and only its pages', async () => {
+    const store = mount(ours);
+    await store.installFromFile(fileOf(DESIGN));
+    expect(store.pendingInstall()).toMatchObject({ bringsLook: true, startsSpace: true, needsSpace: true });
+    expect(store.installTo()).toBe('space');
+    // A space that cannot be read is taken for one in use, so nothing is suggested for it.
+    expect(store.makeLook()).toBe(false);
+    store.setMakeLook(true);
+    await store.confirmInstall();
+    const theme = 'ours-copy-of-library-commons--leaf';
+    expect(inSpace).toEqual([
+      `ours:commons--commons:${theme}`,
+      'ours:commons--feed:',
+      `ours:look:${JSON.stringify({ template: 'commons--commons', theme, views: ['commons--feed'] })}`,
+    ]);
+    expect(went).toEqual(['ours/home']);
+  });
+
+  it('adds a design to a space without changing what everyone sees, unless asked', async () => {
+    const store = mount(ours);
+    await store.installFromFile(fileOf(DESIGN));
+    await store.confirmInstall();
+    expect(inSpace.filter((line) => line.includes(':look:'))).toEqual([]);
+    expect(inSpace).toContain('ours:on:commons--feed');
+    expect(went).toEqual([]);
+  });
+
+  it('puts nothing in a space when only saving to the library, and opens the create dialog for a new one', async () => {
+    const store = mount(ours);
+    await store.installFromFile(fileOf(DESIGN));
+    store.setInstallTo('library');
+    await store.confirmInstall();
+    expect(inSpace).toEqual([]);
+    expect(went).toEqual([]);
+
+    // The same file again: nothing to install, and still somewhere to use it.
+    const before = written.length;
+    await store.installFromFile(fileOf(DESIGN));
+    expect(store.pendingInstall()?.unchanged).toBe(true);
+    store.setInstallTo('new');
+    await store.confirmInstall();
+    expect(written).toHaveLength(before);
+    expect(went).toEqual(['new:commons']);
+    expect(store.pendingInstall()).toBeNull();
+  });
+
+  it('adds an app already installed to a space from the same prompt', async () => {
+    const store = mount(ours);
+    await store.installFromFile(fileOf(DESIGN));
+    store.setInstallTo('library');
+    await store.confirmInstall();
+    await store.installFromFile(fileOf(DESIGN));
+    expect(store.installTo()).toBe('space');
+    store.setMakeLook(true);
+    await store.confirmInstall();
+    expect(inSpace.at(-1)).toContain('ours:look:');
+    expect(toasts.at(-1)).toBe('“Ours” is set up for “Commons”');
+  });
+
+  it('gives a space a library template with the rest of the app it came in', async () => {
+    const store = mount(ours);
+    await store.installFromFile(fileOf(DESIGN));
+    store.setInstallTo('library');
+    await store.confirmInstall();
+    await store.useTemplateInSpace('commons--commons', 'ours');
+    expect(inSpace).toHaveLength(3);
+    expect(inSpace.at(-1)).toContain('"views":["commons--feed"]');
   });
 
   it('wires an app’s slots as a space is set up, and says which wait to be wired', async () => {

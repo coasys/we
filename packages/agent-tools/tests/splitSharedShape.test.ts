@@ -154,3 +154,20 @@ describe('splitting one use out of a shared shape', () => {
     expect(error).toContain('No node with id');
   });
 });
+
+describe('inserting', () => {
+  const page = () => ({ type: 'Column', id: 'n1', children: [] }) as never;
+
+  it('takes the node itself where its wrapper was left out', () => {
+    const { schema, error } = applySchemaPatches(page(), [
+      { targetId: 'n1', insert: { children: { type: 'we-text', children: ['Hello'] } as never } },
+    ]);
+    expect(error).toBeUndefined();
+    expect(schema.children).toMatchObject([{ type: 'we-text', children: ['Hello'] }]);
+  });
+
+  it('refuses an insert with no node in it, rather than saving an empty box', () => {
+    const { error } = applySchemaPatches(page(), [{ targetId: 'n1', insert: { children: {} as never } }]);
+    expect(error).toContain('has no node to insert');
+  });
+});

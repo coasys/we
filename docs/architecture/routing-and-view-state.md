@@ -8,11 +8,11 @@ silently hide content.
 
 ## The four tiers
 
-**1. Location — what am I looking at → the path.**
-Entity identity and page structure: `/space/:spaceId`, `/post/:id`, tab-like
-sub-pages as child routes. The tabs-and-routing pattern in the generated
-reference is the canonical shape. Back/Forward must work; every path is a
-shareable address.
+**1. Location — what am I looking at → the path.** Which space and which page:
+`/space/:spaceId`, `/posts`, tab-like sub-pages as child routes. A record's id is the
+exception: it goes in the query, `/record/:entity?id=…` (below). The tabs-and-routing
+pattern in the generated reference is the canonical shape. Back/Forward must work;
+every path is a shareable address.
 
 A space's own views are tier 1, and that is the reason they are routes rather
 than panels: which view you are looking at is a location, so a link carries
@@ -82,7 +82,8 @@ Semantics:
 **3. Preferences — how I like things → `persist` (device) or AgentSettings (agent).**
 Display density, collapsed rails, panel widths. A shared link must NOT impose
 these on its recipient, so they stay out of the URL. `persist: '<key>'` keeps
-them on the device (explicit namespaced key, e.g. `'cards.displayMode'`);
+them on the device, for the signed-in agent (explicit namespaced key, e.g. `'cards.displayMode'`, stored as
+`we-local:<did>:cards.displayMode`);
 promote to `AgentSettings` when a preference should follow the agent across
 devices.
 

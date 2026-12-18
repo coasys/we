@@ -87,6 +87,7 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'core:joinPrompt',
       'core:leavePrompt',
       'core:safeModeBanner',
+      'core:creditsGate',
       'core:assistantSpotlight',
       'core:sidebar',
       // The assistant holds the right edge: before every other dock (`ASSISTANT_DOCK_ORDER`).

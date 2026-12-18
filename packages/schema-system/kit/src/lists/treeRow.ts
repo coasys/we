@@ -40,6 +40,11 @@ export interface TreeRowOptions {
   onOpenChange?: SchemaProp;
   /** A caret before any rows under it have loaded — for rows whose children are read on opening. */
   expandable?: SchemaProp;
+  /**
+   * The row is a switch: whether it is on. Drawn as the selected row is, and announced as checked, apart
+   * from the tree's one selected row — so several rows can be on at once (`we-tree-item`'s `pressed`).
+   */
+  pressed?: SchemaProp;
   /** Truthy when this is the space's default — the star a picker's row shows. */
   isDefault?: SchemaProp;
   /** Things to do to what the row stands for, after its label — as a picker's row offers them. */
@@ -106,6 +111,7 @@ export function treeRow(opts: TreeRowOptions): SchemaNode {
       ...(typeof opts.label === 'string' || (opts.label && typeof opts.label === 'object' && '$' in opts.label)
         ? { label: opts.label }
         : {}),
+      ...(opts.pressed !== undefined ? { pressed: opts.pressed } : {}),
       ...(opts.open !== undefined ? { open: opts.open } : {}),
       ...(opts.onOpenChange ? { onOpenChange: opts.onOpenChange } : {}),
       ...(opts.expandable !== undefined ? { expandable: opts.expandable } : nested.length ? { expandable: true } : {}),

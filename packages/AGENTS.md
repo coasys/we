@@ -21,35 +21,44 @@ Sources, from the repository root:
 | `@we/themes` | design-system/2-themes | Theme definitions layered over tokens | Agnostic |
 | `@we/primitives` | design-system/3-primitives | UI primitives (`we-button`, `we-input`, …) | **Lit web components — agnostic** |
 | `@we/components` | design-system/4-components | Layout & composite components (Column, Row, Card, …) | Solid (`.types.ts` + `.solid.tsx`) |
-| `@we/widgets` | design-system/5-widgets | Generic widgets (graph, sidebar) — feature widgets live in their module family | Solid |
+| `@we/widgets` | design-system/5-widgets | Empty by design: a feature's widget lives in its module family, and a shape made of data is a fragment | Solid |
 | `@we/design-utils` | design-system/utils | Shared DS-props → style computation; token resolvers | Neutral core + `/solid` binding |
 | `@we/design-types` | design-system/types | Shared DS prop/type definitions | Agnostic |
 | `@we/schema-kit` | schema-system/kit | Portable fragments — authoring-time helpers that expand to plain nodes, naming no store | Agnostic |
-| `@we/template-kit` | templates/kit | The same, for fragments that read WE's own stores (`profileStore`, `spaceStore`) | Agnostic |
-| `@we/template-shell` · `@we/template-default` | templates/* | WE's shell surfaces and built-in space templates, as data | Agnostic |
+| `@we/template-kit` | templates/kit | The same, for fragments that read WE's own host contracts (`identity`, `spaceSettings`) | Agnostic |
+| `@we/template-shell` · `@we/template-default` · `@we/template-views` | templates/* | WE's shell surfaces, built-in space templates and built-in space views, as data | Agnostic |
+| `@we/template-showcase` · `@we/template-cartridges` · `@we/template-fixtures` | templates/* | Example templates, whole apps as data, and sample content for them | Agnostic |
+| `@we/template-conformance` | schema-system/conformance | Recorded inputs and expected outputs for the template language, which any other renderer must match | Agnostic |
 | `@we/editor` | packages/editor | Template/theme editing surface, embeddable via `EditorHost` | Solid (mount fn at the boundary) |
 | `@we/expressions` | schema-system/expressions | The expression language: grammar, checker, evaluator and the core function library, with the subset an operation may call (`CORE_FUNCTIONS`); depends only on the query language (`@we/query`) | **Agnostic** |
 | `@we/schema-shared` | schema-system/shared | Schema semantics: prop resolvers, validation, indexer, registry types | **Agnostic** |
 | `@we/schema-solid` | schema-system/frameworks/solid | The schema renderer (walks the tree, mounts components) | Solid (thin adapter) |
 | `@we/query` | packages/query | The query language: the IR, the flat syntax and its compiler, capability planning, routing (`routeQuery`), `where` semantics, the reference engine, live queries. No runtime dependencies, so a graph seed or a store can name a read without the backend contract | **Agnostic** |
 | `@we/backend-shared` | backend-system/shared | The backend contract: `DataSource`, model handles, ephemeral, presence & transcription ports, model manifest; speaks `@we/query`, re-exports none of it | **Agnostic** |
-| `@we/backend-ad4m` | backend-system/ad4m | The AD4M adapter: query adapter, ports, agent identity, SDNA install — and the AD4M model classes, generated from @we/entities' manifest (src/models) | Agnostic |
+| `@we/backend-ad4m` | backend-system/ad4m | The AD4M adapter: query adapter, ports, agent identity, SDNA install — and the AD4M model classes, generated from @we/entities' manifest (src/entities) | Agnostic |
 | `@we/backend-inmemory` | backend-system/inmemory | In-memory adapter — the reference implementation, and how stores test without an executor | Agnostic |
 | `@we/backend-conformance` | backend-system/conformance | One suite of the contract's behaviour every backend runs, with each backend's known gaps listed and run inverted | Agnostic |
 | `@we/module-shared` | module-system/shared | The feature-module contract — manifest, contributions, kernels, store markers, `lintModule` — what a module author installs | Agnostic |
 | `@we/module-testing` | module-system/testing | Fakes for testing a module store without a host: `fakeDeps`, `fakeRecords`, `fakePresence`, `buildStore` | Agnostic |
 | `@we/messages` | module-system/messages | What a message is and how one is drawn — the line, threads, how a line arrived — shared by the transcript and the Feed, which may not depend on each other | Agnostic |
-| `@we/module-globe` · `-call` · `-feed` · `-notes` · `-pocket` · `-polls` · `-transcribe` · `-graph` | module-system/* | Bundled feature modules — each exports `createModule(host)` and the seed's `modules` list generates the registry; globe is a *family* (module · protocol · layers · widget) | Agnostic (components injected) |
-| `@we/graph-protocol` · `-core` · `-expanders` · `-layouts` · `-solid` | graph-system/* | The graph engine: expander/layout/renderer contracts, the neutral engine, first-party plugins, and the Solid adapter | **Agnostic** (Solid only in the adapter) |
+| `@we/module-call` · `@we/module-capture` · `@we/module-feed` · `@we/module-flux` · `@we/module-globe` · `@we/module-graph` · `@we/module-live` · `@we/module-notes` · `@we/module-pocket` · `@we/module-polls` · `@we/module-transcribe` · `@we/module-vis` | module-system/* | Bundled feature modules — each exports `createModule(host)` and the seed's `modules` list generates the registry | Agnostic (components injected) |
+| `@we/globe-protocol` · `@we/globe-core` · `@we/globe-layers` · `@we/globe-widget` | module-system/globe/* | The rest of the globe module's family: the layer contract, the engine-neutral logic, WE's layers and the widgets | Agnostic (Solid only in the widget) |
+| `@we/graph-protocol` · `@we/graph-core` · `@we/graph-expanders` · `@we/graph-layouts` · `@we/graph-solid` | graph-system/* | The graph engine: expander/layout/renderer contracts, the neutral engine, first-party plugins, and the Solid adapter | **Agnostic** (Solid only in the adapter) |
+| `@we/vis-core` · `@we/vis-solid` | vis-system/* | The chart engine: a declarative spec laid out to a neutral scene, and its Solid renderer | **Agnostic** (Solid only in the adapter) |
 | `@we/block-shared` | block-system/shared | Block content types + serialization | Agnostic |
+| `@we/block-solid` | block-system/frameworks/solid | The block composer, renderer and block displays | Solid |
 | `@we/reactivity` · `@we/reactivity-solid` | reactivity-system/* | The reactivity port every store, module store and the prop resolvers take (signal, memo, effect, untrack, batch, root, onCleanup), its three timing guarantees, a second implementation for tests, and Solid's implementation | **Agnostic** (Solid only in `-solid`) |
 | `@we/optimism` | packages/optimism | A write drawn before it has been seen come back — hold, baseline, settle, and when to stop believing it | Agnostic |
-| `@we/clock` | packages/clock | A moment being looked at and the playback that moves it — clocks by name, so a globe, a scrubber and a module follow the same one | Agnostic |
+| `@we/clock` | packages/clock | A moment being looked at, the playback that moves it and the range in view — clocks by name, so a globe, a scrubber, a timeline and a module follow the same one | Agnostic |
+| `@we/calendar` | packages/calendar | Calendar systems as data: a community's own units of time as a JSON document — where a moment falls, the boundaries over a range, the words for each | Agnostic |
 | `@we/history` | packages/history | Undo as a stack of this agent's own inverse writes, replayed **forwards** — the only shape that is safe on shared, last-write-wins data | Agnostic (signal injected) |
 | `@we/drag` | design-system/drag | The drag session and its payload — references, never DOM — plus the ghost, the zone registry and the press-to-drag threshold | Agnostic |
 | `@we/entities` | packages/entities | WE's domain models: the authored neutral manifest (src/manifest, the source of truth), the neutral type contract, and the entity proxies backends register into | **Agnostic** |
 | `@we/app-shell` | packages/app-shell | App shell, stores, registries, built-in template schemas | Solid |
 | `@we/identity-window` | packages/identity-window | The desktop identity window's screens (make an identity, add, unlink or revoke a device) over an `IdentityTransport`; each desktop app supplies the transport to its custody service (ad4m's `ad4m-custody`) | Vanilla DOM |
+| `@we/brand` | packages/brand | WE's mark, and the generator that makes every app icon from it | Build tool |
+| `@we/csp` | packages/csp | The Content-Security-Policy every host serves | Agnostic |
+| `@we/cli` | packages/cli | The build and repository command-line tools | Build tool |
 | `@we/ai-context` | packages/ai-context | Generates the AGENTS.md files and the in-app schema reference from code + fragments | Build tool |
 | `@we/e2e` | packages/e2e | What every live test shares: a fresh multi-user executor and its accounts, a build served under the production CSP, Chrome, waits and failure artifacts (docs/testing/e2e.md) | Test tool |
 | `@we/agent-tools` | packages/agent-tools | What a model can do with WE: templates and themes as tools for any host, a space's records and WE's conventions for a conversation WE runs itself, and a single-file bundle for agent hosts | **Agnostic** |
@@ -70,10 +79,17 @@ The phone app (`apps/we-mobile`, Capacitor, `org.coasys.app`) is not a fourth ho
 `apps/we-web`'s build for the Coasys seed unchanged inside a native WebView, with only a page of its own for a WebView too
 old to run WE (`android.minWebViewVersion`). Its README says how to build it and where the floor came from.
 
-**Dependency direction:** `templates → shell → backend-shared ← backend-ad4m`, and
-`modules → shell → backend-shared`. Dependencies point inward toward the contract packages; there are
-no sideways edges. `@coasys/*` may be imported by `@we/backend-ad4m`, `@we/entities`, and any module
-that declares `backends: ['ad4m']` — nothing else. See `docs/architecture/package-conventions.md`.
+`apps/we-preview` runs WE over the in-memory backend, for screenshots and tests.
+
+**Dependency direction** (an arrow means "depends on"):
+
+- `app-shell → templates → template-kit → schema-kit → schema-shared → backend-shared → query`
+- `app-shell → modules → module-shared → schema-shared, entities, backend-shared`; modules also use `schema-kit`
+- `backend-ad4m, backend-inmemory → backend-shared, entities, query`
+
+Dependencies point inward toward the contract packages. A template or a module never imports the
+shell, and no module imports another. Who may import `@coasys/*` is in
+`docs/architecture/package-conventions.md`.
 
 ### The Three Seams (why the layering holds)
 
@@ -111,6 +127,8 @@ that declares `backends: ['ad4m']` — nothing else. See `docs/architecture/pack
 
 ### Where to look
 
+- How the code fits together, one concept per page, and what each WE term means →
+  `mental-models/README.md` and `mental-models/GLOSSARY.md`.
 - How a theme becomes CSS, where it reaches, and how to extend it → `docs/architecture/theming.md`;
   writing one → `packages/design-system/2-themes/THEME_AUTHORING.md`.
 - Change how a token/operator resolves → `packages/schema-system/shared/src/propResolvers/`.
@@ -199,7 +217,8 @@ that are read back out of the stored definition, never stored themselves.
 allow-list held in the space as versioned `Policy` records, and every write is judged by it at one
 point: the write check in `@we/entities`, which every backend asks from its own write path. Never add a
 permission check in a store or a template instead — a caller that forgets is a way round every rule.
-`can()` lets a template decide what to offer; the write is judged again when it is made.
+`can()` lets a template decide what to offer. Writes are refused only where the backend enforces a
+space's rules, and that doc says which do; elsewhere `can()` answers yes to everybody.
 
 ---
 
@@ -208,7 +227,7 @@ permission check in a store or a template instead — a caller that forgets is a
 Each package may have a `CONVENTIONS.md` at its root with package-specific rules.
 Always read `CONVENTIONS.md` before creating or modifying files in that package.
 
-Key packages with conventions files:
+`docs/contributing/surfaces.md` links every conventions file. The ones most often needed:
 - `packages/design-system/2-themes/THEME_AUTHORING.md` — **read this before writing or editing a
   theme.** A theme is an object of numbers, not a stylesheet: polarity plus a lightness range, hues
   as OKLCH angles (blue is 263, not 220), saturation as a fraction of what the hue can hold, and

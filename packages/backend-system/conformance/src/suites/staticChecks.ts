@@ -353,6 +353,15 @@ export const STATIC_CASES: StaticCase[] = [
     },
   },
   {
+    id: 'static.call-needs-agreement',
+    check: 12,
+    note: 'a call to an operation needing agreement, which only the completion of its agreement runs',
+    operations: {
+      a: op([], { agreement: { count: 2 } }),
+      b: op([{ call: { operation: 'conformance.a' } }]),
+    },
+  },
+  {
     id: 'static.forEach-depth',
     check: 13,
     note: 'forEach nested four deep',

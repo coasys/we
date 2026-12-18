@@ -1,10 +1,10 @@
 {
   "$schema": "../operations.schema.json",
   "family": "operations",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "spec": {
     "name": "operations",
-    "version": "1.5"
+    "version": "1.6"
   },
   "about": "WE’s core operations as cases, over WE’s entities, under the same rules as the format’s file: seed, register, invoke, observe, and compare { outcome, records } with the case’s.",
   "compare": {
@@ -900,6 +900,9 @@
         },
         "avatar": {
           "type": "string"
+        },
+        "calendars": {
+          "type": "json"
         },
         "coverImage": {
           "type": "string"
@@ -11722,7 +11725,7 @@
         "version": "1",
         "operations": {
           "setCollectionInterpretation": {
-            "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
+            "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model, or several at once, in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
             "params": {
               "collection": {
                 "type": "string",
@@ -11737,9 +11740,13 @@
                 "type": "string",
                 "description": "A model to add or remove; absent leaves the list."
               },
+              "entities": {
+                "type": "list",
+                "description": "Several models to add or remove in one write, as `on` says; absent leaves the list."
+              },
               "on": {
                 "type": "boolean",
-                "description": "Whether the model is wanted."
+                "description": "Whether the model, or each of the models, is wanted."
               },
               "fallback": {
                 "type": "list",
@@ -11748,6 +11755,9 @@
             },
             "errors": {
               "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
+            },
+            "serial": {
+              "$": "'collection interpretation ' + collection"
             },
             "steps": [
               {
@@ -11840,6 +11850,22 @@
                 "when": {
                   "$": "entity"
                 }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "extractionTargets": {
+                      "$": "on == true ? concat((record.extractionTargets ?? fallback ?? []), entities.filter(e, !(e in (record.extractionTargets ?? fallback ?? [])))) : (record.extractionTargets ?? fallback ?? []).filter(e, !(e in entities))"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "entities"
+                }
               }
             ]
           }
@@ -11901,6 +11927,434 @@
             "id": "urn:example:root",
             "kind": "channel",
             "autoExtract": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-set-collection-interpretation-group",
+      "note": "core.setCollectionInterpretation given several models adds the ones not yet listed, in order, in one write",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setCollectionInterpretation": {
+            "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model, or several at once, in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
+            "params": {
+              "collection": {
+                "type": "string",
+                "required": true,
+                "description": "The collection."
+              },
+              "autoExtract": {
+                "type": "boolean",
+                "description": "Interpreted as it grows, or not; absent leaves it."
+              },
+              "entity": {
+                "type": "string",
+                "description": "A model to add or remove; absent leaves the list."
+              },
+              "entities": {
+                "type": "list",
+                "description": "Several models to add or remove in one write, as `on` says; absent leaves the list."
+              },
+              "on": {
+                "type": "boolean",
+                "description": "Whether the model, or each of the models, is wanted."
+              },
+              "fallback": {
+                "type": "list",
+                "description": "What the collection looks for while it holds no list of its own."
+              }
+            },
+            "errors": {
+              "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
+            },
+            "serial": {
+              "$": "'collection interpretation ' + collection"
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "record",
+                  "entity": "CollectionBlock",
+                  "where": {
+                    "id": {
+                      "$": "collection"
+                    }
+                  },
+                  "one": true
+                }
+              },
+              {
+                "find": {
+                  "as": "owners",
+                  "entity": "Space"
+                }
+              },
+              {
+                "find": {
+                  "as": "adminGrants",
+                  "entity": "RoleGrant",
+                  "where": {
+                    "role": "admin"
+                  }
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
+                  },
+                  "error": "notAdmin"
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "autoExtract": {
+                      "$": "autoExtract"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "autoExtract == true || autoExtract == false"
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "extractionTargets": {
+                      "$": "on == true ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity)"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "entity"
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "extractionTargets": {
+                      "$": "on == true ? concat((record.extractionTargets ?? fallback ?? []), entities.filter(e, !(e in (record.extractionTargets ?? fallback ?? [])))) : (record.extractionTargets ?? fallback ?? []).filter(e, !(e in entities))"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "entities"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden",
+            "root": "urn:example:root"
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:root",
+          "fields": {
+            "kind": "channel",
+            "autoExtract": true
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:call",
+          "fields": {
+            "kind": "call",
+            "autoExtract": true,
+            "extractionTargets": ["TaskBlock"]
+          }
+        }
+      ],
+      "operation": "setCollectionInterpretation",
+      "args": {
+        "collection": "urn:example:call",
+        "entities": ["EventBlock", "TaskBlock", "NoteBlock"],
+        "on": true
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000fd",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind", "extractionTargets"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:call",
+            "kind": "call",
+            "extractionTargets": ["TaskBlock", "EventBlock", "NoteBlock"]
+          },
+          {
+            "id": "urn:example:root",
+            "kind": "channel"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-set-collection-interpretation-group-off",
+      "note": "core.setCollectionInterpretation given several models with on false takes each out of the list and keeps the rest",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setCollectionInterpretation": {
+            "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model, or several at once, in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
+            "params": {
+              "collection": {
+                "type": "string",
+                "required": true,
+                "description": "The collection."
+              },
+              "autoExtract": {
+                "type": "boolean",
+                "description": "Interpreted as it grows, or not; absent leaves it."
+              },
+              "entity": {
+                "type": "string",
+                "description": "A model to add or remove; absent leaves the list."
+              },
+              "entities": {
+                "type": "list",
+                "description": "Several models to add or remove in one write, as `on` says; absent leaves the list."
+              },
+              "on": {
+                "type": "boolean",
+                "description": "Whether the model, or each of the models, is wanted."
+              },
+              "fallback": {
+                "type": "list",
+                "description": "What the collection looks for while it holds no list of its own."
+              }
+            },
+            "errors": {
+              "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
+            },
+            "serial": {
+              "$": "'collection interpretation ' + collection"
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "record",
+                  "entity": "CollectionBlock",
+                  "where": {
+                    "id": {
+                      "$": "collection"
+                    }
+                  },
+                  "one": true
+                }
+              },
+              {
+                "find": {
+                  "as": "owners",
+                  "entity": "Space"
+                }
+              },
+              {
+                "find": {
+                  "as": "adminGrants",
+                  "entity": "RoleGrant",
+                  "where": {
+                    "role": "admin"
+                  }
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
+                  },
+                  "error": "notAdmin"
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "autoExtract": {
+                      "$": "autoExtract"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "autoExtract == true || autoExtract == false"
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "extractionTargets": {
+                      "$": "on == true ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity)"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "entity"
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "extractionTargets": {
+                      "$": "on == true ? concat((record.extractionTargets ?? fallback ?? []), entities.filter(e, !(e in (record.extractionTargets ?? fallback ?? [])))) : (record.extractionTargets ?? fallback ?? []).filter(e, !(e in entities))"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "entities"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden",
+            "root": "urn:example:root"
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:root",
+          "fields": {
+            "kind": "channel",
+            "autoExtract": true
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:call",
+          "fields": {
+            "kind": "call",
+            "autoExtract": true,
+            "extractionTargets": ["TaskBlock", "EventBlock", "NoteBlock"]
+          }
+        }
+      ],
+      "operation": "setCollectionInterpretation",
+      "args": {
+        "collection": "urn:example:call",
+        "entities": ["EventBlock", "TaskBlock"],
+        "on": false
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000fe",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind", "extractionTargets"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:call",
+            "kind": "call",
+            "extractionTargets": ["NoteBlock"]
+          },
+          {
+            "id": "urn:example:root",
+            "kind": "channel"
           }
         ]
       }
@@ -12396,6 +12850,219 @@
             "mode": "feed",
             "autoExtract": false,
             "extractionTargets": ["TaskBlock", "EventBlock"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-revise-record",
+      "note": "core.reviseRecord writes the fields given and makes the record a link holds, as one act",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "reviseRecord": {
+            "description": "Change one record of any type as `editRecord` does, and make the records filled in with it: a picture swapped for a new one, a lesson added to a course.",
+            "params": {
+              "entity": {
+                "type": "string",
+                "required": true,
+                "description": "Its entity."
+              },
+              "id": {
+                "type": "string",
+                "required": true,
+                "description": "The record."
+              },
+              "fields": {
+                "type": "object",
+                "required": true,
+                "description": "The fields to write, as `editRecord` takes them."
+              },
+              "relations": {
+                "type": "list",
+                "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
+              }
+            },
+            "steps": [
+              {
+                "update": {
+                  "entity": {
+                    "$": "entity"
+                  },
+                  "oneOf": [
+                    {
+                      "category": "any"
+                    }
+                  ],
+                  "id": {
+                    "$": "id"
+                  },
+                  "fields": {
+                    "$": "fields"
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "relations ?? []"
+                  },
+                  "as": "rel",
+                  "key": {
+                    "$": "rel.name"
+                  },
+                  "steps": [
+                    {
+                      "forEach": {
+                        "in": {
+                          "$": "rel.entries"
+                        },
+                        "as": "entry",
+                        "key": {
+                          "$": "entry.id ?? entry.key"
+                        },
+                        "steps": [
+                          {
+                            "create": {
+                              "as": "inl",
+                              "entity": {
+                                "$": "entry.entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "fields": {
+                                "$": "entry.fields ?? {}"
+                              }
+                            },
+                            "when": {
+                              "$": "!entry.id"
+                            }
+                          },
+                          {
+                            "link": {
+                              "entity": {
+                                "$": "entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "id": {
+                                "$": "id"
+                              },
+                              "relation": {
+                                "$": "rel.name"
+                              },
+                              "target": {
+                                "$": "entry.id ?? inl.id"
+                              }
+                            },
+                            "when": {
+                              "$": "rel.many"
+                            }
+                          },
+                          {
+                            "update": {
+                              "entity": {
+                                "$": "entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "id": {
+                                "$": "id"
+                              },
+                              "fields": {
+                                "$": "put({}, rel.name, entry.id ?? inl.id)"
+                              }
+                            },
+                            "when": {
+                              "$": "!rel.many"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden"
+          }
+        }
+      ],
+      "operation": "reviseRecord",
+      "args": {
+        "entity": "Space",
+        "id": "urn:example:space",
+        "fields": {
+          "name": "Orchard"
+        },
+        "relations": [
+          {
+            "name": "location",
+            "many": false,
+            "entries": [
+              {
+                "key": "new-1",
+                "entity": "LocationBlock",
+                "fields": {
+                  "name": "The orchard",
+                  "latitude": 51,
+                  "longitude": -1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000ff",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name"],
+          "relations": ["location"]
+        },
+        {
+          "entity": "LocationBlock",
+          "fields": ["name", "latitude", "longitude"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Orchard",
+            "location": "urn:uuid:db0beeec-edc9-85bb-af58-5d800520de68"
+          }
+        ],
+        "LocationBlock": [
+          {
+            "id": "urn:uuid:db0beeec-edc9-85bb-af58-5d800520de68",
+            "name": "The orchard",
+            "latitude": 51,
+            "longitude": -1
           }
         ]
       }
@@ -14966,7 +15633,7 @@
         "version": "1",
         "operations": {
           "setCollectionInterpretation": {
-            "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
+            "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model, or several at once, in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
             "params": {
               "collection": {
                 "type": "string",
@@ -14981,9 +15648,13 @@
                 "type": "string",
                 "description": "A model to add or remove; absent leaves the list."
               },
+              "entities": {
+                "type": "list",
+                "description": "Several models to add or remove in one write, as `on` says; absent leaves the list."
+              },
               "on": {
                 "type": "boolean",
-                "description": "Whether the model is wanted."
+                "description": "Whether the model, or each of the models, is wanted."
               },
               "fallback": {
                 "type": "list",
@@ -14992,6 +15663,9 @@
             },
             "errors": {
               "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
+            },
+            "serial": {
+              "$": "'collection interpretation ' + collection"
             },
             "steps": [
               {
@@ -15083,6 +15757,22 @@
                 },
                 "when": {
                   "$": "entity"
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "extractionTargets": {
+                      "$": "on == true ? concat((record.extractionTargets ?? fallback ?? []), entities.filter(e, !(e in (record.extractionTargets ?? fallback ?? [])))) : (record.extractionTargets ?? fallback ?? []).filter(e, !(e in entities))"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "entities"
                 }
               }
             ]

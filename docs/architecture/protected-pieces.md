@@ -1,7 +1,7 @@
 # What the host keeps
 
 Almost everything on screen can come from somebody else: a space's template, a theme, a seed's
-white-labelled chrome, and in time a whole app installed as data. The design goal is to let all of it
+white-labelled chrome, a whole app installed as data. The design goal is to let all of it
 be customised except the few things that protect the person using it. This is the list of those
 things, how each one is enforced, and what to do when adding to it.
 
@@ -23,8 +23,8 @@ first three.
 
 ## The password field
 
-A sign-in screen can be redrawn: a seed replaces `core:bootScreen`, and an installed app will be able
-to draw its own. Drawing it is fine. Holding the password is not, and the attack needs nothing
+A sign-in screen can be redrawn: a seed replaces `core:bootScreen`, and an installed app can draw its
+own (`bootScreen`). Drawing it is fine. Holding the password is not, and the attack needs nothing
 exotic. A template's own field, bound to `$localState` with `"persist"`, survives in localStorage
 after sign-in unmounts it, and once the agent is unlocked a `record.create` can write it into a
 shared space.
@@ -63,7 +63,7 @@ drawing its own sign-in screen relies on that, so `?safe` must keep working befo
 ## The safety prompts
 
 `core:consentPrompt`, `consentSecret`, `installPrompt`, `bundlePrompt`, `destructivePrompt`, `joinPrompt`,
-`leavePrompt`, `screenSource` and `removeAccount` ask a person a question whose answer protects them. Three things
+`leavePrompt`, `creditsGate`, `screenSource` and `removeAccount` ask a person a question whose answer protects them. Three things
 keep them the host's:
 
 1. **Nothing can replace them.** The slot registry refuses `replace`, `remove` and re-`register` for
@@ -114,6 +114,20 @@ is something to lose, the router holds every navigation, Back included, and rais
 prompt (`core:leavePrompt`): the guard's own words, or the prompt's, with Stay the safe answer. The
 template declares when to ask and nothing else; whether the prompt is up, and answering it, are the
 host's, so a template cannot make its own question disappear. See `docs/spec/template/routing.md`.
+
+**An empty balance on a paid host asks too.** A person signed in to a host that charges for use, with
+no credits left, sees one screen, "Add credits to start" (`core:creditsGate`), in the prompt layer
+above every dialog. Money is asked for there, so no template may draw, word or answer it; it has no
+close button, and the ways out are to top up (which closes it by itself when the balance grows) or to
+choose another host. Settings → Plan & usage can open the same screen at any time (`addCredits`); then
+it is not required, so it also offers "Not now" (`dismissCreditGate`), and the host's own demand
+(a zero balance) still raises it again without that button. `sessionStore.creditGate` is the one decision (`shared/connect/hostedAccount.ts`),
+made over the backend's credits port (`BackendPorts.credits`), so a backend without one never raises it:
+while it is set the name prompt does not open, while the host requires it no store's failure toast
+is shown over it (`holdFailuresWhile` in `composeStores`), and the work a host refused for credits (the name publish,
+the root and personal spaces) runs once more after it closes.
+No other top-up screen exists in WE, so the two are never stacked. The screen is
+schema data (`CreditsGate.schema.ts`), registered in `slotRegistry.ts` with the other safety prompts.
 
 ## The way out
 

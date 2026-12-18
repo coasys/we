@@ -27,8 +27,11 @@ export function engineChoiceFrom(settings: Record<string, unknown>): GlobeEngine
  * The engine to use. `auto` is Cesium, the full globe, unless the device is a phone or tablet, or a
  * small machine: a touchscreen as its main pointer, 4 GB of memory or less, or 4 cores or fewer. There
  * MapLibre draws the same layers lighter, without the space around the earth or raised lines.
+ * `base` is the globe's own prop: a street map is always MapLibre's.
  */
-export function resolveEngine(choice: GlobeEngineChoice, device: DeviceHints): 'cesium' | 'maplibre' {
+export function resolveEngine(choice: GlobeEngineChoice, device: DeviceHints, base?: unknown): 'cesium' | 'maplibre' {
+  // A street map is MapLibre's whatever the setting: Cesium has no street style to draw.
+  if (base === 'streets') return 'maplibre';
   if (choice !== 'auto') return choice;
   const small =
     device.coarsePointer === true ||

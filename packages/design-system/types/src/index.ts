@@ -249,6 +249,11 @@ export interface DesignSystemProps {
   letterSpacing?: LetterSpacingValue;
   textDecoration?: TextDecoration;
   textTransform?: TextTransform;
+  /**
+   * How wide a face with a width axis is set: `'118%'`, or a keyword such as `'condensed'`. A face
+   * without one ignores it.
+   */
+  fontStretch?: string;
   whiteSpace?: WhiteSpace;
   overflowWrap?: OverflowWrap;
 
@@ -268,6 +273,16 @@ export interface DesignSystemProps {
    * it is given, before anything inside it has loaded: a film's frame, a square tile.
    */
   aspectRatio?: string;
+  /**
+   * Make this box the one container units measure: inside it, `cqw` and `cqi` are shares of its
+   * width. A card sized in its own width — its corner marks, its type — then scales as one piece, and a
+   * quarter-size copy nested inside it lays itself out by the same rule.
+   *
+   * Like a surface, the box's width can no longer depend on what is inside it, so give it a width
+   * from outside (a grid track, `width`, `flex`). It is not a surface: `mdUpProps` inside it still
+   * answer to the surface around it.
+   */
+  containerUnits?: boolean;
   maxHeight?: string;
   display?: Display;
   direction?: FlexDirection;
@@ -366,6 +381,9 @@ export interface DesignSystemProps {
    *
    * Cascading-through is automatic: at `lg`, something set only in `smUpProps` still applies,
    * because each tier's declaration falls back through the one below it.
+   *
+   * A tier may turn a box round: `direction: 'row'` in the bag of a `Column` stacks it on a phone and
+   * lays it out in a row from there up, with `ax` and `ay` still meaning across and down.
    *
    * ### Why `mdUpProps` and not `mdProps`
    *

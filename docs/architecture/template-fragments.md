@@ -109,16 +109,18 @@ exactly the operator-language pressure named under the falsifiers. The full poli
 
 ```
 @we/schema-kit          (schema-system/kit)   — names no store
-  states/     comingSoon · emptyState · emptyNote · gatePrompt · skeletonList
-  layout/     pageShell · sectionCard · attributeRow · statChip · railShell · railGroup · railItem
-  lists/      gridWrapper · cardShell · cardList · loadMore · pickerRow · treeRow
-  overlays/   composerModal · confirmModal · peopleTooltip · pickerPopover
-  input/      field · lineComposer
+  states/     emptyState · gatePrompt · skeletonList …
+  layout/     pageShell · sectionCard · railShell …
+  lists/      cardShell · cardList · treeRow …
+  overlays/   confirmModal · pickerPopover …
+  input/      field · lineComposer …
 
 @we/template-kit        (templates/kit)       — names WE's stores; re-exports all of the above
-  lists/      channelRail · collectionFeed · commentThread · mediaGrid   (identity.mutedDids)
-  we/         agentByline · peopleRow · adminSection · installedList · marketplaceList
+  lists/      channelRail · collectionFeed · commentThread …   (identity.mutedDids)
+  we/         agentByline · taskBoard · inspector · recordLink …
 ```
+
+These are examples; each package's `src/index.ts` is the full list.
 
 **The tier is the package.** It was two directories in one package, which was fine while templates
 were the only consumer — and wrong the moment a feature module wanted a shape, because the kit sat
@@ -129,19 +131,21 @@ packaging rather than by design.
 That split is not decoration. **The WE tier's real dependency is the host's store surface, and
 `package.json` cannot express it** — a fragment naming `identity.mutedDids` resolves to nothing on a
 deployment without that store, silently. Keeping the tiers apart is how a consumer can tell which
-fragments will work for them, and it is the reason the store contract (below) matters.
+fragments will work for them, and it is the reason the versioned [host
+contracts](../spec/host-contracts/README.md) matter.
 
 **A module may depend on `@we/schema-kit`, and only at compile time.** The fragments run during the
 module's build and what ships in its `dist` is the expanded data, so there is no runtime coupling, no
 version for host and module to agree on, and a module built against one version of a fragment keeps
-rendering when that fragment changes. Hence a devDependency in a module, never a peer — unlike
-`@we/module-shared` and `@we/schema-shared`, which are genuinely runtime contracts.
+rendering when that fragment changes. Hence a devDependency in a module, which the build bundles, and
+never a peer (the feed, notes and transcribe modules still list it under `dependencies`, which the build
+leaves as an import) — unlike `@we/module-shared` and `@we/schema-shared`, which are genuinely runtime contracts.
 
-**Enforcement is a test, because it cannot be a manifest.** `kit.test.ts` reads every file in
-`@we/schema-kit`, comments stripped, and fails on a WE store name or `'$agent'`. The expansion walk beside
-it only covers fragments a fixture exists for — and the four collection fragments above, which all
-filter on `identity.mutedDids`, were moved into the portable package during this split and caught
-by nothing until the source check existed.
+**Enforcement is a test, because it cannot be a manifest.** `portable.test.ts` reads every file in
+`@we/schema-kit`, comments stripped, and fails on a WE store name or `'$agent'`. The expansion walk in
+`@we/template-kit`'s `kit.test.ts` only covers fragments a fixture exists for — and the four collection
+fragments above, which all filter on `identity.mutedDids`, were moved into the portable package during
+this split and caught by nothing until the source check existed.
 
 ### The ambient-scope contract
 
@@ -169,8 +173,17 @@ prerequisite for the marketplace, not a nicety. See below.
 
 ## Where this is going
 
-Nothing here is built. It is written down so the current shape stays compatible with it, and so that
-deferring it is a decision rather than an oversight.
+One simple form of sharing is built: a **part** is a piece of a template, kept in a library or published
+to the marketplace and put into another template (`partTemplate` and `insertablePart` in
+`packages/agent-tools/src/records/template/parts.ts`). Putting one in copies its nodes. Nothing records
+where they came from, so a later change to the part does not reach the copies.
+
+A stored template also says a repeated shape once, in `$defs` on its root, with a `$ref` at each use
+([the nodes spec](../spec/template/nodes.md)). That saves space and nothing more: editing one use splits
+it from the others.
+
+The rest of this section is not built. It is written down so the current shape stays compatible with it,
+and so that deferring it is a decision rather than an oversight.
 
 ### Three scopes for a definition
 
@@ -256,15 +269,15 @@ Small, and all optional-by-default:
 
 Nothing in `@we/schema-solid`, nothing in the backend, nothing in the module contract.
 
-### Prerequisites before the marketplace accepts fragments
+### Prerequisites for fragments that keep their definition
 
 1. **Declared scope requirements**, checked at insert. Without this, installing a fragment is a coin
    flip that fails silently.
 2. **An eject/detach operation** in the editor, so a tagged instance is never a dead end.
-3. **Action disclosure at install.** Expansion makes installed fragments inert — they cannot act
-   until inserted — but insert is the moment `$invoke`s enter your template, and an installed
-   fragment runs with the template's full ambient authority. "It's data, so it's safe" is true of
-   presentation and false of actions.
+3. **Action disclosure at install.** Expansion makes installed fragments inert — they cannot act until
+   inserted — but insert is the moment `$invoke`s enter your template, and an inserted fragment can do
+   whatever its template may. That is capped by the template's capability tier, not by what the fragment
+   needs. "It's data, so it's safe" is true of presentation and false of actions.
 
 ---
 
@@ -298,12 +311,16 @@ Deliberately not built yet — deferring is the decision, and these are its trip
 mode this table exists to prevent is calcifying by accident: the contract becoming whatever the
 first hundred templates happened to depend on, versioned under pressure as archaeology.
 
-| Obligation                                                                                                                             | Trigger to build it                                                                                                                                                                                                          |
-| -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `$fragment` provenance + editor machinery (insert/push/detach/update, drift)                                                           | A second serious template exists, or someone actually asks to extract-and-reuse across templates                                                                                                                             |
-| Store-contract versioning (the template↔store surface as a declared, versioned API)                                                    | Store churn visibly slows, or the first _external_ template author appears. Until then the validator's store-path lints are the dev-mode form: they keep churn safe and become the contract's enforcement when it is written |
-| Compatibility constitution becomes binding (registry append-only, shipped prop semantics frozen, deprecated components render forever) | The first persisted templates we are unwilling to break — marketplace beta at the latest. Pre-1.0, breaking freely is policy, which is why the dead-component deletion happened _now_                                        |
-| Action capabilities + outbound-src filtering for untrusted templates                                                                   | The marketplace accepts contributions from strangers. Disclosure at insert is necessary but is not containment                                                                                                               |
+| Obligation                                                                                                                             | Trigger to build it                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `$fragment` provenance + editor machinery (insert/push/detach/update, drift)                                                           | A second serious template exists, or someone actually asks to extract-and-reuse across templates                                                                                      |
+| Compatibility constitution becomes binding (registry append-only, shipped prop semantics frozen, deprecated components render forever) | The first persisted templates we are unwilling to break — marketplace beta at the latest. Pre-1.0, breaking freely is policy, which is why the dead-component deletion happened _now_ |
+
+Three safeguards a stranger's template needs are built: versioned [host
+contracts](../spec/host-contracts/README.md), capability tiers
+(`packages/app-shell/src/shared/registries/templateSurface.ts`), and a Content-Security-Policy that names
+the sources images, media and frames may load from (`packages/csp`). That policy leaves `connect-src`
+broad, so shipped code that fetches an address a template hands it has to guard that itself.
 
 Each row is cheap to honour early and ruinous to retrofit late; the trigger is the latest safe
 moment, not the recommended one.

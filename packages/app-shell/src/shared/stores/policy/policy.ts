@@ -12,6 +12,7 @@ import { followLive } from '../../followLive';
 import { perSpace } from '../../perSpace';
 import {
   POLICY_PRESETS,
+  policyChangeProblems,
   policyInForce,
   type PolicyPreset,
   type PolicyRuleInput,
@@ -170,7 +171,7 @@ export function createSpacePolicy(deps: SpacePolicyDeps) {
   async function setPolicy(next: PolicyDocument): Promise<void> {
     const p = datasetStore.currentDataset()?.handle;
     if (!p) throw new Error('No space is open');
-    const problems = validatePolicy(next);
+    const problems = policyChangeProblems(currentPolicy(), next);
     if (problems.length) throw new Error(problems.join(' '));
     await Policy.create(p, { document: next });
     await reloadPolicy();

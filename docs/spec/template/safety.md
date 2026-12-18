@@ -59,7 +59,7 @@ surface; a host's space tier SHOULD grant no more than reading and taking part i
 > probe. Absence says nothing, and matches what an uninstalled module already looks like.
 
 What any host provides, member by member and each with its group, is the
-[host contracts](../host-contracts/README.md): seven versioned member lists another host can provide
+[host contracts](../host-contracts/README.md): versioned member lists another host can provide
 exactly.
 
 ---
@@ -195,7 +195,7 @@ catalog's `we-iframe`, which owns its sandbox.
 - a URL prop (`href`, `src`, `srcset`, `image`, `action`, `formaction`, `poster`, `data`,
   `background`, `ping`, `cite`, `codebase`, `manifest`, `xlink:href`) whose value starts, after white
   space, with `javascript:` or `vbscript:` (in any case), or with `data:` and is not an image, audio
-  or video; and `tracks` when any track's `src` is such a value;
+  or video, or a file of plain data (`text/calendar`, `text/vcard`, `text/csv`, `text/plain`); and `tracks` when any track's `src` is such a value;
 - on a native element, where a form sends its fields (`action`, `formaction`, `method`,
   `formmethod`, `enctype`, `formenctype`, `formtarget`), and a field's `form`, which joins it to a
   form elsewhere on the page.

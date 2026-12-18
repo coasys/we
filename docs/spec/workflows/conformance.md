@@ -173,7 +173,8 @@ In `workflows.json`:
 votes from people the rule does not count. `completion.json` holds a completion calling an operation
 as the person whose ask agreed it, one reading through the record's relations, a read off the
 [closed list](../operations/execution.md#the-closed-list) refused when it runs and when installed, an
-operation that fails, and a completion the policy refuses. `agreement.json` holds an invocation that waits
+operation that fails, a completion the policy refuses, and an operation needing agreement called by a
+state asking for less (refused when installed) and for more. `agreement.json` holds an invocation that waits
 and then is agreed, several invocations each with a run and args of its own, one agreed at once by a
 rule of one, one vetoed, one about no record, one withdrawn, and args the operation refuses before
 anything opens.

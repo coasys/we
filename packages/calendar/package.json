@@ -1,0 +1,36 @@
+{
+  "name": "@we/calendar",
+  "version": "0.1.0",
+  "description": "Calendar systems as data: where a moment falls in a community's own units of time, and the boundaries between them",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build:steps": "tsup",
+    "build": "we-build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@we/cli": "workspace:*",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.5"
+  },
+  "sideEffects": false,
+  "we": {
+    "neutral": true
+  }
+}

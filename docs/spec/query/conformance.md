@@ -69,8 +69,8 @@ A backend runs the cases of every level it claims, and skips the others, saying 
 not yet pass SHOULD be listed by id as a **known gap**, with the reason, and run inverted, so a gap
 that closes is noticed and a new failure is not hidden among the old ones.
 
-> **Planned.** Cases for cursor paging (`after`, `nextCursor`), `count: true`, the `eq` operator and
-> conditions on who wrote a value.
+> **Planned.** Cases for cursor paging (`after`, `nextCursor`), `count: true` and conditions on who
+> wrote a value.
 
 ---
 

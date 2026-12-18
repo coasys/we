@@ -46,6 +46,22 @@ export interface ApplyDeps {
    * The backend's `schemas.declareInDataset`. Required only by a fixture that carries `shapes`.
    */
   declareShape?(manifest: FixtureShape['manifest'], moduleId: string): unknown;
+  /**
+   * The backend's workflow port, bound to the dataset. Required only by a fixture that carries
+   * `workflows`.
+   */
+  workflows?: {
+    install(definition: NonNullable<Fixture['workflows']>[number]): Promise<unknown>;
+    start(workflow: string, record: string, opts: { at: string }): Promise<unknown>;
+    /** Casts one member's vote on a move. Required only by a run that carries `votes`. */
+    vote?(
+      did: string,
+      workflow: string,
+      record: string,
+      to: string,
+      value: 'accept' | 'reject' | 'abstain',
+    ): Promise<unknown>;
+  };
 }
 
 /** Only what this file touches — what the loose registry type above is narrowed to on the way in. */
@@ -106,6 +122,7 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
       name: fixture.space.name,
       description: fixture.space.description,
       ...(fixture.space.avatar ? { avatar: fixture.space.avatar } : {}),
+      ...(fixture.space.coverImage ? { coverImage: fixture.space.coverImage } : {}),
       discovery: 'hidden',
       // What the space opens as. Without these the preview shows whichever template the *agent*
       // defaults to, which is `default` — so every fixture would photograph the same layout.
@@ -113,6 +130,7 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
       ...(fixture.themeId || fixture.theme ? { defaultThemeId: fixture.themeId ?? fixture.theme!.id } : {}),
       ...(fixture.space.enabledViews ? { enabledViews: fixture.space.enabledViews } : {}),
       ...(fixture.space.enabledModules ? { enabledModules: fixture.space.enabledModules } : {}),
+      ...(fixture.space.calendars ? { calendars: fixture.space.calendars } : {}),
     },
     { id: `${fixture.id}-space` },
   );
@@ -261,6 +279,30 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
     await arranger.setArranges(ids);
   }
 
+  // After every record, as a bundle's set-up installs its workflows after its record types: a run
+  // names a record, and a workflow's rules may name the entities its records are.
+  if (fixture.workflows?.length) {
+    if (!deps.workflows)
+      throw new Error(`fixture '${fixture.id}' carries workflows, so applyFixture needs a workflows dependency`);
+    for (const definition of fixture.workflows) await deps.workflows.install(definition);
+    for (const run of fixture.runs ?? []) {
+      await deps.workflows.start(run.workflow, run.record, { at: run.at });
+      if (!run.votes) continue;
+      if (!deps.workflows.vote)
+        throw new Error(`fixture '${fixture.id}' carries votes, so applyFixture needs workflows.vote`);
+      const { to, for: accept = [], against = [], aside = [] } = run.votes;
+      // The first to agree is who asked for the move, and the rest vote on it. The votes against come
+      // next, so one that holds the move back is there before the last of those for it.
+      const cast: Array<[string, 'accept' | 'reject' | 'abstain']> = [
+        ...accept.slice(0, 1).map((did) => [did, 'accept'] as [string, 'accept']),
+        ...against.map((did) => [did, 'reject'] as [string, 'reject']),
+        ...aside.map((did) => [did, 'abstain'] as [string, 'abstain']),
+        ...accept.slice(1).map((did) => [did, 'accept'] as [string, 'accept']),
+      ];
+      for (const [did, value] of cast) await deps.workflows.vote(did, run.workflow, run.record, to, value);
+    }
+  }
+
   return { datasetId, nodes: created, path: pathFor(fixture) };
 }
 
@@ -358,22 +400,36 @@ async function writeCarried(
     to-many link as a foreign key on the target row, so the target must exist before the link does —
     the same reason `arranges` is deferred.
   */
+  /*
+    A relation whose targets are all written already goes in with the create, as part of the record:
+    an append-only record (a holding, a revocation) refuses any relation added after it is written.
+    The rest wait for the second pass.
+  */
   const instances = new Map<string, RecordInstance & Record<string, unknown>>();
+  const later = new Map<string, Record<string, string | string[]>>();
   for (const record of fixture.records ?? []) {
+    const now: Record<string, string | string[]> = {};
+    const rest: Record<string, string | string[]> = {};
+    for (const [relation, targets] of Object.entries(record.relations ?? {})) {
+      const ready = (Array.isArray(targets) ? targets : [targets]).every((target) => instances.has(target));
+      (ready ? now : rest)[relation] = targets;
+    }
     const instance = await getEntity(record.entity).create(
       dataset,
       {
         ...(record.fields ?? {}),
+        ...now,
         ...(record.author ? { author: record.author } : {}),
         ...(record.createdAt ? { createdAt: record.createdAt, timestamp: record.createdAt } : {}),
       },
       { id: record.id },
     );
     instances.set(record.id, instance as RecordInstance & Record<string, unknown>);
+    if (Object.keys(rest).length) later.set(record.id, rest);
   }
   for (const record of fixture.records ?? []) {
     const instance = instances.get(record.id)!;
-    for (const [relation, targets] of Object.entries(record.relations ?? {})) {
+    for (const [relation, targets] of Object.entries(later.get(record.id) ?? {})) {
       const add = instance[`add${relation.charAt(0).toUpperCase()}${relation.slice(1)}`];
       if (typeof add !== 'function') {
         throw new Error(

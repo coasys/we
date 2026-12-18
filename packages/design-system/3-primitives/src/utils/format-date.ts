@@ -8,6 +8,17 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 ];
 
 /**
+ * How many dates on from `from` the day of `to` is, in the reader's own time zone.
+ *
+ * Days are counted as dates because that is how a person counts them: from a morning, an evening
+ * three weeks on is 21 days away, though the hours between round to 22.
+ */
+function calendarDays(from: Date, to: Date): number {
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return (day(to) - day(from)) / (24 * 60 * 60 * 1000);
+}
+
+/**
  * Return a human-readable relative time string ("3 minutes ago", "in 2 days").
  *
  * Anything under a minute reads as "now" rather than counting seconds, and that is a correctness
@@ -33,7 +44,8 @@ export function formatRelativeTime(
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style });
   const elapsed = date.getTime() - now.getTime();
   for (const [unit, ms] of UNITS) {
-    if (Math.abs(elapsed) >= ms) return rtf.format(Math.round(elapsed / ms), unit);
+    if (Math.abs(elapsed) < ms) continue;
+    return rtf.format(unit === 'day' ? calendarDays(now, date) : Math.round(elapsed / ms), unit);
   }
   return rtf.format(0, 'second');
 }

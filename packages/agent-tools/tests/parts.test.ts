@@ -9,7 +9,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { RecordInput } from '../src/core/toolset';
 import { prepareForModel } from '../src/records/template/nodeAliases';
-import { insertablePart, liftPart, partTemplate, partWithSamples, sampleRows } from '../src/records/template/parts';
+import {
+  insertablePart,
+  liftPart,
+  onlySamples,
+  partTemplate,
+  partWithSamples,
+  sampleRows,
+} from '../src/records/template/parts';
 import { patchTemplate } from '../src/records/template/templateToolset';
 import {
   createLibraryToolset,
@@ -100,6 +107,28 @@ describe('lifting a part', () => {
     expect(drawn.$localState.ideas).toEqual({ type: 'array', initial: [{ title: 'Kindred' }] });
     // Read as a query's is: an empty state that waits for `ideasLoaded` shows the examples.
     expect(drawn.$localState.ideasLoaded).toEqual({ type: 'boolean', initial: true });
+    expect(drawn.$localState.ideasStatus).toEqual({ type: 'object', initial: { state: 'ready' } });
+  });
+
+  it('asks a space for nothing when drawn from its samples alone, at any depth, and leaves the part as it was', () => {
+    const part = Object.freeze({
+      type: 'Column',
+      children: [{ type: 'Row', $queries: { votes: { entity: 'Vote' } }, $localState: { open: { type: 'boolean' } } }],
+    }) as unknown as SchemaNode;
+    // A part read from a store is a proxy, which a structured clone refuses.
+    const drawn = onlySamples(new Proxy(part, {}));
+    expect(drawn.children).toEqual([
+      {
+        type: 'Row',
+        $localState: {
+          open: { type: 'boolean' },
+          votes: { type: 'array', initial: [] },
+          votesLoaded: { type: 'boolean', initial: true },
+          votesStatus: { type: 'object', initial: { state: 'ready' } },
+        },
+      },
+    ]);
+    expect(JSON.stringify(part)).toContain('$queries');
   });
 
   it('goes into another template through the ordinary patch path, and draws its own data there', () => {
@@ -176,6 +205,25 @@ describe('the library tools', () => {
     );
   });
 
+  it('say which kinds of record a part would add to the space', async () => {
+    const { tools } = library({
+      find: () =>
+        Promise.resolve([
+          {
+            id: 'e/vote',
+            name: 'Vote',
+            description: 'Ideas.',
+            kind: 'part',
+            source: 'examples',
+            kinds: ['Book', 'Idea'],
+          },
+        ]),
+    });
+    expect((await tools.call(FIND_BUILDING_BLOCKS, {})).text).toBe(
+      '- e/vote (part, examples): Vote — Ideas. Adds to the space: Idea.',
+    );
+  });
+
   it('hand over a part to insert, putting in a kind of record the library keeps', async () => {
     const lifted = liftPart(bookClub, 'list');
     if ('error' in lifted) throw new Error(lifted.error);
@@ -186,8 +234,10 @@ describe('the library tools', () => {
       installKind,
     });
     const answer = await tools.call(USE_PART, { id: 'p1', source: 'mine' });
-    expect(installKind).toHaveBeenCalledWith('Book');
-    expect(answer.text).toContain('Put the kinds of record Book into the space');
+    expect(installKind).toHaveBeenCalledWith('Book', undefined);
+    expect(answer.text).toContain('Book was put in');
+    // What to make for it to draw anything.
+    expect(answer.text).toMatch(/is empty until there are some: \w+ = Book/);
     expect(answer.text).toContain('"$queries"');
   });
 
@@ -221,7 +271,18 @@ describe('the examples', () => {
     bundle: {
       id: 'field-notes',
       templates: [{ id: 'issue', meta: { name: 'Issue', role: 'view' } }],
-      themes: [{ id: 'paper', name: 'Paper', overrides: { colors: { surface: '#f4efe6' } } }],
+      themes: [
+        {
+          id: 'paper',
+          name: 'Paper',
+          overrides: {
+            polarity: 'light',
+            accentHue: 28,
+            headingFontFamily: "'Young Serif', Georgia, serif",
+            fontFaces: [{ family: 'Young Serif', src: `data:font/woff2;base64,${'A'.repeat(90_000)}` }],
+          },
+        },
+      ],
       recordTypes: [{ name: 'Essay' }],
     },
     sample: { route: '/', agents: [], records: [] },
@@ -244,6 +305,8 @@ describe('the examples', () => {
     );
     expect((await tools.call(FIND_EXAMPLES, { density: 'dense' })).text).toBe('No example matches that.');
     expect((await tools.call(FIND_EXAMPLES, { about: 'archival essays' })).text).toContain('views: Issue');
+    // By what is inside it, where nothing about the whole says so.
+    expect((await tools.call(FIND_EXAMPLES, { about: 'cards' })).text).toContain('- field-notes');
   });
 
   it('read back with their note, and their pieces named as use_part and use_kept take them', async () => {
@@ -251,7 +314,12 @@ describe('the examples', () => {
     expect(text).toContain('Wide margins, one essay at a time.');
     expect(text).toContain('Essay card (field-notes/essay-card)');
     expect(text).toContain('Essay (field-notes/kind:Essay)');
-    expect(text).toContain('Theme Paper (field-notes/theme:paper): {"colors":{"surface":"#f4efe6"}}');
+    expect(text).toContain(
+      'Theme Paper (field-notes/theme:paper; light, rust accent, serif headings in Young Serif): {"polarity":"light"',
+    );
+    // Its font is said to be there, and not spelled out: it was nine tenths of the answer.
+    expect(text).toContain('a file, kept as it is: font/woff2, 88 KB');
+    expect(text.length).toBeLessThan(2000);
   });
 
   it('are a place find_building_blocks looks, after the person’s own and the marketplace', async () => {
@@ -320,5 +388,78 @@ describe('using a kind, flow or rules they kept', () => {
     });
     const answer = await tools.call(USE_KEPT, { id: 'l1', source: 'mine' });
     expect(answer.text).toBe('Error: The kinds of record could not be put in: Shelf clashes');
+  });
+});
+
+describe('the features’ parts', () => {
+  const parts = {
+    find: () =>
+      Promise.resolve([
+        { id: 'polls.pollCard', name: 'Poll', description: 'Votes so far', kind: 'part', source: 'features' },
+        { id: 'vis.bars', name: 'Bars', description: 'Counts a week', kind: 'part', source: 'features' },
+      ] as never),
+    featurePart: (id: string) =>
+      Promise.resolve(
+        id === 'polls.pollCard'
+          ? {
+              id,
+              name: 'Poll',
+              feature: 'Polls',
+              inputs: [{ name: 'block', description: 'the Poll to show' }],
+              schema: null,
+            }
+          : {
+              id,
+              name: 'Bars',
+              feature: 'Charts',
+              inputs: [],
+              schema: {
+                type: 'VisChart',
+                props: { spec: { data: { values: [1, 2, 3, 4, 5].map((n) => ({ week: n })) } } },
+              },
+            },
+      ),
+  };
+
+  it('are found by any form of a word, and their names are listed when nothing matches', async () => {
+    const { tools } = library(parts);
+    expect((await tools.call(FIND_BUILDING_BLOCKS, { about: 'voting' })).text).toContain('polls.pollCard');
+    expect((await tools.call(FIND_BUILDING_BLOCKS, { about: 'kiln' })).text).toContain('Bars (vis.bars)');
+  });
+
+  it('are placed by name with their inputs, or copied with two sample rows to bind', async () => {
+    const { tools } = library(parts);
+    const poll = (await tools.call(USE_PART, { id: 'polls.pollCard', source: 'features' })).text;
+    expect(poll).toContain('{"type":"$part","props":{"id":"polls.pollCard","inputs":{"block":"…"}}}');
+    const bars = (await tools.call(USE_PART, { id: 'vis.bars', source: 'features' })).text;
+    expect(bars).toContain('"values":[{"week":1},{"week":2}]');
+  });
+});
+
+describe('a community pack', () => {
+  const consent = {
+    id: 'pack:consent',
+    name: 'Consent',
+    description: 'Agreed when nobody objects.',
+    kind: 'pack',
+    source: 'features',
+  };
+  const packs = (problems: string[] = []) => {
+    const addPack = vi.fn(() => Promise.resolve(problems));
+    const reading = { readKept: () => Promise.resolve(undefined), addKinds: () => Promise.resolve([]) };
+    return { addPack, ...library({ find: () => Promise.resolve([consent] as never), addPack, ...reading }) };
+  };
+
+  it('is found, and added whole', async () => {
+    const { tools, addPack } = packs();
+    expect((await tools.call(FIND_BUILDING_BLOCKS, { kind: 'pack', about: 'objects' })).text).toContain('pack:consent');
+    expect((await tools.call(USE_KEPT, { id: 'pack:consent', source: 'features' })).text).toMatch(/^Added "Consent"/);
+    expect(addPack).toHaveBeenCalledWith('pack:consent');
+  });
+
+  it('says why one was not added', async () => {
+    const { tools } = packs(['You may not add to this space']);
+    const answer = await tools.call(USE_KEPT, { id: 'pack:consent', source: 'features' });
+    expect(answer.text).toBe('Error: "Consent" was not added: You may not add to this space');
   });
 });

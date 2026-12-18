@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# Netlify build. Every build installs the @coasys/ad4m and @coasys/ad4m-connect this
+# Netlify build. Every build installs the @coasys/ad4m this
 # branch pins, builds WE, and says which ad4m that was.
 #
 # There is no special case for a deploy preview any more. A pull request that needs

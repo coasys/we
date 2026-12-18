@@ -264,6 +264,14 @@ describe.each(reactivityPorts)('the theme store under %s', (_name, makePort) => 
     expect(JSON.parse(store.currentTheme().overrides ?? '{}')).toMatchObject({ themeName: 'dark' });
   });
 
+  it('makes a theme that carries its fonts, however large they are', async () => {
+    const { store } = await mount();
+    const fontFaces = [{ family: 'Young Serif', src: `data:font/woff2;base64,${'A'.repeat(400_000)}` }];
+    const id = await store.createTheme('Ledger', 'book', { overrides: { fontFaces } as never });
+    expect(id).toBeTruthy();
+    expect(JSON.parse(store.currentTheme().overrides ?? '{}')).toMatchObject({ fontFaces });
+  });
+
   it('keeps a preview through a recompute, and ends it for a choice somebody makes', async () => {
     const { store, editing } = await mount();
     editing.preview(editing.opened(editing.allThemes().find((t) => t.id === 'dark')!));

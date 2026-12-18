@@ -261,6 +261,8 @@ export function recordFunctionCatalogs() {
   return {
     version: 1,
     cases: FUNCTION_CATALOG_CASES.map((c) => {
+      const note = `${c.name}, from the ${c.catalog} catalog`;
+      if (c.retired) return { id: c.id, note, retired: c.retired };
       const { persons, languages, messages } = c.host ?? {};
       const bag =
         persons || languages
@@ -280,7 +282,7 @@ export function recordFunctionCatalogs() {
       }
       return {
         id: c.id,
-        note: `${c.name}, from the ${c.catalog} catalog`,
+        note,
         catalog: c.catalog,
         fn: c.name,
         options: c.options,

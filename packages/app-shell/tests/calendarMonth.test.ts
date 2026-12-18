@@ -6,8 +6,15 @@
  * starts on the week's first day (so no leading cells at all), and January reaching back into the
  * previous December.
  */
-import { calendarMonth, calendarMonths, monthLabel, yearLabel } from '@shared/sources/calendarMonth';
-import { describe, expect, it } from 'vitest';
+import {
+  calendarMonth,
+  calendarMonths,
+  calendarWeek,
+  monthLabel,
+  today,
+  yearLabel,
+} from '@shared/sources/calendarMonth';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const dates = (options: Parameters<typeof calendarMonth>[0]) => calendarMonth(options).map((cell) => cell.date);
 const inMonth = (options: Parameters<typeof calendarMonth>[0]) => calendarMonth(options).filter((cell) => cell.inMonth);
@@ -162,5 +169,56 @@ describe('calendarMonths', () => {
   it('labels the year on its own, for a picker that steps years separately', () => {
     expect(yearLabel({ month: '2026-08-14' })).toBe('2026');
     expect(yearLabel({ month: '2026-12-15', offset: 1 })).toBe('2027');
+  });
+});
+
+/*
+  A date on its own is a day in the viewer's calendar, wherever they are. Read as a moment it is
+  midnight UTC, which is the evening before anywhere west of it, and the 1st became the month before.
+*/
+describe.each(['America/New_York', 'Pacific/Honolulu', 'UTC', 'Europe/Berlin', 'Pacific/Auckland'])(
+  'the 1st of a month, in %s',
+  (zone) => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('is in that month', () => {
+      vi.stubEnv('TZ', zone);
+      // The zone took: without this the case could pass by running in UTC every time.
+      expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone);
+
+      expect(inMonth({ month: '2026-12-01' })[0].date).toBe('2026-12-01');
+      expect(inMonth({ month: '2026-12-01' })).toHaveLength(31);
+      expect(inMonth({ month: '2026-12-01', offset: 1 })[0].date).toBe('2027-01-01');
+      expect(monthLabel({ month: '2026-12-01' })).toMatch(/December 2026/);
+      expect(yearLabel({ month: '2027-01-01' })).toBe('2027');
+      expect(calendarMonths({ month: '2026-12-01' }).find((month) => month.isShown)?.month).toBe(11);
+    });
+  },
+);
+
+describe('today, and a week', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('is the viewer’s own day, in the form a date field holds', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 30, 23, 30) });
+    expect(today()).toBe('2026-12-30');
+    expect(today({ days: 7 })).toBe('2027-01-06');
+    expect('2026-12-29' < today()).toBe(true);
+  });
+
+  it('is seven days from the Monday, or the day a community starts on', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 17, 12) });
+    const week = calendarWeek();
+    expect(week.map((d) => d.date)).toEqual([
+      '2026-12-14',
+      '2026-12-15',
+      '2026-12-16',
+      '2026-12-17',
+      '2026-12-18',
+      '2026-12-19',
+      '2026-12-20',
+    ]);
+    expect(week.filter((d) => d.isToday).map((d) => d.day)).toEqual([17]);
+    expect(calendarWeek({ offset: 1, weekStartsOn: 0 })[0].date).toBe('2026-12-20');
   });
 });

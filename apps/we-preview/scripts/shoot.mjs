@@ -62,7 +62,7 @@ function parseArgs(argv) {
 }
 
 const args = parseArgs(process.argv.slice(2));
-const base = args.base ?? 'http://localhost:3101';
+const base = args.base ?? 'http://localhost:3100';
 
 /**
  * Deviceless pixel ratio 2 by default: text rendered at 1× is too soft to judge letterforms or
@@ -199,6 +199,8 @@ const fixtures = args.fixture ? [args.fixture] : await listFixtures();
 async function listFixtures() {
   const page = await browser.newPage();
   await page.goto(base, { waitUntil: 'domcontentloaded' });
+  // Set together with `__weFixtures`, at the end of the host's asynchronous boot.
+  await page.waitForFunction(() => window.__wePreview !== undefined, { timeout: 20_000 });
   const ids = await page.evaluate(() => Object.keys(window.__weFixtures ?? {}));
   await page.close();
   return ids.length ? ids : ['discord'];

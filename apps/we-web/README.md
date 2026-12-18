@@ -1,20 +1,20 @@
 # WE Web App
 
-Browser-based launcher for the WE platform. This web application uses the `@we/app-shell` package to provide a platform-agnostic interface with web-specific authentication via `ad4m-connect`.
+Browser-based launcher for the WE platform. This web application uses the `@we/app-shell` package to provide a platform-agnostic interface with web-specific sign-in to a host by its address.
 
 ## What This App Does
 
 The WE web launcher:
 
 - Runs entirely in the browser (no installation required for the launcher itself)
-- Authenticates with AD4M using the `ad4m-connect` desktop application
+- Signs in to a host by its address, with an email and password
 - Provides the same core functionality as the desktop launchers (Electron, Tauri)
 - Shares the same codebase via `@we/app-shell`
 
 ## Architecture
 
 - **Frontend** (`src/`): SolidJS app using the shared `@we/app-shell`
-- **Platform Adapter** (`src/platform/webAdapter.ts`): Implements AD4M connection using `ad4m-connect`
+- **Hosts** (`src/platform/`): the browser's and the phone's `BaseHost`, and the hosted connector over `@coasys/ad4m`
 - **Build Tool**: Vite with SolidJS plugin
 
 ## Before a session
@@ -27,12 +27,14 @@ It boots with **no backend**. Before anything is connected it draws the seed's a
 - the first run, with three doors: make an identity, link this device to one, bring one back from the
   12 words;
 - a phone joining an identity;
-- where to connect;
+- where to connect: This computer (Electron), My hosts, Add a host by address, and Find a host (the
+  hosting index, with "Try again" when it does not answer);
+- in a browser, the host's sign-in and create-account screens;
 - offline, with "Try again";
 - the identity's devices and security, read only.
 
 When a place is chosen, `BaseBoot` (`@we/app-shell/solid`) mounts WE's `App` in the same page with the
-connector for that place. A browser already holding an AD4M Connect session has chosen: it is resumed,
+connector for that place. A browser already holding a hosted session has chosen: it is resumed,
 not asked. No step of the base takes a secret; each one opens the host's own identity window. A guest
 link skips all of this and boots the guest connector. The design is in "Before a session" in
 [`apps-as-data.md`](../../docs/architecture/apps-as-data.md).
@@ -49,13 +51,20 @@ The acceptance test (`acceptance/base.acceptance.mjs`) serves `dist/` and acts a
 phone's first run and its three doors, "Link to another device" leaving for the phone's identity page,
 no "Skip for now" on the phone (a stored skip is ignored), Settings and Devices from the first run, with
 an identity where to connect → offline → "Try again" → back online, then the
-browser's connection choice → the hand-off, and a browser's stored session resumed. The phone's native
+browser's first run → add a host by address → sign in → resume after a reload → sign out, against a fake
+host and a fake hosting index (nothing leaves the machine), and a browser's stored session resumed. The phone's native
 `DeviceKey` plugin is the one stand-in. `WE_CHROME` names the Chrome to run (`/usr/bin/google-chrome`
 by default), and `WE_COASYS_SHOTS=<dir>` keeps a screenshot after each step.
 
 `scripts/seeded.mjs` runs a command for a seed unless `WE_SEED` names another. A seed other than the
 default writes its registries to `packages/app-shell/.seed-build/<name>/`, so it never overwrites the
 checked-in ones. `dist/` holds whichever seed was built last.
+
+### Paid hosts
+
+The connector in `src/platform/hostedConnector.ts` marks every session on somebody else's host as
+`hosted`. For those, `sessionStore.creditGate` shows the "Add credits to start" screen when the
+balance is zero, or when the host refused a call for credits.
 
 ### Hosts
 
@@ -64,8 +73,8 @@ same `BaseBoot` from their own entries with the shell's `desktopBaseHost`:
 
 | File                                                        | Host                    | Identity                | Places                                              |
 | ----------------------------------------------------------- | ----------------------- | ----------------------- | --------------------------------------------------- |
-| `webBaseHost.ts`                                            | A browser               | none                    | AD4M Connect                                        |
-| `phoneBaseHost.ts`                                          | The phone app's WebView | the `DeviceKey` plugin  | the hosts the person added in Settings (key login)  |
+| `webBaseHost.ts`                                            | A browser               | none                    | the hosts signed in to, by address (email sign-in)  |
+| `phoneBaseHost.ts`                                          | The phone app's WebView | the `DeviceKey` plugin  | the hosts the person added (key login)              |
 | `chooseBaseHost.ts`                                         | Picks one of the two    | by the plugin answering |                                                     |
 | `packages/app-shell/src/shared/platform/desktopBaseHost.ts` | Electron and Tauri      | the custody service     | this computer, and the account's servers (Electron) |
 
@@ -78,17 +87,16 @@ not let this computer in leaves the session on this computer, and Settings → D
 
 ## How it Works
 
-Unlike the desktop apps which embed their own AD4M executor, the web app:
+Unlike the desktop apps, which run their own AD4M executor, the web app connects to one that is
+already running. WE's own sign-in screens connect to that host with an email and password.
+The connection they return is what the rest of WE runs over.
 
-1. Connects to the `ad4m-connect` desktop application running on the user's machine
-2. Requests authentication through ad4m-connect
-3. Receives an authenticated AD4M client
-4. Uses this client to connect to the user's AD4M executor
+1. Asks for a host's address (typed, or picked from the hosting index)
+2. Signs in to it with an email and password, or makes an account there
+3. Keeps the session, so a reload resumes it and Sign out ends it on the host and here
+4. Opens one AD4M client on that host
 
-**Note:** Users must have:
-
-- `ad4m-connect` desktop application installed and running
-- AD4M executor running (managed by ad4m-connect)
+**Note:** Users need a host they can reach by its `https://` address.
 
 ## Development
 
@@ -100,9 +108,21 @@ pnpm dev
 
 This will:
 
-1. Start the Vite dev server (default port: 3000)
-2. Open the app in your browser
-3. Enable hot module reloading
+1. Start the Vite dev server at `http://localhost:3000`
+2. Enable hot module reloading
+
+## Testing
+
+```bash
+pnpm test             # unit tests
+pnpm acceptance       # the built page in Chrome, with no executor
+pnpm test:live        # calls, against a real executor
+pnpm test:spaces      # the Coasys app's spaces, against a real executor
+pnpm test:feed-scale  # the Feed of a very large space
+```
+
+What the last three need, and how to run them with their builds, is in
+[`docs/testing/e2e.md`](../../docs/testing/e2e.md).
 
 ## Building
 
@@ -135,7 +155,7 @@ pnpm serve
 - ✅ Auto-updates (just refresh the page)
 - ✅ Native browser APIs (screen sharing works out of the box)
 - ✅ Can embed external apps via iframe (same postMessage pattern)
-- ❌ Requires ad4m-connect desktop app to be installed
+- ❌ Needs a host to sign in to (its address, or one from the hosting index)
 
 ### Electron / Tauri
 
@@ -145,33 +165,20 @@ pnpm serve
 - ❌ Larger download size (includes executor)
 - ❌ Platform-specific builds
 - ❌ Manual updates
-- ❌ Screen sharing requires polyfill (Electron only)
 
 ## Platform Adapter
 
-The web platform adapter uses `ad4m-connect` for authentication:
+The web page signs in to a host with an email and password, in the base app's own sign-in screens. No
+third-party connect screen is drawn:
 
-```typescript
-// src/platform/webAdapter.ts
-import Ad4mConnect from '@coasys/ad4m-connect';
-
-export const webAdapter: PlatformAdapter = {
-  async buildAd4mClient() {
-    const connect = Ad4mConnect({
-      appName: 'WE',
-      appDesc: 'Social media for the new internet',
-      appDomain: 'ad4m.weco.io',
-      appIconPath: 'https://avatars.githubusercontent.com/u/34165012',
-      capabilities: [{ with: { domain: '*', pointers: ['*'] }, can: ['*'] }],
-    });
-
-    return await connect.getAd4mClient();
-  },
-
-  isDesktop: false,
-  platform: 'web',
-};
-```
+- `src/platform/hostedPort.ts` makes the four calls (`user.multiUserEnabled`, `user.create`, `user.login`,
+  `user.logout`) over the host's WebSocket, and `agent.status` to ask whether a kept session still works.
+- `packages/app-shell/src/shared/connect/hostedSignIn.ts` is the flow (address, email, password or new
+  password) and `sessionStore.ts` keeps the one session under one WE-owned key, `we.hosted.session`.
+- `src/platform/hostedConnector.ts` opens one `Ad4mClient` from `@coasys/ad4m` with the kept token and
+  hands the session to the app. A host that does not answer is "Can't reach" with "Try again" and the
+  session is kept. A host that refuses the token ends the session and shows the connection choice.
+- `src/platform/guestConnector.ts` makes a throwaway account for a guest link over the same port.
 
 ## Embedding External Apps
 
@@ -179,11 +186,11 @@ The web launcher can embed external apps via iframe using the same postMessage p
 
 **Advantages in Web:**
 
-- Native `getDisplayMedia()` for screen sharing (no polyfill needed)
+- The browser's own `getDisplayMedia()` for screen sharing
 - Standard browser security model
 - Works with any web-based embedded app
 
-**Note:** The embedded app will receive AD4M credentials the same way as in desktop launchers, but the credentials come from `ad4m-connect` rather than a bundled executor.
+**Note:** The embedded app will receive AD4M credentials the same way as in desktop launchers, but the credentials come from the session the person signed in with on the host rather than a bundled executor.
 
 ## Deployment
 
@@ -196,26 +203,30 @@ pnpm build
 # Upload dist/ to Vercel, Netlify, GitHub Pages, etc.
 ```
 
+The app routes in the browser, so the host must answer every path that is not a file with
+`index.html`. `public/_redirects` does this on Netlify; set the same rule on any other host.
+
 ### Environment Variables
 
-No environment variables required - all configuration is in `src/platform/webAdapter.ts`.
+`WE_NETWORK` (`development`, `staging` or `production`; development when unset) names the network the build belongs to, and with it which of the seed's hosting indexes the app reads (`hostingIndex` in the seed; `packages/app-shell/src/shared/hosting/network.ts`). A production deploy sets `WE_NETWORK=production`. Nothing else is required.
 
 ### CORS Considerations
 
-The app communicates with the AD4M executor via WebSocket. Ensure your AD4M executor allows connections from your web app's domain.
+The app communicates with a host over a WebSocket and, for the hosting index, one `fetch`. Ensure each allows connections from your web app's domain.
 
 ## Troubleshooting
 
-### "ad4m-connect not found"
+### "Can't reach host"
 
-Make sure the user has the `ad4m-connect` desktop application installed and running. Download it from the AD4M releases page.
+The address is right but the host did not answer. Check that the host is up, then choose "Try again". A
+host that answered and turned the session down sends the person back to the connection choice to sign in
+again.
 
 ### Connection Failed
 
-1. Check that `ad4m-connect` desktop app is running
-2. Verify the AD4M executor is running (managed by ad4m-connect)
-3. Check firewall settings allow localhost connections
-4. Ensure ad4m-connect is configured correctly
+1. Check the address starts with `https://` (only a loopback address may use plain `http://`)
+2. Check the host takes email sign-in
+3. Check the host allows connections from this page's domain
 
 ### Build Fails
 
@@ -227,8 +238,8 @@ If the build fails:
 
 ## Related Apps
 
-- `@we/we-electron` - Electron desktop launcher
-- `@we/we-tauri` - Tauri desktop launcher
+- `@we/app-electron`: the Electron desktop app
+- `@we/app-tauri`: the Tauri desktop app, maintained, but not fully tested or offered to users
 
 Both use the same `@we/app-shell` but with different platform adapters.
 

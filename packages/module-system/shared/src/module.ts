@@ -290,6 +290,22 @@ export interface ModulePart {
   /** One sentence on what it shows or does, for the same place. */
   description?: string;
   /**
+   * A control for a layout of somebody's own: a button, a meter, a status, about whatever is on
+   * screen rather than drawn from records. The library lists these together, after everything that
+   * shows what it is in a picture.
+   */
+  control?: true;
+  /**
+   * Still drawn wherever it is already placed, and no longer offered to anybody choosing a part:
+   * another part does its job better.
+   */
+  unlisted?: true;
+  /**
+   * What to draw it with in the library, which is in no space: a value for each input, and the rows
+   * each of its own queries would answer, by the query's name.
+   */
+  example?: { inputs?: Record<string, unknown>; rows?: Record<string, Array<Record<string, unknown>>> };
+  /**
    * Names the part reads that something around it must bind — the row a tile is drawn for, the block
    * a card shows. Keyed by the name the part's own expressions use.
    *
@@ -525,7 +541,10 @@ export interface ModuleEmbed {
 /** Entity types this module owns, declared rather than written against a backend. */
 export interface ModuleEntities {
   manifest: EntityManifest;
-  /** Explicit predicate bindings, keyed `"Entity.property"` — for adopting data written under another name. */
+  /**
+   * Explicit predicate bindings, keyed `"Entity.property"` — for sharing a core word
+   * (`'Poll.question': 'we://title'`), or adopting data written under another name.
+   */
   predicates?: Record<string, string>;
   /**
    * Which dataset these install into. Omit for `'space'`. `'agent'` installs them into the agent's
@@ -541,9 +560,10 @@ export interface ModuleEntities {
  */
 export interface ModuleContributions {
   /**
-   * Durable entity types. Predicates are minted under `we://module/<id>/<property>`, with core
-   * vocabulary reused where the property name matches; the registry refuses anything minted outside
-   * that subtree, because a predicate mistake silently orphans data rather than failing.
+   * Durable entity types. Every property is minted under `we://module/<id>/<property>`, whatever its
+   * name; sharing a core word is explicit, through {@link ModuleEntities.predicates}. Of that map the
+   * registry refuses another module's subtree and unknown schemes. It does not check that a flat
+   * `we://<word>` is a real core predicate, and a wrong one silently orphans data rather than failing.
    */
   entities?: ModuleEntities;
   /**
@@ -614,7 +634,7 @@ export interface ModuleDefinition {
    * imports a framework. Members are private to the module's own chrome unless marked with
    * `deps.state` or `deps.action` — see `store.ts`.
    *
-   * Omit it for a module whose declaration is the whole of it. The notes module is one.
+   * Omit it for a module whose declaration is the whole of it. The graph module is one.
    */
   createStore?: (deps: ModuleStoreDeps) => ModuleStore;
 }
@@ -867,12 +887,6 @@ export interface ModuleStoreDeps {
    * call or none.
    */
   showCallOnScreen?: (recordId: string, datasetUri: string | null) => void;
-  /**
-   * The call record whose own page is on screen, or `null` on any other page. Narrower than
-   * `callOnScreen`, which a canvas or a link also names: this one is true only where the page draws
-   * the call itself, so the call module can keep its floating stage away while the page has it.
-   */
-  callPageOnScreen?: () => string | null;
   /**
    * Go to a call's own page — full page, the call at its centre. For starting, joining or going back
    * to a call. A record and the space it is in; the host owns the address and switches to the space

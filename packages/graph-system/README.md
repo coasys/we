@@ -1,7 +1,7 @@
 # The graph system
 
 A general-purpose graph engine: knowledge maps, schema maps, hierarchies, cluster maps, static
-diagrams — and, later, free-positioned canvases. One engine, configured as data.
+diagrams, and canvases where people place the cards. One engine, configured as data.
 
 ## The idea in one paragraph
 
@@ -14,17 +14,17 @@ source of nodes writes an expander and nothing in the core changes.
 
 ## Packages
 
-| Package               | Role                                                                                                                      | Depends on                   |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `@we/graph-protocol`  | Contracts only — addressing, expanders, layouts, renderers, behaviours, style rules, the JSON spec. Erases at build time. | `@we/query`, for types only  |
-| `@we/graph-core`      | The engine: store, expansion state, viewport, spatial index, styling, behaviours. No framework, no backend.               | protocol                     |
-| `@we/graph-expanders` | First-party expanders and seed sources.                                                                                   | protocol, optimism           |
-| `@we/graph-layouts`   | Force (d3-force), tree, radial, grid, manual.                                                                             | protocol, d3-force           |
-| `@we/graph-solid`     | The Solid adapter — DOM nodes, SVG edges, pointer plumbing.                                                               | core, expanders, layouts     |
-| `@we/module-graph`    | The feature module: placeable fragments and the plugin catalog.                                                           | module-shared, schema-shared |
+| Package               | Role                                                                                                                               | Depends on                   |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `@we/graph-protocol`  | Contracts — addressing, expanders, layouts, renderers, behaviours, style rules, the JSON spec. Little runs: the address functions. | `@we/query`                  |
+| `@we/graph-core`      | The engine: store, expansion state, viewport, spatial index, styling, behaviours. No framework, no backend.                        | protocol                     |
+| `@we/graph-expanders` | First-party expanders and seed sources.                                                                                            | protocol, optimism           |
+| `@we/graph-layouts`   | Force (d3-force), tree, forest, radial, grid, matrix, bands, manual.                                                               | protocol, d3-force           |
+| `@we/graph-solid`     | The Solid adapter — DOM nodes, SVG edges, pointer plumbing.                                                                        | core, expanders, layouts     |
+| `@we/module-graph`    | The feature module: placeable fragments and the plugin catalog.                                                                    | module-shared, schema-shared |
 
-Data reaches the graph through a three-function port the host supplies
-(`query` / `defaultDataset` / `models`), bound in `app-shell`'s `GraphHost`. Nothing in these packages
+Data reaches the graph through a small port the host supplies: `query`, `defaultDataset` and `models`,
+and optionally `watch` and `watchRead`, which keep a read live. It is bound in `app-shell`'s `GraphHost`. Nothing in these packages
 imports a backend.
 
 ## Two layers, deliberately
@@ -98,22 +98,20 @@ difference between "not here yet" and "nothing there", and without it every expa
 
 ## What is deliberately not here
 
-- **Canvases.** The engine supports manual layout and a canvas is the obvious next mode, but a freeform
-  canvas is its own project — undo, marquee, snapping, z-order, text editing on a transformed surface
-  — and it needs durable entities this module does not yet declare.
 - **A dense canvas renderer.** The node-renderer registry and core-owned hit-testing exist so it can
   be added without touching the plugins; nothing needs it yet.
-- **Graph algorithms.** Community detection and centrality are what `MetricRef` points at. They should
-  project the visible graph out to a library on demand rather than being hand-rolled here.
+- **A library of graph algorithms.** A metric is a plugin named by `MetricRef`. The few here are small
+  (`core/src/metrics.ts`, with label propagation for communities); a heavier one should hand the visible
+  graph to a library on demand rather than be written here.
 - **A raw-link expander.** The true triple-level view of a dataset needs a neutral traversal port
   (`links({ source?, predicate?, target? })`) with the backend declaring its own internal predicate
   namespaces, or it will render mostly plumbing.
 
 ## Backward traversal
 
-"What points at this?" is half of what makes a map explorable. WE's relations are one-directional —
-the neutral manifest does not emit `reverseOf` and the query IR walks forward — so the entity expander
-asks for it through the drill-down path with `direction: 'in'`.
+"What points at this?" is half of what makes a map explorable. Some
+relations declare their reverse (`reverseOf` in the manifest), but most do not, so the entity expander
+does not rely on it: it asks through the drill-down path with `direction: 'in'`.
 
 Like every other graph read, it is routed through the query pipeline (`createGraphDataHost` in
 `app-shell`, through `resolveRead`), and both backends answer it natively: AD4M as a target-side

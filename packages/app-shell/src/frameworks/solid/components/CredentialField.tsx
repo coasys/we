@@ -31,11 +31,11 @@ import { MIN_PASSWORD_LENGTH } from '@shared/credential';
 import { Column } from '@we/components/solid';
 import { createEffect, createSignal, onCleanup, onMount, Show } from 'solid-js';
 
-import { credential } from '../credential';
+import { credential as accountCredential, smtpCredential } from '../credential';
 
 export interface CredentialFieldProps {
   /** `unlock` — one field, for signing in (the default). `new` — a password typed twice. */
-  purpose?: 'unlock' | 'new';
+  purpose?: 'unlock' | 'new' | 'hosting-smtp';
   placeholder?: string;
   /** The confirmation field's placeholder, for `new`. */
   confirmPlaceholder?: string;
@@ -73,6 +73,9 @@ const isEnter = (event: Event) =>
   event instanceof CustomEvent && (event.detail as { key?: string } | undefined)?.key === 'Enter';
 
 export default function CredentialField(props: CredentialFieldProps) {
+  // A mounted field keeps its credential domain; changing its purpose must not retarget an entered secret.
+  // eslint-disable-next-line solid/reactivity -- fixed per field mount, just like its secret-containment boundary
+  const credential = props.purpose === 'hosting-smtp' ? smtpCredential : accountCredential;
   let boundary: HTMLDivElement | undefined;
   const [confirmLeft, setConfirmLeft] = createSignal(false);
 

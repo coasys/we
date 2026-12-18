@@ -228,6 +228,8 @@ describe('render.json covers the core', () => {
     '$slot',
     '$part',
     '$panels',
+    '$page',
+    '$viewSlot',
     '$agent',
     '$ref',
   ];

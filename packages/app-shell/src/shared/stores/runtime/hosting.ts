@@ -1,0 +1,763 @@
+/** Local operator hosting flow. Secrets stay in host memory, never in the template bag or storage. */
+import type {
+  HostingAdminPort,
+  HostingHistory,
+  HostingLedgerPort,
+  HostingModel,
+  HostingRate,
+  HostingSnapshot,
+  HostingUser,
+} from '@we/backend-shared';
+import type { ReactivityPort } from '@we/reactivity';
+
+import type { Credential } from '../../credential';
+import {
+  type BetaTerms,
+  HostingIndexClient,
+  type HostSession,
+  isEmailUnverifiedError,
+} from '../../hosting/indexClient';
+import type { PlatformTimers } from '../../platform/port';
+import type { RuntimeStore } from '../RuntimeStore';
+import { summarizeEarnings } from './hostingEarnings';
+import { formatHostingHistory, formatHostingWallet } from './hostingLedgerFormat';
+import {
+  type HostingRateRow,
+  meteredRateRows,
+  parseRatePrice,
+  ratesWith,
+  ratesWithDefaults,
+  unmeteredRates,
+  withUnit,
+} from './hostingRates';
+import { describeTransfer, reviewTransfer, TRANSFER_CONFIRMATION, type TransferReview } from './hostingTransfer';
+
+export type HostingMembers = Pick<
+  RuntimeStore,
+  | 'canManageHosting'
+  | 'hostingReachability'
+  | 'hostingPublicUrlChanged'
+  | 'hostingVerifyReachability'
+  | 'hostingUpdateListingUrl'
+  | 'hostingWizard'
+  | 'hostingError'
+  | 'hostingErrorStep'
+  | 'hostingSnapshot'
+  | 'hostingTerms'
+  | 'hostingAccount'
+  | 'hostingEnabled'
+  | 'hostingSetEnabled'
+  | 'hostingWizardEdit'
+  | 'hostingWizardContinue'
+  | 'hostingFreeAccess'
+  | 'hostingLedger'
+  | 'hostingRawRates'
+  | 'hostingRates'
+  | 'hostingUsers'
+  | 'hostingWallet'
+  | 'hostingHistory'
+  | 'hostingLoad'
+  | 'hostingSignup'
+  | 'hostingLogin'
+  | 'hostingVerify'
+  | 'hostingResend'
+  | 'hostingSignOut'
+  | 'hostingDelete'
+  | 'hostingJoin'
+  | 'hostingSetFreeAccess'
+  | 'hostingSetRate'
+  | 'hostingLoadWallet'
+  | 'hostingSaveSuggestedRates'
+  | 'hostingEarnings'
+  | 'hostingTransferReview'
+  | 'hostingReviewTransfer'
+  | 'hostingCancelTransfer'
+  | 'hostingConfirmTransfer'
+>;
+
+export type HostingWizardStep =
+  'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard';
+
+/** The setup wizard's position and what it currently says, as the template reads it. */
+export interface HostingWizardView {
+  /** Setup wizard position, derived from node + account state and the operator's confirmations. */
+  step: HostingWizardStep;
+  /** Per-step failures and the error of the last action, keyed by the step they belong to. */
+  stepErrors: Partial<Record<HostingWizardStep, string>>;
+  /** A hosting call is in flight. */
+  busy: boolean;
+  /** The one-line progress message of the last action; empty when there is nothing to say. */
+  progress: string;
+  /** Why the node refused to turn hosting on, when the backend could explain it; blocks the switch. */
+  blockReason: string;
+  /** The refusal as the node sent it. */
+  blockDetails: string;
+  /** What the operator can do about the refusal, in the backend's words. */
+  blockRemedy: string;
+}
+
+/** The public address check, as the template reads it. */
+export interface HostingReachabilityView {
+  /** The public URL as typed; written back by `hostingPublicUrlChanged` and `hostingVerifyReachability`. */
+  publicUrl: string;
+  /** Where the check stands, in a sentence; the step's own error surface. */
+  status: string;
+  /** The typed URL is the one that last verified; void when the URL changes. */
+  verified: boolean;
+  /** The verified URL is reachable on a private network only; it must not be published to the index. */
+  private: boolean;
+  /** Where the last reachability check stands: idle, checking, success or failure. */
+  outcome: 'idle' | 'checking' | 'success' | 'failure';
+}
+
+/** The hosting-index account, as the template reads it. */
+export interface HostingAccountView {
+  email: string;
+  stage: 'signed-out' | 'verify' | 'ready';
+}
+
+/** The host-rate editor's view: the metered rows, the saved entries nothing meters, whether some row is unsaved. */
+export interface HostingRatesView {
+  /** One row per operation the node bills, as the backend lists them (`HostingAdminPort.meteredOperations`). */
+  rows: HostingRateRow[];
+  /** Saved rates no billing path reads. */
+  unmetered: HostingRate[];
+  /** Some metered row has no saved rate. */
+  unsaved: boolean;
+}
+
+export const EMAIL_UNVERIFIED_MESSAGE =
+  'The hosting index needs your email verified before this node can join. Enter the code from the email, or send a new one.';
+
+/** Pure wizard derivation, exported for tests. */
+export function deriveWizardStep(s: {
+  enabled: boolean | null;
+  joined: boolean;
+  free: boolean;
+  stage: 'signed-out' | 'verify' | 'ready';
+  modeConfirmed: boolean;
+  pricesConfirmed: boolean;
+  ratesUnsaved: boolean;
+  editing: HostingWizardStep | null;
+  reachabilityVerified?: boolean;
+}): HostingWizardStep {
+  if (s.enabled !== true) return 'off';
+  if (s.editing && s.editing !== 'off' && (s.editing !== 'dashboard' || s.reachabilityVerified)) return s.editing;
+  if (!s.modeConfirmed && !s.joined) return 'mode';
+  if (s.free) return s.reachabilityVerified ? 'dashboard' : 'reachability';
+  if (s.stage === 'verify') return 'verify';
+  if (!s.joined) {
+    if (s.stage === 'signed-out') return 'account';
+    return 'join';
+  }
+  if (!s.pricesConfirmed && s.ratesUnsaved) return 'prices';
+  return s.reachabilityVerified ? 'dashboard' : 'reachability';
+}
+
+export interface HostingDeps {
+  reactivity: ReactivityPort;
+  port: () => HostingAdminPort | undefined;
+  /** Separate UI gate: a web connection never acquires the desktop's operator area. */
+  desktop: boolean;
+  /** The platform's timers, for the reachability probe's time limits. */
+  timers: PlatformTimers;
+  credential?: Credential;
+  index?: HostingIndexClient;
+}
+
+/** What a step that needs the ledger says on a node that has none. */
+export const NO_LEDGER = 'This node cannot charge for hosting: it has no ledger to join. It can still host for free.';
+
+/** The node's ledger, or the reason a paid step cannot run without one. */
+function ledgerOf(port: HostingAdminPort): HostingLedgerPort {
+  if (!port.ledger) throw new Error(NO_LEDGER);
+  return port.ledger;
+}
+
+/** What the ledger is called, the unit it counts in and how an address on it looks, as the hosting screens name them. */
+export interface HostingLedgerNames {
+  currency: string;
+  unit: string;
+  addressHint: string;
+}
+
+export function createHosting(deps: HostingDeps): HostingMembers {
+  const { reactivity: r, credential } = deps;
+  const index = deps.index ?? new HostingIndexClient();
+  const [blockReason, setBlockReason] = r.signal('');
+  const [blockDetails, setBlockDetails] = r.signal('');
+  const [blockRemedy, setBlockRemedy] = r.signal('');
+  const [publicUrl, setPublicUrl] = r.signal('');
+  const [verifiedUrl, setVerifiedUrl] = r.signal('');
+  const [verifiedReach, setVerifiedReach] = r.signal<'' | 'private' | 'public'>('');
+  const [reachabilityStatus, setReachabilityStatus] = r.signal('Not verified.');
+  const [reachabilityOutcome, setReachabilityOutcome] = r.signal<'idle' | 'checking' | 'success' | 'failure'>('idle');
+  const reachabilityVerified = r.memo(() => !!verifiedUrl() && verifiedUrl() === publicUrl());
+  const reachabilityPrivate = r.memo(() => reachabilityVerified() && verifiedReach() === 'private');
+  let probeGeneration = 0;
+  const [busy, setBusy] = r.signal(false);
+  const [error, setError] = r.signal('');
+  const [progress, setProgress] = r.signal('');
+  const [snapshot, setSnapshot] = r.signal<HostingSnapshot | null>(null);
+  const [terms, setTerms] = r.signal<BetaTerms | null>(null);
+  const [email, setEmail] = r.signal('');
+  const [stage, setStage] = r.signal<'signed-out' | 'verify' | 'ready'>('signed-out');
+  const [free, setFree] = r.signal(false);
+  /** Whether `free` reflects the executor: set by a successful read or write, never by the default. */
+  let modeKnown = false;
+  /** The last `models()` failure; only a successful `models()` read clears it. */
+  let modelsError = '';
+  const [rates, setRates] = r.signal<HostingRate[]>([]);
+  const [users, setUsers] = r.signal<HostingUser[]>([]);
+  const [wallet, setWallet] = r.signal('');
+  const [history, setHistory] = r.signal('');
+  const [models, setModels] = r.signal<HostingModel[]>([]);
+  const [rawHistory, setRawHistory] = r.signal<HostingHistory | null>(null);
+  const [transfer, setTransfer] = r.signal<TransferReview | null>(null);
+  /** The ledger's names, or null on a node with none. */
+  const ledgerNames = r.memo((): HostingLedgerNames | null => {
+    const ledger = deps.port()?.ledger;
+    return ledger ? { currency: ledger.currency, unit: ledger.unit, addressHint: ledger.addressHint } : null;
+  });
+  const unit = () => ledgerNames()?.unit ?? '';
+  const currency = () => ledgerNames()?.currency ?? 'the ledger';
+  const rateRows = r.memo(() => meteredRateRows(rates(), deps.port()?.meteredOperations(models()) ?? [], unit()));
+  const [enabled, setEnabled] = r.signal<boolean | null>(null);
+  const [modeConfirmed, setModeConfirmed] = r.signal(false);
+  const [pricesConfirmed, setPricesConfirmed] = r.signal(false);
+  const [editing, setEditing] = r.signal<HostingWizardStep | null>(null);
+  const [loadErrors, setLoadErrors] = r.signal<Partial<Record<HostingWizardStep, string>>>({});
+  const [errorStep, setErrorStep] = r.signal<HostingWizardStep | null>(null);
+  const ratesUnsaved = r.memo(() => rateRows().some((row) => row.saved === null));
+  const wizardStep = r.memo(() =>
+    deriveWizardStep({
+      reachabilityVerified: reachabilityVerified(),
+      enabled: enabled(),
+      joined: snapshot()?.joined === true,
+      free: free(),
+      stage: stage(),
+      modeConfirmed: modeConfirmed(),
+      pricesConfirmed: pricesConfirmed(),
+      ratesUnsaved: ratesUnsaved(),
+      editing: editing(),
+    }),
+  );
+  let session: HostSession | null = null;
+  let generation = 0;
+  let heldPort: HostingAdminPort | undefined;
+  const allowed = r.memo(() => deps.desktop && !!deps.port());
+
+  function signOut(): void {
+    generation++;
+    session = null;
+    credential?.clear();
+    setEmail('');
+    setStage('signed-out');
+    setProgress('');
+  }
+  // Reconnection or leaving the local session discards the index credential and stale node data.
+  r.effect(() => {
+    const port = deps.port();
+    if (port === heldPort) return;
+    heldPort = port;
+    signOut();
+    probeGeneration++;
+    setVerifiedUrl('');
+    setVerifiedReach('');
+    setReachabilityStatus('Not verified.');
+    setReachabilityOutcome('idle');
+    setSnapshot(null);
+    setTerms(null);
+    setFree(false);
+    modeKnown = false;
+    modelsError = '';
+    setRates([]);
+    setUsers([]);
+    setWallet('');
+    setHistory('');
+    setModels([]);
+    setRawHistory(null);
+    setTransfer(null);
+    setEnabled(null);
+    setBlockReason('');
+    setBlockDetails('');
+    setBlockRemedy('');
+    setModeConfirmed(false);
+    setPricesConfirmed(false);
+    setEditing(null);
+    setError('');
+    setErrorStep(null);
+    setLoadErrors({});
+  });
+  r.onCleanup(() => {
+    generation++;
+    session = null;
+    credential?.clear();
+  });
+
+  async function run(
+    label: string,
+    fn: (port: HostingAdminPort, current: () => boolean) => Promise<void>,
+  ): Promise<void> {
+    if (r.untrack(busy) || !allowed()) return;
+    const port = deps.port();
+    if (!port) return;
+    const epoch = generation;
+    const current = () => epoch === generation && deps.port() === port && allowed();
+    const step = r.untrack(wizardStep);
+    setBusy(true);
+    setError('');
+    setErrorStep(null);
+    setProgress(label);
+    try {
+      await fn(port, current);
+      if (current() && label !== 'Reading this node…') {
+        const next = { ...r.untrack(loadErrors) };
+        delete next[step];
+        // A rate save does not re-read the model inventory; keep its failure visible.
+        if (step === 'prices' && modelsError) next.prices = modelsError;
+        setLoadErrors(next);
+      }
+    } catch (e) {
+      if (current()) {
+        const refusal = port.explainRefusal?.(e) ?? null;
+        if (refusal) {
+          setBlockReason(refusal.reason);
+          setBlockRemedy(refusal.remedy);
+          setBlockDetails(e instanceof Error ? e.message : String(e));
+          setError(refusal.reason);
+          setErrorStep('off');
+        } else if (isEmailUnverifiedError(e)) {
+          // The index is the authority: drop back to the verify step with a friendly message.
+          setStage('verify');
+          setEditing(null);
+          setError(EMAIL_UNVERIFIED_MESSAGE);
+          setErrorStep('verify');
+        } else {
+          setError(e instanceof Error ? e.message : String(e));
+          setErrorStep(step);
+        }
+        setProgress('');
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  function account(): HostSession {
+    if (!session) throw new Error('Sign in to the hosting index first.');
+    return session;
+  }
+  async function refreshAccount(s: HostSession, current: () => boolean): Promise<void> {
+    const status = await index.status(s);
+    if (current()) setStage(status.emailVerified === true ? 'ready' : 'verify');
+  }
+  /** The dashboard's own reads: the wallet and its history, as the template's wallet card shows them. */
+  async function readWallet(ledger: NonNullable<HostingAdminPort['ledger']>, current: () => boolean): Promise<void> {
+    const results = await Promise.allSettled([ledger.wallet(), ledger.history()]);
+    if (!current()) return;
+    if (results[0].status === 'fulfilled') setWallet(formatHostingWallet(results[0].value, ledger.unit));
+    if (results[1].status === 'fulfilled') {
+      setRawHistory(results[1].value);
+      setHistory(formatHostingHistory(results[1].value, ledger.unit));
+    }
+    const failure = results.find((result) => result.status === 'rejected');
+    if (failure?.status === 'rejected') throw failure.reason;
+  }
+  async function load(): Promise<void> {
+    await run('Reading this node…', async (port, current) => {
+      // Independent reads: an unjoined wallet must not hide host rates or the signup form.
+      const account = session;
+      const ledger = port.ledger ?? null;
+      const answers = await Promise.allSettled([
+        // A node with no ledger hosts for free only: nothing to read of a wallet.
+        ledger ? ledger.snapshot() : Promise.resolve(null),
+        port.freeAccess(),
+        port.rates(),
+        port.users(),
+        index.terms(),
+        port.models(),
+        port.hostingEnabled(),
+        // Re-read the index account too, so a failed status read can be retried without a new code.
+        account ? refreshAccount(account, current) : Promise.resolve(),
+      ]);
+      if (!current()) return;
+      if (answers[0].status === 'fulfilled') setSnapshot(answers[0].value);
+      if (answers[1].status === 'fulfilled') {
+        setFree(answers[1].value);
+        modeKnown = true;
+      }
+      if (answers[2].status === 'fulfilled') setRates(answers[2].value);
+      if (answers[3].status === 'fulfilled') {
+        setUsers(answers[3].value);
+        // A hosted user's payout address may have changed since the review.
+        setTransfer(null);
+      }
+      if (answers[4].status === 'fulfilled') setTerms(answers[4].value);
+      else setTerms(null); // Cannot accept stale terms after a failed reload.
+      if (answers[5].status === 'fulfilled') {
+        setModels(answers[5].value);
+        modelsError = '';
+      } else {
+        const reason: unknown = answers[5].reason;
+        modelsError = reason instanceof Error ? reason.message : String(reason);
+      }
+      if (answers[6].status === 'fulfilled') setEnabled(answers[6].value);
+      const failures: Partial<Record<HostingWizardStep, string>> = {};
+      const steps: HostingWizardStep[] = ['join', 'mode', 'prices', 'dashboard', 'account', 'prices', 'off', 'verify'];
+      answers.forEach((answer, i) => {
+        if (answer.status !== 'rejected') return;
+        const step = steps[i];
+        const message = answer.reason instanceof Error ? answer.reason.message : String(answer.reason);
+        failures[step] = [failures[step], message].filter(Boolean).join('\n');
+      });
+      // The dashboard's wallet and history read on entry with the rest, once the node has joined the
+      // ledger network — an unjoined ledger has no wallet to read, and a failed snapshot read leaves
+      // the last known answer for whether there is one.
+      const joined =
+        answers[0].status === 'fulfilled' ? answers[0].value?.joined === true : r.untrack(snapshot)?.joined === true;
+      if (ledger && joined) {
+        try {
+          await readWallet(ledger, current);
+        } catch (e) {
+          if (current()) {
+            const message = e instanceof Error ? e.message : String(e);
+            failures.dashboard = [failures.dashboard, message].filter(Boolean).join('\n');
+          }
+        }
+      }
+      if (!current()) return;
+      setLoadErrors(failures);
+      // Retain the single-error API for existing template consumers; the wizard uses step-local errors.
+      setError(Object.values(failures).join('\n'));
+      setErrorStep(null);
+      setProgress('');
+    });
+  }
+  async function authenticate(kind: 'signup' | 'login', rawEmail: string, accepted = false): Promise<void> {
+    await run(kind === 'signup' ? 'Creating index account…' : 'Signing in…', async (_, current) => {
+      const address = rawEmail.trim();
+      if (!address || !credential?.entered()) throw new Error('Enter your email and password.');
+      const shownTerms = terms();
+      if (kind === 'signup' && (!accepted || !shownTerms)) throw new Error('Read and accept the beta terms first.');
+      // Forget the submitted password before awaiting: the shared credential may hold newer input
+      // by the time this request settles, and that must not be cleared.
+      const password = credential.read();
+      credential.clear();
+      const s =
+        kind === 'signup' ? await index.signup(address, password, shownTerms!) : await index.login(address, password);
+      if (!current()) return;
+      session = s;
+      setEmail(s.email);
+      setStage('verify');
+      await refreshAccount(s, current);
+      if (current())
+        setProgress(stage() === 'ready' ? 'Index account ready.' : 'Check your email for the verification code.');
+    });
+  }
+  const stepErrors = r.memo(() => {
+    const step = errorStep();
+    return step && error() ? { ...loadErrors(), [step]: error() } : loadErrors();
+  });
+  return {
+    canManageHosting: allowed,
+    hostingReachability: r.memo((): HostingReachabilityView => ({
+      publicUrl: publicUrl(),
+      status: reachabilityStatus(),
+      verified: reachabilityVerified(),
+      private: reachabilityPrivate(),
+      outcome: reachabilityOutcome(),
+    })),
+    hostingPublicUrlChanged: (input) => {
+      if (input === publicUrl()) return;
+      probeGeneration++;
+      setPublicUrl(input);
+      setVerifiedUrl('');
+      setVerifiedReach('');
+      setReachabilityStatus('URL changed. Verify HTTPS and WSS again.');
+      setReachabilityOutcome('idle');
+      // The verified claim is void with the old address; do not leave it on the step.
+      setProgress('');
+    },
+    hostingVerifyReachability: (input) =>
+      run('Checking public HTTPS and WSS…', async (port, current) => {
+        setEditing('reachability');
+        setPublicUrl(input);
+        setVerifiedUrl('');
+        setVerifiedReach('');
+        setReachabilityStatus('Checking HTTPS and WSS…');
+        setReachabilityOutcome('checking');
+        const attempt = ++probeGeneration;
+        try {
+          const result = await port.checkReachable(input, { timers: deps.timers });
+          if (!current() || attempt !== probeGeneration || publicUrl() !== input) return;
+          setVerifiedUrl(input);
+          setVerifiedReach(result.reach);
+          setReachabilityOutcome('success');
+          setReachabilityStatus(
+            result.reach === 'private'
+              ? `Verified on this private network only: ${result.https}. People outside this network cannot connect.`
+              : `Verified HTTPS and WSS from this browser: ${result.https}. Also test from another network.`,
+          );
+          setProgress('Connectivity verified. Continue to your dashboard.');
+        } catch (error) {
+          // The status line is this step's error surface: reporting it through hostingError too
+          // would draw the same failure twice, once under the button and once at the card's foot.
+          if (current() && attempt === probeGeneration) {
+            setReachabilityOutcome('failure');
+            setReachabilityStatus(error instanceof Error ? error.message : String(error));
+            setProgress('');
+          }
+        }
+      }),
+    hostingUpdateListingUrl: (name, description = '', location = '') =>
+      run('Updating index profile URL…', async (port, current) => {
+        if (!reachabilityVerified()) throw new Error('Verify the current public URL first.');
+        if (reachabilityPrivate())
+          throw new Error('This address is only reachable on a private network. The index lists public hosts only.');
+        if (stage() !== 'ready') throw new Error('Sign in to a verified index account first.');
+        const profile =
+          name === undefined
+            ? undefined
+            : {
+                name,
+                description,
+                location,
+              };
+        await index.updateUrl(account(), port.publicEndpoint(publicUrl()), profile);
+        if (current())
+          setProgress(
+            'Public index profile saved. Verify the directory entry before inviting users. This does not certify routing.',
+          );
+      }),
+    hostingError: error,
+    hostingSnapshot: snapshot,
+    hostingTerms: r.memo(() => terms()?.text ?? ''),
+    hostingAccount: r.memo((): HostingAccountView => ({ email: email(), stage: stage() })),
+    hostingEnabled: enabled,
+    hostingSetEnabled: (on) =>
+      run(on ? 'Turning hosting on…' : 'Turning hosting off…', async (port, current) => {
+        if (on && blockReason()) throw new Error(blockDetails());
+        const previous = r.untrack(enabled);
+        // we-switch changes its own checked property before dispatching. Mirror that optimistic
+        // value so the authoritative read (including rollback) causes a real reactive DOM write.
+        setEnabled(on);
+        let failure: unknown;
+        try {
+          await port.setHostingEnabled(on);
+        } catch (e) {
+          failure = e;
+        }
+        // An acknowledged write is the best knowledge when the read-back fails; a refused one is not.
+        let actual: boolean | null = failure ? previous : on;
+        try {
+          actual = await port.hostingEnabled();
+        } catch (e) {
+          failure ??= e;
+        }
+        if (!current()) return;
+        setEnabled(actual);
+        if (failure)
+          throw failure instanceof Error
+            ? failure
+            : new Error(typeof failure === 'string' ? failure : 'The executor could not confirm the hosting setting.');
+        setEditing(null);
+        setProgress(actual ? 'Hosting is on.' : 'Hosting is off.');
+      }),
+    hostingWizard: r.memo((): HostingWizardView => ({
+      step: wizardStep(),
+      stepErrors: stepErrors(),
+      busy: busy(),
+      progress: progress(),
+      blockReason: blockReason(),
+      blockDetails: blockDetails(),
+      blockRemedy: blockRemedy(),
+    })),
+    hostingWizardEdit: (step) => {
+      if (r.untrack(enabled) !== true || step === 'off') return;
+      setEditing(step === 'dashboard' ? null : step);
+      setError('');
+      setErrorStep(null);
+    },
+    hostingWizardContinue: () => {
+      const step = r.untrack(wizardStep);
+      if (step === 'reachability' && !reachabilityVerified()) return;
+      if (step === 'mode') {
+        if (!modeKnown) {
+          setError('Could not read the current hosting mode. Choose Free or Paid to set it explicitly.');
+          setErrorStep('mode');
+          return;
+        }
+        setModeConfirmed(true);
+      }
+      if (step === 'prices') setPricesConfirmed(true);
+      setEditing(null);
+    },
+    hostingErrorStep: errorStep,
+    hostingFreeAccess: free,
+    hostingLedger: ledgerNames,
+    // The raw saved table; templates edit through hostingRates.rows and write with hostingSetRate.
+    hostingRawRates: rates,
+    hostingRates: r.memo((): HostingRatesView => ({
+      rows: rateRows(),
+      unmetered: unmeteredRates(rates(), rateRows()),
+      unsaved: ratesUnsaved(),
+    })),
+    hostingUsers: users,
+    hostingWallet: wallet,
+    hostingHistory: history,
+    hostingLoad: load,
+    hostingSignup: (address, accepted) => authenticate('signup', address, accepted),
+    hostingLogin: (address) => authenticate('login', address),
+    hostingSignOut: signOut,
+    hostingVerify: (code) =>
+      run('Verifying email…', async (_, current) => {
+        const s = account();
+        if (!code.trim()) throw new Error('Enter the verification code.');
+        await index.verify(s, code);
+        if (!current()) return;
+        await refreshAccount(s, current);
+        if (current() && stage() === 'ready') setEditing(null);
+        if (current())
+          setProgress(
+            stage() === 'ready'
+              ? `Email verified. You can now join ${currency()}.`
+              : 'The index has not confirmed verification yet. Check the code or send a new one.',
+          );
+      }),
+    hostingResend: () =>
+      run('Sending a new code…', async (_, current) => {
+        await index.resend(account());
+        if (current()) setProgress('Verification email sent.');
+      }),
+    hostingDelete: (confirmation) =>
+      run('Deleting index account…', async (_, current) => {
+        if (confirmation !== 'DELETE') throw new Error('Type DELETE to remove your hosting-index account.');
+        await index.delete(account());
+        if (current()) {
+          signOut();
+          setProgress('Index account deleted. Local wallet and history were not changed.');
+        }
+      }),
+    hostingJoin: (confirmation = '') =>
+      run('Asking the index for an invitation…', async (port, current) => {
+        if (stage() !== 'ready') throw new Error('Verify your index email first.');
+        if (confirmation && confirmation !== 'REPLACE')
+          throw new Error('Type REPLACE to replace the installed network.');
+        const s = account();
+        const ledger = ledgerOf(port);
+        const key = await ledger.agentKey();
+        if (!current()) return;
+        if (!key) throw new Error('This node did not return its key on the ledger.');
+        const provision = await index.requestProof(s, key);
+        if (!current()) return;
+        setProgress(`Installing ${currency()}…`);
+        await ledger.join(provision, confirmation === 'REPLACE');
+        if (!current()) return;
+        const next = await ledger.snapshot();
+        if (current()) setSnapshot(next);
+        // A still-installing node may have no wallet to read yet; the card keeps what it had.
+        if (current()) {
+          try {
+            await readWallet(ledger, current);
+          } catch {
+            // The wallet card answers on the next load.
+          }
+        }
+        if (current())
+          setProgress('Join accepted. Installation continues on the node. Reopen Settings to check its status.');
+      }),
+    hostingSetFreeAccess: (enabled) =>
+      run('Saving free access…', async (port, current) => {
+        await port.setFreeAccess(enabled);
+        if (current()) {
+          setFree(enabled);
+          modeKnown = true;
+          setModeConfirmed(true);
+          setEditing(null);
+          // Progress must name the mode just chosen; the other mode's text never survives a switch.
+          setProgress(enabled ? 'Free access saved.' : 'Paid mode saved.');
+        }
+      }),
+    hostingSaveSuggestedRates: () =>
+      run('Saving suggested rates…', async (port, current) => {
+        // setRates replaces the whole table: build it only from a fresh, successful read.
+        const persisted = await port.rates();
+        if (!current()) return;
+        setRates(persisted);
+        await port.setRates(ratesWithDefaults(persisted, rateRows()));
+        const saved = await port.rates();
+        if (current()) {
+          setRates(saved);
+          setProgress('Suggested rates saved.');
+        }
+      }),
+    hostingSetRate: (key, price) =>
+      run('Saving rate…', async (port, current) => {
+        if (!key) throw new Error('Choose an operation to price.');
+        const amount = parseRatePrice(price);
+        if (typeof amount === 'string') throw new Error(amount);
+        const persisted = await port.rates();
+        if (!current()) return;
+        setRates(persisted);
+        await port.setRates(ratesWith(persisted, rateRows(), key, amount));
+        const saved = await port.rates();
+        if (current()) {
+          setRates(saved);
+          setProgress('Rate saved.');
+        }
+      }),
+    hostingLoadWallet: () =>
+      run('Reading wallet…', async (port, current) => {
+        await readWallet(ledgerOf(port), current);
+        if (current()) setProgress('Wallet refreshed.');
+      }),
+    hostingEarnings: r.memo(() => {
+      const page = rawHistory();
+      return page ? summarizeEarnings(page, users(), unit()) : null;
+    }),
+    hostingTransferReview: r.memo(() => {
+      const t = transfer();
+      return t ? describeTransfer(t, unit()) : '';
+    }),
+    hostingReviewTransfer: (recipient, amount) =>
+      run('Checking transfer…', (port, current) => {
+        // A refused replacement must not leave the previous review confirmable.
+        setTransfer(null);
+        // Local check only; a throw here lands in run's catch like any other refusal.
+        const review = reviewTransfer(recipient, amount, users(), ledgerOf(port));
+        if (typeof review === 'string') throw new Error(review);
+        if (current()) {
+          setTransfer(review);
+          setProgress(`Type ${TRANSFER_CONFIRMATION} to confirm the transfer.`);
+        }
+        return Promise.resolve();
+      }),
+    hostingCancelTransfer: () => {
+      setTransfer(null);
+      setProgress('');
+    },
+    hostingConfirmTransfer: (confirmation) =>
+      run('Sending…', async (port, current) => {
+        const review = transfer();
+        if (!review) throw new Error('Review the transfer first.');
+        if (confirmation !== TRANSFER_CONFIRMATION)
+          throw new Error(`Type ${TRANSFER_CONFIRMATION} to send ${withUnit(review.amount, unit())}.`);
+        // One send per review: a second click cannot repeat it.
+        setTransfer(null);
+        const proposal = await ledgerOf(port).send(review.recipient, review.amount);
+        if (current()) {
+          // The card shows what the wallet answers now. Nothing refreshes it when the proposal
+          // completes, so the message below says to reopen Settings.
+          try {
+            await readWallet(ledgerOf(port), current);
+          } catch {
+            // The wallet card answers on the next load.
+          }
+        }
+        if (current())
+          setProgress(
+            `Transfer proposed (${proposal}). It completes when the recipient's node accepts it. Reopen Settings after that to see your new balance.`,
+          );
+      }),
+  };
+}

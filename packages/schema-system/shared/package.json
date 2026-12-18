@@ -33,6 +33,7 @@
     "@we/backend-shared": "workspace:*",
     "@we/expressions": "workspace:*",
     "@we/design-utils": "workspace:*",
+    "@we/query": "workspace:*",
     "@we/reactivity": "workspace:*",
     "@we/themes": "workspace:*",
     "@we/tokens": "workspace:*",

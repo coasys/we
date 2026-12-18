@@ -15,6 +15,7 @@
     "check:source-consumers": "node scripts/check-source-consumers.mjs",
     "check:we-props": "node scripts/check-we-props.mjs",
     "check:neutral-stores": "node scripts/check-neutral-stores.mjs",
+    "check:docs": "node scripts/check-docs.mjs",
     "validate:schemas": "pnpm --filter @we/schema-shared validate",
     "audit:roles": "pnpm --filter @we/schema-shared role-audit",
     "audit:surfaces": "pnpm --filter @we/schema-shared surface-audit",
@@ -64,8 +65,7 @@
   },
   "pnpm": {
     "overrides": {
-      "@coasys/ad4m": "0.13.1-staging.29",
-      "@coasys/ad4m-connect": "0.13.1-staging.29",
+      "@coasys/ad4m": "0.13.1-staging.30",
       "prettier": "3.9.10",
       "@xmldom/xmldom": ">=0.9.12",
       "plist": "^3.1.1",

@@ -130,6 +130,62 @@ it, a workaround is fine — but name it, in the PR description or an issue, wit
 belongs, so it is resolved rather than walked around again.
 `;
 
+/** What a reviewer checks in every pull request, beside how one is described and merged (`docs/contributing/pull-requests.md`). */
+export const reviewRules = `
+### Review rules
+
+Reviewers apply these to every PR, beside \`docs/contributing/pull-requests.md\`. Check a change against
+them before you push.
+
+**Keep \`mental-models/\` true in the same PR.** \`mental-models/\` describes how this code works, one
+concept per page, from WE down to links into the code. A change to how the system works (a
+component, a flow, who decides what, where a rule lives, what a term means) updates the page that
+owns that concept in the same PR. A change to internals that no page describes updates nothing.
+Follow \`mental-models/CONVENTIONS.md\` and keep the update small: change only the sentences the code
+makes untrue, at the level the change lives; a new concept gets its own page under the right parent
+and one line in the parent's Parts list, and a removed concept loses both. State the code as it is
+after the PR: no plans, defects, PR numbers or history. Use the terms in
+\`mental-models/GLOSSARY.md\`, and add a term there when a page needs a new WE term. Before you push,
+check that every relative link in the changed pages resolves.
+
+**A fix ships the test that fails without it.** Each fix adds a test that fails on the old code and
+passes on the new code. Run it against the old code to make sure, and say so in the test plan.
+
+**A fake behaves as the real dependency.** A fake refuses, orders and limits as the real dependency
+does, and throws the same error shapes. A test that passes only because of its fake proves nothing.
+The test goes through the path the product uses, not a payload assembled by hand.
+
+**A late result does not replace newer state.** Before an async result writes, check that its space,
+call, request or session is still the current one; if not, discard it. An earlier failure must not
+undo a later choice.
+
+**A failed read is not an empty answer.** Keep the error apart from "none". Do not mark the data
+loaded, and do not keep the failure as a permanent miss: the next attempt tries again.
+
+**Each exit path releases what the start acquired.** When a start fails, times out, is disposed or is
+left, close the clients, stop the streams and timers, remove the subscriptions and delete the
+temporary files. Use \`finally\` or the dispose hook, not only the success path.
+
+**A comment states what the code does now.** When behaviour changes, change the docblock or comment
+in the same commit. A comment never claims a guard, a platform or a guarantee the code does not have.
+
+**Decide on a stable key or shape.** Do not branch on display text, on the text of an error message,
+or on \`instanceof\` of an error class from another package: a label can change, and a bundled SDK has
+its own copy of each class. Read a key or the error's shape (as \`rpcStatus\` does).
+
+**Generate the generated files again after a merge.** Merge the hand-written sources, then run the
+generators; do not keep either side's generated file. A second generation gives no diff.
+
+**The PR description matches the last version of the change.** When the change moves on, update the
+description. State each change in behaviour, each limit and each reset of stored data, so that a
+reviewer does not have to find it in the diff.
+
+**A UI change shows before and after.** A PR that changes UI has a \`### Screenshots\` section with
+each changed surface before and after. Check each changed surface at a 390 px width too: the controls
+stay on the screen and no label clips. Give each icon-only button, switch and custom trigger an
+accessible name through its \`label\` prop, so a test finds it by role and name.
+`;
+
 export const executor = `
 ### The executor must match the pin (CRITICAL)
 
@@ -214,13 +270,13 @@ strings target/release/ad4m-executor | grep "your log string"
 
 **After modifying \`@coasys/ad4m\` TypeScript (e.g. \`core/src/model/Ad4mModel.ts\`):**
 
-The root \`package.json\`'s pnpm \`overrides\` pin \`@coasys/ad4m\` and \`@coasys/ad4m-connect\` to one
+The root \`package.json\`'s pnpm \`overrides\` pin \`@coasys/ad4m\` to one
 **ad4m commit** — on \`dev\` and feature branches its pkg.pr.new snapshot
 (\`https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@<full sha>\`), on \`main\` a published npm version — and
 every WE build installs exactly that. Workspace packages declare \`"*"\`; never write a version into
 one. \`scripts/ad4m-pin.mjs\` is the one reader of the pin (\`--commit\` prints the ad4m commit), and
 \`pnpm bump:ad4m\` the one writer: \`dev\`, a sha, \`'#<N>'\` for an ad4m PR's head, or a version. It also
-writes each snapshot's integrity into the lockfile, which pnpm does not do for a URL, so move the pin
+writes the snapshot's integrity into the lockfile, which pnpm does not do for a URL, so move the pin
 with it rather than by hand.
 
 So a local \`cd ad4m/core && pnpm run build\` does NOT get picked up by WE — changes to \`@coasys/ad4m\`
@@ -255,8 +311,8 @@ participant with real moving video joins the stage, which re-solves on the click
 *tile* layer, so the mesh and presence are untouched and this says nothing about signalling — it is
 a layout harness. What it does exercise is everything downstream of "there are N participants": the
 tiling solve, the spotlight's choice of axis, fit-to-content at each arrangement, the mute badge and
-the avatar fallback. The count persists in \`localStorage\` so it survives a reload, and is on screen
-so it cannot be silently left on. See \`module-system/call/src/devPeers.ts\`.
+the avatar fallback. The count is kept in memory, so a reload resets it (as does the call ending), and
+it is on screen so it cannot be silently left on. See \`module-system/call/src/devPeers.ts\`.
 
 Worth copying the shape when another module has the same problem. Two things make it safe and
 usable: the whole path is behind \`import.meta.env.DEV\`, spread conditionally into the module's
@@ -302,7 +358,7 @@ symptoms worth recognising, all of which have happened here:
 To find what is stale rather than guessing:
 
 \`\`\`sh
-for d in $(find packages -name dist -maxdepth 3 -type d | grep -v node_modules); do
+for d in $(find packages -name dist -maxdepth 4 -type d | grep -v node_modules); do
   p=$(dirname $d)
   [ -f "$d/index.js" ] && [ -n "$(find $p/src -newer $d/index.js -name '*.ts*' 2>/dev/null | head -1)" ] && echo "STALE: $p"
 done
@@ -316,15 +372,15 @@ export named X" for something that plainly is exported is the tell.
 export const schemaValidation = `
 ### Running Schema Validation (no build needed)
 
-During codebase work, use the \`pnpm validate\` script in \`schema-system/shared\` — it runs
-the validator directly from TypeScript source via \`tsx\`, so no build step is required:
+During codebase work, run this from the repository root, as CI does. It runs the validator directly
+from TypeScript source via \`tsx\`, so no build step is required:
 
 \`\`\`sh
-pnpm --filter @we/schema-shared validate
+pnpm validate:schemas
 \`\`\`
 
 This validates every \`.schema.ts\` under \`packages/app-shell/src/shared/schemas/\`,
-\`packages/templates/\` (shell, default, views and showcase) and \`packages/module-system/\`. Route and
+\`packages/templates/\` and \`packages/module-system/\`, and the bundles in \`bundles/\`. Route and
 section files that are not named \`.schema.ts\` are still covered, because the template that composes
 them is — the walk descends into whatever a validated schema imports.
 
@@ -438,8 +494,7 @@ That is the whole reason for the split: the accretion pressure that produced for
 lands where a docblock and a registry entry absorb it.
 
 **Common mistake:** rebuilding a library function out of operators. \`count(filter(arr, { id: val })) > 0\`
-is \`val in arr\` — hmm, no: it is \`arr.exists(x, x.id == val)\`; \`val in arr\` tests the values
-themselves. Read the library table in the schema reference before composing.
+is \`arr.exists(x, x.id == val)\`; \`val in arr\` tests the values themselves. Read the library table in the schema reference before composing.
 
 **Common mistake:** \`count(local.items) > 0\` as a \`$if\` condition. Conditions use truthiness; \`0\`
 is falsy, so \`count(local.items)\` alone is the condition. Keep the comparison where a prop wants a
@@ -458,7 +513,7 @@ export const packageConventions = `
 Each package may have a \`CONVENTIONS.md\` at its root with package-specific rules.
 Always read \`CONVENTIONS.md\` before creating or modifying files in that package.
 
-Key packages with conventions files:
+\`docs/contributing/surfaces.md\` links every conventions file. The ones most often needed:
 - \`packages/design-system/2-themes/THEME_AUTHORING.md\` — **read this before writing or editing a
   theme.** A theme is an object of numbers, not a stylesheet: polarity plus a lightness range, hues
   as OKLCH angles (blue is 263, not 220), saturation as a fraction of what the hue can hold, and
@@ -485,7 +540,7 @@ const space = await Space.create(perspective, {
   uuid: crypto.randomUUID(),
   name: 'My Space',
   description: 'A description',
-  visibility: 'public',
+  discovery: 'listed',
 });
 \`\`\`
 
@@ -521,12 +576,12 @@ await space.delete();
 
 **HasMany relations**
 \`\`\`ts
-await space.addLocations(locationBlock);     // add<RelationName>(instance)
-const locs = await space.getLocations();     // get<RelationName>()
-await space.removeLocations(locationBlock);  // remove<RelationName>(instance)
+await space.addTaskStates(taskState);        // add<RelationName>(instance or id)
+await space.removeTaskStates(taskState);     // remove<RelationName>(instance or id)
+await space.setTaskStates([first, second]);  // set<RelationName>(list) — replaces the whole relation
 \`\`\`
 
-Accessor names derive from the \`@HasMany\` property name: e.g. \`locations\` → \`addLocations\` / \`getLocations\` / \`removeLocations\`.
+Accessor names derive from the to-many relation's name in the manifest, for the relations its \`methodRelations\` lists: e.g. \`taskStates\` → \`addTaskStates\` / \`removeTaskStates\` / \`setTaskStates\`. There is no \`get\` accessor: the property holds the ids, and \`include\` (below) loads the records.
 
 **Anti-pattern — do not use:**
 \`\`\`ts
@@ -544,7 +599,7 @@ const space = await Space.create(perspective, { uuid: crypto.randomUUID(), name:
 
 ### Include / Projection Patterns
 
-Relations declared with \`@HasMany\` or \`@HasOne\` can be eagerly loaded or counted
+Relations declared in an entity's manifest can be eagerly loaded or counted
 in the same query using the \`include\` option on \`findAll\` / \`findOne\`.
 
 **Eager-load a relation (full instances)**
@@ -596,7 +651,7 @@ include: {
     from: 'signals',
     where: {
       signalTypeId: { $: "find(local.signalTypes, { slug: 'like' }).id" },
-      author: { $: 'me.did' },
+      author: { $: 'identity.ownDids' },
     },
     limit: 1,
   },
@@ -671,11 +726,9 @@ What the SDK and executor do around a subscription, so a watch can rely on it:
 
 ### Reading and registering shapes from \`@we/backend-ad4m\`
 
-Where the browser signs in through AD4M Connect, the \`PerspectiveProxy\` the app holds comes from the SDK
-copy bundled inside \`@coasys/ad4m-connect\`, not from the \`@coasys/ad4m\` this repo pins: an SDK fix
-reaches that path only when ad4m-connect republishes, so measure performance work there against that
-copy. The desktop's local executor and the phone's key login open an \`Ad4mClient\` from the pinned
-\`@coasys/ad4m\` themselves.
+Every path opens its \`Ad4mClient\` from the one \`@coasys/ad4m\` this repo pins: the browser's sign-in to a
+host by address (\`apps/we-web/src/platform/hostedConnector.ts\`), the desktop's local executor and the
+phone's key login. No copy of the SDK is bundled inside another package.
 
 The executor holds a shape registry per perspective. Read it with \`perspective.shapes(names?)\`: one
 call, one record per registered class (\`name\` is the local name of the target class, sorted by
@@ -732,7 +785,7 @@ The \`on:eventname\` syntax is Solid's escape hatch for adding a direct \`addEve
   <we-text>{opt.label}</we-text>
 </we-menu-item>
 
-// ❌ Wrong — 'on:click' is not in the generated type (TypeScript error)
+// ❌ Wrong — a press is not a choice: \`select\` is the item's own event, and it also fires from the keyboard
 <we-menu-item value={opt.value} on:click={() => handleSelect(opt)}>
 
 // ❌ Unreliable — onClick uses Solid delegation which may not reach elements

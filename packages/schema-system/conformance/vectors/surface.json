@@ -126,6 +126,40 @@
       "group": "session",
       "kind": "state"
     },
+    "sessionStore.creditGate": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "sessionStore.topUp": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "sessionStore.dismissCreditGate": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "sessionStore.hosted": {
+      "group": "session",
+      "kind": "state"
+    },
+    "sessionStore.billing": {
+      "group": "session",
+      "kind": "state"
+    },
+    "sessionStore.addCredits": {
+      "group": "session",
+      "kind": "action"
+    },
+    "sessionStore.changeHost": {
+      "group": "session",
+      "kind": "action"
+    },
+    "sessionStore.whenCreditsAllow": {
+      "wiring": true
+    },
+    "sessionStore.creditRefusal": {
+      "wiring": true
+    },
     "sessionStore.identityCapabilities": {
       "group": "session",
       "kind": "state"
@@ -199,9 +233,6 @@
       "wiring": true
     },
     "sessionStore.serverUrl": {
-      "wiring": true
-    },
-    "sessionStore.client": {
       "wiring": true
     },
     "sessionStore.agentSession": {
@@ -299,6 +330,187 @@
     },
     "accountStore.syncDisplay": {
       "wiring": true
+    },
+    "runtimeStore.canManageHosting": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingEnabled": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingWizard": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingSetEnabled": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingWizardContinue": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingWizardEdit": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingServer": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingServerSet": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingChooseServerFile": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingSaveServerSettings": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingRestartServer": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingCopyAgentInstructions": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingAgentInstructionsCopied": {
+      "wiring": true
+    },
+    "runtimeStore.hostingReachability": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingPublicUrlChanged": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingVerifyReachability": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingUpdateListingUrl": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingError": {
+      "wiring": true
+    },
+    "runtimeStore.hostingErrorStep": {
+      "wiring": true
+    },
+    "runtimeStore.hostingSnapshot": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingTerms": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingAccount": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingFreeAccess": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingLedger": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingRates": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingRawRates": {
+      "wiring": true
+    },
+    "runtimeStore.hostingUsers": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingWallet": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingHistory": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingSignup": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingLogin": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingVerify": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingResend": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingSignOut": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingSetFreeAccess": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingSetRate": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingLoadWallet": {
+      "wiring": true
+    },
+    "runtimeStore.hostingLoad": {
+      "wiring": true
+    },
+    "runtimeStore.hostingDelete": {
+      "group": "chrome-only",
+      "kind": "action",
+      "destructive": true
+    },
+    "runtimeStore.hostingJoin": {
+      "group": "chrome-only",
+      "kind": "action",
+      "destructive": true
+    },
+    "runtimeStore.hostingEarnings": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingTransferReview": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingSaveSuggestedRates": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingReviewTransfer": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingCancelTransfer": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingConfirmTransfer": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
     },
     "runtimeStore.canAdminister": {
       "wiring": true
@@ -1233,7 +1445,11 @@
       "group": "space-admin",
       "kind": "state"
     },
-    "spaceStore.starterChoices": {
+    "spaceStore.socialDna": {
+      "group": "space-admin",
+      "kind": "state"
+    },
+    "spaceStore.defaultSocialDna": {
       "group": "space-admin",
       "kind": "state"
     },
@@ -1281,6 +1497,12 @@
       "group": "space-admin",
       "kind": "action"
     },
+    "spaceStore.missingFromKit": {
+      "wiring": true
+    },
+    "spaceStore.addKit": {
+      "wiring": true
+    },
     "spaceStore.removeSpace": {
       "group": "space-admin",
       "kind": "action",
@@ -1306,6 +1528,12 @@
       "wiring": true
     },
     "spaceStore.reorderViews": {
+      "wiring": true
+    },
+    "spaceStore.enableModules": {
+      "wiring": true
+    },
+    "spaceStore.setSpaceLook": {
       "wiring": true
     },
     "spaceStore.installedModules": {
@@ -1597,6 +1825,9 @@
     "shapeStore.defineModel": {
       "wiring": true
     },
+    "shapeStore.extendModel": {
+      "wiring": true
+    },
     "shapeStore.deleteRecordType": {
       "group": "space-settings",
       "kind": "action",
@@ -1686,6 +1917,14 @@
     },
     "recordStore.canvasHistory": {
       "wiring": true
+    },
+    "recordStore.linkToSpaceCanvas": {
+      "group": "content",
+      "kind": "action"
+    },
+    "recordStore.linkCallToSpaceCanvas": {
+      "group": "content",
+      "kind": "action"
     },
     "recordStore.anchorOnCanvas": {
       "group": "content",
@@ -1896,6 +2135,9 @@
       "kind": "action"
     },
     "themeStore.writeLibraryTheme": {
+      "wiring": true
+    },
+    "themeStore.copyThemeToSpace": {
       "wiring": true
     },
     "themeStore.installToSpace": {
@@ -2231,6 +2473,10 @@
       "wiring": true
     },
     "shellStore.createSpaceOpen": {
+      "group": "space-admin",
+      "kind": "state"
+    },
+    "shellStore.createSpaceDna": {
       "group": "space-admin",
       "kind": "state"
     },
@@ -2771,6 +3017,60 @@
       "kind": "action",
       "ambient": true
     },
+    "bundleStore.installTo": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.setInstallTo": {
+      "group": "library",
+      "kind": "action",
+      "ambient": true
+    },
+    "bundleStore.makeLook": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.setMakeLook": {
+      "group": "library",
+      "kind": "action",
+      "ambient": true
+    },
+    "bundleStore.kitAdds": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.addKit": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.setAddKit": {
+      "group": "library",
+      "kind": "action",
+      "ambient": true
+    },
+    "bundleStore.pickerBringsLook": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.useTemplateInSpace": {
+      "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.useThemeInSpace": {
+      "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.setUpNewSpace": {
+      "wiring": true
+    },
+    "bundleStore.socialDnaHere": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.addHere": {
+      "group": "library",
+      "kind": "action"
+    },
     "bundleStore.openSetUp": {
       "group": "library",
       "kind": "action",
@@ -2813,6 +3113,17 @@
     "bundleStore.exampleDetails": {
       "group": "library",
       "kind": "state"
+    },
+    "bundleStore.moduleParts": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.packs": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.addPack": {
+      "wiring": true
     },
     "bundleStore.installExample": {
       "group": "library",
@@ -2906,6 +3217,44 @@
       "group": "view-state",
       "kind": "action",
       "ambient": true
+    },
+    "clockStore.setView": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "clockStore.zoomView": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "clockStore.panView": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "inboxStore.available": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "inboxStore.loaded": {
+      "wiring": true
+    },
+    "inboxStore.items": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "inboxStore.unread": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "inboxStore.markSeen": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "inboxStore.openItem": {
+      "group": "chrome-only",
+      "kind": "action"
     },
     "identityStore.available": {
       "wiring": true
@@ -3060,6 +3409,67 @@
     "baseStore.connections": {
       "group": "session",
       "kind": "state"
+    },
+    "baseStore.thisComputer": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.myHosts": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.canAddByAddress": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.hostByAddress": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.setByAddress": {
+      "group": "session",
+      "kind": "action",
+      "ambient": true
+    },
+    "baseStore.useAddress": {
+      "group": "session",
+      "kind": "action"
+    },
+    "baseStore.directory": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.findHosts": {
+      "group": "session",
+      "kind": "action",
+      "ambient": true
+    },
+    "baseStore.pickListed": {
+      "group": "session",
+      "kind": "action"
+    },
+    "baseStore.hostedSignIn": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.setSignInEmail": {
+      "group": "session",
+      "kind": "action",
+      "ambient": true
+    },
+    "baseStore.submitEmail": {
+      "group": "session",
+      "kind": "action",
+      "ambient": true
+    },
+    "baseStore.submitPassword": {
+      "group": "session",
+      "kind": "action"
+    },
+    "baseStore.signInBack": {
+      "group": "session",
+      "kind": "action",
+      "ambient": true
     },
     "baseStore.canAddHosts": {
       "group": "session",
@@ -3374,6 +3784,9 @@
       "group": "content",
       "kind": "state"
     },
+    "workflowStore.listRead": {
+      "wiring": true
+    },
     "workflowStore.listLoaded": {
       "wiring": true
     },
@@ -3651,6 +4064,9 @@
     "assistantStore.pointingFound": {
       "wiring": true
     },
+    "assistantStore.providePageReader": {
+      "wiring": true
+    },
     "assistantStore.dismissPointing": {
       "wiring": true
     },
@@ -3747,7 +4163,20 @@
         "closePanel"
       ],
       "shellStore": ["scrollToId"],
-      "clockStore": ["clocks", "play", "pause", "toggle", "seek", "seekProgress", "setSpeed", "setLoop", "configure"],
+      "clockStore": [
+        "clocks",
+        "play",
+        "pause",
+        "toggle",
+        "seek",
+        "seekProgress",
+        "setSpeed",
+        "setLoop",
+        "configure",
+        "setView",
+        "zoomView",
+        "panView"
+      ],
       "spaceStore": ["reactionOrders", "holdReactionOrder"]
     },
     "session": {
@@ -4045,6 +4474,10 @@
       "group": "content",
       "chosen": []
     },
+    "core.reviseRecord": {
+      "group": "content",
+      "chosen": ["any"]
+    },
     "core.setAgentMuted": {
       "group": "space-settings",
       "chosen": [],
@@ -4086,6 +4519,10 @@
       "chosen": []
     },
     "core.setSlotView": {
+      "group": "space-settings",
+      "chosen": []
+    },
+    "core.setSpaceCalendar": {
       "group": "space-settings",
       "chosen": []
     },

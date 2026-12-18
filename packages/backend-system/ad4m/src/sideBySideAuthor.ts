@@ -115,7 +115,11 @@ function rewrite(model: unknown, query: unknown) {
     const from = typeof offset === 'number' ? offset : 0;
     return typeof limit === 'number' ? kept.slice(from, from + limit) : kept.slice(from);
   };
-  return { query: { ...rest, where: split.where }, page };
+  // The comparison reads each row's author, so a read naming its fields asks for that one too. The row
+  // carries it whether or not it was asked for: one field more than named, never a row fewer.
+  const named = Array.isArray(q.properties) ? (q.properties as unknown[]) : undefined;
+  const fields = named && !named.includes('author') ? [...named, 'author'] : undefined;
+  return { query: { ...rest, where: split.where, ...(fields ? { properties: fields } : {}) }, page };
 }
 
 type Static = (this: unknown, ...args: unknown[]) => unknown;

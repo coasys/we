@@ -170,6 +170,46 @@ export const channelPath = (idExpr: string): string => `navigation.spacePath + '
 export const callPath = (idExpr: string): string =>
   `navigation.spacePath + '/record/CollectionBlock?kind=call&id=' + (${idExpr}) + '&call=' + (${idExpr})`;
 
+/**
+ * The side panes of a call's page, in the order they are drawn: the transcript on the left of the main view
+ * and the interpretation on its right. Each is a toggle (the tree's rows under the call, the bar's buttons);
+ * the ones on are in the address as `?panes=`, a comma-separated list (`panes=transcript,interpretation`),
+ * and `none` when both are put away. The main view, the call's media or its canvas, is not a pane: it is
+ * `?view=` (`CALL_VIEW`).
+ */
+export const CALL_PANES = ['transcript', 'interpretation'] as const;
+export type CallPane = (typeof CALL_PANES)[number];
+
+const PANE_ORDER = `[${CALL_PANES.map((p) => `'${p}'`).join(', ')}]`;
+
+/**
+ * The panes that are on, in order, as a list: the ones the address names (`paramExpr`, the text of
+ * `?panes=`), else a call's own default — the interpretation, with the transcript too while the call is
+ * live (`liveExpr`, truthy while it is).
+ */
+export const panesOn = (paramExpr: string, liveExpr: string): string =>
+  `[${paramExpr}].map(t, t == '' ? ((${liveExpr}) ? ${PANE_ORDER} : ['interpretation']) : ${PANE_ORDER}.filter(p, p in split(t, ',')))[0]`;
+
+/**
+ * The text `?panes=` takes after `pane` is pressed, given the list that is on now (`onExpr`): that pane
+ * flipped, the rest as they were, in the fixed order; `none` when nothing is left, since an empty address
+ * means the default.
+ */
+export const panesToggled = (onExpr: string, paneExpr: string): string =>
+  `[${onExpr}].map(cur, [${PANE_ORDER}.filter(p, p == (${paneExpr}) ? !(p in cur) : (p in cur))].map(next, count(next) > 0 ? join(next, ',') : 'none')[0])[0]`;
+
+/**
+ * The call page's main view, which fills the page beside the side panes: the call's media (`media`, the
+ * stage: everyone's video and the controls) or its canvas (`canvas`), one at a time. The address's
+ * `?view=`. A call this agent is not in has no media, so it is always the canvas; in one it is in, the media
+ * until the canvas is asked for.
+ */
+export const CALL_VIEW = { media: 'media', canvas: 'canvas' } as const;
+
+/** Whether the main view is the canvas: `inCall` (an expression) says this agent is in the call, `viewExpr` is the address's `?view=`. */
+export const canvasShown = (inCall: string, viewExpr: string): string =>
+  `(!(${inCall}) || (${viewExpr}) == '${CALL_VIEW.canvas}')`;
+
 /** A person's address: their profile, drawn as the view. */
 export const personPath = (didExpr: string): string => `navigation.spacePath + '/person?did=' + (${didExpr})`;
 
@@ -219,6 +259,7 @@ export const SELECTED_EXPR = [
   // On the canvas, the record chosen there lights its Knowledge row, else a made canvas its own row, else the space's.
   `: (${IN_CANVAS}) ? (navigation.params.card ? 'item|' + navigation.params.cardType + '|' + navigation.params.card : navigation.params.canvas && !(navigation.params.canvas in ['space', 'call']) ? 'canvas|' + navigation.params.canvas : 'knowledge|root')`,
   `: navigation.params.card && ${INSPECTED_DNA} ? 'dna|model|' + navigation.params.cardType`,
+  // A call's page lights the call's row; its panes' rows are switches, lit apart from it (`pressed`).
   `: (${PAGE_EXPR}) == 'record' ? 'call|' + navigation.params.id`,
   // A flow's page lights the flow's row under Social DNA, with one of its records open too.
   `: (${PAGE_EXPR}) == 'workflows' ? 'workflow|' + navigation.params.flow`,

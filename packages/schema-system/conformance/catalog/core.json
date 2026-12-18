@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.3.0",
+  "version": "1.8.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -82,6 +82,53 @@
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": { "artboard": { "type": "unknown" }, "fit": { "type": "unknown" }, "onMeasure": { "type": "function" } }
     },
+    "CaptureBar": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "children": { "type": "string" },
+        "class": { "type": "string" },
+        "disabled": { "type": "boolean" },
+        "elapsedMs": { "type": "number" },
+        "followKeyboard": { "type": "boolean" },
+        "holdMs": { "type": "number" },
+        "kinds": { "type": "string" },
+        "label": { "type": "string" },
+        "levels": { "type": "unknown" },
+        "locked": { "type": "boolean" },
+        "maxMs": { "type": "number" },
+        "momentMs": { "type": "number" },
+        "notice": { "type": "string" },
+        "onFiles": { "type": "function" },
+        "onVoiceCancel": { "type": "function" },
+        "onVoiceLock": { "type": "function" },
+        "onVoiceSend": { "type": "function" },
+        "onVoiceStart": { "type": "function" },
+        "onWords": { "type": "function" },
+        "placeholder": { "type": "string" },
+        "recording": { "type": "boolean" },
+        "styles": { "type": "string" }
+      }
+    },
+    "CapturePad": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "children": { "type": "string" },
+        "class": { "type": "string" },
+        "disabled": { "type": "boolean" },
+        "holdMs": { "type": "number" },
+        "kinds": { "type": "string" },
+        "label": { "type": "string" },
+        "onFiles": { "type": "function" },
+        "onVoiceCancel": { "type": "function" },
+        "onVoiceLock": { "type": "function" },
+        "onVoiceSend": { "type": "function" },
+        "onVoiceStart": { "type": "function" },
+        "recording": { "type": "boolean" },
+        "styles": { "type": "string" }
+      }
+    },
     "Card": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
     "CodeDisplay": {
       "kind": "component",
@@ -146,6 +193,28 @@
         "onPress": { "type": "function" },
         "size": { "type": "unknown" },
         "styles": { "type": "string" }
+      }
+    },
+    "Deck": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "children": { "type": "string" },
+        "class": { "type": "string" },
+        "endText": { "type": "string" },
+        "gap": { "type": "string" },
+        "index": { "type": "number" },
+        "label": { "type": "string" },
+        "minItemWidth": { "type": "string" },
+        "onEnd": { "type": "function" },
+        "onMove": { "type": "function" },
+        "onViewChange": { "type": "function" },
+        "showViewToggle": { "type": "boolean" },
+        "spreadLabel": { "type": "string" },
+        "stackLabel": { "type": "string" },
+        "stackWidth": { "type": "string" },
+        "styles": { "type": "string" },
+        "view": { "type": "string" }
       }
     },
     "DropdownMenu": {
@@ -301,12 +370,17 @@
         "at": { "type": "unknown" },
         "canvas": { "type": "string" },
         "entity": { "type": "string" },
+        "fields": { "type": "unknown" },
         "home": { "type": "string" },
         "link": { "type": "string" },
         "modal": { "type": "boolean" },
         "nested": { "type": "boolean" },
         "onCancel": { "type": "function" },
-        "onSaved": { "type": "function" }
+        "onSaved": { "type": "function" },
+        "record": { "type": "string" },
+        "saveLabel": { "type": "string" },
+        "title": { "type": "string" },
+        "values": { "type": "unknown" }
       }
     },
     "Row": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
@@ -451,6 +525,7 @@
         "href": { "type": "string" },
         "label": { "type": "string" },
         "loading": { "type": "boolean" },
+        "pressed": { "type": "boolean" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
         "square": { "type": "boolean" },
         "text": { "type": "string" },
@@ -860,6 +935,16 @@
         "value": { "type": "string" }
       }
     },
+    "we-shape": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "fit": { "type": "string", "values": ["contain", "cover", "stretch"] },
+        "label": { "type": "string" },
+        "marks": { "type": "string" },
+        "viewBox": { "type": "string" }
+      }
+    },
     "we-skeleton": {
       "kind": "primitive",
       "layers": ["layout", "visual", "flex", "typography", "state"],
@@ -1062,6 +1147,7 @@
         "label": { "type": "string" },
         "level": { "type": "number" },
         "open": { "type": "boolean" },
+        "pressed": { "type": "boolean" },
         "scope": { "type": "boolean" },
         "selected": { "type": "boolean" },
         "tabStop": { "type": "boolean" },
@@ -1132,6 +1218,7 @@
       "alignSelf": "string",
       "aspectRatio": "string",
       "bottom": "string",
+      "containerUnits": "string|boolean",
       "display": "string",
       "flex": "string",
       "flexShrink": "string",
@@ -1164,6 +1251,7 @@
     "typography": {
       "fontFamily": "string",
       "fontSize": "string",
+      "fontStretch": "string",
       "fontWeight": "string",
       "letterSpacing": "string",
       "lineHeight": "string",

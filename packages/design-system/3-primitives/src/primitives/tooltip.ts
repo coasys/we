@@ -323,8 +323,44 @@ export default class Tooltip extends LayoutElement {
     }
   }
 
+  /**
+   * Draw the bubble at the page's own scale, however far an ancestor is zoomed.
+   *
+   * Floating UI answers in viewport pixels, and the bubble takes them as `left` and `top`. A CSS
+   * `zoom` on an ancestor (the Coasys sidebar is drawn at 77%) scales those two numbers as it scales
+   * everything under it, top layer or not, so the bubble landed at 77% of where it was asked to be:
+   * further from its trigger the further the trigger was from the page's origin, with its arrow
+   * pointing at nothing. Setting the reciprocal on the bubble brings its effective zoom back to 1,
+   * which is the scale Floating UI measured it at. A hint then also reads at the size every other
+   * hint does, rather than at the sidebar's.
+   *
+   * Computed zoom is each element's own value (it does not accumulate), so the effective one is the
+   * product up the composed tree — through the slot a slotted element is assigned to, and out of a shadow
+   * root by its host. The bubble's own is cleared first so it is not counted.
+   */
+  private neutraliseZoom() {
+    this.tooltipEl.style.zoom = '';
+    let zoom = 1;
+    let node: Node | null = this.tooltipEl.parentNode;
+    while (node) {
+      if (node instanceof Element) {
+        const value = getComputedStyle(node).getPropertyValue('zoom').trim();
+        const own = value.endsWith('%') ? parseFloat(value) / 100 : parseFloat(value);
+        if (own > 0) zoom *= own;
+      }
+      // Composed ancestry: a slotted element is drawn inside its slot, so what zooms the slot zooms it.
+      node =
+        (node instanceof Element ? node.assignedSlot : null) ??
+        node.parentNode ??
+        (node instanceof ShadowRoot ? node.host : null);
+    }
+    if (Math.abs(zoom - 1) > 0.001) this.tooltipEl.style.zoom = String(1 / zoom);
+  }
+
   private async updatePosition() {
     if (!this.tooltipEl || !this.arrowEl) return;
+
+    this.neutraliseZoom();
 
     // Convert 'auto' to 'top' for Floating UI compatibility
     const floatingPlacement = this.placement.startsWith('auto') ? 'top' : (this.placement as FloatingPlacement);

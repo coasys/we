@@ -13,7 +13,7 @@ import { cleanup, render } from '@solidjs/testing-library';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import CredentialField from '../src/frameworks/solid/components/CredentialField';
-import { credential } from '../src/frameworks/solid/credential';
+import { credential, smtpCredential } from '../src/frameworks/solid/credential';
 
 /** Type into one of the field's inputs the way `we-input` reports it — a bubbling, composed event. */
 function type(input: Element, value: string) {
@@ -27,9 +27,27 @@ function press(input: Element, key: string) {
 afterEach(() => {
   cleanup();
   credential.clear();
+  smtpCredential.clear();
 });
 
 describe('signing in', () => {
+  it('keeps SMTP and account passwords separate even when both fields are mounted', () => {
+    const { container } = render(() => (
+      <>
+        <CredentialField purpose="unlock" />
+        <CredentialField purpose="hosting-smtp" />
+      </>
+    ));
+    const inputs = container.querySelectorAll('we-input');
+    type(inputs[0], 'index-password');
+    type(inputs[1], 'smtp-password');
+    expect(credential.read()).toBe('index-password');
+    expect(smtpCredential.read()).toBe('smtp-password');
+    smtpCredential.clear();
+    expect(credential.read()).toBe('index-password');
+    expect(smtpCredential.read()).toBe('');
+  });
+
   it('holds what is typed for the host, and lets no event carry it past the field', () => {
     const heard: string[] = [];
     // An ancestor the way a template would have one: listening for input and keys bubbling up.

@@ -24,6 +24,7 @@ import { readFileSync } from 'node:fs';
 import {
   actionOf,
   type ActionRequest,
+  type ConsensusRule,
   type DatasetHandle,
   type EntitySchema,
   evaluate,
@@ -233,6 +234,8 @@ export interface VectorCompletion {
   receipt?: Record<string, unknown>;
   /** What an opened run was asked with: every id they name is on the closed list. */
   params?: Record<string, unknown>;
+  /** The rule the move met. An operation needing agreement runs only when it asks at least as much. */
+  agreed?: ConsensusRule;
 }
 
 /** A property as a vector states it: only what changes what an operation reads or writes. */
@@ -2182,6 +2185,7 @@ const CASES: OperationCase[] = [
       entity: 'Item',
       args: { item: { $: 'receipt.params.item' }, title: { $: 'receipt.params.title' } },
       params: { item: 'urn:example:task', title: 'Renamed' },
+      agreed: { atLeast: 2 },
       receipt: {
         workflow: 'vectorsRenameOnceAgreed',
         record: 'urn:example:task',
@@ -2196,6 +2200,23 @@ const CASES: OperationCase[] = [
       },
     },
     invocationId: '00000000-0000-4000-8000-0000000000e6',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'completion-agreed-by-fewer',
+    note: 'run as the completion of a move that took less agreement than it needs, an operation needing agreement fails as needsAgreement, and nothing lands',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Item', id: 'urn:example:task', fields: { kind: 'task', title: 'Ship it' } }],
+    operation: 'renameOnceAgreed',
+    args: {},
+    completion: {
+      record: 'urn:example:task',
+      entity: 'Item',
+      args: { item: { $: 'this.id' }, title: 'Renamed' },
+      agreed: { atLeast: 1 },
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000e9',
     invokedAt: AT,
     observe: [ITEMS],
   },
@@ -3347,6 +3368,44 @@ const CORE_CASES: OperationCase[] = [
     observe: [{ entity: 'CollectionBlock', fields: ['kind', 'autoExtract'], relations: [] }],
   },
   {
+    id: 'core-set-collection-interpretation-group',
+    note: 'core.setCollectionInterpretation given several models adds the ones not yet listed, in order, in one write',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      SPACE({ root: 'urn:example:root' }),
+      { entity: 'CollectionBlock', id: 'urn:example:root', fields: { kind: 'channel', autoExtract: true } },
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:call',
+        fields: { kind: 'call', autoExtract: true, extractionTargets: ['TaskBlock'] },
+      },
+    ],
+    operation: 'setCollectionInterpretation',
+    args: { collection: 'urn:example:call', entities: ['EventBlock', 'TaskBlock', 'NoteBlock'], on: true },
+    invocationId: '00000000-0000-4000-8000-0000000000fd',
+    invokedAt: AT,
+    observe: [{ entity: 'CollectionBlock', fields: ['kind', 'extractionTargets'], relations: [] }],
+  },
+  {
+    id: 'core-set-collection-interpretation-group-off',
+    note: 'core.setCollectionInterpretation given several models with on false takes each out of the list and keeps the rest',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      SPACE({ root: 'urn:example:root' }),
+      { entity: 'CollectionBlock', id: 'urn:example:root', fields: { kind: 'channel', autoExtract: true } },
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:call',
+        fields: { kind: 'call', autoExtract: true, extractionTargets: ['TaskBlock', 'EventBlock', 'NoteBlock'] },
+      },
+    ],
+    operation: 'setCollectionInterpretation',
+    args: { collection: 'urn:example:call', entities: ['EventBlock', 'TaskBlock'], on: false },
+    invocationId: '00000000-0000-4000-8000-0000000000fe',
+    invokedAt: AT,
+    observe: [{ entity: 'CollectionBlock', fields: ['kind', 'extractionTargets'], relations: [] }],
+  },
+  {
     id: 'core-set-thread-mode',
     note: 'core.setThreadMode writes how deep the space’s conversations may go',
     operations: CORE_OPERATIONS,
@@ -3411,6 +3470,33 @@ const CORE_CASES: OperationCase[] = [
       { entity: 'Space', fields: ['uuid', 'name', 'discovery', 'autoInterpret'], relations: ['root', 'location'] },
       { entity: 'LocationBlock', fields: ['name', 'latitude', 'longitude'], relations: [] },
       { entity: 'CollectionBlock', fields: ['kind', 'mode', 'autoExtract', 'extractionTargets'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-revise-record',
+    note: 'core.reviseRecord writes the fields given and makes the record a link holds, as one act',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({})],
+    operation: 'reviseRecord',
+    args: {
+      entity: 'Space',
+      id: 'urn:example:space',
+      fields: { name: 'Orchard' },
+      relations: [
+        {
+          name: 'location',
+          many: false,
+          entries: [
+            { key: 'new-1', entity: 'LocationBlock', fields: { name: 'The orchard', latitude: 51, longitude: -1 } },
+          ],
+        },
+      ],
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000ff',
+    invokedAt: AT,
+    observe: [
+      { entity: 'Space', fields: ['name'], relations: ['location'] },
+      { entity: 'LocationBlock', fields: ['name', 'latitude', 'longitude'], relations: [] },
     ],
   },
   {

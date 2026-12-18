@@ -178,6 +178,7 @@ describe('deploymentBase', () => {
     bundleId: 'b',
     version: '1',
     name: 'Test app',
+    description: '',
     icon: '',
     spaceTemplates: [],
     views: [],
@@ -504,8 +505,13 @@ describe('BaseBoot', () => {
     // The press itself needs a trusted event (the base app's gesture gate), which jsdom cannot make:
     // what the drawn control invokes is read from the deployment's own base, and invoked as a press would.
     const connect = findNode(deploymentBase(SEED)!.template, (n) => n.id === 'base__connect');
-    const button = connect && findNode(connect, (n) => n.type === 'we-button' && n.children?.[0] === 'Try again');
-    expect(button?.props?.onClick).toEqual({ $invoke: 'weApp.start.retry' });
+    // The list of hosts has a "Try again" of its own (it asks the index); this is the one that retries the choice.
+    const buttons: Node[] = [];
+    findNode(connect, (n) => {
+      if (n.type === 'we-button' && n.children?.[0] === 'Try again') buttons.push(n);
+      return false;
+    });
+    expect(buttons.map((b) => b.props?.onClick)).toContainEqual({ $invoke: 'weApp.start.retry' });
     const before = reads;
     await store.retry();
     expect(reads).toBeGreaterThan(before);
@@ -544,6 +550,28 @@ describe('BaseBoot', () => {
     await store().choose(HERE.id);
     await until(() => mounted.apps === 1);
     expect(made).toHaveLength(2);
+  });
+
+  it("reads the host list from the seed's hosting index on a cold launch, before a session has registered the seed", async () => {
+    const read: Array<string | null> = [];
+    const { defaultHostingIndex } = await import('../src/shared/hosting/indexClient');
+    const seed = { host: { ui: {} }, hostingIndex: { development: 'https://hosting.example.org' } } as WeSeedFile;
+    const hosted = {
+      directory: async () => {
+        read.push(defaultHostingIndex());
+        return { state: 'listed' as const, hosts: [] };
+      },
+      addByAddress: async () => HERE,
+    };
+    const host: BaseHost = {
+      kind: 'browser',
+      connections: async () => [],
+      connector: async () => connector(async () => ({}) as never),
+      hosted,
+    };
+    render(() => <BaseBoot host={host} platform={PLATFORM} seed={seed} base={null} />);
+    await until(() => read.length > 0);
+    expect(read).toEqual(['https://hosting.example.org']);
   });
 
   it('says why the list of places could not be read, and reads it again on "Try again"', async () => {

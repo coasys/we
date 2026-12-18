@@ -82,6 +82,8 @@ export {
   requiredNames,
   unlistedNames,
   withRequiredNames,
+  withRequirements,
+  keptRequirements,
   WE_APP_CONTRACT_OF,
   WE_APP_CONTRACTS,
   WE_APP_NAMESPACES,
@@ -319,6 +321,22 @@ export {
 export { templateThemeId, templateThemeIds } from './templateTheme';
 export { parseRecordViewKey, type RecordViewCandidate, recordRouteBody, recordViewCandidates } from './recordViews';
 export {
+  ASSET_REF_PREFIX,
+  assetFileName,
+  assetProblems,
+  assetRef,
+  assetRefsIn,
+  assetTypeOfExtension,
+  base64Bytes,
+  type BundleAsset,
+  type BundleAssets,
+  isAssetRef,
+  isAssetType,
+  MAX_ASSET_BYTES,
+  MAX_ASSETS_BYTES,
+  replaceAssetRefs,
+} from './assets';
+export {
   type Bundle,
   type BundleBrand,
   BUNDLE_FORMAT,
@@ -347,6 +365,7 @@ export {
   type ExampleSummary,
   summariseExample,
 } from './example';
+export { sampleDate, withSampleDates } from './sampleDates';
 export {
   readTemplate,
   sameTemplateContent,
@@ -360,6 +379,7 @@ export {
   encodeLocalParam,
   localParamText,
   localPersistKey,
+  localPersistScope,
   localSyncSpec,
   type LocalSyncSpec,
   localWriteMirror,
@@ -378,9 +398,13 @@ export {
   SPACE_REF,
   type SpaceStarter,
   type SpaceStarterRecord,
+  splitStarter,
   STARTER_KEYS,
   type StarterContext,
+  type StarterAdditions,
+  starterMissingFrom,
   starterProblems,
+  starterRecordKey,
   starterSettings,
   type StarterTarget,
   type StarterVocabulary,

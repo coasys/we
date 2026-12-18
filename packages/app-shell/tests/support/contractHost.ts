@@ -391,7 +391,21 @@ const pick = (value: unknown, keys: readonly string[]): Record<string, unknown> 
 
 const PEER_KEYS = ['did', 'name', 'avatar', 'tone', 'activities', 'availability'] as const;
 // `atLabel` is the moment in the host's own words and language, so it is not compared.
-const CLOCK_KEYS = ['at', 'atIso', 'from', 'to', 'progress', 'playing', 'speed', 'loop', 'canPlay'] as const;
+const CLOCK_KEYS = [
+  'at',
+  'atIso',
+  'from',
+  'to',
+  'progress',
+  'playing',
+  'speed',
+  'loop',
+  'canPlay',
+  'viewFrom',
+  'viewFromIso',
+  'viewTo',
+  'viewToIso',
+] as const;
 const SPACE_KEYS = [
   'id',
   'name',

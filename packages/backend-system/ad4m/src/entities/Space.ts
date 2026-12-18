@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/Space.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { fileToDataUri, Flag, HasMany, HasManyMethods, HasOne, Model, Property } from '@coasys/ad4m';
 import { FILE_STORAGE_LANGUAGE } from '@we/entities';
@@ -93,6 +93,16 @@ export class Space extends WeNode {
    */
   @Property({ through: 'we://slot_views' })
   slotViews?: unknown;
+
+  /**
+   * The space's own calendars, id to calendar document: the units of time it keeps besides the
+   * Gregorian one (a festival year, a sprint cycle, a school's terms). Read by templates through
+   * the `calendar` host functions, which take a document or the id of a shipped example. A value
+   * rather than records because a calendar is read whole, every time, by everyone, and changed
+   * rarely, as one thing. A document that does not read is kept but places nothing.
+   */
+  @Property({ through: 'we://calendars' })
+  calendars?: unknown;
 
   /**
    * The views the space has put in its sidebar's Space list, under the Feed and the calls, in order

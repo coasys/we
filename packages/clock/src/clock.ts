@@ -31,6 +31,17 @@
  * span its own data covers ({@link Clock.contribute}), and the range is the union of those, until a
  * range is set explicitly.
  *
+ * ## The range in view
+ *
+ * Separate from the range it plays over, a clock can hold a range *in view*: the stretch a timeline
+ * is showing, a chart's visible window, the months a map's layers draw. It is set, zoomed and panned
+ * ({@link Clock.setView}, {@link Clock.zoomView}, {@link Clock.panView}) by whatever shows it, and
+ * followed by everything else on the same clock, so scrolling a timeline scrolls the map beside it.
+ * It is not kept inside the range — zooming out past the data shows empty time either side — and it
+ * does not move the moment, nor the moment it. Null, the default, means nothing has narrowed the view:
+ * followers show their whole extent. Changes to it are heard with the cause `'view'`, which
+ * {@link throttle} paces like a tick, since a drag or a wheel sends one a frame.
+ *
  * ## Driven from outside
  *
  * Time does not always come from the clock's own frames. A video's position, a peer's moment relayed
@@ -61,10 +72,17 @@ export interface ClockState {
   loop: boolean;
   /** Whether something outside the clock is setting its moment. See {@link Clock.drive}. */
   driven: boolean;
+  /** The start of the range in view, or `null` when nothing has narrowed it. Set with `viewTo`. */
+  viewFrom: number | null;
+  /** The end of the range in view; always after `viewFrom` when set, and null when it is. */
+  viewTo: number | null;
 }
 
-/** Why listeners are hearing from the clock: time passed (`tick`), or anything else (`change`). */
-export type ClockCause = 'tick' | 'change';
+/**
+ * Why listeners are hearing from the clock: time passed (`tick`), the range in view moved (`view`),
+ * or anything else (`change`).
+ */
+export type ClockCause = 'tick' | 'view' | 'change';
 
 export type ClockListener = (state: ClockState, cause: ClockCause) => void;
 
@@ -77,6 +95,9 @@ export interface ClockSettings {
   duration?: number | string;
   rate?: number | null;
   loop?: boolean;
+  /** The range in view, set together; either null clears it. See {@link Clock.setView}. */
+  viewFrom?: number | null;
+  viewTo?: number | null;
 }
 
 /** How a clock gets its frames and the real time between them. Injected, so a test can step it. */
@@ -101,6 +122,8 @@ export const browserScheduler: ClockScheduler = {
 const DEFAULT_DURATION = 30;
 const MIN_SPEED = 1 / 64;
 const MAX_SPEED = 64;
+/** The narrowest a view zooms to, in milliseconds: a second. */
+const MIN_VIEW_SPAN = 1000;
 
 export class Clock {
   private at: number | null = null;
@@ -113,6 +136,7 @@ export class Clock {
   private rate: number | null = null;
   private loop = false;
   private driver: (() => number | null) | null = null;
+  private view: readonly [number, number] | null = null;
   private readonly listeners = new Set<ClockListener>();
   private cancelFrame: (() => void) | null = null;
   private lastFrame = 0;
@@ -139,6 +163,8 @@ export class Clock {
       rate: this.rate,
       loop: this.loop,
       driven: this.driver !== null,
+      viewFrom: this.view?.[0] ?? null,
+      viewTo: this.view?.[1] ?? null,
     };
     return this.snapshot;
   }
@@ -229,6 +255,36 @@ export class Clock {
   }
 
   /**
+   * Show this range: what a timeline is scrolled to, what a layer following the view draws. In either
+   * order; null for either, or an empty span, clears it, and followers show their whole extent again.
+   */
+  setView(from: number | null, to: number | null): void {
+    if (this.applyView(from, to)) this.changed('view');
+  }
+
+  /**
+   * Zoom the range in view by `factor` — 2 shows twice as long, 0.5 half as long — keeping `around`
+   * where it is on screen: by default the moment, else the view's middle. With no view yet, zooms the
+   * playing range; with neither, does nothing. Never narrower than a second.
+   */
+  zoomView(factor: number, around?: number | null): void {
+    if (!Number.isFinite(factor) || factor <= 0) return;
+    const [from, to] = this.view ?? this.range();
+    if (from === null || to === null || to <= from) return;
+    const pivot = typeof around === 'number' && Number.isFinite(around) ? around : (this.at ?? (from + to) / 2);
+    const span = Math.max(MIN_VIEW_SPAN, (to - from) * factor);
+    const share = Math.min(1, Math.max(0, (pivot - from) / (to - from)));
+    const start = pivot - span * share;
+    this.setView(start, start + span);
+  }
+
+  /** Move the range in view later by `by` milliseconds (earlier when negative), keeping its length. */
+  panView(by: number): void {
+    if (!this.view || !Number.isFinite(by) || by === 0) return;
+    this.setView(this.view[0] + by, this.view[1] + by);
+  }
+
+  /**
    * Take the moment from `read` every frame rather than advancing it — a video's position, a peer's
    * moment. `null` hands it back. While driven, `play` and `pause` still say whether it is playing,
    * for whatever shows a button, but the moment is the driver's.
@@ -267,7 +323,25 @@ export class Clock {
     return next;
   }
 
+  /** Set the view; whether it changed. */
+  private applyView(from: number | null | undefined, to: number | null | undefined): boolean {
+    const a = finiteOrNull(from);
+    const b = finiteOrNull(to);
+    const next = a === null || b === null || a === b ? null : ([Math.min(a, b), Math.max(a, b)] as const);
+    const previous = this.view;
+    if (next === previous || (next && previous && next[0] === previous[0] && next[1] === previous[1])) return false;
+    this.view = next;
+    return true;
+  }
+
   private apply(settings: ClockSettings): boolean {
+    const viewChanged =
+      'viewFrom' in settings || 'viewTo' in settings
+        ? this.applyView(
+            'viewFrom' in settings ? settings.viewFrom : (this.view?.[0] ?? null),
+            'viewTo' in settings ? settings.viewTo : (this.view?.[1] ?? null),
+          )
+        : false;
     const before = [this.explicitFrom, this.explicitTo, this.speed, this.duration, this.rate, this.loop];
     if ('from' in settings) this.explicitFrom = finiteOrNull(settings.from);
     if ('to' in settings) this.explicitTo = finiteOrNull(settings.to);
@@ -285,7 +359,7 @@ export class Clock {
     }
     if (settings.loop !== undefined) this.loop = settings.loop === true;
     const after = [this.explicitFrom, this.explicitTo, this.speed, this.duration, this.rate, this.loop];
-    return after.some((value, index) => value !== before[index]);
+    return viewChanged || after.some((value, index) => value !== before[index]);
   }
 
   private changed(cause: ClockCause): void {
@@ -365,8 +439,8 @@ function finiteOrNull(value: number | null | undefined): number | null {
 }
 
 /**
- * Listen to a clock at most once every `interval` milliseconds while it plays, and at once to
- * everything else — a play, a pause, a seek, a new range. For anything that does real work per
+ * Listen to a clock at most once every `interval` milliseconds while it plays or its view is being
+ * moved, and at once to everything else — a play, a pause, a seek, a new range. For anything that does real work per
  * change: a store publishing to templates, a layer regrouping its rows.
  *
  * A tick that arrives too soon is not dropped but held, and delivered when the interval is up if no

@@ -1,6 +1,6 @@
 # Transcripts
 
-What a call's transcript **is**, as data — written down because four things now read this shape and
+What a call's transcript **is**, as data — written down because several packages read this shape and
 nothing enforces any of it.
 
 ## The shape
@@ -22,8 +22,8 @@ whole transcript is the call's children plus their threads, read as one page wit
 `include: { thread: true }` — the transcript panel, the Feed, the interpretation gather and the watch's
 SPARQL all read it that way. See `docs/architecture/relations.md`.
 
-Created by `@we/module-call`, which owns `CALL_KIND` and `RESPONSE_PREDICATE` in its `protocol.ts`;
-the utterances inside it are written by `@we/module-transcribe`.
+Created by `@we/module-call`, which owns `CALL_KIND` in its `protocol.ts`; the utterances inside it are
+written by `@we/module-transcribe`.
 
 ## The three behaviours that are not in the shape
 
@@ -65,23 +65,31 @@ collection must set it.
 
 ## Who reads this shape
 
-Five consumers, and none of them can import the constants from the module that writes them:
-`templates → modules` and `modules → modules` are both sideways edges (see
-`package-conventions.md`), so each spells `'call'` itself.
+None of the readers can import the constant from the module that writes it: `templates → modules` and
+`modules → modules` are both sideways edges (see `package-conventions.md`), so each spells `'call'`
+itself.
 
-| Reader                                | What it does                                          |
-| ------------------------------------- | ----------------------------------------------------- |
-| `@we/module-transcribe`'s panel       | the live transcript, drilled down from the collection |
-| `CardsView/CallsList`                 | a finished meeting, with its findings                 |
-| `CardsView/Header`                    | starts a call, which creates the collection           |
-| `views/RecordPage`                    | one call's own page, at `/record/CollectionBlock/:id` |
-| `@we/module-graph`'s fragments        | styles a call node on a graph                         |
-| `modules.transcribe.exportTranscript` | writes a `.txt` with real speaker names               |
+| Reader                                         | What it does                                                                                                                                                                                        |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@we/module-transcribe`'s panel                | the live transcript, drilled down from the collection                                                                                                                                               |
+| `CardsView/CallsList`                          | a finished meeting, with its findings                                                                                                                                                               |
+| `CardsView/Header`                             | starts a call, which creates the collection                                                                                                                                                         |
+| `@we/module-feed`                              | calls in the feed, with their lines                                                                                                                                                                 |
+| the host's `interpretation/transcriptTurns.ts` | the lines and their threads, as turns for an interpretation pass                                                                                                                                    |
+| `views/RecordPage`                             | one call's own page, at `/record/CollectionBlock?kind=call&id=<id>`                                                                                                                                 |
+| Coasys call page's Transcript pane             | the Feed on the call, with Export in its own header; a side pane beside the page's main view (the call's media or its canvas; over the canvas the call's floating stage shows people in its corner) |
+| `@we/module-graph`'s fragments                 | styles a call node on a graph                                                                                                                                                                       |
+| `modules.transcribe.exportTranscript`          | writes a `.txt` with real speaker names                                                                                                                                                             |
 
-That duplication is deliberate rather than tolerated. The alternative — a shared kind registry — is
-the wrong shape: a free-text `kind` on a generic container is a symptom, and the answer is a
-declared content type (a manifest plus fragments), not a lookup table of magic strings. Until then,
-this page is the contract, and a change to the shape means changing every row above.
+Other code only recognises a call, by its `kind`: the graph view and its canvas, the canvas expander, the
+workshop template, the Coasys cartridge, and the host's evidence subjects and record links. A change to
+the kind's name reaches those too. Find them all by searching for `kind: 'call'`, `kind == 'call'` and
+`'data.kind': 'call'`.
+
+That duplication is deliberate rather than tolerated. The alternative — a shared kind registry — is the
+wrong shape: a free-text `kind` on a generic container is a symptom, and the answer is a declared content
+type (a manifest plus fragments), not a lookup table of magic strings. Until then, this page is the
+contract, and a change to the shape means changing every reader above.
 
 ## Reading it
 

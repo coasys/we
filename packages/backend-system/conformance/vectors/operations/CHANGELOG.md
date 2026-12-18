@@ -5,6 +5,19 @@ An implementation states the version of this set it passes. The version is in ev
 WE's core operations under `we-core/`. A major version changes a file's shape or an answer a case
 expects; a minor one adds cases; a patch changes wording only.
 
+## 1.3.0
+
+Pins the operations spec 1.6: an operation needing agreement runs only as the completion of a move that
+asked at least as much. No case's answer changed, but a runner must now hand on a completion's `agreed`.
+
+- `operations.json`: a case's `completion` may carry `agreed`, the rule the move met, and
+  `completion-agreed` does. A new case, `completion-agreed-by-fewer`, runs the same operation after a
+  move of one person and fails `needsAgreement` with nothing written. A completion without `agreed` is
+  one nobody is known to have agreed to.
+- `static-checks.json`: `static.call-needs-agreement`, a `call` to an operation needing agreement
+  (check 12).
+- Every file of the set is at this version and pins spec 1.6.
+
 ## 1.2.0
 
 Pins the operations spec 1.5: an operation needing agreement. No case's answer changed.
