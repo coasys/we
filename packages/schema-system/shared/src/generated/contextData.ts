@@ -3581,6 +3581,7 @@ export const contextData: ContextData = {
           type: 'object',
           properties: [
             'supported',
+            'probeFailed',
             'loaded',
             'busy',
             'error',
@@ -3588,6 +3589,7 @@ export const contextData: ContextData = {
             'enabled',
             'address',
             'addressConfirmed',
+            'configFresh',
             'timesLocal',
             'keepBalance',
             'minAmount',
@@ -3598,11 +3600,13 @@ export const contextData: ContextData = {
             'consecutiveFailures',
             'pausedReason',
             'log',
+            'logRead',
           ],
         },
         hostingDashboard: {
           type: 'object',
           properties: [
+            'usersRead',
             'users',
             'online',
             'onlineUsers',
