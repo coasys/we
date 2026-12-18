@@ -17,6 +17,7 @@ const alias = { '@shared': r('./src/shared'), '@solid': r('./src/frameworks/soli
 const STORE_TESTS = [
   'tests/hostingFlow.test.ts',
   'tests/hostingPayout.test.ts',
+  'tests/hostModeView.test.ts',
   'tests/hostingServer.test.ts',
   'tests/accountStore.test.ts',
   'tests/appStore.test.ts',

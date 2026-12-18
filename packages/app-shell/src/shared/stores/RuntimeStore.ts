@@ -57,6 +57,7 @@ import type { HostingDashboardView } from './runtime/hostingDashboard';
 import type { HostingEarnings } from './runtime/hostingEarnings';
 import { createHostingPayout, type HostingPayoutView } from './runtime/hostingPayout';
 import { createHostingServer, type HostingServerFields, type HostingServerView } from './runtime/hostingServer';
+import { keepHostView } from './runtime/hostModeView';
 import { createNetworkDiagnostics } from './runtime/network';
 import { createRecordUpgrades, type RecordUpgradeRow, type UpgradableDataset } from './runtime/recordUpgrade';
 import type { SessionStore } from './SessionStore';
@@ -472,19 +473,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     hostingRead = true;
     untrack(() => void hosting.hostingReadEnabled());
   });
-  // Into the dashboard when hosting turns on (at start, or from Settings → Hosting, where setup
-  // continues on the dashboard's Node page), and out of it when hosting turns off.
-  let wasHost = false;
-  effect(() => {
-    const host = hosting.hostMode();
-    if (host === wasHost) return;
-    wasHost = host;
-    untrack(() => {
-      const view = shell.activeView();
-      if (host) shell.openView?.('host', view === 'settings' ? '/node' : undefined);
-      else if (view === 'host') shell.closeView?.();
-    });
-  });
+  keepHostView({ reactivity, hostMode: hosting.hostMode, shell });
 
   // The node pushes nothing when a payout fails: while the host view is open, its status is read again.
   effect(() => {

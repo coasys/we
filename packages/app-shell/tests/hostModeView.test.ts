@@ -1,0 +1,84 @@
+import type { ReactivityPort } from '@we/reactivity';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { keepHostView } from '../src/shared/stores/runtime/hostModeView';
+import { reactivityPorts } from './support/engines';
+
+/**
+ * Host mode is the whole app: while hosting, the host view is up (or Settings over it), every other
+ * way out puts it back, and it closes when hosting stops.
+ */
+const cleanups: (() => void)[] = [];
+afterEach(() => cleanups.splice(0).forEach((c) => c()));
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe.each(reactivityPorts)('host mode view under %s', (_, makePort) => {
+  function mount(initialView = '') {
+    const r: ReactivityPort = makePort();
+    const [hostMode, setHostMode] = r.signal(false);
+    const [view, setView] = r.signal<string | null>(initialView);
+    const opened: [string, string | undefined][] = [];
+    const shell = {
+      activeView: view,
+      openView: (id: string, path?: string) => {
+        opened.push([id, path]);
+        setView(id);
+      },
+      closeView: () => setView(''),
+    };
+    cleanups.push(r.root(() => keepHostView({ reactivity: r, hostMode, shell })));
+    return { setHostMode, view, setView, opened, shell };
+  }
+
+  it('opens the dashboard when hosting turns on, and the Node page when turned on from Settings', async () => {
+    const a = mount('');
+    a.setHostMode(true);
+    await settle();
+    expect(a.view()).toBe('host');
+    expect(a.opened[0]).toEqual(['host', '/']);
+
+    const b = mount('settings');
+    b.setHostMode(true);
+    await settle();
+    expect(b.opened[0]).toEqual(['host', '/node']);
+  });
+
+  it('lets Settings open over host mode, and comes back to the host view when it closes', async () => {
+    const m = mount('');
+    m.setHostMode(true);
+    await settle();
+    m.shell.openView('settings');
+    await settle();
+    expect(m.view()).toBe('settings');
+    m.shell.closeView();
+    await settle();
+    expect(m.view()).toBe('host');
+  });
+
+  it('puts the host view back over any other view: nothing leads into the personal app', async () => {
+    const m = mount('');
+    m.setHostMode(true);
+    await settle();
+    for (const other of ['profile', 'marketplace', 'inbox', 'about', 'some-app-page']) {
+      m.setView(other);
+      await settle();
+      expect(m.view()).toBe('host');
+    }
+    m.shell.closeView();
+    await settle();
+    expect(m.view()).toBe('host');
+  });
+
+  it('closes the host view when hosting stops, and leaves other views alone while not hosting', async () => {
+    const m = mount('');
+    m.setHostMode(true);
+    await settle();
+    m.setHostMode(false);
+    await settle();
+    expect(m.view()).toBe('');
+    m.setView('profile');
+    await settle();
+    expect(m.view()).toBe('profile');
+  });
+});
