@@ -1843,6 +1843,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Read as its members' status (`STATUS_OF`), never by name.
     statusLoaded: WIRING,
     did: state('keys'),
+    // `canCheckEmail` is what a template reads; `vouched` is read by the host, in the status.
+    vouched: WIRING,
+    canCheckEmail: state('keys'),
     keyId: WIRING,
     // The device store reads these two; no schema names them.
     thisDeviceRevoked: WIRING,
@@ -1864,6 +1867,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     refresh: WIRING,
     open: WIRING,
     makeIdentity: action('keys'),
+    checkEmail: action('keys'),
     linkToDevice: action('keys'),
     restoreIdentity: action('keys'),
     startWithoutIdentity: action('keys'),
@@ -2574,6 +2578,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'changeBlocked',
       'status',
       'did',
+      'canCheckEmail',
       'keyLog',
       'forked',
       'pending',
@@ -2583,6 +2588,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'lastOutcome',
       'error',
       'makeIdentity',
+      'checkEmail',
       'linkToDevice',
       'restoreIdentity',
       'startWithoutIdentity',

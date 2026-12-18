@@ -26,6 +26,7 @@ import {
   oneAtATime,
   type PageFrames,
   painted,
+  preparingNote,
   refusedField,
   remaining,
   type Screen,
@@ -34,6 +35,7 @@ import {
   spreadWords,
   type StepInput,
   targetLine,
+  vouchedLine,
   wordNumber,
 } from './screens';
 
@@ -788,6 +790,47 @@ function body(screen: Screen): Child[] {
           button('Close', cancel),
         ),
       ];
+    case 'preparing': {
+      // The custody service answers once the identity is published: wait for it now. It cannot be
+      // stopped part way, so the screen offers no Cancel; the bar has no value, as the work has no count.
+      waitFor({ kind: 'wait-created' });
+      const bar = el('progress');
+      bar.setAttribute('aria-label', 'Preparing your identity');
+      const started = Date.now();
+      const note = el('p', { className: 'note' });
+      const tick = () => (note.textContent = preparingNote((Date.now() - started) / 1000));
+      tick();
+      offerTimer = window.setInterval(tick, 1000);
+      return [bar, note];
+    }
+    case 'enter-email': {
+      const email = textField('Email address', '', 'you@example.org');
+      email.input.type = 'email';
+      email.input.setAttribute('autocomplete', 'email');
+      const go = () => step({ kind: 'email', email: email.input.value.trim() });
+      return [
+        email.label,
+        ...errorLine(screen.error),
+        el('div', { className: 'row' }, button('Send the code', go, 'primary'), button('Not now', cancel)),
+      ];
+    }
+    case 'enter-email-code': {
+      const code = textField('Code', '', '123456');
+      code.input.setAttribute('inputmode', 'numeric');
+      code.input.setAttribute('autocomplete', 'one-time-code');
+      const go = () => step({ kind: 'email-code', code: code.input.value.trim() }, [code.input]);
+      return [
+        code.label,
+        ...errorLine(screen.error),
+        el('div', { className: 'row' }, button('Check', go, 'primary'), button('Not now', cancel)),
+        el(
+          'div',
+          { className: 'row' },
+          button('Send a new code', () => step({ kind: 'new-code' }, [code.input])),
+          button('Change email', () => step({ kind: 'change-email' }, [code.input])),
+        ),
+      ];
+    }
     case 'name-device': {
       const name = textField('Name', screen.name);
       // This step publishes to the store, which can be slow to answer: Cancel stays live while it
@@ -824,7 +867,10 @@ function body(screen: Screen): Child[] {
         ),
       ];
     case 'identity-ready':
-      // No identifier and no log entry: the person is told the identity exists, and nothing more.
+      // No identifier and no log entry: the person is told the identity exists, and whether its email is checked.
+      // A `div`, not a `p`: the screen has no lead, and nothing sits where one would.
+      return [el('div', { className: 'note', textContent: vouchedLine(screen.vouched) })];
+    case 'email-checked':
       return [];
     case 'joined':
     case 'master-taken':

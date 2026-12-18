@@ -3278,6 +3278,13 @@
       "group": "keys",
       "kind": "state"
     },
+    "identityStore.vouched": {
+      "wiring": true
+    },
+    "identityStore.canCheckEmail": {
+      "group": "keys",
+      "kind": "state"
+    },
     "identityStore.keyId": {
       "wiring": true
     },
@@ -3335,6 +3342,10 @@
       "wiring": true
     },
     "identityStore.makeIdentity": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "identityStore.checkEmail": {
       "group": "keys",
       "kind": "action"
     },

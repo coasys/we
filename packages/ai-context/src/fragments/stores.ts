@@ -40,6 +40,7 @@ export const storeEntries: StoreEntry[] = [
           'passkey',
           'masterKey',
           'recoveryWords',
+          'emailCheck',
           'keyLog',
           'export',
           'logOutEverywhere',
@@ -776,6 +777,7 @@ export const storeEntries: StoreEntry[] = [
       changeBlocked: { type: 'string' },
       status: { type: 'object' },
       did: { type: 'string' },
+      canCheckEmail: { type: 'boolean' },
       keyLog: {
         type: 'array',
         properties: ['seq', 'position', 'icon', 'title', 'detail', 'hash', 'hashShort', 'thisComputer'],
@@ -788,7 +790,7 @@ export const storeEntries: StoreEntry[] = [
       lastOutcome: { type: 'string' },
       error: { type: 'string' },
     },
-    actions: ['makeIdentity', 'linkToDevice', 'restoreIdentity', 'startWithoutIdentity'],
+    actions: ['makeIdentity', 'checkEmail', 'linkToDevice', 'restoreIdentity', 'startWithoutIdentity'],
   },
   {
     name: 'baseStore',
@@ -1327,7 +1329,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       creditGate:
         "{ balance, walletAddress, unit, status, message, required } | null — the host's own 'Add credits to start' screen's state: set while a hosted session on a paid host has no credits, null otherwise. Host chrome only (weApp.chrome.creditGate); nothing a template draws may read or answer it, since money is asked for there",
       identityCapabilities:
-        'IdentityCapabilities — what the backend in use can do with the person\'s identity beyond this session, one boolean per part of Settings: password, passkey, masterKey, recoveryWords, keyLog, export, logOutEverywhere, deleteAccount, devices, linkDevice, switchDevice, plan, billing. All false until a backend reports otherwise, and all false on a backend with no identity support. Gate an identity control on its own flag rather than hiding the section — the kit\'s comingSoon fragment draws it greyed out with a "Coming soon" tag until the flag turns true',
+        'IdentityCapabilities — what the backend in use can do with the person\'s identity beyond this session, one boolean per part of Settings: password, passkey, masterKey, recoveryWords, emailCheck, keyLog, export, logOutEverywhere, deleteAccount, devices, linkDevice, switchDevice, plan, billing. All false until a backend reports otherwise, and all false on a backend with no identity support. Gate an identity control on its own flag rather than hiding the section — the kit\'s comingSoon fragment draws it greyed out with a "Coming soon" tag until the flag turns true',
       devFeatures:
         'boolean — whether this build has developer features at all: a dev server, or a deploy of work in progress (a preview). The ceiling devTools sits under. Gate the way to the developer switch on this',
       devTools:
@@ -2317,8 +2319,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       changeBlocked:
         'string — why the identity cannot be made or changed on this computer although it could sign changes (the backend has nowhere to publish them, say), ready to show; empty when it can. Show it beside a disabled "Create new identity" rather than hiding the door',
       status:
-        '{ did, deviceKey, keyId, revoked, unlinked, head, fork, storeBehind } | null — what this device’s key speaks for, as the executor reports it. `revoked` and `unlinked` are the seq of the log event that did either to this device’s key (it then no longer speaks for the person), or null. `storeBehind` ({ since, seq }) is set while the shared store answers the log behind what the executor has checked, which then answers from its own copy',
+        '{ did, deviceKey, keyId, revoked, unlinked, head, fork, storeBehind, vouched } | null — what this device’s key speaks for, as the executor reports it. `revoked` and `unlinked` are the seq of the log event that did either to this device’s key (it then no longer speaks for the person), or null. `storeBehind` ({ since, seq }) is set while the shared store answers the log behind what the executor has checked, which then answers from its own copy. `vouched` is true once the shared store keeps a vouch note (an email check) for the identity',
       did: 'string — the person’s identifier, or empty while this device speaks for nobody',
+      canCheckEmail:
+        'boolean — the email check is worth offering: the backend offers it (`weApp.session.identityCapabilities.emailCheck`), this computer can sign changes, it speaks for an identity, the log does not list this device’s key as revoked, and the identity is not vouched. Nothing is refused without a vouch note; the check is offered only',
       keyLog:
         '{ seq, op, keys, position, icon, title, detail, hash, hashShort, thisComputer }[] — the key log, newest first, with what each row says made from `op` and `keys` (reword from those where a template wants other words), already worded: `title` "Created identity", "Added d2", "Revoked d2"; `detail` the keys it names with this computer’s marked "This computer"; `hashShort` the event’s hash for a monospace column',
       forked: 'boolean — the backend found two different logs for this identity',
@@ -2337,6 +2341,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     },
     actions: {
       makeIdentity: '(): "Create new identity" — runs `create`, which finishes a pending identity',
+      checkEmail:
+        '(): "Check my email" — runs `check-email`: the identity window asks for an email address and the code sent to it, and the shared store then keeps a vouch note, so `vouched` turns true. The address never reaches the app',
       linkToDevice:
         '(): "Link to another device" — runs `show-code`: the identity window shows a code that a device holding the master key scans. Offer it while `weApp.session.identityCapabilities.linkDevice`',
       restoreIdentity:

@@ -14,6 +14,8 @@
  * does; until it is, the state names it as `pending`. Finishing a publish is the identity page's to
  * ask, not an app page's: from Settings the plugin refuses (`NotAllowed`), so the state stays
  * `pending` there until a make on the identity page publishes it (its try again).
+ *
+ * The phone runs no email check ({@link Ad4mCustodyHost.checksEmail} `false`).
  */
 import type { Ad4mCustodyHost, Ad4mCustodyState } from '@we/backend-ad4m';
 
@@ -83,6 +85,9 @@ export function phoneCustodyHost(plugin: DeviceKeyPlugin, nav: PageNav = browser
   const publishedState = () => host.publicState();
 
   const host: Ad4mCustodyHost = {
+    // The email check runs in the desktop custody service only.
+    checksEmail: false,
+
     open(change) {
       nav.assign(identityPageUrl(change, nav.here()));
       // The page is left: WE boots again when the identity page sends the person back.
