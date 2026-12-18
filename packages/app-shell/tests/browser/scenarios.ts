@@ -2642,6 +2642,7 @@ const activityRows = (): Scenario => {
     spaceName: 'Larch House',
     spaceAvatar: '',
     isNew: false,
+    today: false,
     ...more,
   });
   return {
@@ -2656,6 +2657,7 @@ const activityRows = (): Scenario => {
           row('m1', 'mention', 'did:key:ade', '2026-12-18T09:00:00Z', {
             text: '@Iris can you add the Harlow quote to the decision?',
             isNew: true,
+            today: true,
           }),
           row('r1', 'reply', 'did:key:mei', '2026-12-18T08:00:00Z', {
             text: 'I can bring the long ladder',
@@ -2663,6 +2665,7 @@ const activityRows = (): Scenario => {
             spaceId: 'space-b',
             spaceName: 'Everyday',
             isNew: true,
+            today: true,
           }),
           row('reactions:p1', 'reaction', 'did:key:tomas', '2026-12-17T18:00:00Z', {
             about: 'House agreement — draft 3',
@@ -2695,9 +2698,12 @@ const messagesOpen = (): Scenario => {
     others: [other],
     state: 'joined',
     lastAt: '2026-12-18T09:00:00Z',
+    lastSentAt: '2026-12-18T09:00:00Z',
     lastText,
+    lastFrom: other,
     lastFromMe: false,
     unread: false,
+    unreadCount: 0,
     ...more,
   });
   const ade = conversation('k1', 'did:key:ade', 'I will bring the long ladder');
@@ -2716,9 +2722,10 @@ const messagesOpen = (): Scenario => {
         supported: true,
         loaded: true,
         unread: 1,
-        conversations: [ade, conversation('k2', 'did:key:mei', 'See you Saturday', { unread: true })],
+        conversations: [ade, conversation('k2', 'did:key:mei', 'See you Saturday', { unread: true, unreadCount: 2 })],
         requests: [conversation('k3', 'did:key:marta', 'Is the seed swap open to anyone?', { state: 'request' })],
         people: ['did:key:ade', 'did:key:mei'],
+        sharedSpaces: { 'did:key:ade': [], 'did:key:mei': [] },
         current: 'k1',
         currentConversation: ade,
         lines: [
@@ -2732,6 +2739,9 @@ const messagesOpen = (): Scenario => {
             deleted: false,
             failed: false,
             reactions: [{ emoji: '🎉', count: 1, mine: true }],
+            newDay: true,
+            firstOfRun: true,
+            lastOfRun: true,
           },
           {
             key: 'l2',
@@ -2743,6 +2753,9 @@ const messagesOpen = (): Scenario => {
             deleted: false,
             failed: false,
             reactions: [],
+            newDay: false,
+            firstOfRun: true,
+            lastOfRun: true,
           },
           {
             key: 'l3',
@@ -2754,6 +2767,9 @@ const messagesOpen = (): Scenario => {
             deleted: false,
             failed: false,
             reactions: [],
+            newDay: false,
+            firstOfRun: true,
+            lastOfRun: true,
           },
         ],
         open: mark('opened'),
@@ -2766,6 +2782,7 @@ const messagesOpen = (): Scenario => {
         edit: mark('edited'),
         remove: mark('removed'),
         startDirect: mark('started'),
+        start: mark('started'),
         refreshPeople: () => Promise.resolve(),
       },
       profileStore: {

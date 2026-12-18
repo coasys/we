@@ -1,8 +1,8 @@
 /**
  * Messages: where there is room the list and the conversation open sit side by side; where there is
  * not, the conversation takes the screen with a way back. The person's own lines hang from the right
- * and everybody else's from the left, a request waits apart with its answers, and Enter in the
- * composer sends what was written.
+ * and everybody else's from the left, requests wait apart as one row that opens the newest, and
+ * Enter in the composer sends what was written.
  *
  * `WE_BROWSER_SHOTS` photographs each width.
  */
@@ -26,7 +26,7 @@ export async function check({ count, evaluate, type, key, click, screenshot }, w
   if (wide && !listed) problems.push('wide, the list is not beside the conversation');
   if (!wide && listed) problems.push('narrow, the list is drawn beside the conversation');
   if (!wide && !(await count('role=button[name="Back"]'))) problems.push('narrow, no way back to the list');
-  if (wide && !(await count('text=Requests · 1'))) problems.push('the request is not kept apart');
+  if (wide && !(await count('text=you don’t share a space with'))) problems.push('the request is not kept apart');
 
   const theirs = await evaluate(leftOf, 'Are you coming on Saturday?');
   const mine = await evaluate(leftOf, 'Yes, at ten');
@@ -35,15 +35,15 @@ export async function check({ count, evaluate, type, key, click, screenshot }, w
   if (!(await count('text=Edited'))) problems.push('an edited line does not say so');
   if (!(await count('we-button:has-text("🎉 1")'))) problems.push('the reaction is not under its line');
 
-  await type('input[placeholder="Write a message"]', 'On my way');
+  await type('input[placeholder="Message Ade"]', 'On my way');
   await key('Enter');
   const sent = await evaluate(() => document.body.getAttribute('data-sent'));
   if (sent !== JSON.stringify(['On my way'])) problems.push(`Enter sent ${sent}`);
 
   if (wide) {
-    await click('we-button:has-text("Accept")');
-    if ((await evaluate(() => document.body.getAttribute('data-accepted'))) !== JSON.stringify(['k3']))
-      problems.push('Accept did not answer the request');
+    await click('we-button:has-text("Requests")');
+    if ((await evaluate(() => document.body.getAttribute('data-opened'))) !== JSON.stringify(['k3']))
+      problems.push('the requests row did not open the newest request');
   }
   return problems;
 }

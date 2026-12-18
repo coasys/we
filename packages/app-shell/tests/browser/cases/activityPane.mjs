@@ -1,26 +1,26 @@
 /**
- * Activity: the filters narrow the list by kind, what was new sits under New and the rest under
- * Earlier, and a reaction row names the latest reactor and counts the rest. Wide, pressing a row opens
+ * Activity: the filters narrow the list by kind, what happened today sits under Today and the rest
+ * under Earlier, and a reaction row names the latest reactor and counts the rest. Wide, pressing a row opens
  * it beside the list with the way into its space; narrow, pressing a row goes straight there.
  *
  * `WE_BROWSER_SHOTS` photographs each width.
  */
-export const name = 'Activity filters its rows, groups what was new, and opens a row beside the list where it fits';
+export const name = 'Activity filters its rows, groups today’s, and opens a row beside the list where it fits';
 export const scenario = 'activity:rows';
 export const widths = [1280, 560];
 
 export async function check({ click, count, evaluate, screenshot }, width) {
   const problems = [];
   const wide = width >= 900;
-  for (const heading of ['New', 'Earlier'])
+  for (const heading of ['Today', 'Earlier'])
     if (!(await count(`text="${heading}"`))) problems.push(`no “${heading}” group`);
   if (!(await count('text=and 2 others'))) problems.push('the reaction row does not count the others');
   await screenshot?.('activity');
 
-  await click('we-button:has-text("Reactions")');
-  const shown = await count('text=reacted to');
-  const others = await count('text=mentioned you');
-  if (!shown || others) problems.push(`the Reactions filter shows ${shown} reactions and ${others} mentions`);
+  await click('we-button:has-text("Mentions")');
+  const shown = await count('text=mentioned you');
+  const others = await count('text=reacted to');
+  if (!shown || others) problems.push(`the Mentions filter shows ${shown} mentions and ${others} reactions`);
   await click('we-button:has-text("All")');
 
   await click('text=mentioned you');
