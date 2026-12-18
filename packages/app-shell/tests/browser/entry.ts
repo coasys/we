@@ -1391,9 +1391,10 @@ function dockProbe(panels: DockProbePanel[]): void {
 
 let spaceSettingsShell: (ShellStore & LayoutStore) | undefined;
 /**
- * Space settings' dock as the shell registers it — its frame and the close button the host writes
- * into it — drawn with chrome's bag over a real shell store, as the slot registry draws every dock,
- * and open.
+ * Space settings' dock as the shell registers it, drawn with chrome's bag over a real shell store, as
+ * the slot registry draws every dock, and open. The panel draws no host frame (`frame: 'none'`), so
+ * its close is the panel's own: the body here is that button, invoking `shell.closeSpaceSettings` as
+ * the panel's header does.
  */
 function spaceSettingsDockProbe(): void {
   const address = window.location.pathname;
@@ -1411,7 +1412,17 @@ function spaceSettingsDockProbe(): void {
     shellStore.openSpaceSettings();
     return [
       RenderSchema({
-        node: dockFrame(entry, { type: 'Column', props: { id: 'space-settings-body', height: '100%' } }),
+        node: dockFrame(entry, {
+          type: 'Column',
+          props: { id: 'space-settings-body', height: '100%' },
+          children: [
+            {
+              type: 'we-button',
+              props: { label: 'Close', square: true, onClick: { $invoke: 'shell.closeSpaceSettings' } },
+              children: [{ type: 'we-icon', props: { name: 'x' } }],
+            },
+          ],
+        }),
         stores: bag,
         registry: componentRegistry,
       }),
