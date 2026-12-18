@@ -372,7 +372,7 @@ describe.each(reactivityPorts)('hostingStore under %s', (_engine, makeReactivity
     });
 
     it('withdraws at once, and shows the listing as not listed', async () => {
-      const fake = fakePort({ listing: listed() });
+      const fake = fakePort({ config: { url: INDEX, enabled: true }, listing: listed() });
       setPorts({ hosting: fake.port });
       const store = mount();
       await settle();
@@ -405,6 +405,37 @@ describe.each(reactivityPorts)('hostingStore under %s', (_engine, makeReactivity
       expect(store.listing()).toMatchObject({ label: 'Removing' });
       expect(store.isListed()).toBe(true);
       expect(store.error()).toBe('');
+    });
+
+    it('does not say a withdrawal happened when the read after it fails, or only the device remembers it', async () => {
+      const enabled = { config: { url: INDEX, enabled: true }, listing: listed() };
+      // The read after the withdrawal fails: what the store shows is from before it.
+      const failing = fakePort(enabled);
+      failing.port.withdraw = async () => {
+        failing.port.status = async () => {
+          throw new Error('timed out');
+        };
+      };
+      setPorts({ hosting: failing.port });
+      let store = mount();
+      await settle();
+      expect(await store.withdraw()).toBe(false);
+
+      // The index did not answer: only the device's memory says withdrawn.
+      const remembered = fakePort(enabled);
+      remembered.port.withdraw = async () => {
+        const before = await remembered.port.status();
+        remembered.port.status = async () => ({
+          ...before,
+          listing: null,
+          remembered: listed({ state: 'withdrawn' }),
+          indexError: 'timed out',
+        });
+      };
+      setPorts({ hosting: remembered.port });
+      store = mount();
+      await settle();
+      expect(await store.withdraw()).toBe(false);
     });
 
     it("follows the listing through the backend's own events: unreachable, then delisted with its reason", async () => {

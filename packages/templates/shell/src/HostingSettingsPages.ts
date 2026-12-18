@@ -136,7 +136,9 @@ const chosenCard: SchemaNode = {
         type: 'we-text',
         props: { fontFamily: 'mono', variant: 'footnote' },
         children: [
-          { $: "weApp.hosting.chosen.kind == 'listed' ? weApp.hosting.chosen.host.url : weApp.hosting.chosen.url" },
+          {
+            $: "weApp.hosting.chosen.kind == 'listed' ? (weApp.hosting.chosen.host.runByCoasys ? 'Coasys cloud' : weApp.hosting.chosen.host.url) : weApp.hosting.chosen.url",
+          },
         ],
       },
       {
