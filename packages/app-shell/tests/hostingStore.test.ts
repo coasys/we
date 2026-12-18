@@ -681,5 +681,19 @@ describe.each(reactivityPorts)('hostingStore under %s', (_engine, makeReactivity
       await settle();
       expect(store.listingRead()).toEqual({ state: 'error', why: 'executor down' });
     });
+
+    it('reads the listing as an error when a refresh fails after a read that answered', async () => {
+      const fake = fakePort();
+      setPorts({ hosting: fake.port });
+      const store = mount();
+      await settle();
+      expect(store.listingRead()).toEqual({ state: 'ready' });
+
+      fake.port.status = async () => {
+        throw new Error('executor down');
+      };
+      await store.refresh();
+      expect(store.listingRead()).toEqual({ state: 'error', why: 'executor down' });
+    });
   });
 });

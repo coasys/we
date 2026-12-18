@@ -168,6 +168,8 @@ export function createHostingStore({
   const [loaded, setLoaded] = signal(false);
   const [unsupported, setUnsupported] = signal(false);
   const [error, setError] = signal('');
+  // The last status read's failure, apart from the errors of publish and withdraw.
+  const [readError, setReadError] = signal('');
   const [draft, setDraft] = signal<ListingText>(EMPTY_DRAFT);
   const [edited, setEdited] = signal(false);
   const [publishing, setPublishing] = signal(false);
@@ -197,12 +199,16 @@ export function createHostingStore({
       seedDraft(next.listing ?? next.remembered);
       setLoaded(true);
       setError('');
+      setReadError('');
       return true;
     } catch (e) {
       if (asked !== generation || port() !== p) return false;
       // An executor that predates the index answers `Unknown type`; there is nothing to offer then.
       if (/unknown type/i.test(message(e))) setUnsupported(true);
-      else setError(message(e));
+      else {
+        setError(message(e));
+        setReadError(message(e));
+      }
       return false;
     }
   }
@@ -223,6 +229,7 @@ export function createHostingStore({
       setLoaded(false);
       setUnsupported(false);
       setError('');
+      setReadError('');
       setDraft(EMPTY_DRAFT);
       setEdited(false);
       if (!p) return;
@@ -285,8 +292,8 @@ export function createHostingStore({
     },
     listingRead: () => {
       if (!available()) return { state: 'error', why: 'This backend cannot list a device in the hosting index.' };
-      if (loaded()) return READY;
-      return error() ? { state: 'error', why: error() } : LOADING;
+      if (readError()) return { state: 'error', why: readError() };
+      return loaded() ? READY : LOADING;
     },
     loadHosts,
     address,
