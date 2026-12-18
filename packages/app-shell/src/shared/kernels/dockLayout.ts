@@ -225,6 +225,26 @@ export const NARROW_VIEWPORT_PX = 900;
 export const NARROW_WINDOW_PX = parseInt(breakpoint.sm, 10);
 
 /**
+ * How much of the page a phone sheet leaves showing above it: enough to see it is over the page, and
+ * a place to tap that is not the sheet.
+ */
+export const SHEET_GAP_PX = 44;
+
+/**
+ * Whether this panel is open as a phone sheet now: it asked to be one (`DockRequest.phone`), it is
+ * open, and the window is a phone's.
+ *
+ * A sheet is a placement of its own rather than a size of card: full width from the bottom edge,
+ * stopping `SHEET_GAP_PX` short of the top, over the app's chrome as a modal is. It is in no lane and
+ * takes no room — a phone has none to give — and it is never maximised, whatever the panel's
+ * placement says: on a phone there is nothing wider for it to become. The placement is not touched,
+ * so the same panel on a wider window opens where it was.
+ */
+export function asSheet(request: Pick<DockRequest, 'phone' | 'edge'>, viewport: Viewport): boolean {
+  return request.phone === 'sheet' && request.edge !== null && viewport.width < NARROW_WINDOW_PX;
+}
+
+/**
  * The band along the bottom that floating chrome occupies, which a panel must not be snapped under.
  *
  * The call module's control bar sits 10px off the bottom and is a row of `md` buttons in a padded
@@ -409,15 +429,15 @@ export function contains(point: { x: number; y: number }, rect: Rect): boolean {
  * always unfold, whatever the lane looks like around it. Without it, folding the second-to-last
  * member would disable the button that undoes it.
  *
- * A maximised panel has nothing to fold into and a section at home has no titlebar to fold to, so
- * both are refused outright.
+ * A maximised panel has nothing to fold into, and a section at home and a phone sheet have no
+ * titlebar to fold to, so all three are refused outright.
  */
 export function canFold(
-  box: { floating: boolean; maximised?: boolean; home?: boolean },
+  box: { floating: boolean; maximised?: boolean; home?: boolean; sheet?: boolean },
   folded: boolean,
   laneCanTakeTheRoom: boolean,
 ): boolean {
-  if (box.maximised || box.home) return false;
+  if (box.maximised || box.home || box.sheet) return false;
   if (box.floating) return true;
   return folded || laneCanTakeTheRoom;
 }
@@ -898,6 +918,12 @@ export interface DockRequest {
    */
   fullScreen?: 'window' | 'app';
   /**
+   * How the panel opens on a phone (narrower than `NARROW_WINDOW_PX`): `'sheet'` rises from the
+   * bottom edge across the whole width, over everything, the page dimmed behind it. See
+   * {@link asSheet}. Absent, a phone places it as any other window does.
+   */
+  phone?: 'sheet';
+  /**
    * Where the user has put this panel, if they ever have.
    *
    * The module keeps saying what it *wants* — an edge and a `md` — and the host keeps deciding what
@@ -1171,6 +1197,12 @@ export interface DockGeometry {
    * panel stays opaque rather than showing the template through its whole face.
    */
   maximised?: boolean;
+  /**
+   * Open as a phone sheet — see {@link asSheet}. The frame reads it for what only a sheet has: a
+   * rounded top and a grabber, a dimmed page behind it, the modal layer, and no grips or way to widen.
+   * `floating` too, since it takes no room; never `maximised`.
+   */
+  sheet?: boolean;
   /** The snap it is parked at, so the frame can mark it in the position menu. */
   snap?: SnapPoint | null;
 }
@@ -2489,6 +2521,23 @@ export function resolveDock(
   */
   if (placement.snap === 'home') return { edge, floating: true, home: true, snap: 'home' };
 
+  /*
+    A phone sheet: the window's whole width, from its bottom edge to a gap below its top. Against the
+    window rather than the content region or the chrome, because it is over all of them — the phone's
+    bars included — as a modal is; nothing is painted over it, so it pads nothing.
+  */
+  if (asSheet(request, viewport))
+    return {
+      edge,
+      floating: true,
+      sheet: true,
+      snap: placement.snap,
+      top: px(Math.min(SHEET_GAP_PX, viewport.height / 2)),
+      bottom: px(0),
+      left: px(0),
+      right: px(0),
+    };
+
   if (request.size === 'full' || placement.maximised) {
     /*
       Full screen means the whole window, less any panel that has *taken room* from it.
@@ -2756,10 +2805,11 @@ export function insertionSlots(
 export function laneable(requests: DockRequest[], viewport: Viewport): { placement: FloatPlacement; index: number }[] {
   return requests.map((request, index) => ({
     placement:
-      request.edge && request.size !== 'full'
+      request.edge && request.size !== 'full' && !asSheet(request, viewport)
         ? (request.placement ?? seedPlacement(request, viewport))
-        : // Off the edges entirely, so no lane can hold it. A closed panel and a full-screen one both
-          // take nothing and must not be counted; a snap of null keeps them out of every group.
+        : // Off the edges entirely, so no lane can hold it. A closed panel, a full-screen one and a
+          // phone sheet all take nothing and must not be counted; a snap of null keeps them out of
+          // every group.
           { ...(request.placement ?? seedPlacement(request, viewport)), snap: null },
     index,
   }));
@@ -2849,7 +2899,8 @@ export function coveredInset(requests: DockRequest[], viewport: Viewport): Conte
   const covered: ContentInset = { left: 0, right: 0, top: 0, bottom: 0 };
 
   for (const request of requests) {
-    if (!request.edge || request.size === 'full') continue;
+    // A phone sheet covers the whole page, which is dimmed behind it: nothing there is to rise above it.
+    if (!request.edge || request.size === 'full' || asSheet(request, viewport)) continue;
     const placement = request.placement ?? seedPlacement(request, viewport);
     if (placement.maximised || displaces(placement, viewport)) continue;
     const edge = edgeOfSnap(placement.snap);
@@ -3238,7 +3289,9 @@ export function seatLanes({ requests, viewport, chrome, touched, titles }: Seati
   */
   for (const seat of looseSeats(
     panels
-      .filter(({ index }) => requests[index].edge && requests[index].size !== 'full')
+      .filter(
+        ({ index }) => requests[index].edge && requests[index].size !== 'full' && !asSheet(requests[index], viewport),
+      )
       .filter(({ placement }) => edgeOfSnap(placement.snap) === null),
   )) {
     const front = frontBy(seat, (index) => requests[index].id, touched);
@@ -3464,7 +3517,9 @@ export function resolveDocks(input: DockResolution): Record<string, DockGeometry
   const pendingLane = input.stowPending ? (lanes[input.stowPending] ?? [input.stowPending]) : [];
   const px = (n: number) => Math.round(n);
   const placed = (request: DockRequest) => request.placement ?? seedPlacement(request, viewport);
-  const maximisedOf = (request: DockRequest) => request.size === 'full' || Boolean(placed(request).maximised);
+  // A phone sheet is never maximised, whatever its placement says — see `asSheet`.
+  const maximisedOf = (request: DockRequest) =>
+    !asSheet(request, viewport) && (request.size === 'full' || Boolean(placed(request).maximised));
   const layers = layerOrder(
     requests.map((request) => request.id),
     touched,

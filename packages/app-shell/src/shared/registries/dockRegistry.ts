@@ -112,6 +112,11 @@ export interface DockEntry {
   frame?: PanelFrame;
   /** How far the panel's full screen reaches — see `DockRequest.fullScreen`. Omit for the window. */
   fullScreen?: 'window' | 'app';
+  /**
+   * How the panel opens on a phone — see `DockRequest.phone`. `'sheet'`: up from the bottom edge,
+   * full width, over the page and the app's chrome. Omit to be placed as any other window is.
+   */
+  phone?: 'sheet';
 }
 
 /** A tab's label for a dock: its title, else its name made readable, else its module. */
@@ -307,8 +312,9 @@ const laidOutAt = (id: string, axis: 'width' | 'height', less: number) => {
   return { $: `${size} ? \`calc(\${${size}} - ${less}px)\` : ${rest}` };
 };
 
+// Not a phone sheet either: it covers the whole page, which is dimmed behind it, so there is nothing to see through it.
 const isGlass = (id: string) =>
-  `${dockGeometryPath(id, 'floating')} && !${dockGeometryPath(id, 'maximised')} && !${dockGeometryPath(id, 'home')}`;
+  `${dockGeometryPath(id, 'floating')} && !${dockGeometryPath(id, 'maximised')} && !${dockGeometryPath(id, 'home')} && !${dockGeometryPath(id, 'sheet')}`;
 
 /*
   Frosted glass is a theme's decision, and it already has the vocabulary for it.
@@ -357,6 +363,7 @@ export function dockFrame(entry: DockEntry, node: SchemaNode): SchemaNode {
       snapTargets(entry.id),
       insertLines(entry.id),
       dragGhost(entry.id),
+      sheetScrim(entry),
       {
         type: '$if',
         props: {
@@ -401,6 +408,7 @@ export function frameBox(entry: DockEntry): SchemaNode {
   const glass = isGlass(entry.id);
   const inLane = dockGeometryPath(entry.id, 'inLane');
   const home = dockGeometryPath(entry.id, 'home');
+  const sheet = dockGeometryPath(entry.id, 'sheet');
   const literal = (value: string | null) => (value === null ? 'null' : `'${value}'`);
   // Its box over the window; its whole seat in an edge lane; in the page's flow at home in a template.
   const placed = (field: string, filling: string | null, inFlow: string | null) => ({
@@ -430,6 +438,10 @@ export function frameBox(entry: DockEntry): SchemaNode {
       */
       transition: {
         /*
+          A phone sheet does not move between boxes; it follows a finger down its grabber, and
+          settles back when let go short of closing. See `sheetGrabber`.
+        */
+        /*
           And a panel that has just joined or left a seat does neither — see `settling`.
 
           A drop into a stack changed two things at once: the panel that was showing went
@@ -440,8 +452,10 @@ export function frameBox(entry: DockEntry): SchemaNode {
           already the animation.
         */
         // In a lane only the fade: the lane eases its sections' sizes, and the frame just fills one.
-        $: `${dockGeometryPath(entry.id, 'settling')} || weApp.layout.dockResizing ? 'none' : ${inLane} || ${home} ? 'opacity 300 ease' : 'top 300 ease, right 300 ease, bottom 300 ease, left 300 ease, width 300 ease, height 300 ease, opacity 300 ease'`,
+        $: `${sheet} ? (local.sheetPulling ? 'none' : 'transform 300 ease') : ${dockGeometryPath(entry.id, 'settling')} || weApp.layout.dockResizing ? 'none' : ${inLane} || ${home} ? 'opacity 300 ease' : 'top 300 ease, right 300 ease, bottom 300 ease, left 300 ease, width 300 ease, height 300 ease, opacity 300 ease'`,
       },
+      // Where a finger has pulled a sheet down its grabber, so far. See `sheetGrabber`.
+      transform: { $: `${sheet} && local.sheetPull > 0 ? \`translateY(\${local.sheetPull}px)\` : null` },
       /*
         The panel's own surface. A module's node fills it and need not paint a background, a
         border or a radius of its own — which is what stops two docked modules from looking
@@ -514,7 +528,9 @@ export function frameBox(entry: DockEntry): SchemaNode {
       // top; a panel that has taken room *from* the app meets it edge to edge, where a radius
       // would leave slivers of background in the corners and a shadow would fall on content
       // that is beside it rather than beneath it.
-      r: { $: `${dockGeometryPath(entry.id, 'floating')} && !${home} ? '500' : null` },
+      r: { $: `${dockGeometryPath(entry.id, 'floating')} && !${home} && !${sheet} ? '500' : null` },
+      // A phone sheet runs off the bottom of the window, so only its top is rounded.
+      rt: { $: `${sheet} ? '18px' : null` },
       shadow: { $: `${dockGeometryPath(entry.id, 'floating')} && !${home} ? 'xl' : null` },
       overflow: 'hidden',
       /*
@@ -527,7 +543,8 @@ export function frameBox(entry: DockEntry): SchemaNode {
         the pointer landing anywhere on the frame.
       */
       // In a lane, its lane is what is layered — see `EdgeLanes` — and the lane's grips sit over it.
-      zIndex: { $: `${inLane} || ${home} ? null : ${dockGeometryPath(entry.id, 'layer')}` },
+      // A phone sheet is over the app's chrome as well, as a modal is — and over its own scrim.
+      zIndex: { $: `${sheet} ? 'modal' : ${inLane} || ${home} ? null : ${dockGeometryPath(entry.id, 'layer')}` },
       onPointerdown: { $invoke: 'weApp.layout.raiseDock', args: [entry.id] },
       onPointerenter: { $setLocal: 'framePointed', value: true },
       onPointerleave: { $setLocal: 'framePointed', value: false },
@@ -547,7 +564,12 @@ export function frameBox(entry: DockEntry): SchemaNode {
       [DOCK_FRAME_ATTR]: entry.id,
     },
     // Whether the pointer or focus is on it, for a flush frame's grip and close — see `flushControls`.
-    $localState: { framePointed: { type: 'boolean', initial: false } },
+    $localState: {
+      framePointed: { type: 'boolean', initial: false },
+      // How far a phone sheet has been pulled down its grabber, and whether it is being — see `sheetGrabber`.
+      sheetPull: { type: 'number', initial: 0 },
+      sheetPulling: { type: 'boolean', initial: false },
+    },
     children: [
       // A section in the page is sized by its lane, not by its own edges.
       {
@@ -557,6 +579,7 @@ export function frameBox(entry: DockEntry): SchemaNode {
           then: { type: 'Column', props: { styles: { display: 'contents' } }, children: grips(entry.id) },
         },
       },
+      { type: '$if', props: { condition: { $: sheet }, then: sheetGrabber(entry) } },
       { type: '$if', props: { condition: { $: `${frame} == 'window'` }, then: titleBar(entry) } },
       { type: '$if', props: { condition: { $: `${frame} == 'flush'` }, then: flushHeader(entry) } },
       { type: '$if', props: { condition: { $: `${frame} == 'flush'` }, then: flushControls(entry) } },
@@ -1308,6 +1331,79 @@ function maximiseButton(id: string): SchemaNode {
  * buried the two that are pressed most. They are buttons beside it now, and this is a position
  * picker — one question, eight answers, each ticked when it is the current one.
  */
+/** What closes the panel. A written-out handler wins, for a dock whose close takes an argument — see `closeAction`. */
+function closeHandler(entry: DockEntry): SchemaProp {
+  const store = entry.storeRef ?? `modules.${entry.moduleId}`;
+  return entry.closeAction ?? { $invoke: `${store}.${entry.close}` };
+}
+
+/** How far a phone sheet must be pulled down its grabber for letting go to close it. */
+const SHEET_DISMISS_PX = 96;
+
+/**
+ * The page behind a phone sheet, dimmed, and a tap on it closes the sheet — what a modal's backdrop
+ * is. Only for a dock that can be closed; one that cannot still dims, and a tap does nothing.
+ */
+function sheetScrim(entry: DockEntry): SchemaNode {
+  const closes = Boolean(entry.close || entry.closeAction);
+  return {
+    type: '$if',
+    props: {
+      condition: { $: `${dockGeometryPath(entry.id, 'edge')} && ${dockGeometryPath(entry.id, 'sheet')}` },
+      then: {
+        type: 'Column',
+        props: {
+          position: 'fixed',
+          top: '0',
+          right: '0',
+          bottom: '0',
+          left: '0',
+          bg: 'overlay',
+          // On the modal layer with the sheet, and before it in the document, so under it.
+          zIndex: 'modal',
+          'aria-hidden': 'true',
+          ...(closes ? { onClick: closeHandler(entry) } : {}),
+        },
+      },
+    },
+  };
+}
+
+/**
+ * A phone sheet's grabber: the bar across its top that says it can be pulled down, and is.
+ *
+ * A `we-move-handle`, the gesture the dock's corners already use: it reports how far it has been
+ * dragged since the press, with the pointer captured, and the arrow keys as whole gestures. The sheet
+ * follows the finger down (never up — it is already as tall as it goes); let go past
+ * `SHEET_DISMISS_PX` it closes, short of that it settles back. Held in the frame's local state
+ * rather than the arrangement: a pull is not a placement, and nothing about it outlives the gesture.
+ */
+function sheetGrabber(entry: DockEntry): SchemaNode {
+  const closes = Boolean(entry.close || entry.closeAction);
+  return {
+    type: 'we-move-handle',
+    props: {
+      label: closes ? 'Pull down to close' : 'Grabber',
+      width: '100%',
+      height: '20px',
+      flexShrink: '0',
+      // Down only, and step by the threshold so a key press is as able to close it as a finger.
+      step: SHEET_DISMISS_PX + 1,
+      onMovestart: { $setLocal: 'sheetPulling', value: true },
+      onMove: { $setLocal: 'sheetPull', value: { $: 'max(0, arg.detail.dy)' } },
+      onMoveend: [
+        ...(closes
+          ? [{ $if: { condition: { $: `local.sheetPull > ${SHEET_DISMISS_PX}` }, then: closeHandler(entry) } }]
+          : []),
+        { $setLocal: 'sheetPulling', value: false },
+        { $setLocal: 'sheetPull', value: 0 },
+      ],
+    },
+    // About 36×4, faint: the mark every phone sheet carries, centred in a strip tall enough to take a thumb.
+    children: [{ type: 'Column', props: { width: '40px', height: '5px', r: 'pill', bg: 'border-strong', mt: '100' } }],
+  };
+}
+
 /**
  * Close the panel — the last control on the titlebar, after the position menu.
  *
@@ -1321,9 +1417,7 @@ function maximiseButton(id: string): SchemaNode {
  * own state. A module that declares no `close` gets no button rather than a dead one.
  */
 export function dockCloseButton(entry: DockEntry): SchemaNode {
-  const store = entry.storeRef ?? `modules.${entry.moduleId}`;
-  // A written-out handler wins, for a dock whose close takes an argument — see `closeAction`.
-  const onClick = entry.closeAction ?? { $invoke: `${store}.${entry.close}` };
+  const onClick = closeHandler(entry);
 
   return {
     type: 'we-tooltip',
@@ -1658,7 +1752,8 @@ function grips(id: string): SchemaNode[] {
     would restore to was gone, and for a panel whose dock thickness falls back to the card, so was the
     size it would dock at.
   */
-  const grippable = `!${geo('maximised')} && ${geo('floating')}`;
+  // Nor does a phone sheet: it has one shape, and its grabber is the one thing it is dragged by.
+  const grippable = `!${geo('maximised')} && !${geo('sheet')} && ${geo('floating')}`;
 
   /*
     A boundary in a lane belongs to both panels, so neither of them draws it.

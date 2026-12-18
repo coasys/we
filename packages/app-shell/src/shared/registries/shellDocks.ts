@@ -83,6 +83,8 @@ export function registerShellDocks(): void {
     frame: 'none',
     // Widened, it is the app's settings page for the space: beside the rail, which stays.
     fullScreen: 'app',
+    // On a phone, a sheet up from the bottom over everything: the hub's tiles want the whole width.
+    phone: 'sheet',
   });
   slotRegistry.register({
     anchor: 'dock-right',

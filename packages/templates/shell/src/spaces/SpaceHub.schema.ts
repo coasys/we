@@ -381,11 +381,18 @@ const panelTop: SchemaNode = {
       type: 'Row',
       props: { gap: '2px', flexShrink: '0' },
       children: [
-        windowButton(
-          { $: `${WIDENED} ? 'arrows-in-simple' : 'arrows-out-simple'` },
-          { $: `${WIDENED} ? 'Dock' : 'Expand'` },
-          { $invoke: 'weApp.layout.toggleMaximiseDock', args: [DOCK] },
-        ),
+        // Not on a phone, where the panel is a sheet and has nothing wider to become.
+        {
+          type: '$if',
+          props: {
+            condition: { $: `!weApp.layout.dockGeometry['${DOCK}'].sheet` },
+            then: windowButton(
+              { $: `${WIDENED} ? 'arrows-in-simple' : 'arrows-out-simple'` },
+              { $: `${WIDENED} ? 'Dock' : 'Expand'` },
+              { $invoke: 'weApp.layout.toggleMaximiseDock', args: [DOCK] },
+            ),
+          },
+        },
         windowButton('x', 'Close', { $invoke: 'shell.closeSpaceSettings' }),
       ],
     },

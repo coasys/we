@@ -9,6 +9,7 @@ import { dockIsOffered } from '@shared/dockGating';
 import {
   arrangeDrop,
   arrangeHomeDrop,
+  asSheet,
   type ContentInset,
   contentInset,
   coveredInset,
@@ -486,6 +487,7 @@ export function createLayoutDocks(deps: {
             float: Boolean(readDockKey(entry, entry.float)),
             min: readDockKey(entry, entry.min) as DockMin | undefined,
             ...(entry.fullScreen && { fullScreen: entry.fullScreen }),
+            ...(entry.phone && { phone: entry.phone }),
           };
           /*
             A seat-mate of the panel being dragged has left its lane along with the leader.
@@ -694,7 +696,8 @@ export function createLayoutDocks(deps: {
     // A maximised panel that is away is not the mode Escape would be leaving.
     if (panelsAway()) return;
     const maximised = dockRequests().filter(
-      (request) => request.edge && (request.size === 'full' || placementOf(request).maximised),
+      (request) =>
+        request.edge && !asSheet(request, viewport()) && (request.size === 'full' || placementOf(request).maximised),
     );
     if (maximised.length === 0) return;
     event.preventDefault();
@@ -724,6 +727,8 @@ export function createLayoutDocks(deps: {
           request.edge &&
           // Full screen within the app leaves the app's chrome where it is: that is what it is for.
           request.fullScreen !== 'app' &&
+          // Nor does a phone sheet, which is never maximised — see `asSheet`.
+          !asSheet(request, viewport()) &&
           (request.size === 'full' || placementOf(request).maximised),
       ),
   );

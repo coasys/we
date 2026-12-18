@@ -84,6 +84,8 @@ const ABSENT = Symbol('absent');
 
 const desktop: Viewport = { width: 1440, height: 900 };
 const narrow: Viewport = { width: 800, height: 700 };
+/** A phone held upright: under the `sm` breakpoint, where a panel asking for a sheet gets one. */
+const phone: Viewport = { width: 390, height: 844 };
 const wide: Viewport = { width: 2560, height: 1440 };
 const short: Viewport = { width: 1440, height: 300 };
 const topBar: AppFrame = { ...DEFAULT_APP_FRAME, top: 48 };
@@ -295,6 +297,20 @@ const scenarios: Scenario[] = [
     name: 'a sidebar maximised within the app, beside its sidebar rather than over it',
     requests: [dock('within', card({ snap: 'right', displace: true, maximised: true }), { fullScreen: 'app' })],
     touched: {},
+  },
+  {
+    /*
+      The sheet asked for one, and was left maximised within the app on a wider window; on a phone
+      it is a sheet regardless, in no lane, never maximised. The card beside it did not ask, and is
+      placed as it would be without it. On the narrow tablet-width window neither changes.
+    */
+    name: 'a panel that opens as a sheet on a phone, beside one that does not',
+    requests: [
+      dock('sheet', card({ snap: 'right', displace: true, maximised: true }), { fullScreen: 'app', phone: 'sheet' }),
+      dock('beside', card({ snap: 'right' })),
+    ],
+    touched: { beside: 2 },
+    viewports: [...DESKTOP_AND_NARROW, [' (phone)', phone]],
   },
   {
     name: 'a sidebar and a card in an app with no rail',
