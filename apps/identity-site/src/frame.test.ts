@@ -186,6 +186,19 @@ describe('the Connect frame', () => {
     expect(t.store.refused).toEqual([]);
   });
 
+  it('waits for the holder to seal the private record to a browser it has just linked', async () => {
+    const t = await setup();
+    t.store.recordLag = 2;
+    await t.connect();
+    expect(t.store.recordLag).toBe(0);
+    expect(t.posted()).toEqual([
+      [
+        { type: 'connected', state: 'state-1', executor: EXEC, code: 'code-1', did: `did:scid:coasys:1:${world.scid}` },
+        APP,
+      ],
+    ]);
+  });
+
   it('keeps what it accepted of the private record in the vault, and refuses an older record afterwards', async () => {
     const t = await setup({ linked: true });
     await t.connect();

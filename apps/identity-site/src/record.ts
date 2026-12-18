@@ -19,6 +19,13 @@ interface OpenedRecord {
 }
 
 /**
+ * How long the picker waits for a record sealed to this browser: the holder appends a new
+ * device's key to the log first and seals the private record to it afterwards.
+ */
+const RECORD_RETRY_MS = 500;
+const RECORD_TRIES = 20;
+
+/**
  * The devices that run an executor, from the person's private record. The log is replayed first;
  * the record is opened only after the store's receipt, the writer's signature and the log agree
  * (`openRecord` throws otherwise), so a store cannot hand this browser a device list of its own.
@@ -33,18 +40,25 @@ export async function pickerList(
   scid: string,
 ): Promise<PickerDevice[]> {
   await ready();
-  const chain = await store.log(scid);
-  try {
-    const answer = await store.privateRecord(key, chain, keyId);
-    if (!answer) return [];
-    const opened = await withEnc<OpenedRecord>(
-      key,
-      (enc) => openRecord(answer.record, answer.receipt, chain, [store.storeKey], key.seen, keyId, enc) as OpenedRecord,
-    );
-    key.seen = opened.seen;
-    await vault.save(key);
-    return pickerDevices(opened.record) as PickerDevice[];
-  } finally {
-    chain.free();
+  for (let tries = 1; ; tries++) {
+    const chain = await store.log(scid);
+    try {
+      const answer = await store.privateRecord(key, chain, keyId);
+      if (!answer) return [];
+      if ((answer.record as { wrapped?: Record<string, unknown> }).wrapped?.[keyId]) {
+        const opened = await withEnc<OpenedRecord>(
+          key,
+          (enc) =>
+            openRecord(answer.record, answer.receipt, chain, [store.storeKey], key.seen, keyId, enc) as OpenedRecord,
+        );
+        key.seen = opened.seen;
+        await vault.save(key);
+        return pickerDevices(opened.record) as PickerDevice[];
+      }
+    } finally {
+      chain.free();
+    }
+    if (tries === RECORD_TRIES) throw new Error('your device has not shared your data with this browser yet');
+    await new Promise((r) => setTimeout(r, RECORD_RETRY_MS));
   }
 }

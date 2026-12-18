@@ -113,6 +113,12 @@ export class FakeStore {
   private inbox: string | undefined;
   claimed?: { offerId: string };
   refused: string[] = [];
+  /**
+   * How many more reads of the private record get the record from before the link: the holder
+   * appends the browser's key first and seals the record to it afterwards.
+   */
+  recordLag = 0;
+  private readonly browserCache = new Map<string, unknown>();
 
   readonly base: string;
   constructor(base: string) {
@@ -158,8 +164,14 @@ export class FakeStore {
     // The real store refuses a long poll over 8 s (`MAX_WAIT_S` in ad4m's identity-store).
     if (Number(url.searchParams.get('wait') ?? 0) > 8) return bad('wait-over-8s');
     if (path === `/v1/logs/${this.scid}`) {
+      // The real store lets a browser keep the head page for 10 s (`cache-control: public, max-age=10`):
+      // a read that does not ask to revalidate gets the copy the browser kept.
+      const kept = this.browserCache.get(request.url);
+      if (kept && init?.cache !== 'no-cache') return json(kept);
       const log = this.claimed ? world.logAfter : world.logBefore;
-      return json({ events: log.slice(Number(url.searchParams.get('from') ?? 0)) });
+      const page = { events: log.slice(Number(url.searchParams.get('from') ?? 0)) };
+      this.browserCache.set(request.url, page);
+      return json(page);
     }
     if (path.startsWith('/v1/inbox/pre/')) {
       const [address, id] = path.slice(14).split('/');
@@ -205,6 +217,11 @@ export class FakeStore {
         head.free();
       }
       if (sig !== browserSignature(requestBytes(req))) return bad('request-signature');
+      if (this.recordLag > 0) {
+        this.recordLag--;
+        const { [world.browser.keyId]: _, ...wrapped } = (world.record as { wrapped: Record<string, string> }).wrapped;
+        return json({ record: { ...(world.record as object), wrapped }, receipt: world.receipt });
+      }
       return json({ record: world.record, receipt: world.receipt });
     }
     return json({}, 404);

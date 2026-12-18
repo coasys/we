@@ -50,13 +50,17 @@ export class StoreClient {
 
   private expires = () => Math.floor(this.now() / 1000) + AUTH_LIFE_SECONDS;
 
-  /** The identity's key log, replayed from event 0. A log that does not replay throws. */
+  /**
+   * The identity's key log, replayed from event 0. A log that does not replay throws. The store lets
+   * a browser keep the head page for 10 s; every read here revalidates it, so a key the holder just
+   * added or revoked counts at once.
+   */
   async log(scid: string): Promise<KelHandle> {
     await ready();
     const events: unknown[] = [];
     for (;;) {
       const page = await json<{ events: unknown[] }>(
-        await this.http(`${this.base}/v1/logs/${scid}?from=${events.length}`),
+        await this.http(`${this.base}/v1/logs/${scid}?from=${events.length}`, { cache: 'no-cache' }),
       );
       if (!page) throw new Error('the store has no log for this identity');
       events.push(...page.events);
