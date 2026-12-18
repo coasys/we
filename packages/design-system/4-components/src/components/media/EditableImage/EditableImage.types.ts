@@ -1,5 +1,6 @@
 import type { DesignSystemProps } from '@we/design-types';
 import type { FileToken } from '@we/design-utils';
+import type { JSX } from 'solid-js';
 
 export interface EditableImageProps extends Partial<DesignSystemProps> {
   /** Current image source URL or data URI */
@@ -8,6 +9,11 @@ export interface EditableImageProps extends Partial<DesignSystemProps> {
   alt?: string;
   /** Object-fit mode */
   fit?: 'cover' | 'contain' | 'fill' | 'none' | 'scale-down';
+  /**
+   * Children are what it shows while there is no image, in place of the placeholder glyph: a space's
+   * letters on its colour, say, so the picture well looks like the thing it will be.
+   */
+  children?: JSX.Element;
   /** Placeholder icon name when no image is set */
   placeholderIcon?: string;
   /** The placeholder glyph's size while there is no image. Default: 32px. */
@@ -50,6 +56,14 @@ export interface EditableImageProps extends Partial<DesignSystemProps> {
    * component growing an API for it.
    */
   editLabel?: string;
+  /**
+   * How it says it can be changed. `overlay` (the default): a veil with a glyph and the label, under
+   * the pointer. `chip`: a small chip with the label in the top corner, there all the time, for a
+   * picture that is mostly looked at (a cover) where a veil on every pass of the pointer is noise. The
+   * whole picture is pressable either way, and an empty one shows its background rather than a
+   * placeholder glyph, since the chip already says what goes there.
+   */
+  affordance?: 'overlay' | 'chip';
   /** Additional CSS class */
   class?: string;
   /**

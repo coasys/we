@@ -47,6 +47,7 @@ const componentKeys = [
   'class',
   'aspect',
   'maxSize',
+  'affordance',
 ] as const;
 
 /** @superclass DesignSystemElement */
@@ -63,6 +64,7 @@ export function EditableImage(allProps: EditableImageProps) {
 
   /** What the hover overlay says, and what its icon promises. */
   const label = () => (props.src ? (props.editLabel ?? 'Edit image') : (props.uploadLabel ?? 'Upload image'));
+  const chip = () => props.affordance === 'chip';
 
   /*
     A wide crop zone needs a wide sheet, so the aspect picks the modal's size.
@@ -251,18 +253,33 @@ export function EditableImage(allProps: EditableImageProps) {
         <Show
           when={props.src}
           fallback={
-            <Column class="editable-image__placeholder" width="100%" height="100%" ax="center" ay="center" gap="200">
-              <we-icon
-                name={props.placeholderIcon || 'image'}
-                size={props.placeholderIconSize || '32px'}
-                color="text-faint"
-              />
-              <Show when={props.placeholderLabel}>
-                <we-text color="text-faint" textAlign="center">
-                  {props.placeholderLabel}
-                </we-text>
+            /*
+              What it shows while there is no picture: what it was given (a space's letters on its
+              colour), else a glyph saying what goes here — none on a chip, which says it already.
+            */
+            <Show when={!dsProps.children} fallback={dsProps.children}>
+              <Show when={!chip()}>
+                <Column
+                  class="editable-image__placeholder"
+                  width="100%"
+                  height="100%"
+                  ax="center"
+                  ay="center"
+                  gap="200"
+                >
+                  <we-icon
+                    name={props.placeholderIcon || 'image'}
+                    size={props.placeholderIconSize || '32px'}
+                    color="text-faint"
+                  />
+                  <Show when={props.placeholderLabel}>
+                    <we-text color="text-faint" textAlign="center">
+                      {props.placeholderLabel}
+                    </we-text>
+                  </Show>
+                </Column>
               </Show>
-            </Column>
+            </Show>
           }
         >
           <we-image
@@ -279,16 +296,41 @@ export function EditableImage(allProps: EditableImageProps) {
           list — the wider gap read as a stack of two separate marks rather than as an icon with its
           caption.
         */}
-        <Column class="editable-image__overlay" ax="center" ay="center" p="300" gap="100" position="absolute">
-          {/*
+        <Show
+          when={!chip()}
+          fallback={
+            <Row
+              class="editable-image__chip"
+              position="absolute"
+              top="0.625rem"
+              right="0.625rem"
+              ay="center"
+              gap="0.375rem"
+              px="0.625rem"
+              py="0.3125rem"
+              r="pill"
+              bg="overlay"
+              color="on-inverse"
+              fontSize="100"
+              pointerEvents="none"
+            >
+              <we-icon name="image-square" size="0.875rem" color="on-inverse" />
+              <we-text inline color="on-inverse">
+                {label()}
+              </we-text>
+            </Row>
+          }
+        >
+          <Column class="editable-image__overlay" ax="center" ay="center" p="300" gap="100" position="absolute">
+            {/*
             A pencil over an empty tile promises editing something that does not exist yet.
 
             28px, not 24px. The glyph is the thing being read here — the label only names what the
             glyph already says — and at 24px it was *smaller* than the 32px placeholder icon it
             covers, so hovering an empty tile shrank the symbol under the pointer.
           */}
-          <we-icon name={props.src ? 'pencil' : 'upload-simple'} size="28px" color="on-inverse" />
-          {/*
+            <we-icon name={props.src ? 'pencil' : 'upload-simple'} size="28px" color="on-inverse" />
+            {/*
             No `fontSize` here on purpose. Unset, the custom property resolves to `inherit` for an
             inherited property, so the label takes its size from this component's own `fontSize` DS
             prop — a small tile can shrink the label without the component growing an API for it.
@@ -297,10 +339,11 @@ export function EditableImage(allProps: EditableImageProps) {
             `textAlign` because the label wraps on a narrow tile, and a wrapped line was left-
             aligned inside a centred box, which reads as a misalignment rather than as wrapping.
           */}
-          <we-text color="on-inverse" textAlign="center">
-            {label()}
-          </we-text>
-        </Column>
+            <we-text color="on-inverse" textAlign="center">
+              {label()}
+            </we-text>
+          </Column>
+        </Show>
 
         {/*
           A sibling of the tile, not a child of anything clickable — a button inside a button is
