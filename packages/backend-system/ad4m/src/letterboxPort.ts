@@ -21,6 +21,10 @@
  * Whether the executor can carry letters at all is a question for the executor: one started from a seed
  * with no direct-message language refuses every call, and an older one has no such calls. `available`
  * asks once, by reading the inbox, and says no to either.
+ *
+ * Except for the executors released so far, which answer the inbox with an empty list and refuse only
+ * the send: asked, they say yes, and the first letter fails. So the port is offered only where
+ * `directMessagesSwitchedOn` says so, until those executors are behind us.
  */
 import {
   ExpressionProof,
@@ -38,6 +42,26 @@ export const LETTER_PREDICATE = 'we://letter';
 const MAX_BYTES = 64 * 1024;
 /** How often the inbox is read while somebody listens, for letters the event did not bring. */
 export const INBOX_EVERY_MS = 10_000;
+
+/** The browser storage key that switches direct messages on: `localStorage.setItem(key, 'on')`. */
+export const DIRECT_MESSAGES_KEY = 'we:direct-messages';
+
+/**
+ * Whether this session offers direct messages at all.
+ *
+ * Workaround for coasys/ad4m#DM_RUNTIME_PR: an executor without it answers `runtime.inbox` with an
+ * empty list rather than refusing it, so `available` cannot tell it from one that carries letters.
+ * Off unless switched on here, for a node known to carry them. Delete this, and offer the port
+ * everywhere, once the executors WE connects to answer honestly.
+ */
+export function directMessagesSwitchedOn(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(DIRECT_MESSAGES_KEY) === 'on';
+  } catch {
+    // Storage refused (a sandboxed frame): nothing switched it on.
+    return false;
+  }
+}
 
 /** The slice of the SDK client this port uses, so a test can stand one in. */
 export interface LetterboxClientLike {

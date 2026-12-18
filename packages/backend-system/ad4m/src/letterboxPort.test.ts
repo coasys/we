@@ -9,7 +9,13 @@
 import { Literal, type Perspective, type PerspectiveExpression } from '@coasys/ad4m';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createAd4mLetterboxPort, INBOX_EVERY_MS, LETTER_PREDICATE, type LetterboxClientLike } from './letterboxPort';
+import {
+  createAd4mLetterboxPort,
+  directMessagesSwitchedOn,
+  INBOX_EVERY_MS,
+  LETTER_PREDICATE,
+  type LetterboxClientLike,
+} from './letterboxPort';
 
 const ME = 'did:key:z6MkMe';
 const ALMA = 'did:key:z6MkAlma';
@@ -138,5 +144,32 @@ describe('the AD4M letterbox', () => {
   it('says it is not available where the executor refuses to read the inbox', async () => {
     expect(await createAd4mLetterboxPort(client({ refuses: true }).fake, () => ME).available!()).toBe(false);
     expect(await createAd4mLetterboxPort(client().fake, () => ME).available!()).toBe(true);
+  });
+});
+
+describe('whether direct messages are offered', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const storing = (value: string | null) => ({ getItem: () => value });
+
+  it('is off unless switched on', () => {
+    vi.stubGlobal('localStorage', storing(null));
+    expect(directMessagesSwitchedOn()).toBe(false);
+    vi.stubGlobal('localStorage', storing('yes'));
+    expect(directMessagesSwitchedOn()).toBe(false);
+  });
+
+  it('is on when switched on', () => {
+    vi.stubGlobal('localStorage', storing('on'));
+    expect(directMessagesSwitchedOn()).toBe(true);
+  });
+
+  it('is off where storage refuses to be read', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('denied');
+      },
+    });
+    expect(directMessagesSwitchedOn()).toBe(false);
   });
 });
