@@ -79,6 +79,8 @@ export interface HostingUser {
   credits: string;
   freeAccess: boolean;
   walletAddress: string | null;
+  /** How many perspectives the account holds on this node; null or absent when the backend does not say. */
+  perspectiveCount?: number | null;
 }
 
 /** An AI model this node runs, as the rate editor lists it: `kind` is its model type. */

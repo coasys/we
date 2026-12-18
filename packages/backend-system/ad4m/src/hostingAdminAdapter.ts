@@ -79,6 +79,7 @@ export interface HostingRpc {
       email?: string | null;
       did: string;
       lastSeen?: string | null;
+      perspectiveCount?: number | null;
       remainingCredits: string;
       freeAccess: boolean;
       hotWalletAddress?: string | null;
@@ -241,6 +242,7 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
         credits: u.remainingCredits,
         freeAccess: u.freeAccess,
         walletAddress: u.hotWalletAddress ?? null,
+        perspectiveCount: u.perspectiveCount ?? null,
       }));
     },
     async setUserCredits(did, amount) {

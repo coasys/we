@@ -35,6 +35,7 @@ function stubRuntime() {
         email: 'a@b.c',
         did: 'did:key:a',
         lastSeen: null,
+        perspectiveCount: 3,
         remainingCredits: '5',
         freeAccess: false,
         hotWalletAddress: null,
@@ -130,8 +131,24 @@ describe('which RPC each member calls', () => {
     await port.setRates([{ description: 'store', price: 2 }]);
     expect(runtime.setHostRates).toHaveBeenCalledWith([{ description: 'store', priceInHOT: 2 }]);
     await expect(port.users()).resolves.toEqual([
-      { email: 'a@b.c', id: 'did:key:a', lastSeen: null, credits: '5', freeAccess: false, walletAddress: null },
-      { email: null, id: 'did:key:b', lastSeen: null, credits: '7', freeAccess: true, walletAddress: null },
+      {
+        email: 'a@b.c',
+        id: 'did:key:a',
+        lastSeen: null,
+        credits: '5',
+        freeAccess: false,
+        walletAddress: null,
+        perspectiveCount: 3,
+      },
+      {
+        email: null,
+        id: 'did:key:b',
+        lastSeen: null,
+        credits: '7',
+        freeAccess: true,
+        walletAddress: null,
+        perspectiveCount: null,
+      },
     ]);
     await port.setUserCredits('did:key:a', 10);
     expect(runtime.setUserCredits).toHaveBeenCalledWith('did:key:a', 10);
