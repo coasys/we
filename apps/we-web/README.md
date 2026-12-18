@@ -1,6 +1,6 @@
 # WE Web App
 
-Browser-based launcher for the WE platform. It uses the `@we/app-shell` package for a platform-agnostic interface, and signs in with Coasys Connect (`@coasys/connect`).
+Browser-based launcher for the WE platform. This web application uses the `@we/app-shell` package to provide a platform-agnostic interface. It signs in with Coasys Connect (`@coasys/connect`), or to a host by its address.
 
 ## What This App Does
 
@@ -9,6 +9,7 @@ The WE web launcher:
 - Runs entirely in the browser (no installation required for the launcher itself)
 - Signs in with Coasys Connect: the browser links to an identity that one of the person's own
   devices holds
+- Or signs in to a host by its address, with an email and password
 - Provides the same core functionality as the desktop launchers (Electron, Tauri)
 - Shares the same codebase via `@we/app-shell`
 
@@ -16,7 +17,8 @@ The WE web launcher:
 
 - **Frontend** (`src/`): SolidJS app using the shared `@we/app-shell`
 - **Platform Adapter** (`src/platform/webPlatform.ts`): what a browser can do
-- **Backend Connectors** (`src/platform/`): `ad4mConnector.ts` connects through Coasys Connect, `guestConnector.ts` a guest from an invite link, `bootSession.ts` a session the embedding host hands over, and `deviceKeyConnector.ts` the phone app
+- **Hosts** (`src/platform/`): the browser's and the phone's `BaseHost`
+- **Backend Connectors** (`src/platform/`): `ad4mConnector.ts` connects through Coasys Connect, `hostedConnector.ts` carries a session on a host reached by its address (over `@coasys/ad4m`), `guestConnector.ts` a guest from an invite link (an account the link makes on that host), `bootSession.ts` a session the embedding host hands over, and `deviceKeyConnector.ts` the phone app
 - **Endpoints** (`config/<COASYS_ENV>.json`, read by `config/endpoints.mjs`): the identity origin, the platform API origin and the store origin of this build. `COASYS_ENV` picks the file (`production` is the default).
 - **Build Tool**: Vite with SolidJS plugin
 
@@ -30,13 +32,17 @@ It boots with **no backend**. Before anything is connected it draws the seed's a
 - the first run, with three doors: make an identity, link this device to one, bring one back from the
   12 words;
 - a phone joining an identity;
-- where to connect;
+- where to connect: This computer (Electron), My hosts, Add a host by address, and Find a host (the
+  hosting index, with "Try again" when it does not answer);
+- in a browser, the host's sign-in and create-account screens;
 - offline, with "Try again";
 - the identity's devices and security, read only.
 
 When a place is chosen, `BaseBoot` (`@we/app-shell/solid`) mounts WE's `App` in the same page with the
-connector for that place. A session is never stored in the page, so a browser asks again after a
-reload. No step of the base takes a secret; each one opens the host's own identity window. A guest
+connector for that place. A Coasys Connect session is never stored in the page, so a browser asks
+again after a reload; a browser already holding a hosted session has chosen, and resumes it without
+being asked. No step of the base takes a secret except a host's own email and password; Connect's
+steps open its frame. A guest
 link skips all of this and boots the guest connector. The design is in "Before a session" in
 [`apps-as-data.md`](../../docs/architecture/apps-as-data.md).
 
@@ -52,7 +58,9 @@ The acceptance test (`acceptance/base.acceptance.mjs`) serves `dist/` and acts a
 phone's first run and its three doors, "Link to another device" leaving for the phone's identity page,
 no "Skip for now" on the phone (a stored skip is ignored), Settings and Devices from the first run, with
 an identity where to connect → offline → "Try again" → back online, then the
-browser's connection choice → the hand-off, and no session kept in the page across a reload. The phone's native
+browser's connection choice → the Connect hand-off, and no Connect session kept in the page across a reload; and its first
+run → add a host by address → sign in → resume after a reload → sign out, against a fake
+host and a fake hosting index (nothing leaves the machine), and a browser's stored session resumed. The phone's native
 `DeviceKey` plugin is the one stand-in. `WE_CHROME` names the Chrome to run (`/usr/bin/google-chrome`
 by default), and `WE_COASYS_SHOTS=<dir>` keeps a screenshot after each step.
 
@@ -60,17 +68,23 @@ by default), and `WE_COASYS_SHOTS=<dir>` keeps a screenshot after each step.
 default writes its registries to `packages/app-shell/.seed-build/<name>/`, so it never overwrites the
 checked-in ones. `dist/` holds whichever seed was built last.
 
+### Paid hosts
+
+The connector in `src/platform/hostedConnector.ts` marks every session on somebody else's host as
+`hosted`. For those, `sessionStore.creditGate` shows the "Add credits to start" screen when the
+balance is zero, or when the host refused a call for credits.
+
 ### Hosts
 
 `src/platform/` holds the `BaseHost` for each device this page runs on; the desktop shells render the
 same `BaseBoot` from their own entries with the shell's `desktopBaseHost`:
 
-| File                                                        | Host                    | Identity                | Places                                              |
-| ----------------------------------------------------------- | ----------------------- | ----------------------- | --------------------------------------------------- |
-| `webBaseHost.ts`                                            | A browser               | none                    | Coasys Connect                                      |
-| `phoneBaseHost.ts`                                          | The phone app's WebView | the `DeviceKey` plugin  | the hosts the person added in Settings (key login)  |
-| `chooseBaseHost.ts`                                         | Picks one of the two    | by the plugin answering |                                                     |
-| `packages/app-shell/src/shared/platform/desktopBaseHost.ts` | Electron and Tauri      | the custody service     | this computer, and the account's servers (Electron) |
+| File                                                        | Host                    | Identity                | Places                                               |
+| ----------------------------------------------------------- | ----------------------- | ----------------------- | ---------------------------------------------------- |
+| `webBaseHost.ts`                                            | A browser               | none                    | Coasys Connect, and hosts by address (email sign-in) |
+| `phoneBaseHost.ts`                                          | The phone app's WebView | the `DeviceKey` plugin  | the hosts the person added (key login)               |
+| `chooseBaseHost.ts`                                         | Picks one of the two    | by the plugin answering |                                                      |
+| `packages/app-shell/src/shared/platform/desktopBaseHost.ts` | Electron and Tauri      | the custody service     | this computer, and the account's servers (Electron)  |
 
 **The desktop's remote servers** are listed where the shell keeps them (Electron; Tauri keeps none).
 Picking a row records it with the shell (a server's address, or none for this computer), and resuming
@@ -88,16 +102,21 @@ At start it takes one of three ways in, in this order:
    (see below).
 2. **A guest session**, when the page was opened from a guest link (`/join/<space>?host=<url>`), or
    when this tab was a guest before a reload.
-3. **Coasys Connect**. The signed-out screen offers **Link this browser**: it shows a link and a
+3. **The base app's connection choice**, with two kinds of place. **Link this browser** is Coasys
+   Connect: it shows a link and a
    QR code. The person opens the link in a Coasys app that holds their identity (the desktop
    identity window, or the phone app), compares the match code on both screens, and confirms. The
    browser then holds a device key of its own. It never holds the master key. Devices lists it as a
-   browser with its last use, and **Revoke device key** removes it.
+   browser with its last use, and **Revoke device key** removes it. The other places are the hosts
+   the person reached by their address (typed, or picked from the hosting index) and signed in to
+   with an email and a password, or made an account on.
 
-The session token stays in this page's memory. Nothing in `localStorage` or `sessionStorage` holds
-it, so a reload signs in again through Connect (the identity frame renews it). The one thing kept
-is a guest tab's host address in `sessionStorage`, so a reloaded guest tab stays a guest; it is
-gone with the tab. The phone app signs in with its device key instead (see [Hosts](#hosts)).
+A Connect session's token stays in this page's memory. Nothing in `localStorage` or `sessionStorage`
+holds it, so a reload signs in again through Connect (the identity frame renews it). A hosted
+session is kept under one WE-owned key (`we.hosted.session`), so a reload resumes it and Sign out
+ends it on the host and here. A guest tab also keeps its host address in `sessionStorage`, so a
+reloaded guest tab stays a guest; it is gone with the tab. The phone app signs in with its device
+key instead (see [Hosts](#hosts)).
 
 ### The boot session
 
@@ -114,7 +133,13 @@ window.__WE_AD4M_SESSION = { url: 'http://127.0.0.1:12000', token: '<token>' };
 WE reads it once, at start, and removes it from `window`. It writes it nowhere. WE does not renew
 the token: the host that issued it owns its lifetime. A value that is not `{ url, token }` is
 logged to the console and ignored; the app then starts as if the host had set none. A boot
-session wins over a guest link in the same page.
+session wins over a guest link in the same page, and so does a session the person already holds on
+a host: the link takes them to the space's join gate instead of swapping their identity for a guest's.
+
+A host's sign-in goes: the host's address (typed, or picked from the hosting index), an email and a
+password (or a new account), then one AD4M client on that host.
+
+**Note:** A host is reached by its `https://` address.
 
 ## Development
 
@@ -173,7 +198,7 @@ pnpm serve
 - ✅ Auto-updates (just refresh the page)
 - ✅ Native browser APIs (screen sharing works out of the box)
 - ✅ Can embed external apps via iframe (same postMessage pattern)
-- ❌ Needs one of the person's own devices to link it, and an executor to connect to
+- ❌ Needs one of the person's own devices to link it, or a host to sign in to (its address, or one from the hosting index)
 
 ### Electron / Tauri
 
@@ -188,8 +213,21 @@ pnpm serve
 
 - `src/platform/webPlatform.ts` is the `PlatformAdapter`: which platform this is, and where an embedded
   app is loaded from.
-- `src/platform/ad4mConnector.ts` is the `BackendConnector`: it opens Coasys Connect, waits for the
-  person to connect, and builds WE's backend ports over the client it gets (`backendFor`).
+- `src/platform/ad4mConnector.ts` is the `BackendConnector` for Coasys Connect: it opens Connect, waits
+  for the person to connect, and builds WE's backend ports over the client it gets (`backendFor`).
+
+A host reached by its address is signed in to with an email and a password, in the base app's own
+sign-in screens (Connect draws its own in its frame):
+
+- `src/platform/hostedPort.ts` makes the four calls (`user.multiUserEnabled`, `user.create`, `user.login`,
+  `user.logout`) over the host's WebSocket, and `agent.status` to ask whether a kept session still works.
+- `packages/app-shell/src/shared/connect/hostedSignIn.ts` is the flow (address, email, password or new
+  password) and `sessionStore.ts` keeps the one session under one WE-owned key, `we.hosted.session`.
+- `src/platform/hostedConnector.ts` opens one `Ad4mClient` from `@coasys/ad4m` with the kept token and
+  hands the session to the app. A host that does not answer is "Can't reach" with "Try again" and the
+  session is kept. A host that refuses the token ends the session and shows the connection choice.
+- `src/platform/guestConnector.ts` makes a throwaway account for a guest link over the same port, and
+  marks the tab (`storedSession.ts`) so a reload comes back to it.
 
 ## Embedding External Apps
 
@@ -201,7 +239,7 @@ The web launcher can embed external apps via iframe using the same postMessage p
 - Standard browser security model
 - Works with any web-based embedded app
 
-**Note:** The embedded app will receive AD4M credentials the same way as in desktop launchers, but the credentials come from Coasys Connect (or the boot session) rather than a bundled executor.
+**Note:** The embedded app will receive AD4M credentials the same way as in desktop launchers, but the credentials come from the session the person signed in with (Coasys Connect, a host, or the boot session) rather than a bundled executor.
 
 ## Deployment
 
@@ -223,18 +261,25 @@ None are required. All of these are read at build time: `COASYS_ENV` (`productio
 picks `config/<COASYS_ENV>.json`, the endpoints of the build; `WE_SEED` chooses the seed; and
 `WE_DEV_FEATURES=true` includes the developer features, which a production build leaves out.
 
+`WE_NETWORK` (`development`, `staging` or `production`; development when unset) names the network the build belongs to, and with it which of the seed's hosting indexes the app reads (`hostingIndex` in the seed; `packages/app-shell/src/shared/hosting/network.ts`). A production deploy sets `WE_NETWORK=production`.
+
 ### CORS Considerations
 
-The app communicates with the AD4M executor via WebSocket. Ensure your AD4M executor allows connections from your web app's domain.
+The app communicates with a host over a WebSocket and, for the hosting index, one `fetch`. Ensure each allows connections from your web app's domain.
 
 ## Troubleshooting
 
+### "Can't reach host"
+
+The address is right but the host did not answer. Check that the host is up, then choose "Try again". A
+host that answered and turned the session down sends the person back to the connection choice to sign in
+again.
+
 ### Connection Failed
 
-1. Connecting to your own computer: check that an AD4M executor is running there, and that the
-   firewall allows connections to localhost
-2. Connecting to a hosted node: check the node's address, and that it is reachable from this network
-3. Open the browser's console for the reason the connection was refused
+1. Check the address starts with `https://` (only a loopback address may use plain `http://`)
+2. Check the host takes email sign-in
+3. Check the host allows connections from this page's domain
 
 ### Build Fails
 

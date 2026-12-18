@@ -16,24 +16,6 @@ const WORKSPACE_ROOT = path.resolve(__dirname, '..');
 // The seed this run is for: `WE_SEED`, or WE's own `we-seed.json`. See `scripts/seed.cjs`.
 const SEED_FILE = require('./seed.cjs').seedPath();
 
-/** An https URL that is only an origin: a host, maybe a port; no credentials, path, query or fragment. */
-function isHttpsOrigin(value) {
-  if (typeof value !== 'string' || /\s/.test(value) || /[?#]/.test(value)) return false;
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === 'https:' &&
-      !!url.hostname &&
-      !url.username &&
-      !url.password &&
-      (url.pathname === '/' || url.pathname === '') &&
-      !value.slice('https://'.length).includes('/')
-    );
-  } catch {
-    return false;
-  }
-}
-
 let errors = [];
 let warnings = [];
 
@@ -130,13 +112,26 @@ function main() {
     }
   }
 
-  // The host list reads `<platformApiUrl>/v1/index/hosts`, so the value is an origin and nothing more.
-  if (seed.platformApiUrl !== undefined) {
-    if (!isHttpsOrigin(seed.platformApiUrl)) {
-      error(`platformApiUrl must be an https origin with no path, got: ${seed.platformApiUrl}`);
+  if (seed.hostingIndex !== undefined) {
+    const index = seed.hostingIndex;
+    if (typeof index !== 'object' || index === null || Array.isArray(index)) {
+      error('Invalid field: hostingIndex (must be an object of development, staging and production addresses)');
     } else {
-      success(`platformApiUrl is ${seed.platformApiUrl} (the host list reads the hosting index there)`);
+      // The addresses themselves are checked below, by `seedSources` (`@we/csp`): the same rule
+      // the app's index client applies.
+      for (const network of Object.keys(index)) {
+        if (!['development', 'staging', 'production'].includes(network)) {
+          error(`hostingIndex.${network}: the networks are development, staging and production`);
+        }
+      }
     }
+  }
+
+  if (
+    seed.hostingIndexUnit !== undefined &&
+    (typeof seed.hostingIndexUnit !== 'string' || !seed.hostingIndexUnit.trim())
+  ) {
+    error('Invalid field: hostingIndexUnit (must be a non-empty string, such as "HF")');
   }
 
   if (seed.desktop !== undefined) {
@@ -374,10 +369,22 @@ function main() {
     fresh install (CI's) cannot build anything.
   */
   return import(require('url').pathToFileURL(path.join(WORKSPACE_ROOT, 'packages/csp/src/index.js')).href)
-    .then(({ seedSources }) => {
+    .then(async ({ seedSources }) => {
+      // The host list reads `<platformApiUrl>/v1/index/hosts`, so the value is an origin and nothing more:
+      // the rule for a hosting index address, which the app applies to it too.
+      if (seed.platformApiUrl !== undefined) {
+        const { hostingIndexProblem } = await import(
+          require('url').pathToFileURL(path.join(WORKSPACE_ROOT, 'packages/csp/src/hostingIndex.js')).href
+        );
+        const problem = hostingIndexProblem(seed.platformApiUrl);
+        if (problem)
+          error(`platformApiUrl must be an https origin with no path (${problem}), got: ${seed.platformApiUrl}`);
+        else success(`platformApiUrl is ${seed.platformApiUrl} (the host list reads the hosting index there)`);
+      }
       try {
         seedSources(seed);
         if (seed.contentSecurity) success('contentSecurity sources are valid origins');
+        if (seed.hostingIndex) success('hostingIndex addresses are valid');
       } catch (e) {
         error(e.message);
       }

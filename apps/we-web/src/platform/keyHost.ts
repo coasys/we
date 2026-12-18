@@ -1,8 +1,9 @@
 /**
  * The executor this phone logs in to with its device key: a URL, kept in the app's localStorage.
  *
- * Under its own key, apart from the guest mark's (`storedSession`): a key login's choice of node
- * must never be confused with a guest's, or replace it. Only read now:
+ * Under its own key, apart from the session store's (`we.hosted.session`) and the guest mark's
+ * (`storedSession`): those are about a password session and a guest's, and a key login must never be
+ * confused with them, or replace them. Only read now:
  * the phone's join screen no longer writes it (hosts are added in Settings > Devices), but an older
  * install may hold one, and it still counts as a host.
  */

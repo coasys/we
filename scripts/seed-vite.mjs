@@ -17,6 +17,8 @@
  *   `WE_DEV_FEATURES=true`, and `false` otherwise. Every app takes this plugin, so this is the one
  *   place that decides whether a build has developer features. See `devFeatures.ts` in
  *   `@we/module-shared`.
+ * - `__WE_NETWORK__` is the network the build belongs to (`WE_NETWORK`: `development`, the default, `staging` or
+ *   `production`). See `buildNetwork`.
  * - The files the seed's examples refer to by hash are served at `<base>we-assets/<name>` while
  *   serving and written there by a build, exactly the ones the shell's generator listed
  *   (`seedAssets.generated.json`); `__WE_ASSET_BASE__` says where. See `bundles/assets.ts` in the shell.
@@ -56,6 +58,7 @@ export function weSeed() {
         resolve: { alias: { '@we/seed-file': seedFile.seedPath() } },
         define: {
           __WE_DEV_FEATURES__: JSON.stringify(devFeatures(command)),
+          __WE_NETWORK__: JSON.stringify(buildNetwork()),
           __WE_ASSET_BASE__: JSON.stringify(assetBase),
         },
       };
@@ -263,6 +266,15 @@ function rebuildBundlesOnChange(server, startUp) {
     else if (isSource(file)) schedule('bundle', writeBundles);
   };
   for (const event of ['change', 'add', 'unlink']) server.watcher.on(event, onFile);
+}
+
+/**
+ * The network this build belongs to, `WE_NETWORK`: `development`, `staging` or `production`. Unset is development, so a build
+ * nobody labelled (a developer's, a preview's) is never taken for a release. It picks which of the seed's
+ * hosting indexes (`hostingIndex`) the app reads; see `hosting/network.ts` in `@we/app-shell`.
+ */
+export function buildNetwork(env = process.env) {
+  return seedFile.networkOf(env);
 }
 
 /**

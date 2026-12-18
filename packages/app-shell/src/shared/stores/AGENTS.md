@@ -240,7 +240,7 @@ shell (the shell contract, 0.7.0):
 
 weApp.start (WE's own we://app/start contract, 0.1.0; needs WE):
 - State:
-  - stage: 'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)
+  - stage: 'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'sign-in' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `sign-in` for a host's email and password (a browser), `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)
   - page: '' | 'settings' | 'devices' | 'security' — a page open over the stage. `settings` (the menu) is offered only where `canAddHosts`; `devices` lists the hosts (added and removed there, where `canAddHosts`) and the linked devices; `security` is read-only
   - hostKind: 'computer' | 'phone' | 'browser' — what this device is
   - brand: { name, mark } — the deployment’s name and mark (an image URL) for the header; it is readable before a session
@@ -254,8 +254,14 @@ weApp.start (WE's own we://app/start contract, 0.1.0; needs WE):
   - devices: { keyId, label, subtitle, icon, thisDevice, master }[] — the devices the identity's private record names, read-only before a session: `label` 'This computer' / 'This phone', the record's name, or 'Unnamed device'; `master` 'Has master key', 'Master key sent' or empty
   - doors: { make, link, words } each { open: boolean, note: string } — the three ways in as this device offers them: `open` the door runs a step here, else `note` says why not ('A phone joins an identity made on a computer'). Draw a closed door disabled with its note, never hide it
   - signInFirst: 'create-account' | 'sign-in' | '' — on a desktop whose account is not made yet or is locked, no door can run: draw, in place of the doors, a button labelled 'Create account' or 'Sign in' that invokes signIn. Empty once the doors can run, and always on a phone or in a browser
-  - connections: { id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'connect' (Coasys Connect in the browser: Link this browser, which a device the person owns confirms; never on a phone). Coasys cloud and the hosting index are not in it until they exist: a template says so in its own words rather than listing them
-  - canAddHosts: boolean — this device lets the person add hosts before a session (the phone). Where it is false there is no Settings button; the browser keeps Coasys Connect
+  - connections: { id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'connect' (Coasys Connect in the browser: Link this browser, which a device the person owns confirms; never on a phone), 'hosted' (a host reached by its address: `address` is set; in a browser, picking one without a session opens the sign-in). Hosts listed by the hosting index are not in it until one is picked
+  - thisComputer: { id, kind, label, detail, icon, chosen }[] — the rows of `connections` of kind 'this-device': the backend this computer runs, or empty where the device runs none. Draw it under 'This computer'
+  - myHosts: { id, kind, label, detail, icon, chosen }[] — the rows of `connections` other than this computer: hosts used before, and in a browser 'Link this browser' (Coasys Connect). Draw them under 'My hosts'
+  - canAddByAddress: boolean — this device reaches a host by its address and reads the hosting index; offer 'Add a host by address' and 'Find a host' while it is true
+  - hostByAddress: { value, error, busy } — 'Add a host by address': value is the address typed, error why it was not taken (ready to show, empty otherwise), busy while an address is being checked
+  - directory: { state: 'idle' | 'loading' | 'listed' | 'offline', hosts: { address, label, detail, imageUrl }[] } — the hosting index's list for 'Find a host'. `detail` is the place and price (in the index’s unit), empty for a host that gave neither: show the address then. `offline` when the index does not answer: say so and offer findHosts as 'Try again'
+  - hostedSignIn: { step, host, email, problem, passwordReady } | null — the sign-in to a host by email and password, on the base's 'sign-in' stage. `step` 'address' | 'checking' | 'email' | 'password' | 'create' | 'working' | 'signed-in'; `host` the host's name; `email` the address typed in the sign-in; `problem` words ready to show, or empty; `passwordReady` the password field has what the step needs: something typed, or on `create` a matching password of enough length (the password itself is typed in a CredentialField and is never state). Null where the device signs in with its key
+  - canAddHosts: boolean — this device keeps a list of hosts the person adds in Settings before a session (the phone). Where it is false there is no Settings button
   - hosts: { address, name }[] — the hosts the person added, shown on the devices page
   - hostAddress: string — the address typed in the add-host input
   - hostError: string — why the last host could not be added, ready to show; empty otherwise
@@ -265,6 +271,14 @@ weApp.start (WE's own we://app/start contract, 0.1.0; needs WE):
   - error: string — why the last step, read or connection failed, ready to show; empty otherwise
   - offlineReason: string — why the offline state is up: no network, or the place chosen could not be reached
 - Actions:
+  - setByAddress(address): the address input’s value
+  - useAddress(): "Add host" — takes the typed address and goes on to sign in to that host; a failure is `hostByAddress.error`
+  - findHosts(): "Try again" — reads the hosting index again
+  - pickListed(address): picks a host of `directory.hosts` and goes on as for a typed address
+  - setSignInEmail(email): the sign-in email input’s value
+  - submitEmail(create?): "Continue" on the email step; with true, "Create account" for a new one
+  - submitPassword(): "Sign in" / "Create account" — uses the password typed once; a wrong one stays on the step with `hostedSignIn.problem`
+  - signInBack(): "Back" — one step back in the sign-in; from its first step, to the connection choice
   - setHostAddress(address): the add-host input’s value
   - addHost(): "Add host" — adds the typed address to the hosts; a failure is `hostError`
   - removeHost(address): "Remove" — forgets one of the hosts
@@ -289,6 +303,8 @@ weApp.session (WE's own we://app/session contract, 0.1.0; needs WE):
   - createAgentLoading: boolean
   - host: BackendHostInfo | undefined — the node this session runs against when it is somebody's hosting rather than this machine (id, name, description, imageUrl, location, url, computeSpecs, aiModels, rates). Undefined on desktop and on a local executor, so its presence is also the answer to "am I a guest here?" — gate any "connected to" UI on it. `aiModels` comes from the host directory and needs no capability, so it answers "can this node transcribe?" even where the executor refuses to list its models
   - hostAccount: BackendAccountInfo | undefined — this agent's account with that node (email, remainingCredits, walletAddress, freeAccess). Check freeAccess before showing a balance: on a free node the credit figure means nothing and "0" reads as an account that has run dry
+  - hosted: boolean — this session runs on somebody's hosting (a password or a device key), so Settings can show the balance and a Change host button. False on this machine's own node, a desktop's remote node and an operator
+  - billing: { free, balance } | null — the live balance of a hosted session, for Settings: `free` is a host that gives this person free access (show "Free on this host", no top-up), `balance` is the text to show. Null when not hosted or the host has not answered
   - isGuest: boolean — this identity was minted for somebody who arrived on a guest invite link rather than chosen by them. NOT the same question as `host`: an ordinary member of a hosted deployment has a host and is not a guest. Read it where the app explains itself to the person using it — why it is asking for a name, what "log out" would mean for an identity with no other way back
   - identityCapabilities: IdentityCapabilities — what the backend in use can do with the person's identity beyond this session, one boolean per part of Settings: password, passkey, masterKey, recoveryWords, keyLog, export, logOutEverywhere, deleteAccount, devices, linkDevice, switchDevice, plan, billing. All false until a backend reports otherwise, and all false on a backend with no identity support. Gate an identity control on its own flag rather than hiding the section — the kit's comingSoon fragment draws it greyed out with a "Coming soon" tag until the flag turns true
   - devFeatures: boolean — whether this build has developer features at all: a dev server, or a deploy of work in progress (a preview). The ceiling devTools sits under. Gate the way to the developer switch on this
@@ -304,6 +320,8 @@ weApp.session (WE's own we://app/session contract, 0.1.0; needs WE):
   - error: string — the last account error, for display
   - pendingRemoval: Account | null — the account a removal was requested for, awaiting confirmation
 - Actions:
+  - addCredits(): opens the host's own 'Add credits' screen on request, not only when the balance is empty. The screen then offers 'Not now'. The same top-up as the gate; nothing else asks for money
+  - changeHost(): leaves this host: forgets the remembered connection, signs out and reloads, so the host choice (your hosts, a directory, an address) shows. Does not clear site data; the spaces stay on the host
   - setDevTools(on: boolean): shows or hides developer affordances for this session. Takes the value the control shows, so a we-switch can pass `event.detail` bare. Cannot turn developer UI on in a production build
   - setTestPeople(on: boolean): turns the test people on or off for this device. Takes the value a we-switch emits, so pass `event.detail` bare. While devTools is off the device keeps the choice, but testPeople stays false until devTools is on again
   - unlock(): signs in with what was typed into the host's password field (a CredentialField with purpose 'unlock'), and loads user data. Takes no password, on purpose: nothing a template collected can be handed to it. Rejects when the unlock fails
@@ -412,8 +430,8 @@ weApp.host (WE's own we://app/host contract, 0.1.0; needs WE):
   - operatorBusy: boolean — a Sign-ups or People call is running
 - Actions:
   - openHost(address?): looks at the host at `address`, or at Coasys cloud when it is empty, and reads the usage. The session is opened on the first call, signed with the person's identity
-  - leave(keepData: boolean, exportFirst: boolean): leaves the host. exportFirst saves everything to a file and leaves only once it is saved; keepData false destroys the data on the host at once and cannot be undone. Resolves true once left
-  - exportData(): saves everything the host keeps for the person to a gzip file they choose. Resolves true once saved
+  - leave(keepData: boolean, exportFirst: boolean): leaves the host. exportFirst saves everything to a file first and stops if that fails. A browser download is not proof of a saved file: after one, leave(true, true) goes on, but leave(false, true) stops and asks the person to check the file and leave without exporting. keepData false destroys the data on the host at once and cannot be undone. Resolves true once left
+  - exportData(): saves everything the host keeps for the person to a gzip file they choose. Resolves true once saved, or once a browser download started (not proof the file reached disk)
   - importData(): asks for a file made by exportData and loads it into new private spaces. Resolves true once loaded
   - setSignup(signup: 'anyone' | 'by_invite' | 'no_one'): sets who may join this host
   - createInvite(note: string): makes an invite that lasts a week; its code is in newInvite
@@ -453,6 +471,22 @@ weApp.hosting (WE's own we://app/hosting contract, 0.1.0; needs WE):
 
 weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
 - State:
+  - canManageHosting: boolean — desktop local operator only; gate the hosting route and nav on this
+  - hostingWizard: { step, stepErrors, busy, progress, blockReason, blockDetails, blockRemedy } — the hosting setup wizard: step 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard' is the current expanded decision; stepErrors Partial<Record<HostingWizardStep, string>> are step-local read or action errors — render only with their step; busy is one hosting action in flight — disable forms until it settles; progress is the current join/account step or last result; blockReason says why the node refused to turn hosting on, when the backend can explain it — it disables hosting until the backend connection changes; blockDetails is the raw refusal for a collapsed Details disclosure only; blockRemedy is what the operator can do about it, in the backend’s words, empty when there is no block
+  - hostingEnabled: boolean | null — whether the node hosts other people; null until read; false means personal use only
+  - hostingServer: { fields, status, error, busy, restartPending, can } — the node’s TLS/SMTP settings over its config file. fields is { tlsEnabled, tlsCertPath, tlsKeyPath, tlsPort, smtpEnabled, smtpHost, smtpPort, smtpUser, smtpFrom, smtpPasswordFile } — the form, read from the node’s config file when settings open; ports are strings (defaults 12001 and 587); no password field — use the protected credential field. status is the progress of the last server-settings action; error is why the last one failed (validation, a refused write, a failed re-check); busy is a save, file choice, restart or re-check running; restartPending is saved settings that apply at the next node start. can is { configure, chooseFile, saveSmtpPassword, restart }: configure — this desktop can write the node’s TLS/SMTP settings, so gate the section on it; chooseFile — the host can pick certificate, key and password files; saveSmtpPassword — the host can keep a typed SMTP password, and when false ask for a password file (hostingChooseServerFile smtp-password); restart — hostingRestartServer can be offered
+  - hostingReachability: { publicUrl, status, verified, private, outcome } — the public-address check: publicUrl is the current HTTPS/WSS address, restored after a desktop restart for automatic verification; status is the result of the last check (empty before any), shown in the reachability step; verified is the entered URL answering over HTTPS and WSS — it gates continuing past the reachability step; private is the verified URL being reachable on a private network only (loopback, RFC1918, tailnet/local names): it can be probed but must not be published to the index; outcome is 'idle' | 'checking' | 'success' | 'failure' — where the last check stands
+  - hostingSnapshot: HostingSnapshot | null — installed and bundled DNA, key, joined provision, network, install errors and ledger
+  - hostingTerms: string — exact index beta terms; empty blocks signup
+  - hostingAccount: { email, stage } — the hosting-index account: email the signed-in index address (empty after sign-out); stage 'signed-out' | 'verify' | 'ready' — the index-account step, not the node login
+  - hostingFreeAccess: boolean — global free hosting; bypasses billing for every hosted user
+  - hostingLedger: { currency, unit, addressHint } | null — what the node’s ledger is called, the unit amounts are in and how an address on it looks; name them from here, never by hand. Null on a node that cannot charge
+  - hostingRates: { rows, unmetered, unsaved } — the price table: rows is HostingRateRow[] — one row per operation the node bills, as the backend lists them: key, label, unit (what one price buys: per link, per token…), saved (null when unsaved), effective (saved, else what the node bills unsaved), suggested, summary; unmetered is HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models); unsaved is some metered key having no saved rate
+  - hostingUsers: HostingUser[] — hosted accounts and their credits, not the index account; an account is keyed by its DID (id) and its email may be null
+  - hostingWallet: string — readable operator balance (two decimals, in the ledger unit), with field-by-field fallback
+  - hostingHistory: string — readable transaction rows with signed amounts, directions and UTC dates
+  - hostingEarnings: HostingEarnings | null — incoming payments on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note
+  - hostingTransferReview: string — the transfer awaiting typed SEND confirmation; empty when none
   - canManageTrust: boolean — gate the trusted-agents section on this
   - canManageNetwork: boolean — gate the peer-network section on this
   - canRestartNetwork: boolean — the backend can restart its networking layer, and the restart does something. Gate a restart control on this, not on canManageNetwork
@@ -485,6 +519,30 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - pendingConsent: ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)
   - consentSecret: string — a code an approval returned, to be relayed to the asking app
 - Actions:
+  - hostingSetEnabled(enabled: boolean): turns hosting other people on or off; operator credential required
+  - hostingWizardContinue(): confirms the current mode/prices decision and collapses the edit
+  - hostingWizardEdit(step: HostingWizardStep): reopens a completed decision; ignored when hosting is off
+  - hostingServerSet(field: keyof hostingServer.fields, value: string | boolean): edits the TLS/SMTP form; nothing is written until hostingSaveServerSettings
+  - hostingChooseServerFile(kind: 'cert' | 'key' | 'smtp-password'): asks the host for a file path and puts it in the form; only when hostingServer.can.chooseFile
+  - hostingSaveServerSettings(): writes TLS and SMTP into the node’s config file, keeping the hosting switch and every other setting. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServer.error and nothing is applied
+  - hostingRestartServer(publicUrl: string): restarts the node so saved server settings apply, then re-checks HTTPS and WSS at publicUrl (on desktop after the window reloads). Success shows only through hostingReachability.verified
+  - hostingCopyAgentInstructions(publicUrl: string): copies a non-secret setup prompt for an AI agent using the current TLS port, URL and certificate/key presence; resolves true when the clipboard took it
+  - hostingPublicUrlChanged(input: string): records an edited public URL and clears the previous verification
+  - hostingVerifyReachability(input: string): checks that the public URL answers this node over HTTPS and WSS
+  - hostingUpdateListingUrl(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory
+  - hostingSignup(email: string, accepted: boolean): registers with displayed beta terms; reads the protected credential, never a password argument
+  - hostingLogin(email: string): signs in with the protected credential; index bearer token stays private in host memory
+  - hostingVerify(code: string): verifies the index email code
+  - hostingResend(): resends the verification code
+  - hostingSignOut(): discards index session and protected password
+  - hostingSetFreeAccess(enabled: boolean): sets global free hosting
+  - hostingSetRate(key: string, price: string): sets the rate, in the ledger unit, of one metered key from hostingRates.rows; other keys are refused
+  - hostingDelete(confirmation: string): requires DELETE; removes index account, not local wallet
+  - hostingJoin(replaceConfirmation?: string): requests proof for this node key and joins locally; REPLACE explicitly destroys a foreign network source chain
+  - hostingSaveSuggestedRates(): saves suggested defaults for every metered key without a saved rate
+  - hostingReviewTransfer(recipient: string, amount: string): checks a transfer (agent key or hosted user email; positive decimal) and holds it for confirmation
+  - hostingCancelTransfer(): drops the held transfer
+  - hostingConfirmTransfer(confirmation: string): sends the held transfer when confirmation is 'SEND'; one send per review
   - loadLanguages(): fetches the installed languages
   - installLanguage(address: string): installs a language by content address, then reloads the list
   - removeLanguage(address: string): removes an installed language. Refuses the backend own system languages
@@ -820,6 +878,7 @@ weApp.chrome (WE's own we://app/chrome contract, 0.1.0; needs WE):
   - pendingLeave: { message } | null — a navigation the router is holding because a mounted node's leaveGuard says there is work to lose, waiting on the person's answer; message is what the guard said, or '' for the prompt's own words. Host chrome draws the prompt; nothing a template draws may read or answer it, since a template that could would make its own guard's question disappear
   - spaceSettingsTab: string — the tab the space-settings panel opens on ('about' | 'people' | 'appearance' | 'features' | 'vocabulary' | 'workflows'). A starting position read once as the panel mounts, not a controlled value: somebody who then walks to another tab stays there. Set it by passing a tab to openSpaceSettings
   - spaceSettingsFocus: string — the record the space-settings panel was opened about, by id, or ''. A vocabulary row for it marks itself, and the panel scrolls to it — give the row's element the DOM id `vocab-<record id>`. Set by openSpaceSettings' second argument; cleared when the panel closes
+  - creditGate: { balance, walletAddress, unit, status, message, required } | null — the host's own 'Add credits to start' screen's state: set while a hosted session on a paid host has no credits, null otherwise. Host chrome only (weApp.chrome.creditGate); nothing a template draws may read or answer it, since money is asked for there
 - Actions:
   - setCreateSpaceOpen(open: boolean): opens or closes the create-space modal — what the dialog closes itself by. Shell state rather than a page’s $localState because more than one place opens it — the settings page and the sidebar’s spaces group — and a page-scoped flag could only be set from inside that page
   - setJoinSpaceOpen(open: boolean): opens or closes the join-a-space dialog, where somebody pastes an address they were sent — what the dialog closes itself by. Asking for the dialog is not joining anything — navigation.joinSpace is where that decision is taken and keeps its own grant
@@ -830,6 +889,8 @@ weApp.chrome (WE's own we://app/chrome contract, 0.1.0; needs WE):
   - cancelDestructive(): refuses it. The waiting action resolves as though it had been blocked
   - confirmLeave(): leaves: the navigation the leave prompt held goes ahead, and the guarded work is lost. Host chrome only
   - cancelLeave(): stays: the held navigation is dropped, and the page and what was typed in it are left as they were
+  - topUp(address: string, amount: string): saves the wallet address when it changed, then asks the host for a payment of that many, in the unit creditGate.unit names. Never rejects: the outcome is in creditGate.status and creditGate.message. Host chrome only (weApp.chrome.topUp)
+  - dismissCreditGate(): closes the 'Add credits' screen when it was opened from Settings; does nothing when the host asked for it. Host chrome only (weApp.chrome.dismissCreditGate)
   - copy(text, what?: string): copies text to the clipboard and confirms with a toast — '<what> copied', or 'Text copied'. A non-string is copied as JSON. For a copy button beside something long: a prompt, a log, an id. Host chrome only (the `clipboard` capability) — a space template's bag does not have it
 
 weApp.spaces (WE's own we://app/spaces contract, 0.1.0; needs WE):

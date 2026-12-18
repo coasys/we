@@ -11,6 +11,7 @@ const entry = vi.hoisted(() => ({
   plugin: null as object | null,
   bootSession: null as { url: string; token: string } | null,
   guestHost: null as string | null,
+  keptSession: false,
   render: vi.fn(),
   connectorLoaded: vi.fn(),
   createSessionConnector: vi.fn(() => ({ kind: 'session' })),
@@ -46,6 +47,7 @@ vi.mock('./platform/deviceKey', () => ({ deviceKeyPlugin: () => entry.plugin }))
 vi.mock('./platform/guestConnector', () => ({
   createGuestConnector: entry.createGuestConnector,
   storedGuestHost: () => entry.guestHost,
+  hasStoredSession: () => entry.keptSession,
   parseGuestParams: () => null,
 }));
 vi.mock('./platform/webPlatform', () => ({ webPlatform: {} }));
@@ -70,6 +72,7 @@ describe('the web entry', { timeout: IMPORTS_MS }, () => {
     entry.plugin = null;
     entry.bootSession = null;
     entry.guestHost = null;
+    entry.keptSession = false;
     vi.stubGlobal('document', { getElementById: () => null });
     vi.stubGlobal('HTMLElement', class {});
   });
@@ -103,6 +106,15 @@ describe('the web entry', { timeout: IMPORTS_MS }, () => {
     expect(entry.createGuestConnector).not.toHaveBeenCalled();
     expect(entry.webConnector).toBeNull();
     expect(entry.render).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not swap a person's own session on a host for a guest's", async () => {
+    entry.keptSession = true;
+    entry.guestHost = 'http://guest.example';
+    await boot();
+    expect(entry.createGuestConnector).not.toHaveBeenCalled();
+    expect(entry.createSessionConnector).not.toHaveBeenCalled();
+    expect(entry.webConnector).not.toBeNull();
   });
 
   it('goes straight to the guest connector in a tab that came in by a guest link', async () => {

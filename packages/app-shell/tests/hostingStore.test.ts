@@ -326,6 +326,27 @@ describe.each(reactivityPorts)('hostingStore under %s', (_engine, makeReactivity
       expect(fake.calls).not.toContain('configure');
     });
 
+    it('reads the device back when the listing fails after the index was set, and does not set it again', async () => {
+      const fake = fakePort();
+      let refuse = true;
+      const publish = fake.port.publish;
+      fake.port.publish = async (t) => {
+        if (refuse) throw new Error('The index refused the listing.');
+        return publish(t);
+      };
+      setPorts({ hosting: fake.port });
+      const store = mount();
+      await settle();
+      for (const [f, v] of Object.entries(text)) store.setDraftField(f as keyof ListingText, v);
+      expect(await store.publish()).toBe(false);
+      expect(store.error()).toBe('The index refused the listing.');
+      expect(fake.calls.filter((c) => c === 'configure')).toHaveLength(1);
+      refuse = false;
+      expect(await store.publish()).toBe(true);
+      // The device already calls the index: the retry lists it without pointing it there again.
+      expect(fake.calls.filter((c) => c === 'configure')).toHaveLength(1);
+    });
+
     it('shows what a refused listing says, and keeps the draft', async () => {
       const fake = fakePort();
       fake.port.publish = async () => {
@@ -351,7 +372,7 @@ describe.each(reactivityPorts)('hostingStore under %s', (_engine, makeReactivity
     });
 
     it('withdraws at once, and shows the listing as not listed', async () => {
-      const fake = fakePort({ listing: listed() });
+      const fake = fakePort({ config: { url: INDEX, enabled: true }, listing: listed() });
       setPorts({ hosting: fake.port });
       const store = mount();
       await settle();
@@ -360,6 +381,61 @@ describe.each(reactivityPorts)('hostingStore under %s', (_engine, makeReactivity
       expect(fake.calls).toContain('withdraw');
       expect(store.listing()).toMatchObject({ label: 'Not listed', line: 'Not listed.' });
       expect(store.isListed()).toBe(false);
+    });
+
+    it('does not say a withdrawal happened while the index has not confirmed it', async () => {
+      const fake = fakePort({ listing: listed() });
+      fake.port.withdraw = async () => {
+        fake.calls.push('withdraw');
+        // The request is answered, and the index still shows the listing as being removed.
+        fake.port.status = async () => ({ ...(await baseStatus()), listing: listed({ state: 'withdrawing' }) });
+      };
+      const baseStatus = async () => ({
+        config: { url: INDEX, enabled: true },
+        hasOperator: true,
+        allowed: true,
+        listing: listed(),
+        remembered: null,
+        indexError: null,
+      });
+      setPorts({ hosting: fake.port });
+      const store = mount();
+      await settle();
+      expect(await store.withdraw()).toBe(false);
+      expect(store.listing()).toMatchObject({ label: 'Removing' });
+      expect(store.isListed()).toBe(true);
+      expect(store.error()).toBe('');
+    });
+
+    it('does not say a withdrawal happened when the read after it fails, or only the device remembers it', async () => {
+      const enabled = { config: { url: INDEX, enabled: true }, listing: listed() };
+      // The read after the withdrawal fails: what the store shows is from before it.
+      const failing = fakePort(enabled);
+      failing.port.withdraw = async () => {
+        failing.port.status = async () => {
+          throw new Error('timed out');
+        };
+      };
+      setPorts({ hosting: failing.port });
+      let store = mount();
+      await settle();
+      expect(await store.withdraw()).toBe(false);
+
+      // The index did not answer: only the device's memory says withdrawn.
+      const remembered = fakePort(enabled);
+      remembered.port.withdraw = async () => {
+        const before = await remembered.port.status();
+        remembered.port.status = async () => ({
+          ...before,
+          listing: null,
+          remembered: listed({ state: 'withdrawn' }),
+          indexError: 'timed out',
+        });
+      };
+      setPorts({ hosting: remembered.port });
+      store = mount();
+      await settle();
+      expect(await store.withdraw()).toBe(false);
     });
 
     it("follows the listing through the backend's own events: unreachable, then delisted with its reason", async () => {
@@ -410,6 +486,50 @@ describe.each(reactivityPorts)('hostingStore under %s', (_engine, makeReactivity
       };
       await store.publish();
       expect(fake.published).toEqual([text]);
+    });
+
+    it('refuses a withdrawal while a publish waits on the index, so the publish cannot list the device again', async () => {
+      const fake = fakePort({ listing: listed() });
+      let release!: () => void;
+      const configure = fake.port.configure;
+      fake.port.configure = async (config) => {
+        await new Promise<void>((r) => (release = r));
+        return configure(config);
+      };
+      setPorts({ hosting: fake.port });
+      const store = mount();
+      await settle();
+      store.setDraftField('name', 'Riverbank 2');
+      const publishing = store.publish();
+      await settle();
+      expect(store.publishing()).toBe(true);
+      expect(await store.withdraw()).toBe(false);
+      expect(fake.calls).not.toContain('withdraw');
+      release();
+      expect(await publishing).toBe(true);
+      expect(store.listing()).toMatchObject({ label: 'Listed' });
+      // Once the publish is done, a withdrawal goes through.
+      expect(await store.withdraw()).toBe(true);
+      expect(fake.calls).toContain('withdraw');
+    });
+
+    it('refuses a publish while a withdrawal waits on the index', async () => {
+      const fake = fakePort({ listing: listed(), config: { url: INDEX, enabled: true } });
+      let release!: () => void;
+      const withdraw = fake.port.withdraw;
+      fake.port.withdraw = async () => {
+        await new Promise<void>((r) => (release = r));
+        return withdraw();
+      };
+      setPorts({ hosting: fake.port });
+      const store = mount();
+      await settle();
+      const withdrawing = store.withdraw();
+      await settle();
+      expect(await store.publish()).toBe(false);
+      expect(fake.calls).not.toContain('publish');
+      release();
+      expect(await withdrawing).toBe(true);
     });
 
     it('ignores the result of a publish that was started on another backend', async () => {

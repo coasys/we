@@ -333,7 +333,11 @@ export function createHostStore({
    * Runs a change on the host. With `refresh`, the lists are read again after it: a failed read says the
    * change is done and only the lists are stale, so a retry (`refreshOperator`) never repeats the change.
    */
-  async function operate(run: (op: Operator) => Promise<void>, refresh = false): Promise<void> {
+  async function operate(
+    run: (op: Operator) => Promise<void>,
+    refresh = false,
+    failed = 'That did not work. Try again.',
+  ): Promise<void> {
     const op = operatorPort();
     if (!op) return;
     setOperatorBusy(true);
@@ -342,7 +346,15 @@ export function createHostStore({
       await run(op);
     } catch (e) {
       console.warn('HostStore: the host call failed', e);
-      setOperatorError('That did not work. Try again.');
+      setOperatorError(failed);
+      // A call whose answer was lost may still have changed the host: show what it holds now, or say
+      // the list is old.
+      if (refresh) {
+        await readOperator(op).catch((read) => {
+          console.warn('HostStore: could not read this host', read);
+          setOperatorError(`${failed} The list may be out of date.`);
+        });
+      }
       setOperatorBusy(false);
       return;
     }
@@ -435,10 +447,15 @@ export function createHostStore({
         // leave them empty with nothing saying so.
       }, true),
     createInvite: (note) =>
-      operate(async (op) => {
-        const created = await op.createInvite(INVITE_DAYS, note.trim() || undefined);
-        setNewInvite(created.secret);
-      }, true),
+      operate(
+        async (op) => {
+          const created = await op.createInvite(INVITE_DAYS, note.trim() || undefined);
+          setNewInvite(created.secret);
+        },
+        true,
+        // The host may have made the invite and lost only the answer, and with it the one-time code.
+        "We couldn't confirm the invite. If a new one is in the list, revoke it, then create another.",
+      ),
     revokeInvite: (id) => operate((op) => op.revokeInvite(id).then(() => {}), true),
     removePerson: (id) => operate((op) => op.removeTenant(id).then(() => {}), true),
     refreshOperator,

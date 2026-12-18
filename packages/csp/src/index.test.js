@@ -146,6 +146,24 @@ describe('what a deployment adds', () => {
     expect(sources(policy, 'frame-src')).toContain('https://flux.example.org');
   });
 
+  it('allows the pictures of the hosts each of its hosting indexes lists, and nobody else’s', () => {
+    const policy = buildContentSecurityPolicy({
+      host: 'web',
+      seed: {
+        hostingIndex: { production: 'https://hosting.example.org/', staging: 'https://hosting-staging.example.org' },
+      },
+    });
+    expect(sources(policy, 'img-src')).toEqual(
+      expect.arrayContaining(['https://hosting.example.org', 'https://hosting-staging.example.org']),
+    );
+    expect(sources(buildContentSecurityPolicy({ host: 'web' }), 'img-src')).not.toContain(
+      'https://hosting.example.org',
+    );
+    // The address rule is the app's: an index the client would refuse is refused here too.
+    for (const bad of ['https://hosting.example.org?region=eu', 'https://hosting.example.org/#x', 'https://u:p@h.org'])
+      expect(() => seedSources({ hostingIndex: { production: bad } })).toThrow(/hostingIndex/);
+  });
+
   it('refuses a source that would allow everywhere, and says which', () => {
     for (const bad of ['https:', '*', 'https://*', 'http://example.org', 'https://example.org/path', 'example.org']) {
       expect(() => seedSources({ contentSecurity: { images: [bad] } }), bad).toThrow(/is not an origin/);

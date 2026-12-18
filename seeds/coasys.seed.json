@@ -21,6 +21,12 @@
     "images": ["https://coasys.org"],
     "media": ["https://coasys.org"]
   },
+  "hostingIndex": {
+    "production": "https://hosting.coasys.app",
+    "staging": "https://hosting-staging.coasys.app",
+    "development": "https://hosting-dev.coasys.app"
+  },
+  "hostingIndexUnit": "HF",
   "modules": ["call", "transcribe", "feed", "live", "graph"],
   "templates": ["default", "workshop"],
   "views": ["about", "cards", "graph", "boards", "calendar"],

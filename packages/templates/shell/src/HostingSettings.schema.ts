@@ -1,0 +1,782 @@
+/** This computer's hosting operator area. Schema stays data; the host holds credentials and effects. */
+import type { ExpressionToken, SchemaNode, SchemaProp } from '@we/schema-shared';
+
+import {
+  body,
+  disclosure,
+  hint,
+  hostingReachabilityLocalState,
+  hostingReachabilityStep,
+  listingHelp,
+  stack,
+  subsection,
+  when,
+} from './HostingReachability.schema';
+
+const value = (name: string): ExpressionToken => ({ $: `weApp.runtime.${name}` });
+/**
+ * Text that names the node's ledger. `{currency}`, `{unit}` and `{address}` stand for what the
+ * backend calls them (`weApp.runtime.hostingLedger`), so no word here is one backend's.
+ */
+const ledgerText = (text: string): ExpressionToken => ({
+  $:
+    '`' +
+    text
+      .replace(/\{currency\}/g, "${weApp.runtime.hostingLedger.currency ?? 'the ledger'}")
+      .replace(/\{unit\}/g, "${weApp.runtime.hostingLedger.unit ?? ''}")
+      .replace(/\{address\}/g, "${weApp.runtime.hostingLedger.addressHint ?? 'an address on the ledger'}") +
+    '`',
+});
+/** Output that arrives as one string with line breaks (errors, wallet, history). */
+const pre = (content: string | ExpressionToken): SchemaNode => ({
+  type: 'we-text',
+  props: { variant: 'footnote', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
+  children: [content],
+});
+const row = (children: SchemaNode[]): SchemaNode => ({
+  type: 'Row',
+  props: { gap: '200', wrap: true },
+  children,
+});
+/** A page's heading: the same title and one muted line as Profile, Security and Devices. */
+const heading = (title: string, blurb: string | ExpressionToken): SchemaNode => ({
+  type: 'Column',
+  props: { gap: '100' },
+  children: [
+    { type: 'we-text', props: { variant: 'heading-sm', tag: 'h2' }, children: [title] },
+    { type: 'we-text', props: { variant: 'body', color: 'text-muted' }, children: [blurb] },
+  ],
+});
+/** One card: an optional "Step n of 5", a title and one muted line, then what it holds. */
+const card = (
+  title: string | ExpressionToken,
+  children: SchemaNode[],
+  options: { step?: string; blurb?: string | ExpressionToken } = {},
+): SchemaNode => ({
+  type: 'Card',
+  props: { bg: 'surface' },
+  children: [
+    stack([
+      ...(title || options.step || options.blurb
+        ? [
+            stack(
+              [
+                ...(options.step ? [hint(options.step)] : []),
+                ...(title ? [{ type: 'we-text', props: { fontWeight: 'semibold' }, children: [title] }] : []),
+                ...(options.blurb ? [hint(options.blurb)] : []),
+              ],
+              '100',
+            ),
+          ]
+        : []),
+      ...children,
+    ]),
+  ],
+});
+/** A row with a rule around it, for a record in a list: the shape of the Developer switches. */
+const listRow = (children: SchemaNode[]): SchemaNode => ({
+  type: 'Row',
+  props: { gap: '300', ay: 'center', ax: 'between', wrap: true, p: '300', r: '300', border: '1px solid border' },
+  children,
+});
+function button(
+  label: string | ExpressionToken,
+  action: string,
+  args: SchemaProp[] = [],
+  extra: Record<string, SchemaProp> = {},
+): SchemaNode {
+  return {
+    type: 'we-button',
+    props: {
+      variant: 'soft',
+      size: 'sm',
+      disabled: value('hostingWizard.busy'),
+      onClick: { $invoke: `weApp.runtime.${action}`, args },
+      ...extra,
+    },
+    children: [label],
+  };
+}
+function field(label: string | ExpressionToken, name: string, type = 'text', placeholder = ''): SchemaNode {
+  return {
+    type: 'we-form-field',
+    props: { label },
+    children: [
+      {
+        type: 'we-input',
+        props: {
+          type,
+          placeholder,
+          value: { $: `local.${name}` },
+          disabled: value('hostingWizard.busy'),
+          onInput: { $setLocal: name, value: { $: 'event.detail' } },
+        },
+      },
+    ],
+  };
+}
+
+export const hostingLocalState = {
+  ...hostingReachabilityLocalState,
+  hostingTermsOpen: { type: 'boolean' as const, initial: false },
+  hostingFreeListingSignIn: { type: 'boolean' as const, initial: false },
+  hostingBlockDetailsOpen: { type: 'boolean' as const, initial: false },
+  hostingHelpCustody: { type: 'boolean' as const, initial: false },
+  hostingAdvanced: { type: 'boolean' as const, initial: false },
+  hostingAccountAdvanced: { type: 'boolean' as const, initial: false },
+  hostingProfileName: { type: 'string' as const, initial: '' },
+  hostingProfileDescription: { type: 'string' as const, initial: '' },
+  hostingProfileLocation: { type: 'string' as const, initial: '' },
+  hostingEmail: { type: 'string' as const, initial: '' },
+  hostingCode: { type: 'string' as const, initial: '' },
+  hostingAccepted: { type: 'boolean' as const, initial: false },
+  hostingReplace: { type: 'string' as const, initial: '' },
+  hostingDelete: { type: 'string' as const, initial: '' },
+  hostingRateName: { type: 'string' as const, initial: '' },
+  hostingRatePrice: { type: 'string' as const, initial: '' },
+  hostingTransferTo: { type: 'string' as const, initial: '' },
+  hostingTransferAmount: { type: 'string' as const, initial: '' },
+  hostingTransferConfirm: { type: 'string' as const, initial: '' },
+};
+
+const inlineStatus = (step: string): SchemaNode =>
+  stack(
+    [
+      when(`weApp.runtime.hostingWizard.stepErrors.${step}`, {
+        type: 'we-alert',
+        props: { tone: 'danger' },
+        children: [pre(value(`hostingWizard.stepErrors.${step}`))],
+      }),
+      when(
+        `weApp.runtime.hostingWizard.progress && weApp.runtime.hostingWizard.step == '${step}'`,
+        hint(value('hostingWizard.progress')),
+      ),
+    ],
+    '200',
+  );
+const step = (
+  id: string,
+  title: string | ExpressionToken,
+  children: SchemaNode[],
+  options: { step?: string; blurb?: string | ExpressionToken } = {},
+): SchemaNode =>
+  when(`weApp.runtime.hostingWizard.step == '${id}'`, card(title, [...children, inlineStatus(id)], options));
+const users: SchemaNode = stack(
+  [
+    { type: 'we-text', props: { variant: 'label' }, children: ['Hosted users'] },
+    when('!count(weApp.runtime.hostingUsers)', hint('No hosted users.')),
+    {
+      type: '$each',
+      props: { items: value('hostingUsers'), as: 'user' },
+      children: [
+        listRow([
+          { type: 'we-text', props: { overflowWrap: 'anywhere' }, children: [{ $: 'user.email ?? user.id' }] },
+          hint({ $: "`${user.credits} credits · ${user.freeAccess ? 'Free access' : 'Metered'}`" }),
+        ]),
+      ],
+    },
+  ],
+  '200',
+);
+
+/** The switch row, in the shape of the Developer page's switches. */
+const enableRow: SchemaNode = {
+  type: 'Row',
+  props: { gap: '300', ay: 'center', ax: 'between', p: '300', r: '300', border: '1px solid border' },
+  children: [
+    stack(
+      [
+        { type: 'we-text', props: { variant: 'label' }, children: ['Host other people on this computer?'] },
+        hint({
+          $: "weApp.runtime.hostingEnabled ? 'Hosting is on. Other people can create hosted accounts here.' : 'Hosting is off. This computer is for your own use. Other people can’t create hosted accounts.'",
+        }),
+      ],
+      '100',
+    ),
+    {
+      type: 'we-switch',
+      props: {
+        label: 'Host other people on this computer?',
+        checked: value('hostingEnabled'),
+        disabled: { $: 'weApp.runtime.hostingWizard.busy || weApp.runtime.hostingWizard.blockReason' },
+        onChange: { $invoke: 'weApp.runtime.hostingSetEnabled', args: [{ $: 'event.detail' }] },
+      },
+    },
+  ],
+};
+/** The host owner's own identity and custody while hosting: a safety fact, kept out of the way. */
+const custodyHelp: SchemaNode = disclosure('Custody on a host', 'hostingHelpCustody', [
+  body(
+    'Supported nodes let you, the host owner, use your main identity’s custody while hosting. Managed users and tenants must never use custody on this host.',
+  ),
+  body(
+    'Older nodes refuse this. Update the node and reconnect, or use a separate test node with its own data directory and a non-empty admin credential.',
+  ),
+  hint('Don’t turn off your own identity protection to enable hosting, and never share custody credentials.'),
+]);
+
+const enableCard: SchemaNode = card('', [
+  enableRow,
+  when('!weApp.runtime.hostingWizard.blockReason', inlineStatus('off')),
+  when('weApp.runtime.hostingWizard.blockReason', {
+    type: 'we-alert',
+    props: { tone: 'warning' },
+    children: [
+      stack([
+        body(value('hostingWizard.blockReason')),
+        { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['What you can do'] },
+        body(value('hostingWizard.blockRemedy')),
+        disclosure('Details', 'hostingBlockDetailsOpen', [pre(value('hostingWizard.blockDetails'))]),
+      ]),
+    ],
+  }),
+  custodyHelp,
+]);
+
+/** Which decisions are made, each with a way back. Buttons keep the "✓ … · edit" labels. */
+const summary: SchemaNode = {
+  type: 'Row',
+  props: { gap: '100', wrap: true },
+  children: [
+    when(
+      "weApp.runtime.hostingWizard.step != 'mode' && weApp.runtime.hostingFreeAccess",
+      button('✓ Free for everyone · edit', 'hostingWizardEdit', ['mode'], { variant: 'ghost' }),
+    ),
+    when(
+      "weApp.runtime.hostingWizard.step != 'mode' && !weApp.runtime.hostingFreeAccess",
+      button(ledgerText('✓ Paid with {currency} · edit'), 'hostingWizardEdit', ['mode'], { variant: 'ghost' }),
+    ),
+    when(
+      "!weApp.runtime.hostingFreeAccess && (weApp.runtime.hostingAccount.stage != 'signed-out' || weApp.runtime.hostingSnapshot.joined)",
+      button('✓ Account · edit', 'hostingWizardEdit', ['account'], { variant: 'ghost' }),
+    ),
+    when(
+      "!weApp.runtime.hostingFreeAccess && weApp.runtime.hostingAccount.stage == 'ready'",
+      button('✓ Email · edit', 'hostingWizardEdit', ['verify'], { variant: 'ghost' }),
+    ),
+    when(
+      '!weApp.runtime.hostingFreeAccess && weApp.runtime.hostingSnapshot.joined',
+      button(ledgerText('✓ {currency} · details'), 'hostingWizardEdit', ['join'], { variant: 'ghost' }),
+    ),
+    when(
+      "!weApp.runtime.hostingFreeAccess && weApp.runtime.hostingWizard.step == 'dashboard'",
+      button('✓ Prices · edit', 'hostingWizardEdit', ['prices'], { variant: 'ghost' }),
+    ),
+  ],
+};
+
+/** Index sign-up/log-in form: the paid Account step and the optional free-mode listing sign-in share it. */
+const signedOutForm: SchemaNode = stack([
+  field('Email', 'hostingEmail', 'email'),
+  {
+    type: 'we-form-field',
+    props: { label: 'Index password' },
+    children: [{ type: 'CredentialField', props: { purpose: 'unlock', placeholder: 'Index password' } }],
+  },
+  disclosure('Read beta terms', 'hostingTermsOpen', [
+    {
+      type: 'we-scroll-area',
+      // Fixed height: the terms arrive asynchronously, and a box that grows after
+      // opening pushes the page's scroll position and lands mid-document.
+      props: { height: '240px', maxHeight: '240px' },
+      children: [{ type: 'we-markdown', props: { content: value('hostingTerms') } }],
+    },
+  ]),
+  {
+    type: 'we-checkbox',
+    children: ['I accept the beta terms (for sign-up)'],
+    props: {
+      label: 'I accept the beta terms (for sign-up)',
+      checked: { $: 'local.hostingAccepted' },
+      onChange: { $setLocal: 'hostingAccepted', value: { $: 'event.detail' } },
+    },
+  },
+  row([
+    button('Sign up', 'hostingSignup', [{ $: 'local.hostingEmail' }, { $: 'local.hostingAccepted' }], {
+      variant: 'solid',
+      disabled: { $: '!local.hostingAccepted || !weApp.runtime.hostingTerms || weApp.runtime.hostingWizard.busy' },
+    }),
+    button('Log in', 'hostingLogin', [{ $: 'local.hostingEmail' }]),
+  ]),
+  {
+    type: 'Column',
+    // Reserve the two-line loading/error hint's space: removing it after terms arrive must not
+    // move the Settings scroll anchor while the operator is reading below the disclosure.
+    props: { minHeight: '40px' },
+    children: [
+      when(
+        '!weApp.runtime.hostingTerms',
+        hint('Can’t load the terms. Reopen Settings to try again. You can still log in.'),
+      ),
+    ],
+  },
+]);
+
+/** Email-code entry: the paid Verify step and the optional free-mode listing sign-in share it. */
+const verifyForm: SchemaNode[] = [
+  field('Email verification code', 'hostingCode'),
+  row([
+    button('Verify email', 'hostingVerify', [{ $: 'local.hostingCode' }], { variant: 'solid' }),
+    button('Send new code', 'hostingResend'),
+  ]),
+];
+
+/** Optional public profile: what is published, the fields, and the save. */
+const listing: SchemaNode = stack([
+  subsection('List this host (optional)', [
+    hint(
+      'Listing makes this host easy to find. It publishes the verified address, name, description and a coarse location, never passwords or keys. Sign in to a verified index account first. Free hosting needs no index account.',
+    ),
+  ]),
+  // Free hosting needs no account, but listing does. Offer the sign-in here, optional, so a free
+  // operator never has to switch to paid mode (which changes the node’s setting) to reach it.
+  when(
+    "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingAccount.stage != 'ready'",
+    disclosure('Sign in to the hosting index (only for listing)', 'hostingFreeListingSignIn', [
+      when("weApp.runtime.hostingAccount.stage == 'signed-out'", signedOutForm),
+      when("weApp.runtime.hostingAccount.stage != 'signed-out'", stack(verifyForm)),
+    ]),
+  ),
+  when(
+    "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingAccount.stage == 'ready'",
+    listRow([
+      hint({ $: '`Listing as ${weApp.runtime.hostingAccount.email}`' }),
+      button('Use another account', 'hostingSignOut', [], { variant: 'ghost' }),
+    ]),
+  ),
+  field('Public host name', 'hostingProfileName', 'text', 'Host name'),
+  field('Public host description', 'hostingProfileDescription'),
+  field('Public location (not a street address)', 'hostingProfileLocation'),
+  row([
+    button(
+      'List this host',
+      'hostingUpdateListingUrl',
+      [
+        { $: 'local.hostingProfileName' },
+        { $: 'local.hostingProfileDescription' },
+        { $: 'local.hostingProfileLocation' },
+      ],
+      {
+        disabled: {
+          $: "weApp.runtime.hostingWizard.busy || !weApp.runtime.hostingReachability.publicUrl || !weApp.runtime.hostingReachability.verified || weApp.runtime.hostingReachability.private || weApp.runtime.hostingAccount.stage != 'ready' || !local.hostingProfileName",
+        },
+      },
+    ),
+  ]),
+  listingHelp,
+]);
+/** The listing is its own part of the step: a rule above it separates it from the connection check. */
+const listingPart: SchemaNode = {
+  type: 'Column',
+  props: { gap: '300', pt: '400', borderTop: '1px solid border' },
+  children: [listing],
+};
+
+const reachabilityStep = step(
+  'reachability',
+  'Connect your host to the internet',
+  [
+    hostingReachabilityStep,
+    listingPart,
+    row([
+      button('Continue to dashboard', 'hostingWizardContinue', [], {
+        variant: 'solid',
+        disabled: {
+          $: 'weApp.runtime.hostingWizard.busy || !weApp.runtime.hostingReachability.publicUrl || !weApp.runtime.hostingReachability.verified',
+        },
+      }),
+    ]),
+  ],
+  {
+    blurb:
+      'Other people’s apps need a public address and a trusted HTTPS certificate to connect to this computer. Configure them below.',
+  },
+);
+
+const modeStep = step(
+  'mode',
+  'How would you like to host?',
+  [
+    row([
+      button('Free for everyone', 'hostingSetFreeAccess', [true], {
+        variant: { $: "weApp.runtime.hostingFreeAccess ? 'solid' : 'soft'" },
+      }),
+      button(ledgerText('Paid with {currency}'), 'hostingSetFreeAccess', [false], {
+        variant: { $: "weApp.runtime.hostingFreeAccess ? 'soft' : 'solid'" },
+      }),
+    ]),
+    row([button('Continue', 'hostingWizardContinue', [], { variant: 'solid' })]),
+  ],
+  {
+    blurb: ledgerText(
+      'Free hosting lets everyone use this computer without paying. Paid hosting meters their usage in {currency} ({unit}).',
+    ),
+  },
+);
+
+const freeDashboard: SchemaNode = when(
+  "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingWizard.step == 'dashboard'",
+  card(
+    'Free hosting is ready',
+    [users, row([button('Change hosting mode', 'hostingWizardEdit', ['mode'])]), inlineStatus('dashboard')],
+    { blurb: 'Everyone hosted here has free access. No ledger account or wallet is needed.' },
+  ),
+);
+
+const accountStep = step(
+  'account',
+  'Hosting-index account',
+  [
+    when("weApp.runtime.hostingAccount.stage == 'signed-out'", signedOutForm),
+    when(
+      "weApp.runtime.hostingAccount.stage != 'signed-out'",
+      stack([
+        listRow([
+          stack(
+            [
+              hint('Signed in as'),
+              { type: 'we-text', props: { overflowWrap: 'anywhere' }, children: [value('hostingAccount.email')] },
+            ],
+            '100',
+          ),
+          button('Use another account', 'hostingSignOut', [], { variant: 'ghost' }),
+        ]),
+        disclosure('Advanced · index account', 'hostingAccountAdvanced', [
+          hint('Deleting removes your hosting-index account. Your local wallet, history and hosted users stay.'),
+          field('Type DELETE to confirm', 'hostingDelete'),
+          row([
+            button('Delete index account', 'hostingDelete', [{ $: 'local.hostingDelete' }], {
+              tone: 'danger',
+              disabled: { $: "weApp.runtime.hostingWizard.busy || local.hostingDelete != 'DELETE'" },
+            }),
+          ]),
+        ]),
+        row([button('Continue', 'hostingWizardContinue', [], { variant: 'solid' })]),
+      ]),
+    ),
+  ],
+  {
+    step: 'Step 1 of 5',
+    blurb: ledgerText(
+      'The hosting index checks your email and invites this computer to {currency}. Your password and session stay in memory only.',
+    ),
+  },
+);
+
+const verifyStep = step('verify', 'Verify your email', [...verifyForm], {
+  step: 'Step 2 of 5',
+  blurb: {
+    $: "`Enter the code sent to ${weApp.runtime.hostingAccount.email}. The index needs it before it can invite this computer to ${weApp.runtime.hostingLedger.currency ?? 'the ledger'}.`",
+  },
+});
+
+const joinStep = step(
+  'join',
+  ledgerText('Join {currency}'),
+  [
+    when(
+      '!weApp.runtime.hostingSnapshot.joined',
+      row([
+        button(ledgerText('Join {currency}'), 'hostingJoin', [], {
+          variant: 'solid',
+          disabled: { $: "weApp.runtime.hostingWizard.busy || weApp.runtime.hostingAccount.stage != 'ready'" },
+        }),
+      ]),
+    ),
+    when(
+      'weApp.runtime.hostingSnapshot.joined',
+      stack([
+        {
+          type: 'we-alert',
+          props: { tone: 'success' },
+          children: [
+            body(
+              ledgerText(
+                '{currency} invitation saved. Installation continues on the node. Reopen Settings to check the network.',
+              ),
+            ),
+          ],
+        },
+        row([button('Continue to prices', 'hostingWizardContinue', [], { variant: 'solid' })]),
+      ]),
+    ),
+    when('weApp.runtime.hostingSnapshot.installError', pre(value('hostingSnapshot.installError'))),
+    disclosure('Advanced · network replacement', 'hostingAdvanced', [
+      {
+        type: 'we-alert',
+        props: { tone: 'danger' },
+        children: [
+          body('Replacing another network removes its local source chain and wallet history. You can’t undo this.'),
+        ],
+      },
+      field('Type REPLACE to replace the installed network', 'hostingReplace'),
+      row([
+        button('Replace network and join', 'hostingJoin', [{ $: 'local.hostingReplace' }], {
+          tone: 'danger',
+          disabled: {
+            $: "weApp.runtime.hostingWizard.busy || local.hostingReplace != 'REPLACE' || weApp.runtime.hostingAccount.stage != 'ready'",
+          },
+        }),
+      ]),
+    ]),
+  ],
+  {
+    step: 'Step 3 of 5',
+    blurb: ledgerText(
+      'This app asks the index for an invitation and installs the {currency} network here. Keep this window open while it joins.',
+    ),
+  },
+);
+
+const pricesStep = step(
+  'prices',
+  'Set your prices',
+  [
+    stack(
+      [
+        { type: 'we-text', props: { variant: 'label' }, children: ['Rates'] },
+        hint(
+          ledgerText(
+            'What hosted users pay in {unit} for each operation this host meters. Free access skips billing. AI models are priced one by one, by model name. Add models in the AI settings.',
+          ),
+        ),
+        {
+          type: '$each',
+          props: { items: value('hostingRates.rows'), as: 'rate' },
+          children: [
+            listRow([
+              stack([{ type: 'we-text', children: [{ $: 'rate.label' }] }, pre({ $: 'rate.summary' })], '100'),
+              button('Edit', 'hostingSetRate', [], {
+                variant: 'ghost',
+                onClick: [
+                  { $setLocal: 'hostingRateName', value: { $: 'rate.key' } },
+                  { $setLocal: 'hostingRatePrice', value: { $: '`${rate.effective}`' } },
+                ],
+              }),
+            ]),
+          ],
+        },
+      ],
+      '200',
+    ),
+    when('weApp.runtime.hostingRates.unsaved', {
+      type: 'we-alert',
+      props: { tone: 'warning' },
+      children: [
+        stack([
+          body('Some operations have no saved rate. Each is billed at the node’s default, shown beside it.'),
+          hint('Suggested: link writes 0, transcription 0.01 per word, embeddings 0.001 and LLMs 0.05 per token.'),
+          row([button('Save suggested rates', 'hostingSaveSuggestedRates')]),
+        ]),
+      ],
+    }),
+    when(
+      'local.hostingRateName',
+      stack([
+        { type: 'we-text', props: { variant: 'label' }, children: [{ $: '`Rate for ${local.hostingRateName}`' }] },
+        field(ledgerText('{unit} per unit'), 'hostingRatePrice', 'number'),
+        row([
+          button('Save rate', 'hostingSetRate', [{ $: 'local.hostingRateName' }, { $: 'local.hostingRatePrice' }], {
+            variant: 'solid',
+          }),
+          button('Cancel', 'hostingSetRate', [], {
+            variant: 'ghost',
+            onClick: { $setLocal: 'hostingRateName', value: '' },
+          }),
+        ]),
+      ]),
+    ),
+    when(
+      'count(weApp.runtime.hostingRates.unmetered)',
+      stack(
+        [
+          hint('Saved but not billed by this host (old entries or removed models):'),
+          {
+            type: '$each',
+            props: { items: value('hostingRates.unmetered'), as: 'rate' },
+            children: [pre({ $: "`${rate.description}: ${rate.price} ${weApp.runtime.hostingLedger.unit ?? ''}`" })],
+          },
+        ],
+        '100',
+      ),
+    ),
+    row([button('Continue to connectivity', 'hostingWizardContinue', [], { variant: 'solid' })]),
+  ],
+  { step: 'Step 4 of 5' },
+);
+
+const transferCard: SchemaNode = card(
+  'Transfer out',
+  [
+    field('Recipient (agent key or hosted user email)', 'hostingTransferTo'),
+    field(ledgerText('Amount in {unit}'), 'hostingTransferAmount', 'number'),
+    row([
+      button(
+        'Review transfer',
+        'hostingReviewTransfer',
+        [{ $: 'local.hostingTransferTo' }, { $: 'local.hostingTransferAmount' }],
+        {
+          onClick: [
+            { $setLocal: 'hostingTransferConfirm', value: '' },
+            {
+              $invoke: 'weApp.runtime.hostingReviewTransfer',
+              args: [{ $: 'local.hostingTransferTo' }, { $: 'local.hostingTransferAmount' }],
+            },
+          ],
+        },
+      ),
+    ]),
+    when(
+      'weApp.runtime.hostingTransferReview',
+      stack([
+        { type: 'we-alert', props: { tone: 'warning' }, children: [body(value('hostingTransferReview'))] },
+        field('Type SEND to confirm', 'hostingTransferConfirm'),
+        row([
+          button(ledgerText('Send {unit}'), 'hostingConfirmTransfer', [{ $: 'local.hostingTransferConfirm' }], {
+            variant: 'solid',
+            disabled: { $: "weApp.runtime.hostingWizard.busy || local.hostingTransferConfirm != 'SEND'" },
+            onClick: [
+              { $invoke: 'weApp.runtime.hostingConfirmTransfer', args: [{ $: 'local.hostingTransferConfirm' }] },
+              { $setLocal: 'hostingTransferConfirm', value: '' },
+            ],
+          }),
+          button('Cancel', 'hostingCancelTransfer', [], { variant: 'ghost' }),
+        ]),
+      ]),
+    ),
+  ],
+  {
+    blurb: ledgerText(
+      'Send from this host’s wallet to {address} or a hosted user’s email. The node may need its admin credential, and the recipient’s node accepts the transfer.',
+    ),
+  },
+);
+
+const walletCard: SchemaNode = card(
+  'Wallet & earnings',
+  [
+    pre(value('hostingWallet')),
+    when(
+      'weApp.runtime.hostingEarnings',
+      stack([
+        { type: 'we-text', props: { variant: 'label' }, children: ['Earnings'] },
+        body({
+          $: "`Incoming total: ${weApp.runtime.hostingEarnings.total} (${weApp.runtime.hostingEarnings.count} ${weApp.runtime.hostingEarnings.count == 1 ? 'payment' : 'payments'})`",
+        }),
+        pre(value('hostingEarnings.scope')),
+        hint('Incoming payments may include gifts or refunds. This is not a lifetime hosting-earnings statement.'),
+        when('!weApp.runtime.hostingEarnings.count', hint('No incoming payments yet.')),
+        {
+          type: '$each',
+          props: { items: value('hostingEarnings.recent'), as: 'payment' },
+          children: [pre({ $: "`${payment.amount} · ${payment.from}${payment.date ? ' · ' + payment.date : ''}`" })],
+        },
+        when(
+          'count(weApp.runtime.hostingEarnings.perUser)',
+          stack(
+            [
+              hint('By hosted user'),
+              {
+                type: '$each',
+                props: { items: value('hostingEarnings.perUser'), as: 'payer' },
+                children: [pre({ $: '`${payer.email ?? payer.did}: ${payer.total} (${payer.count})`' })],
+              },
+            ],
+            '100',
+          ),
+        ),
+      ]),
+    ),
+    { type: 'we-text', props: { variant: 'label' }, children: ['History'] },
+    pre(value('hostingHistory')),
+  ],
+  {
+    blurb: ledgerText(
+      'This is the host operator’s own wallet on the ledger, not a hosted user’s payment wallet. Amounts show in {unit} with two decimals. Entries the ledger doesn’t describe are listed field by field.',
+    ),
+  },
+);
+
+const paidDashboard: SchemaNode = when(
+  "weApp.runtime.hostingWizard.step == 'dashboard'",
+  stack([
+    card(
+      'Hosting dashboard',
+      [
+        when(
+          '!weApp.runtime.hostingSnapshot.networkHash',
+          hint('Network installation is still pending. Reopen Settings to check progress.'),
+        ),
+        when('weApp.runtime.hostingSnapshot.installError', pre(value('hostingSnapshot.installError'))),
+        when('weApp.runtime.hostingSnapshot.balanceError', pre(value('hostingSnapshot.balanceError'))),
+        users,
+        inlineStatus('dashboard'),
+      ],
+      {
+        step: 'Step 5 of 5',
+        blurb: ledgerText('{currency} setup saved. Review payments, hosted users and your wallet here.'),
+      },
+    ),
+    walletCard,
+    transferCard,
+  ]),
+);
+
+/** Operator-only wizard: only the current decision is expanded. Settings are the node’s. */
+export const hostingSection: SchemaNode = when(
+  'weApp.runtime.canManageHosting',
+  stack(
+    [
+      heading(
+        'Hosting',
+        ledgerText('Share this computer with other people for free, or earn {currency} for the resources they use.'),
+      ),
+      enableCard,
+      when(
+        'weApp.runtime.hostingEnabled',
+        stack(
+          [
+            listRow([
+              hint({
+                $: "weApp.runtime.hostingFreeAccess ? 'Current mode: Free for everyone' : 'Current mode: Paid with ' + (weApp.runtime.hostingLedger.currency ?? 'the ledger')",
+              }),
+            ]),
+            // Completed decisions stay compact, with an explicit way back.
+            summary,
+            reachabilityStep,
+            when(
+              "weApp.runtime.hostingWizard.step == 'dashboard'",
+              row([
+                // The runtime owns the displayed URL and verification together, including after a restart.
+                {
+                  type: 'we-button',
+                  props: {
+                    variant: 'soft',
+                    size: 'sm',
+                    disabled: value('hostingWizard.busy'),
+                    onClick: [
+                      {
+                        $invoke: 'weApp.runtime.hostingPublicUrlChanged',
+                        args: [{ $: 'weApp.runtime.hostingReachability.publicUrl' }],
+                      },
+                      { $invoke: 'weApp.runtime.hostingWizardEdit', args: ['reachability'] },
+                    ],
+                  },
+                  children: ['Public URL · edit'],
+                },
+              ]),
+            ),
+            modeStep,
+            freeDashboard,
+            when(
+              '!weApp.runtime.hostingFreeAccess',
+              stack([accountStep, verifyStep, joinStep, pricesStep, paidDashboard]),
+            ),
+          ],
+          '400',
+        ),
+      ),
+    ],
+    '400',
+  ),
+);

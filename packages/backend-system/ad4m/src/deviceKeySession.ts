@@ -161,6 +161,7 @@ export function keepRenewed(options: {
     if (stopped) return;
     try {
       const { challenge, executor } = await agent.sessionChallenge();
+      if (stopped) return;
       const proof = await signer.signSession({
         purpose: 'renew',
         executor,
@@ -168,6 +169,9 @@ export function keepRenewed(options: {
         challenge,
         grant: session.grantId,
       });
+      // Stopped while the proof was being signed: its owner may have closed the client, and a request
+      // now would open that client's connection again.
+      if (stopped) return;
       const renewed = await agent.renewSession(proof);
       if (stopped) return;
       expiresAt = renewed.expiresAt;

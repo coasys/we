@@ -89,7 +89,7 @@ const hostRow: SchemaNode = {
       type: '$if',
       props: { condition: { $: "host.models != ''" }, then: muted([{ $: '`Runs ${host.models}`' }]) },
     },
-    muted([{ $: 'host.address' }]),
+    { type: '$if', props: { condition: { $: "host.address != ''" }, then: muted([{ $: 'host.address' }]) } },
   ],
 };
 
@@ -136,7 +136,9 @@ const chosenCard: SchemaNode = {
         type: 'we-text',
         props: { fontFamily: 'mono', variant: 'footnote' },
         children: [
-          { $: "weApp.hosting.chosen.kind == 'listed' ? weApp.hosting.chosen.host.url : weApp.hosting.chosen.url" },
+          {
+            $: "weApp.hosting.chosen.kind == 'listed' ? (weApp.hosting.chosen.host.runByCoasys ? 'Coasys cloud' : weApp.hosting.chosen.host.url) : weApp.hosting.chosen.url",
+          },
         ],
       },
       {
@@ -349,6 +351,7 @@ export const earnWithItSection: SchemaNode = {
                                 variant: 'ghost',
                                 size: 'sm',
                                 loading: { $: 'weApp.hosting.withdrawing' },
+                                disabled: { $: 'weApp.hosting.publishing' },
                                 onClick: { $invoke: 'weApp.hosting.withdraw' },
                               },
                               children: ['Withdraw'],
@@ -360,7 +363,7 @@ export const earnWithItSection: SchemaNode = {
                           props: {
                             variant: 'solid',
                             size: 'sm',
-                            disabled: { $: "weApp.hosting.problem != ''" },
+                            disabled: { $: "weApp.hosting.problem != '' || weApp.hosting.withdrawing" },
                             loading: { $: 'weApp.hosting.publishing' },
                             onClick: { $invoke: 'weApp.hosting.publish' },
                           },

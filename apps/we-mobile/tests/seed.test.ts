@@ -40,6 +40,8 @@ describe('the network', () => {
     expect(seedFile.networkOf()).toBe('staging');
     vi.stubEnv('WE_NETWORK', 'production');
     expect(seedFile.networkOf()).toBe('production');
+    vi.stubEnv('WE_NETWORK', 'dev');
+    expect(() => seedFile.networkOf()).toThrow(/development, staging or production/);
     vi.stubEnv('WE_NETWORK', 'mainnet');
     expect(() => seedFile.networkOf()).toThrow(/development, staging or production/);
     expect(() => seedFile.mobileOf({})).toThrow(/development, staging or production/);

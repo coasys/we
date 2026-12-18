@@ -369,14 +369,14 @@ export function startAppBridge(deps: AppBridgeDeps) {
   //
   // The two platforms have different timing:
   //
-  // Web: port+token are set by backend.connectionDetails() AFTER @coasys/connect's auth UI completes,
-  // so the agent is already unlocked at that point. We send immediately — no need to wait for
-  // the rest of the boot chain, which would add unnecessary delay against the ACK-cleared but
-  // still-finite wait in @coasys/connect.
+  // Web: port+token are set by backend.connectionDetails() AFTER the sign-in completes (Coasys
+  // Connect's frame, or a host's email sign-in), so the agent is already unlocked at that point. We
+  // send immediately — no need to wait for the rest of the boot chain, which would add unnecessary
+  // delay against the ACK-cleared but still-finite wait in the embedded app.
   //
   // Desktop: port+token are set early (before the session is usable) from stored credentials,
   // while the agent may still be locked waiting for the user's password. Sending AD4M_CONFIG here
-  // would cause @coasys/connect's checkAuth() to fail with "Agent is locked". We must wait until the
+  // would make the embedded app's auth check fail with "Agent is locked". We must wait until the
   // agent is unlocked first.
   createEffect(() => {
     const port = deps.port();

@@ -8,6 +8,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { createInMemoryHostingPort } from '../src/hosting';
 import { createInMemoryBackendPorts } from '../src/lifecycle';
 
+const INDEX = { url: 'https://index.example.org/v1/index', enabled: true };
+
+/** A port whose index is configured, as the executor needs before it lists or withdraws. */
+async function enabledPort(options?: Parameters<typeof createInMemoryHostingPort>[0]) {
+  const port = createInMemoryHostingPort(options);
+  await port.configure(INDEX);
+  return port;
+}
+
 const text: ListingText = {
   name: 'Garden Host',
   description: 'A test host.',
@@ -29,7 +38,7 @@ describe('in-memory hosting port', () => {
   });
 
   it('lists the device on publish, with the models and rates the host adds', async () => {
-    const port = createInMemoryHostingPort();
+    const port = await enabledPort();
     const listing = await port.publish(text);
     expect(listing).toMatchObject({ ...text, state: 'listed', reason: null });
     expect(listing.listingId).not.toBe('');
@@ -41,7 +50,7 @@ describe('in-memory hosting port', () => {
   });
 
   it('updates the same listing when published again', async () => {
-    const port = createInMemoryHostingPort();
+    const port = await enabledPort();
     const first = await port.publish(text);
     const second = await port.publish({ ...text, name: 'Garden Host 2' });
     expect(second.listingId).toBe(first.listingId);
@@ -50,7 +59,7 @@ describe('in-memory hosting port', () => {
   });
 
   it('withdraws a listing, keeps it on the record, and lists it again under the same id', async () => {
-    const port = createInMemoryHostingPort();
+    const port = await enabledPort();
     const first = await port.publish(text);
     await port.withdraw();
     expect((await port.status()).listing).toMatchObject({ listingId: first.listingId, state: 'withdrawn' });
@@ -59,7 +68,7 @@ describe('in-memory hosting port', () => {
   });
 
   it('answers a withdrawal with nothing listed without inventing a listing', async () => {
-    const port = createInMemoryHostingPort();
+    const port = await enabledPort();
     const seen = vi.fn();
     port.onListingChanged(seen);
     await port.withdraw();
@@ -79,7 +88,7 @@ describe('in-memory hosting port', () => {
   });
 
   it('tells a listener each state change until it stops', async () => {
-    const port = createInMemoryHostingPort();
+    const port = await enabledPort();
     const states: string[] = [];
     const stop = port.onListingChanged((l) => states.push(l.state));
     await port.publish(text);
@@ -90,10 +99,38 @@ describe('in-memory hosting port', () => {
   });
 
   it('hands out copies, so a caller cannot change the listing it holds', async () => {
-    const port = createInMemoryHostingPort();
+    const port = await enabledPort();
     const listing = await port.publish(text);
     listing.name = 'Changed';
     expect((await port.status()).listing?.name).toBe('Garden Host');
+  });
+
+  it('refuses to publish or withdraw while the index is off, as the executor does, and changes nothing', async () => {
+    const port = createInMemoryHostingPort();
+    await expect(port.publish(text)).rejects.toThrow(/index is off/);
+    await expect(port.withdraw()).rejects.toThrow(/index is off/);
+    expect((await port.status()).remembered).toBeNull();
+    await port.configure({ url: '', enabled: true });
+    await expect(port.publish(text)).rejects.toThrow(/no hosting index URL/);
+  });
+
+  it('shows no listing while the index is off, and remembers the one it had', async () => {
+    const earlier: OwnListingView = {
+      ...text,
+      listingId: 'earlier',
+      state: 'listed',
+      reason: null,
+      aiModels: [],
+      rates: [],
+    };
+    const port = createInMemoryHostingPort({ listing: earlier });
+    expect(await port.status()).toMatchObject({ listing: null, remembered: earlier });
+    await port.configure(INDEX);
+    expect(await port.status()).toMatchObject({ listing: earlier, remembered: earlier });
+    await port.configure({ ...INDEX, enabled: false });
+    expect(await port.status()).toMatchObject({ listing: null, remembered: earlier });
+    await expect(port.withdraw()).rejects.toThrow(/index is off/);
+    expect((await port.status()).remembered?.state).toBe('listed');
   });
 
   it('can start with a listing from an earlier session', async () => {
@@ -105,7 +142,7 @@ describe('in-memory hosting port', () => {
       aiModels: [],
       rates: [],
     };
-    const port = createInMemoryHostingPort({ listing: earlier });
+    const port = await enabledPort({ listing: earlier });
     expect((await port.status()).listing).toEqual(earlier);
     expect((await port.publish(text)).listingId).toBe('earlier');
   });
@@ -133,6 +170,9 @@ describe('createInMemoryBackendPorts hosting option', () => {
       rates: [],
     };
     const ports = createInMemoryBackendPorts(ctx, { hosting: { listing } });
+    // Remembered while the index is off, shown once it is on.
+    expect((await ports.hosting?.status())?.remembered?.listingId).toBe('l1');
+    await ports.hosting?.configure(INDEX);
     expect((await ports.hosting?.status())?.listing?.listingId).toBe('l1');
   });
 });

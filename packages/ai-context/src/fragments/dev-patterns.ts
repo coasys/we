@@ -276,7 +276,7 @@ The root \`package.json\`'s pnpm \`overrides\` pin \`@coasys/ad4m\` and \`@coasy
 every WE build installs exactly that. Workspace packages declare \`"*"\`; never write a version into
 one. \`scripts/ad4m-pin.mjs\` is the one reader of the pin (\`--commit\` prints the ad4m commit), and
 \`pnpm bump:ad4m\` the one writer: \`dev\`, a sha, \`'#<N>'\` for an ad4m PR's head, or a version. It also
-writes each snapshot's integrity into the lockfile, which pnpm does not do for a URL, so move the pin
+writes the snapshot's integrity into the lockfile, which pnpm does not do for a URL, so move the pin
 with it rather than by hand.
 
 So a local \`cd ad4m/core && pnpm run build\` does NOT get picked up by WE — changes to \`@coasys/ad4m\`
@@ -729,7 +729,8 @@ What the SDK and executor do around a subscription, so a watch can rely on it:
 Where the browser signs in through Coasys Connect, the \`PerspectiveProxy\` the app holds comes from the SDK
 copy bundled inside \`@coasys/connect\`, not from the \`@coasys/ad4m\` this repo pins: an SDK fix
 reaches that path only when @coasys/connect republishes, so measure performance work there against that
-copy. The desktop's local executor and the phone's key login open an \`Ad4mClient\` from the pinned
+copy. The browser's sign-in to a host by address (\`apps/we-web/src/platform/hostedConnector.ts\`), the
+desktop's local executor and the phone's key login open an \`Ad4mClient\` from the pinned
 \`@coasys/ad4m\` themselves.
 
 The executor holds a shape registry per perspective. Read it with \`perspective.shapes(names?)\`: one

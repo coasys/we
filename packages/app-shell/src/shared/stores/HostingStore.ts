@@ -13,7 +13,9 @@
  * and an address; the backend adds the AI models and rates from its own state and signs in to the
  * index itself. The listing's state follows the backend's `index-listing-changed` event, so a host
  * that stopped answering, or that the index took down, shows its state and the reason without a
- * reload. Withdrawing takes effect at once.
+ * reload. Withdrawing asks the index to take the listing down; `withdraw` answers `true` only once the index shows it
+ * gone (otherwise the listing says "Removing" and Withdraw stays on offer). A publish and a withdrawal never overlap: each is refused while the other is on its way,
+ * so a late publish cannot list again what a withdrawal just took down.
  *
  * Chrome tier only (`hosting` in `templateSurface.ts`): a space template never sees any of it.
  */
@@ -169,23 +171,30 @@ export function createHostingStore({
       setDraft({ name: from.name, description: from.description, location: from.location, url: from.url });
   }
 
-  async function refresh(): Promise<void> {
+  /** Reads the device's state. True when this read answered and is still the latest. */
+  async function read(): Promise<boolean> {
     const p = port();
-    if (!p) return;
+    if (!p) return false;
     const asked = ++generation;
     try {
       const next = await p.status();
-      if (asked !== generation || port() !== p) return;
+      if (asked !== generation || port() !== p) return false;
       setStatus(next);
       seedDraft(next.listing ?? next.remembered);
       setLoaded(true);
       setError('');
+      return true;
     } catch (e) {
-      if (asked !== generation || port() !== p) return;
+      if (asked !== generation || port() !== p) return false;
       // An executor that predates the index answers `Unknown type`; there is nothing to offer then.
       if (/unknown type/i.test(message(e))) setUnsupported(true);
       else setError(message(e));
+      return false;
     }
+  }
+
+  async function refresh(): Promise<void> {
+    await read();
   }
 
   // Runs again only when the backend's port changes: what it does with the state is untracked.
@@ -296,7 +305,7 @@ export function createHostingStore({
       const p = port();
       // What passed validation is what is sent: typing while the device is pointed at the index changes the next listing.
       const snapshot = draft();
-      if (!p || publishing() || listingProblem(snapshot)) return false;
+      if (!p || publishing() || withdrawing() || listingProblem(snapshot)) return false;
       const mine = epoch;
       setPublishing(true);
       try {
@@ -309,6 +318,10 @@ export function createHostingStore({
         return true;
       } catch (e) {
         if (mine !== epoch) return false;
+        // The index may have been pointed at before the listing failed: read the device's state back, so
+        // what shows is what the executor holds, then say what failed.
+        await refresh();
+        if (mine !== epoch) return false;
         setError(message(e));
         return false;
       } finally {
@@ -317,15 +330,21 @@ export function createHostingStore({
     },
     withdraw: async () => {
       const p = port();
-      if (!p || withdrawing()) return false;
+      // A withdrawal that overtook a publish still on its way to the index would be undone by it.
+      if (!p || withdrawing() || publishing()) return false;
       const mine = epoch;
       setWithdrawing(true);
       try {
         await p.withdraw();
         if (mine !== epoch) return false;
         setError('');
-        await refresh();
-        return true;
+        const answered = await read();
+        if (mine !== epoch || !answered) return false;
+        // The request returning is not the removal: true only when the index, read just now, shows the
+        // listing gone. What the device remembers is not the index's answer.
+        const now = status();
+        if (!now || !now.config.enabled || now.indexError !== null) return false;
+        return !now.listing || now.listing.state === 'withdrawn' || now.listing.state === 'delisted';
       } catch (e) {
         if (mine !== epoch) return false;
         setError(message(e));

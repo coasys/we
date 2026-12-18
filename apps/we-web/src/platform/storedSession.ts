@@ -3,11 +3,11 @@
  *
  * A guest link (`/join/<space>?host=<url>`) boots the guest connector, and `BootController` then
  * rewrites the URL to `/space/<id>`: the next load of the same tab carries no host, so without a
- * marker it would take Coasys Connect and ask a guest to link a browser. `sessionStorage` holds the
+ * marker it would show the connection choice and ask a guest to link a browser. `sessionStorage` holds the
  * host for the tab (it is gone with it, and a new tab starts from the link or from Connect).
  *
- * It is the host's address and no token: sessions live in memory only, and the guest connector logs
- * in again with the account it keeps per host.
+ * It is the host's address and no token: the guest's session is the one WE's session store keeps
+ * (`hostSessions`), and the guest connector signs in again with the account it holds there.
  */
 const GUEST_HOST_KEY = 'we-guest-host';
 

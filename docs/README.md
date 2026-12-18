@@ -23,6 +23,9 @@
 - [Authoring a Theme](../packages/design-system/2-themes/THEME_AUTHORING.md): every setting a theme has, and how to write one
 - [Embedding External Apps](guides/embedding-external-apps.md): running an existing web app inside WE, and connecting it safely
 
+- [Desktop hosting](guides/hosting.md): Run this computer as a HoloFuel host from Settings
+- [Hosting connectivity](guides/hosting-connectivity.md): TLS, tunnels and checking a host
+
 ## Contributing
 
 - [Contribution Surfaces](contributing/surfaces.md): every kind of thing you can add, where it goes, how it is registered and how to check it

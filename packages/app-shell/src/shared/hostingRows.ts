@@ -97,6 +97,7 @@ export interface HostRow {
   name: string;
   /** Where it is, and what it is for, as the operator wrote them. */
   details: string;
+  /** The address a join goes to; empty for the host Coasys runs, which a join names with no address. */
   address: string;
   runByCoasys: boolean;
   signup: string;
@@ -110,7 +111,7 @@ export function hostRow(host: HostEntry): HostRow {
     id: host.id,
     name: host.name,
     details: [host.location, host.description].filter(Boolean).join(' · '),
-    address: host.url,
+    address: host.runByCoasys ? '' : host.url,
     runByCoasys: host.runByCoasys,
     signup: signupLine(host),
     charge: chargeLine(host),

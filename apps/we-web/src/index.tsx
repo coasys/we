@@ -7,7 +7,8 @@
   Which host it is decides what the app before a session can ask. Inside the phone app the `DeviceKey`
   plugin is there, so the identity is the phone's and a session is had with its device key from a host
   the person added in Settings (never through Coasys Connect); anywhere else it is a browser, which keeps
-  no identity and links itself through Coasys Connect. Which app
+  no identity and either links itself through Coasys Connect or signs in to a host by its address with
+  an email and a password. Which app
   it draws, if any, is the seed's (`WE_SEED`): a deployment whose app brings no `base` goes straight
   to the session. See "Before a session" in docs/architecture/apps-as-data.md.
 */
@@ -26,7 +27,7 @@ import { render } from 'solid-js/web';
 import { createSessionConnector, takeBootSession } from './platform/bootSession';
 import { chooseHost } from './platform/chooseBaseHost';
 import { deviceKeyPlugin } from './platform/deviceKey';
-import { createGuestConnector, parseGuestParams, storedGuestHost } from './platform/guestConnector';
+import { createGuestConnector, hasStoredSession, parseGuestParams, storedGuestHost } from './platform/guestConnector';
 import { webPlatform } from './platform/webPlatform';
 
 // Detect a guest invite URL before anything renders.
@@ -36,22 +37,26 @@ const guestTarget = parseGuestParams();
 /*
   Three ways in, in this order.
 
-  1. A host that embeds WE hands it a session (`window.__WE_AD4M_SESSION`, see `bootSession.ts`):
-     the person is already signed in there, and a guest link in the same page does not replace it —
-     it takes them to the space's join gate, as an ordinary share link does.
+  1. A host that embeds WE hands it a session (`window.__WE_AD4M_SESSION`, see `bootSession.ts`), or
+     this browser holds the person's own session on a host: they are already signed in there, and a
+     guest link in the same page does not replace it — it takes them to the space's join gate, as an
+     ordinary share link does. (A throwaway guest would swap that identity for one made by a link
+     anybody can paste.)
   2. A guest link, or a tab that came in by one and was reloaded: the guest connector, with an
      account made for the link. A guest link is for somebody who has no account.
-  3. Otherwise the browser links itself through Coasys Connect: the frame on the auth domain, where
-     the person picks one of their own devices. The token stays in this page's memory.
+  3. Otherwise the base app: the browser links itself through Coasys Connect (the frame on the auth
+     domain, where the person picks one of their own devices; the token stays in this page's memory)
+     or signs in to a host by its address.
 
   The phone app's key login is the base app's (`phoneBaseHost`), not this entry's.
 */
 const bootSession = takeBootSession();
-const guestHost = bootSession ? null : (guestTarget?.hostUrl ?? storedGuestHost());
+const keepsSession = bootSession !== null || hasStoredSession();
+const guestHost = keepsSession ? null : (guestTarget?.hostUrl ?? storedGuestHost());
 
 // The boot controller reads this to reach the target space once auth completes. Stored on the
 // global rather than in a store because it must survive the entire provider tree mounting.
-if (guestTarget) writeGuestBootTarget({ spaceId: guestTarget.spaceId, autoJoin: !bootSession });
+if (guestTarget) writeGuestBootTarget({ spaceId: guestTarget.spaceId, autoJoin: !keepsSession });
 
 const root = document.getElementById('root');
 
@@ -90,7 +95,7 @@ if (bootSession || guestHost) {
   // Coasys Connect is loaded here, for a browser only: the phone's path never imports it.
   chooseHost({ plugin, webConnector: () => import('./platform/ad4mConnector').then((m) => m.ad4mConnector) }).then(
     (host) => render(() => <BaseBoot host={host} platform={webPlatform} seed={weSeed} />, root!),
-    // The connector's chunk did not load (offline, a deploy in between): say so, and offer a reload.
+    // The host did not start: say so, and offer a reload.
     (error) => {
       console.error('[WE] Could not load the sign-in:', error);
       showLoadFailure(root);

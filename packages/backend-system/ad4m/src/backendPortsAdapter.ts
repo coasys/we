@@ -8,6 +8,7 @@ import { Ad4mModel } from '@coasys/ad4m';
 import type {
   BackendPorts,
   BackendPortsContext,
+  CreditsPort,
   DataBindingDeps,
   DatasetHandle,
   EntityManifest,
@@ -40,6 +41,7 @@ import { createAd4mAgentPort } from './agentPort';
 import { installCallerIds } from './callerIds';
 import { createAd4mCallPort } from './callPort';
 import { installContainmentPredicate } from './containment';
+import { createAd4mCreditsPort } from './creditsPort';
 import { Space } from './entities';
 import { createAd4mHostingPort } from './hostingPort';
 import { createAd4mHostPort } from './hostPort';
@@ -244,6 +246,11 @@ export function installModelLayer(model: typeof Ad4mModel, selfId: () => string 
   installCallerIds(model);
 }
 
+/** The credits member, only when the client has the calls: absent, the shell asks nobody for credits. */
+function withCredits(credits: CreditsPort | undefined): { credits?: CreditsPort } {
+  return credits ? { credits } : {};
+}
+
 export function createAd4mBackendPorts(
   backendClient: unknown,
   ctx: BackendPortsContext,
@@ -346,8 +353,11 @@ export function createAd4mBackendPorts(
     persons: createAd4mPersonPort(backendClient),
     // The agent's own key, so what this person exports is signed and checks on any host.
     signer: createAd4mSignerPort(backendClient as Ad4mClient),
-    // This device's listing in the hosting index: the device's own executor signs in to the index.
-    hosting: createAd4mHostingPort(options.identityClient ?? backendClient),
+    // The listing in the hosting index of the device that serves this session — the page says "this
+    // device" of the executor behind `backendClient`, as the operator half of the host port does — and
+    // that executor signs in to the index. Only its operator may list or withdraw it, so a session that
+    // is only a tenant of a host (`administersNode: false`) is offered none.
+    ...(options.administersNode === false ? {} : { hosting: createAd4mHostingPort(backendClient) }),
     // The tenant half signs in to a host with this computer's own executor, which only the desktop
     // (the custody service's computer) may ask. A phone's custody says `addsHost: false`: it has no such
     // executor to sign with, so it gets no host port.
@@ -362,6 +372,9 @@ export function createAd4mBackendPorts(
           }),
         }
       : {}),
+    // A hosted account's credits, and the executor turning calls down for want of them. The shell asks
+    // only on a session the connector marked as a customer's of the host.
+    ...withCredits(createAd4mCreditsPort(backendClient)),
     // Per-dataset like interpretation: every operation names the space the call is in.
     call: createAd4mCallPort(),
     ephemeral,

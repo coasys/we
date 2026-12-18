@@ -580,6 +580,46 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.newInvite()).toBe('');
     });
 
+    it('reads the invites again when an invite call fails, and says the invite may exist', async () => {
+      // The host may have made the invite and lost only its answer: the code is gone, the invite is not.
+      const failReads = { value: true };
+      const f = fakeHosts({ failReads });
+      f.hosts.operator.createInvite = async () => {
+        failReads.value = false;
+        throw new Error('connection closed');
+      };
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await flush();
+      expect(store.invites()).toEqual([]);
+
+      await store.createInvite('for Sam');
+      expect(store.newInvite()).toBe('');
+      expect(store.invites()).toHaveLength(1);
+      expect(store.operatorError()).toBe(
+        "We couldn't confirm the invite. If a new one is in the list, revoke it, then create another.",
+      );
+      expect(store.operatorBusy()).toBe(false);
+    });
+
+    it('says the list may be out of date when the read after a failed invite call fails too', async () => {
+      const failReads = { value: false };
+      const f = fakeHosts({ failReads });
+      f.hosts.operator.createInvite = async () => {
+        failReads.value = true;
+        throw new Error('connection closed');
+      };
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await flush();
+
+      await store.createInvite('for Sam');
+      expect(store.operatorError()).toBe(
+        "We couldn't confirm the invite. If a new one is in the list, revoke it, then create another. The list may be out of date.",
+      );
+      expect(store.operatorBusy()).toBe(false);
+    });
+
     it('says in words when a call fails, and frees the controls', async () => {
       const f = fakeHosts();
       f.hosts.operator.setPolicy = async () => {

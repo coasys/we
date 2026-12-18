@@ -1,3 +1,5 @@
+import { hostingIndexProblem } from './hostingIndex.js';
+
 /**
  * The Content-Security-Policy WE serves, for every host, from one place.
  *
@@ -56,6 +58,7 @@ export const DEFAULT_SOURCES = Object.freeze({
     // The location picker's map tiles.
     'https://*.tile.openstreetmap.org',
     // Hosts' pictures in the directory, and the app's icon, on the connection screen.
+    // (The seed's hosting indexes are added by `seedSources`.)
     'https://hosting.ad4m.dev',
     'https://avatars.githubusercontent.com',
     // The globe's surface: NASA Blue Marble, Landsat, and the land mask Landsat is cut to.
@@ -101,8 +104,8 @@ const SOURCE = /^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/i;
  * setting ships an app whose images are broken for no reason anybody can find, and one that accepts
  * `https:` ships one with the protection switched off.
  *
- * The seed's embedded apps are added to `frames` from their `paths.webUrl`, so a deployment that
- * embeds an app does not have to list it twice.
+ * The seed's embedded apps are added to `frames` from their `paths.webUrl`, and its hosting indexes
+ * to `images`, so a deployment does not have to list either twice.
  */
 export function seedSources(seed = {}) {
   const declared = seed.contentSecurity ?? {};
@@ -132,6 +135,14 @@ export function seedSources(seed = {}) {
     } catch {
       problems.push(`apps: "${url}" is not a URL`);
     }
+  }
+
+  // The hosts' pictures in the host choice come from the index that lists them, for every network
+  // the seed names one for.
+  for (const url of Object.values(seed.hostingIndex ?? {})) {
+    const problem = hostingIndexProblem(url);
+    if (problem) problems.push(`hostingIndex: "${url}" is not a hosting index address: ${problem}`);
+    else sources.images.push(new URL(url.trim()).origin);
   }
 
   if (problems.length) throw new Error(`[we] the seed's content sources are invalid:\n  ${problems.join('\n  ')}`);

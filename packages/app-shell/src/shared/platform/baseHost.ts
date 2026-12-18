@@ -9,13 +9,16 @@
  * page.
  *
  * Framework-neutral, and backend-neutral: a host implements it over whatever it has — the desktop's
- * custody service and executor, the phone's device key, the browser's Coasys Connect — and the store
+ * custody service and executor, the phone's device key, the browser's Coasys Connect and its email
+ * sign-in to a host — and the store
  * above learns none of those names. Words, passphrases and keys never cross it: a step that needs one
  * opens the host's own identity window, and what comes back is how the step ended.
  */
 import type { IdentityChange, IdentityChangeOutcome, IdentityCustodyView } from '@we/backend-shared';
 
 import type { BackendConnector } from '../backend';
+import type { HostDirectory } from '../connect/hostDirectory';
+import type { HostedSignIn } from '../connect/hostedSignIn';
 
 /**
  * A step of the host's identity window: one of WE's identity changes, or `join` — a device of no
@@ -59,12 +62,15 @@ export interface BaseConnection {
   id: string;
   /**
    * `this-device` — a backend this device runs itself. `server` — one the person added by its address.
-   * `key-host` — the executor this device's key logs in to. `connect` — the host's own connect screen,
-   * which asks where.
+   * `key-host` — the executor this device's key logs in to. `connect` — Coasys Connect's frame, where
+   * the person picks one of their own devices. `hosted` — a host reached by its address that takes an
+   * email and a password.
    */
-  kind: 'this-device' | 'server' | 'key-host' | 'connect';
+  kind: 'this-device' | 'server' | 'key-host' | 'connect' | 'hosted';
   label: string;
   detail: string;
+  /** Where a host is reached, for a connection to one by its address (`hosted`, `server`, `key-host`). */
+  address?: string;
 }
 
 /**
@@ -113,11 +119,35 @@ export interface BaseHostList {
   remove(address: string): Promise<void>;
 }
 
+/**
+ * How a device reaches a host by its address, and finds one in the hosting index. Every device has it:
+ * the connection choice's "Add a host by address" and "Find a host" are the same there; what differs is
+ * how a session is had once a host is picked (`signIn`).
+ */
+export interface BaseHosted {
+  /** The hosting index's list; never rejects (an index that does not answer is `offline`). */
+  directory(): Promise<HostDirectory>;
+  /**
+   * Takes an address (one typed, or one the index lists) and makes it one of the connections.
+   * Rejects with words a person reads for one it will not take.
+   */
+  addByAddress(address: string): Promise<BaseConnection>;
+  /**
+   * Where a session is had by email and password in the base app (the browser): its flow. Absent
+   * where the device signs in to a host with its key.
+   */
+  signIn?: HostedSignIn;
+  /** Whether picking this connection needs the person to sign in first (no session kept for it). */
+  needsSignIn?(connection: BaseConnection): boolean;
+}
+
 export interface BaseHost {
   /** What this device is, for the sentences about it. */
   kind: 'computer' | 'phone' | 'browser';
   /** The hosts the person adds here; absent where the device reaches its places another way. */
   hosts?: BaseHostList;
+  /** Hosts by address and the hosting index; every device sets it. */
+  hosted?: BaseHosted;
   /** The identity this device keeps without a session; absent where it keeps none (a browser). */
   identity?: BaseIdentitySource;
   /** The backend this device runs itself; absent where it runs none. */
