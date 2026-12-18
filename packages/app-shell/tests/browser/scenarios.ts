@@ -3833,10 +3833,11 @@ const callPolicyEditor = (shown = 'space-1'): Scenario => {
 };
 
 /**
- * The call's More menu, on the SFU. With `refused`, the relay refused this agent's join: the message
- * shows above the relay line, which stays there to get past it. Without it, the menu as before the
- * refusal existed. The case opens the menu; the popover is the call module's `we-popover` that holds
- * the line choosing `switchTopology`.
+ * The call's More menu, on the SFU, where the space's call policy cannot be read. With `refused`,
+ * the relay refused this agent's join, so the relay line is enabled: it is the way into the call.
+ * Without it, the line is disabled, as before the refusal existed. The case opens the menu; the
+ * popover is the call module's `we-popover` that holds the line choosing `switchTopology`. Its
+ * `$slot` for other modules' lines is left out: no module here fills it.
  */
 const callSettingsRefusal = (refused: boolean): Scenario => {
   const seen = new WeakSet<object>();
@@ -3852,12 +3853,21 @@ const callSettingsRefusal = (refused: boolean): Scenario => {
     }
     return undefined;
   };
-  const menu = find(callModule);
+  const withoutSlots = (node: SchemaNode): SchemaNode => ({
+    ...node,
+    children: node.children
+      ?.filter((child) => !(typeof child === 'object' && child && (child as SchemaNode).type === '$slot'))
+      .map((child) =>
+        typeof child === 'object' && child && 'type' in child ? withoutSlots(child as SchemaNode) : child,
+      ),
+  });
+  const found = find(callModule);
+  const menu = found && withoutSlots(found);
   if (!menu) throw new Error('the call More menu is not in the call module');
   return {
     node: {
       type: 'Column',
-      props: { width: '420px', height: '420px', bg: 'page', ax: 'end', ay: 'end', p: '400' },
+      props: { width: '420px', height: '420px', bg: 'page', ax: 'center', ay: 'end', p: '400' },
       children: [menu],
     },
     tables: {},
@@ -3876,6 +3886,31 @@ const callSettingsRefusal = (refused: boolean): Scenario => {
         },
       },
     },
+  };
+};
+
+/**
+ * The call module's problem alert, after the relay refused this agent's join. The alert is the
+ * call module's `we-alert` that shows `modules.call.problem`.
+ */
+const callRelayRefusedAlert = (): Scenario => {
+  const find = (node: unknown): SchemaNode | undefined => {
+    if (!node || typeof node !== 'object') return undefined;
+    const n = node as Record<string, unknown>;
+    if (n.type === 'we-alert' && JSON.stringify(n.children ?? []).includes('modules.call.problem'))
+      return structuredClone(n) as SchemaNode;
+    for (const value of Object.values(n)) {
+      const found = Array.isArray(value) ? value.map(find).find(Boolean) : find(value);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  const alert = find(callModule);
+  if (!alert) throw new Error('the call problem alert is not in the call module');
+  return {
+    node: { type: 'Column', props: { width: '420px', bg: 'page', p: '400' }, children: [alert] },
+    tables: {},
+    stores: { modules: { call: { problem: ROOM_UNREACHABLE, dismissProblem: () => {} } } },
   };
 };
 
@@ -5682,6 +5717,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:call-bar-ended': () => coasysCallBar(false),
   'call:settings': () => callSettingsRefusal(false),
   'call:settings-refused': () => callSettingsRefusal(true),
+  'call:relay-refused-alert': callRelayRefusedAlert,
   'call:policy-editor': () => callPolicyEditor(),
   'call:policy-elsewhere': () => callPolicyEditor('space-2'),
   // In the call, the media showing, and with the canvas up (the same bar: mute and leave are the floating stage's).

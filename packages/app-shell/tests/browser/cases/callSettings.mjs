@@ -1,10 +1,11 @@
 /**
- * The call's More menu on the SFU with no refusal: the relay line, and no refusal message.
+ * The call's More menu on the SFU with no refusal, where the space's call policy cannot be read:
+ * the relay line shows, disabled.
  *
- * The pair to `callSettingsRefused`. A refusal message that showed without a refusal would tell
- * every member of a working call that the relay turned them away.
+ * The pair to `callSettingsRefused`. A line enabled without a refusal would let a member switch a
+ * call whose policy this executor cannot read.
  */
-export const name = "the call's More menu: no refusal message while the relay lets you in";
+export const name = "the call's More menu: the relay line is disabled while the relay lets you in";
 export const scenario = 'call:settings';
 export const widths = [420];
 
@@ -21,14 +22,14 @@ export async function check({ evaluate, screenshot }) {
   );
   await screenshot('call-settings');
   const seen = await evaluate(() => {
-    const texts = [...document.querySelectorAll('we-text')].map((t) => (t.textContent ?? '').trim());
-    return {
-      relayLine: texts.includes('Turn off relay'),
-      refusal: texts.some((t) => /relay/.test(t) && /reach|let/.test(t)),
-    };
+    const line = [...document.querySelectorAll('we-text')].find(
+      (t) => (t.textContent ?? '').trim() === 'Turn off relay',
+    );
+    const item = line?.closest('we-menu-item');
+    return { relayLine: !!line, disabled: !!item && (item.hasAttribute('disabled') || item.disabled === true) };
   });
   const problems = [];
   if (!seen.relayLine) problems.push('the relay line did not render');
-  if (seen.refusal) problems.push('a refusal message shows with no refusal');
+  if (!seen.disabled) problems.push('the relay line is enabled with no refusal and no readable policy');
   return problems;
 }
