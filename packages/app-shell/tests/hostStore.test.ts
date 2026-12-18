@@ -602,6 +602,24 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.operatorBusy()).toBe(false);
     });
 
+    it('says the list may be out of date when the read after a failed invite call fails too', async () => {
+      const failReads = { value: false };
+      const f = fakeHosts({ failReads });
+      f.hosts.operator.createInvite = async () => {
+        failReads.value = true;
+        throw new Error('connection closed');
+      };
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await flush();
+
+      await store.createInvite('for Sam');
+      expect(store.operatorError()).toBe(
+        "We couldn't confirm the invite. If a new one is in the list, revoke it, then create another. The list may be out of date.",
+      );
+      expect(store.operatorBusy()).toBe(false);
+    });
+
     it('says in words when a call fails, and frees the controls', async () => {
       const f = fakeHosts();
       f.hosts.operator.setPolicy = async () => {
