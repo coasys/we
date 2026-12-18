@@ -1063,7 +1063,7 @@ export const callSettingsSection: SchemaNode = {
               type: 'we-text',
               props: { variant: 'footnote', color: 'text-faint' },
               children: [
-                'Changes apply to calls that start afterwards. Anyone in a call can also switch it from the call settings.',
+                "Changes apply to calls that start afterwards. Anyone in a call can also turn the relay on or off from the call's More menu.",
               ],
             },
           ],
