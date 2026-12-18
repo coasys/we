@@ -5121,7 +5121,7 @@ const HOST_MODE_USERS = [
  * either offered by the node or not.
  */
 const hostMode = (
-  path: '/' | '/users' | '/prices' | '/wallet',
+  path: '/' | '/users' | '/prices' | '/wallet' | '/node' | '/stop',
   { payout = true }: { payout?: boolean } = {},
 ): Scenario => {
   const base = hostingSettings('dashboard');
@@ -5220,6 +5220,72 @@ const hostMode = (
       ...base.stores,
       routeStore: { currentPath: path, segments, templateSegments: [], params: {} },
       runtimeStore,
+    },
+  };
+};
+
+/**
+ * Host mode as the whole app: an app's own rail (the Coasys rail, or WE's sidebar) holding the host's
+ * pages instead of the person's spaces, and the host view beside it on `path`. The person has spaces
+ * in the store; none may show. `scale` is the window's width: on a phone the rail is a bar on top.
+ */
+const hostModeApp = (
+  rail: 'coasys' | 'we',
+  path: '/' | '/users' | '/prices' | '/wallet' | '/node' | '/stop',
+  scale?: number,
+  { payout = true }: { payout?: boolean } = {},
+): Scenario => {
+  const windowWidth = scale ?? 1280;
+  const narrow = windowWidth < 640;
+  const inner = hostMode(path, { payout });
+  const view = ((inner.node.children![0] as SchemaNode).children as SchemaNode[])[0];
+  const railNode =
+    rail === 'coasys' ? (coasysBundle.app.children[0].props.then.children[0] as unknown as SchemaNode) : sidebar;
+  const railWidth = rail === 'coasys' ? '72px' : '80px';
+  return {
+    ...inner,
+    registry: 'chrome',
+    node: {
+      type: 'Column',
+      theme: inner.node.theme,
+      props: { width: '100%', height: '100vh', position: 'relative', overflow: 'hidden', bg: 'chrome' },
+      children: [
+        railNode,
+        {
+          type: 'Column',
+          props: {
+            id: 'host-frame',
+            position: 'absolute',
+            top: narrow ? '56px' : '0',
+            left: narrow ? '0' : railWidth,
+            right: '0',
+            bottom: '0',
+          },
+          children: [{ type: '$surface', props: { height: '100%', overflow: 'auto' }, children: [view] }],
+        },
+      ],
+    },
+    stores: {
+      ...inner.stores,
+      sessionStore: { bootState: 'ready', devTools: false, devFeatures: false, isGuest: false },
+      shellStore: { activeView: 'host', viewPath: path, assistantOpen: false, assistantNotice: '' },
+      layoutStore: { panelMaximised: false, narrowWindow: narrow, chromeCovered: false },
+      templateStore: {
+        brand: {
+          ...coasysBundle.brand,
+          mark: `data:image/svg+xml,${encodeURIComponent(coasysBundle.brand.mark)}`,
+          active: true,
+        },
+      },
+      appStore: { apps: [], appsWithWe: [], activeAppId: null },
+      spaceStore: {
+        mutedDids: [],
+        members: [],
+        spaces: [
+          { id: 'space-1', name: 'Club Business', kind: 'shared', canAdminister: true },
+          { id: 'space-2', name: 'Family', kind: 'personal', canAdminister: true },
+        ],
+      },
     },
   };
 };
@@ -5706,6 +5772,14 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'host-mode:prices': () => hostMode('/prices'),
   'host-mode:wallet': () => hostMode('/wallet'),
   'host-mode:wallet-no-payout': () => hostMode('/wallet', { payout: false }),
+  'host-mode-app:dashboard': (scale) => hostModeApp('coasys', '/', scale),
+  'host-mode-app:users': (scale) => hostModeApp('coasys', '/users', scale),
+  'host-mode-app:prices': (scale) => hostModeApp('coasys', '/prices', scale),
+  'host-mode-app:wallet': (scale) => hostModeApp('coasys', '/wallet', scale),
+  'host-mode-app:wallet-no-payout': (scale) => hostModeApp('coasys', '/wallet', scale, { payout: false }),
+  'host-mode-app:node': (scale) => hostModeApp('coasys', '/node', scale),
+  'host-mode-app:stop': (scale) => hostModeApp('coasys', '/stop', scale),
+  'host-mode-app:we-dashboard': (scale) => hostModeApp('we', '/', scale),
   'hosting:error': () => hostingSettings('verify', { failed: true }),
   'overlay:scroll': overlayScroll,
   'devices:phone': devicesOnPhone,
