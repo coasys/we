@@ -159,13 +159,32 @@ const BALANCE_KEYS = [
   'amount',
 ];
 
-/** `12.5`, `"12.5"`, `"1.5e-7"` or `"12.5 HF"` as a decimal string; null for anything else. */
+/**
+ * `"1.5e-7"` → `"0.00000015"`, `"-2E+2"` → `"-200"`: the same amount written as a plain decimal,
+ * the digits and the point moved exactly. `send` takes no exponent, and `String(Number(x))` would
+ * only hand the exponent form back — or round a long mantissa.
+ */
+function plainDecimal(token: string): string {
+  const m = /^(-?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/.exec(token);
+  if (!m) return token;
+  const digits = m[2] + (m[3] ?? '');
+  const point = m[2].length + Number(m[4]);
+  const text =
+    point <= 0
+      ? `0.${'0'.repeat(-point)}${digits}`
+      : point >= digits.length
+        ? `${digits}${'0'.repeat(point - digits.length)}`
+        : `${digits.slice(0, point)}.${digits.slice(point)}`;
+  return m[1] + text.replace(/^0+(?=\d)/, '');
+}
+
+/** `12.5`, `"12.5"`, `"1.5e-7"` or `"12.5 HF"` as a plain decimal string; null for anything else. */
 function amountText(v: unknown): string | null {
-  if (typeof v === 'number') return Number.isFinite(v) ? String(v) : null;
+  if (typeof v === 'number') return Number.isFinite(v) ? plainDecimal(String(v)) : null;
   if (typeof v !== 'string') return null;
   // The lookahead keeps a token cut off mid-number ("12.5e", "5.") from answering as its prefix.
   const m = /^\s*(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![\d.eE+-])/.exec(v);
-  return m ? m[1] : null;
+  return m ? plainDecimal(m[1]) : null;
 }
 
 /**

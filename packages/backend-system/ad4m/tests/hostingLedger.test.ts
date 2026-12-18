@@ -100,11 +100,14 @@ describe('balance shapes the Unyt ledger answers with', () => {
     expect(ledgerAmount({ spendable: '2', balance: '9' })).toBe('2');
     expect(ledgerAmount(3.5)).toBe('3.5');
   });
-  it('keeps an exponent in a numeric token rather than dropping its tail', () => {
-    expect(ledgerAmount('1.5e-7')).toBe('1.5e-7');
-    expect(ledgerAmount('12.5e3')).toBe('12.5e3');
-    expect(ledgerAmount('-2E+2 HF')).toBe('-2E+2');
-    expect(toHostingBalance('{"balance":"1e3"}')).toMatchObject({ amount: '1e3' });
+  it('reads an exponent amount exactly, as the plain decimal a transfer takes', () => {
+    // `send` takes a positive plain decimal, so an exponent token becomes one digit by digit —
+    // never through Number, which would round a long mantissa or hand the exponent form back.
+    expect(ledgerAmount('1.5e-7')).toBe('0.00000015');
+    expect(ledgerAmount('12.5e3')).toBe('12500');
+    expect(ledgerAmount('-2E+2 HF')).toBe('-200');
+    expect(ledgerAmount(1e21)).toBe(`1${'0'.repeat(21)}`);
+    expect(toHostingBalance('{"balance":"1e3"}')).toMatchObject({ amount: '1000' });
     // A dangling 'e' is no exponent: the token is refused rather than guessed.
     expect(ledgerAmount('12.5e')).toBeNull();
   });

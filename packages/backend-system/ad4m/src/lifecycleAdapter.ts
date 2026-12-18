@@ -62,6 +62,14 @@ export interface Ad4mLifecycleOptions {
    * needs an unlocked agent. Skipped when the node already knows a server template.
    */
   devLinkLanguageBundle?: () => Promise<string | null>;
+  /**
+   * The host's timers, which the ownership wait's deadline runs on ({@link OWN_DID_WAIT_MS}).
+   * Absent: the runtime's own `setTimeout`/`clearTimeout`.
+   */
+  timers?: {
+    setTimeout(fn: () => void, ms: number): unknown;
+    clearTimeout(id: unknown): void;
+  };
 }
 
 /** The meta the server link language is published with — its declared parameters are what matter. */
@@ -80,6 +88,13 @@ const SERVER_LINK_LANGUAGE_META = {
  * 408 on these two calls means "still going", and a cold start can legitimately outlast 30s.
  */
 const SESSION_SETTLE_MS = 150_000;
+
+/**
+ * How long `list` and a subscription's first comparisons wait for the agent's DID — see
+ * `ownDidWithin`. An executor that does not answer `agent.me` inside it keeps the caller to the
+ * unfiltered view until it does.
+ */
+const OWN_DID_WAIT_MS = 5_000;
 
 /**
  * Each perspective state, as the contract names where a dataset's sync stands. Keyed by the states'
@@ -114,6 +129,10 @@ export function createAd4mDatasetLifecycle(
   options: Ad4mLifecycleOptions = {},
 ): DatasetLifecyclePort {
   const client = backendClient as Ad4mClient;
+  const timers = options.timers ?? {
+    setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
+    clearTimeout: (id: unknown) => clearTimeout(id as never),
+  };
 
   /**
    * Asked before any dataset leaves this adapter: every write needs the handle it gives out, so none
@@ -148,6 +167,32 @@ export function createAd4mDatasetLifecycle(
         // A failed read is not an answer: the next caller tries again rather than hiding nothing.
         ownDidRead = undefined;
       }));
+
+  /**
+   * The DID wait must not hold dataset work behind a slow identity answer: past it, `list` gives
+   * the unfiltered answer and a subscription's comparisons run unfiltered — removal events
+   * delivered as they come — until the DID lands and what was shown is reconciled against the
+   * filter. The filter hides hosted users' perspectives; it removes nothing.
+   */
+  const ownDidWithin = (ms: number): Promise<'settled' | 'expired'> => {
+    let timer: unknown;
+    const expired = new Promise<'expired'>((resolve) => {
+      timer = timers.setTimeout(() => resolve('expired'), ms);
+    });
+    return Promise.race([readOwnDid().then(() => 'settled' as const), expired]).then((outcome) => {
+      timers.clearTimeout(timer);
+      return outcome;
+    });
+  };
+
+  /**
+   * The refs the last `list` returned: a caller keeps them. A `list` answered while the DID was
+   * still out includes a hosted user's perspective, so a subscription whose DID read then succeeds
+   * must tell that caller each returned ref the filter drops — announced removed, since as far as
+   * the caller knows it left. The same read also names ids removed between the `list` and the
+   * subscription opening, which no snapshot could have shown the subscription.
+   */
+  let returned = new Map<string, DatasetRef>();
 
   /** The user datasets among the SDK's perspectives, as refs in an array of the caller's own. */
   const toRefs = (perspectives: PerspectiveProxy[]): DatasetRef[] =>
@@ -283,9 +328,12 @@ export function createAd4mDatasetLifecycle(
   return {
     sharedIdOf: (uri) => uri.replace(SCHEME, ''),
     async list() {
-      const [perspectives] = await Promise.all([client.perspective.all(), readOwnDid()]);
+      const [perspectives] = await Promise.all([client.perspective.all(), ownDidWithin(OWN_DID_WAIT_MS)]);
       await checkStore(perspectives);
-      return toRefs(perspectives);
+      const refs = toRefs(perspectives);
+      // What callers of `list` hold, so a later subscription can reconcile refs the filter drops.
+      returned = new Map(refs.map((ref) => [ref.id, ref]));
+      return refs;
     },
 
     async get(id) {
@@ -424,16 +472,24 @@ export function createAd4mDatasetLifecycle(
           .map((p) => ({ owners: p.owners ? [...p.owners] : null, ref: toRef(p) }));
       /** The datasets of the last value, as refs: they keep what was shown, while the SDK changes its proxies in place. */
       let previous: Map<string, DatasetRef> | undefined;
+      /** The snapshot `previous` was compared from, so a late DID answer can re-run the filter over it. */
+      let lastSeen: Seen[] | undefined;
       let release: (() => void) | undefined;
       let released = false;
 
       function compare(seen: Seen[] | undefined): void {
         if (!seen) return;
+        lastSeen = seen;
         const before = previous;
         const now = new Map(seen.filter((e) => isOwnPerspective(e.owners, ownDid)).map((e) => [e.ref.id, e.ref]));
         previous = now;
         if (!before) return;
-        for (const id of before.keys()) if (!now.has(id)) handlers.onRemoved?.(id);
+        for (const id of before.keys())
+          if (!now.has(id)) {
+            // A removal already announced is no longer one `reconcileDelivered` owes the caller.
+            returned.delete(id);
+            handlers.onRemoved?.(id);
+          }
         for (const [id, ref] of now) {
           const was = before.get(id);
           if (!was) handlers.onAdded?.(ref);
@@ -443,12 +499,26 @@ export function createAd4mDatasetLifecycle(
         }
       }
 
+      /**
+       * Refs `list` already handed out that `previous` does not hold: a caller keeps them, so each
+       * is announced removed — apart from ids `shown` names, which a compare just announced.
+       */
+      function reconcileDelivered(shown: ReadonlySet<string>): void {
+        for (const ref of returned.values()) {
+          if (!shown.has(ref.id) && !previous?.has(ref.id)) {
+            returned.delete(ref.id);
+            handlers.onRemoved?.(ref.id);
+          }
+        }
+      }
+
       function follow(baseline: PerspectiveProxy[]): void {
         if (released) return;
         // The owners filter needs the agent's DID: seeding `previous` before it is known would hold
-        // a hosted user's perspective as ours, to be announced removed the moment the DID lands — a
-        // removal event for what only changed visibility. What the proxies say is copied at once;
-        // only the filtering waits, and values heard meanwhile are replayed in order once it can run.
+        // a hosted user's perspective as ours. What the proxies say is copied at once; only the
+        // filtering waits, and values heard meanwhile are replayed in order once it can run — or
+        // once the wait runs out, after which the comparisons announce what the unfiltered view
+        // loses the moment the DID lands.
         const seeded = snapshotOf(baseline);
         let settled = false;
         const queued: (Seen[] | undefined)[] = [];
@@ -457,11 +527,34 @@ export function createAd4mDatasetLifecycle(
           if (settled) compare(seen);
           else queued.push(seen);
         });
-        void readOwnDid().then(() => {
+        const begin = () => {
           if (released) return;
+          const shown = new Set(previous?.keys() ?? []);
           compare(seeded);
+          // Refs a `list` returned before the filter could run, now dropped by it (or gone since):
+          // their removals were never compared, so they are reconciled here.
+          reconcileDelivered(shown);
           settled = true;
-          for (const seen of queued) compare(seen);
+          // A handler may unsubscribe while its own event is on the stack: stop the replay then.
+          for (const seen of queued) {
+            if (released) return;
+            compare(seen);
+          }
+        };
+        void ownDidWithin(OWN_DID_WAIT_MS).then((outcome) => {
+          if (outcome === 'settled') {
+            begin();
+            return;
+          }
+          // The identity answer is too slow to wait on: run unfiltered until it lands, then filter
+          // what was shown — a late failure reconciles nothing, since nothing was hidden.
+          begin();
+          void readOwnDid().then(() => {
+            if (released || ownDid === null) return;
+            const shown = new Set(previous?.keys() ?? []);
+            compare(lastSeen);
+            reconcileDelivered(shown);
+          });
         });
       }
 
