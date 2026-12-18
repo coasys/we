@@ -5,7 +5,7 @@
     "view-state": "0.4.0",
     "session": "0.2.0",
     "layout": "0.2.0",
-    "presence": "0.1.0",
+    "presence": "0.2.0",
     "identity": "0.5.0",
     "space-settings": "0.6.0",
     "appearance": "0.4.0",
@@ -6781,7 +6781,15 @@
     },
     "Role": {
       "properties": {
+        "color": {
+          "type": "string",
+          "default": ""
+        },
         "description": {
+          "type": "string",
+          "default": ""
+        },
+        "icon": {
           "type": "string",
           "default": ""
         },
@@ -9924,7 +9932,7 @@
         ]
       },
       "events": {
-        "presence": ["roster"]
+        "presence": ["roster", "self"]
       }
     },
     {
@@ -10135,7 +10143,7 @@
         ]
       },
       "events": {
-        "presence": ["roster"]
+        "presence": ["roster", "self"]
       }
     },
     {

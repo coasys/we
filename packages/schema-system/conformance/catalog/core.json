@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.10.0",
+  "version": "1.12.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -252,6 +252,8 @@
         "onImageHeld": { "type": "function" },
         "onImageRemove": { "type": "function" },
         "placeholderIcon": { "type": "string" },
+        "placeholderIconSize": { "type": "string" },
+        "placeholderLabel": { "type": "string" },
         "src": { "type": "string" },
         "uploadLabel": { "type": "string" }
       }
@@ -763,6 +765,7 @@
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
         "disabled": { "type": "boolean" },
+        "inline": { "type": "boolean" },
         "latitude": { "type": "number" },
         "longitude": { "type": "number" },
         "placeholder": { "type": "string" },
@@ -801,6 +804,7 @@
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
         "close": { "type": "function" },
+        "flush": { "type": "boolean" },
         "hideclosebutton": { "type": "boolean" },
         "size": { "type": "string", "values": ["sm", "md", "lg", "fullscreen"] }
       }
@@ -1084,7 +1088,9 @@
       "props": {
         "dateStyle": { "type": "unknown" },
         "day": { "type": "unknown" },
+        "dayLabel": { "type": "boolean" },
         "formattedTime": { "type": "string" },
+        "glance": { "type": "boolean" },
         "hour": { "type": "unknown" },
         "hourCycle": { "type": "unknown" },
         "locale": { "type": "string" },

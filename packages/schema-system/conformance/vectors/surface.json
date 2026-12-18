@@ -2755,6 +2755,10 @@
       "group": "presence",
       "kind": "state"
     },
+    "presenceStore.availability": {
+      "group": "presence",
+      "kind": "state"
+    },
     "presenceStore.focusDepth": {
       "wiring": true
     },
@@ -3088,6 +3092,10 @@
       "group": "chrome-only",
       "kind": "state"
     },
+    "messagesStore.sharedSpaces": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
     "messagesStore.current": {
       "group": "chrome-only",
       "kind": "state"
@@ -3109,6 +3117,10 @@
       "kind": "action"
     },
     "messagesStore.startDirect": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.start": {
       "group": "chrome-only",
       "kind": "action"
     },
@@ -4020,7 +4032,16 @@
       ]
     },
     "presence": {
-      "presenceStore": ["available", "peers", "online", "onlineHere", "setAvailability", "setActivity", "clearActivity"]
+      "presenceStore": [
+        "available",
+        "peers",
+        "online",
+        "onlineHere",
+        "availability",
+        "setAvailability",
+        "setActivity",
+        "clearActivity"
+      ]
     },
     "identity": {
       "profileStore": ["ownProfile", "profiles", "updateOwnProfile", "setOwnProfileImage", "updateOwnLocation"],
