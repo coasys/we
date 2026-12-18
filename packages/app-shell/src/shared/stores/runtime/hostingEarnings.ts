@@ -27,14 +27,19 @@ export interface HostingEarnings {
 export type ReadEntry = HostingLedgerEntry & { amount: number; direction: 'incoming' | 'outgoing' };
 
 /**
- * The entries of a page that can be counted: an amount, a direction, and the ledger's unit (or
- * none named). Others are left out rather than guessed.
+ * The entries of a page that can be read: an amount, a direction, and the ledger's unit (or none
+ * named). Others are left out rather than guessed.
  */
-export function countableEntries(history: HostingHistory, unit: string): ReadEntry[] {
+export function readEntries(history: HostingHistory, unit: string): ReadEntry[] {
   return history.entries.filter(
     (e): e is ReadEntry =>
       e.amount !== null && e.direction !== null && (e.unit === null || e.unit.toUpperCase() === unit.toUpperCase()),
   );
+}
+
+/** Settled read entries: an offer still waiting, or one refused, moved nothing and is not counted. */
+export function countableEntries(history: HostingHistory, unit: string): ReadEntry[] {
+  return readEntries(history, unit).filter((e) => e.status !== 'pending' && e.status !== 'rejected');
 }
 
 /** Says what a total covers: the loaded history page only. */
@@ -84,5 +89,5 @@ export function summarizeEarnings(history: HostingHistory, users: HostingUser[],
 }
 
 export function shortKey(key: string): string {
-  return key.length > 16 ? `${key.slice(0, 10)}…${key.slice(-4)}` : key;
+  return key.length > 16 ? `${key.slice(0, 5)}…${key.slice(-4)}` : key;
 }
