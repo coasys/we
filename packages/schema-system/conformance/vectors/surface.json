@@ -3981,11 +3981,11 @@
       "ambient": true
     },
     "hostingStore.choose": {
-      "group": "hosting",
+      "group": "devices",
       "kind": "action"
     },
     "hostingStore.chooseAddress": {
-      "group": "hosting",
+      "group": "devices",
       "kind": "action"
     },
     "hostingStore.clearChoice": {
