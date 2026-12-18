@@ -696,7 +696,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         group: 'presence',
         args: [{ name: 'availability', type: "'available' | 'busy' | 'away' | 'invisible'" }],
         description: 'Sets the status said with this person’s presence. Invisible stops saying anything at all.',
-        events: ['roster'],
+        events: ['roster', 'self'],
       },
       {
         path: 'presence.setActivity',
