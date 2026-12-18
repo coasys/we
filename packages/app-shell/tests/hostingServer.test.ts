@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createCredential } from '../src/shared/credential';
 import type { PlatformStorage } from '../src/shared/platform/port';
-import type { ExecutorHost } from '../src/shared/platform/types';
-import { createHostingServer, HOSTING_RESUME_KEY } from '../src/shared/stores/runtime/hostingServer';
+import type { ExecutorHost, HostFileCheck } from '../src/shared/platform/types';
+import { createHostingServer, HOSTING_RESUME_KEY, tlsListenerError } from '../src/shared/stores/runtime/hostingServer';
 import { reactivityPorts } from './support/engines';
 
 const ad4m = createAd4mHostingAdmin({ runtime: {} });
@@ -28,7 +28,7 @@ function memoryStorage(): PlatformStorage & { data: Map<string, string> } {
   };
 }
 
-function runtimePort(multiUser: unknown, opts: { refuse?: boolean; file?: string | null } = {}) {
+function runtimePort(multiUser: unknown, opts: { refuse?: boolean; file?: string | null; logTail?: string[] } = {}) {
   let value = multiUser;
   const writes: Record<string, unknown>[] = [];
   const port = {
@@ -43,6 +43,7 @@ function runtimePort(multiUser: unknown, opts: { refuse?: boolean; file?: string
       value = set.multi_user_config;
       return { restartPending: true, refused: [] };
     }),
+    ...(opts.logTail ? { executorLogTail: vi.fn(async () => opts.logTail) } : {}),
     // The AD4M reading of the file, so the writes below are the ones a real node gets.
     // An AD4M node's own config, address and guide translations.
     hosting: {
@@ -70,6 +71,7 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
       now?: () => number;
       verifyOk?: () => boolean;
       copyText?: (text: string) => Promise<boolean>;
+      publicUrl?: string;
     } = {},
   ) {
     const r: ReactivityPort = makePort();
@@ -98,6 +100,7 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
           reachabilityStatus: () => 'HTTPS did not answer',
           hostingBusy: () => false,
           retry: { attempts: 3, delayMs: 1, busyWaitMs: 10 },
+          publicUrl: () => extra.publicUrl ?? '',
         });
       }),
     );
@@ -266,5 +269,174 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     const remote = { ...runtimePort({}).port, onThisMachine: false } as RuntimeAdminPort;
     expect(mount(remote, { restart: vi.fn() }).s.hostingServer().can.configure).toBe(false);
     expect(mount({} as RuntimeAdminPort, { restart: vi.fn() }).s.hostingServer().can.configure).toBe(false);
+  });
+
+  it('checks the named TLS files before a save and refuses one the node could not read', async () => {
+    const node = runtimePort({
+      enabled: true,
+      tls_config: {
+        enabled: true,
+        cert_file_path: '/srv/tls/fullchain.pem',
+        key_file_path: '/srv/tls/privkey.pem',
+        tls_port: 12001,
+      },
+    });
+    // The typo'd path the form holds answers "not there" from the host.
+    const checkFiles = vi.fn(async (files: { path: string; expect?: string }[]): Promise<HostFileCheck[]> =>
+      files.map(({ path }) =>
+        path === '/srv/tls/fullchian.pem'
+          ? { path, exists: false, isFile: false, readable: false }
+          : { path, exists: true, isFile: true, readable: true, contentOk: true },
+      ),
+    );
+    const { s } = mount(node.port, { restart: vi.fn(), checkFiles });
+    await s.loadHostingServer();
+    s.hostingServerSet('tlsCertPath', '/srv/tls/fullchian.pem');
+    await s.hostingSaveServerSettings();
+    expect(checkFiles).toHaveBeenCalledWith([
+      { path: '/srv/tls/fullchian.pem', expect: 'certificate' },
+      { path: '/srv/tls/privkey.pem', expect: 'private-key' },
+    ]);
+    expect(s.hostingServer().fileErrors.tlsCertPath).toBe('Certificate file not found: /srv/tls/fullchian.pem');
+    expect(s.hostingServer().error).toContain('Certificate file not found');
+    expect(node.writes).toHaveLength(0);
+    // Retyping clears the stale word; a good path then saves.
+    s.hostingServerSet('tlsCertPath', '/srv/tls/fullchain.pem');
+    expect(s.hostingServer().fileErrors.tlsCertPath).toBe('');
+    await s.hostingSaveServerSettings();
+    expect(s.hostingServer().error).toBe('');
+    expect(node.writes).toHaveLength(1);
+  });
+
+  it('names a directory, an unreadable file and a missing PEM block, each under its own field', async () => {
+    const node = runtimePort({ enabled: true });
+    const answers: Record<string, HostFileCheck> = {
+      '/dir': { path: '/dir', exists: true, isFile: false, readable: false },
+      '/locked': { path: '/locked', exists: true, isFile: true, readable: false, error: 'permission denied' },
+      '/notpem': { path: '/notpem', exists: true, isFile: true, readable: true, contentOk: false },
+    };
+    const checkFiles = vi.fn(async (files: { path: string }[]) => files.map(({ path }) => answers[path]!));
+    const { s } = mount(node.port, { restart: vi.fn(), checkFiles });
+    await s.loadHostingServer();
+    s.hostingServerSet('tlsEnabled', true);
+    s.hostingServerSet('tlsCertPath', '/notpem');
+    s.hostingServerSet('tlsKeyPath', '/locked');
+    await s.hostingSaveServerSettings();
+    const errs = s.hostingServer().fileErrors;
+    expect(errs.tlsCertPath).toContain('does not contain a PEM certificate');
+    expect(errs.tlsKeyPath).toMatch(/cannot be read \(permission denied\).*needs read access: \/locked/);
+    expect(errs.smtpPasswordFile).toBe('');
+    expect(node.writes).toHaveLength(0);
+    // The check itself failed → nothing is claimed; the write's own validation still applies.
+    checkFiles.mockRejectedValue(new Error('IPC down'));
+    await s.hostingSaveServerSettings();
+    expect(s.hostingServer().error).not.toContain('IPC down');
+  });
+
+  it('checks the password file when set, unless a password is being typed over it', async () => {
+    const node = runtimePort({
+      enabled: true,
+      smtp_config: {
+        enabled: true,
+        host: 'smtp.example',
+        port: 25,
+        username: 'u',
+        from_address: 'a@b',
+        password_file: '/old-password',
+      },
+    });
+    const asked: string[] = [];
+    const checkFiles = vi.fn(async (files: { path: string; expect?: string }[]) => {
+      asked.push(...files.map((f) => f.path));
+      return files.map(({ path }) => ({ path, exists: path !== '/old-password', isFile: true, readable: true }));
+    });
+    const save = vi.fn(async () => '/data/ad4m/smtp-password');
+    const { s, credential } = mount(node.port, { restart: vi.fn(), checkFiles, saveHostingSmtpPassword: save });
+    await s.loadHostingServer();
+    // A stale file the form still names blocks the save — a fresh password must not keep it.
+    await s.hostingSaveServerSettings();
+    expect(s.hostingServer().fileErrors.smtpPasswordFile).toContain('SMTP password file not found');
+    expect(node.writes).toHaveLength(0);
+    // A typed password replaces the file, which is then no longer what is being saved.
+    credential.set('hunter33');
+    await s.hostingSaveServerSettings();
+    expect(s.hostingServer().error).toBe('');
+    expect(node.writes).toHaveLength(1);
+    expect(asked).toEqual(['/old-password']); // only the first save asked about the file
+    expect(save).toHaveBeenCalledWith('hunter33');
+  });
+
+  it('asks nothing of a host that cannot check files', async () => {
+    const node = runtimePort({ enabled: true });
+    const { s } = mount(node.port, { restart: vi.fn() });
+    await s.loadHostingServer();
+    s.hostingServerSet('tlsEnabled', true);
+    s.hostingServerSet('tlsCertPath', '/nonexistent/cert.pem');
+    s.hostingServerSet('tlsKeyPath', '/nonexistent/key.pem');
+    await s.hostingSaveServerSettings();
+    expect(s.hostingServer().error).toBe('');
+    expect(node.writes).toHaveLength(1);
+  });
+
+  it('answers the file check for the reachability step, keeping the words under the fields', async () => {
+    const node = runtimePort({ enabled: true });
+    const { s } = mount(node.port, {
+      restart: vi.fn(),
+      checkFiles: async (files: { path: string; expect?: string }[]) =>
+        files.map(({ path }) => ({ path, exists: false, isFile: false, readable: false })),
+    });
+    await s.loadHostingServer();
+    s.hostingServerSet('tlsEnabled', true);
+    s.hostingServerSet('tlsCertPath', '/gone/cert.pem');
+    s.hostingServerSet('tlsKeyPath', '/gone/key.pem');
+    const problem = await s.checkServerFiles();
+    expect(problem).toContain('Certificate file not found: /gone/cert.pem');
+    expect(problem).toContain('Private key file not found: /gone/key.pem');
+    expect(s.hostingServer().fileErrors.tlsCertPath).toContain('not found');
+  });
+
+  it('warns while a portless HTTPS address meets a TLS port that is not 443', async () => {
+    const node = runtimePort({ enabled: true });
+    const { s } = mount(node.port, { restart: vi.fn() }, { publicUrl: 'https://hosting-test.ad4m.dev' });
+    await s.loadHostingServer();
+    expect(s.hostingServer().fields.tlsPort).toBe('12001');
+    expect(s.hostingServer().urlHint).toContain('https://hosting-test.ad4m.dev:12001');
+    // A port in the address, or 443 as the node's, means exactly the listener's port: no hint.
+    const withPort = mount(node.port, { restart: vi.fn() }, { publicUrl: 'https://host:12001' });
+    await withPort.s.loadHostingServer();
+    expect(withPort.s.hostingServer().urlHint).toBe('');
+    s.hostingServerSet('tlsPort', '443');
+    expect(s.hostingServer().urlHint).toBe('');
+  });
+
+  it('says why the restarted node listens nowhere when its own log says', async () => {
+    const node = runtimePort(
+      { enabled: true },
+      {
+        logTail: [
+          '[2025-01-01T00:00:00Z INFO  ad4m] executor started',
+          '[2025-01-01T00:00:01Z ERROR ad4m_executor::api] API HTTPS listener on port 12001 not started: TLS config error for certificate /srv/tls/fullchian.pem and key /srv/tls/privkey.pem: No such file or directory (os error 2).',
+        ],
+      },
+    );
+    const { s } = mount(node.port, { restart: vi.fn(async () => {}) }, { verifyOk: () => false });
+    await s.hostingRestartServer('https://host.example');
+    expect(s.hostingServer().error).toContain('HTTPS did not answer');
+    expect(s.hostingServer().error).toContain(
+      'The node started without TLS: API HTTPS listener on port 12001 not started',
+    );
+    expect(s.hostingServer().error).toContain('fullchian.pem');
+  });
+
+  it('extracts the last listener failure from a log tail, dropping its level prefix', () => {
+    expect(tlsListenerError([])).toBeNull();
+    expect(tlsListenerError(['[t INFO  x] started'])).toBeNull();
+    expect(
+      tlsListenerError([
+        '[t ERROR a::b] API HTTPS listener on port 1 not started: old',
+        '[t INFO  a::b] something else',
+        '[t ERROR a::b] API HTTPS listener on port 2 not started: TLS config error',
+      ]),
+    ).toBe('API HTTPS listener on port 2 not started: TLS config error');
   });
 });

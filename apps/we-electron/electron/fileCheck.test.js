@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -20,7 +20,11 @@ describe('checkFiles', () => {
     writeFileSync(cert, CERT);
     mkdirSync(join(dir, 'a-directory'));
 
-    const [file, missing, folder] = await checkFiles([{ path: cert }, { path: join(dir, 'none.pem') }, { path: join(dir, 'a-directory') }]);
+    const [file, missing, folder] = await checkFiles([
+      { path: cert },
+      { path: join(dir, 'none.pem') },
+      { path: join(dir, 'a-directory') },
+    ]);
     expect(file).toMatchObject({ path: cert, exists: true, isFile: true, readable: true });
     expect(file).not.toHaveProperty('contentOk');
     expect(missing).toMatchObject({ exists: false, isFile: false, readable: false });
@@ -55,7 +59,9 @@ describe('checkFiles', () => {
     ]) {
       writeFileSync(join(dir, name), `-----BEGIN ${marker}-----\nx\n-----END ${marker}-----\n`);
     }
-    const results = await checkFiles(['rsa.pem', 'ec.pem', 'enc.pem'].map((n) => ({ path: join(dir, n), expect: 'private-key' })));
+    const results = await checkFiles(
+      ['rsa.pem', 'ec.pem', 'enc.pem'].map((n) => ({ path: join(dir, n), expect: 'private-key' })),
+    );
     expect(results.map((r) => r.contentOk)).toEqual([true, true, true]);
   });
 

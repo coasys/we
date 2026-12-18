@@ -122,7 +122,7 @@ export const storeEntries: StoreEntry[] = [
       },
       hostingServer: {
         type: 'object',
-        properties: ['fields', 'status', 'error', 'busy', 'restartPending', 'can'],
+        properties: ['fields', 'fileErrors', 'urlHint', 'status', 'error', 'busy', 'restartPending', 'can'],
       },
 
       canManageTrust: { type: 'boolean' },
@@ -1468,7 +1468,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)",
       consentSecret: 'string — a code an approval returned, to be relayed to the asking app',
       hostingServer:
-        '{ fields, status, error, busy, restartPending, can } — the node’s TLS/SMTP settings over its config file. fields is { tlsEnabled, tlsCertPath, tlsKeyPath, tlsPort, smtpEnabled, smtpHost, smtpPort, smtpUser, smtpFrom, smtpPasswordFile } — the form, read from the node’s config file when settings open; ports are strings (defaults 12001 and 587); no password field — use the protected credential field. status is the progress of the last server-settings action; error is why the last one failed (validation, a refused write, a failed re-check); busy is a save, file choice, restart or re-check running; restartPending is saved settings that apply at the next node start. can is { configure, chooseFile, saveSmtpPassword, restart }: configure — this desktop can write the node’s TLS/SMTP settings, so gate the section on it; chooseFile — the host can pick certificate, key and password files; saveSmtpPassword — the host can keep a typed SMTP password, and when false ask for a password file (hostingChooseServerFile smtp-password); restart — hostingRestartServer can be offered',
+        '{ fields, fileErrors, urlHint, status, error, busy, restartPending, can } — the node’s TLS/SMTP settings over its config file. fields is { tlsEnabled, tlsCertPath, tlsKeyPath, tlsPort, smtpEnabled, smtpHost, smtpPort, smtpUser, smtpFrom, smtpPasswordFile } — the form, read from the node’s config file when settings open; ports are strings (defaults 12001 and 587); no password field — use the protected credential field. fileErrors is { tlsCertPath, tlsKeyPath, smtpPasswordFile } — why a named file is unusable ("not found", "not a file", "cannot be read", no PEM block), set by the save’s and the reachability check’s file check; show each under its field. urlHint is why a typed public HTTPS/WSS address without a port will not reach a TLS listener that is not on 443, and the address to use instead. status is the progress of the last server-settings action; error is why the last one failed (validation, a refused write, a failed re-check); busy is a save, file choice, restart or re-check running; restartPending is saved settings that apply at the next node start. can is { configure, chooseFile, saveSmtpPassword, restart }: configure — this desktop can write the node’s TLS/SMTP settings, so gate the section on it; chooseFile — the host can pick certificate, key and password files; saveSmtpPassword — the host can keep a typed SMTP password, and when false ask for a password file (hostingChooseServerFile smtp-password); restart — hostingRestartServer can be offered',
     },
     actions: {
       hostingSetEnabled: '(enabled: boolean): turns hosting other people on or off; operator credential required',
@@ -1492,7 +1492,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(recipient: string, amount: string): checks a transfer (agent key or hosted user email; positive decimal) and holds it for confirmation',
       hostingCancelTransfer: '(): drops the held transfer',
       hostingPublicUrlChanged: '(input: string): records an edited public URL and clears the previous verification',
-      hostingVerifyReachability: '(input: string): checks that the public URL answers this node over HTTPS and WSS',
+      hostingVerifyReachability:
+        '(input: string): checks that the public URL answers this node over HTTPS and WSS. First checks the files the server settings name — a TLS certificate, key or password file the node could not read is reported instead of probing',
       hostingUpdateListingUrl:
         '(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory',
       hostingConfirmTransfer:
@@ -1504,7 +1505,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingCopyAgentInstructions:
         '(publicUrl: string): copies a non-secret setup prompt for an AI agent using the current TLS port, URL and certificate/key presence; resolves true when the clipboard took it',
       hostingSaveServerSettings:
-        '(): writes TLS and SMTP into the node’s config file, keeping the hosting switch and every other setting. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServer.error and nothing is applied',
+        '(): writes TLS and SMTP into the node’s config file, keeping the hosting switch and every other setting — after checking that every file the form names exists, is a file, reads and holds its PEM block; an unusable one lands in hostingServer.fileErrors and refuses the write. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServer.error and nothing is applied',
       hostingRestartServer:
         '(publicUrl: string): restarts the node so saved server settings apply, then re-checks HTTPS and WSS at publicUrl (on desktop after the window reloads). Success shows only through hostingReachability.verified',
 

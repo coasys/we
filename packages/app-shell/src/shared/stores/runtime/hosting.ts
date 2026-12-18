@@ -162,6 +162,12 @@ export interface HostingDeps {
   /** The platform's timers, for the reachability probe's time limits. */
   timers: PlatformTimers;
   credential?: Credential;
+  /**
+   * The connection form's file check (hostingServer's): why a named TLS/SMTP file is unusable,
+   * or null when everything the form names is fine. The per-field errors are the check's own to
+   * draw. Optional — a form that cannot check files asks nothing.
+   */
+  checkServerFiles?: () => Promise<string | null>;
   index?: HostingIndexClient;
 }
 
@@ -484,9 +490,20 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         setPublicUrl(input);
         setVerifiedUrl('');
         setVerifiedReach('');
+        const attempt = ++probeGeneration;
+        // A file the form names but the node could not read is the real failure to report:
+        // probing the address would only say the listener is not there. `deps.checkServerFiles?.()`
+        // is undefined where the form cannot check, and undefined has no `.catch` — guard instead.
+        const fileProblem = deps.checkServerFiles ? await deps.checkServerFiles().catch(() => null) : null;
+        if (!current() || attempt !== probeGeneration) return;
+        if (fileProblem) {
+          setReachabilityStatus(fileProblem);
+          setReachabilityOutcome('failure');
+          setProgress('');
+          return;
+        }
         setReachabilityStatus('Checking HTTPS and WSS…');
         setReachabilityOutcome('checking');
-        const attempt = ++probeGeneration;
         try {
           const result = await port.checkReachable(input, { timers: deps.timers });
           if (!current() || attempt !== probeGeneration || publicUrl() !== input) return;

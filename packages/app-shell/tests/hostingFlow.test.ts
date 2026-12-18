@@ -116,7 +116,7 @@ afterEach(() => {
 });
 
 describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
-  function mount(desktop = true) {
+  function mount(desktop = true, checkServerFiles?: () => Promise<string | null>) {
     const r: ReactivityPort = makePort();
     const node = port();
     const index = client();
@@ -125,7 +125,15 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     let flow!: ReturnType<typeof createHosting>;
     cleanups.push(
       r.root(() => {
-        flow = createHosting({ reactivity: r, port: active, desktop, timers: globalThis, credential, index });
+        flow = createHosting({
+          reactivity: r,
+          port: active,
+          desktop,
+          timers: globalThis,
+          credential,
+          index,
+          checkServerFiles,
+        });
       }),
     );
     return { flow, node, index, credential, setActive };
@@ -174,6 +182,16 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await pending;
     expect(flow.hostingReachability().verified).toBe(false);
     expect(flow.hostingWizard().step).toBe('reachability');
+  });
+  it('reports the form’s own file check instead of probing the address', async () => {
+    const { flow, node } = mount(true, async () => 'Certificate file not found: /srv/tls/fullchian.pem');
+    const probe = vi.mocked(node.checkReachable!);
+    await flow.hostingSetEnabled(true);
+    await flow.hostingVerifyReachability('https://host.example');
+    expect(probe).not.toHaveBeenCalled();
+    expect(flow.hostingReachability().outcome).toBe('failure');
+    expect(flow.hostingReachability().status).toContain('Certificate file not found: /srv/tls/fullchian.pem');
+    expect(flow.hostingReachability().verified).toBe(false);
   });
   it('saves only a verified endpoint through the existing index session', async () => {
     const { flow, node, index, credential } = mount();
