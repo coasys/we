@@ -88,7 +88,8 @@ primitives, components, widgets) and the token CSS + hosted webfonts.
 Both entries are source. The Solid entry reaches the shared code through the
 `@shared` alias, so an app that imports `@we/app-shell/shared` must get the same
 files: a built copy beside them would be a second instance of every module that
-holds state, such as the seed registry.
+holds state, such as the seed registry. `pnpm check:one-seed` fails the build
+when an app's bundle holds more than one.
 
 ## Used by
 

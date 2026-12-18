@@ -16,6 +16,7 @@
     "check:we-props": "node scripts/check-we-props.mjs",
     "check:neutral-stores": "node scripts/check-neutral-stores.mjs",
     "check:docs": "node scripts/check-docs.mjs",
+    "check:one-seed": "node scripts/check-one-seed.mjs",
     "validate:schemas": "pnpm --filter @we/schema-shared validate",
     "audit:roles": "pnpm --filter @we/schema-shared role-audit",
     "audit:surfaces": "pnpm --filter @we/schema-shared surface-audit",
