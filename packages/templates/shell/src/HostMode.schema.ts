@@ -185,13 +185,10 @@ const pricesPage = stack(
  * now" fills the transfer below with the address and the whole balance, and goes through the same
  * review and typed SEND confirmation.
  */
-const payoutCard: SchemaNode = card(
+const manualPayoutCard: SchemaNode = card(
   'Payout',
   [
-    when(
-      '!weApp.runtime.hostingPayoutSupported',
-      hint('Automatic payout is not supported by this node yet. Send earnings on by hand below.'),
-    ),
+    hint('Automatic payout is not supported by this node. Send earnings on by hand.'),
     field('Payout address (your own agent key)', 'hostPayoutAddress'),
     row([
       button('Send now', 'hostingReviewTransfer', [], {
@@ -220,6 +217,315 @@ const payoutCard: SchemaNode = card(
       'Sends the whole wallet balance to your address. You review the transfer and type SEND before anything leaves.',
   },
 );
+
+const pv = (name: string) => ({ $: `weApp.runtime.hostingPayout.${name}` });
+const payoutBusy = { $: 'weApp.runtime.hostingPayout.busy' };
+const payoutButton = (
+  label: string,
+  action: string,
+  args: SchemaNode['children'],
+  extra: Record<string, unknown> = {},
+): SchemaNode => ({
+  type: 'we-button',
+  props: {
+    variant: 'soft',
+    size: 'sm',
+    disabled: payoutBusy,
+    onClick: { $invoke: `weApp.runtime.${action}`, args },
+    ...extra,
+  },
+  children: [label],
+});
+const localField = (label: string, name: string, placeholder = ''): SchemaNode => ({
+  type: 'we-form-field',
+  props: { label },
+  children: [
+    {
+      type: 'we-input',
+      props: {
+        placeholder,
+        value: { $: `local.${name}` },
+        disabled: payoutBusy,
+        onInput: { $setLocal: name, value: { $: 'event.detail' } },
+      },
+    },
+  ],
+});
+
+/**
+ * Automatic payout, run by the node (ad4m#2274): where it stands, the address, the schedule in local
+ * time, a payout by hand, and the log. A new address is saved only with its last four characters
+ * typed back, and pauses payouts until one payout by hand to it succeeds.
+ */
+const autoPayoutCard: SchemaNode = card(
+  'Automatic payout',
+  [
+    when('weApp.runtime.hostingPayout.error', {
+      type: 'we-alert',
+      props: { tone: 'danger' },
+      children: [hint(pv('error'))],
+    }),
+    when('weApp.runtime.hostingPayout.progress', hint(pv('progress'))),
+    when('weApp.runtime.hostingPayout.statusText', {
+      type: 'we-alert',
+      props: {
+        tone: {
+          $: "weApp.runtime.hostingPayout.phase == 'failed' || weApp.runtime.hostingPayout.phase == 'awaitingConfirmation' ? 'warning' : 'neutral'",
+        },
+      },
+      children: [
+        stack(
+          [
+            { type: 'we-text', children: [pv('statusText')] },
+            when(
+              'weApp.runtime.hostingPayout.nextRun',
+              hint({ $: "'Next payout: ' + weApp.runtime.hostingPayout.nextRun + ' (your time)'" }),
+            ),
+            when(
+              'weApp.runtime.hostingPayout.consecutiveFailures',
+              hint({ $: "'Failed attempts in a row: ' + weApp.runtime.hostingPayout.consecutiveFailures" }),
+            ),
+          ],
+          '100',
+        ),
+      ],
+    }),
+    listRow([
+      stack(
+        [
+          { type: 'we-text', props: { variant: 'label' }, children: ['Pay out automatically'] },
+          hint('The node sends your earnings to your address at the times below, also while this app is closed.'),
+        ],
+        '100',
+      ),
+      {
+        type: 'we-switch',
+        props: {
+          label: 'Pay out automatically',
+          checked: pv('enabled'),
+          disabled: payoutBusy,
+          onChange: { $invoke: 'weApp.runtime.hostingPayoutSetEnabled', args: [{ $: 'event.detail' }] },
+        },
+      },
+    ]),
+    // The address, and changing it.
+    stack(
+      [
+        { type: 'we-text', props: { variant: 'label' }, children: ['Payout address'] },
+        {
+          type: 'we-text',
+          props: { overflowWrap: 'anywhere' },
+          children: [
+            {
+              $: "weApp.runtime.hostingPayout.address ? weApp.runtime.hostingPayout.address : 'No payout address set.'",
+            },
+          ],
+        },
+        when(
+          'weApp.runtime.hostingPayout.address && !weApp.runtime.hostingPayout.addressConfirmed',
+          hint('Not confirmed yet: automatic payouts start after one payout by hand to this address succeeds.'),
+        ),
+        when(
+          '!local.hostPayoutChanging',
+          row([
+            {
+              type: 'we-button',
+              props: {
+                variant: 'soft',
+                size: 'sm',
+                disabled: payoutBusy,
+                onClick: { $setLocal: 'hostPayoutChanging', value: true },
+              },
+              children: [{ $: "weApp.runtime.hostingPayout.address ? 'Change address' : 'Set address'" }],
+            },
+          ]),
+        ),
+        when(
+          'local.hostPayoutChanging',
+          stack([
+            localField('New payout address (your own agent key)', 'hostPayoutNewAddress', 'uhCAk…'),
+            localField('Type the last 4 characters of that address', 'hostPayoutLastFour'),
+            hint('A new address pauses automatic payouts until one payout by hand to it succeeds.'),
+            row([
+              payoutButton(
+                'Save address',
+                'hostingPayoutSetAddress',
+                [{ $: 'local.hostPayoutNewAddress' }, { $: 'local.hostPayoutLastFour' }],
+                {
+                  variant: 'solid',
+                  onClick: [
+                    {
+                      $invoke: 'weApp.runtime.hostingPayoutSetAddress',
+                      args: [{ $: 'local.hostPayoutNewAddress' }, { $: 'local.hostPayoutLastFour' }],
+                    },
+                    { $setLocal: 'hostPayoutLastFour', value: '' },
+                    { $setLocal: 'hostPayoutChanging', value: false },
+                  ],
+                },
+              ),
+              {
+                type: 'we-button',
+                props: { variant: 'ghost', size: 'sm', onClick: { $setLocal: 'hostPayoutChanging', value: false } },
+                children: ['Cancel'],
+              },
+            ]),
+          ]),
+        ),
+      ],
+      '200',
+    ),
+    // The schedule, in local time.
+    stack(
+      [
+        { type: 'we-text', props: { variant: 'label' }, children: ['Schedule'] },
+        hint({
+          $: "'Every day at ' + (weApp.runtime.hostingPayout.timesLocal ? weApp.runtime.hostingPayout.timesLocal : '—') + ' (your time). Keeps ' + weApp.runtime.hostingPayout.keepBalance + ' on the node, skips payouts under ' + weApp.runtime.hostingPayout.minAmount + ', and waits for you above ' + weApp.runtime.hostingPayout.maxAmount + '.'",
+        }),
+        when(
+          '!local.hostPayoutScheduling',
+          row([
+            {
+              type: 'we-button',
+              props: {
+                variant: 'soft',
+                size: 'sm',
+                disabled: payoutBusy,
+                onClick: [
+                  { $setLocal: 'hostPayoutTimes', value: pv('timesLocal') },
+                  { $setLocal: 'hostPayoutKeep', value: pv('keepBalance') },
+                  { $setLocal: 'hostPayoutMin', value: pv('minAmount') },
+                  { $setLocal: 'hostPayoutMax', value: pv('maxAmount') },
+                  { $setLocal: 'hostPayoutScheduling', value: true },
+                ],
+              },
+              children: ['Edit schedule'],
+            },
+          ]),
+        ),
+        when(
+          'local.hostPayoutScheduling',
+          stack([
+            localField('Times, your time (one to four, e.g. 02:00, 14:00)', 'hostPayoutTimes'),
+            localField('Keep on the node', 'hostPayoutKeep'),
+            localField('Only pay out above', 'hostPayoutMin'),
+            localField('Wait for me above', 'hostPayoutMax'),
+            row([
+              payoutButton(
+                'Save schedule',
+                'hostingPayoutSetSchedule',
+                [
+                  { $: 'local.hostPayoutTimes' },
+                  { $: 'local.hostPayoutKeep' },
+                  { $: 'local.hostPayoutMin' },
+                  { $: 'local.hostPayoutMax' },
+                ],
+                {
+                  variant: 'solid',
+                  onClick: [
+                    {
+                      $invoke: 'weApp.runtime.hostingPayoutSetSchedule',
+                      args: [
+                        { $: 'local.hostPayoutTimes' },
+                        { $: 'local.hostPayoutKeep' },
+                        { $: 'local.hostPayoutMin' },
+                        { $: 'local.hostPayoutMax' },
+                      ],
+                    },
+                    { $setLocal: 'hostPayoutScheduling', value: false },
+                  ],
+                },
+              ),
+              {
+                type: 'we-button',
+                props: { variant: 'ghost', size: 'sm', onClick: { $setLocal: 'hostPayoutScheduling', value: false } },
+                children: ['Cancel'],
+              },
+            ]),
+          ]),
+        ),
+      ],
+      '200',
+    ),
+    // A payout by hand: past the threshold and the cap, and what confirms a new address.
+    when(
+      'weApp.runtime.hostingPayout.address',
+      stack([
+        when(
+          '!local.hostPayNowConfirm',
+          row([
+            {
+              type: 'we-button',
+              props: {
+                variant: 'soft',
+                size: 'sm',
+                disabled: payoutBusy,
+                onClick: { $setLocal: 'hostPayNowConfirm', value: true },
+              },
+              children: ['Pay out now'],
+            },
+          ]),
+        ),
+        when('local.hostPayNowConfirm', {
+          type: 'we-alert',
+          props: { tone: 'warning' },
+          children: [
+            stack([
+              {
+                type: 'we-text',
+                children: [
+                  {
+                    $: "'Send everything above the amount kept on the node to ' + weApp.runtime.hostingPayout.address + ' now?'",
+                  },
+                ],
+              },
+              row([
+                payoutButton('Pay out now', 'hostingPayoutNow', [], {
+                  variant: 'solid',
+                  onClick: [
+                    { $setLocal: 'hostPayNowConfirm', value: false },
+                    { $invoke: 'weApp.runtime.hostingPayoutNow', args: [] },
+                  ],
+                }),
+                {
+                  type: 'we-button',
+                  props: { variant: 'ghost', size: 'sm', onClick: { $setLocal: 'hostPayNowConfirm', value: false } },
+                  children: ['Cancel'],
+                },
+              ]),
+            ]),
+          ],
+        }),
+      ]),
+    ),
+    // The log, newest first.
+    stack(
+      [
+        { type: 'we-text', props: { variant: 'label' }, children: ['Payout log'] },
+        when('!count(weApp.runtime.hostingPayout.log)', hint('No payouts yet.')),
+        {
+          type: '$each',
+          props: { items: pv('log'), as: 'entry' },
+          children: [
+            listRow([
+              { type: 'we-text', children: [{ $: 'entry.when' }] },
+              hint({ $: "entry.text + (entry.tx ? ' · ' + entry.tx : '')" }),
+            ]),
+          ],
+        },
+      ],
+      '200',
+    ),
+  ],
+  {
+    blurb:
+      'Your earnings go from this node to your own address on a schedule. Changes need this computer’s admin access.',
+  },
+);
+
+const payoutCard: SchemaNode = {
+  type: '$if',
+  props: { condition: { $: 'weApp.runtime.hostingPayoutSupported' }, then: autoPayoutCard, else: manualPayoutCard },
+};
 
 const walletPage = stack(
   [
@@ -292,7 +598,19 @@ const header: SchemaNode = {
 };
 
 const page = (children: SchemaNode[]) => ({
-  $localState: { ...hostingLocalState, hostPayoutAddress: { type: 'string' as const, initial: '' } },
+  $localState: {
+    ...hostingLocalState,
+    hostPayoutAddress: { type: 'string' as const, initial: '' },
+    hostPayoutChanging: { type: 'boolean' as const, initial: false },
+    hostPayoutNewAddress: { type: 'string' as const, initial: '' },
+    hostPayoutLastFour: { type: 'string' as const, initial: '' },
+    hostPayoutScheduling: { type: 'boolean' as const, initial: false },
+    hostPayoutTimes: { type: 'string' as const, initial: '' },
+    hostPayoutKeep: { type: 'string' as const, initial: '' },
+    hostPayoutMin: { type: 'string' as const, initial: '' },
+    hostPayoutMax: { type: 'string' as const, initial: '' },
+    hostPayNowConfirm: { type: 'boolean' as const, initial: false },
+  },
   type: 'Column' as const,
   props: { gap: '600', width: '100%' },
   children,

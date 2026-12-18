@@ -117,6 +117,29 @@ export const storeEntries: StoreEntry[] = [
       hostingEarnings: { type: 'object', properties: ['total', 'count', 'recent', 'perUser', 'scope'] },
       hostMode: { type: 'boolean' },
       hostingPayoutSupported: { type: 'boolean' },
+      hostingPayout: {
+        type: 'object',
+        properties: [
+          'supported',
+          'loaded',
+          'busy',
+          'error',
+          'progress',
+          'enabled',
+          'address',
+          'addressConfirmed',
+          'timesLocal',
+          'keepBalance',
+          'minAmount',
+          'maxAmount',
+          'phase',
+          'statusText',
+          'nextRun',
+          'consecutiveFailures',
+          'pausedReason',
+          'log',
+        ],
+      },
       hostingDashboard: {
         type: 'object',
         properties: [
@@ -190,6 +213,10 @@ export const storeEntries: StoreEntry[] = [
       'hostingReviewTransfer',
       'hostingCancelTransfer',
       'hostingConfirmTransfer',
+      'hostingPayoutSetAddress',
+      'hostingPayoutSetEnabled',
+      'hostingPayoutSetSchedule',
+      'hostingPayoutNow',
       'hostingServerSet',
       'hostingChooseServerFile',
       'hostingSaveServerSettings',
@@ -1434,7 +1461,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostMode:
         "boolean — hosting is on for this node: the app opens the host dashboard (shell view 'host') instead of the person's own spaces; it closes when hosting is turned off",
       hostingPayoutSupported:
-        'boolean — the node can pay earnings out automatically to the operator’s address; false until the executor offers it, so say automatic payout is not supported and offer a manual send through hostingReviewTransfer',
+        'boolean — the node offers automatic payout (runtime.info lists hostingAutoPayout and the client has the hosting.payout* methods); false: say automatic payout is not supported and offer a manual send through hostingReviewTransfer',
+      hostingPayout:
+        "{ supported, loaded, busy, error, progress, enabled, address, addressConfirmed, timesLocal, keepBalance, minAmount, maxAmount, phase, statusText, nextRun, consecutiveFailures, pausedReason, log } — automatic payout run by the node (ad4m#2274), read while the host view is open and its status polled every 30 s (the node pushes nothing): times and nextRun are in the person's local time; addressConfirmed is false after the address changed, until one hostingPayoutNow succeeded, and payouts stay paused until then; phase is 'disabled' | 'noAddress' | 'awaitingConfirmation' | 'armed' | 'running' | 'failed' with statusText saying it in a sentence; log[{id, when, outcome, text, tx}] newest first. Amounts are decimal strings in the ledger unit",
       hostingDashboard:
         "{ users, online, onlineUsers, earned, earnedScope, balance, balanceAmount, attention, recent } — the host dashboard: users and online are counts (online = seen within the executor's 10-minute window); onlineUsers[{id, name (email or short DID), standing}]; earned is incoming payments on the loaded wallet page only, with earnedScope saying so, empty without a page; balance is the node's spendable amount with its unit and balanceAmount the same as a plain decimal (for a payout's amount), both empty when unknown; attention[{text, page: 'users'|'prices'|'node'}] lists users out of credits, metered operations without a saved rate and an unreachable node; recent is the last incoming payments. Never names or content of a hosted user's spaces",
       hostingReachability:
@@ -1517,6 +1546,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingVerifyReachability: '(input: string): checks that the public URL answers this node over HTTPS and WSS',
       hostingUpdateListingUrl:
         '(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory',
+      hostingPayoutSetAddress:
+        '(address: string, lastFour: string): saves a new payout address only when lastFour equals its last four characters; pauses automatic payouts until one hostingPayoutNow to it succeeds; admin credential on this computer required',
+      hostingPayoutSetEnabled: '(enabled: boolean): turns automatic payout on or off; admin credential required',
+      hostingPayoutSetSchedule:
+        "(timesLocal: string, keepBalance: string, minAmount: string, maxAmount: string): saves one to four daily times given in local 'HH:MM' (comma-separated; sent to the node in UTC) and the amounts; an empty amount keeps its value; admin credential required",
+      hostingPayoutNow:
+        '(): pays out now, past the threshold and the cap, and confirms a new address when it succeeds; sends the node’s money, so confirm with the person first; admin credential required',
       hostingConfirmTransfer:
         "(confirmation: string): sends the held transfer when confirmation is 'SEND'; one send per review",
       hostingServerSet:
