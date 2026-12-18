@@ -2886,6 +2886,7 @@ export const contextData: ContextData = {
           ],
         },
         activeView: { type: 'string' },
+        viewPath: { type: 'string' },
         spaceSettingsOpen: { type: 'boolean' },
         assistantOpen: { type: 'boolean' },
         assistantNotice: { type: 'object' },
@@ -2919,6 +2920,7 @@ export const contextData: ContextData = {
       homes: {
         spaces: 'spaceStore',
         activeView: 'shellStore',
+        viewPath: 'shellStore',
         openView: 'shellStore',
         closeView: 'shellStore',
         spaceSettingsOpen: 'shellStore',
@@ -3540,7 +3542,10 @@ export const contextData: ContextData = {
           properties: ['step', 'stepErrors', 'busy', 'progress', 'blockReason', 'blockDetails', 'blockRemedy'],
         },
         hostingEnabled: { type: 'boolean' },
-        hostingServer: { type: 'object', properties: ['fields', 'status', 'error', 'busy', 'restartPending', 'can'] },
+        hostingServer: {
+          type: 'object',
+          properties: ['fields', 'fileErrors', 'urlHint', 'status', 'error', 'busy', 'restartPending', 'can'],
+        },
         hostingReachability: { type: 'object', properties: ['publicUrl', 'status', 'verified', 'private', 'outcome'] },
         hostingSnapshot: {
           type: 'object',

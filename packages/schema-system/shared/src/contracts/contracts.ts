@@ -1700,6 +1700,16 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         freshness: { own: 'held', peers: 'on-visit' },
       },
       {
+        path: 'shell.viewPath',
+        kind: 'state',
+        group: 'navigation',
+        shape: 'string | null',
+        description:
+          'Where inside the open view it stands, as a path with its query (`/users`, `/spaces/space?id=…`); null before the view has said. A rail lights the entry for one page of a view with it.',
+        events: ['view'],
+        freshness: { own: 'held', peers: 'on-visit' },
+      },
+      {
         path: 'shell.openView',
         kind: 'action',
         group: 'navigation',
@@ -1972,8 +1982,8 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         name: 'view',
-        changes: ['shell.activeView'],
-        description: 'A view above everything was opened or closed.',
+        changes: ['shell.activeView', 'shell.viewPath'],
+        description: 'A view above everything was opened or closed, or moved to another of its pages.',
       },
       {
         name: 'spaceSettings',

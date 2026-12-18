@@ -57,6 +57,7 @@ import type { HostingDashboardView } from './runtime/hostingDashboard';
 import type { HostingEarnings } from './runtime/hostingEarnings';
 import { createHostingPayout, type HostingPayoutView } from './runtime/hostingPayout';
 import { createHostingServer, type HostingServerFields, type HostingServerView } from './runtime/hostingServer';
+import { keepHostView } from './runtime/hostModeView';
 import { createNetworkDiagnostics } from './runtime/network';
 import { createRecordUpgrades, type RecordUpgradeRow, type UpgradableDataset } from './runtime/recordUpgrade';
 import type { SessionStore } from './SessionStore';
@@ -386,12 +387,15 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   const executor = createExecutorAdmin({ reactivity, calls, runtime, platform });
   const network = createNetworkDiagnostics({ reactivity, toasts, calls, runtime, platform });
   const hosting = createHosting({
+    storage: platform.storage,
     reactivity,
     port: () => runtime()?.hosting,
     desktop: platform.platform === 'electron' || platform.platform === 'tauri',
     timers: platform.timers,
     credential: deps.credential,
     now: platform.now,
+    // The reachability step's Verify checks the same files the server-settings save checks.
+    checkServerFiles: () => hostingServer.checkServerFiles(),
   });
   const payout = createHostingPayout({
     reactivity,
@@ -416,6 +420,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     reachabilityStatus: () => hosting.hostingReachability().status,
     hostingBusy: () => hosting.hostingWizard().busy,
     afterWrite: () => void executor.loadExecutorSettings(),
+    publicUrl: () => hosting.hostingReachability().publicUrl,
   });
   const consent = createRuntimeConsent({ reactivity, calls, runtime, prompts, access });
 
@@ -468,19 +473,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     hostingRead = true;
     untrack(() => void hosting.hostingReadEnabled());
   });
-  // Into the dashboard when hosting turns on (at start, or from Settings → Hosting, where setup
-  // continues on the dashboard's Node page), and out of it when hosting turns off.
-  let wasHost = false;
-  effect(() => {
-    const host = hosting.hostMode();
-    if (host === wasHost) return;
-    wasHost = host;
-    untrack(() => {
-      const view = shell.activeView();
-      if (host) shell.openView?.('host', view === 'settings' ? '/node' : undefined);
-      else if (view === 'host') shell.closeView?.();
-    });
-  });
+  keepHostView({ reactivity, hostMode: hosting.hostMode, shell });
 
   // The node pushes nothing when a payout fails: while the host view is open, its status is read again.
   effect(() => {
@@ -493,7 +486,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     ...access,
     ...hosting,
     ...payout.members,
-    ...(({ loadHostingServer: _load, ...members }) => members)(hostingServer),
+    ...(({ loadHostingServer: _load, checkServerFiles: _check, ...members }) => members)(hostingServer),
     hostingLoad: async () => {
       await Promise.all([hosting.hostingLoad(), hostingServer.loadHostingServer()]);
     },

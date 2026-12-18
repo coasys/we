@@ -1393,8 +1393,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       surface's remembered location would be a way to redirect somebody else's page.
     */
     rememberShellPath: WIRING,
-    // Where the view up stands, which the policy store reads to know whose settings page is open.
-    viewPath: WIRING,
+    // Where the view up stands: which page of it a rail entry marks as the one open (host mode's rail),
+    // and which settings page the policy store reads to know whose it is.
+    viewPath: state('navigation'),
     createSpaceOpen: state('space-admin'),
     createSpaceDna: state('space-admin'),
     // The dialog's own open state, which the dialog closes itself by: chrome's.
@@ -1486,6 +1487,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     scrollToId: ambient('view-state'),
 
     takePendingPath: WIRING,
+    openRequests: WIRING,
+    peekPendingPath: WIRING,
   },
 
   /*
@@ -2327,6 +2330,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
   shell: {
     shellStore: [
       'activeView',
+      'viewPath',
       'openView',
       'closeView',
       'spaceSettingsOpen',

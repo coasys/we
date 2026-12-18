@@ -120,6 +120,9 @@ export function createShellViews(deps: {
     the host reads to know which space's settings page is open. Nothing a template reads.
   */
   const [viewPath, setViewPath] = distinctSignal<string | null>(reactivity, null);
+  // Each open, counted, so an overlay already up follows a second ask for the same view.
+  const [openRequests, setOpenRequests] = reactivity.signal(0);
+  const untrackedCount = () => reactivity.untrack(openRequests);
   /*
     Which ids are the app's own pages: the template store's answer, handed over by the composition,
     since the shell is composed before it. Until then only the host's views open.
@@ -171,6 +174,8 @@ export function createShellViews(deps: {
     | 'closeSpaceSettings'
     | 'spaceSettingsFocus'
     | 'takePendingPath'
+    | 'openRequests'
+    | 'peekPendingPath'
     | 'rememberShellPath'
     | 'viewPath'
     | 'scrollToId'
@@ -182,6 +187,7 @@ export function createShellViews(deps: {
       // An explicit path wins; otherwise the view reopens where it was last left, which is what a
       // person expects of somewhere they were half-way through configuring.
       setPendingPath(path ?? lastShellPath[id] ?? null);
+      setOpenRequests(untrackedCount() + 1);
       setViewPath(path ?? lastShellPath[id] ?? null);
       setActiveView(id);
     },
@@ -228,6 +234,8 @@ export function createShellViews(deps: {
       setSpaceSettingsOpen(false);
     },
     spaceSettingsFocus,
+    openRequests,
+    peekPendingPath: () => pendingPath(),
     takePendingPath: () => {
       const path = pendingPath();
       setPendingPath(null);
@@ -238,6 +246,9 @@ export function createShellViews(deps: {
     rememberShellPath: (path: string) => {
       const id = activeView();
       if (id) lastShellPath[id] = path;
+      // Arrived where an open asked for: nothing is pending any more, and a remount goes back to
+      // wherever the person moves on to rather than to this.
+      if (reactivity.untrack(pendingPath) === path) setPendingPath(null);
       setViewPath(path);
     },
     viewPath,
